@@ -2,107 +2,124 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ampere-W4W8-Universal es una cuantizacion de precision mixta del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario DamiaPoquet. Su objetivo es hacer viable la inferencia del modelo base en GPUs Ampere de consumo (SM86, en particular la RTX 3090 de 24 GB) usando vLLM nightly en su version estandar, sin necesidad de parches ni forks. Combina pesos W4A16 para la mayoria de las capas, W8A16 para componentes sensibles como el `out_proj` de Gated DeltaNet y el `lm_head`, y mantiene en BF16 un conjunto de tensores criticos (embeddings, routers, normas, proyecciones PLE).
+Qwen4-35B-A3B-Ampere-W4W8-Universal es una cuantizacion optimizada del modelo Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) desarrollado por Alibaba Qwen. El autor de esta cuantizacion, DamiaPoquet, la ha disenado especificamente para GPUs Ampere de consumo (SM86, RTX 3090 de 24 GB), con el objetivo de hacer viable la inferencia de un modelo de aproximadamente 57.000 millones de parametros totales en hardware consumer sin sacrificar el contexto nativo de 448.000 tokens.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con arquitectura hibrida Qwen4, que incluye capas de atencion lineal Gated DeltaNet (GDN), atencion QSA y un modulo de decodificacion especulativa multi-paso (MTP). La cuantizacion emplea AutoRound (SignRoundV2) con calibracion sobre plantillas de chat de Qwen4, e incorpora una tabla PLE (n-gram) de 20,5B de parametros en FP8 E4M3 oficial de Qwen, descargable a NVMe para no consumir VRAM.
+La relevancia de esta ficha radica en que combina varias tecnicas de compresion: cuantizacion W4A16 de los expertos enrutados, W8A16 en componentes sensibles como el `lm_head` y el `out_proj` de Gated DeltaNet, preservacion en BF16 de la torre de vision y una tabla PLE (N-gram) en FP8 E4M3 descargada a NVMe. El resultado es un peso en GPU de 18,884 GiB con `--language-model-only`, lo que deja margen para una cache KV de 779.689 tokens en una sola RTX 3090.
 
-La relevancia actual radica en que demuestra que un MoE de ~57B parametros totales (35B nominales, 3B activos) puede servirse en una unica RTX 3090 con un peso en GPU de 18,884 GiB en modo solo texto, alcanzando entre 60 y 98 tokens por segundo en una L4 y con margen para CUDA graphs en la 3090. La licencia Apache 2.0 del modelo base facilita su uso comercial.
+El modelo base es multimodal (pipeline image-text-to-text), soporta tool calling, modo razonamiento y decodificacion especulativa multi-paso (MTP) con drafter de Qwen de diciembre de 2026. La licencia es Apache 2.0, lo que facilita su uso comercial. Esta cuantizacion concreta esta pensada para vLLM nightly, no para la version estable v0.35.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (Gated DeltaNet + QSA) con modulo MTP |
-| Parametros totales | 57.074.920.083 (~57B, segun safetensors) |
-| Parametros activos | ~3B (denominacion A3B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A16 simetrica g128 (expertos, qkv, shared_expert), W8A16 g128 (out_proj GDN, lm_head), BF16 (embeddings, routers, normas, PLE proj), FP8 E4M3 (tabla PLE n-gram) |
+| Arquitectura | Transformer MoE hibrido con Gated DeltaNet (GDN) y QSA (Qwen Sparse Attention), vision tower y MTP drafter |
+| Parametros totales | 57.074.920.083 (segun safetensors) |
+| Parametros activos | A3B (aproximadamente 3.000 millones activos por token, segun nomenclatura del modelo base) |
+| Longitud de contexto | 448.000 tokens (`--max-model-len=458752`) |
+| Tipos de cuantizacion | W4A16 simetrica g128 (expertos enrutados, QSA q/k/v/o, shared_expert), W8A16 simetrica g128 (`lm_head`, GDN `out_proj`), BF16 (embed_tokens, routers, norms, vision tower, PLE proj), FP8 E4M3 (tabla PLE N-gram) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), libreria vLLM |
+| Formato de pesos | safetensors con `compressed-tensors`, libreria vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas y 256 expertos por capa, complementado con capas de atencion lineal Gated DeltaNet (30 capas con `out_proj` protegido en 8 bits) y mecanismos QSA. Integra un modulo de decodificacion especulativa multi-paso (MTP) actualizado por Qwen el 2026-12-07, con `mtp.layers.0` cuantizado a W4A16 calibrado sobre estados ocultos reales de la capa 39 del backbone cuantizado, no mediante RTN. La tabla PLE (n-gram) de 20,5B de parametros se toma verbatim del checkpoint oficial Qwen4-35B-A3B-FP8 y se puede descargar a disco NVMe mediante `--engram-config={"disk_offload":true}`.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas y 256 expertos por capa, combinando atencion hibrida: por un lado Gated DeltaNet (GDN) con estado recurrente y proyecciones `in_proj_qkv/z` y `out_proj`, y por otro QSA (Qwen Sparse Attention) con proyecciones q/k/v/o. Incluye ademas un `shared_expert` y una torre de vision (`model.visual.*`) que permite el procesamiento multimodal image-text-to-text. El modelo incorpora un drafter MTP (multi-token prediction) multi-paso publicado por Qwen el 2026-12-07, con `mtp.layers.0` calibrado sobre estados ocultos reales de la capa 39 del backbone ya cuantizado.
 
-La cuantizacion fue realizada con AutoRound SignRoundV2, calibrando con plantillas de chat de Qwen4 orientadas a codigo, razonamiento, herramientas y conversacion. El `lm_head` de forma `[248320, 2048]` se cuantiza a W8A16 con calibracion por activacion y KL, lo que ahorra unos 477 MiB de VRAM y reduce a la mitad el ancho de banda del head en MTP con `k=3`. El vision tower se preserva en BF16 para mantener el soporte multimodal completo. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre la composicion del dataset original.
+La cuantizacion de DamiaPoquet se ha realizado con AutoRound SignRoundV2, usando calibracion con el chat template de Qwen4 sobre datos de codigo, razonamiento, herramientas y chat. La tabla PLE N-gram de 20,5B parametros se toma verbatim del modelo oficial Qwen4-35B-A3B-FP8 y se descarga a NVMe (`--engram-config={"disk_offload":true}`), ocupando 19,074 GiB en disco y 0 GiB en VRAM. La innovacion principal es la asimetria de precision: los expertos enrutados en W4A16, el `lm_head` en W8A16 (que reduce a la mitad el ancho de banda de la proyeccion de verificacion MTP k=3) y los componentes sensibles al estado recurrente en W8A16 o BF16. Los datos de entrenamiento originales del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con soporte de modo de razonamiento mediante parser `qwen4`.
-- Generacion de codigo y matematicas, calibrado especificamente sobre plantillas de codigo y razonamiento.
-- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`), con vision tower en BF16.
-- Soporte de tool calling y function calling (`--enable-auto-tool-choice`, `--tool-call-parser=qwen4`).
-- Decodificacion especulativa MTP con `k=3` y aceptacion verificada de hasta 67,45% en configuracion W4A8.
-- Soporte de agentes y razonamiento multi-paso gracias al modulo MTP y al modo de razonamiento.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Compatibilidad con backends marlin y humming en vLLM nightly, tanto en TP=1 como TP=2.
+- Generacion de texto y razonamiento multi-paso, con modo `reasoning high` verificado en benchmarks.
+- Generacion de codigo, incluyendo contextos largos de hasta 380K tokens de codigo.
+- Capacidades multimodales image-text-to-text gracias a la torre de vision preservada en BF16 (activable o desactivable con `--language-model-only`).
+- Soporte de tool calling / function calling, segun los tags y la calibracion del autor sobre datos de herramientas.
+- Decodificacion especulativa MTP k=3 con `index_share_for_mtp_iteration=true`, que acelera la generacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Razonamiento de contexto largo con 448K tokens y cache KV de 779.689 tokens en una sola RTX 3090.
 
 ## Casos de uso
 
-- Despliegue de un MoE de ~57B en una unica RTX 3090: el peso en GPU de 18,884 GiB en modo solo texto deja entre 3 y 4 GiB de margen para cache KV, permitiendo servir el modelo en hardware de consumo sin cuantizaciones agresivas adicionales.
-- Asistente de codigo en estacion de trabajo local: el modelo esta calibrado sobre plantillas de codigo y soporta tool calling, por lo que puede integrarse en editores o CLIs que invoquen funciones y ejecuten comandos de forma controlada.
-- Atencion al cliente con contexto conversacional: el soporte de plantillas de chat de Qwen4 y el parser de razonamiento permiten gestionar dialogos multi-turno con trazas de pensamiento separadas de la respuesta final.
-- Procesamiento de documentos con imagenes: al conservar el vision tower en BF16 y soportar TP=2, puede desplegarse en dos GPUs de 24 GB para tareas de image-text-to-text como extraccion de datos de facturas o capturas.
-- Razonamiento agentico con decodificacion especulativa: el MTP con `k=3` y aceptacion del 67,45% en W4A8 acelera bucles de agente donde se encadenan llamadas a herramientas y verificaciones intermedias.
-- Evaluacion e investigacion de cuantizacion: la ficha incluye metricas de fidelidad (KL 0,08888, acuerdo top-1 del 92,77% frente a BF16), lo que lo convierte en un banco de pruebas para estudiar el impacto de W4/W8 en MoE hibridos.
-- Servicio de inferencia en produccion con vLLM: la configuracion de ejemplo con `--kv-cache-dtype=fp8`, prefix caching y HiSparseConnector facilita su integracion en pipelines existentes de vLLM nightly.
+- Asistencia de codigo en produccion sobre GPU consumer: con 448K de contexto y prefill de 6.519 tok/s en 16K de codigo, el modelo puede ingerir repositorios completos o diffs extensos en una sola RTX 3090 para tareas de revision, refactorizacion o generacion de tests.
+- Analisis de documentos largos y NIAH (Needle in a Haystack): la cache KV de 779.689 tokens permite procesar contratos, informes o expedientes de cientos de miles de tokens con decodificacion estable (188 tok/s a 131K).
+- Agentes autonomos con tool calling: el soporte de function calling y el modo razonamiento `high` (170 tok/s a C=1, 347,3 tok/s agregados a C=4) lo hacen adecuado para pipelines de agentes multi-paso que requieren invocar APIs y razonar sobre resultados.
+- Atencion al cliente automatizada multimodal: la torre de vision permite procesar imagenes adjuntas en conversaciones multi-turno, con contexto suficiente para historiales largos y sin perder el hilo.
+- Generacion de codigo por lotes en servidores de una sola GPU: con C=4 agregado de 320,3 tok/s en codigo de 2K y eficiencia de 1,305 tok/J, es viable servir varias peticiones concurrentes en una RTX 3090 de 300 W.
+- Procesamiento de imagenes y texto combinados en entornos con presupuesto de VRAM ajustado: la opcion `--language-model-only` libera la torre de vision (0 GiB) cuando solo se necesita texto, y se reactiva en 1x o 2x 24 GB para multimodal completo.
+- Despliegue en estaciones de trabajo con NVMe: la tabla PLE en FP8 descargada a disco (19,074 GiB) permite mantener el modelo en VRAM sin penalizar el contexto, util para entornos sin GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-Metricas de calidad de la cuantizacion frente al modelo BF16 (proporcionadas por el autor):
+El autor publica metricas de calidad de la cuantizacion y benchmarks completos en una RTX 3090 (24 GB, 300 W) con vLLM nightly. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+Calidad de la cuantizacion (frente a BF16):
 
 | Metrica | Valor |
 |---|---:|
-| NLL medio con teacher forcing (nats/tok) | 1,08137 |
+| NLL medio teacher-forced (nats/tok) | 1,08137 |
 | Perplejidad media | 2,9487 |
 | NLL del teacher BF16 (nats/tok) | 1,08764 |
-| Divergencia KL media frente a BF16 | 0,08888 |
-| Acuerdo top-1 medio frente a BF16 | 92,77% |
+| Divergencia KL media vs. BF16 | 0,08888 |
+| Acuerdo Top-1 medio vs. BF16 | 92,77% |
 
-Rendimiento de decodificacion verificado en Colab L4 (22,03 GiB VRAM, 300 GB/s) con vLLM nightly `0.35.0rc1.dev568+gacc966730`, humming 0.1.20 y transformers 5.27.0:
+Rendimiento en RTX 3090 (448K, 300 W), comparativa de backends:
 
-| Backend | Cuantizacion de activaciones | Modo | Aceptacion MTP k=3 | Tokens por paso | Velocidad en L4 |
-|---|---|---|---:|---:|---:|
-| marlin | BF16 (WNA16) | Solo texto, enforce-eager | 58,94% | 2,77 | 14,5–16,3 tok/s |
-| humming | BF16 (WNA16) | Solo texto, CUDA graphs | 62,91% | 2,89 | 49,9–87,6 tok/s |
-| humming | INT8 (W4A8) | Solo texto, CUDA graphs | 67,45% | 3,02 | 60,7–98,5 tok/s |
+| Metrica | Humming W4A8 (recomendado) | Humming W4A16 | Marlin W4A16 | Ref. W4A16 estandar |
+|---|---:|---:|---:|---:|
+| VRAM libre en carga/idle | 19,12 GiB / 1.527 MiB | 19,12 GiB / 1.523 MiB | 19,12 GiB / 1.413 MiB | 19,77 GiB / 1.329 MiB |
+| Capacidad KV GPU+host | 779.689 tok | 779.689 tok | 779.689 tok | 455.166 tok |
+| Prefill frio 2K prosa / 16K codigo | 6.619 / 6.519 tok/s | 5.786 / 5.311 tok/s | 5.529 / 5.361 tok/s | 5.252 / 5.390 tok/s |
+| Prefill frio 131K / 380K codigo | 6.105 / 4.328 tok/s | 5.056 / 3.739 tok/s | 5.101 / 3.767 tok/s | 4.829 / 3.568 tok/s |
+| Decode C=1 2K / 16K codigo | 208,4 / 195,7 tok/s | 218,9 / 211,1 tok/s | 199,4 / 191,9 tok/s | 180,2 / 163,1 tok/s |
+| Decode C=1 131K / 380K codigo | 188,0 / 183,8 tok/s | 211,2 / 172,3 tok/s | 184,9 / 218,1 tok/s | 176,8 / 163,7 tok/s |
+| Tasa de verificacion bruta 2K / 380K | 78,8 / 67,9 Hz | 79,7 / 68,8 Hz | 77,0 / 65,8 Hz | 64,4 / 56,5 Hz |
+| C=4 agregado 2K codigo / prosa | 320,3 / 339,9 tok/s | 293,6 / 320,5 tok/s | 285,3 / 308,5 tok/s | 232,8 / 253,2 tok/s |
+| Razonamiento high 2K C=1 / C=4 agg | 170,0 / 347,3 tok/s | 168,8 tok/s (C=1) | 166,9 tok/s (C=1) | 143,3 / 192,8 tok/s |
+| Eficiencia energetica pico 2K C=4 prosa | 1,305 tok/J (212,9 Wh/1M) | 1,195 tok/J | 1,158 tok/J | 0,922 tok/J (301,3 Wh/1M) |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Escalado de contexto con Humming W4A8 en RTX 3090 (300 W):
+
+| Carga / contexto | TTFT | Prefill (tok/s) | Decode por usuario | MTP k=3 (t/step) | VRAM pico | Estado |
+|---|---:|---:|---:|---:|---:|---|
+| Frio 2K codigo (C=1) | 323 ms | 6.342 | 208,4 tok/s | 2,65 (78,8 Hz) | 23.252 MiB | 0 preempciones |
+| Frio 16K codigo (C=1) | 2,51 s | 6.519 | 195,7 tok/s | 2,47 (79,3 Hz) | 23.252 MiB | 0 preempciones |
+| Frio 64K codigo (C=1) | 10,28 s | 6.378 | 199,0 tok/s | 2,52 (79,1 Hz) | 23.252 MiB | 0 preempciones |
+| Frio 131K codigo (C=1) | 21,47 s | 6.105 | 188,0 tok/s | 2,53 (74,5 Hz) | 23.252 MiB | 0 preempciones |
 
 ## Requisitos de hardware
 
-- VRAM de pesos en GPU: 18,884 GiB con `--language-model-only`; 19,716 GiB con vision activada (9,86 GiB por GPU en TP=2).
-- Tabla PLE FP8: 19,074 GiB en NVMe, 0 GiB en VRAM con `--engram-config={"disk_offload":true}`.
-- GPU recomendadas: RTX 3090 (24 GB, SM86, 936 GB/s) para TP=1; dos RTX 3090 o A100/H100 para TP=2 con vision.
-- Cabe en GPU de consumo: si, en RTX 3090 de 24 GB con CUDA graphs y 3–4 GiB de margen para KV cache; en L4 de 22 GiB requiere `--enforce-eager` con marlin.
-- Opciones de despliegue: vLLM nightly (minimo `899943466f2d`, recomendado Dec 8+ posterior a `88d02a4a` / PR #72080; no compatible con v0.35.0), backends marlin y humming, con humming 0.1.20 y transformers 5.27.0.
-- Latencia y throughput: en L4, 60,7–98,5 tok/s con humming W4A8 y CUDA graphs; 14,5–16,3 tok/s con marlin W4A16 y enforce-eager. En RTX 3090 el autor estima mejor rendimiento por mayor ancho de banda (3,1x L4) y VRAM adicional.
+- VRAM estimada: 18,884 GiB de pesos en GPU con `--language-model-only` (19,12 GiB en carga real con buffers); 19,716 GiB con vision activada (9,86 GiB/GPU a TP=2). La tabla PLE no ocupa VRAM (19,074 GiB en NVMe).
+- GPU recomendadas: RTX 3090 (24 GB, SM86, Ampere) es el objetivo principal; compatible tambien con 2x 24 GB a TP=2. No hay datos de rendimiento para A100, H100 u otras GPUs en la informacion disponible.
+- Cabe en GPU consumer: si, en RTX 3090 de 24 GB; con vision activada requiere 1x o 2x 24 GB.
+- Opciones de despliegue: vLLM nightly (minimo `899943466f2d`, recomendado diciembre 8+ post-`88d02a4a` / `#72080`; no compatible con `v0.35.0`). Backends verificados: `marlin` y `humming` (ambos a TP=1 y TP=2), con `humming 0.1.20` como recomendado. Configuracion de referencia: `--max-model-len=458752`, `--max-num-seqs=4`, `CUDA_MODULE_LOADING=LAZY`, `HiSparseConnector` con pool de host de 12 GiB y `--engram-config={"disk_offload":true}`.
+- Latencia y throughput: TTFT de 323 ms a 2K y 21,47 s a 131K; decode de 188-208 tok/s a C=1; agregado de 320-340 tok/s a C=4; 42/42 celdas de benchmark superadas con 0 OOM de CUDA y 0 preempciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue en 24 GB |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Ampere-W4W8-Universal | ~57B totales, ~3B activos | no disponible | W4A16 / W8A16 / BF16 / FP8 PLE | Apache 2.0 | Si, TP=1 en RTX 3090 |
-| Qwen/Qwen4-35B-A3B (BF16) | ~57B totales, ~3B activos | no disponible | BF16 | Apache 2.0 | No en 24 GB |
-| Qwen/Qwen4-35B-A3B-FP8 | ~57B totales, ~3B activos | no disponible | FP8 E4M3 | Apache 2.0 | No en 24 GB (requiere ~57 GB) |
+| Qwen4-35B-A3B-Ampere-W4W8-Universal (esta ficha) | 57,07B totales, A3B activos | 448K | Apache 2.0 | Hugging Face, vLLM nightly | Cuantizacion W4/W8 para RTX 3090 |
+| Qwen/Qwen4-35B-A3B (base) | 57,07B totales, A3B activos | no disponible en la informacion | Apache 2.0 | Hugging Face | Modelo original multimodal con MTP |
+| Qwen/Qwen4-35B-A3B-FP8 | 57,07B totales, A3B activos | no disponible en la informacion | Apache 2.0 | Hugging Face | Version FP8 oficial; fuente de la tabla PLE |
+| Referencia W4A16 estandar (wasifb, BF16 lm_head, 384K) | no disponible | 384K | no disponible | no disponible | Baseline comparativo usado por el autor; menor throughput y eficiencia |
 
-La comparativa se limita al ecosistema del propio modelo base, ya que la informacion proporcionada no incluye otros modelos de referencia de la misma categoria. No disponible para alternativas externas.
+No se dispone de datos de benchmarks estandar (MMLU, HumanEval, GSM8K) para comparar con alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere vLLM nightly concreto (minimo `899943466f2d`, no compatible con v0.35.0); la API y el comportamiento pueden romperse en versiones posteriores.
-- La cuantizacion W4/W8 introduce una divergencia KL media de 0,08888 y un acuerdo top-1 del 92,77% frente a BF16, lo que implica perdida de fidelidad en tareas sensibles.
-- El modo solo texto desactiva el vision tower; el multimodal completo exige TP=2 y al menos 2x24 GB.
-- La tabla PLE requiere offload a NVMe (19,074 GiB), lo que introduce dependencia de almacenamiento persistente y posibles latencias adicionales.
-- No se dispone de informacion sobre idiomas soportados ni sobre sesgos conocidos del modelo base.
-- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones especificas de alucinacion para esta cuantizacion.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no cuenta con validacion de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4 en su LICENSE enlazada.
+- Dependencia estricta de vLLM nightly: no funciona con la version estable v0.35.0 ni con versiones anteriores a `899943466f2d`; requiere el commit recomendado de diciembre 8 o posterior.
+- Perdida de calidad por cuantizacion: el acuerdo Top-1 frente a BF16 es del 92,77% y la divergencia KL media es de 0,08888, por lo que existe degradacion medible respecto al modelo original.
+- La tabla PLE N-gram requiere 19,074 GiB de almacenamiento NVMe y su descarga a disco; sin ella el modelo no opera segun la configuracion documentada.
+- Idiomas soportados no disponibles en la informacion; no se puede confirmar cobertura multilingue mas alla del modelo base.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; se asumen los del modelo base Qwen4-35B-A3B, no evaluados en esta cuantizacion.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre la fidelidad de la cuantizacion en dominios distintos a los de calibracion (codigo, razonamiento, herramientas y chat).
+- Los benchmarks se han medido exclusivamente en RTX 3090 a 300 W; el rendimiento en otras GPUs Ampere o en configuraciones TP distintas no esta documentado.
+- El autor no publica evaluaciones de seguridad, sesgo ni robustez adversarial para esta cuantizacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DamiaPoquet/Qwen4-35B-A3B-Ampere-W4W8-Universal
+- Modelo en Hugging Face: https://huggingface.co/DamiaPoquet/Qwen4-35B-A3B-Ampere-W4W8-Universal
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint FP8 oficial (origen de la tabla PLE): https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Modelo FP8 oficial (fuente de la tabla PLE): https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- No se han encontrado en la informacion proporcionada papers, blogs, demos ni otros repositorios adicionales.

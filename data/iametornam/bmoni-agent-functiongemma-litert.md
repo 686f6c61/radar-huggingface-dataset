@@ -2,51 +2,52 @@
 
 ## Resumen
 
-BMONI es un ajuste fino (fine-tune) del modelo google/functiongemma-270m-it, publicado por el usuario iamEtornam en Hugging Face. Se distribuye como un único fichero `functiongemma-ft-20261022.litertlm`, es decir, en formato LiteRT-LM, el runtime de Google para inferencia en dispositivo (movil, escritorio, edge), no en safetensors ni GGUF. El repositorio ocupa 0,3 GB y la model card lo describe como "on-device agent router": un enrutador de agentes pensado para ejecutarse localmente y decidir que herramienta o funcion invocar.
+BMONI es un ajuste fino de FunctionGemma 270M IT, el modelo de Google especializado en llamadas a funciones y enrutamiento de agentes. Lo desarrolla el usuario iamEtornam y se distribuye como un unico fichero `functiongemma-ft-20261022.litertlm`, empaquetado para el runtime LiteRT-LM (antes TFLite) de Google. El objetivo declarado es actuar como enrutador de agentes en dispositivo ("on-device agent router"), es decir, decidir que herramienta o funcion invocar a partir de la peticion del usuario sin salir del terminal.
 
-El modelo hereda la licencia Gemma y, segun los tags del repositorio, es un fine-tune directo del checkpoint instruction-tuned de FunctionGemma con 270 millones de parametros. Por tanto, su proposito es el function calling de baja latencia en entornos con recursos limitados, no la generacion de texto abierta de alta calidad. La relevancia actual esta en la tendencia a ejecutar agentes pequenos en el propio dispositivo, sin depender de la nube.
+El modelo hereda la arquitectura y el tamano del base: 270 millones de parametros, contexto corto y licencia Gemma. Su interes practico no esta en el rendimiento bruto, sino en el formato de despliegue: un artefacto unico compilado para LiteRT-LM, pensado para ejecutarse en moviles, navegadores o dispositivos embebidos con requisitos de memoria muy bajos y sin dependencia de GPU de servidor.
 
-La informacion publicada es muy escasa: la model card no incluye detalles de entrenamiento, datos, hiperparametros, evaluaciones ni idiomas soportados. Esta ficha refleja unicamente lo que el autor y los metadatos de Hugging Face declaran, y marca explicitamente como "no disponible" todo lo demas. Es un build de prueba ("fine-tuned test build"), con 0 descargas y 1 like en el momento de la consulta.
+Se trata de una build de prueba ("fine-tuned test build") publicada sin descargas ni documentacion tecnica adicional. No hay model card detallada, ni datos de entrenamiento, ni evaluaciones publicadas, por lo que la ficha se limita a lo verificable en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de google/functiongemma-270m-it, familia Gemma; no se detalla en la model card) |
-| Parametros totales | 270 M (segun el identificador del modelo base) |
-| Parametros activos | no aplica (no hay evidencia de que sea un modelo MoE) |
+| Arquitectura | Transformer decoder-only (heredada de FunctionGemma 270M IT; detalles no disponibles) |
+| Parametros totales | 270 M (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el bundle LiteRT-LM de 0,3 GB sugiere pesos comprimidos, pero no se especifica el esquema |
+| Tipos de cuantizacion | no disponible; el artefacto distribuido es un `.litertlm` precompilado |
 | Idiomas soportados | no disponible |
-| Licencia | Gemma (Gemma Terms of Use) |
-| Formato de pesos | LiteRT-LM (`.litertlm`); no se publican safetensors ni GGUF |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | LiteRT-LM (`.litertlm`); no se distribuyen safetensors ni GGUF |
+| Tamano del repositorio | 1,1 GB |
+| Modelo base | google/functiongemma-270m-it |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El unico dato tecnico verificable es que se trata de un fine-tune de google/functiongemma-270m-it, un modelo de 270 millones de parametros de la familia Gemma en su variante instruction-tuned. La nomenclatura "FunctionGemma" indica una especializacion hacia function calling, pero la model card no documenta la arquitectura interna (numero de capas, dimension oculta, mecanismo de atencion, vocabulario) ni si el modelo base introduce cambios estructurales respecto a Gemma.
+No se ha publicado informacion sobre la arquitectura interna, el dataset de ajuste fino, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO. Lo unico deducible es que parte de FunctionGemma 270M IT, un modelo de Google orientado a function calling, y que el resultado se ha convertido a LiteRT-LM, el formato de ejecucion de Google para inferencia en dispositivo.
 
-Tampoco se publican datos sobre el proceso de ajuste: numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO, tecnicas de alineacion ni hiperparametros. El autor lo etiqueta como "fine-tuned test build", lo que sugiere un experimento de validacion mas que un artefacto de produccion. El resultado se empaqueta en un unico fichero LiteRT-LM, formato orientado a despliegue on-device mediante el runtime LiteRT de Google, lo que implica una conversion previa de los pesos originales.
+La innovacion relevante no es arquitectonica sino de empaquetado: un unico fichero LiteRT-LM simplifica el despliegue en Android, ChromeOS o entornos embebidos, eliminando la necesidad de convertir pesos o gestionar tokenizadores por separado. No hay informacion sobre decodificacion especulativa, atencion lineal ni otras optimizaciones.
 
 ## Capacidades
 
-- Enrutamiento de funciones y agentes: el autor define el modelo como "agent router", es decir, seleccion de herramienta o funcion a invocar a partir de una peticion en lenguaje natural.
-- Function calling / tool calling: capacidad heredada del modelo base FunctionGemma, orientada a generar llamadas estructuradas con nombre de funcion y argumentos.
-- Ejecucion en dispositivo: al estar en formato LiteRT-LM, esta pensado para inferencia local sin conexion a servicios externos.
-- Baja huella de memoria: 270 M de parametros permiten ejecucion en CPU de moviles y equipos de gama baja.
-- Generacion de texto abierta: previsible por el modelo base instruction-tuned, aunque no hay evaluacion publicada que lo confirme en este fine-tune.
-- Razonamiento multi-paso: no documentado; no hay evidencia de modo "thinking" ni de capacidades de planificacion larga.
-- Capacidades multilingues: no disponibles; el autor no declara idiomas.
-- Vision y audio: no disponibles; no hay indicios de modalidades adicionales.
+- Enrutamiento de agentes: seleccion de herramientas o funciones a partir de la intencion del usuario, que es el proposito declarado del ajuste.
+- Function calling: heredado de FunctionGemma 270M IT; el formato exacto de las llamadas no esta documentado en la model card.
+- Generacion de texto basica y conversacion de un turno, limitada por el tamano del modelo.
+- Ejecucion en dispositivo mediante LiteRT-LM, sin necesidad de servidor.
+- Capacidades multilingues: no disponibles.
+- Modo thinking, vision o audio: no disponibles.
+- Razonamiento multi-paso y agentes complejos: no documentados; el tamano de 270 M hace poco probable un rendimiento solido en tareas largas.
 
 ## Casos de uso
 
-- Enrutador de herramientas en aplicaciones moviles: el modelo recibe la intencion del usuario y devuelve que funcion local ejecutar (calendario, contactos, ajustes del sistema) sin enviar datos a la nube, lo que encaja con su tamano de 270 M y el empaquetado LiteRT-LM.
-- Asistentes de voz sin conexion: integrado en un pipeline de ASR local, el modelo traduce la transcripcion en una llamada a funcion; su baja latencia potencial es el factor critico en interacciones habladas.
-- Domotica y control de dispositivos: mapear ordenes como "apaga la luz del salon" a llamadas de API concretas dentro de una app de hogar conectado, con inferencia en el propio hub.
-- Automatizacion de formularios en el dispositivo: dado un texto libre, extraer campos y rellenar una estructura JSON mediante function calling, util en apps de campo sin cobertura.
-- Clasificacion y enrutado de tickets: como primer nivel de un sistema mayor, decidir a que categoria o endpoint derivar una consulta antes de invocar un modelo grande en servidor.
-- Pruebas de concepto y evaluacion de pipelines de agentes: al ser un build de prueba, sirve para validar flujos de tool calling y el runtime LiteRT-LM antes de invertir en modelos mayores.
-- Filtrado previo en asistentes empresariales: descartar o redirigir peticiones fuera de dominio antes de consumir cuotas de API de modelos mas costosos.
+- Enrutador de intenciones en aplicaciones moviles: el modelo recibe la frase del usuario y devuelve la funcion a invocar (por ejemplo, abrir camara, enviar mensaje, consultar clima) sin enviar datos a la nube, gracias al empaquetado LiteRT-LM.
+- Asistente de voz offline en dispositivos embebidos: integrado en un pipeline de ASR local, clasifica la transcripcion en una de las acciones disponibles del dispositivo.
+- Automatizacion de tareas en navegador: con LiteRT-LM para Web, puede decidir que API del navegador llamar segun la orden del usuario, manteniendo la privacidad.
+- Clasificacion de comandos en aplicaciones de accesibilidad: interpreta ordenes cortas y las mapea a acciones de la interfaz con latencia baja en CPU.
+- Filtro previo en pipelines de agentes en servidor: como primera etapa barata que descarta peticiones que no requieren un modelo mayor, reduciendo coste por consulta.
+- Prototipado de agentes con function calling: sirve para validar esquemas de herramientas y flujos de enrutamiento antes de escalar a modelos mayores con la misma interfaz.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: con 270 M de parametros, el peso en precision completa (fp32) seria de aproximadamente 1,1 GB; en fp16, unos 0,54 GB; en int8, unos 0,27 GB; en int4, unos 0,14 GB. El repositorio de 0,3 GB apunta a un bundle ya comprimido, coherente con int8 o similar, aunque el esquema exacto no se declara.
-- GPU: no necesita GPU dedicada para funcionar. Cabe en cualquier GPU consumer (RTX 3060, RTX 4060, RTX 4090) con uso de memoria trivial; en A100/H100 el cuello de botella seria el overhead de lanzamiento de kernels, no la memoria.
-- CPU y edge: es el escenario natural del formato LiteRT-LM; ejecutable en CPU de telefonos Android, Raspberry Pi y portatiles sin GPU.
-- Opciones de despliegue: el fichero `.litertlm` requiere el runtime LiteRT-LM de Google. No se distribuyen pesos en safetensors ni GGUF, por lo que vLLM, TGI, llama.cpp u Ollama no pueden cargarlo directamente sin una conversion previa.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM: no aplica en el escenario principal; el modelo esta pensado para CPU y aceleradores integrados via LiteRT-LM. El repositorio ocupa 1,1 GB, lo que da una cota superior del espacio en disco necesario.
+- GPU de servidor: no se especifican; el formato `.litertlm` no es directamente cargable en vLLM ni TGI.
+- GPU de consumo: no disponible; el artefacto no esta pensado para CUDA.
+- Despliegue: runtime LiteRT-LM (Android, Web, Linux embebido). No hay pesos en safetensors ni GGUF, por lo que llama.cpp, Ollama o vLLM no son opciones directas sin reconversion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| iamEtornam/bmoni-agent-functiongemma-litert | 270 M | no disponible | Gemma | LiteRT-LM | Fine-tune de prueba, 0 descargas, sin benchmarks |
-| google/functiongemma-270m-it (modelo base) | 270 M | no disponible | Gemma | no disponible en esta consulta | Referencia directa del fine-tune; el autor no documenta que mejora aporta |
-| Alternativas de <1 B para function calling (p. ej. familias Qwen2.5-0.5B-Instruct o SmolLM2-360M-Instruct) | 0,36-0,5 B | no disponible en esta consulta | Apache 2.0 en el caso de Qwen2.5-0.5B | safetensors, GGUF | Ecosistema de despliegue mas amplio (llama.cpp, Ollama, vLLM); no se dispone de comparacion de rendimiento verificada |
+| BMONI (este modelo) | 270 M | no disponible | LiteRT-LM | Gemma | Ajuste fino de prueba, sin benchmarks |
+| google/functiongemma-270m-it | 270 M | no disponible | safetensors (presumiblemente) | Gemma | Modelo base oficial de Google |
+| Qwen2.5-0.5B-Instruct | 500 M | 32 K | safetensors, GGUF | Apache 2.0 | Alternativa generalista con soporte amplio de runtimes |
+| SmolLM2-360M-Instruct | 360 M | 8 K | safetensors, GGUF | Apache 2.0 | Enfoque en dispositivo, ecosistema llama.cpp |
 
-No hay datos publicados que permitan comparar calidad, latencia o precision en function calling entre estas opciones. La ventaja diferencial de BMONI seria su empaquetado LiteRT-LM para despliegue movil, y su desventaja, la ausencia de pesos en formatos estandar y de cualquier evaluacion.
+La comparacion con FunctionGemma 270M IT es la mas directa: BMONI anade el empaquetado LiteRT-LM y un ajuste fino no documentado, pero pierde la portabilidad de los pesos originales. Frente a alternativas Apache 2.0, la licencia Gemma impone restricciones adicionales de uso comercial.
 
 ## Limitaciones y advertencias
 
-- Informacion practicamente inexistente: la model card no documenta datos de entrenamiento, evaluacion, idiomas ni limitaciones, lo que impide valorar su calidad real.
-- Build de prueba: el propio autor lo etiqueta como "fine-tuned test build", sin garantia de robustez ni de mantenimiento.
-- Riesgo de alucinacion: un modelo de 270 M tiene capacidad limitada para manejar ambiguedad; es esperable que invente nombres de funciones o argumentos invalidos, aunque no hay evaluacion que lo cuantifique.
-- Limitaciones de contexto e idioma: se desconocen la ventana de contexto y los idiomas cubiertos; no se debe asumir soporte de castellano ni de conversaciones multi-turno largas.
-- Restricciones de licencia: se aplican los Gemma Terms of Use (https://ai.google.dev/gemma/terms), no una licencia permisiva tipo Apache 2.0. Es imprescindible revisar las condiciones de uso comercial y las obligaciones de atribucion antes de integrarlo en un producto.
-- Portabilidad: el formato `.litertlm` ata el modelo al runtime LiteRT-LM; migrarlo a vLLM, TGI o llama.cpp exigiria conversion y validacion adicionales.
-- Adopcion nula: 0 descargas y 1 like; no hay comunidad, issues ni casos de uso verificados que respalden su fiabilidad.
-- Sin garantias de soporte: al ser un repositorio personal, no hay compromiso de actualizaciones ni de correccion de errores.
-- Validacion obligatoria: cualquier uso en produccion requeriria una bateria propia de pruebas de function calling (precision de seleccion de funcion, validez de esquemas JSON, comportamiento ante entradas fuera de dominio).
+- Build de prueba: el autor la describe como "fine-tuned test build", sin garantias de calidad ni evaluaciones.
+- Cero descargas y documentacion minima: no hay evidencia publica de su comportamiento real.
+- Sin datos de entrenamiento: se desconoce que datos se usaron para el ajuste, lo que impide evaluar sesgos.
+- Riesgo de alucinacion en llamadas a funciones: con 270 M de parametros, es probable que invente nombres de herramientas o argumentos invalidos en esquemas complejos.
+- Contexto e idiomas desconocidos: no se puede asumir soporte multilingue ni ventanas largas.
+- Licencia Gemma Terms of Use: restricciones especificas para uso comercial y obligaciones de atribucion; revisar antes de produccion.
+- Formato cerrado al ecosistema LiteRT-LM: no hay pesos reutilizables en otros runtimes, lo que limita la portabilidad y la inspeccion del modelo.
+- Fecha de creacion en 2026 y actualizacion posterior: verificar que el artefacto no haya quedado obsoleto respecto al runtime LiteRT-LM actual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iamEtornam/bmoni-agent-functiongemma-litert
 - Modelo base: https://huggingface.co/google/functiongemma-270m-it
 - Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Runtime LiteRT (Google): no se incluye enlace en la informacion disponible
-- Paper, blog o demo del autor: no disponible
-- Repositorio de codigo: no disponible

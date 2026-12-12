@@ -2,103 +2,92 @@
 
 ## Resumen
 
-`hamlab-princeton/wikispeedia-checkpoints-2026-10` no es un modelo único, sino un archivo público de investigación que preserva checkpoints verificados de experimentos de aprendizaje por refuerzo (RL) y ajuste supervisado (SFT) sobre la tarea Wikispeedia. Todos los pesos derivan de dos modelos base de Qwen: `Qwen/Qwen2.5-7B-Instruct` (familia principal del estudio actual) y `Qwen/Qwen2.5-3B-Instruct` (empleado en ejecuciones de prueba históricas). Cada checkpoint es un directorio independiente de Transformers o un adaptador PEFT, almacenado bajo `checkpoints/<estudio>/<ruta-relativa-original>`.
+El repositorio `hamlab-princeton/wikispeedia-checkpoints-2026-10` no es un modelo único, sino un archivo público de investigación que preserva checkpoints verificados de experimentos de ajuste supervisado (SFT) y aprendizaje por refuerzo (RL) realizados sobre la familia Qwen2.5. Lo mantiene el grupo de investigación HamLab de la Universidad de Princeton y su objetivo es documentar y hacer reproducibles los resultados de estudios sobre navegación y edición en entornos Wikispeedia, un corpus de grafos de artículos de Wikipedia utilizado en tareas de razonamiento multi-paso.
 
-El interés del repositorio es de naturaleza metodológica: documenta si el RL incrementa el uso de edición y atajos frente a una navegación sin edición, y cómo el entrenamiento "neutral" frente al "do-not-edit" modifica ese comportamiento. La model card es explícita al señalar que la disponibilidad de un checkpoint no constituye evidencia de mejora de rendimiento. No se describe ninguna arquitectura propia ni se publican resultados de evaluación en el repositorio.
+Los checkpoints derivan de dos modelos base: Qwen2.5-7B-Instruct (la mayor parte del material) y Qwen2.5-3B-Instruct (algunas ejecuciones históricas de prueba). El repositorio no publica un modelo consolidado, sino exportaciones inmutables por checkpoint, con metadatos de tamaño y SHA-256 de cada fichero original. La pregunta de investigación central es si el RL incrementa el uso de edición y atajos o mejora la navegación sin editar, y cómo el entrenamiento con instrucciones neutras frente a instrucciones de "no editar" modifica ese comportamiento.
 
-El artefacto es relevante ahora por su escala (3.772,8 GB de repositorio) y por su enfoque de reproducibilidad: cada entrada del catálogo incluye subcarpeta, revisión fijada y un fichero de metadatos con tamaños y checksums SHA-256 de todos los ficheros originales, lo que permite reconstruir los pesos byte a byte sin cuantización ni conversión.
+Es relevante para investigadores que necesiten reproducir experimentos de RL sobre modelos de lenguaje en tareas de navegación estructurada, así como para desarrolladores interesados en adaptar Qwen2.5 a dominios de razonamiento con herramientas. El repositorio ocupa 3944,9 GB e incluye checkpoints en formato Transformers y adaptadores PEFT, algunos comprimidos con un esquema propietario de XOR de bytes y Zstandard que requiere un script de restauración.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, heredada de los modelos base Qwen2.5 (no se detalla en la model card) |
-| Parametros totales | Dos variantes: ~7B (Qwen2.5-7B-Instruct) y ~3B (Qwen2.5-3B-Instruct); no se especifica el recuento exacto |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no se especifica; depende del checkpoint base Qwen2.5) |
-| Tipos de cuantizacion | Ninguna. La model card indica explícitamente que no hay cuantización durante el archivado; se conservan los bytes originales de los pesos. Existe una familia de checkpoints RL en fp32 (`no-interface-rl-fp32-20261010`) |
-| Idiomas soportados | No disponible |
-| Licencia | `other` / `checkpoint-specific-qwen-licenses`. Los checkpoints derivados de 7B usan Apache-2.0; solo los checkpoints históricos de prueba `qwen25-3b` usan la Qwen Research License |
-| Formato de pesos | `safetensors`; directorios de modelo Transformers completos y directorios de adaptadores PEFT |
-| Tamano del repositorio | 3.772,8 GB |
-| Pipeline declarado | `reinforcement-learning` |
-| Libreria | `transformers` |
-| Descargas / likes | 0 / 2 |
-| Fecha de creacion | 2026-10-13 |
-| Ultima actualizacion | 2026-10-20 |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5) |
+| Parámetros totales | 7B (mayoría de checkpoints) y 3B (smoke runs históricos) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen2.5: 32 768 tokens para 7B y 3B, según la familia base) |
+| Tipos de cuantización | no se aplica cuantización durante el archivado; los checkpoints se preservan en su precisión original (fp32 en el protocolo RL corregido) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 para checkpoints derivados de 7B; Qwen Research License para los smoke checkpoints `qwen25-3b`; licencia compuesta `checkpoint-specific-qwen-licenses` |
+| Formato de pesos | safetensors (Transformers) y adaptadores PEFT; algunos entries en `hf-byte-xor-zstd-v1` que requieren restauración con `restore.py` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura no se describe de forma independiente en el repositorio: cada checkpoint es una derivada fine-tuned de Qwen2.5-3B-Instruct o Qwen2.5-7B-Instruct, por lo que hereda la arquitectura decoder-only de esos modelos base. El repositorio no documenta número de tokens de entrenamiento, composición del dataset ni detalles del pipeline de RLHF/DPO. Lo que sí se detalla es la organización experimental: el estudio principal (`no-interface-training-prompts-20261013/do-not-edit`) entrena con herramientas de edición aún disponibles, en una etapa SFT de cuatro épocas en curso, y publica inicializadores SFT seleccionados y exportaciones RL posteriores a medida que están disponibles.
+Los checkpoints se construyen sobre la arquitectura transformer decoder-only de Qwen2.5, con atención causal estándar y sin modificaciones estructurales documentadas. El entrenamiento combina dos fases: SFT sobre datos originales de Wikispeedia con razonamiento en cadena (CoT) activado y desactivado, filtrado por éxito en objetivo y camino más corto, y una fase posterior de RL con recompensas de llegada y de camino más corto. El protocolo RL corregido se identifica como `no-interface-rl-fp32-20261010` y se ejecuta en fp32.
 
-Las familias experimentales cubren varias condiciones: SFT con datos originales y CoT activado/desactivado con filtrado por éxito de objetivo y de camino más corto (`no-interface-reasoning-20261009`), brazos de SFT solo de navegación sin demostraciones de edición (`no-interface-navigation-only-20261010`) y un protocolo RL corregido con recompensas de llegada y de camino más corto (`no-interface-rl-fp32-20261010`). La estructura de carpetas identifica el inicializador SFT y la recompensa RL de cada ejecución. Los checkpoints intermedios que se almacenaban como archivos delta sin pérdida se reconstruyen a sus ficheros de modelo originales antes de la subida; no hay mezcla de brazos experimentales. `legacy-catalog.json` recoge 14 carpetas históricas bajo `runs/`, incluidas ejecuciones de prueba de 3B y 7B, de las cuales tres reutilizan un checkpoint ya verificado del catálogo principal.
+Las familias experimentales incluyen `no-interface-training-prompts-20261013/do-not-edit` (entrenamiento con instrucciones de no editar pero con herramientas de edición disponibles), `no-interface-reasoning-20261009` (SFT con CoT on/off y filtrado por éxito), `no-interface-navigation-only-20261010` (brazos de SFT sin demostraciones de edición) y `no-interface-rl-fp32-20261010` (RL corregido). El archivado no mezcla brazos experimentales ni convierte pesos: preserva los bytes originales y verifica cada SHA-256 tras la restauración. Los adaptadores PEFT históricos conservan su configuración original, incluida una ruta local al modelo base, por lo que deben cargarse explícitamente sobre `Qwen/Qwen2.5-7B-Instruct`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el dominio acotado de Wikispeedia: navegación entre artículos de Wikipedia mediante enlaces, con objetivo y camino más corto evaluables.
-- Encadenamiento de razonamiento (chain-of-thought) con brazos explícitos de CoT activado y desactivado, lo que permite comparar el efecto del razonamiento explícito en el éxito de la tarea.
-- Navegación con y sin herramientas de edición: el estudio `do-not-edit` mantiene las herramientas de edición disponibles durante el entrenamiento para medir su uso.
-- Ajuste por refuerzo con dos señales de recompensa documentadas: llegada al objetivo y éxito en el camino más corto.
-- Adaptadores PEFT: parte de los checkpoints son adaptadores que se cargan sobre `Qwen/Qwen2.5-7B-Instruct` cargado explícitamente como base.
-- Capacidades generales de los modelos base Qwen2.5-Instruct (código, matemáticas, multilingüismo, tool calling) presentes de forma heredada, aunque no evaluadas ni documentadas en este repositorio.
-- No se documentan capacidades de visión, audio ni modo "thinking" específico.
+- Generación de texto y razonamiento multi-paso en tareas de navegación sobre grafos de artículos (Wikispeedia).
+- Razonamiento en cadena (CoT) con modos activado y desactivado según el checkpoint.
+- Uso de herramientas de edición y navegación en entornos simulados, con brazos entrenados específicamente para no editar.
+- Aprendizaje por refuerzo con recompensas de llegada y de camino más corto, orientado a optimizar rutas de navegación.
+- Adaptación mediante SFT y PEFT sobre modelos Qwen2.5, con posibilidad de cargar adaptadores sobre el base 7B.
+- Capacidades multilingües: no disponibles en la información proporcionada (heredadas del modelo base Qwen2.5, que soporta múltiples idiomas, pero no documentadas en este repositorio).
+- No se documentan capacidades de visión, audio ni tool calling genérico más allá de las herramientas específicas del entorno Wikispeedia.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RL sobre tareas de navegación: descargar un checkpoint concreto mediante `restore.py --id CHECKPOINT_ID`, verificar los SHA-256 de `metadata/<id>.json` y reejecutar la evaluación con el mismo estado de pesos que el autor original.
-- Estudio de la disociación entre edición y navegación: comparar los brazos `no-interface-navigation-only-20261010` y `do-not-edit` para medir cuánto del rendimiento depende de atajos de edición frente a navegación genuina por enlaces.
-- Investigación sobre recompensas compuestas: analizar cómo la combinación de recompensa de llegada y de camino más corto en `no-interface-rl-fp32-20261010` altera la política aprendida, usando los rollouts guardados en el dataset de evidencias.
-- Auditoría de protocolos de SFT: los checkpoints inicializadores permiten aislar el efecto de la etapa SFT de cuatro épocas antes de cualquier RL, útil para diseñar ablaciones propias.
-- Base para fine-tuning con PEFT: los adaptadores publicados sirven como punto de partida de experimentos propios sobre Qwen2.5-7B-Instruct sin necesidad de reentrenar desde cero.
-- Docencia y revisión metodológica: el repositorio ejemplifica buenas prácticas de archivado (catálogo con campo `available`, revisión fijada, checksums, reconstrucción de deltas sin pérdida) aplicables a otros proyectos de investigación con modelos.
-- Análisis de razonamiento guardado: el dataset compañero conserva token IDs originales del entrenador y respuestas decodificadas legibles, lo que permite estudiar trazas de CoT sin reejecutar inferencia.
+- Reproducción de experimentos de RL sobre navegación: el repositorio permite descargar checkpoints verificados por SHA-256 y restaurarlos con `restore.py`, lo que facilita replicar los resultados de las familias `no-interface-rl-fp32-20261010` y comparar brazos con y sin edición.
+- Investigación sobre uso de atajos y edición: los checkpoints `do-not-edit` permiten estudiar si el RL induce comportamientos de edición no deseados frente a instrucciones explícitas de no editar, un caso concreto de alineación en agentes.
+- Estudio de razonamiento en cadena en tareas estructuradas: los brazos con CoT on/off de `no-interface-reasoning-20261009` sirven para analizar el impacto del razonamiento explícito en la tasa de éxito de rutas.
+- Evaluación de protocolos de recompensa: la separación entre recompensa de llegada y de camino más corto permite comparar qué señal optimiza mejor la navegación eficiente en grafos.
+- Base para adaptaciones PEFT: los adaptadores históricos pueden cargarse sobre Qwen2.5-7B-Instruct para experimentar con fine-tuning adicional en dominios de grafos de conocimiento.
+- Docencia y formación en RLHF/RL: el archivo incluye rollouts, razonamiento guardado y un dataset de evidencia (`od2961/wikispeedia-evidence-2026-10`) que enlaza checkpoints con evaluaciones, útil para cursos prácticos de RL sobre LLMs.
+- Auditoría de reproducibilidad: el catálogo con `available`, `revision` y checksums permite verificar la integridad de cada exportación antes de usarla en producción o investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a un informe de experimentos fechado (con posible acceso restringido al propietario) para evaluaciones y matices de protocolo, y advierte explícitamente de que la disponibilidad de un checkpoint no es evidencia de mejora de rendimiento. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni métricas específicas de Wikispeedia.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que "la disponibilidad del modelo no es evidencia de rendimiento mejorado" y remite a un informe de experimentos con fecha (posiblemente restringido) para las evaluaciones y matices de protocolo.
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repositorio completo ocupa 3.772,8 GB. La descarga selectiva por `subfolder` y `revision` es imprescindible; no se debe clonar el repo entero sin prever ~3,8 TB de disco.
-- VRAM de inferencia para la variante 3B: aproximadamente 6,2 GB en fp16 solo para pesos, y del orden de 8-10 GB contando KV cache y overhead del runtime (estimación a partir del número de parámetros, no publicada por el autor).
-- VRAM de inferencia para la variante 7B: aproximadamente 15,2 GB en fp16 solo para pesos, y del orden de 18-20 GB con overhead (estimación propia).
-- Checkpoints RL en fp32: duplican aproximadamente el requisito de pesos, es decir, ~12,4 GB para 3B y ~30,4 GB para 7B.
-- GPU consumer: la variante 3B cabe en tarjetas de 12-16 GB (RTX 4070, 4060 Ti 16 GB) en fp16 ajustado; la variante 7B en fp16 requiere 24 GB (RTX 3090, RTX 4090) o bien cuantización posterior a la descarga, que el archivo no proporciona.
-- GPU de datacenter: A100 40/80 GB y H100 recomendas para ejecutar la variante 7B en fp32 sin cuantizar y para barridos comparativos de varios checkpoints en paralelo.
-- Despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained(repo, subfolder=..., revision=...)`; PEFT para los adaptadores; vLLM y TGI son opciones viables una vez descargado y verificado el checkpoint; llama.cpp y Ollama requerirían convertir los pesos a GGUF, conversión que el archivo no incluye.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible de forma específica; para un modelo de 7B en fp16 se requieren aproximadamente 14-16 GB, y en fp32 (protocolo RL corregido) alrededor de 28 GB. Para el 3B, aproximadamente 6-8 GB en fp16.
+- GPU recomendadas: A100 o H100 para los checkpoints en fp32 y para entrenamiento/restauración de archivos comprimidos; RTX 4090 (24 GB) puede alojar el 7B en fp16 pero no en fp32.
+- Cabe en GPU consumer: el 3B en fp16 sí cabe en RTX 3060/4060 (12 GB) o superiores; el 7B en fp16 cabe en RTX 4090 y en GPUs con 16 GB o más.
+- Opciones de despliegue: Transformers con `AutoModelForCausalLM.from_pretrained` apuntando al subfolder y revisión del catálogo; PEFT para adaptadores; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y el formato comprimido `hf-byte-xor-zstd-v1` requiere restauración previa con `restore.py`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `hamlab-princeton/wikispeedia-checkpoints-2026-10` | ~3B y ~7B (dos familias) | No disponible | Archivo de checkpoints SFT/RL para investigación en Wikispeedia | Mixta: Apache-2.0 (7B) y Qwen Research License (3B histórico) | Hugging Face, 0 descargas, 3,77 TB |
-| `Qwen/Qwen2.5-7B-Instruct` | ~7B | No disponible en la informacion proporcionada | Modelo instructivo de proposito general | Apache-2.0 | Hugging Face, ampliamente distribuido |
-| `Qwen/Qwen2.5-3B-Instruct` | ~3B | No disponible en la informacion proporcionada | Modelo instructivo de proposito general, orientado a recursos limitados | Qwen Research License | Hugging Face |
+| wikispeedia-checkpoints-2026-10 (este) | 7B / 3B | no disponible (heredado Qwen2.5) | Checkpoints SFT/RL sobre Qwen2.5 | Apache-2.0 / Qwen Research License | Hugging Face, 3944,9 GB, 0 descargas |
+| Qwen/Qwen2.5-7B-Instruct | 7B | 32 768 tokens | Modelo base instruct | Apache-2.0 | Hugging Face, ampliamente disponible |
+| Qwen/Qwen2.5-3B-Instruct | 3B | 32 768 tokens | Modelo base instruct | Qwen Research License | Hugging Face, ampliamente disponible |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación relevante no es de rendimiento sino de naturaleza del artefacto: frente a los modelos base, este repositorio aporta estados de pesos intermedios y finales de un protocolo experimental concreto, no un modelo listo para producción. Cualquier comparación de calidad requeriría las evaluaciones del informe referenciado, que no están incluidas en la información disponible.
+La comparación directa con otros archivos de checkpoints de investigación no está disponible en la información proporcionada. Frente a los modelos base, este repositorio no ofrece un modelo listo para producción, sino exportaciones experimentales con protocolos específicos de Wikispeedia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: es un archivo de checkpoints de investigación. Muchos de ellos son estados intermedios de entrenamiento y pueden no ser útiles fuera del protocolo original.
-- No se han publicado evaluaciones, métricas ni comparativas de rendimiento en el repositorio; la model card advierte que la disponibilidad no implica mejora.
-- Un checkpoint solo es utilizable si su campo `available` es `true` en `catalog.json` o `legacy-catalog.json`; las entradas planificadas no deben descargarse.
-- Licencias heterogéneas por checkpoint: los derivados de 7B son Apache-2.0, pero los checkpoints históricos `qwen25-3b` quedan bajo la Qwen Research License, con posibles restricciones de uso comercial. Es necesario revisar `LICENSE` y `NOTICE` de cada carpeta antes de cualquier uso en producción.
-- Los adaptadores PEFT conservan una ruta local al modelo base en su configuración original; hay que cargar `Qwen/Qwen2.5-7B-Instruct` explícitamente antes de aplicar el adaptador, o la carga fallará.
-- Riesgo de alucinación y sesgos: no documentados para estos checkpoints. Al derivar de Qwen2.5-Instruct, heredan los sesgos y el comportamiento del modelo base, no evaluados aquí.
-- Dominio muy restringido (Wikispeedia): el ajuste puede degradar el rendimiento fuera de la tarea de navegación, y no se han medido efectos de olvido catastrófico.
-- Idiomas soportados no disponibles; no se puede asumir cobertura multilingüe más allá de la del modelo base.
-- El repositorio no contiene datasets de entrenamiento, conversaciones en bruto, credenciales ni estado de reanudación de optimizador/RNG, lo que limita la reproducibilidad exacta del entrenamiento (aunque no de la inferencia).
-- Coste de infraestructura: 3,77 TB de almacenamiento y verificación SHA-256 de todos los ficheros; la descarga completa no es práctica en entornos de desarrollo convencionales.
-- El informe de experimentos enlazado puede requerir acceso del propietario, lo que impediría contrastar los resultados de forma independiente.
-- La búsqueda web realizada no ha devuelto resultados relevantes sobre este modelo; no se han podido verificar fuentes externas.
+- No es un modelo consolidado: cada checkpoint corresponde a un brazo experimental y un paso de entrenamiento concretos; no debe tratarse como un modelo único listo para uso general.
+- La model card advierte que la disponibilidad de un checkpoint no implica mejora de rendimiento; las evaluaciones están en un informe externo que puede requerir acceso del propietario.
+- El repositorio pesa 3944,9 GB, lo que dificulta su descarga completa; conviene seleccionar entradas concretas del catálogo.
+- Los checkpoints comprimidos con `hf-byte-xor-zstd-v1` requieren ejecutar `restore.py` y verificar SHA-256 antes de cargarlos; no son directamente cargables por Transformers.
+- Los adaptadores PEFT históricos conservan una ruta local al modelo base, por lo que hay que cargar explícitamente `Qwen/Qwen2.5-7B-Instruct` antes del adaptador.
+- Licencia compuesta: los checkpoints 7B usan Apache-2.0, pero los smoke checkpoints `qwen25-3b` usan la Qwen Research License, con posibles restricciones para uso comercial. Es necesario revisar `LICENSE` y `NOTICE` por checkpoint.
+- Idiomas soportados no documentados en este repositorio; las capacidades multilingües dependen del modelo base y no se han evaluado aquí.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser checkpoints de investigación sin despliegue en producción, no hay análisis de sesgo publicados.
+- No se incluyen datasets de entrenamiento, conversaciones en bruto, credenciales ni estado de reanudación de optimizador/RNG, lo que limita la reproducción completa del entrenamiento.
+- El informe de experimentos puede requerir acceso del propietario, lo que restringe la verificación independiente de los resultados.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/hamlab-princeton/wikispeedia-checkpoints-2026-10
-- Dataset de evidencias compañero: https://huggingface.co/datasets/od2961/wikispeedia-evidence-2026-10
-- Informe de experimentos fechado (puede requerir acceso del propietario): https://wikispeedia-evidence-oct6.ldaliberti.chatgpt.site/
-- Licencia Qwen Research License aplicada a los checkpoints históricos de 3B: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
-- Modelo base principal: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Modelo base de las ejecuciones históricas: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Ficheros de licencia y atribución del repositorio: `LICENSE` y `NOTICE` en la raíz del repositorio
+- Repositorio en Hugging Face: https://huggingface.co/hamlab-princeton/wikispeedia-checkpoints-2026-10
+- Dataset de evidencia companion: https://huggingface.co/datasets/od2961/wikispeedia-evidence-2026-10
+- Informe de experimentos con fecha: https://wikispeedia-evidence-oct6.ldaliberti.chatgpt.site/
+- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Modelo base Qwen2.5-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Licencia Qwen Research License (3B): https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE

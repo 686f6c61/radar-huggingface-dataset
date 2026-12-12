@@ -2,42 +2,48 @@
 
 ## Resumen
 
-Kinetix_Combat_Bridge es un repositorio publicado en Hugging Face por el usuario kinetixfx bajo licencia Apache 2.0. La model card asociada no contiene más que la declaración de licencia, por lo que no se dispone de información sobre arquitectura, tamaño, contexto, datos de entrenamiento ni capacidades del supuesto modelo. El repositorio tiene un tamaño de 0.0 GB, lo que sugiere que no incluye pesos ni artefactos de modelo descargables.
+Kinetix_Combat_Bridge es un modelo publicado en Hugging Face por el usuario kinetixfx bajo licencia Apache 2.0. Por el nombre, los enlaces de la model card y el contexto de los repositorios asociados, se trata de un puente semantico (semantic bridge) orientado a la generacion de video o imagen en flujos de trabajo de ComfyUI, probablemente vinculado a un modelo base MiniMax (la URL de Civitai menciona "minimax-h3"). No es un modelo de lenguaje generativo al uso, sino un adaptador o modulo de conexion entre un codificador de texto y un pipeline de difusion.
 
-Por el nombre, "Kinetix_Combat_Bridge" podría sugerir un componente de puente o integración orientado a sistemas de combate (posiblemente en el ámbito de videojuegos o simulación), pero esta interpretación es especulativa y no está respaldada por ningún dato de la model card. No hay evidencia de que se trate de un modelo de lenguaje, de visión o de otro tipo de sistema de IA.
+El repositorio ocupa aproximadamente 0,2 GB, un tamano coherente con un adaptador, un proyector o un conjunto de pesos auxiliares, no con un modelo fundacional completo. La model card es extremadamente escasa: solo incluye la licencia y tres enlaces externos (Civitai, X y GitHub), sin especificaciones tecnicas, datos de entrenamiento ni benchmarks.
 
-Dado que el repositorio no contiene documentación técnica, pesos ni resultados de evaluación, no es posible evaluar su relevancia, rendimiento o idoneidad para ningún caso de uso. La ficha se completa a continuación indicando "no disponible" en todos los campos que no han podido verificarse.
+La relevancia actual del modelo es limitada y muy nichada: interesa a usuarios de ComfyUI que quieran integrar el ecosistema KinetiX en sus pipelines de generacion visual. No hay informacion publica suficiente para evaluarlo como modelo de lenguaje, y su adopcion en Hugging Face es practicamente nula (0 descargas y 2 likes en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (por el nombre y los enlaces, probablemente un adaptador o puente semantico para pipelines de difusion/ComfyUI, no un transformer de lenguaje) |
+| Parametros totales | no disponible (repo de 0,2 GB, compatible con un adaptador o modulo auxiliar) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 0.0 GB) |
+| Formato de pesos | no disponible (el repo no detalla safetensors, GGUF ni otros formatos) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo MoE, un SSM o cualquier otra familia arquitectónica. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+No se ha publicado informacion sobre la arquitectura interna del modelo. El nombre "Combat_Bridge" y la referencia a "semantic bridge" en la URL de Civitai sugieren un componente de conexion semantica entre un codificador de texto y un modelo generativo (posiblemente MiniMax H3, segun la propia URL), dentro del ecosistema de ComfyUI. El repositorio de GitHub asociado (ComfyUI-KinetiX-Bridge) apunta a una integracion como nodo personalizado de ComfyUI.
 
-El tamaño del repositorio (0.0 GB) indica que no se han subido pesos ni ficheros de configuración, por lo que no es posible inspeccionar la arquitectura a partir de los artefactos publicados.
+No hay datos disponibles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas. Tampoco se documenta si el entrenamiento se realizo por destilacion, fine-tuning o entrenamiento desde cero.
 
 ## Capacidades
 
-- No se han documentado capacidades de generación de texto, razonamiento, código, matemáticas o visión.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes ni razonamiento multi-paso.
-- No se han declarado capacidades multilingües (el campo de idiomas no está disponible).
-- No se ha documentado ningún modo especial (thinking mode, visión, audio u otros).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo ni matematicas.
+- Por el contexto de sus enlaces, se orienta a la generacion o condicionamiento de contenido visual (imagen o video) dentro de pipelines de ComfyUI.
+- No hay evidencia de soporte de tool calling ni function calling.
+- No hay evidencia de soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas para este repositorio, ya que no se ha publicado información sobre qué hace el modelo, qué entradas acepta ni qué salidas produce. Cualquier escenario de aplicación sería especulativo. Se recomienda consultar directamente el repositorio de Hugging Face para verificar si se han añadido pesos, documentación o ejemplos de uso con posterioridad a la fecha de actualización registrada (2026-11-09).
+- Integracion en ComfyUI: el modelo se usaria como nodo puente dentro de un grafo de ComfyUI para conectar un codificador de texto con un pipeline de generacion visual, segun indica el repositorio ComfyUI-KinetiX-Bridge.
+- Experimentacion con el ecosistema KinetiX: util para usuarios que ya trabajan con los flujos publicados por kinetixfx en Civitai y quieran reproducirlos localmente.
+- Prototipado de condicionamiento semantico: permite probar como un "puente semantico" traduce instrucciones de texto en representaciones utiles para un modelo de difusion.
+- Investigacion sobre adaptadores: su tamano reducido (0,2 GB) lo hace manejable para estudiar tecnicas de proyeccion o alineamiento entre espacios latentes.
+- Pruebas de compatibilidad de pipelines: sirve para validar la integracion de modulos externos en flujos de ComfyUI antes de adoptar soluciones mas pesadas.
+- Docencia y demostraciones: por su licencia permisiva y su bajo peso, puede usarse en entornos educativos para ilustrar como se conectan componentes en un pipeline generativo.
 
 ## Benchmarks y rendimiento
 
@@ -45,25 +51,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible con precision; con un repo de 0,2 GB, la huella de pesos es pequena, pero el consumo real dependera del modelo base al que se conecte (posiblemente MiniMax H3).
+- GPU recomendadas: no disponible; en la practica, las necesidades vendran marcadas por el pipeline de difusion subyacente, no por este puente.
+- Compatibilidad con GPU de consumo: probablemente si para el adaptador en si, pero el pipeline completo puede requerir GPUs de gama alta (RTX 4090, A100, H100) segun el modelo base.
+- Opciones de despliegue: ComfyUI (integracion nativa mediante el repositorio KinetiX-Bridge); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la categoría, el tamaño ni la tarea del modelo, no es posible identificar alternativas comparables.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (puentes semanticos o adaptadores para ComfyUI), ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene información técnica: únicamente declara la licencia Apache 2.0.
-- El repositorio ocupa 0.0 GB, por lo que probablemente no contiene pesos ni artefactos ejecutables.
-- No se han documentado sesgos, riesgos de alucinación ni limitaciones de contexto o idioma.
-- La licencia Apache 2.0 permite uso comercial, pero al no existir documentación sobre el contenido real del repositorio no puede garantizarse que los artefactos (si se añaden en el futuro) estén cubiertos por dicha licencia.
-- No debe utilizarse en producción sin verificar previamente la existencia de pesos, la documentación técnica y los resultados de evaluación.
+- Documentacion practicamente inexistente: la model card solo contiene la licencia y tres enlaces, sin especificaciones tecnicas ni instrucciones de uso.
+- Adopcion nula en Hugging Face (0 descargas), lo que implica ausencia de validacion por parte de la comunidad.
+- El nombre y los enlaces apuntan a un componente especifico de un ecosistema cerrado (KinetiX + ComfyUI); fuera de ese contexto su utilidad es dudosa.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento en produccion.
+- La licencia Apache 2.0 permite uso comercial del artefacto, pero no aclara las condiciones del modelo base al que se conecta (MiniMax u otros), que pueden tener sus propias restricciones.
+- No se debe asumir que es un modelo de lenguaje: carece de capacidades documentadas de texto, razonamiento o codigo.
+- Fechas de creacion y actualizacion (noviembre de 2026) posteriores a la consulta: conviene verificar la vigencia y posibles actualizaciones del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kinetixfx/Kinetix_Combat_Bridge
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Hugging Face: https://huggingface.co/kinetixfx/Kinetix_Combat_Bridge
+- Civitai: https://civitai.red/models/3045190/kinetix-combat-semantic-bridge-minimax-h3?modelVersionId=3465604
+- Perfil en X: https://x.com/KinetiXFX
+- Repositorio GitHub (ComfyUI-KinetiX-Bridge): https://github.com/luluka-code/ComfyUI-KinetiX-Bridge

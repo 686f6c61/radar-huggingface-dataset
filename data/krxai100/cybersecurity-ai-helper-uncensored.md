@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Cybersecurity-AI-helper-Uncensored es un repositorio publicado en Hugging Face por el usuario Krxai100. Por el nombre y las etiquetas asociadas, se presenta como un modelo orientado a tareas de ciberseguridad y sin los filtros de alineamiento habituales (la etiqueta "uncensored" sugiere la ausencia de rechazos ante peticiones sensibles). No obstante, la informacion disponible publicamente es practicamente nula: no se especifica la arquitectura, el tamano, el contexto, el proceso de entrenamiento ni la licencia.
+Cybersecurity-AI-helper-Uncensored es un ajuste fino (finetune) del modelo Qwen3.5-4B, publicado por el usuario Krxai100 en Hugging Face. Se distribuye en formato GGUF, cuantizado en Q8_0, y va acompañado de un fichero de proyección multimodal (mmproj) en F16 que habilita el procesamiento de imágenes mediante el binario `llama-mtmd-cli` de llama.cpp. El modelo se presenta como un asistente especializado en ciberseguridad y sin censura ("uncensored"), orientado a conversación y análisis técnico.
 
-El repositorio cuenta con cero descargas y un unico "like" en el momento de la consulta, lo que indica que se trata de una publicacion reciente y sin validacion por parte de la comunidad. No se ha publicado model card con especificaciones tecnicas ni resultados de evaluacion.
+El modelo tiene 4.326.350.848 parámetros (aproximadamente 4,3 mil millones) según los metadatos de safetensors, y el repositorio ocupa 5,3 GB, lo que es coherente con una cuantización Q8_0 del modelo de lenguaje más el proyector visual. La arquitectura de referencia es la de Qwen3.5, un transformer denso de la familia Qwen, con capacidades de visión heredadas del modelo base.
 
-Dado que no existe informacion verificable sobre el modelo base, los datos de entrenamiento ni los pesos, esta ficha se limita a documentar lo que consta en el repositorio y a advertir de las limitaciones de evaluar o desplegar un modelo del que no se conocen caracteristicas tecnicas fundamentales.
+Su relevancia es limitada pero concreta: ofrece un modelo pequeño, ejecutable en hardware de consumo, con capacidades multimodales y un sesgo declarado hacia contenido de ciberseguridad sin restricciones de alineamiento. La información publicada por el autor es mínima (no hay detalles de dataset de entrenamiento, licencia ni idiomas), por lo que muchas especificaciones deben tratarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer denso (familia Qwen3.5), con proyector multimodal |
+| Parametros totales | 4.326.350.848 (~4,3 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | Q8_0 (modelo de lenguaje), F16 (proyector mmproj) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (llama.cpp); safetensors referenciados en metadatos |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el numero de parametros, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT. Tampoco consta el modelo base a partir del cual se habria derivado, en caso de ser un fine-tuning.
+El modelo se basa en Qwen3.5-4B, un transformer denso de aproximadamente 4,3 mil millones de parámetros. Sobre esa base se ha realizado un finetune orientado a conversación y a contenido de ciberseguridad, y posteriormente se ha convertido a GGUF mediante Unsloth, que el autor cita como herramienta de entrenamiento y conversión. El repositorio incluye además un fichero `F16-mmproj.gguf`, que es el proyector visual que permite el uso multimodal con `llama-mtmd-cli`; esto implica que el modelo base incorpora capacidades de visión (vision-language model).
 
-La unica informacion disponible es la etiqueta "uncensored", que en la practica indica que el modelo habria sido ajustado para reducir los rechazos ante peticiones que otros modelos alineados bloquearian. No hay documentacion sobre el metodo empleado para ello (abliteration, fine-tuning con datasets sin filtro, etc.) ni sobre el impacto en la calidad general del modelo.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF/DPO o qué técnica de alineamiento (o desalineamiento) se aplicó. El autor indica únicamente que el entrenamiento fue "2x faster with Unsloth", sin más detalles técnicos. Tampoco se documenta ninguna innovación de arquitectura propia: se trata de un finetune estándar sobre la arquitectura Qwen3.5.
 
 ## Capacidades
 
-- No hay documentacion que confirme capacidades especificas mas alla de la generacion de texto implicita en un modelo de lenguaje.
-- El nombre sugiere un enfoque hacia tareas de ciberseguridad, pero no se detalla que tipo de tareas (analisis de vulnerabilidades, redaccion de informes, generacion de scripts, etc.).
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta modo thinking, vision ni audio.
+- Generación de texto conversacional en formato chat, con soporte de plantilla Jinja (`--jinja`).
+- Procesamiento de imágenes (multimodal) mediante el proyector mmproj y el binario `llama-mtmd-cli`.
+- Orientación declarada a tareas de ciberseguridad (análisis, explicación de conceptos, asistencia técnica).
+- Modo "uncensored": el autor indica ausencia de restricciones de alineamiento, lo que afecta al tipo de respuestas que produce.
+- Ejecución local en CPU/GPU mediante llama.cpp.
+- Tool calling / function calling: no disponible en la información publicada.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no disponibles (no se declaran idiomas).
 
 ## Casos de uso
 
-Dado que no se dispone de especificaciones tecnicas verificables, los casos de uso solo pueden plantearse de forma hipotetica y con caracter exploratorio:
-
-- Analisis de informes de seguridad: uso como asistente para resumir o reescribir documentacion tecnica de seguridad, siempre que se valide la calidad de las respuestas con revision humana.
-- Generacion de scripts de automatizacion en entornos controlados: utilidad potencial para redactar borradores de scripts de auditoria o pruebas en laboratorios aislados.
-- Formacion y concienciacion: generacion de ejemplos de escenarios de ataque para materiales educativos, con supervision de un instructor.
-- Investigacion sobre alineamiento y filtros: estudio de como se comporta un modelo sin censura frente a peticiones sensibles, en un entorno de evaluacion controlado.
-- Prototipado rapido de chatbots tecnicos: prueba de concepto en entornos de desarrollo, sin uso en produccion hasta validar el modelo.
-- Exploracion de tecnicas de red teaming: generacion de hipotesis de ataque para ejercicios autorizados, con las salvaguardas legales y eticas correspondientes.
-
-En todos los casos, la ausencia de benchmarks y de model card hace desaconsejable cualquier despliegue en produccion sin una evaluacion propia exhaustiva.
+- Asistencia en análisis de seguridad: el modelo puede explicar conceptos de ciberseguridad, interpretar trazas y ayudar a redactar informes técnicos, aprovechando su finetune específico en el dominio.
+- Revisión de configuraciones y scripts: al estar orientado a seguridad, puede ayudar a identificar malas prácticas en ficheros de configuración o scripts, siempre con validación humana.
+- Análisis de capturas o diagramas: gracias al proyector multimodal, puede describir imágenes de pantallas, diagramas de red o capturas de herramientas de seguridad.
+- Laboratorios y formación: útil en entornos controlados (CTFs, laboratorios de prácticas) para generar explicaciones y pistas sobre técnicas de seguridad.
+- Despliegue local en estaciones de trabajo: con ~4,3 B de parámetros en Q8_0, cabe en GPU de consumo y permite uso offline sin enviar datos a la nube, algo relevante en contextos de seguridad.
+- Prototipado de chatbots especializados: sirve como base para experimentar con asistentes de dominio acotado en llama.cpp u Ollama.
+- Investigación sobre modelos sin alineamiento: útil para estudiar el comportamiento de modelos "uncensored" en tareas de evaluación de seguridad.
 
 ## Benchmarks y rendimiento
 
@@ -55,33 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no consta el formato de pesos (safetensors, GGUF, etc.), por lo que no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el fichero Q8_0 de un modelo de ~4,3 B ocupa aproximadamente 4,5-5 GB; con overhead de contexto, se recomienda al menos 6-8 GB de VRAM para GPU, o ejecución en CPU con suficiente RAM.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090; en el extremo profesional, A100/H100 no son necesarias para este tamaño.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 8 GB o más en Q8_0; con cuantizaciones menores (no publicadas en este repo) cabría en 6 GB.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), y por compatibilidad de formato GGUF, potencialmente Ollama u otros runners compatibles; vLLM/TGI no aplican directamente al GGUF publicado.
+- Latencia y throughput: no disponibles; dependerán del hardware y del backend.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer el tamano, la arquitectura y la licencia del modelo. Existen repositorios de la comunidad orientados a ciberseguridad y modelos sin censura (por ejemplo, variantes derivadas de Llama o Mistral con ajustes especificos), pero sin datos tecnicos de este repositorio cualquier comparacion seria especulativa.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cybersecurity-AI-helper-Uncensored | ~4,3 B | no disponible | Sí (mmproj) | no disponible | GGUF en HF |
+| Qwen3.5-4B (base) | ~4,3 B | no disponible | Según variante | según Qwen | HF |
+| Qwen2.5-3B / 7B | 3 B / 7 B | hasta 128K (según variante) | No en todas | Apache 2.0 (típico) | HF |
+| Llama 3.2 3B | 3 B | 128K | Sí (variante 11B/90B) | Llama license | HF |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Cybersecurity-AI-helper-Uncensored | no disponible | no disponible | no disponible | Hugging Face (0 descargas) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+La comparación es aproximada: al no publicarse benchmarks ni licencia, no es posible establecer una comparación de rendimiento rigurosa. Frente a los modelos base de Qwen o Llama, la diferencia principal es el finetune de dominio y la ausencia declarada de alineamiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se conocen arquitectura, tamano, datos de entrenamiento ni proceso de ajuste.
-- Licencia no especificada: no se puede determinar si el uso comercial esta permitido; en la practica, esto bloquea cualquier uso profesional hasta aclararlo con el autor.
-- Etiqueta "uncensored": implica un mayor riesgo de generar contenido danino, sesgado o inseguro; requiere salvaguardas adicionales en cualquier despliegue.
-- Riesgo elevado de alucinacion: sin benchmarks ni evaluacion publica, no hay evidencia de la calidad de las respuestas.
-- Cero descargas y sin validacion de la comunidad: no existen referencias externas que confirmen el comportamiento del modelo.
-- Posible uso dual: un modelo orientado a ciberseguridad sin filtros puede emplearse tanto para defensa como para actividades maliciosas; el despliegue exige controles de acceso y registro de uso.
-- Idiomas no declarados: no se puede garantizar un rendimiento adecuado en castellano.
-- Sin garantias de mantenimiento: el repositorio no muestra actividad posterior a su creacion.
+- Licencia no declarada: no se puede garantizar el uso comercial; debe consultarse al autor antes de cualquier despliegue en producción.
+- Modelo "uncensored": puede generar contenido dañino, instrucciones peligrosas o material ilegal; requiere filtros y supervisión si se expone a usuarios.
+- Riesgo elevado de alucinación: es un modelo pequeño (~4,3 B) y no se documenta su entrenamiento ni evaluaciones.
+- Sin información sobre sesgos, idiomas ni contexto máximo; el comportamiento multilingüe es incierto.
+- El uso en ciberseguridad debe limitarse a entornos autorizados y con fines defensivos o formativos.
+- El repositorio tiene muy poca tracción (79 descargas, 2 likes) y no hay garantía de mantenimiento o soporte.
+- La model card es mínima; no hay documentación de dataset, evaluación ni limitaciones por parte del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Krxai100/Cybersecurity-AI-helper-Uncensored
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Unsloth (herramienta citada): https://github.com/unslothai/unsloth
+- llama.cpp (backend de ejecución): https://github.com/ggml-org/llama.cpp

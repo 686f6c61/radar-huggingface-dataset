@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "sraivante/LMLM_11M",
+  "slug": "sraivante-lmlm_11m",
+  "author": "sraivante",
+  "url": "https://huggingface.co/sraivante/LMLM_11M",
+  "created_at": "2026-12-12T07:15:32.000Z",
+  "updated_at": "2026-12-12T07:15:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "small-language-model",
+    "from-scratch",
+    "gpt",
+    "rope",
+    "rmsnorm",
+    "custom-code",
+    "scaling",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:roneneldan/TinyStories",
+    "dataset:allenai/soda",
+    "dataset:wikimedia/wikipedia",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11014400,
+  "parameters_human": "11.0M",
+  "storage_bytes": 44062072,
+  "storage_human": "44 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HellaSwag (validation, 10,042 items)",
+      "metric": "acc_norm (length-normalised, own scorer)",
+      "value": 26.06
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag (validation, 10,042 items)",
+      "metric": "acc (own scorer)",
+      "value": 26.55
+    }
+  ],
+  "sources": []
+}

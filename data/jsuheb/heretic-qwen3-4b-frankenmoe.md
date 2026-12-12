@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Heretic-Qwen3-4B-frankenmoe es un modelo experimental publicado por el usuario jsuheb en Hugging Face, construido mediante la fusión de cinco variantes "heretic" (abliterated o desbloqueadas) de la familia Qwen3-4B: dos derivadas de Qwen3-4B-Instruct-2507, dos de Qwen3-4B-Thinking-2507 y una de Qwen3-4B-Base. El resultado se empaqueta como un modelo de arquitectura `qwen3_moe` con 14.781.318.656 parámetros totales, generado con herramientas de merge tipo mergekit/lazymergekit.
+Heretic-Qwen3-4B-frankenmoe es un modelo experimental creado por el usuario jsuheb mediante la fusión de cinco variantes "abliterated" (es decir, con los mecanismos de rechazo internos eliminados o atenuados) de la familia Qwen3-4B. El resultado es un modelo con arquitectura MoE (mixture of experts) construido a partir de cinco expertos de 4.000 millones de parámetros cada uno, sumando un total de 14.781.318.656 parámetros reales según los ficheros safetensors del repositorio.
 
-La propuesta del modelo es convertir varios expertos de 4B en un único MoE sintético ("frankenmoe"), de modo que la inferencia active solo una fracción de los parámetros en cada paso. Es un artefacto de investigación orientado a explorar técnicas de model merging y arquitecturas MoE artificiales, no un modelo con entrenamiento propio ni evaluación publicada.
+La técnica utilizada es frankenmoe, una variante de mergekit que combina las capas de distintos modelos densos para construir un modelo con arquitectura Qwen3MoE. El objetivo es preservar simultáneamente las capacidades de instrucción y razonamiento de cada experto original, eliminando a la vez las restricciones de contenido impuestas por el alineamiento original de Qwen3. El modelo se distribuye bajo licencia Apache 2.0, aunque el acceso está restringido y requiere aceptar condiciones en Hugging Face.
 
-Es relevante ahora precisamente por su carácter experimental: ilustra cómo la comunidad combina variantes desbloqueadas de Qwen3 con técnicas de merge para producir modelos con mayor capacidad aparente sin reentrenamiento. No obstante, carece de benchmarks, de documentación de dataset y de garantías de calidad, y su acceso está restringido en Hugging Face.
+El modelo es relevante como ejemplo de las técnicas de fusión y "desalineamiento" que proliferan en la comunidad open source, pero debe considerarse estrictamente experimental: no hay benchmarks publicados, la información de idiomas no está disponible y el número de descargas es muy reducido (8 descargas, 0 likes en el momento de la consulta).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_moe (MoE sintético construido por merge) |
-| Parámetros totales | 14.781.318.656 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (heredada de la familia Qwen3, sin confirmar) |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Arquitectura | Qwen3MoE (mixture of experts construido por fusión frankenmoe) |
+| Parametros totales | 14.781.318.656 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (los modelos Qwen3-4B base soportan 262.144 tokens, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | no disponible (solo safetensors en el repo; no hay GGUF publicado) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se entrena desde cero: es el producto de un merge de cinco checkpoints. Los tags indican `mergekit` y `lazymergekit`, y la arquitectura declarada es `qwen3_moe`, lo que sugiere que el merge convierte las capas densas de los modelos Qwen3-4B de origen en una estructura de mezcla de expertos, presumiblemente con enrutamiento por token. Los modelos fuente son variantes "heretic" (abliterated) de Qwen3-4B-Instruct-2507, Qwen3-4B-Thinking-2507 y Qwen3-4B-Base, cada una con sesgos de alineación eliminados por sus respectivos autores.
+El modelo no ha sido entrenado desde cero: es el producto de una fusión de tipo frankenmoe realizada con mergekit y lazymergekit. La técnica frankenmoe combina las capas de varios modelos densos (en este caso, cinco variantes de Qwen3-4B) para producir un modelo con arquitectura MoE, donde cada experto procede de uno de los modelos fuente. Los cinco modelos base son: p-e-w/Qwen3-4B-Instruct-2507-heretic, thewallran/Qwen3-4B-Instruct-2507-heretic, usedcvnt/Qwen3-4B-Thinking-2507-heretic, georgehenney/Qwen3-4B-Thinking-2507-heretic y Lambent/Qwen3-4B-Base-custom-heresy.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en el proceso de merge (los modelos base sí los tuvieron, pero no se documenta el pipeline de fusión). Tampoco se detalla la configuración exacta del merge (método, pesos, capas afectadas) ni el número de expertos por capa. La innovación principal es la propia construcción del MoE por fusión, una técnica que busca combinar capacidades de varios modelos sin coste de entrenamiento, aunque con riesgo de degradación de coherencia.
+Cada uno de esos modelos base es a su vez una variante "heretic" de Qwen3-4B, es decir, una versión sometida a procesos de abliteration que eliminan o atenúan la dirección de rechazo en el espacio de activaciones. La fusión mezcla dos expertos orientados a instrucción (Instruct-2507), dos orientados a razonamiento (Thinking-2507) y uno derivado del modelo base. No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni sobre si se aplicaron etapas de RLHF o DPO en la fusión (los modelos base sí las tuvieron, pero la ficha no las detalla).
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades de Qwen3-4B-Instruct y Qwen3-4B-Thinking, aunque el merge puede alterar su comportamiento.
-- Modo thinking: incorpora variantes Thinking-2507, por lo que podría soportar razonamiento explícito en cadena, sin confirmación documentada.
-- Código y matemáticas: capacidades propias de Qwen3-4B, no verificadas tras el merge.
-- Tool calling / function calling: no documentado; Qwen3 lo soporta, pero no hay garantía en este merge.
-- Agentes y razonamiento multi-paso: no documentado.
-- Multilingüismo: no disponible; los idiomas no están declarados en la ficha.
-- Capacidades especiales (visión, audio): no disponibles; el modelo es solo texto.
+- Generación de texto en modo instrucción, heredada de los expertos Instruct-2507.
+- Razonamiento multi-paso en modo "thinking", heredado de los expertos Thinking-2507, con etiquetas think.
+- Capacidades de código y matemáticas propias de la familia Qwen3-4B.
+- Soporte de tool calling y function calling (heredado de Qwen3-4B-Instruct-2507).
+- Capacidades multilingües de Qwen3 (idiomas exactos no confirmados en esta ficha).
+- Comportamiento menos restrictivo en contenido sensible gracias a la abliteration de los modelos base.
+- No se ha confirmado soporte de visión ni audio.
 
 ## Casos de uso
 
-- Investigación en model merging: usar el modelo como banco de pruebas para estudiar cómo afecta la fusión de cinco checkpoints a la coherencia y al enrutamiento de un MoE sintético, comparando salidas con los modelos fuente.
-- Experimentos de ablación y alineación: analizar el efecto de combinar variantes "heretic" sobre el comportamiento del modelo en tareas sensibles, siempre en entornos controlados y con revisión ética.
-- Generación de texto creativo sin restricciones: el carácter abliterated de las fuentes lo hace adecuado para explorar estilos y contenidos que los modelos alineados rechazan, con supervisión humana.
-- Prototipado de razonamiento en cadena: aprovechar las variantes Thinking para experimentar con cadenas de razonamiento en tareas de lógica y matemáticas, validando manualmente los resultados.
-- Evaluación comparativa de arquitecturas MoE artificiales: medir latencia y calidad frente a Qwen3-4B denso para determinar si el merge aporta ventajas reales.
-- Docencia y divulgación: ilustrar en talleres cómo se construye un MoE por fusión y qué limitaciones tiene, usando el repositorio como ejemplo práctico.
+- Investigación sobre abliteration y fusión de modelos: sirve como caso de estudio para analizar cómo interactúan cinco expertos con distintos grados de desalineamiento en una arquitectura MoE.
+- Generación creativa sin restricciones de contenido: para escritura de ficción, guiones o narrativa que requiera temáticas que los modelos alineados rechazan, con la advertencia de revisión humana obligatoria.
+- Experimentación con arquitecturas MoE en hardware limitado: al tener 14,8 mil millones de parámetros totales, permite probar técnicas de enrutamiento y offloading en GPUs de gama alta de consumo.
+- Evaluación comparativa de calidad entre expertos: al fusionar variantes Instruct y Thinking, permite estudiar qué experto domina en cada tipo de tarea.
+- Desarrollo de pipelines de razonamiento con etiquetas think: útil para prototipar sistemas de chain-of-thought en entornos de investigación.
+- Base para nuevos merges comunitarios: dado su carácter experimental, puede servir como punto de partida para fusiones posteriores con otros modelos Qwen3-4B.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +52,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 29,6 GB (tamaño del repo), por encima de una RTX 4090 de 24 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 15-16 GB, viable en RTX 4090, RTX 3090 o A6000.
-- VRAM estimada en cuantización de 4 bits: en torno a 8-9 GB, viable en RTX 4070 Ti, RTX 4080 o superiores.
-- GPU recomendadas: A100 40/80 GB, H100, L40S para FP16; RTX 4090/3090 para 8 bits; consumer de gama alta para 4 bits.
-- Despliegue: al no haber GGUF publicado, sería necesario convertir los safetensors; opciones viables serían vLLM o TGI (si soportan `qwen3_moe`), llama.cpp/Ollama tras conversión a GGUF, y transformers con `device_map="auto"`.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 29,6 GB (coincide con el tamaño del repo), por lo que no cabe en GPUs de consumo de 24 GB sin cuantización.
+- VRAM estimada en cuantización de 8 bits: en torno a 15-16 GB, viable en RTX 4090 (24 GB) y RTX 3090 (24 GB).
+- VRAM estimada en cuantización de 4 bits: en torno a 8-9 GB, viable en RTX 4070 Ti, RTX 4080 y GPUs con 12 GB o más.
+- GPU recomendadas para FP16: A100 40/80 GB, H100, L40S.
+- No hay ficheros GGUF publicados en el repositorio, por lo que el despliegue con llama.cpp u Ollama requeriría convertir los pesos previamente.
+- Opciones de despliegue: vLLM (si soporta la arquitectura qwen3_moe del merge), TGI y transformers con mergekit. La compatibilidad exacta con cada runtime no está confirmada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Heretic-Qwen3-4B-frankenmoe | 14,78B (MoE sintético) | no disponible | apache-2.0 | Gated en HF |
-| Qwen3-4B-Instruct-2507 | 4B | 256K (según Qwen) | apache-2.0 | Público en HF |
-| Qwen3-4B-Thinking-2507 | 4B | 256K (según Qwen) | apache-2.0 | Público en HF |
-| Qwen3-30B-A3B | 30B totales / 3B activos | 256K (según Qwen) | apache-2.0 | Público en HF |
-
-La comparación es aproximada: los datos de contexto de los Qwen3 originales provienen de la documentación oficial de Qwen y no de la ficha de este merge. El frankenmoe no tiene benchmarks que permitan comparar rendimiento con los modelos densos de 4B ni con el MoE oficial de 30B.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Heretic-Qwen3-4B-frankenmoe | 14,8 B (MoE) | no disponible | Apache 2.0 | Gated, 8 descargas | Fusión frankenmoe experimental |
+| Qwen3-4B-Instruct-2507 | 4 B (denso) | 262.144 tokens | Apache 2.0 | Público, ampliamente usado | Modelo original alineado |
+| Qwen3-30B-A3B | 30 B totales / 3 B activos | 262.144 tokens | Apache 2.0 | Público | MoE oficial de Qwen, con benchmarks publicados |
+| p-e-w/Qwen3-4B-Instruct-2507-heretic | 4 B (denso) | 262.144 tokens | Apache 2.0 | Público | Uno de los expertos fuente, abliterated |
 
 ## Limitaciones y advertencias
 
-- Sin benchmarks ni evaluación publicada: no hay evidencia de que el merge preserve la calidad de los modelos fuente.
-- Riesgo elevado de alucinación y degradación de coherencia por la fusión de cinco checkpoints con comportamientos distintos.
-- Modelos fuente "heretic"/abliterated: sesgos de alineación eliminados, mayor probabilidad de contenido tóxico, sesgado o inseguro; no apto para producción sin filtros.
-- Idiomas no declarados: no se garantiza un rendimiento multilingüe fiable.
-- Contexto no confirmado: aunque Qwen3 soporta ventanas largas, el merge no documenta la longitud efectiva.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso automatizado.
-- Licencia apache-2.0 heredada, pero la naturaleza experimental y la falta de documentación desaconsejan uso comercial sin validación previa.
-- Sin cuantizaciones oficiales (GGUF, AWQ, GPTQ): el despliegue en hardware consumer requiere conversión manual.
+- Modelo estrictamente experimental: no hay benchmarks, evaluaciones ni validación independiente publicada.
+- La abliteration de los modelos base elimina mecanismos de rechazo, lo que incrementa el riesgo de generar contenido dañino, ilegal o sesgado sin filtros.
+- Riesgo elevado de alucinación: la fusión de expertos puede producir incoherencias entre capas y degradar la coherencia factual.
+- El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso en producción automatizada.
+- No se han confirmado los idiomas soportados ni la longitud de contexto efectiva tras la fusión.
+- La compatibilidad con runtimes de inferencia (vLLM, llama.cpp, TGI) no está verificada para esta arquitectura MoE fusionada.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo abliterated puede acarrear riesgos legales y reputacionales según la jurisdicción.
+- El número de descargas (8) y likes (0) indica una adopción prácticamente nula, sin comunidad de soporte.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jsuheb/Heretic-Qwen3-4B-frankenmoe
-- Modelo base 1: https://huggingface.co/p-e-w/Qwen3-4B-Instruct-2507-heretic
-- Modelo base 2: https://huggingface.co/thewallran/Qwen3-4B-Instruct-2507-heretic
-- Modelo base 3: https://huggingface.co/usedcvnt/Qwen3-4B-Thinking-2507-heretic
-- Modelo base 4: https://huggingface.co/georgehenney/Qwen3-4B-Thinking-2507-heretic
-- Modelo base 5: https://huggingface.co/Lambent/Qwen3-4B-Base-custom-heresy
+- Modelo en Hugging Face: https://huggingface.co/jsuheb/Heretic-Qwen3-4B-frankenmoe
+- Experto fuente 1: https://huggingface.co/p-e-w/Qwen3-4B-Instruct-2507-heretic
+- Experto fuente 2: https://huggingface.co/thewallran/Qwen3-4B-Instruct-2507-heretic
+- Experto fuente 3: https://huggingface.co/usedcvnt/Qwen3-4B-Thinking-2507-heretic
+- Experto fuente 4: https://huggingface.co/georgehenney/Qwen3-4B-Thinking-2507-heretic
+- Experto fuente 5: https://huggingface.co/Lambent/Qwen3-4B-Base-custom-heresy
 - mergekit: https://github.com/arcee-ai/mergekit
+- Qwen3 (familia original): https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507

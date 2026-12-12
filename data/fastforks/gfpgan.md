@@ -2,110 +2,120 @@
 
 ## Resumen
 
-GFPGAN (Generative Facial Prior GAN) es un modelo de restauracion de rostros ciegos (blind face restoration) publicado originalmente por Wang et al. en CVPR 2021 y desarrollado por Tencent ARC. El repositorio `fastforks/gfpgan` es una model card de integracion: no aloja pesos propios, sino que documenta como el paquete `fastforks` descarga los pesos oficiales de los autores, los verifica mediante SHA-256 y los ejecuta con dos backends (`portable` y `kernels`).
+GFPGAN v1.4 es un modelo de restauración ciega de rostros (blind face restoration) publicado originalmente por Xiaoming Li y colaboradores de Tencent ARC en CVPR 2021. El modelo combina un encoder U-Net cuyas características modulan espacialmente un generador de rostros StyleGAN2 preentrenado, aprovechando el prior facial generativo aprendido para reconstruir detalles realistas en caras degradadas por desenfoque, submuestreo, ruido o compresión JPEG.
 
-El modelo combina un encoder U-Net cuyas caracteristicas modulan espacialmente (spatial feature transform) un generador de rostros StyleGAN2 preentrenado, usando ese prior facial generativo para reconstruir caras degradadas por desenfoque, submuestreo, ruido y compresion JPEG. La entrada es un recorte de rostro alineado de 512 x 512 pixeles (alineacion FFHQ); la deteccion, el alineamiento y el pegado del rostro en la imagen original no forman parte del modelo.
+La entrada es un recorte facial alineado de 512 x 512 píxeles (alineación FFHQ); la detección, el alineamiento y el pegado del rostro de vuelta a la imagen original no forman parte del modelo y deben resolverse externamente. La salida es una imagen RGB restaurada y reescalada por un factor `model.scale` respecto a la entrada, en rango [0, 1]. El modelo está entrenado sobre FFHQ (70 000 rostros redimensionados a 512 x 512) con degradaciones sintéticas.
 
-Es relevante para desarrolladores porque ofrece una integracion reproducible y medida de un modelo clasico de restauracion, con paridad numerica verificada frente al codigo original y benchmarks de latencia y memoria en una GPU consumer (RTX 5060 Ti 16 GB). La variante documentada es `gfpgan-v1.4@1`, con licencia Apache-2.0 y uso comercial permitido.
+El repositorio `fastforks/gfpgan` no contiene pesos: es una model card que documenta la integración del modelo en la librería `fastforks`, la cual descarga los pesos originales de los enlaces del autor y los verifica mediante SHA-256. La licencia del código y de los pesos es Apache-2.0, lo que permite uso comercial. Es relevante ahora como referencia de empaquetado reproducible y de optimización de inferencia (kernels CUDA propios, `torch.compile`, TensorRT) sobre un modelo clásico de restauración facial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net encoder + StyleGAN2 (generative facial prior, spatial feature transform) |
+| Arquitectura | U-Net encoder con modulación espacial sobre generador StyleGAN2 (GFPGAN v1.4) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | fp16 (por defecto en GPU), fp32; no se documentan cuantizaciones enteras |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
-| Licencia | Apache-2.0 (codigo y pesos); uso comercial permitido |
-| Formato de pesos | `.pth` (PyTorch, `GFPGANv1.4.pth`); no se alojan en el repo, se descargan de los releases de TencentARC |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantizacion | fp32, fp16 (portable y kernels); TensorRT fp16 |
+| Idiomas soportados | no aplica (modelo de visión) |
+| Licencia | Apache-2.0 (código y pesos) |
+| Formato de pesos | `.pth` (PyTorch, enlace del autor); descarga gestionada por `fastforks` con verificación SHA-256 |
+| Tarea | Restauración de imagen (image-to-image) |
+| Entrada | Recorte facial RGB alineado 512 x 512 (FFHQ); cualquier H x W >= 512 con padding a múltiplo de 32 |
+| Salida | Imagen RGB restaurada, escala `model.scale` respecto a la entrada, float32 en [0, 1] |
+| Backends | `portable`, `kernels` |
+| Nivel | experimental |
 
 ## Arquitectura y entrenamiento
 
-GFPGAN v1.4 emplea un encoder U-Net que extrae caracteristicas del rostro degradado y las inyecta en un generador StyleGAN2 preentrenado mediante spatial feature transform, de modo que el prior facial generativo guia la reconstruccion de detalles plausibles. El modelo opera sobre recortes alineados de 512 x 512 (alineacion FFHQ) y produce una salida reescalada por `model.scale` respecto a la entrada. La entrada admite cualquier resolucion H x W >= 512, con padding a multiplo de 32, y el parametro `tile=` permite procesar imagenes grandes por teselas solapadas al estilo de ComfyUI.
+GFPGAN sigue un diseño de restauración facial ciega con prior generativo: un encoder U-Net procesa el recorte facial degradado y sus características se inyectan mediante transformación de características espaciales (spatial feature transform) en un generador StyleGAN2 de rostros preentrenado. Este prior facial generativo permite sintetizar texturas plausibles (poros, líneas de ojos, detalle de piel) que un modelo puramente regresivo no recuperaría.
 
-El entrenamiento se realizo sobre Flickr-Faces-HQ (FFHQ, 70 000 rostros redimensionados a 512 x 512) con degradaciones sinteticas de desenfoque, submuestreo, ruido y JPEG; el prior StyleGAN2 tambien se entreno sobre FFHQ. La model card no documenta el numero de tokens ni detalles de RLHF/DPO (no aplica a un modelo de restauracion). La innovacion tecnica principal es el uso del prior generativo facial para restaurar identidad y textura en rostros muy degradados, en lugar de depender solo de una perdida de reconstruccion.
+El entrenamiento utiliza FFHQ (70 000 rostros redimensionados a 512 x 512) con degradaciones sintéticas que incluyen desenfoque, submuestreo, ruido y compresión JPEG. El prior StyleGAN2 también se entrena sobre FFHQ. El modelo card no documenta el número de tokens ni detalles de RLHF/DPO (no aplica a un modelo de imagen). La innovación destacable del empaquetado `fastforks` son los kernels CUDA propios (`cudnn_hacc`, `style_weights`) que aceleran la inferencia un 1,2x frente al código original y al backend portable.
 
 ## Capacidades
 
-- Restauracion ciega de rostros: recupera detalle e identidad a partir de recortes degradados.
-- Superresolucion y upscaling de imagen con factor `model.scale`.
-- Restauracion de imagen en general (pipeline `image-to-image`).
-- Procesamiento por teselas (`tile=`) para imagenes de gran tamano.
-- Ejecucion en dos backends: `portable` (PyTorch) y `kernels` (kernels CUDA propios, `cudnn_hacc`).
-- Verificacion de integridad de pesos mediante SHA-256.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual.
+- Restauración de rostros degradados: recupera detalle facial a partir de recortes 512 x 512 con desenfoque, ruido, submuestreo o artefactos JPEG.
+- Superresolución de caras: reescala la entrada por el factor `model.scale`, generando una salida de mayor resolución.
+- Procesamiento por teselas: el parámetro `tile=` permite procesar imágenes grandes en teselas solapadas (equivalente a ComfyUI).
+- Entrada de cualquier tamaño H x W >= 512 con padding automático a múltiplo de 32.
+- No incluye detección ni alineamiento facial: requiere preprocesado externo (p. ej. detector de caras + alineación FFHQ).
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo puramente de imagen a imagen.
+- No tiene capacidades multilingües ni de texto.
 
 ## Casos de uso
 
-- Restauracion de fotos antiguas o escaneadas: se recorta el rostro alineado a 512 x 512, se pasa por el modelo y se recompone en la imagen original; el prior StyleGAN2 recupera texturas faciales perdidas por el escaneo.
-- Mejora de retratos de baja resolucion en pipelines de e-commerce o catalogos: el modelo reescala la imagen por `model.scale` y reduce el ruido y el artefacto JPEG de fotos de producto.
-- Preprocesado para reconocimiento facial: restaurar rostros degradados antes de pasarlos a un sistema de verificacion de identidad, aprovechando que el modelo reconstruye rasgos plausibles.
-- Restauracion de fotogramas en video de vigilancia: aplicar el modelo por fotograma con `tile=512` para rostros de baja calidad, teniendo en cuenta la latencia de ~18-22 ms por recorte en GPU consumer.
-- Limpieza de datasets de imagenes: restaurar y homogeneizar rostros de un corpus antes de entrenar otros modelos, con procesamiento por lotes y verificacion de integridad de pesos.
-- Integracion en flujos de edicion tipo ComfyUI: el modo por teselas reproduce el comportamiento de ComfyUI, lo que facilita incorporar la restauracion como nodo en pipelines de generacion de imagen.
-- Despliegue en produccion con backend `kernels`: usar los kernels CUDA propios para reducir la latencia (~18,0 ms frente a 21,9 ms del codigo original) cuando la GPU objetivo tenga kernel precompilado.
+- Restauración de fotografías antiguas o escaneadas: el modelo recupera detalle facial en retratos degradados por el tiempo, el escaneo o la compresión, siempre que se recorten y alineen previamente los rostros a 512 x 512.
+- Mejora de fotogramas de vídeo de baja calidad: aplicando el modelo por fotograma sobre los recortes faciales detectados y alineados, se puede mejorar la nitidez de rostros en material de vigilancia o grabaciones antiguas.
+- Preprocesado para pipelines de reconocimiento facial: la restauración previa puede mejorar la calidad de la entrada a sistemas de verificación de identidad en condiciones de baja resolución.
+- Restauración en aplicaciones de edición fotográfica: integrable como paso de mejora facial en herramientas de retoque, con procesamiento por teselas para imágenes de alta resolución.
+- Generación de datasets sintéticos de caras restauradas: útil para aumentar la calidad de conjuntos de entrenamiento de otros modelos de visión que requieran rostros nítidos.
+- Restauración por lotes en servidores con GPU consumer: con 0,5 GiB de memoria pico en fp16 a 512 x 512, cabe holgadamente en GPUs de 8 GB y permite procesar lotes grandes con latencias de ~20 ms por imagen.
+- Integración en pipelines de CI/CD de visión: la verificación SHA-256 de pesos y la paridad numérica con el código original (max |diff| <= 6,3e-06 en CPU fp32) facilitan tests de regresión reproducibles.
 
 ## Benchmarks y rendimiento
 
-Restauracion sintetica, 512 x 512, en RTX 5060 Ti 16 GB (sm_120), fp16:
+Precisión en el dataset público DAEFR CelebA-Test (3 000 caras alineadas 512 x 512, PSNR / SSIM en RGB):
 
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico asignada/reservada (MiB) portable | Memoria pico kernels (MiB) |
-|---|---|---|---|---|---|---|
-| `gfpgan-v1.4` | 21,9 | 21,2 | 18,0 | 1,2x | 505 / 528 | 473 / 530 |
+| Variante | Original fp32 | Portable | Portable fp32 | Kernels |
+|---|---|---|---|---|
+| `gfpgan-v1.4` | 20,91 / 0,5855 | 20,90 / 0,5854 | 20,91 / 0,5855 | 20,90 / 0,5854 |
 
-Arranque y primera llamada:
+Rendimiento de inferencia (512 x 512, RTX 5060 Ti 16 GB, sm_120):
 
-| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
-|---|---|---|---|---|---|---|
-| `gfpgan-v1.4` | 0,86 | 1,04 | 0,78 | 0,33 | 0,25 | 0,07 |
+| Métrica | Original | Portable | Kernels |
+|---|---|---|---|
+| Tiempo (ms) | 21,9 | 21,2 | 18,0 |
+| Memoria pico asignada / reservada (MiB) | 563 / 670 | 505 / 528 | 473 / 530 |
+| Carga del modelo (s) | 0,86 | 1,04 | 0,78 |
+| Primera llamada (s) | 0,33 | 0,25 | 0,07 |
 
-`torch.compile` y TensorRT:
+Optimizaciones adicionales (512 x 512):
 
-| Modelo | Entrada | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Compilacion en frio (s) | Build ONNX + engine (s) |
-|---|---|---|---|---|---|---|---|
-| `gfpgan-v1.4` | 512x512 | 21,2 | 12,5 | 15,8 | 18,0 | 27,3 | 115 |
+| Configuración | Tiempo | Memoria pico asignada / reservada (MiB) | Preparación |
+|---|---|---|---|
+| Portable | 21,2 ms | 505 / 528 | — |
+| `torch.compile` | 12,5 ms | 360 / 428 | 27,3 s (primera llamada en frío) |
+| TensorRT fp16 | 15,8 ms | 609 / 644 | 115 s (build ONNX + engine) |
+| Kernels | 18,0 ms | 473 / 530 | — |
 
-Paridad con el codigo original: en CPU y float32, diferencia maxima absoluta <= 6,3e-06; en GPU y float16 (por defecto), error medio absoluto <= 0,00051 y p99 <= 0,0022 sobre la imagen de salida.
+Paridad con el código original: CPU fp32 max |diff| <= 6,3e-06; GPU fp16 (portable y kernels) mean |diff| <= 0,00051 y p99 <= 0,0022.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~0,5 GiB de memoria pico asignada en fp16 para 512 x 512 (0,6 GiB reservada); el backend `kernels` baja a ~473 MiB asignados.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte para el backend elegido; los benchmarks se hicieron en RTX 5060 Ti 16 GB (sm_120). El backend `kernels` requiere un kernel precompilado para la arquitectura de la GPU y un driver NVIDIA reciente.
-- Cabe en GPU consumer: si, con menos de 1 GiB de VRAM para recortes de 512 x 512; imagenes mayores requieren `tile=` para acotar memoria.
-- Opciones de despliegue: paquete `fastforks` (`pip install fastforks`), con `mode="portable"` o `mode="kernels"`; tambien `torch.compile` (12,5 ms) y exportacion a TensorRT fp16 (15,8 ms, con 115 s de build).
-- Latencia y throughput: ~18-22 ms por recorte de 512 x 512 en la GPU de referencia; primera llamada entre 0,07 y 0,33 s segun backend.
+- VRAM estimada: ~0,5 GiB de memoria pico asignada en fp16 a 512 x 512 (505 MiB portable, 473 MiB kernels); ~0,6 GiB reservada. Con `torch.compile` baja a 360 MiB asignados.
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA; probado en RTX 5060 Ti 16 GB (sm_120). Para lotes grandes o imágenes de mayor resolución conviene más VRAM.
+- Cabe en GPU consumer: sí, holgadamente en cualquier GPU con 4 GB o más (RTX 3060, RTX 4060, RTX 4090, etc.).
+- Opciones de despliegue: librería `fastforks` (`pip install fastforks`), backends `portable` (PyTorch) y `kernels` (kernels CUDA propios), `torch.compile` y TensorRT fp16. El modelo original también se puede ejecutar con el código de TencentARC.
+- Latencia y throughput: ~18-22 ms por imagen 512 x 512 en RTX 5060 Ti; con `torch.compile` ~12,5 ms. El procesamiento por teselas permite imágenes mayores con coste proporcional al número de teselas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Entrada | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| GFPGAN v1.4 (este) | U-Net + StyleGAN2 prior | recorte alineado 512 x 512 | Apache-2.0 | pesos en releases de TencentARC; integracion en `fastforks` | Paridad verificada, backends portable/kernels |
-| CodeFormer | Transformer + prior de codigo | recorte alineado | no disponible en esta ficha | no disponible en esta ficha | Alternativa de restauracion facial; no se aportan datos comparativos |
-| RestoreFormer | Transformer | recorte alineado | no disponible en esta ficha | no disponible en esta ficha | Alternativa de restauracion facial; no se aportan datos comparativos |
+| GFPGAN v1.4 (fastforks) | Restauración facial con prior StyleGAN2 | 512 x 512 | Apache-2.0 | Hugging Face (card) + GitHub | Optimizado con kernels CUDA; ~18-22 ms por imagen |
+| CodeFormer | Restauración facial con transformer + codebook | 512 x 512 | S-Lab License (restringida) | GitHub oficial | Alternativa frecuente; licencia menos permisiva |
+| RestoreFormer | Restauración facial con transformer | 512 x 512 | Apache-2.0 | GitHub oficial | Enfoque transformer sobre prior aprendido |
 
-No se dispone de datos de benchmarks comparativos con estas alternativas en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo restaura rostros alineados a 512 x 512; la deteccion, alineacion y recompostura del rostro en la imagen original corren a cargo del usuario.
-- Riesgo de alucinacion visual: el prior generativo puede inventar detalles faciales no presentes en la imagen original, alterando la identidad en casos de degradacion severa.
-- Sesgos conocidos: entrenado sobre FFHQ, con posibles sesgos de demografia, edad y estetica del dataset; no se documentan mitigaciones.
-- No es un modelo linguistico: no soporta texto, tool calling, agentes ni capacidades multilingues.
-- El backend `kernels` requiere un kernel precompilado para la arquitectura de GPU y un driver NVIDIA reciente; si no existe, lanza `BackendUnavailableError` sin fallback silencioso.
-- La model card advierte de que el paquete original es de uso de investigacion y recomienda revisar las cadenas de licencia del codigo original antes de otros usos; los pesos se declaran Apache-2.0 con uso comercial permitido.
-- El repositorio no aloja pesos: la disponibilidad depende de los releases de TencentARC y de la verificacion SHA-256.
-- Tier experimental segun la propia model card.
+- Solo restaura recortes faciales alineados: no detecta, alinea ni pega rostros en la imagen original; requiere pipeline externo.
+- Sesgos conocidos: al entrenarse sobre FFHQ, el prior facial puede favorecer rasgos demográficos sobrerrepresentados en ese dataset y producir rostros con apariencia homogénea o "idealizada".
+- Riesgo de alucinación visual: el prior generativo puede inventar detalle facial plausible pero no fiel al sujeto original, especialmente con degradaciones severas.
+- La comparación etiquetada solo reporta PSNR y SSIM sobre recortes CelebA-Test emparejados de 512 x 512; no hay evaluación en otros datasets en la información disponible.
+- Licencia Apache-2.0 permite uso comercial, pero la model card advierte que el paquete es de uso de investigación y recomienda revisar las cadenas de licencia originales antes de cualquier otro uso.
+- Nivel experimental: el empaquetado `fastforks` está marcado como experimental y la API puede cambiar.
+- El backend `kernels` requiere un kernel precompilado para la arquitectura GPU concreta.
+- No apto para texto, código, razonamiento ni tareas multimodales más allá de imagen a imagen.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/gfpgan
-- Codigo de integracion fastforks: https://github.com/kleinicke/fastforks
+- Hugging Face: https://huggingface.co/fastforks/gfpgan
+- Repositorio fastforks: https://github.com/kleinicke/fastforks
 - Kernels del backend: https://huggingface.co/fastforks/kernels
-- Codigo original (TencentARC/GFPGAN): https://github.com/TencentARC/GFPGAN
-- Commit fijado del codigo original: https://github.com/TencentARC/GFPGAN/tree/7552a7791caad982045a7bbe5634bbf1cd5c8679
-- Pesos GFPGANv1.4: https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth
-- Release de pesos v1.3.0: https://github.com/TencentARC/GFPGAN/releases/tag/v1.3.0
+- Código original GFPGAN: https://github.com/TencentARC/GFPGAN (commit `7552a7791caa`)
+- Pesos originales: https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth
 - Licencia original: https://github.com/TencentARC/GFPGAN/blob/7552a7791caad982045a7bbe5634bbf1cd5c8679/LICENSE
-- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Paper (Wang et al., CVPR 2021): no disponible en la información proporcionada

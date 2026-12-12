@@ -5,7 +5,7 @@
   "author": "mavis-ai",
   "url": "https://huggingface.co/mavis-ai/Gemma4-12B-Q5T",
   "created_at": "2026-12-04T20:59:09.000Z",
-  "updated_at": "2026-12-04T21:04:04.000Z",
+  "updated_at": "2026-12-12T04:27:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 238,
+  "downloads_30d": 246,
   "trending_score": 0,
   "parameters": 6123237424,
   "parameters_human": "6.12B",

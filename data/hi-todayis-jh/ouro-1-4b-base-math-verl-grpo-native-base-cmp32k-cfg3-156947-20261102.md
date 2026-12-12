@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Ouro-1.4B-Base-Math-Verl-GRPO es un checkpoint de ajuste fino por refuerzo (RL) del modelo ByteDance/Ouro-1.4B-Thinking, un modelo de lenguaje "looped" (con bucle de capas recurrentes) de 1.400 millones de parámetros desarrollado originalmente por ByteDance. Este checkpoint concreto lo publica el usuario hi-todayis-jh y resulta del entrenamiento con el algoritmo GRPO (Group Relative Policy Optimization) sobre el dataset de matemáticas compression_dataset_3200.jsonl, derivado de DigitalLearningGmbH/MATH-lighteval, usando la infraestructura verl 0.6.1 con el modo "native" y una receta de entrenamiento documentada paso a paso.
+Ouro-1.4B-base-math-verl-grpo-native-base-cmp32k-cfg3-156947-20261102 es un checkpoint de ajuste fino por aprendizaje por refuerzo publicado por el usuario hi-todayis-jh. Parte del modelo ByteDance/Ouro-1.4B-Thinking, un modelo de lenguaje de tipo "looped" (reutiliza capas en bucle) de 1.400 millones de parametros desarrollado por ByteDance, y le aplica un entrenamiento GRPO (Group Relative Policy Optimization) mediante la libreria verl 0.6.1 sobre un dataset de compresion de 3.200 ejemplos. El resultado es un modelo orientado a razonamiento matematico que hereda la arquitectura y el tokenizador del modelo base.
 
-El modelo resuelve el problema de mejorar el razonamiento matemático de un modelo base pequeño mediante RL con recompensas verificables, manteniendo la arquitectura looped del original (que reutiliza bloques de capas para aumentar la profundidad efectiva sin incrementar el número de parámetros). Es relevante ahora porque demuestra un flujo reproducible de RL a escala reducida (1,4B) con checkpoints completos de FSDP, configuración de verl y rollouts publicados, lo que facilita la investigación en RL para matemáticas sin necesidad de clústeres masivos.
+El interes de esta publicacion no reside en un modelo nuevo, sino en la reproducibilidad completa del proceso de entrenamiento: el repositorio incluye el manifiesto de la ejecucion, la configuracion resuelta de verl, el codigo de lanzamiento, el codigo del modelo parcheado, un snapshot del codigo fuente del entrenador y los checkpoints intermedios con sus recibos de verificacion. Es un artefacto de investigacion util para quienes quieran replicar recetas de RL sobre modelos pequenos con contexto largo (32k) y politicas de salida configurables.
 
-El contexto de entrenamiento se fija en 32.000 tokens (cmp32k) y la política de salida del modelo looped se configura con cfg3. El repositorio tiene un tamaño de 0,0 GB, lo que sugiere que los pesos no están subidos o son de acceso restringido en el momento de la consulta; la model card describe el formato de los checkpoints pero no incluye métricas de rendimiento finales.
+El checkpoint esta pensado para cargarse directamente con `transformers` usando `trust_remote_code=True` desde el subdirectorio `actor/huggingface/` de cada `global_step_N`. No se trata de un modelo listo para produccion ni de una release oficial de ByteDance, sino de un experimento de investigacion con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer "looped" (Ouro), con reutilización de bloques de capas y política de salida configurable (exit policy cfg3) |
-| Parametros totales | 1.400 millones (1.4B) |
+| Arquitectura | Transformer "looped" (Ouro), con codigo de modelado propio (`modeling_ouro.py`) |
+| Parametros totales | 1.4B (heredados de ByteDance/Ouro-1.4B-Thinking) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.000 tokens (configuración de entrenamiento cmp32k) |
+| Longitud de contexto | 32k (segun el nombre del checkpoint, `cmp32k`) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (en `global_step_N/actor/huggingface/`), además de shards FSDP `.pt` para reanudar entrenamiento |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (carpeta `actor/huggingface/`), ademas de shards FSDP en formato `.pt` (`actor/model_world_size_W_rank_R.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es Ouro, un modelo de lenguaje "looped" de ByteDance en el que un conjunto reducido de bloques transformer se aplica de forma recurrente para aumentar la profundidad efectiva sin multiplicar los parámetros. El checkpoint incluye el código de modelado parcheado (`modeling_ouro.py`, `configuration_ouro.py`) y un `policy_config.json` con la política de salida, lo que permite cargarlo con `trust_remote_code=True`. La variante Thinking del modelo base incorpora un modo de razonamiento extendido.
+El modelo base Ouro-1.4B-Thinking emplea una arquitectura de transformer con reutilizacion de capas en bucle (looped language model), una variante que comparte pesos entre pasadas sucesivas para aumentar la profundidad efectiva sin incrementar el numero de parametros. Sobre esta base, el autor aplica un ajuste fino por refuerzo con GRPO usando verl 0.6.1 y la extension `verl_trainer`. La receta concreta incluye: 100 pasos de rollout, `learning_rate 1e-6`, `beta 0.001` (coeficiente KL), `optimizer AdamW8bit` con betas 0.9/0.99, `weight_decay 0.1`, `warmup_ratio 0.1`, `max_grad_norm 1.0`, `ppo_micro_batch_size_per_gpu 1`, `num_train_epochs 1` y `loss_agg_mode seq-mean-token-sum-norm`. No se aplica penalizacion de longitud (`length_penalty_alpha 0`) ni modo L1 (`l1_mode none`).
 
-El entrenamiento se realizó con verl 0.6.1 y el algoritmo GRPO en modo "native", durante 100 pasos de rollout y 1 época, sobre `compression_dataset_3200.jsonl` (derivado de MATH-lighteval). Los hiperparámetros documentados incluyen learning rate 1e-6, beta 0.001 (coeficiente KL), optimizador AdamW8bit con betas (0.9, 0.99), weight decay 0.1, warmup ratio 0.1, max_grad_norm 1.0, `ppo_micro_batch_size_per_gpu` 1, `loss_agg_mode seq-mean-token-sum-norm` y `--l1_mode none --length_penalty_alpha 0`. La generación durante el entrenamiento usó vLLM con `gpu_memory_utilization` 0.45, 64 GiB de caché KV y planificación asíncrona. La política de salida se fijó con `--exit_mode fixed --cache_rule full_depth` y configuración cfg3. El job se ejecutó en Slurm (job 156947, nodo orchard-flame-7) y las métricas se registraron en el proyecto W&B `ouro-1.4b-grpo-rltt-math`.
+El entrenamiento se ejecuta con vLLM como motor de generacion asincrona (`vllm_async_scheduling`), con `vllm_gpu_memory_utilization 0.45` y una cache KV de 64 GiB. La politica de salida se controla con `exit_mode fixed` y `cache_rule full_depth`, y el checkpoint incluye un `policy_config.json` con dicha politica. El dataset de entrenamiento es `compression_dataset_3200.jsonl` (3.200 ejemplos), con `DigitalLearningGmbH/MATH-lighteval` como dataset de referencia en las etiquetas. El trabajo se ejecuto como job de Slurm 156947 en el nodo `orchard-flame-7`. Los rollouts generados se publican en un dataset aparte.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático, reforzado específicamente mediante GRPO sobre problemas de MATH-lighteval.
-- Razonamiento multi-paso con modo "thinking" heredado del modelo base ByteDance/Ouro-1.4B-Thinking.
-- Ejecución de cadenas de razonamiento largas gracias al contexto de 32.000 tokens configurado en el entrenamiento.
-- Capacidad de reanudar entrenamiento desde checkpoints FSDP completos (actor, optimizador, RNG y dataloader).
-- Carga directa en Hugging Face Transformers con `trust_remote_code=True` desde el subdirectorio fusionado.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles (modelo de texto).
+- Generacion de texto y razonamiento matematico, heredadas del modelo base Ouro-1.4B-Thinking y reforzadas mediante GRPO sobre problemas de MATH.
+- Razonamiento multi-paso con contexto de hasta 32k tokens (segun el identificador del checkpoint).
+- Soporte de codigo de modelado propio cargable con `trust_remote_code=True`.
+- Politica de salida configurable (`policy_config.json`) con modo `fixed` y regla de cache `full_depth`.
+- Capacidad de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en RL para matemáticas: el checkpoint permite reproducir y extender el experimento GRPO con verl sobre un modelo de 1,4B, partiendo de los hiperparámetros y la configuración exactos documentados en `run_config.json` y `verl_config.yaml`.
-- Evaluación de recetas de RL: sirve para comparar el efecto de GRPO con beta 0.001 y learning rate 1e-6 frente a otras configuraciones sobre el mismo dataset MATH-lighteval, gracias a los rollouts publicados como dataset separado.
-- Generación de soluciones matemáticas paso a paso: el modelo puede emplearse para producir razonamientos detallados en problemas de competición, aprovechando su contexto de 32.000 tokens para problemas con enunciados largos.
-- Destilación y generación de datos sintéticos: los rollouts y el modelo ajustado permiten generar trazas de razonamiento matemático para entrenar modelos menores o filtrar datos de alta calidad.
-- Estudio de modelos looped: al incluir el código de modelado parcheado y la política de salida cfg3, es útil para investigar el comportamiento de la profundidad efectiva recurrente en tareas de razonamiento.
-- Reproducibilidad de pipelines de entrenamiento: los manifiestos, el código de lanzamiento y los receipts de verificación permiten auditar y replicar el flujo completo en un clúster Slurm con verl.
-- Fine-tuning posterior: el formato de checkpoint FSDP con estado del optimizador facilita continuar el entrenamiento con más pasos o con un dataset distinto sin reiniciar desde el modelo base.
+- Reproduccion de recetas de RL: el repositorio incluye `run_config.json`, `verl_config.yaml`, `launch_code/` y `training_source.tar.gz`, de modo que un investigador puede relanzar exactamente la misma configuracion GRPO sobre el modelo base y comparar resultados.
+- Investigacion sobre modelos "looped": al conservar el codigo `modeling_ouro.py` y la configuracion parcheada, sirve para estudiar como afecta el RL a un transformer con reutilizacion de capas en tareas de matematicas.
+- Analisis de rollouts: el dataset de rollouts asociado permite examinar las trayectorias generadas por la politica durante el entrenamiento y calcular metricas de recompensa fuera de linea.
+- Experimentos de contexto largo: el checkpoint `cmp32k` esta pensado para evaluar el comportamiento del modelo con ventanas de 32k tokens en problemas matematicos que requieren cadenas de razonamiento extensas.
+- Base para ablaciones: al partir de un modelo de 1.4B, el coste de experimentar con variantes de hiperparametros (beta, learning rate, penalizacion de longitud) es bajo en comparacion con modelos de mayor tamano.
+- Docencia y formacion: el repositorio documenta paso a paso un pipeline completo de RL con verl, incluidos manifiestos, recibos de verificacion y estado del dataloader, lo que lo hace util como material didactico.
+- Integracion en pipelines de evaluacion: el checkpoint se carga directamente con `AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True)`, por lo que puede incorporarse a harness de evaluacion tipo lm-evaluation-harness sin conversion adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente referencia el proyecto W&B `ouro-1.4b-grpo-rltt-math` (run `verl-grpo-native-base-cmp32k-cfg3-156947-20261102`) como ubicacion de las metricas de entrenamiento, sin incluir cifras en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1,4B parámetros, en FP16 se requieren aproximadamente 2,8 GB solo para pesos, más caché KV; en cuantización de 8 bits bajaría a unos 1,4 GB y en 4 bits a unos 0,7 GB (estimaciones teóricas, no verificadas en la información disponible).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 en contexto corto; para el contexto completo de 32.000 tokens se necesita más memoria por la caché KV.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080 y RTX 4090, siempre que se use una cuantización adecuada o se limite el contexto.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` (soporte nativo del código Ouro); vLLM se usó durante el entrenamiento con `gpu_memory_utilization` 0.45 y 64 GiB de caché KV; compatibilidad con llama.cpp, Ollama o TGI no está confirmada en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Para un modelo de 1.4B en precision completa (fp16/bf16) se situaria en torno a 3 GB de pesos mas cache KV; con contexto de 32k la cache KV crece de forma significativa y puede requerir decenas de GB adicionales segun la configuracion.
+- GPU recomendadas: no disponible en la informacion proporcionada. El entrenamiento uso vLLM con `gpu_memory_utilization 0.45` y 64 GiB de cache KV, lo que sugiere GPUs de clase数据中心 (A100/H100) para el pipeline de RL.
+- Cabe en GPU de consumo: probablemente si para inferencia en cuantizacion reducida, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: carga directa con `transformers` (`AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True)`) desde `global_step_N/actor/huggingface`. vLLM se uso durante el entrenamiento (`vllm_async_scheduling`), por lo que es compatible con ese motor. Soporte de llama.cpp, Ollama o TGI: no disponible.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Ouro-1.4B-Base-Math-Verl-GRPO (este) | 1,4B | 32.000 tokens (entrenamiento) | apache-2.0 | Hugging Face (repo de 0,0 GB en la consulta) |
-| ByteDance/Ouro-1.4B-Thinking (base) | 1,4B | no disponible en la información proporcionada | no disponible en la información proporcionada | Hugging Face |
-| Modelos matemáticos de ~1-2B comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Ouro-1.4B-base-math-verl-grpo (este) | 1.4B | 32k | Apache 2.0 | Hugging Face (repo de investigacion) | Checkpoint GRPO sobre Ouro-1.4B-Thinking |
+| ByteDance/Ouro-1.4B-Thinking | 1.4B | no disponible | Apache 2.0 | Hugging Face | Modelo base, sin RL especifico de matematicas |
+| Qwen2.5-Math-1.5B | 1.5B | 32k (tipico) | Apache 2.0 | Hugging Face | Alternativa de tamano similar orientada a matematicas |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1.5B | 32k (tipico) | MIT | Hugging Face | Destilado de razonamiento, ampliamente usado como referencia |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+Los datos de los modelos alternativos se incluyen como referencia general de categoria; no se dispone de comparaciones de rendimiento publicadas para este checkpoint concreto.
 
 ## Limitaciones y advertencias
 
-- El repositorio muestra un tamaño de 0,0 GB y cero descargas, por lo que los pesos podrían no estar disponibles públicamente o estar en proceso de subida; verificar antes de usarlo en producción.
-- El ajuste se limita a matemáticas (MATH-lighteval) con solo 100 pasos de rollout y 1 época, lo que puede provocar sobreajuste al dominio y degradación en otras tareas.
-- Riesgo de alucinación inherente a modelos de 1,4B, especialmente en razonamientos largos donde la coherencia puede romperse.
-- Idiomas soportados no documentados; el entrenamiento se realizó presumiblemente en inglés, por lo que el rendimiento en castellano no está garantizado.
-- La licencia apache-2.0 permite uso comercial, pero el modelo base Ouro-1.4B-Thinking tiene su propia licencia que debe verificarse por separado.
-- Requiere `trust_remote_code=True` para cargar el código Ouro, lo que implica ejecutar código del repositorio; auditar antes de desplegar.
-- La política de salida cfg3 y el modo looped pueden complicar la integración con herramientas estándar (vLLM, TGI) que no soporten esta arquitectura sin parches.
-- No hay benchmarks publicados que respalden mejoras frente al modelo base; el beneficio del RL no está cuantificado en la información disponible.
+- Es un checkpoint de investigacion, no una release oficial de ByteDance; no ha pasado por un proceso de validacion de calidad ni de seguridad.
+- El entrenamiento se limita a 100 pasos de rollout y 1 epoch sobre 3.200 ejemplos, por lo que el ajuste puede ser marginal o inestable respecto al modelo base.
+- No hay benchmarks publicados en el repositorio, de modo que no se puede afirmar una mejora medible sobre Ouro-1.4B-Thinking.
+- Riesgo de alucinacion y de sobreajuste a la distribucion de MATH-lighteval; el comportamiento fuera de matematicas no esta caracterizado.
+- Idiomas soportados no documentados; se desconoce el soporte real de castellano.
+- Requiere `trust_remote_code=True` por el codigo de modelado propio, lo que implica ejecutar codigo del autor del repositorio.
+- El repositorio pesa 57,6 GB e incluye shards FSDP, optimizer y estado de RNG, no solo pesos de inferencia; hay que seleccionar el subdirectorio `actor/huggingface/` para uso ligero.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar del modelo base de ByteDance conviene revisar los terminos de dicho modelo.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hi-todayis-jh/ouro-1.4b-base-math-verl-grpo-native-base-cmp32k-cfg3-156947-20261102
+- Repositorio Hugging Face: https://huggingface.co/hi-todayis-jh/ouro-1.4b-base-math-verl-grpo-native-base-cmp32k-cfg3-156947-20261102
 - Modelo base: https://huggingface.co/ByteDance/Ouro-1.4B-Thinking
 - Dataset de rollouts: https://huggingface.co/datasets/hi-todayis-jh/ouro-1.4b-base-math-verl-grpo-native-base-cmp32k-cfg3-156947-20261102-rollouts
-- Dataset de entrenamiento: https://huggingface.co/datasets/DigitalLearningGmbH/MATH-lighteval
-- Repositorio de verl: https://github.com/volcengine/verl
-- Proyecto W&B: https://wandb.ai/ouro-1.4b-grpo-rltt-math (proyecto `ouro-1.4b-grpo-rltt-math`, run `verl-grpo-native-base-cmp32k-cfg3-156947-20261102`)
+- Dataset de entrenamiento (referencia): https://huggingface.co/datasets/DigitalLearningGmbH/MATH-lighteval
+- Proyecto W&B: `ouro-1.4b-grpo-rltt-math` (run `verl-grpo-native-base-cmp32k-cfg3-156947-20261102`)
+- Libreria verl: https://github.com/volcengine/verl

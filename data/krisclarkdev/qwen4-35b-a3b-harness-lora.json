@@ -22,8 +22,8 @@
     "base_model:adapter:MouseWurX/Qwen4-35B-A3B-Uncensored-GGUF",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 288,
+  "likes": 1,
+  "downloads_30d": 301,
   "trending_score": 0,
   "parameters": 54190080,
   "parameters_human": "54.2M",

@@ -2,114 +2,104 @@
 
 ## Resumen
 
-`episod/minicpm3-4b-blackhole` es un paquete de despliegue (bundle) comunitario que sirve el modelo `openbmb/MiniCPM3-4B` sobre un chip Tenstorrent Blackhole (mesh P150). No contiene pesos propios: es un "thin bundle" del formato tt-model v6 que descarga los pesos originales de OpenBMB desde Hugging Face con la cuenta del usuario y ejecuta el port a ttnn alojado en el repositorio tt-orchard. El modelo subyacente es un transformer denso de 4.000 millones de parametros desarrollado por OpenBMB, con atencion multi-latente (MLA) y un MLP denso con gated-SiLU.
+minicpm3-4b-blackhole es un paquete de despliegue ("thin bundle" en formato tt-model v6) que sirve el modelo openbmb/MiniCPM3-4B sobre un unico chip Tenstorrent Blackhole (mesh P150). No es un modelo nuevo: es una adaptacion de inferencia del MiniCPM3-4B de OpenBMB, portada a la pila ttnn y empaquetada por el usuario episod mediante la herramienta tt-orchard. Los pesos no se incluyen en el repositorio; el servidor los descarga desde el repositorio original de OpenBMB con la cuenta de Hugging Face del usuario.
 
-La relevancia de este paquete es de infraestructura, no de modelado: demuestra la ejecucion de un LLM de 4B en aceleradores Tenstorrent con una pila concreta (ttnn 0.80.0, Python 3.12, torch 2.7.0 en CPU, transformers 5.19.0) y un servidor compatible con la API de OpenAI. Esta marcado como Beta, con contexto por defecto de 2048 tokens, una sola peticion simultanea y decodificacion exclusivamente greedy.
+El modelo base es un transformer denso de 4.000 millones de parametros con 62 capas, tamano oculto de 2560 y 40 cabezas de atencion con atencion multi-latente (MLA) en forma absorbida sobre el chip. El paquete expone un servidor compatible con la API de OpenAI sobre uvicorn en el puerto 20130, con decodificacion voraz y una unica peticion simultanea, y una longitud de contexto por defecto de 2048 tokens.
 
-Conviene subrayar que el paquete no valida los benchmarks del modelo base ni los reproduce; las afirmaciones de rendimiento de MiniCPM3-4B (por encima de Phi-3.5-mini-Instruct y GPT-3.5-Turbo-0125, comparable a modelos de 7B-9B) son del autor del modelo original. El bundle tampoco ha sido instalado desde el Hub ni validado en otros hosts distintos del equipo de referencia.
+Su relevancia es acotada pero concreta: demuestra que un modelo de 4B puede servirse en hardware acelerador no convencional (Tenstorrent Blackhole) con un rendimiento medido de 33,3 a 33,6 tokens por segundo en decodificacion. Es un paquete comunitario en estado beta, no una release oficial de OpenBMB ni de Tenstorrent, y su utilidad practica esta limitada por el contexto corto, la ausencia de sampling y la falta de validacion en otros hosts.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de 62 capas, hidden size 2560, 40 cabezas de atencion, atencion multi-latente (MLA, forma absorbida en chip), MLP denso con gated-SiLU |
+| Arquitectura | Transformer denso con atencion multi-latente (MLA) absorbida y MLP gated-SiLU; 62 capas, hidden size 2560, 40 cabezas de atencion |
 | Parametros totales | 4.000 millones (modelo base MiniCPM3-4B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 2048 tokens por defecto en este bundle |
-| Tipos de cuantizacion | no disponible; pesos en bf16 con HiFi2 para el MLP |
-| Idiomas soportados | chino e ingles (segun la model card del modelo base) |
-| Licencia | apache-2.0 en el repositorio; los pesos remiten a la MiniCPM Model License de OpenBMB, cuyo enlace devolvio 404 el 2026-10-30 y no pudo verificarse |
-| Formato de pesos | no disponible en el repositorio (los pesos no se alojan aqui); descarga desde `openbmb/MiniCPM3-4B` en la revision `d6b14ddaefdb11c624dd75c3c779549bc90b08cb` |
-| Hardware objetivo | 1 chip Tenstorrent Blackhole (mesh P150: un p150 o un chip de una p300c en QuietBox 2) |
-| Runtime | ttnn 0.80.0 (wheel de PyPI), Python 3.12, numpy 1.26.4, torch 2.7.0 CPU, transformers 5.19.0 |
-| Servidor | app ASGI compatible con OpenAI (`extra_code/minicpm3_asgi.py`), uvicorn en 127.0.0.1:20130 |
-| Estado | Beta; instalado y servido desde copia local con el instalador de tt-model en un chip de una p300c; no validado en otros hosts |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 2048 tokens por defecto |
+| Tipos de cuantizacion | Pesos en bf16; MLP con HiFi2; no se documentan otras cuantizaciones |
+| Idiomas soportados | Chino e ingles (segun la model card del modelo base) |
+| Licencia | Codigo del bundle: Apache-2.0; pesos: la model card apunta a la MiniCPM Model License, cuyo enlace devolvio 404 el 2026-10-30, por lo que los terminos de los pesos no pudieron verificarse |
+| Formato de pesos | Pesos originales de openbmb/MiniCPM3-4B (revision d6b14ddaefdb11c624dd75c3c779549bc90b08cb), convertidos por el bundle; no se distribuyen en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM3-4B es un transformer denso de 62 capas con hidden size 2560 y 40 cabezas de atencion. La innovacion arquitectonica principal es la atencion multi-latente (MLA), que en este port se ejecuta en forma absorbida mediante el kernel `flash_multi_latent_attention_decode` de ttnn, con una cache paginada. El MLP es denso con activacion gated-SiLU. El paso de decodificacion se captura como traza para reducir overhead de lanzamiento de kernels.
+El modelo base es un transformer denso de 62 capas con tamano oculto 2560 y 40 cabezas de atencion que emplea atencion multi-latente (MLA) en forma absorbida. El puerto a ttnn implementa esta atencion con el kernel `flash_multi_latent_attention_decode`, una cache paginada y captura del paso de decodificacion como traza (trace), con pesos en bf16 y HiFi2 para el MLP. El prompt se procesa token a token a traves del paso de decodificacion.
 
-El bundle no aporta informacion sobre el entrenamiento del modelo base: no se detalla el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO. Tampoco se documentan innovaciones de entrenamiento. En el lado del despliegue, las decisiones tecnicas destacables son el uso de bf16 para los pesos, HiFi2 para el MLP, la captura de traza del paso de decode y la conversion unica de pesos en el primer arranque (descarga de unos 8 GB, compilacion de kernels y captura de traza, varios minutos).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo base en la informacion proporcionada. La model card del bundle tampoco detalla innovaciones de entrenamiento; las unicas innovaciones documentadas son de inferencia: atencion multi-latente absorbida, cache paginada, captura de traza y decodificacion voraz exclusiva.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en chino e ingles, limitada a 2048 tokens de contexto en este bundle.
-- Redaccion, reescritura y resumen de textos cortos.
-- Respuesta a preguntas sobre un documento corto pegado en el prompt.
+- Generacion de texto en chino e ingles: chat, redaccion, reescritura y resumen de textos cortos.
+- Respuesta a preguntas sobre un documento corto pegado en el contexto (hasta 2048 tokens).
 - Primera pasada de bajo coste en pipelines de procesamiento de texto.
-- Decodificacion greedy exclusivamente; no hay muestreo con temperatura.
-- Tool calling / function calling: no probado en este bundle (fuera de alcance segun el autor).
-- Code interpreter: no probado (fuera de alcance).
-- Agentes y razonamiento multi-paso: fuera de alcance por la ventana de contexto y la restriccion de una peticion simultanea.
-- Vision y audio: no disponibles.
-- Modo thinking explicito: no documentado en este bundle.
+- Servidor compatible con la API de OpenAI, lo que facilita la integracion con clientes existentes.
+- No se ha validado el soporte de tool calling ni de interprete de codigo (la model card lo declara fuera de alcance y no probado).
+- No soporta agentes multi-paso ni razonamiento de contexto largo por la ventana de 2048 tokens.
+- Decodificacion voraz unicamente: no hay sampling con temperatura.
+- Una sola peticion simultanea: no hay batching concurrente.
 
 ## Casos de uso
 
-- Asistente local en un solo chip: el modelo sirve conversacion y respuestas cortas en chino e ingles desde un unico Blackhole P150, adecuado para prototipos de asistente sin GPU dedicada.
-- Redaccion y reescritura de textos breves: con 2048 tokens de contexto puede procesar correos, parrafos o notas y devolver versiones reescritas o resumidas en una sola pasada greedy.
-- Resumen de documentos cortos: pegar un articulo o fragmento de hasta ~2000 tokens y obtener un resumen; el prefill medido de 494 tokens tarda entre 15,1 y 15,6 s, por lo que es viable para documentos pequenos y no interactivos.
-- Primera pasada en pipelines por lotes: usar el modelo como filtro o clasificador generativo de bajo coste antes de enviar el contenido a un modelo mayor, aprovechando que el hardware es un chip de bajo consumo.
-- Evaluacion de la pila Tenstorrent: servir un LLM real con API compatible con OpenAI sobre ttnn para medir latencia, throughput y estabilidad de la toolchain en Blackhole.
-- Banco de pruebas de ports ttnn: comparar el rendimiento de MLA absorbida y cache paginada frente a otros ports del mismo modelo o de modelos de tamano similar en el mismo hardware.
-- Demostracion de inferencia en edge con acelerador dedicado: escenarios donde no hay GPU disponible pero si un chip Tenstorrent, con una sola peticion concurrente y baja complejidad operativa.
+- Asistente local en un unico chip: el modelo puede mantener conversaciones de chat de turnos cortos en chino o ingles sobre un chip Blackhole, util para entornos con hardware Tenstorrent y sin GPU convencional.
+- Redaccion y reescritura de textos breves: borradores de parrafos, correos o notas, aprovechando la generacion de texto del modelo con contexto de 2048 tokens.
+- Resumen de documentos cortos: pegar un texto de hasta unos 2000 tokens y obtener un resumen en dos frases, como en la prueba de rendimiento documentada.
+- Respuesta a preguntas sobre un documento pegado: cuestionarios sobre un contrato o articulo corto sin necesidad de recuperacion externa.
+- Primera pasada de bajo coste en un pipeline: filtrar o clasificar texto de forma aproximada antes de enviarlo a un modelo mayor, reduciendo coste computacional.
+- Traduccion chino-ingles o ingles-chino de fragmentos cortos: la prueba de rendimiento incluye una traduccion al frances, aunque el soporte documentado de idiomas es chino e ingles.
+- Demostracion tecnica de despliegue en Tenstorrent: validar la pila ttnn y el servidor compatible con OpenAI en un chip P150 antes de escalar a configuraciones mayores.
 
 ## Benchmarks y rendimiento
 
-El bundle solo publica metricas de inferencia propias, medidas el 2026-10-31 en un chip de una p300c en QuietBox 2, con carga media del host de 16 a 24, bf16, HiFi2, contexto 2048, traza activa y decodificacion greedy. No se reproducen benchmarks de calidad del modelo base (MMLU, HumanEval, GSM8K u otros).
+Los unicos datos medidos corresponden al bundle, no al modelo base. Condiciones: 2026-11-08, un chip de una placa p300c en un QuietBox 2, ttnn 0.80.0, numpy 1.26.4, pesos bf16, MLP HiFi2, traza activada, decodificacion voraz, una peticion a la vez, cache de kernels caliente, host compartido con carga media de 5,5 a 10,3.
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Velocidad de decode, prompt `chat` (21 tokens), 64 tokens de salida, cache caliente | 32,7 tok/s (media de 3 ejecuciones, rango 32,65-32,67) | Segunda arranque, carga 16-24 |
-| Velocidad de decode, prompt `chat, empty cache` (21 tokens), 64 tokens de salida, cache fria | 32,9 tok/s (media de 3 ejecuciones, rango 32,57-33,35) | Primer arranque de instalacion limpia |
-| Time to first token, prompt `chat` (21 tokens) | 0,63 s (media de 3 ejecuciones en caliente) | Cache caliente |
-| Prefill, prompt de 494 tokens, 1 token de salida | 15,1-15,6 s en 4 ejecuciones (aprox. 32 tok/s de prefill) | El prompt pasa por el chip token a token |
-| Referencia del paquete de receta | 33,87 tok/s con carga ~3,6; 31,6 tok/s con carga 55 | Medicion del autor de la receta |
-| Ejecucion previa de este bundle | 33,2-33,7 tok/s con carga 15-24 | Misma placa |
+| Metrica | Valor | Etiqueta | Evidencia |
+|---|---|---|---|
+| Velocidad de decodificacion (4 prompts, 53-64 tokens de salida, 3 ejecuciones por prompt, 12 en total, contexto 2048) | minimo 33,27 tok/s; mediana 33,50 tok/s; maximo 33,64 tok/s | medido | `bench-ctx2048.json` |
+| Prueba de arranque en frio (respuesta "Paris", 12 ejecuciones) | 33,0 a 33,6 tok/s | medido | `bench-from-hub.json` |
 
-La velocidad varia aproximadamente 1 tok/s con la carga del host. No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card del bundle cita afirmaciones de los autores de MiniCPM3-4B (rendimiento global superior a Phi-3.5-mini-Instruct y GPT-3.5-Turbo-0125, y comparable a modelos de 7B a 9B), pero el bundle no ejecuto esos benchmarks.
 
 ## Requisitos de hardware
 
-- Acelerador: 1 chip Tenstorrent Blackhole, mesh P150 (un p150 o un chip de una p300c en QuietBox 2). No es ejecutable en GPU convencional con este bundle.
-- VRAM: no aplica; la memoria es la del chip Blackhole. Los pesos ocupan unos 8 GB en descarga.
-- GPU recomendadas: no aplica a este paquete. Para ejecutar MiniCPM3-4B en GPU haria falta el modelo base con otro runtime (no documentado aqui).
-- Cabe en GPU de consumo: no evaluado en este bundle; el paquete esta atado a ttnn y Blackhole.
-- Despliegue: `tt-model serve <owner>/minicpm3-4b-blackhole`, o manualmente `bash install.sh` y `bash run.sh`. Servidor ASGI compatible con OpenAI en 127.0.0.1:20130 (configurable con `PORT` y `HOST`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 32,7-32,9 tok/s de decode, 0,63 s de TTFT con prompt de 21 tokens, ~32 tok/s de prefill (494 tokens en 15,1-15,6 s). Una sola peticion simultanea.
-- Arranque: el primer inicio descarga ~8 GB, convierte pesos, compila kernels y captura la traza; tarda varios minutos. En maquinas compartidas hay que reservar el chip antes.
+- Hardware objetivo: un chip Tenstorrent Blackhole (mesh P150: un p150 o un chip de una placa p300c en un QuietBox 2).
+- VRAM estimada: no aplica en el sentido convencional; los pesos ocupan aproximadamente 8 GB en la cache de Hugging Face durante la descarga y se convierten una vez en el chip.
+- GPU recomendadas: ninguna; el bundle esta disenado exclusivamente para Tenstorrent Blackhole y no se ha validado en otros hosts.
+- Cabe en GPU de consumo: no disponible; no se documenta soporte para GPU NVIDIA o AMD.
+- Opciones de despliegue: `tt-model serve` (instala el bundle en su propio entorno virtual y lo sirve) o `bash install.sh` seguido de `bash run.sh`; servidor uvicorn en 127.0.0.1:20130 con variables `PORT` y `HOST` configurables.
+- Entorno: Python 3.12, ttnn 0.80.0, numpy 1.26.4, torch 2.7.0 en CPU y transformers 5.19.0, con todas las dependencias fijadas con version exacta.
+- Latencia y throughput: 33,27 a 33,64 tok/s en decodificacion con cache caliente; el primer arranque descarga los pesos, los convierte, compila kernels y captura la traza, lo que tarda varios minutos.
+- En maquinas compartidas es necesario adquirir antes un lease del chip.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware de este paquete | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM3-4B (este bundle, Blackhole) | 4B | 2048 tokens en este bundle | 1 chip Tenstorrent Blackhole P150 | apache-2.0 en repo; pesos con MiniCPM Model License no verificable | Bundle comunitario en HF, 0 descargas, Beta |
-| openbmb/MiniCPM3-4B (modelo base) | 4B | no disponible en la informacion | GPU generica (no documentado aqui) | MiniCPM Model License (segun el autor del modelo) | Repositorio oficial en HF |
-| Phi-3.5-mini-Instruct | no disponible en la informacion | no disponible en la informacion | no disponible | no disponible | Referencia citada por OpenBMB como superada en rendimiento global |
-| GPT-3.5-Turbo-0125 | no disponible en la informacion | no disponible en la informacion | servicio propietario | propietaria | Referencia citada por OpenBMB como superada en rendimiento global |
+| minicpm3-4b-blackhole (este bundle) | 4B | 2048 tokens | 1 chip Tenstorrent Blackhole | Codigo Apache-2.0; pesos con terminos no verificados | Paquete comunitario beta, 0 descargas, 0 likes |
+| openbmb/MiniCPM3-4B (modelo base) | 4B | no disponible en la informacion proporcionada | GPU convencional | Apache-2.0 en el repositorio, con aviso de MiniCPM Model License para los pesos | Repositorio oficial de OpenBMB |
+| Phi-3.5-mini-Instruct | no disponible en la informacion proporcionada | no disponible | GPU convencional | no disponible | no disponible |
+| GPT-3.5-Turbo-0125 | no disponible (propietario) | no disponible | API en la nube | propietaria | API comercial |
 
-La comparacion con Phi-3.5-mini-Instruct y GPT-3.5-Turbo-0125 proviene de afirmaciones del autor del modelo base, no de mediciones de este bundle. No se dispone de datos de benchmarks propios para comparar de forma rigurosa.
+La comparacion se limita a lo citado en la model card: los autores de MiniCPM3-4B afirman que su rendimiento global supera a Phi-3.5-mini-Instruct y GPT-3.5-Turbo-0125 y es comparable a modelos de 7B a 9B. No se dispone de datos de benchmarks propios para verificar estas afirmaciones.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 2048 tokens por defecto: inadecuado para agentes de codigo, analisis de documentos largos o conversaciones extensas.
-- Una sola peticion simultanea: no sirve como backend concurrente sin cambios en el servidor.
-- Decodificacion exclusivamente greedy: no hay muestreo con temperatura, lo que limita la diversidad de respuestas.
-- Tool calling y code interpreter no probados y declarados fuera de alcance por el autor.
-- Idiomas: solo chino e ingles segun la model card del modelo base; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion: inherente a un modelo de 4B; no se han publicado evaluaciones de fidelidad en este bundle.
-- Sesgos: no documentados en la informacion disponible.
-- Licencia de pesos ambigua: el repositorio declara apache-2.0, pero el autor del modelo exige seguir la MiniCPM Model License, cuyo enlace devolvio 404 el 2026-10-30. Antes de uso comercial hay que verificar los terminos en el repositorio de OpenBMB.
-- Estado Beta: solo probado en un chip de una p300c con el instalador propio de tt-model; no instalado desde el Hub ni validado en otros hosts.
-- Dependencia estricta de versiones: Python 3.12, ttnn 0.80.0, numpy 1.26.4, torch 2.7.0 CPU, transformers 5.19.0, todas fijadas exactamente en `requirements.txt`.
-- Rendimiento sensible a la carga del host: variacion de aproximadamente 1 tok/s entre cargas medias de 3,6 y 55.
-- No es un release oficial de OpenBMB ni de Tenstorrent; es un paquete comunitario.
+- Estado beta: validado solo en un chip de una placa p300c en un QuietBox 2 el 2026-11-08; no se ha validado en otros hosts.
+- Contexto limitado a 2048 tokens por defecto, lo que excluye agentes de codigo y trabajo de contexto largo.
+- Una sola peticion simultanea: sin batching concurrente, inadecuado para produccion con carga.
+- Decodificacion voraz exclusiva: no admite sampling con temperatura ni otras estrategias de decodificacion.
+- Tool calling e interprete de codigo no probados y declarados fuera de alcance.
+- Idiomas documentados: chino e ingles; el resto no esta garantizado.
+- Licencia de los pesos no verificada: el enlace a la MiniCPM Model License devolvio 404 el 2026-10-30 y el repositorio de OpenBMB solo contiene una LICENSE Apache-2.0; hay que comprobar los terminos antes de cualquier uso, incluido el comercial.
+- Riesgo de alucinacion inherente al modelo base; no se documentan evaluaciones de sesgo ni de robustez.
+- El bundle no distribuye los pesos: requiere una cuenta de Hugging Face y la descarga de aproximadamente 8 GB en el primer arranque.
+- El host compartido puede afectar al rendimiento: las mediciones se tomaron con carga media de 5,5 a 10,3.
+- Paquete comunitario sin respaldo de OpenBMB ni de Tenstorrent.
 
 ## Enlaces
 
 - Repositorio del bundle: https://huggingface.co/episod/minicpm3-4b-blackhole
 - Modelo base: https://huggingface.co/openbmb/MiniCPM3-4B
-- Repositorio OpenBMB/MiniCPM (licencia): https://github.com/OpenBMB/MiniCPM
-- MiniCPM Model License (enlace 404 el 2026-10-30): https://github.com/OpenBMB/MiniCPM/blob/main/MiniCPM%20Model%20License.md
-- Repositorio tt-orchard (port ttnn y logs de evidencia en `docs/run-logs/evidence/2026-10-30-minicpm3-thin/`): no disponible como URL en la informacion proporcionada
-- Resultados de busqueda web: sin relacion con el modelo (resultados sobre un estudio de fitness y una plataforma de narrativa interactiva); no se incluyen como enlaces relevantes.
+- Repositorio de OpenBMB/MiniCPM: https://github.com/OpenBMB/MiniCPM
+- MiniCPM Model License (enlace devolvio 404 el 2026-10-30): https://github.com/OpenBMB/MiniCPM/blob/main/MiniCPM%20Model%20License.md
+- Evidencias de rendimiento: repositorio tt-orchard, carpeta `docs/run-logs/evidence/2026-11-08-minicpm3-can/` y carpeta `evidence/` del bundle
+- Los resultados de busqueda web (episod.com, episod.net, episodes-paris.fr) no estan relacionados con este modelo y se descartan.

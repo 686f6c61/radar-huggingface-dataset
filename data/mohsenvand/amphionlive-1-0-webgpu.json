@@ -5,7 +5,7 @@
   "author": "mohsenvand",
   "url": "https://huggingface.co/mohsenvand/AmphionLive-1.0-WebGPU",
   "created_at": "2026-12-11T08:06:39.000Z",
-  "updated_at": "2026-12-11T08:31:02.000Z",
+  "updated_at": "2026-12-12T02:39:08.000Z",
   "license": "upstream-component-licenses",
   "license_family": "unknown",
   "pipeline_tag": "audio-to-audio",
@@ -24,15 +24,15 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 12172062290,
-  "storage_human": "12.2 GB",
+  "storage_bytes": 14052555362,
+  "storage_human": "14.1 GB",
   "context_length": null,
-  "base_model": "AmphionLive/AmphionLive-1.0-0.6B, AmphionLive/AmphionLive-1.0-1.7B-MLX-4bit, AmphionLive/AmphionLive-1.0-4B-MLX-4bit, AmphionLive/AmphionLive-1.0-9B-MLX-4bit",
+  "base_model": "AmphionLive/AmphionLive-1.0-Talker, AmphionLive/AmphionLive-1.0-0.6B, AmphionLive/AmphionLive-1.0-1.7B-MLX-4bit, AmphionLive/AmphionLive-1.0-4B-MLX-4bit, AmphionLive/AmphionLive-1.0-9B-MLX-4bit",
   "formats": [
     "onnx"
   ],

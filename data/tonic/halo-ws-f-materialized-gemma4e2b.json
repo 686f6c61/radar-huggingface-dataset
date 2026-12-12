@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "Tonic/halo-ws-f-materialized-gemma4e2b",
+  "slug": "tonic-halo-ws-f-materialized-gemma4e2b",
+  "author": "Tonic",
+  "url": "https://huggingface.co/Tonic/halo-ws-f-materialized-gemma4e2b",
+  "created_at": "2026-12-12T06:03:30.000Z",
+  "updated_at": "2026-12-12T06:09:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma4",
+    "image-text-to-text",
+    "halo-competition",
+    "whitecircle-halo-competition",
+    "weight-space",
+    "conversational",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 5123178051,
+  "parameters_human": "5.12B",
+  "storage_bytes": 10278777651,
+  "storage_human": "10.3 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tonic App - France",
+      "url": "https://tonicapp.fr/",
+      "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …Read more"
+    },
+    {
+      "title": "Eau tonique — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Eau_tonique",
+      "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …Read more"
+    },
+    {
+      "title": "Tonic Web",
+      "url": "https://web.tonicapp.com/fr",
+      "snippet": "Tonic Web is the desktop version of Tonic App, offering clinical tools, news, games, and a virtual assistant for healthcare professionals."
+    },
+    {
+      "title": "Accueil | Tonic Radio",
+      "url": "https://www.tonicradio.fr/",
+      "snippet": "Tonic Radio est également accessible en DAB+ à Lyon et sa région, à Saint-Etienne, à Grenoble, à Avignon et à Marseille. …Read more"
+    },
+    {
+      "title": "Écouter tonic radio | Tonic Radio",
+      "url": "https://www.tonicradio.fr/ecouter-tonic-radio/",
+      "snippet": "Écoutez tonic radio hits et pop music play_arrow LYON 98.4 fm play_arrow LYON DAB+ play_arrow Villefranche 94.7 FM"
+    }
+  ]
+}

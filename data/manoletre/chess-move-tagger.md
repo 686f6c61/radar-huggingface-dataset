@@ -2,99 +2,111 @@
 
 ## Resumen
 
-Chess-move-tagger (v3.3) es un modelo de clasificación de tokens (token classification) especializado en el análisis de texto sobre ajedrez, desarrollado por manoletre a partir del modelo base LiquidAI/LFM2.5-Encoder-230M, un encoder compacto de la familia LFM de Liquid AI. El modelo lee texto en lenguaje natural sobre ajedrez (notación SAN, UCI, algebraica larga o prosa como "the queen slides to h8") y extrae entidades con spans exactos de caracteres: jugadas, piezas, casillas, diagonales y regiones del tablero, además de afirmaciones verificables (jaque, mate, gana material, ataques, evaluaciones).
+chess-move-tagger es un modelo de clasificación de tokens (token classification) especializado en texto de ajedrez, desarrollado por el usuario manoletre. Se trata de un fine-tune del encoder LiquidAI/LFM2.5-Encoder-230M que identifica, con spans de caracteres exactos, las menciones ajedrecísticas dentro de un texto libre: movimientos en notación SAN, UCI, algebraica larga o en prosa, piezas, casillas, filas, columnas, diagonales y regiones del tablero, así como afirmaciones verificables (jaque, mate, ganancia de material, ataques, coberturas, casillas prohibidas para el rey y evaluaciones).
 
-Su caso de uso original es servir como proceso reward para RL sobre un LLM que juega al ajedrez: en lugar de recompensar solo la jugada final, permite premiar reflexiones que contienen ajedrez verdadero. Es importante destacar que el modelo solo detecta; la verificación de las afirmaciones contra el tablero se hace con código determinista (python-chess o chess.js). Con 229,7 millones de parámetros y una exportación ONNX cuantizada a 4 bits, es lo bastante ligero para ejecutarse directamente en el navegador, lo que lo hace relevante para pipelines de verificación de razonamiento ajedrecístico a bajo coste.
+El modelo no juega al ajedrez ni valida las afirmaciones: solo las detecta y etiqueta. La verificación contra el tablero se delega a código determinista (python-chess o chess.js). Su propósito declarado es servir como recompensa de proceso en aprendizaje por refuerzo sobre un LLM ajedrecista, premiando reflexiones que contienen ajedrez verdadero y no solo el movimiento final correcto.
+
+Con 229,7 millones de parámetros, licencia LFM Open License v1.0 y una longitud máxima de 1024 tokens, es un modelo pequeño y desplegable en CPU o GPU de consumo. Su relevancia radica en la granularidad de la anotación (cinco cabezas de salida con etiquetado BIO, línea, postura, marco temporal y tipo de afirmación) y en su exportación ONNX de 4 bits que permite ejecutarlo en el navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder LFM2.5 (basado en LiquidAI/LFM2.5-Encoder-230M) con capa lineal de salida sobre cada token, dividida en cinco cabezas de clasificación |
+| Arquitectura | Encoder transformer (LiquidAI LFM2.5-Encoder-230M) con una capa lineal de salida dividida en cinco cabezas |
 | Parametros totales | 229.730.084 |
-| Parametros activos | no disponible (no es MoE; todos los parámetros son activos) |
-| Longitud de contexto | 512 tokens (longitud máxima de entrada) |
-| Tipos de cuantizacion | ONNX cuantizado a 4 bits (además de pesos en precisión completa en safetensors) |
-| Idiomas soportados | Inglés (texto ajedrecístico en inglés) |
-| Licencia | LFM Open License v1.0 (lfm1.0, tipo "other" en Hugging Face) |
-| Formato de pesos | safetensors y ONNX (exportación 4 bits en tres partes) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens (textos más largos se etiquetan por fragmentos de frase) |
+| Tipos de cuantizacion | Exportación ONNX de 4 bits (en `onnx/`, dividida en tres partes); pesos PyTorch en safetensors sin cuantizar |
+| Idiomas soportados | en (inglés) |
+| Licencia | LFM Open License v1.0 (lfm1.0), etiquetada como "other" en Hugging Face |
+| Formato de pesos | safetensors (PyTorch), ONNX 4 bits (navegador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de LiquidAI/LFM2.5-Encoder-230M (revisión `0b649ad`), un encoder de la familia LFM (Liquid Foundation Models) de Liquid AI. Sobre el encoder se añade una capa lineal de salida aplicada a cada token, dividida en cinco cabezas de clasificación: una cabeza de menciones con esquema BIO (MOVE, PIECE, SQUARE, FILE, RANK, DIAGONAL, REGION), una cabeza de línea sobre los spans de jugada (NEW, NEXT, ALT), una cabeza de postura sobre los spans de jugada (CHOSEN, REJECTED, CONSIDERED), una cabeza de marco temporal sobre piezas y afirmaciones (NOW, AFTER) y una cabeza de afirmaciones con BIO (CHECK, MATE, WINS, ATTACKS, FLIGHT, EVAL).
+El modelo parte del encoder LiquidAI/LFM2.5-Encoder-230M (revisión `0b649ad`) y añade una única capa lineal de salida sobre cada token, dividida en cinco cabezas en el orden definido en `tagger_config.json`: mención (BIO sobre MOVE, PIECE, SQUARE, FILE, RANK, DIAGONAL, REGION), línea (NEW, NEXT, ALT), postura (CHOSEN, REJECTED, CONSIDERED), marco temporal (NOW, AFTER) y afirmación (BIO sobre CHECK, MATE, WINS, ATTACKS, FLIGHT, EVAL). Las cabezas de línea y postura se leen sobre los spans de movimiento, y la de marco sobre spans de pieza y afirmaciones.
 
-Los datos y reglas de etiquetado están publicados en el repositorio de GitHub del proyecto, junto con las curvas de entrenamiento en el archivo `training_history.json` del repositorio de Hugging Face. No se ha publicado información sobre el número de tokens de entrenamiento, la composición detallada del dataset ni el uso de técnicas como RLHF o DPO. La innovación principal no es arquitectónica sino funcional: combinar detección neuronal de entidades y afirmaciones con verificación determinista externa (python-chess / chess.js), un patrón típico de verificador híbrido para reward modeling.
+El fine-tune se orienta a clasificación de tokens sobre texto ajedrecístico. La versión 3.4 incorpora reflexiones SFT generadas por chessLLM al conjunto de entrenamiento, lo que mejora de forma notable el rendimiento sobre redacciones generadas por ese modelo. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; el modelo se concibe precisamente como componente de recompensa para RL, no como resultado de RL.
 
 ## Capacidades
 
-- Detección de jugadas de ajedrez en texto, en notación SAN, UCI, algebraica larga o prosa en inglés, con spans exactos de caracteres.
-- Clasificación de cada jugada según su función en la línea: NEW (desde la posición actual), NEXT (tras la jugada previa) o ALT (respuesta alternativa a la jugada previa).
-- Clasificación de la postura del texto hacia cada jugada: elegida (CHOSEN), rechazada (REJECTED) o solo considerada (CONSIDERED).
-- Detección de piezas, casillas, columnas, filas, diagonales y regiones del tablero (centro, flanco de rey, etc.).
-- Detección de afirmaciones verificables: jaque, mate, gana material, ataques/cubre, casillas a las que el rey puede o no ir (flight) y evaluaciones.
-- Etiquetado del marco temporal de piezas y afirmaciones: NOW (posición actual) o AFTER (tras la jugada discutida).
-- Salida estructurada con etiquetas por token, apta para verificación posterior con código determinista (python-chess, chess.js).
-- Ejecución en navegador mediante la exportación ONNX de 4 bits con onnxruntime-web.
+- Detección de movimientos en SAN, UCI, algebraica larga y prosa ("the queen slides to h8"), con spans de caracteres exactos.
+- Clasificación de la línea del movimiento: inicio de línea (NEW), continuación (NEXT) o respuesta alternativa (ALT).
+- Clasificación de la postura: movimiento elegido (CHOSEN), rechazado (REJECTED) o solo considerado (CONSIDERED).
+- Detección de piezas, casillas, filas, columnas, diagonales y regiones del tablero (centro, flanco de rey, etc.).
+- Detección de afirmaciones verificables: jaque, mate, ganancia de material, ataques/coberturas, casillas prohibidas para el rey y evaluaciones.
+- Distinción del marco temporal de la afirmación: sobre la posición actual (NOW) o tras el movimiento recién comentado (AFTER).
+- Etiquetado por fragmentos de frase para textos que superan los 1024 tokens.
+- Exportación ONNX de 4 bits para inferencia en navegador con onnxruntime-web.
+- No soporta tool calling, function calling, agentes ni otras capacidades generativas: es un modelo exclusivamente extractivo y de etiquetado.
 
 ## Casos de uso
 
-- Proceso reward para RL de LLMs ajedrecísticos: etiqueta las reflexiones del modelo jugador y permite recompensar razonamientos con ajedrez verdadero, no solo la jugada final correcta; es el caso de uso para el que fue construido.
-- Verificación de razonamiento ajedrecístico en pipelines de evaluación: las afirmaciones detectadas (jaque, mate, ataques, vuelo del rey) se validan de forma determinista con python-chess, permitiendo auditar automáticamente explicaciones generadas por LLMs.
-- Minería de texto ajedrecístico: extracción estructurada de jugadas y variantes de libros, artículos, comentarios de partidas o transcripciones para construir datasets de entrenamiento o bases de datos de aperturas.
-- Análisis de comentarios de partidas en directo: clasificar qué jugadas el comentarista propone, descarta o considera, útil para estudios de estilo o para reconstruir líneas de análisis a partir de prosa.
-- Herramientas educativas de ajedrez: resaltar en un interfaz web qué jugadas y afirmaciones menciona un texto didáctico, comprobando en el tablero si son correctas; la demo en navegador con ONNX 4 bits facilita este despliegue sin servidor.
-- Moderación o control de calidad de contenido ajedrecístico generado por LLMs: detectar afirmaciones falsas (por ejemplo, un mate inexistente) antes de publicar contenido generado automáticamente.
-- Construcción de datasets etiquetados de prosa ajedrecística: los spans exactos de caracteres facilitan la anotación y el alineamiento texto-tablero para investigación posterior.
+- Recompensa de proceso en RL para LLM ajedrecistas: el modelo etiqueta las reflexiones generadas y el código determinista comprueba las afirmaciones contra el tablero, permitiendo premiar reflexiones con ajedrez verdadero y no solo con el movimiento final correcto.
+- Análisis de comentarios de partidas: extraer de un artículo o libro de ajedrez todos los movimientos mencionados, su notación y si se eligieron, rechazaron o solo se consideraron, para reconstruir la línea comentada.
+- Verificación automática de anotaciones: detectar afirmaciones de jaque, mate o ganancia de material en un texto y validarlas con python-chess para marcar errores factuales en publicaciones o apuntes.
+- Construcción de datasets estructurados de ajedrez: convertir texto libre en anotaciones con spans y etiquetas para entrenar otros modelos o alimentar bases de datos de partidas comentadas.
+- Herramienta interactiva en navegador: el demo en manoletre.com/chess/tagger usa la exportación ONNX de 4 bits para resaltar en tiempo real movimientos, piezas y afirmaciones sobre texto pegado por el usuario, sin backend.
+- Evaluación de calidad de explicaciones de motores o LLM: medir qué proporción de las afirmaciones ajedrecísticas de una explicación son correctas y qué movimientos se reproducen fielmente, como métrica de fidelidad.
+- Enseñanza y revisión de anotaciones: señalar en un texto didáctico qué movimientos y conceptos se mencionan y en qué marco temporal, para revisar la claridad de la explicación.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, medidos sobre reflexiones reales de held-out:
+Resultados publicados en la model card sobre reflexiones reales reservadas (held-out):
 
-| Métrica | PyTorch | ONNX 4 bits |
+| Metrica | Version completa | Version ONNX 4 bits |
 |---|---|---|
-| F1 menciones (BIO) | 0,987 | 0,986 |
-| F1 afirmaciones (BIO) | 0,939 | 0,939 |
-| Accuracy línea (NEW/NEXT/ALT) | 0,995 | no disponible |
-| Accuracy postura (CHOSEN/REJECTED/CONSIDERED) | 0,996 | no disponible |
-| Accuracy marco (NOW/AFTER) | 0,989 | no disponible |
+| Mention F1 | 0.987 | 0.986 |
+| Claim F1 | 0.938 | 0.936 |
+| Line accuracy | 0.996 | no disponible |
+| Stance accuracy | 0.996 | no disponible |
+| Frame accuracy | 0.992 | no disponible |
 
-Punto débil declarado: ante formulaciones no vistas (probe de nuevas redacciones), las afirmaciones de mate y jaque se detectan el 73 % y el 82 % de las veces respectivamente. No se han publicado comparaciones con otros modelos.
+Resultados sobre redacciones generadas por chessLLM reservadas del entrenamiento:
+
+| Metrica | v3.4 | v3.3 |
+|---|---|---|
+| Mention F1 | 0.996 | 0.522 |
+| Claim F1 | 0.533 | 0.327 |
+| Stance accuracy | 0.965 | 0.321 |
+| Movimientos reproducidos correctamente | 99.1% | 43.1% |
+| Hechos falsos | 0.4% | 9.0% |
+
+En una prueba con formulaciones nuevas, las afirmaciones de mate y jaque se detectan el 71% y el 90% de las veces respectivamente. No se han publicado comparaciones con otros modelos de la misma categoría.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja. Con ~230 M de parámetros, el modelo en precisión completa ocupa aproximadamente 0,9 GB (coherente con el tamaño del repo de 1,1 GB); la versión ONNX 4 bits es sustancialmente menor. No se han publicado cifras exactas de VRAM.
-- GPU recomendadas: no requiere GPU dedicada; cualquier GPU moderna es suficiente. Puede ejecutarse en CPU sin problema dado su tamaño.
-- Consumer GPU: cabe con holgura en cualquier GPU de consumo (RTX 3060, RTX 4090 o inferiores); de hecho, la demo oficial funciona en el navegador del usuario mediante onnxruntime-web con el export ONNX de 4 bits, sin GPU.
-- Opciones de despliegue: PyTorch con los pesos safetensors (usando las clases `ChessTagger` y `verify` del repositorio de GitHub), ONNX Runtime (incluido onnxruntime-web en navegador), y en principio compatible con el ecosistema Hugging Face de token classification. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible. Al ser un encoder de 230 M con entrada máxima de 512 tokens, la latencia esperada es de milisegundos por texto en GPU y baja en CPU, pero no hay medidas publicadas.
+- VRAM estimada para inferencia en precisión completa: en torno a 1 GB para los pesos (229,7 M de parámetros en fp32), más el estado de activaciones; el repo completo ocupa 2,1 GB.
+- La exportación ONNX de 4 bits reduce el peso a una fracción del original y está pensada para ejecutarse en navegador con onnxruntime-web.
+- Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: PyTorch con la clase `ChessTagger` del repositorio de GitHub, ONNX Runtime (incluido onnxruntime-web en el navegador). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de clasificación de tokens.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No existen modelos comparables publicados específicamente para esta tarea (etiquetado de jugadas y afirmaciones ajedrecísticas con spans y verificación determinista). Como referencia de contexto, se compara con su modelo base y con la categoría general:
+No se dispone de información sobre modelos comparables de clasificación de tokens ajedrecísticos en la documentación proporcionada.
 
-| Modelo | Parametros | Tarea | Contexto | Licencia |
+| Modelo | Parametros | Contexto | Tarea | Licencia |
 |---|---|---|---|---|
-| manoletre/chess-move-tagger | 229,7 M | Token classification ajedrecística (5 cabezas) | 512 tokens | LFM Open License v1.0 |
-| LiquidAI/LFM2.5-Encoder-230M (base) | ~230 M | Encoder de propósito general | no disponible | LFM Open License v1.0 |
-| BERT-base / DeBERTa-v3-base (referencia de categoría) | 110 M / 86 M | Token classification general | 512 tokens | Apache 2.0 / MIT |
-
-El chess-move-tagger no compite en benchmarks generales: su valor está en el etiquetado estructurado específico de dominio y en la verificación híbrida con python-chess, algo que los encoders genéricos no ofrecen sin un fine-tuning equivalente.
+| chess-move-tagger | 229,7 M | 1024 tokens | Token classification de ajedrez | LFM Open License v1.0 |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento degradado ante redacciones no vistas: en un probe de nuevas formulaciones, las afirmaciones de mate y jaque solo se detectan el 73 % y el 82 % de las veces, respectivamente. Es el punto débil declarado por el autor.
-- El modelo solo detecta, no verifica: las afirmaciones extraídas deben comprobarse siempre con código determinista (python-chess o chess.js). Usar las detecciones sin verificación anula la garantía de corrección del diseño.
-- Restringido al inglés: el modelo está etiquetado solo para texto ajedrecístico en inglés; su comportamiento con prosa en castellano u otros idiomas no está evaluado.
-- Contexto limitado a 512 tokens: textos más largos requerirán segmentación, con el consiguiente riesgo de perder referencias cruzadas entre segmentos.
-- Licencia LFM Open License v1.0: es una licencia de tipo "other" derivada del modelo base de Liquid AI; conviene revisar los términos del archivo LICENSE antes de cualquier uso comercial, ya que puede incluir restricciones.
-- Proyecto de autor individual con 0 descargas registradas en el momento de la ficha: madurez, mantenimiento y cobertura de bugs no contrastados por una comunidad amplia.
-- Sesgos: no se ha publicado ningún análisis de sesgos; al ser un modelo de dominio cerrado (notación y vocabulario ajedrecístico), el riesgo principal es el error de detección antes descrito, no el sesgo social.
-- Riesgo de alucinación: como encoder clasificador con esquema BIO, no genera texto libre, por lo que el riesgo de alucinación en el sentido habitual es bajo; el riesgo relevante son los falsos positivos y negativos de las cabezas de detección, especialmente en afirmaciones de mate y jaque con redacciones nuevas.
+- Solo detecta menciones y afirmaciones; no las valida. La verificación requiere código determinista externo (python-chess o chess.js).
+- El punto débil declarado es el vocabulario no visto: veredictos ("neither side has much"), formulaciones de movimiento elegido y frases de mate. En formulaciones nuevas, la detección de mate baja al 71%.
+- El Claim F1 sobre redacciones generadas por chessLLM es de 0,533, notablemente inferior al de reflexiones reales (0,938): el rendimiento depende del dominio y el estilo del texto.
+- Solo soporta inglés; no hay soporte multilingüe declarado.
+- Longitud máxima de 1024 tokens; los textos más largos se fragmentan por frases, lo que puede romper referencias entre oraciones.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos y negativos en la detección de menciones y afirmaciones.
+- Licencia LFM Open License v1.0: es una licencia "other" con posibles restricciones para uso comercial; debe revisarse el archivo LICENSE antes de desplegarlo en producción.
+- Modelo derivado del encoder LFM2.5 con una nueva capa de salida y una exportación ONNX cuantizada; los cambios se documentan en la model card.
+- No es un modelo generativo: no puede producir texto, razonar ni ejecutar tool calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/manoletre/chess-move-tagger
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-Encoder-230M
-- Código, datos y reglas de etiquetado: https://github.com/manoletre/chess-moves-from-text
 - Demo en navegador: https://manoletre.com/chess/tagger
-- Proyecto general: https://manoletre.com/chess
+- Código, datos y reglas de etiquetado: https://github.com/manoletre/chess-moves-from-text
+- Proyecto: https://manoletre.com/chess
+- Resultados completos: https://github.com/manoletre/chess-moves-from-text/blob/main/data/generated/RESULTS.md

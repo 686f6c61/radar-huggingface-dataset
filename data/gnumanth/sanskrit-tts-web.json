@@ -52,31 +52,5 @@
   "renamed_to": "gnumanth/sanskrit-tts-onnx",
   "renamed_at": "2026-11-11T05:26:54.869Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Myalgic encephalomyelitis/chronic fatigue syndrome (ME/CFS)",
-      "url": "https://www.mayoclinic.org/diseases-conditions/chronic-fatigue-syndrome/symptoms-causes/syc-20360490",
-      "snippet": "Jan 17, 2026 · Myalgic encephalomyelitis/chronic fatigue syndrome, also called ME/CFS, is a complicated condition. It causes …"
-    },
-    {
-      "title": "Myalgic encephalomyelitis/chronic fatigue syndrome - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Myalgic_encephalomyelitis/chronic_fatigue_syndrome",
-      "snippet": "Myalgic encephalomyelitis/chronic fatigue syndrome (ME/CFS) is a disabling chronic illness. People with ME/CFS experience …"
-    },
-    {
-      "title": "Encéphalomyélite myalgique/syndrome de fatigue chronique",
-      "url": "https://fr.wikipedia.org/wiki/Enc%C3%A9phalomy%C3%A9lite_Myalgique/Syndrome_de_Fatigue_Chronique",
-      "snippet": "Sa caractéristique principale est le malaise post-effort, qui consiste en une incapacité à tolérer l'effort physique et cognitif."
-    },
-    {
-      "title": "Myalgic encephalomyelitis or chronic fatigue syndrome (ME/CFS)",
-      "url": "https://www.nhs.uk/conditions/chronic-fatigue-syndrome-cfs/",
-      "snippet": "Myalgic encephalomyelitis, also called chronic fatigue syndrome or ME/CFS, is a long-term condition that can affect different parts of …"
-    },
-    {
-      "title": "ME/CFS (Myalgic Encephalomyelitis/Chronic Fatigue Syndrome)",
-      "url": "https://www.ninds.nih.gov/health-information/disorders/mecfs-myalgic-encephalomyelitischronic-fatigue-syndrome",
-      "snippet": "May 26, 2026 · Myalgic encephalomyelitis/chronic fatigue syndrome (ME/CFS), sometimes called ME, is a condition that affects …"
-    }
-  ]
+  "sources": []
 }

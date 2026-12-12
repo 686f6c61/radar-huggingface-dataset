@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Mistral Small 3.1 24B Base es un checkpoint multimodal de tipo decoder-only publicado por Mistral AI y empaquetado por el equipo de Keras para su uso con KerasHub. Combina un codificador de visión de estilo Pixtral con un decodificador de texto Mistral de 24.010 millones de parámetros y 40 capas, lo que permite que un único modelo acepte texto e imágenes como entrada y genere texto como salida. Se distribuye como checkpoint base, pensado para fine-tuning e investigación, no para uso conversacional directo.
+Mistral Small 3.1 24B Base (2503) es un modelo multimodal de tipo decoder-only publicado originalmente por Mistral AI y redistribuido aquí por el equipo de Keras como checkpoint nativo de KerasHub bajo el identificador `keras/mistral_small_3.1_24b_base_2503_en`. Combina un decodificador de texto Mistral de 24.010 millones de parámetros y 40 capas con un codificador visual de estilo Pixtral, de modo que acepta entradas de texto e imagen y genera texto. Esta variante concreta es el checkpoint base (no instruido), pensado para ajuste fino e investigación más que para uso conversacional directo.
 
-El modelo emplea el tokenizador Tekken con un vocabulario de 131.000 tokens y soporta una ventana de contexto de 128.000 tokens, lo que lo sitúa en la gama alta de contexto entre modelos de su tamaño. Cubre decenas de idiomas, entre ellos inglés, francés, alemán, español, portugués, italiano, japonés, coreano, ruso, chino, árabe e hindi.
+La arquitectura se enmarca en la familia Mistral 3, con una ventana de contexto de 128.000 tokens, tokenizador Tekken de 131.000 entradas y cobertura de decenas de idiomas (inglés, francés, alemán, español, portugués, italiano, japonés, coreano, ruso, chino, árabe e hindi, entre otros). El repo ocupa 48,9 GB y los pesos se cargan típicamente en `bfloat16`.
 
-Su relevancia actual radica en dos factores: por un lado, la licencia Apache 2.0 de los pesos facilita el uso comercial y la experimentación sin restricciones de atribución complejas; por otro, la integración nativa en KerasHub permite cargar el modelo con una sola llamada y ejecutarlo sobre JAX, TensorFlow o PyTorch, lo que simplifica su adopción en pipelines ya basados en Keras. Al ser un checkpoint base, su utilidad principal es como punto de partida para ajuste fino supervisado o para investigación sobre arquitecturas multimodales.
+Su relevancia actual es doble: por un lado ofrece una implementación limpia y multi-backend (JAX, PyTorch, TensorFlow) del modelo a través de KerasHub, lo que facilita experimentación y ajuste fino sin depender del stack original; por otro, al ser el checkpoint base, sirve como punto de partida para tareas de dominio específico. La licencia de los pesos es Apache 2.0 según la model card, aunque el campo de licencia del repo en Hugging Face aparece como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only multimodal (decodificador Mistral de 40 capas + codificador de visión Pixtral) |
-| Parametros totales | 24,01 mil millones (24.010 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only multimodal (decodificador Mistral de 40 capas + codificador visual Pixtral) |
+| Parametros totales | 24,01 B |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 128.000 tokens |
 | Tipos de cuantizacion | no disponible (la model card solo menciona carga en bfloat16) |
-| Idiomas soportados | Inglés, francés, alemán, español, portugués, italiano, japonés, coreano, ruso, chino, árabe, hindi y otras decenas |
-| Licencia | Apache 2.0 (pesos); código Keras bajo Apache 2.0 |
-| Formato de pesos | no disponible de forma explícita (repo de 48,9 GB, presumiblemente safetensors; la carga se hace vía KerasHub) |
+| Idiomas soportados | Decenas, incluyendo inglés, francés, alemán, español, portugués, italiano, japonés, coreano, ruso, chino, árabe e hindi |
+| Licencia | Apache 2.0 (pesos) y Apache 2.0 (código Keras); campo de licencia del repo: no disponible |
+| Formato de pesos | Pesos KerasHub (compatible con preset `hf://`); no disponible el formato exacto de fichero |
+| Tokenizador | Tekken, vocabulario de 131.000 entradas |
+| Capas del decodificador | 40 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only con atención causal estándar para la parte de texto, acoplado a un codificador de visión de estilo Pixtral que proyecta las representaciones visuales al espacio del decodificador. El decodificador consta de 40 capas con 24.010 millones de parámetros. El tokenizador Tekken, con 131.000 entradas de vocabulario, está optimizado para eficiencia multilingüe y para código. La ventana de contexto alcanza los 128.000 tokens, lo que permite procesar documentos largos o conversaciones extensas sin truncamiento agresivo.
+El modelo sigue una arquitectura transformer decoder-only con atención causal estándar en el decodificador de texto, acoplada a un codificador visual de estilo Pixtral que proyecta las imágenes a un espacio de tokens que el decodificador consume como cualquier otro token. La ventana de contexto alcanza los 128.000 tokens, y cada imagen se expande a varios cientos de tokens, por lo que en tareas multimodales conviene reservar un `max_length` amplio. El tokenizador Tekken, con 131.000 entradas, está diseñado para comprimir texto de forma eficiente en múltiples idiomas y código.
 
-La model card no detalla el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en este checkpoint base. Se sabe que el modelo deriva de la familia Mistral Small 3.1 de Mistral AI y que la versión 3.2 introduce mejoras en seguimiento de instrucciones, reducción de repeticiones y una plantilla de function calling más robusta, pero esos cambios corresponden a los checkpoints instruct, no al base que nos ocupa. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal en la información disponible.
+La model card no detalla el número exacto de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en este checkpoint base. Sí indica que la variante base está orientada a ajuste fino e investigación, mientras que las versiones instruct (3.1 y 3.2) incorporan seguimiento de instrucciones, plantilla de function calling y mejoras de robustez. La versión 3.2 se describe como una actualización menor de 3.1 con mejor seguimiento de instrucciones, menos generaciones repetitivas y una plantilla de function calling más robusta. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal en la información disponible.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en modo base, sin ajuste instructivo: el modelo completa secuencias pero no sigue instrucciones de forma fiable sin fine-tuning.
-- Procesamiento de imágenes: acepta una o varias imágenes mediante marcadores `[IMG]` en el prompt y genera texto condicionado a ellas (descripción, respuesta a preguntas visuales, etc.).
-- Capacidad multilingüe amplia: cubre decenas de idiomas, incluidos español, francés, alemán, italiano, portugués, ruso, chino, árabe, hindi, japonés y coreano.
-- Soporte de contexto largo: hasta 128.000 tokens, adecuado para documentos extensos o conversaciones multi-turno prolongadas.
-- Punto de partida para fine-tuning: al ser un checkpoint base, está pensado para ajuste supervisado, LoRA o investigación sobre arquitecturas multimodales.
-- No se documenta soporte nativo de tool calling ni de agentes multi-paso en el checkpoint base; esas capacidades se atribuyen a los checkpoints instruct de la misma familia.
+- Generación de texto autoregresiva en modo decoder-only, con soporte de prompts por lotes.
+- Comprensión de imágenes: acepta una o varias imágenes mediante marcadores `[IMG]` en el prompt y genera texto condicionado a ellas.
+- Razonamiento sobre documentos largos gracias a la ventana de 128.000 tokens.
+- Cobertura multilingüe amplia (más de una docena de idiomas principales).
+- Capacidad de ajuste fino directo mediante `fit()` de KerasHub sobre lotes de texto.
+- Muestreo configurable (greedy, top-k con temperatura) a través de la API de samplers de KerasHub.
+- Soporte de ejecución multi-backend (JAX, PyTorch, TensorFlow) gracias a Keras 3.
+- Al ser el checkpoint base, no incorpora de serie plantilla de instrucciones ni modo de razonamiento explícito; esas capacidades están en las variantes instruct.
 
 ## Casos de uso
 
-- Fine-tuning supervisado para dominios verticales: el checkpoint base permite ajustar el modelo con datos propios (legal, médico, financiero) sin partir de cero, aprovechando sus 24.000 millones de parámetros y su contexto de 128.000 tokens para tareas de resumen y extracción sobre documentos largos.
-- Investigación en modelos multimodales: sirve como base para estudiar la fusión entre el codificador Pixtral y el decodificador Mistral, experimentar con estrategias de alineación visión-texto o evaluar el impacto de distintas proyecciones visuales.
-- Generación de descripciones de imágenes a escala: con el marcador `[IMG]` y el modo `generate()`, se puede procesar lotes de imágenes para producir pies de foto, etiquetas o descripciones estructuradas en un pipeline de datos.
-- Construcción de asistentes conversacionales tras ajuste: una vez fine-tuneado con datos de diálogo, el modelo puede gestionar conversaciones multi-turno con contexto largo, útil para atención al cliente o asistentes internos.
-- Procesamiento de documentos multilingües: su ventana de 128.000 tokens y su cobertura de idiomas permiten resumir o extraer información de contratos, informes o artículos en varios idiomas dentro de un mismo flujo.
-- Base para experimentación con JAX, TensorFlow y PyTorch: al integrarse en KerasHub, permite comparar el mismo checkpoint en distintos backends sin reescribir el código de carga, lo que resulta útil en equipos que evalúan infraestructuras de inferencia.
-- Generación de código y matemáticas tras ajuste: aunque el checkpoint base no está optimizado para ello, la familia Mistral Small 3.1 está diseñada para razonamiento matemático y programación, por lo que un fine-tuning específico puede explotar esas capacidades latentes.
+- Ajuste fino para dominio específico: al ser un checkpoint base, es el punto de partida natural para entrenar con `fit()` sobre corpus propios (legal, médico, técnico) sin arrastrar sesgos de instrucción.
+- Investigación en arquitecturas multimodales: permite estudiar la interacción entre el codificador Pixtral y el decodificador Mistral con código Keras legible y multi-backend.
+- Descripción y análisis de imágenes en pipelines de catalogación: el modelo acepta imágenes junto al texto y puede generar descripciones o extraer información estructurada de documentos escaneados.
+- Procesamiento de documentos largos: con 128.000 tokens de contexto puede resumir contratos, informes o expedientes completos en una sola pasada.
+- Generación de texto multilingüe: útil para prototipos de traducción, redacción o normalización en los idiomas cubiertos por el tokenizador Tekken.
+- Base para destilación o investigación de eficiencia: al estar disponible como preset KerasHub, facilita experimentos de cuantización, pruning o destilación sobre una arquitectura de 24 B.
+- Evaluación comparativa de backends: permite medir rendimiento y latencia del mismo modelo en JAX, PyTorch y TensorFlow sin cambiar el código de alto nivel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la ficha del modelo original de Mistral AI para benchmarks, fuentes de datos y casos de uso previstos, pero no incluye cifras propias en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 48 GB solo para los pesos (24.010 M de parámetros × 2 bytes), más overhead de activaciones y caché KV, lo que sitúa el requisito práctico en torno a 55-60 GB para contextos moderados.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2× A100 40 GB) para inferencia en precisión completa. Para contextos de 128.000 tokens, la caché KV crece de forma significativa y puede requerir más memoria o técnicas de atención eficiente.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) en bfloat16; sería necesaria cuantización agresiva (4 bits) para intentar encajarlo, aunque la model card no documenta cuantizaciones oficiales.
-- Opciones de despliegue: KerasHub (JAX, TensorFlow, PyTorch) es la vía documentada. No se confirma soporte oficial en vLLM, llama.cpp, Ollama o TGI en la información proporcionada.
+- VRAM estimada en bfloat16: en torno a 48 GB solo para pesos (24,01 B × 2 bytes), más overhead de activaciones y caché KV, por lo que se recomienda al menos 80 GB para inferencia cómoda con contexto largo.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para contexto completo de 128k.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) en bfloat16; requeriría cuantización agresiva (no documentada en la model card) o descarga por capas.
+- Opciones de despliegue: la vía documentada es KerasHub (`keras_hub.models.Mistral3CausalLM.from_preset`), con backend JAX, PyTorch o TensorFlow. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral Small 3.1 24B Base (este) | 24,01 B | 128k | Sí (Pixtral) | Apache 2.0 | KerasHub |
-| Mistral Small 3.1 24B Instruct | 24,01 B | 128k | Sí (Pixtral) | Apache 2.0 | Hugging Face / KerasHub |
-| Mistral Small 3.2 24B Instruct | 24,01 B | 128k | Sí (Pixtral) | Apache 2.0 | Hugging Face / KerasHub |
-| Gemma 3 27B | 27 B | 128k | Sí | Gemma license | Hugging Face |
+| Mistral Small 3.1 24B Base (este) | 24,01 B | 128k | Texto + imagen | Apache 2.0 | KerasHub / HF |
+| Mistral Small 3.1 24B Instruct 2503 | 24,01 B | 128k | Texto + imagen | Apache 2.0 | KerasHub / HF |
+| Mistral Small 3.2 24B Instruct 2506 | 24,01 B | 128k | Texto + imagen | Apache 2.0 | KerasHub / HF |
 
-La comparación con Gemma 3 27B se ofrece como referencia de categoría (modelo multimodal de tamaño similar con contexto de 128k), pero no se dispone de datos de benchmarks en la información proporcionada para establecer una comparación cuantitativa.
+Las alternativas inmediatas son las variantes instruct del mismo modelo, que comparten arquitectura y tamaño pero añaden seguimiento de instrucciones, plantilla de function calling y, en el caso de 3.2, menos repeticiones y mejor adherencia a instrucciones. No se dispone de datos de benchmarks para comparar rendimiento numérico entre ellas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al ser un checkpoint base, no está ajustado para seguir instrucciones: su salida puede ser incoherente o divagante en tareas conversacionales sin fine-tuning previo.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el checkpoint base no incorpora salvaguardas de alineación.
-- Sesgos potenciales derivados de los datos de preentrenamiento, no documentados en la model card.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento de las condiciones de Mistral AI y de cualquier dato de entrenamiento subyacente.
-- El tamaño del repo (48,9 GB) y los requisitos de VRAM (~48 GB en bfloat16) limitan su despliegue en hardware de consumo.
-- No se documentan cuantizaciones oficiales ni soporte confirmado en frameworks de inferencia de alto rendimiento como vLLM o TGI.
-- La model card no detalla la composición del dataset ni posibles limitaciones idiomáticas específicas más allá de la lista de idiomas soportados.
+- Es un checkpoint base: no está alineado para conversación ni sigue instrucciones de forma fiable; para uso conversacional conviene usar las variantes instruct.
+- Riesgo de alucinación inherente a los modelos de lenguaje; la model card no documenta mitigaciones específicas para esta variante.
+- Sesgos: no se detalla la composición del dataset de entrenamiento, por lo que no se pueden evaluar sesgos conocidos.
+- Contexto multimodal costoso: cada imagen consume varios cientos de tokens, lo que reduce el contexto efectivo disponible para texto.
+- Licencia: los pesos se declaran Apache 2.0 en la model card, pero el campo de licencia del repo en Hugging Face aparece como no disponible; conviene verificar antes de uso comercial.
+- No se documentan formatos de cuantización ni integraciones con motores de inferencia de alto rendimiento (vLLM, TGI, llama.cpp), lo que limita el despliegue en producción tal cual.
+- El repo tiene muy pocas descargas (40) y cero likes en el momento de la consulta, lo que sugiere poca validación comunitaria de este checkpoint concreto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/keras/mistral_small_3.1_24b_base_2503_en
-- Model card de Mistral AI: https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503
-- Anuncio de Mistral Small 3.1: https://mistral.ai/news/mistral-small-3-1
+- Model card original de Mistral AI: https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503
+- Documentación de la API Mistral 3 en KerasHub: https://keras.io/keras_hub/api/models/mistral3/
 - Guía de inicio de KerasHub: https://keras.io/guides/keras_hub/getting_started/
-- Guía de publicación de modelos en KerasHub: https://keras.io/guides/keras_hub/upload/
+- Guía de publicación de modelos KerasHub: https://keras.io/guides/keras_hub/upload/
+- Licencia de KerasHub: https://github.com/keras-team/keras-hub/blob/master/LICENSE
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Licencia del código KerasHub: https://github.com/keras-team/keras-hub/blob/master/LICENSE
+- Keras: https://keras.io/
+- Keras 3: https://keras.io/keras_3/
+- Mistral AI: https://mistral.ai/

@@ -2,85 +2,112 @@
 
 ## Resumen
 
-LFM3-1.7B — knotchain es un artefacto de distribución de pesos publicado por el usuario forkjoin-ai en Hugging Face. No se trata de un modelo entrenado por este autor, sino de una envoltura de integridad criptográfica sobre los pesos del modelo LFM3-1.7B (1.700 millones de parámetros, presumiblemente de Liquid AI, aunque la model card no lo confirma explícitamente). El repositorio contiene una cadena de bloques de 8 MiB cada uno que compromete criptográficamente cada rango de bytes del fichero de pesos original.
+LFM3-1.7B KNOT (knotchain) es una conversión de contenedor del modelo LiquidAI/LFM3-1.7B, un transformer híbrido de 1.700 millones de parámetros desarrollado originalmente por Liquid AI. El trabajo lo publica el usuario forkjoin-ai y no introduce nuevos pesos ni reentrena el modelo: reempaqueta los GGUF oficiales de Liquid AI en el formato KNOT, un contenedor de fichero único propietario del motor de inferencia `fat-station`, parte del proyecto `gnosis/distributed-inference`.
 
-La propuesta técnica es un esquema denominado "knotchain" (formato BWKC, `@a0n/bitwise/knotchain-helix`) en el que cada bloque incluye un enlace `sha256(prev:content:height)` que lo ata al bloque anterior. El payload real (el fichero `.knot` de 1.838.020.045 bytes) se sirve por separado y se identifica mediante un sha256 registrado en la model card. La verificación permite comprobar que los pesos en posesión del usuario son exactamente los que la cadena compromete.
+El formato KNOT se compone de una cabecera con el literal mágico `KNOT`, versión en u16, longitud del manifiesto en u32, un manifiesto JSON con la configuración y la tabla de tensores, y un payload contiguo. El repositorio ofrece tres variantes: Q8_0 (1,84 GB), un híbrido Q4_K/Q8_0 (1,20 GB) y Q4_K_M (1,09 GB). La relevancia es acotada: sirve a quien ya opera el motor `fat-station` y necesita los pesos de LFM3 en su formato nativo, no a la comunidad general de inferencia.
 
-Es relevante ahora por dos motivos: por un lado, propone un mecanismo de procedencia y verificación de pesos alternativo a los hashes simples o a las firmas GPG; por otro, la model card es explícita sobre la licencia (LFM Open License v1.0, con umbral de ingresos para uso comercial), lo que conviene tener en cuenta antes de cualquier despliegue. El repositorio no incluye pipeline, idiomas, ni benchmarks.
+La model card documenta con inusual detalle dos trampas del encoder de LFM3 (el array por capa de `head_count_kv` y los nombres de tensor que difieren entre GGUF y motor) que provocan fallos silenciosos si no se gestionan en tiempo de conversión. Es un artefacto de infraestructura, no un modelo nuevo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio solo contiene la cadena de integridad, no la arquitectura del modelo subyacente) |
-| Parametros totales | 1.700 millones (inferido del nombre LFM3-1.7B; no confirmado en la model card) |
-| Parametros activos | no aplica (no hay indicios de MoE) |
+| Arquitectura | Transformer híbrido (plan tri-híbrido de LFM3: atención, convolución corta y capas FFN; detalles exactos no disponibles) |
+| Parametros totales | 1.700 millones (modelo base LFM3-1.7B) |
+| Parametros activos | no disponible (no es MoE según la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (el fichero referenciado es `LFM3-1.7B-Q8_0.knot`) |
+| Tipos de cuantizacion | Q8_0, Q4_K_M e híbrido Q4_K + Q8_0 + F32 |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (uso comercial condicionado a umbral de ingresos) |
-| Formato de pesos | `.knot` (contenedor propietario BWKC); no es safetensors ni GGUF estándar |
-| Tamano del payload | 1.838.020.045 bytes (~1,84 GB) |
-| Bloques de la cadena | 220 bloques de 8 MiB |
-| Sha256 del knot | `e8b5d33eaa6163c183be51c4a082988f04938ab261cd42e412289875cdbb0818` |
-| Raiz de la cadena | `b7402fdd0e489f6118eb24c023e863d74cbc8014cb9690f6501a251c3d03300b` |
-| Esquema | `a0n-model-knotchain/1` |
-| Libreria | `knotchain` |
+| Licencia | LFM Open License (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | KNOT (contenedor propio); origen GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo LFM3-1.7B subyacente: no hay información sobre si es un transformer denso, un modelo híbrido o un SSM, ni sobre número de tokens de entrenamiento, composición del dataset o etapas de alineamiento (RLHF/DPO). El nombre sugiere la familia LFM3 de Liquid AI, pero el repositorio no lo confirma ni enlaza a la model card original.
+El modelo subyacente es LiquidAI/LFM3-1.7B, que la model card describe como un plan tri-híbrido: el manifiesto KNOT incluye capas de atención, capas convolucionales (que no llevan cabezas KV) y capas FFN. El campo `lfm3.attention.head_count_kv` es un array de 24 entradas por capa con valor 0 en las capas convolucionales, lo que confirma una mezcla de tipos de capa. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-Lo que sí se documenta con precisión es la capa de integridad: el fichero `.knot` se divide en 220 bloques de 8 MiB; cada bloque es un registro BWKC que contiene un compromiso criptográfico sobre su contenido y un enlace al bloque anterior mediante `sha256(prev:content:height)`. La raíz de la cadena (`b7402fdd…`) actúa como ancla de confianza. La verificación recalcula el hash del knot completo, reconstruye cada enlace y decodifica cada bloque BWKC hasta su compromiso. El script de verificación se invoca con `pnpm gnode run open-source/bitwise/scripts/encode-model-knotchain.ts --knot LFM3-1.7B-Q8_0.knot --outdir . --verify`.
+Esta publicación no entrena nada: los payloads de tensor son copia literal de los GGUF upstream de Liquid AI (`Q8_0` y `Q4_K_M`) y el conversor `gguf-to-knot.py` no recuantiza. La innovación es de empaquetado: el fichero KNOT es autocontenido y el híbrido se construye con `station/build-hybrid-knot.py` tomando las matrices Q4_K del knot Q4_K_M y reemplazando 18 tensores por sus versiones Q8_0 del knot Q8_0. El motivo es de rendimiento de kernel: en un Apple M-series el kernel Q6_K alcanza unos 11,7 GB/s en recuentos de fila grandes frente a los 22,2 GB/s del kernel Q8_0, y el LM head (tied con `token_embd`) se ejecuta una vez por token generado, de modo que mantenerlo en Q6_K fija el suelo de latencia.
 
 ## Capacidades
 
-- No se documentan capacidades funcionales del modelo en este repositorio: la model card solo describe el formato de cadena y el procedimiento de verificación.
-- Verificación de integridad de pesos: la cadena permite comprobar que el fichero `.knot` recibido coincide byte a byte con el que el autor publicó.
-- Detección de manipulación o corrupción: cualquier alteración de un bloque rompe el enlace `sha256(prev:content:height)` y la verificación falla.
-- Distribución desacoplada del payload: la cadena se sirve aparte del knot, lo que permite distribuir los pesos por canales distintos manteniendo la garantía de procedencia.
-- No hay información sobre tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modos especiales (thinking, visión, audio).
+- Generación de texto autoregresiva con el modelo base LFM3-1.7B.
+- Razonamiento y generación de código heredados del modelo base (sin evaluación específica en esta publicación).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Inferencia distribuida mediante el motor `fat-station` del proyecto gnosis.
+- Tres niveles de precisión intercambiables con paridad de logits (diferencia inferior al 1,5 %).
 
 ## Casos de uso
 
-- Verificación de procedencia en pipelines de ML: antes de cargar los pesos en un entorno de producción, ejecutar el script de verificación contra la raíz de la cadena para descartar ficheros manipulados o truncados en la descarga.
-- Distribución de pesos en entornos con cadena de suministro regulada: usar la cadena como prueba de integridad auditable, registrando la raíz `b7402fdd…` en el inventario de artefactos aprobados.
-- Espejos y CDNs de modelos: al replicar el knot en varios nodos, verificar cada réplica contra la cadena para detectar corrupción en tránsito sin depender de un único hash global.
-- Archivado a largo plazo: almacenar la cadena junto al knot para poder demostrar, años después, que los pesos archivados son los originales.
-- Investigación sobre procedencia de modelos: usar el esquema BWKC como referencia para comparar con otras propuestas (firmas Sigstore, hashes LFS, manifests OCI) en estudios sobre supply chain de IA.
-- Integración en flujos CI/CD de modelos: añadir un paso de verificación de la cadena antes de empaquetar el modelo en una imagen de inferencia, bloqueando el build si la verificación falla.
+- Despliegue en `fat-station`: cargar el knot directamente en el motor de inferencia soberano sin pasar por GGUF ni por un runtime externo, aprovechando el manifiesto embebido con la configuración tri-híbrida.
+- Inferencia en hosts con RAM ajustada: la variante híbrida ocupa 1,20 GB frente a 1,84 GB del Q8_0, lo que permite mantener el modelo y el motor en máquinas de 8 GB de RAM donde el Q8_0 no cabe junto a otros procesos.
+- Validación de kernels de cuantización: el par Q8_0 frente a híbrido sirve para medir el impacto del kernel Q6_K en el LM head usando `LFM3_MATVEC_PROFILE=1` y comparar tiempos de matvec por llamada.
+- Reproducción de admisión de modelos: el comando `lfm3-probe` con el prompt "The capital of France is" permite verificar que un knot recién convertido produce el mismo top-1 (token 4741, " Paris") que la referencia.
+- Pruebas de regresión de conversores GGUF a KNOT: los dos fallos silenciosos documentados (array `head_count_kv` y nombres de tensor sin renombrar) se detectan comprobando que no haya tensores a cero en el manifiesto.
+- Distribución de un solo fichero: el contenedor KNOT simplifica el transporte y la verificación de integridad de los pesos en entornos con conectividad limitada, al sustituir múltiples shards GGUF por un único fichero con manifiesto JSON.
+- Experimentación con decodificación de bajo coste: el modelo de 1,7 B en Q4_K_M (1,09 GB) es adecuado para prototipos de generación en CPU donde no hay GPU disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica de calidad del modelo subyacente.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí incluye mediciones de sistema:
+
+| Medición | Condiciones | Resultado |
+|---|---|---|
+| Throughput kernel Q8_0 (`matvec-stream`) | 512 MB, 7680x2048, n=20, Apple M-series | 15,9 GB/s |
+| Throughput kernel Q4_K | Ídem | 12,1 GB/s |
+| Throughput kernel Q6_K | Ídem | 12,3 GB/s |
+| Q8_0 frente a Q6_K en recuento de filas grande | Apple M-series | 22,2 GB/s frente a 11,7 GB/s |
+| Tiempo matvec modelo completo, Q8_0 | 17 tokens generados | 2173,5 ms |
+| Tiempo matvec modelo completo, híbrido | 17 tokens generados | 2124,4 ms |
+| Llamada individual q4_k | Perfilado por llamada | 0,56 ms |
+| Llamada individual q8_0 | Perfilado por llamada | 0,64 ms |
+
+Prueba de admisión (mismo siguiente token en las tres variantes):
+
+| Variante | Top-1 | Logit | Top-2 | Logit |
+|---|---|---|---|---|
+| Q8_0 | 4741 " Paris" | 15,856 | 278 " the" | 13,263 |
+| Híbrido | 4741 " Paris" | 16,087 | 278 " the" | 13,862 |
+| Q4_K_M | 4741 " Paris" | 16,071 | 278 " the" | 14,013 |
+
+El autor advierte que los tok/s de extremo a extremo no se pudieron medir de forma estable en el host de referencia: tres motores de serving más un knot de 1,8 GB excedían la RAM libre y el mismo knot osciló entre 3,3 y 10 tok/s en ejecuciones consecutivas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantización Q8_0 y ~1,7 B de parámetros, el fichero ocupa ~1,84 GB; en FP16 serían ~3,4 GB. Cifras orientativas, no confirmadas en la model card.
-- GPU recomendadas: no disponible. Para un modelo de este tamaño, cualquier GPU consumer con 6-8 GB de VRAM sería suficiente en Q8_0, pero el repositorio no lo especifica.
-- Cabe en GPU consumer: previsiblemente sí (RTX 3060, RTX 4060, RTX 4090), aunque no está documentado.
-- Opciones de despliegue: no disponible. El formato `.knot` no es directamente compatible con vLLM, llama.cpp, Ollama ni TGI; requiere decodificación previa al formato nativo del modelo.
-- Latencia y throughput: no disponible.
-- Requisito adicional: Node.js con `pnpm` y el paquete `gnode` para ejecutar el script de verificación.
+- VRAM/RAM estimada: 1,84 GB para Q8_0, 1,20 GB para el híbrido y 1,09 GB para Q4_K_M solo en pesos; hay que sumar el overhead del motor `fat-station` y del contexto.
+- GPU recomendadas: no disponibles en la información proporcionada; las mediciones se hicieron en CPU de Apple M-series.
+- Cabe en GPU de consumo: previsiblemente sí por tamaño de pesos, pero no hay datos de soporte de GPU en el motor `fat-station`.
+- Opciones de despliegue: exclusivamente el motor `fat-station` del proyecto `gnosis/distributed-inference` con formato KNOT; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. Para esos runtimes habría que usar los GGUF upstream de Liquid AI.
+- Latencia y throughput: matvec de modelo completo en torno a 2,1-2,2 s para 17 tokens en Apple M-series; tok/s de extremo a extremo no medidos de forma fiable (rango observado de 3,3 a 10 tok/s, inestable).
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no identifica modelos comparables ni proporciona métricas que permitan una comparación. Como referencia de categoría, el modelo subyacente LFM3-1.7B se situaría entre modelos pequeños tipo Qwen2.5-1.5B, SmolLM2-1.7B o Gemma-2-2B, pero no hay datos en la información proporcionada para establecer una comparación rigurosa.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| forkjoin-ai/lfm3-1.7b-knotchain | 1,7 B | no disponible | KNOT | LFM Open License | Hugging Face, 0 descargas |
+| LiquidAI/LFM3-1.7B | 1,7 B | no disponible | safetensors (formato original) | LFM Open License | Hugging Face, modelo base oficial |
+| LiquidAI/LFM3-1.7B-GGUF | 1,7 B | no disponible | GGUF (Q8_0, Q4_K_M) | LFM Open License | Hugging Face, upstream de esta conversión |
+
+La comparativa con modelos de otros fabricantes (Qwen, Llama, Gemma en la franja de 1-2 B) no está disponible en la información proporcionada. Frente a los GGUF upstream, la diferencia es únicamente de contenedor y de la variante híbrida, que no existe en el repositorio de Liquid AI.
 
 ## Limitaciones y advertencias
 
-- La model card no describe el modelo en sí: no hay información sobre arquitectura, datos de entrenamiento, idiomas, contexto ni capacidades. Cualquier evaluación funcional requiere consultar la model card original de LFM3-1.7B.
-- El formato `.knot` es propietario (BWKC) y no es directamente cargable por los runners estándar; hay que decodificarlo previamente.
-- La licencia LFM Open License v1.0 condiciona el uso comercial a un umbral de ingresos del licenciatario. No es Apache-2.0 ni MIT; conviene revisar `LICENSE` antes de cualquier despliegue comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en el mismo intervalo de dos minutos: no hay evidencia de uso ni de revisión por la comunidad.
-- El autor (`forkjoin-ai`) no es el desarrollador original del modelo; es un redistribuidor. La confianza en la cadena de integridad no sustituye la confianza en el origen de los pesos.
-- Riesgo de alucinación y sesgos: no evaluables sin acceso a la model card original del modelo subyacente.
-- La fecha de creación indicada (2026-11-04) es futura respecto a la fecha habitual de consulta; conviene verificar la coherencia temporal del repositorio.
+- El modelo solo es utilizable con el motor `fat-station`; no hay soporte documentado para llama.cpp, Ollama, vLLM ni TGI.
+- Cero descargas y cero likes en el momento de la consulta: sin validación externa de la comunidad.
+- Los tok/s de extremo a extremo no se pudieron medir de forma estable; las cifras de rendimiento publicadas son de matvec, no de generación completa.
+- Fallo silencioso en la conversión: si no se renombran los tensores (`shortconv.in_proj` → `conv_in_proj`, `post_attention_norm` → `post_attn_norm`, `post_ffw_norm` → `post_ffn_norm`), el motor devuelve ceros en lugar de error y 87 de 287 tensores quedan anulados sin aviso.
+- Fallo silencioso en la configuración: leer el elemento 0 del array `head_count_kv` produce `num_kv_heads: 0`; el conversor lo gestiona, pero cualquier herramienta propia debe tratarlo.
+- La licencia LFM Open License puede imponer restricciones al uso comercial; conviene revisar sus términos antes de producción. La etiqueta de Hugging Face es `other`, no una licencia estándar.
+- Sesgos y riesgo de alucinación: no documentados en esta publicación; heredados del modelo base LFM3-1.7B, sin evaluación específica.
+- Idiomas soportados no declarados; no se debe asumir cobertura multilingüe sin verificación.
+- El híbrido se construye a partir de dos knots distintos; cualquier regeneración parcial debe hacerse con `station/build-hybrid-knot.py` para mantener la coherencia de los 18 tensores reemplazados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/forkjoin-ai/lfm3-1.7b-knotchain
-- Model card original de LFM3-1.7B: no disponible en la información proporcionada
-- Paper o blog del esquema knotchain / BWKC: no disponible en la información proporcionada
-- Repositorio del paquete `@a0n/bitwise/knotchain-helix`: no disponible en la información proporcionada
-- Script de verificación (`open-source/bitwise/scripts/encode-model-knotchain.ts`): referenciado en la model card, sin URL pública
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- GGUF upstream: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF
+- Motor `fat-station` y conversor `gguf-to-knot.py`: ruta `open-source/gnosis/distributed-inference` (sin URL pública en la información disponible)
+- Script de construcción del híbrido: `station/build-hybrid-knot.py` (sin URL pública en la información disponible)
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

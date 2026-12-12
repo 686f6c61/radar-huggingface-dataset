@@ -5,7 +5,7 @@
   "author": "anusoft",
   "url": "https://huggingface.co/anusoft/Hy-MT3-1.8B-4bit-mlx",
   "created_at": "2026-12-11T10:10:01.000Z",
-  "updated_at": "2026-12-11T10:10:18.000Z",
+  "updated_at": "2026-12-11T10:16:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "translation",

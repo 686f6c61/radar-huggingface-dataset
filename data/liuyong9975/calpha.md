@@ -2,103 +2,110 @@
 
 ## Resumen
 
-Calpha es un modelo de lenguaje conversacional especializado en plegamiento de proteinas, desarrollado por Yong Liu (liuyong9975) y presentado como primer informe tecnico de una linea de investigacion orientada a dotar a un LLM generalista de capacidades biomoleculares nativas. El modelo parte de Qwen3.5-9B y le anade un adaptador que inyecta caracteristicas por residuo procedentes de ESM2-3B congelado, de modo que una secuencia de proteinas puede introducirse dentro de un turno de chat convencional y el modelo responde con un token especial `<structure>`.
+Calpha es un modelo de lenguaje conversacional especializado en el plegamiento de proteinas, desarrollado por Yong Liu y publicado bajo el identificador `liuyong9975/Calpha`. Se construye sobre Qwen3.5-9B, al que se anade un adaptador que inyecta caracteristicas por residuo del codificador ESM2-3B congelado y una pequena front-end de condicionamiento (8,4 M de parametros) que conecta los estados ocultos del modelo con la cabeza de flow-matching SimpleFold-3B, tambien congelada. El resultado es un sistema que recibe una secuencia de aminoacidos dentro de un turno de chat ordinario y responde con un token `<structure>` seguido de coordenadas atomicas.
 
-La generacion de coordenadas tridimensionales no la realiza el LLM: sus estados ocultos en nueve capas, en las posiciones de las residuos, pasan por un pequeno front-end de condicionamiento (8,4 M de parametros) que alimenta una cabeza de flow-matching SimpleFold-3B congelada, la cual produce coordenadas de todos los atomos. El repositorio pesa 98,3 GB e incluye pesos, salidas de benchmark y datos de entrenamiento.
+El modelo aborda la pregunta de si un LLM de proposito general puede adquirir capacidades nativas de biologia estructural sin perder sus habilidades linguisticas. La propuesta es integrar el plegamiento como una tarea mas dentro del espacio de chat, en lugar de entrenar un predictor de estructura dedicado. La relevancia actual reside en que es uno de los primeros intentos documentados de acoplar un LLM de 9B con una cabeza generativa de estructuras, con resultados y limitaciones publicados de forma transparente.
 
-Su relevancia es doble: por un lado, explora la integracion de tareas cientificas estructuradas dentro de una interfaz conversacional; por otro, sus propios resultados muestran que el LLM no mejora la precision del plegador subyacente y que incluso la degrada en cadenas largas, lo que convierte a Calpha en una referencia util sobre los limites de este enfoque hibrido.
+Los resultados son mixtos y el propio autor lo reconoce: Calpha obtiene TM-score de 0,807 en FoldBench-334, 0,635 en CASP16 y 0,900 en CAMEO-2025, por debajo del control sin LLM (ESM2 directamente a SimpleFold-3B) en dos de los tres conjuntos y por debajo de ESMFold en FoldBench-334 y CASP16. El modelo es, por tanto, mas interesante como plataforma de investigacion que como herramienta de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LLM transformer (Qwen3.5-9B) + adaptador ESM2 + front-end de condicionamiento + cabeza flow-matching SimpleFold-3B congelada |
-| Parametros totales | No disponible (el LLM base es de 9B; adaptador ESM2: 27 M; front-end: 8,4 M; SimpleFold-3B: 3B congelados) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Mixta: `llm/`, adaptador, front-end, benchmarks y codigo bajo Apache 2.0; el uso conjunto requiere SimpleFold-3B, bajo Apple Machine Learning Research Model License (solo investigacion) |
-| Formato de pesos | safetensors (adaptador y front-end); checkpoint `transformers` estandar para `llm/` en bf16 |
+| Arquitectura | LLM transformer (Qwen3.5-9B) + adaptador ESM2 + front-end de condicionamiento + cabeza flow-matching SimpleFold-3B |
+| Parametros totales | 9B (LLM) + 27M (adaptador ESM2) + 8,4M (front-end); ESM2-3B y SimpleFold-3B congelados y descargados aparte |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | en |
+| Licencia | mixta: `llm/`, adaptador, front-end y codigo bajo Apache 2.0; SimpleFold-3B bajo Apple Machine Learning Research Model License (solo investigacion); el conjunto solo puede usarse bajo estos terminos |
+| Formato de pesos | safetensors (LLM en `llm/`, adaptador y front-end en safetensors independientes) |
 
 ## Arquitectura y entrenamiento
 
-Calpha es un sistema hibrido en dos etapas. En la primera se entrenan conjuntamente Qwen3.5-9B, el adaptador ESM2 (27 M de parametros, que suma caracteristicas de ESM2-3B a los embeddings de los tokens de aminoacido) y una cabeza SimpleFold-100M inicializada desde sus pesos publicos, durante 2B tokens con tres objetivos: entropia cruzada de lenguaje, entropia cruzada del token disparador `<structure>` y la perdida de flow-matching de la cabeza. Los datos de lenguaje se componen al 75% de tareas de proteinas y al 25% de texto general en ingles y razonamiento; los datos estructurales son 84.658 cadenas del PDB recortadas a 256 residuos.
+Calpha combina tres componentes: Qwen3.5-9B como modelo de lenguaje, ESM2-3B congelado como extractor de caracteristicas por residuo y SimpleFold-3B congelado como cabeza generativa de coordenadas mediante flow-matching. Un adaptador de 27 M de parametros inyecta las caracteristicas de ESM2 en los embeddings de los tokens de aminoacido, y una front-end de 8,4 M de parametros transforma los estados ocultos de nueve capas del LLM en el condicionamiento que consume la cabeza. El modelo se activa con un token especial `<structure>` que el LLM emite cuando se le pide una estructura.
 
-En la segunda etapa se congela todo salvo el front-end de condicionamiento: 20.000 pasos con recortes de 256 residuos y 10.000 pasos adicionales a 512 residuos, con batch efectivo de 64, learning rate de 1e-4 y EMA de 0,999, lo que supone unas 11 horas en ocho GPU H200. La innovacion principal es la interfaz: el LLM no genera coordenadas directamente, sino que actua como encaminador semantico cuyos estados ocultos de nueve capas condicionan una cabeza generativa congelada; el resto de pesos de la cabeza son exactamente el checkpoint publico de SimpleFold-3B.
+El entrenamiento se realizo en dos etapas. En la primera se entrenaron conjuntamente Qwen3.5-9B, el adaptador ESM2 y una cabeza SimpleFold-100M inicializada desde sus pesos publicos, durante 2B de tokens con tres objetivos: entropia cruzada de lenguaje, entropia cruzada del trigger y la perdida de flow-matching de la cabeza. Los datos linguisticos fueron 75 % tareas de proteinas y 25 % texto general en ingles y razonamiento; los datos estructurales, 84.658 cadenas PDB recortadas a 256 residuos. En la segunda etapa se congelaron el LLM y SimpleFold-3B y solo se entreno la front-end: 20.000 pasos con recorte de 256 residuos y 10.000 pasos adicionales con recorte de 512 (batch efectivo 64, learning rate 1e-4, EMA 0,999), aproximadamente 11 horas en ocho GPU H200.
+
+La innovacion principal es el acoplamiento de un LLM con una cabeza de difusion/flow-matching para generar estructuras 3D a partir de lenguaje natural, manteniendo el modelo conversacional intacto en su interfaz. No se documentan tecnicas como decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles heredada de Qwen3.5-9B, con la salvedad de una caida de rendimiento en tareas generales tras el entrenamiento con proteinas.
-- Plegamiento de proteinas de cadena unica a partir de una secuencia de aminoacidos introducida en un turno de chat.
-- Prediccion de coordenadas de todos los atomos (all-atom), aunque la evaluacion publicada se limita a atomos alfa-carbono.
-- Deteccion de intencion de plegamiento mediante el token especial `<structure>`.
-- Procesamiento de secuencias con caracteristicas por residuo procedentes de ESM2-3B a traves del adaptador.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto conversacional en ingles heredada de Qwen3.5-9B (con degradacion medida en MMLU-Pro).
+- Plegamiento de proteinas de cadena unica a partir de secuencia de aminoacidos, produciendo coordenadas atomicas completas.
+- Emision del token especial `<structure>` como activador de la prediccion estructural dentro de un turno de chat.
+- Procesamiento de caracteristicas por residuo mediante ESM2-3B integrado en los embeddings.
+- Generacion de estructuras mediante flow-matching con la cabeza SimpleFold-3B.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: modo de plegamiento nativo en chat; sin vision, audio ni thinking mode documentados.
 
 ## Casos de uso
 
-- Anotacion estructural preliminar en pipelines de biologia computacional: dada una secuencia, obtener coordenadas alfa-carbono como primera aproximacion antes de recurrir a predictores especializados, aceptando la perdida de precision frente a ESMFold.
-- Interfaz conversacional para biologos: un investigador puede pegar una secuencia en un chat y recibir una estructura sin cambiar de herramienta, lo que reduce la friccion de adopcion en equipos no tecnicos.
-- Filtrado de candidatos en diseno de proteinas: descartar rapidamente secuencias con plegamientos inverosimiles antes de simulaciones mas costosas, usando el modelo como criba de bajo coste.
-- Investigacion sobre integracion de tareas cientificas en LLM: Calpha sirve como banco de pruebas reproducible para estudiar si el conocimiento linguistico mejora el plegamiento, con datos y salidas de benchmark publicados.
-- Docencia y divulgacion: demostrar en un notebook el flujo completo secuencia a estructura con una unica GPU de 48 GB, sin infraestructura especializada.
-- Analisis de sensibilidad al prompting: el repositorio incluye las salidas crudas de los modelos de chat, lo que permite estudiar como varia la respuesta segun la formulacion de la peticion.
-- Evaluacion comparativa de cabezas generativas: al mantener SimpleFold-3B intacto, permite aislar el efecto del condicionamiento del LLM frente al control cabeza-sola.
+- Investigacion en integracion de LLM y biologia estructural: Calpha sirve como plataforma para estudiar como un LLM de proposito general puede adquirir tareas cientificas sin perder sus habilidades linguisticas, comparando el control sin LLM frente al sistema completo.
+- Prototipado de asistentes cientificos conversacionales: un investigador puede pedir una estructura en lenguaje natural dentro de un chat y recibir coordenadas, lo que facilita interfaces exploratorias para hipotesis estructurales.
+- Generacion de estructuras de proteinas de cadena unica de 100 a 300 residuos: en este rango el autor no detecta perdida de precision frente al control, por lo que es adecuado para tareas exploratorias en ese tamano.
+- Docencia y divulgacion: el modelo permite mostrar en un unico turno de chat el flujo secuencia-estructura, util para demostraciones de plegamiento asistido por IA.
+- Benchmarking de arquitecturas hibridas LLM + cabeza generativa: los pesos y las salidas de benchmark publicadas permiten reproducir y comparar variantes de condicionamiento.
+- Analisis de sensibilidad al prompting: dado que la precision se midio con una unica formulacion de peticion, el modelo es util para estudiar como varia la calidad estructural segun la frase de solicitud.
+- Generacion de estructuras para cribado preliminar en investigacion academica: con la advertencia de que no debe usarse en contextos clinicos ni diagnosticos y de que la licencia de SimpleFold restringe el uso a investigacion.
 
 ## Benchmarks y rendimiento
 
-TM-score sobre atomos alfa-carbono, una muestra por diana, fallos contados como cero, todos los sistemas puntuados por el mismo programa.
+TM-score sobre carbonos alfa, una muestra por diana, fallos contados como cero, todos los sistemas evaluados por el mismo programa.
 
 | Modelo | FoldBench-334 | CASP16 | CAMEO-2025 |
 |---|---|---|---|
 | Calpha | 0,807 | 0,635 | 0,900 |
-| Control solo cabeza (ESM2 a SimpleFold-3B, sin LLM) | 0,822 | 0,682 | 0,917 |
+| Control solo cabeza (ESM2 → SimpleFold-3B, sin LLM) | 0,822 | 0,682 | 0,917 |
 | ESMFold | 0,869 | 0,762 | 0,905 |
 | SimpleFold-3B | 0,842 | 0,704 | 0,938 |
 | ESM3-open | 0,787 | 0,643 | 0,852 |
 | DPLM-2 (650M) | 0,656 | 0,515 | 0,757 |
 | Random walk (suelo) | 0,140 | 0,139 | 0,136 |
 
-El informe indica que, frente al control solo cabeza, no se detecta perdida de precision en cadenas de 100 a 300 residuos en ningun conjunto, pero la perdida es significativa en cadenas de 300 a 600 residuos en los tres conjuntos. En tareas generales, la precision en MMLU-Pro cayo de 0,774 a 0,703 durante el entrenamiento con proteinas.
+El autor informa de que, frente al control solo cabeza, no se detecta perdida de precision en cadenas de 100 a 300 residuos en ningun conjunto, y que la perdida es significativa en cadenas de 300 a 600 residuos en los tres conjuntos. Tambien se documenta una caida de MMLU-Pro de 0,774 a 0,703 durante el entrenamiento con proteinas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 48 GB para el sistema completo en bf16 (LLM de 9B, ESM2-3B y SimpleFold-3B), segun el propio autor.
-- GPU recomendadas: una unica GPU de 48 GB o superior, como A100 80 GB, H100 o H200.
-- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB) con el sistema completo en bf16; el checkpoint `llm/` por separado podria cargarse con cuantizacion, aunque no se documentan recetas.
-- Despliegue: el paquete `calpha` (instalacion con `pip install -e .`) mas `apple/ml-simplefold` en un commit concreto; `llm/` es un checkpoint estandar de `transformers` y puede cargarse de forma independiente como modelo de chat.
-- Latencia y throughput: no disponibles. El entrenamiento de la etapa 2 requirio unas 11 horas en ocho H200.
+- VRAM estimada para inferencia: aproximadamente 48 GB en una sola GPU para el sistema completo, segun la model card.
+- GPU recomendadas: una GPU con unos 48 GB (por ejemplo A6000, L40S, A100 de 40/80 GB, H100); el entrenamiento de la etapa 2 se realizo en ocho H200.
+- Cabe en GPU de consumo: no para el sistema completo; el LLM `llm/` en bf16 (18 GB) podria cargarse por separado en GPUs de 24 GB, pero sin el adaptador y el codigo no produce estructuras.
+- Opciones de despliegue: el LLM es un checkpoint estandar de `transformers`; el plegamiento requiere el paquete `calpha` (repositorio GitHub) y `ml-simplefold`. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | TM-score FoldBench-334 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Calpha | 9B + 3B + 3B (componentes) | No disponible | 0,807 | Mixta, uso conjunto solo investigacion | Pesos en HF |
-| ESMFold | No disponible | No disponible | 0,869 | No disponible en la informacion | Publico |
-| SimpleFold-3B | 3B | No disponible | 0,842 | Apple ML Research Model License (investigacion) | Publico en apple/ml-simplefold |
-| ESM3-open | No disponible | No disponible | 0,787 | No disponible en la informacion | Publico |
+| Modelo | Parametros | Contexto | FoldBench-334 | CASP16 | CAMEO-2025 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Calpha | 9B + 27M + 8,4M (+ ESM2-3B y SimpleFold-3B) | no disponible | 0,807 | 0,635 | 0,900 | Mixta (Apache 2.0 + Apple research-only) | Hugging Face |
+| SimpleFold-3B | 3B | no disponible | 0,842 | 0,704 | 0,938 | Apple research-only | GitHub apple/ml-simplefold |
+| ESMFold | no disponible | no disponible | 0,869 | 0,762 | 0,905 | MIT (ESM) | Publico |
+| ESM3-open | no disponible | no disponible | 0,787 | 0,643 | 0,852 | no disponible | Publico |
 
-Calpha no supera a ESMFold ni a SimpleFold-3B en ninguno de los tres conjuntos y queda por debajo del control solo cabeza en FoldBench-334 y CASP16; su ventaja diferencial es la interfaz conversacional, no la precision estructural.
+SimpleFold-3B y ESMFold superan a Calpha en dos de los tres conjuntos, y el control sin LLM supera a Calpha en FoldBench-334 y CASP16. La ventaja diferencial de Calpha no es la precision estructural sino la interfaz conversacional y la integracion con un LLM de proposito general.
 
 ## Limitaciones y advertencias
 
-- El modelo de lenguaje no mejora la precision del plegamiento: Calpha esta por debajo del control que lee ESM2 directamente en dos de tres conjuntos y por debajo de ESMFold en FoldBench-334 y CASP16.
-- Por encima de 300 residuos el LLM penaliza la precision en todos los conjuntos.
-- Dependencia total de ESM2-3B y de los pesos de SimpleFold-3B, descargados de sus fuentes originales.
-- Degradacion de capacidades generales: MMLU-Pro cae de 0,774 a 0,703 tras el entrenamiento con proteinas.
-- Solo cadenas unicas y secuencia unica; no admite ligandos ni complejos.
-- Precision medida unicamente sobre atomos alfa-carbono, con una sola formulacion de peticion; cadenas laterales, choques estericos y otras formulaciones no fueron evaluados.
-- Licencia: el uso conjunto del sistema queda sujeto a la Apple Machine Learning Research Model License, que restringe a investigacion; el uso comercial requiere revisar el NOTICE del repositorio.
+- El modelo de lenguaje no mejora la precision del plegamiento: Calpha esta por debajo del control solo cabeza en dos de tres conjuntos y por debajo de ESMFold en FoldBench-334 y CASP16.
+- Por encima de 300 residuos el LLM cuesta precision en los tres conjuntos.
+- El sistema depende de ESM2 y de los pesos de SimpleFold; sin ellos no funciona.
+- La precision de MMLU-Pro cayo de 0,774 a 0,703 durante el entrenamiento con proteinas, lo que indica degradacion de habilidades linguisticas generales.
+- Solo cadenas unicas y secuencia unica; no soporta ligandos ni complejos.
+- La precision se midio solo sobre carbonos alfa, con una unica formulacion de peticion; no se evaluaron cadenas laterales, choques estericos ni otras formulaciones.
 - No apto para uso clinico ni diagnostico.
-- Riesgo de alucinacion estructural en secuencias fuera de la distribucion de entrenamiento (PDB recortado a 256 residuos), sin metricas publicadas al respecto.
-- Idioma limitado al ingles; no se documenta soporte multilingue.
+- Licencia: el conjunto completo solo puede usarse bajo los terminos de la Apple Machine Learning Research Model License (solo investigacion), aunque el LLM y los adaptadores sean Apache 2.0. El uso comercial del sistema completo queda restringido.
+- Riesgo de alucinacion estructural: al ser un modelo generativo, puede producir coordenadas plausibles pero incorrectas sin senal de incertidumbre documentada.
+- Idioma: solo ingles; no se documenta soporte multilingue.
+- Sesgos conocidos: no documentados en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/liuyong9975/Calpha
+- Hugging Face: https://huggingface.co/liuyong9975/Calpha
 - Pagina del proyecto: https://calpha-ai.com
 - Codigo: https://github.com/yliust/Calpha
-- Aviso de licencia: https://github.com/yliust/Calpha/blob/main/NOTICE
-- SimpleFold (cabeza congelada): https://github.com/apple/ml-simplefold
-- Informe tecnico: anunciado como "coming soon", no disponible en la informacion proporcionada.
+- Informe tecnico: https://huggingface.co/papers/2611.20986
+- Licencia (NOTICE): https://github.com/yliust/Calpha/blob/main/NOTICE
+- SimpleFold (Apple): https://github.com/apple/ml-simplefold
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "kantipTH/physical-ai26-cup-matched-checkpoints",
+  "slug": "kantipth-physical-ai26-cup-matched-checkpoints",
+  "author": "kantipTH",
+  "url": "https://huggingface.co/kantipTH/physical-ai26-cup-matched-checkpoints",
+  "created_at": "2026-12-12T08:07:50.000Z",
+  "updated_at": "2026-12-12T08:08:29.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "imitation-learning",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 28592,
+  "parameters_human": "28592",
+  "storage_bytes": 474309440,
+  "storage_human": "474 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

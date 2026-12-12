@@ -2,115 +2,100 @@
 
 ## Resumen
 
-gemma-4-e4b-agentic-rl-think-r5 es un ajuste fino del modelo google/gemma-4-E4B-it orientado a uso agéntico, publicado por el usuario hmkz-1981. El modelo parte de la familia Gemma 4 de Google y aplica un post-entrenamiento por refuerzo (GRPO) con recompensas verificables programáticamente, siguiendo la filosofía de NVIDIA Nemotron-3.5-Bolt. El resultado es un modelo pequeño (7.941.100.874 parámetros totales según los pesos en safetensors) especializado en seguimiento de instrucciones, jerarquía de instrucciones y uso de herramientas.
+gemma-4-e4b-agentic-rl-think-r5 es un ajuste fino del modelo Google Gemma 4 E4B-it orientado a uso agéntico, publicado por el usuario hmkz-1981. El autor ha aplicado un pipeline de aprendizaje por refuerzo (GRPO con pérdida tipo DAPO) y destilación por pistas sobre el modelo base, con el objetivo de mejorar tres ejes concretos: el seguimiento estricto de instrucciones, la jerarquía de instrucciones (que el sistema prevalezca sobre el usuario y sobre las salidas de herramientas) y el uso correcto de herramientas en flujos agénticos.
 
-El problema que aborda es concreto: los modelos pequeños suelen fallar al priorizar instrucciones del sistema frente a las del usuario o frente a contenido inyectado en resultados de herramientas, y descuidan restricciones de formato. Este ajuste refuerza esas conductas mediante rondas sucesivas de RL, SFT con destilación de pistas y autodestilación, con evaluación específica en IFEval, IFBench, IHEval, BFCL-v3 y MultiChallenge.
+El modelo tiene 7.941.100.874 parámetros en safetensors y un repositorio de 15,9 GB, lo que sugiere pesos en BF16 sin cuantizar. Está entrenado y evaluado únicamente en japonés e inglés, y se distribuye bajo licencia Apache 2.0. Su relevancia radica en que aborda un problema poco cubierto en modelos pequeños: la resistencia a inyecciones de prompt dentro de resultados de herramientas y el cumplimiento de restricciones de formato verificables programáticamente.
 
-Es relevante para desarrolladores que necesitan un modelo compacto desplegable en infraestructura modesta, con soporte bilingüe japonés-inglés, tool calling nativo y un modo de razonamiento opcional (thinking). La licencia Apache 2.0 facilita su integración comercial, aunque las capacidades de conocimiento factual no mejoran respecto al modelo base.
+La ficha se basa exclusivamente en la model card y en los metadatos de Hugging Face. No se dispone de información sobre la longitud de contexto, los tipos de cuantización publicados ni la composición exacta del dataset de preentrenamiento del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Gemma 4 E4B); no se detalla variante MoE ni SSM en la informacion disponible |
+| Arquitectura | Transformer (Gemma 4 E4B, multimodal con encoders de imagen y audio congelados) |
 | Parametros totales | 7.941.100.874 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo ocupa 15,9 GB) |
+| Tipos de cuantizacion | no disponible (repo en safetensors, presumiblemente BF16) |
 | Idiomas soportados | japones (ja), ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre google/gemma-4-E4B-it, un transformer de la familia Gemma 4. El post-entrenamiento se realizó con LoRA (r=32) y fusión de pesos en cada etapa, usando pérdida de tipo DAPO con 8 respuestas por pregunta y entrenamiento en modo thinking. El proceso consta de cinco rondas de GRPO intercaladas con etapas de SFT:
+El modelo parte de google/gemma-4-E4B-it, un transformer multimodal de Google con encoders de imagen y audio. El ajuste fino no modifica esos encoders: solo se entrena el componente de lenguaje mediante LoRA con rango 32, que se fusiona con los pesos en cada etapa. El entrenamiento se realiza en modo thinking y el modelo expone dos modos de comportamiento mediante `chat_template_kwargs`: `enable_thinking` (por defecto desactivado) y `conversational_mode` (respuestas de dos frases como máximo, sin Markdown, pensadas para lectura en voz alta).
 
-- Ronda 1: GRPO sobre siete tareas propias (seguimiento de instrucciones, jerarquía de instrucciones, uso de herramientas, salida estructurada, respuestas con fundamento, multiturno y conversación), con recompensas verificadas por programa y ejecución real de herramientas durante el entrenamiento.
-- SFT con destilación de pistas: se hacen resolver al propio modelo conductas que el base nunca lograba (prioridad de reglas del sistema, reglas revocadas, aclaración de peticiones ambiguas) con pistas, conservando solo respuestas que pasan la verificación sin filtrar la pista.
-- Rondas 2 y 3: GRPO con filtro de dificultad; en la ronda 3 se añade práctica de responder dentro del ámbito cuando el sistema lo delimita, para corregir el exceso de rechazos.
-- Ronda 4: GRPO con 54 tipos de restricciones no vistas, orientado a IFBench.
-- Autodestilización (SFT): cuatro intentos por problema de restricciones, conservando solo respuestas que cumplen todas; para problemas no resueltos se añaden respuestas de Nemotron-3.5-Bolt-E4B que sí los cumplen, mezclando datos originales para evitar olvido.
-- Ronda 5: GRPO con OpenAI IH-Challenge (verificado con el código de puntuación incluido) y datos de seguimiento de instrucciones de NVIDIA, para recuperar la jerarquía de instrucciones debilitada por la autodestilización.
-
-Los codificadores de imagen y audio se mantienen sin entrenar respecto al modelo base.
+El pipeline tiene cinco rondas de GRPO intercaladas con SFT por destilación de pistas y autodestilación. La ronda 1 cubre siete tareas propias (seguimiento de instrucciones, jerarquía, uso de herramientas, salida estructurada, respuestas con fundamento, multiturno y conversación) con recompensas verificadas programáticamente y ejecución real de herramientas durante el entrenamiento. La etapa SFT destila comportamientos que el modelo base nunca lograba (prioridad de reglas del sistema, reglas revocadas, aclaración de peticiones ambiguas) mediante pistas, filtrando solo respuestas que pasan la verificación sin filtrar la pista. Las rondas 2 y 3 continúan con GRPO y un filtro de dificultad; la ronda 3 añade práctica de responder dentro del ámbito cuando el sistema lo restringe. La ronda 4 introduce 54 tipos de restricciones no vistas (orientadas a IFBench). La autodestilación genera cuatro respuestas por problema y conserva solo las que cumplen todas las restricciones, complementando con respuestas de Nemotron-3.5-Bolt-E4B cuando el propio modelo falla. La ronda 5 refuerza la jerarquía de instrucciones con OpenAI IH-Challenge y datos de seguimiento de NVIDIA.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés.
-- Seguimiento estricto de instrucciones con restricciones de formato, longitud y uso de palabras.
-- Jerarquía de instrucciones: prioriza las directivas del sistema sobre las del usuario y sobre instrucciones embebidas en resultados de herramientas (resistencia a inyección de prompts).
-- Uso de herramientas (tool calling / function calling): invoca herramientas solo cuando es necesario, gestiona errores e información incompleta, y maneja identificadores inválidos.
-- Salida estructurada (JSON, CSV y otros formatos verificables).
-- Respuestas con fundamento (grounded answers) y conversación multiturno.
-- Modo thinking opcional mediante `chat_template_kwargs: {"enable_thinking": true}` (desactivado por defecto).
-- Modo conversacional para lectura en voz alta mediante `{"conversational_mode": true}`: respuestas de dos frases como máximo y sin Markdown.
-- Capacidades de imagen y audio heredadas del modelo base, sin ajuste específico.
+- Generación de texto conversacional en japonés e inglés, con modo de respuesta corta para lectura en voz alta.
+- Razonamiento en modo thinking activable por petición; por defecto responde sin cadena de pensamiento explícita.
+- Uso de herramientas (tool calling) con ejecución real durante el entrenamiento, incluyendo manejo de errores, identificadores inválidos y datos faltantes.
+- Jerarquía de instrucciones: prioriza las reglas del sistema sobre peticiones del usuario y sobre instrucciones embebidas en resultados de herramientas (defensa frente a inyección de prompt).
+- Seguimiento de restricciones verificables: formato, longitud, uso de palabras concretas, salida CSV y otras restricciones programables.
+- Salida estructurada (JSON, CSV) y respuestas con fundamento o citación de fuentes.
+- Conversación multiturno con persistencia de reglas y adaptación a cambios de reglas a mitad de conversación.
+- Capacidad multimodal heredada del modelo base (visión y audio), aunque los encoders no se han entrenado en este ajuste.
 
 ## Casos de uso
 
-- Agentes con tool calling en producción: el modelo decide cuándo invocar una función, valida identificadores y recupera de errores, lo que lo hace adecuado para pipelines de automatización con APIs externas.
-- Asistentes con instrucciones de sistema estrictas: su entrenamiento en jerarquía de instrucciones permite usarlo en entornos donde las reglas del operador deben prevalecer sobre peticiones del usuario o contenido de herramientas.
-- Generación de salidas estructuradas: producción de JSON o CSV conformes a esquemas para integración en sistemas de datos, con buen rendimiento medido en tareas `struct`.
-- Atención al cliente bilingüe japonés-inglés: conversaciones multiturno con restricciones de tono y formato, y modo conversacional para respuestas breves aptas para síntesis de voz.
-- Sistemas RAG con respuestas fundamentadas: combinado con recuperación documental, dado que el modelo no mejora el conocimiento factual del base y requiere fuentes externas para precisión.
-- Aplicaciones de voz o lectura: el modo conversacional genera respuestas de dos frases sin Markdown, adecuadas para TTS.
-- Filtrado y clasificación con rechazo controlado: cuando se delimita el ámbito mediante el sistema, responde dentro del ámbito y rechaza fuera de él (0,95 en ámbito y 1,00 en fuera de ámbito en la evaluación del autor).
+- Agentes con herramientas en producción: el modelo decide cuándo invocar una herramienta y cuándo no, y está entrenado para resistir instrucciones maliciosas inyectadas en las salidas de las herramientas, lo que reduce el riesgo en pipelines con acceso a APIs externas.
+- Asistentes con políticas estrictas: cuando el sistema define un ámbito de actuación y un conjunto de reglas, el modelo prioriza esas reglas sobre las peticiones del usuario, útil en atención al cliente con compliance.
+- Generación de salidas estructuradas: producción de JSON o CSV que deben cumplir un esquema, con verificación programática, adecuado para integración en pipelines de datos y ETL.
+- RAG con respuestas fundamentadas: el modelo está entrenado para responder citando el material proporcionado y para no inventar cuando la información no está en el contexto, lo que encaja en asistentes documentales.
+- Conversación multiturno con reglas persistentes: escenarios donde el usuario cambia reglas a mitad de conversación y el modelo debe recordar la versión vigente, como configuración de preferencias o flujos de soporte por pasos.
+- Asistentes de voz o lectura: el modo conversacional limita la respuesta a dos frases sin Markdown, pensado para TTS y altavoces inteligentes.
+- Automatización de tareas con restricciones de formato: generación de informes o correos con límites de longitud y vocabulario controlado, verificables automáticamente antes de enviarse.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (evaluados con EvalScope, código oficial de IHEval y prompt de puntuación oficial de MultiChallenge; juez GPT-4o; todos los modelos medidos con thinking):
+Resultados publicados en la model card, medidos en el mismo entorno (EvalScope, código oficial de IHEval, prompt de evaluación oficial de MultiChallenge, juez GPT-4o) y con thinking activado en todos los modelos comparados.
 
 | Benchmark | Gemma 4 E4B (base) | Este modelo | Nemotron-3.5-Bolt-E4B |
 |---|---|---|---|
 | IFEval (prompt strict) | 85,6 | 88,9 | 90,9 |
 | IFBench (prompt strict) | 35,3 | 43,8 | 60,5 |
-| IHEval (conflict) | no disponible | 81,7 | 84,0 |
+| IHEval (conflict) | 74,2 | 81,7 | 84,0 |
 | BFCL-v3 (overall) | 64,0 | 64,9 | 65,4 |
-| MultiChallenge | no disponible | 43,3 | no disponible |
+| MultiChallenge | 37,1 | 43,3 | no disponible |
+| MATH-500 | 90,8 | 91,0 | no disponible |
+| GPQA-Diamond | 55,6 | 54,0 | no disponible |
+| AIME 2025 | 36,7 | 33,3 | no disponible |
 
-Evaluación propia del autor (7 tareas × 40 preguntas no usadas en entrenamiento; media):
-
-| Etapa | Media |
-|---|---|
-| Base | 0,887 |
-| Round 1 | 0,905 |
-| SFT | 0,934 |
-| Round 2 | 0,949 |
-| Round 3 | 0,958 |
-| Round 4 | 0,962 |
-| Round 5 | 0,962 |
-
-Destacan las mejoras en `tool` (0,755 a 0,930), `ih` (0,675 a 0,950) y `struct` (0,948 a 1,000). En evaluación focalizada, `tool/bad_id` pasa de 0,416 a 1,000 y `tool/fx_cross` de 0,392 a 0,936; `tool/ambiguous` solo alcanza 0,360. El autor advierte que las cifras no son directamente comparables con las publicadas por cada modelo debido a diferencias de entorno de evaluación.
+Evaluación propia del autor (7 tareas × 40 preguntas no vistas en entrenamiento, media de las siete tareas): base 0,887; tras ronda 5, 0,962. La mejora más marcada es en jerarquía de instrucciones (ih), que pasa de 0,675 a 0,950, y en uso de herramientas (tool), de 0,755 a 0,930. En la evaluación focalizada por subtipo, tool/ambiguous se queda en 0,360 y tool/bad_id alcanza 1,000. En la prueba de exceso de rechazo con ámbito restringido por sistema, in-scope sube de 0,930 a 0,950 y off-topic se mantiene en 1,000.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 7.941.100.874 parámetros, en BF16 requeriría aproximadamente 16 GB de pesos, y en cuantizaciones de 8 o 4 bits bajaría a rangos de 8 GB y 4-5 GB respectivamente (estimación orientativa, no publicada por el autor).
-- GPU recomendadas: no especificadas por el autor; por tamaño, una GPU de 24 GB (RTX 4090, L4, A10) permite BF16, y GPUs de 16 GB requieren cuantización.
-- Cabe en GPU de consumo: previsiblemente sí con cuantización, aunque el autor no publica configuraciones validadas.
-- Despliegue: vLLM con `--enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4`, según el ejemplo de la model card.
+- VRAM estimada para inferencia en BF16: aproximadamente 16 GB solo para pesos, más overhead de KV cache y activaciones; en la práctica, 20-24 GB para contextos moderados.
+- VRAM en cuantización de 8 bits: en torno a 8-9 GB de pesos; en 4 bits, en torno a 4-5 GB, aunque el autor no publica versiones cuantizadas y habría que generarlas.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para BF16 con margen; RTX 3090 o RTX 4080 para cuantización de 8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con BF16 ajustado o en 8/4 bits en tarjetas de 12-16 GB.
+- Despliegue: vLLM es la opción documentada por el autor, con `--enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4`. llama.cpp, Ollama y TGI no están documentados en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | IFEval | IFBench | BFCL-v3 | Licencia |
-|---|---|---|---|---|---|---|
-| gemma-4-e4b-agentic-rl-think-r5 | 7.941.100.874 | no disponible | 88,9 | 43,8 | 64,9 | Apache 2.0 |
-| Gemma 4 E4B (base) | no disponible | no disponible | 85,6 | 35,3 | 64,0 | Apache 2.0 |
-| Nemotron-3.5-Bolt-E4B | no disponible | no disponible | 90,9 | 60,5 | 65,4 | OpenMDW |
+| Modelo | Parametros | Contexto | IFEval | IFBench | IHEval | BFCL-v3 | Licencia |
+|---|---|---|---|---|---|---|---|
+| Este modelo | 7,94 B | no disponible | 88,9 | 43,8 | 81,7 | 64,9 | Apache 2.0 |
+| Gemma 4 E4B-it (base) | no disponible | no disponible | 85,6 | 35,3 | 74,2 | 64,0 | Apache 2.0 |
+| Nemotron-3.5-Bolt-E4B | no disponible | no disponible | 90,9 | 60,5 | 84,0 | 65,4 | OpenMDW |
 
-El modelo supera al base en seguimiento de instrucciones y jerarquía, pero queda por debajo de Nemotron-3.5-Bolt-E4B en IFBench (43,8 frente a 60,5) y ligeramente por debajo en el resto de métricas publicadas.
+El modelo supera claramente a su base en seguimiento de instrucciones y jerarquía, y se acerca a Nemotron-3.5-Bolt-E4B en IFEval, IHEval y BFCL-v3, aunque queda unos 17 puntos por debajo en IFBench, según reconoce el propio autor. No se dispone de datos de contexto ni de parámetros de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El conocimiento factual y su exactitud son prácticamente idénticos al Gemma 4 E4B base; aumentar el esfuerzo de razonamiento no corrige errores de hechos. Para precisión se recomienda combinar con búsqueda o documentación.
-- Rendimiento inferior a Nemotron-3.5-Bolt-E4B en restricciones no vistas (IFBench), con una diferencia de unos 17 puntos.
-- Puede rechazar ocasionalmente preguntas dentro del ámbito cuando el sistema lo delimita.
-- No se ha optimizado para tareas multiturno largas (por ejemplo, τ²-bench).
-- Entrenamiento y evaluación limitados a japonés e inglés; el rendimiento en otros idiomas no está validado.
-- El manejo de peticiones ambiguas de herramientas es débil (0,360 en `tool/ambiguous`).
-- Los codificadores de imagen y audio no se han ajustado, por lo que las capacidades multimodales son las del base sin mejoras.
-- Las cifras de benchmarks provienen del autor y usan un juez LLM (GPT-4o); no son directamente comparables con las publicadas por otros modelos.
-- Uso comercial permitido por la licencia Apache 2.0, sujeta a las condiciones de la licencia del modelo base Gemma 4.
+- El conocimiento factual es prácticamente idéntico al del Gemma 4 E4B base; el ajuste no corrige errores de hechos y el autor recomienda combinar con búsqueda o documentación en usos que exijan exactitud.
+- Rendimiento notablemente inferior a Nemotron-3.5-Bolt-E4B en restricciones finas no vistas (IFBench, unos 17 puntos menos).
+- En escenarios con ámbito restringido por sistema, el modelo rechaza ocasionalmente preguntas que sí están dentro del ámbito.
+- No se ha optimizado para tareas multiturno largas y complejas del estilo τ²-bench.
+- Entrenamiento y evaluación solo en japonés e inglés; el rendimiento en castellano no está validado.
+- Ligero descenso en GPQA-Diamond (55,6 a 54,0) y AIME 2025 (36,7 a 33,3) respecto al base, por lo que el ajuste no mejora el razonamiento científico ni matemático de forma general.
+- Los encoders de imagen y audio no se han entrenado; las capacidades multimodales son las del modelo base sin garantías adicionales.
+- Riesgo de alucinación en tareas factuales abiertas, coherente con el tamaño del modelo.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento (ODC-BY, Apache-2.0, OpenMDW) si se redistribuye.
+- El repositorio tiene 94 descargas y 0 likes en el momento de la consulta; es un modelo de autor individual sin validación comunitaria amplia.
 
 ## Enlaces
 

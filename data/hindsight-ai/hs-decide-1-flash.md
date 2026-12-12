@@ -2,92 +2,103 @@
 
 ## Resumen
 
-hs-decide-1-flash es un modelo de decisión de 0,8B parámetros desarrollado por hindsight-ai sobre el modelo base Qwen/Qwen3.5-0.8B. A diferencia de un modelo generativo convencional, no produce texto: recibe un estado (en texto e imágenes) junto con una o varias preguntas tipadas sobre ese estado y devuelve, en un único forward pass, una probabilidad para cada opción de respuesta junto con una medida de confianza. Está diseñado específicamente para el sistema Hindsight, una infraestructura de memoria para agentes.
+hs-decide-1-flash es un modelo de decisión de 0,8 mil millones de parámetros desarrollado por hindsight-ai, afinado a partir de Qwen/Qwen3.5-0.8B. No es un modelo generativo al uso: recibe un estado (texto e imágenes) y una o varias preguntas tipadas sobre ese estado, y devuelve en un único forward pass una distribución de probabilidad sobre cada opción de respuesta, sin generar texto. Está diseñado específicamente para el sistema Hindsight, un framework de memoria de agentes de código abierto.
 
-El modelo cubre tres tipos de pregunta: `choice` (elegir entre 2 y 255 opciones), `score` (puntuar en 2 a 10 niveles ordenados) y `noul` (sí o no). Admite múltiples preguntas por petición, todas respondidas en la misma pasada, y acepta imágenes (fotos, capturas de pantalla, páginas) tanto en el estado como en las instrucciones o las opciones. Está entrenado para peticiones de hasta 131.072 tokens y soporta ocho idiomas: inglés, español, francés, alemán, portugués, japonés, coreano y chino.
+La relevancia del modelo reside en su enfoque: en lugar de encadenar llamadas a un LLM generativo para tareas de clasificación, ranking o verificación, resuelve múltiples preguntas sobre un mismo estado simultáneamente con salida probabilística y una medida de confianza asociada. Soporta tres tipos de pregunta: `choice` (elegir entre 2 y 255 opciones), `score` (puntuar en 2 a 10 niveles ordenados) y `noul` (sí/no).
 
-Su relevancia radica en que sustituye la generación de texto por clasificación probabilística directa en tareas de decisión dentro de pipelines de agentes (selección de documentos, reranking, verificación de hechos, enrutamiento), lo que reduce latencia y coste frente a invocar un LLM generativo para cada decisión. Se distribuye con licencia Apache 2.0 y con un paquete de servicio propio que soporta vLLM, MLX y Transformers.
+Con 852.985.920 parámetros en safetensors, contexto entrenado de 131.072 tokens y soporte para ocho idiomas (inglés, español, francés, alemán, portugués, japonés, coreano y chino), está pensado para desplegarse en GPU mediante vLLM, en Mac con Apple silicon vía MLX, o en CPU con Transformers. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-0.8B), modelo de decisión con cabeza de clasificación probabilística |
-| Parametros totales | 852.985.920 (0,8B) |
+| Arquitectura | Transformer (derivado de Qwen3.5-0.8B), modelo de decisión con cabeza de clasificación por pregunta |
+| Parametros totales | 852.985.920 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 131.072 tokens por petición (entrenado) |
-| Tipos de cuantizacion | bfloat16 nativo; fp8 en vLLM (aproximadamente 20% más de peticiones por segundo); 8 bits en MLX (`--bits 8`) |
+| Tipos de cuantizacion | bfloat16 (precisión nativa); fp8 en vLLM; 8 bits en MLX (`--bits 8`) |
 | Idiomas soportados | en, es, fr, de, pt, ja, ko, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); el paquete de servicio soporta vLLM, MLX y Transformers |
+| Formato de pesos | safetensors |
+| Tipo de modelo | Decision model (pipeline: text-classification) |
+| Entradas | Texto e imágenes |
+| Tipos de pregunta | `choice`, `score`, `noul` |
+| Precisión nativa | bfloat16 |
+| Modelo base | Qwen/Qwen3.5-0.8B |
+| Versión de checkpoint descrita | hs-decide-1-flash-1127 (anterior: 1103, revisión `1103`) |
+| Tamaño del repo | 3,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de 0,8B parámetros, y se ajusta como modelo de decisión con pipeline `text-classification`. La salida no es texto generado: en una sola pasada hacia adelante calcula la distribución de probabilidad sobre las opciones de cada pregunta tipada (`choice`, `score`, `noul`) y una confianza asociada. El modelo es multimodal de entrada (image-text-to-text): acepta imágenes en el estado, en las instrucciones y en las opciones, referenciadas por nombre dentro de la petición.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de 0,8B parámetros, y se afina como modelo de decisión. En lugar de generar tokens, realiza un único forward pass que produce una distribución de probabilidad sobre las opciones de cada pregunta tipada. Las preguntas se agrupan por estado: todas las preguntas relativas a un mismo estado se responden en la misma pasada, lo que reduce coste y latencia frente a encadenar llamadas generativas.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se indica que está entrenado para peticiones de hasta 131.072 tokens y para los ocho idiomas listados. La model card menciona una evaluación comparativa frente al checkpoint anterior (hs-decide-1-flash-1103) y frente a otros modelos de decisión de 0,8B, pero los resultados se presentan únicamente como imágenes (`assets/results.png` y `assets/other-decision-models.png`), sin cifras en texto.
+La información disponible no detalla la composición exacta del dataset de entrenamiento (número de tokens, proporción de datos sintéticos, uso de RLHF o DPO). La model card sí especifica que el modelo fue entrenado con peticiones de hasta 131.072 tokens y que admite imágenes (fotos, capturas de pantalla e imágenes de páginas) tanto en el estado como en las instrucciones o en las opciones. No se documentan innovaciones arquitectónicas adicionales más allá del esquema de decisión multi-pregunta con salida probabilística.
 
 ## Capacidades
 
-- Decisión tipada con probabilidades: responde preguntas `choice` (2 a 255 opciones), `score` (2 a 10 niveles ordenados) y `noul` (sí/no), devolviendo probabilidad por opción y confianza.
-- Múltiples preguntas por petición: todas las preguntas sobre un mismo estado se resuelven en un único forward pass.
-- Entrada multimodal: procesa fotos, capturas de pantalla e imágenes de páginas en el estado, las instrucciones o las opciones.
-- Contexto largo: peticiones de hasta 131.072 tokens; las peticiones que lo exceden devuelven un error 400 con `error_type: max_tokens_exceeded`.
+- Clasificación y decisión tipada: responde preguntas de tipo `choice` (2 a 255 opciones), `score` (2 a 10 niveles ordenados) y `noul` (sí/no).
+- Salida probabilística: devuelve probabilidad por opción más una medida de confianza, lo que permite umbralizar y derivar a revisión humana.
+- Multi-pregunta por petición: resuelve todas las preguntas sobre un mismo estado en un solo forward pass.
+- Entrada multimodal: acepta texto e imágenes (fotos, capturas, páginas) en el estado, en las instrucciones o en las opciones.
 - Multilingüe: inglés, español, francés, alemán, portugués, japonés, coreano y chino.
-- Sin generación de texto: `output_tokens` es 0 en las respuestas, lo que elimina el coste de decodificación autoregresiva.
-- Servicio con API HTTP: endpoint `POST /v1/systemone` mediante el comando `hindsight-decision serve`, con motores vLLM, MLX y Transformers.
-- Integración con agentes: pensado para memoria de agentes (etiqueta `agent-memory`) y reranking dentro del sistema Hindsight.
+- Contexto largo: entrenado para peticiones de hasta 131.072 tokens.
+- Orientado a memoria de agentes y reranking: pensado para tareas de selección de documentos, verificación de hechos y puntuación de relevancia dentro del framework Hindsight.
+- No genera texto: la salida es siempre estructurada (probabilidades), no texto libre.
+- Sin soporte documentado de tool calling ni function calling en el sentido de un LLM generativo; su integración es vía API HTTP propia (`POST /v1/systemone`).
 
 ## Casos de uso
 
-- Reranking de documentos recuperados: dado un query y un conjunto de documentos, se formula una pregunta `score` por documento con criterios ordenados ("sobre otra cosa", "mismo tema sin ayuda", "ayuda", "responde") y se ordenan por la puntuación esperada. El ejemplo de la model card muestra exactamente este patrón.
-- Selección de la versión vigente de un dato: ante documentos contradictorios (por ejemplo, una fecha de evento actualizada), una pregunta `choice` entre los identificadores de documento devuelve la distribución de probabilidad y permite elegir la fuente más reciente.
-- Enrutamiento de tickets de soporte: una pregunta `noul` o `choice` sobre el texto del ticket clasifica el problema (facturación, técnico, cuenta) sin generar texto, con latencia mínima y coste bajo por petición.
-- Verificación de hechos en pipelines de agentes: preguntas `noul` del tipo "¿cambió la fecha?" o "¿el documento contradice la afirmación?" permiten validar estados intermedios antes de que el agente actúe.
-- Extracción de decisiones sobre capturas de pantalla: al aceptar imágenes en el estado y en las opciones, puede evaluar interfaces, páginas escaneadas o screenshots para decidir qué elemento o documento es relevante.
-- Memoria de agentes a largo plazo: con 131.072 tokens de contexto, puede evaluar un historial extenso de conversación o un bloque grande de documentos en una sola petición para decidir qué recuerdos son pertinentes.
-- Moderación y clasificación por niveles: las preguntas `score` con hasta 10 niveles permiten graduar severidad o relevancia en lugar de usar umbrales binarios.
+- Reranking de documentos en pipelines RAG: dado un query y un conjunto de documentos, el modelo puntúa con `score` la relevancia de cada documento y permite reordenar los resultados antes de pasarlos a un LLM generativo, con menor coste que un reranker generativo.
+- Memoria de agentes: dentro de Hindsight, decide qué recuerdos son relevantes para una consulta y con qué confianza, usando preguntas `noul` y `score` sobre el estado de memoria del agente.
+- Triaje de tickets de soporte: clasifica tickets en categorías (facturación, técnico, cuenta) con `choice` y responde preguntas booleanas (`noul`) como "¿es una queja?" o "¿requiere escalado?", todo en una sola pasada.
+- Verificación de consistencia documental: comprueba si dos documentos se contradicen o cuál es la versión más reciente, útil en gestión de conocimiento y control de versiones de políticas internas.
+- Moderación y control de calidad: puntúa contenido en escalas ordenadas (`score`) para decidir si requiere revisión, aprovechando la confianza devuelta para umbralizar.
+- Enrutamiento de consultas: selecciona entre múltiples herramientas, flujos o agentes cuál corresponde a una petición, con `choice` sobre las opciones disponibles.
+- Análisis de capturas y páginas: al aceptar imágenes, permite clasificar pantallas o páginas escaneadas junto con preguntas textuales sobre ellas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye comparaciones frente al checkpoint 11/03 y frente a otros modelos de decisión de 0,8B, pero únicamente como imágenes sin cifras textuales.
+La model card incluye dos gráficas de evaluación: una comparación contra el checkpoint anterior (11/03) y otra contra otros modelos de decisión de 0,8B. Sin embargo, los valores numéricos no están disponibles en el texto proporcionado (solo se referencian como imágenes en `assets/results.png` y `assets/other-decision-models.png`).
+
+No se han publicado resultados de benchmarks numéricos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 852.985.920 parámetros en bfloat16, los pesos ocupan aproximadamente 1,7 GB; el repositorio completo ocupa 3,2 GB. La VRAM total depende de la longitud de la petición (hasta 131.072 tokens de contexto) y del motor.
-- GPU recomendadas: cualquier GPU CUDA compatible con vLLM (el autor cita vLLM 0.34.0); por el tamaño del modelo, cabe holgadamente en A100, H100 y GPUs de consumo con suficiente memoria para el contexto usado.
-- GPU de consumo: sí, es viable en GPUs consumer; el modelo es de 0,8B y en bfloat16 ocupa menos de 2 GB de pesos, aunque el contexto largo incrementa el uso de memoria KV.
-- Apple silicon: soporte nativo vía MLX (macOS 14 o posterior, Python 3.12 arm64), con opción `--bits 8` para capas lineales a 8 bits.
-- CPU: soportado mediante Transformers con PyTorch; el servidor Transformers atiende una petición a la vez.
-- Opciones de despliegue: vLLM (con `--quantization fp8` para aproximadamente un 20% más de peticiones por segundo), MLX y Transformers, todos mediante `hindsight-decision serve`; flags adicionales como `--api-key`, `--gpu-memory-utilization` o `--max-request-tokens`.
-- Latencia y throughput: no disponible en cifras concretas; el autor solo indica la mejora relativa de aproximadamente 20% en peticiones por segundo con fp8 en vLLM.
+- VRAM estimada: en bfloat16, los pesos ocupan aproximadamente 1,7 GB (0,85B parámetros × 2 bytes); con overhead de activaciones y contexto largo, se recomienda al menos 8 GB de VRAM para uso cómodo. Con cuantización fp8 en vLLM, el uso de memoria se reduce aproximadamente a la mitad de los pesos.
+- GPU recomendadas: cualquier GPU CUDA compatible con vLLM 0.34.0 (A100, H100, L40S, RTX 4090, RTX 3090, etc.). Para fp8 se recomienda Ada Lovelace o posterior (L40S, RTX 4090, H100).
+- Consumer GPU: sí, cabe en GPUs de consumo con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090). También corre en CPU vía Transformers, aunque con mayor latencia.
+- Apple silicon: soporte nativo vía MLX (macOS 14 o posterior, Python arm64 3.12+), con opción `--bits 8` para capas lineales a 8 bits.
+- Opciones de despliegue: vLLM (recomendado en GPU CUDA), MLX (Mac), Transformers (CPU o cualquier GPU soportada por PyTorch). El paquete `serving/` expone el comando `hindsight-decision serve` con endpoint `POST /v1/systemone`.
+- Latencia y throughput: no disponibles cifras concretas. La model card indica que añadir `--quantization fp8` en vLLM proporciona aproximadamente un 20% más de peticiones por segundo. Los servidores Transformers y MLX atienden una petición a la vez; si hay timeouts, se recomienda bajar `--max-request-tokens`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hs-decide-1-flash | 0,8B | 131.072 tokens | Modelo de decisión multimodal con probabilidades | Apache 2.0 | Hugging Face, vLLM, MLX, Transformers |
-| hs-decide-1-flash-1103 (checkpoint anterior) | 0,8B | no disponible | Modelo de decisión | Apache 2.0 | Hugging Face (revisión `1103`) |
-| Qwen/Qwen3.5-0.8B (modelo base) | 0,8B | no disponible | LLM generativo multimodal | no disponible | Hugging Face |
-| Otros modelos de decisión de 0,8B | 0,8B | no disponible | Modelo de decisión | no disponible | citados en la model card sin identificar |
+| hs-decide-1-flash | 0,85B | 131.072 | Modelo de decisión (choice/score/noul) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | LLM generativo | no disponible en la información | Hugging Face |
+| Otros modelos de decisión de 0,8B | ~0,8B | no disponible | Modelo de decisión | no disponible | referenciados en gráfica de la model card, sin nombres |
 
-La model card menciona una comparación frente a "otros modelos de decisión de 0,8B", pero no los identifica por nombre ni ofrece cifras en texto, por lo que no es posible detallar sus especificaciones.
+La model card menciona una comparación contra "otros modelos de decisión de 0,8B", pero no identifica sus nombres ni ofrece cifras en el texto proporcionado. No se dispone de datos suficientes para una comparativa numérica fiable con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre; solo responde a preguntas tipadas con opciones predefinidas. No sirve para tareas de generación, resumen o diálogo abierto.
-- Límite estricto de contexto: las peticiones de más de 131.072 tokens se rechazan con error 400 (`max_tokens_exceeded`); el servidor Transformers y MLX atienden una petición a la vez, y el autor recomienda bajar `--max-request-tokens` si hay timeouts.
-- Riesgo de calibración: las probabilidades y la confianza son estimaciones del modelo; en el ejemplo de la model card, la respuesta `choice` devuelve confianza 0,19 con probabilidades 0,59/0,41, lo que indica que la confianza no debe interpretarse como certeza.
-- Sesgos: no se documentan sesgos específicos en la información disponible; al derivar de Qwen3.5-0.8B, puede heredar los sesgos del modelo base y de sus datos de entrenamiento.
-- Idiomas: solo se garantizan los ocho idiomas listados; el rendimiento en otros idiomas no está documentado.
-- Licencia: Apache 2.0 permite uso comercial, pero la información disponible no detalla obligaciones adicionales ni condiciones del modelo base más allá de la licencia declarada.
-- Dependencia del ecosistema Hindsight: el flujo de uso está diseñado en torno al sistema Hindsight y a su paquete `serving/`; la integración con otros stacks requiere adaptar el endpoint `POST /v1/systemone`.
-- Versión: la model card describe el checkpoint hs-decide-1-flash-1127; resultados y comportamiento pueden diferir del checkpoint anterior `1103`.
+- No es un modelo generativo: no produce texto libre; solo devuelve probabilidades sobre opciones predefinidas. No sirve para generación, resumen ni diálogo abierto.
+- Riesgo de calibración: la confianza devuelta debe validarse en el dominio de despliegue; en el ejemplo de la model card, una pregunta `choice` con probabilidades 0,59/0,41 devuelve confianza 0,19, lo que sugiere que la confianza no es directamente la probabilidad máxima y requiere interpretación cuidadosa.
+- Límite de contexto: peticiones de más de 131.072 tokens devuelven error 400 con `error_type: max_tokens_exceeded`; el cliente debe trocear la petición.
+- Idiomas: aunque soporta ocho idiomas, no se documenta el rendimiento relativo por idioma; el español está soportado pero sin métricas específicas publicadas.
+- Sesgos: no se documentan análisis de sesgo en la información disponible; al derivar de Qwen3.5-0.8B, puede heredar sesgos del modelo base y de los datos de ajuste.
+- Alucinación: al no generar texto, el riesgo de alucinación textual es bajo, pero puede asignar alta probabilidad a opciones incorrectas si el estado es ambiguo o el formato de la pregunta no coincide con el de entrenamiento.
+- Dependencia del formato: el rendimiento depende de que las preguntas sigan el esquema tipado (`choice`, `score`, `noul`) y de que las instrucciones sean claras; preguntas mal formuladas degradan la calidad de las probabilidades.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las obligaciones de atribución y las condiciones del modelo base Qwen3.5-0.8B, cuya licencia no se detalla en la información proporcionada.
+- Servidores Transformers y MLX: atienden una petición a la vez, lo que limita el throughput en producción; para cargas concurrentes se recomienda vLLM.
+- Versión de checkpoint: la model card describe hs-decide-1-flash-1127; el checkpoint anterior (1103) está en la revisión `1103` y puede diferir en comportamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hindsight-ai/hs-decide-1-flash
 - Repositorio de Hindsight: https://github.com/vectorize-io/hindsight
 - PyTorch (instalación): https://pytorch.org/get-started/locally/
-- Checkpoint anterior: https://huggingface.co/hindsight-ai/hs-decide-1-flash (revisión `1103`)
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- vLLM: https://github.com/vllm-project/vllm
+- MLX: https://github.com/ml-explore/mlx

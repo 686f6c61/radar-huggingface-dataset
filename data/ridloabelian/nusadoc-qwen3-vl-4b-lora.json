@@ -53,6 +53,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Indonesian Scanned Document OCR & Structured JSON Extraction",
+      "dataset": "NusaDoc-Bench Unseen Test (360 Documents)",
+      "metric": "Valid JSON Rate",
+      "value": 1
+    },
+    {
+      "task": "Indonesian Scanned Document OCR & Structured JSON Extraction",
+      "dataset": "NusaDoc-Bench Unseen Test (360 Documents)",
+      "metric": "Tax / Deduction IDR Exact",
+      "value": 0.9972
+    },
+    {
+      "task": "Indonesian Scanned Document OCR & Structured JSON Extraction",
+      "dataset": "NusaDoc-Bench Unseen Test (360 Documents)",
+      "metric": "All Line Items Exact",
+      "value": 0.8944
+    },
+    {
+      "task": "Indonesian Scanned Document OCR & Structured JSON Extraction",
+      "dataset": "NusaDoc-Bench Unseen Test (360 Documents)",
+      "metric": "Macro Field Accuracy (9 Fields)",
+      "value": 0.971
+    },
+    {
+      "task": "Indonesian Scanned Document OCR & Structured JSON Extraction",
+      "dataset": "NusaDoc-Bench Unseen Test (360 Documents)",
+      "metric": "Full Record 100% Exact Match",
+      "value": 0.75
+    }
+  ],
   "sources": []
 }

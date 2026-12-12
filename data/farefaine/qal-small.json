@@ -5,7 +5,7 @@
   "author": "farefaine",
   "url": "https://huggingface.co/farefaine/qal-small",
   "created_at": "2026-11-13T07:47:27.000Z",
-  "updated_at": "2026-11-23T05:18:05.000Z",
+  "updated_at": "2026-12-11T15:28:09.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

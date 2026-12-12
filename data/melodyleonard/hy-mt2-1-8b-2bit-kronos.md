@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Hy-MT2-1.8B-2bit-kronos es un reempaquetado del modelo de traduccion Hy-MT2-1.8B de Tencent, en su variante de cuantizacion de 2 bits con entrenamiento consciente de cuantizacion (QAT). El autor del repositorio, melodyleonard, ha convertido los pesos originales en formato GGUF al contenedor propietario `q2c` del runtime Kronos (`kronos-q2c.k2tb`, 501 MB), pensado para inferencia en dispositivo (on-device) dentro del teclado de traduccion Translate keyboard.
+Hy-MT2-1.8B-2bit-kronos es un reempaquetado del modelo de traducción Hy-MT2-1.8B de Tencent, en su variante de cuantización de 2 bits con entrenamiento consciente de cuantización (quantization-aware training). El autor del reempaquetado, melodyleonard, copia los pesos de 2 bits exactamente como están en el repositorio original de Tencent y los introduce en el formato contenedor propio `q2c` del runtime Kronos (`kronos-q2c.k2tb`, 501 MB), sin recuantizar. El objetivo declarado es el uso en dispositivo (on-device) por parte del teclado Translate.
 
-La relevancia del artefacto es doble: por un lado, demuestra la viabilidad de ejecutar un modelo de traduccion de 1.800 millones de parametros comprimido a 2 bits en hardware de consumo; por otro, ilustra un patron de distribucion de pesos donde la cuantizacion no se rehace, sino que se copia bit a bit y solo cambia el contenedor. El modelo base es propiedad de Tencent y la licencia del derivado es Apache-2.0, la misma que la del original.
+El modelo base es un transformer denso de 1.800 millones de parámetros especializado en traducción automática, distribuido originalmente como GGUF en 2 bits por Tencent. La aportación de este repositorio no es un nuevo modelo ni un nuevo entrenamiento, sino un cambio de contenedor para que los pesos puedan cargarse con la librería Kronos en lugar de con un runtime GGUF convencional.
 
-No se dispone de informacion sobre la arquitectura interna, los idiomas soportados ni los resultados de evaluacion en la documentacion proporcionada; la model card se limita a describir el proceso de reempaquetado.
+La relevancia es acotada: se trata de un artefacto de despliegue para un runtime concreto, con cero descargas y cero valoraciones en el momento de la consulta, y sin model card detallada sobre idiomas, datos de entrenamiento o benchmarks. Resulta útil únicamente si el pipeline ya utiliza Kronos o el teclado Translate; en cualquier otro caso, el repositorio de referencia es el del modelo original de Tencent.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag `hunyuan_v1_dense` sugiere la familia Hunyuan, transformer denso) |
-| Parametros totales | 1,8 mil millones (segun el nombre del modelo base) |
+| Arquitectura | Transformer denso (familia hunyuan_v1_dense, segun tags) |
+| Parametros totales | 1.800 millones (1,8B) |
 | Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2 bits con entrenamiento consciente de cuantizacion (QAT), formato `q2c` de Kronos |
+| Tipos de cuantizacion | 2 bits (quantization-aware training, formato `q2c` de Kronos); el modelo base se publica tambien en GGUF de 2 bits |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `kronos-q2c.k2tb` (contenedor Kronos q2c), 501 MB; derivado de GGUF de 2 bits |
-| Tamano del repositorio | 1,0 GB |
-| Libreria de inferencia | Kronos |
-| Pipeline declarado | translation |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `kronos-q2c.k2tb` (501 MB); el modelo base en GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles de arquitectura ni de entrenamiento en la informacion disponible. El tag `hunyuan_v1_dense` asociado al modelo apunta a la familia Hunyuan de Tencent en su variante densa, pero no se especifica numero de capas, dimension oculta, mecanismo de atencion ni composicion del corpus de entrenamiento.
+El modelo subyacente es un transformer denso de 1,8B parámetros de la familia Hunyuan, etiquetado en Hugging Face como `hunyuan_v1_dense`. La variante de 2 bits procede de un proceso de entrenamiento consciente de cuantización llevado a cabo por Tencent, que produce pesos ya adaptados a la precisión de 2 bits en lugar de una cuantización post-entrenamiento. Este repositorio no modifica ni recuantiza esos pesos: solo los copia byte a byte en el contenedor `q2c` de Kronos y minimiza el `tokenizer.json`.
 
-El dato tecnico relevante es el proceso de cuantizacion: los pesos de 2 bits provienen del modelo `tencent/Hy-MT2-1.8B-2Bit-GGUF`, que aplica cuantizacion consciente de entrenamiento (QAT) para preservar calidad a tan solo 2 bits por parametro. El reempaquetado a Kronos no vuelve a cuantizar: copia los pesos exactamente y solo cambia el contenedor, ademas de minimizar el `tokenizer.json`. No se indica si hubo RLHF, DPO ni fases de ajuste fino posteriores.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del corpus, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas del modelo base más allá de la propia cuantización consciente. La model card del reempaquetado se limita a documentar el cambio de formato y a remitir al repositorio original de Tencent para cualquier detalle sobre el entrenamiento.
 
 ## Capacidades
 
-- Traduccion automatica: es la tarea declarada en el pipeline del modelo (`translation`).
-- Inferencia en dispositivo: el formato `q2c` y el tamano de 501 MB estan disenados para ejecucion local en movil o hardware de bajos recursos.
-- Integracion con el teclado Translate keyboard: el modelo se distribuye como artefacto de soporte de esa aplicacion.
-- Generacion de texto multilingue: presumible, dado el proposito del modelo base, aunque los idiomas concretos no estan documentados.
-- Tool calling, agentes, vision, audio y modo thinking: no disponible; no hay evidencia de estas capacidades.
+- Traducción automática entre idiomas (pipeline declarado: `translation`).
+- Ejecución en dispositivo gracias al tamaño reducido del contenedor (501 MB en 2 bits).
+- Integración con el runtime Kronos mediante el formato `q2c`.
+- Uso previsto en el teclado Translate como motor de traducción local.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documentan capacidades multimodales (visión, audio) ni modo de razonamiento explícito.
+- Cobertura multilingüe: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Traduccion en teclado movil sin conexion: el modelo se ejecuta localmente dentro de Translate keyboard con 501 MB de pesos, lo que permite traducir mientras se escribe sin enviar texto a un servidor y sin depender de red.
-- Traduccion de mensajes en dispositivos con poca memoria: la cuantizacion a 2 bits reduce la huella a aproximadamente medio gigabyte, viable en telefonos de gama media con 4-6 GB de RAM.
-- Procesamiento de texto sensible con privacidad estricta: al no requerir salida a la nube, encaja en escenarios donde el contenido no puede salir del dispositivo (mensajeria personal, notas, correo interno).
-- Prototipado de pipelines de traduccion con el runtime Kronos: sirve para evaluar el formato `q2c` y la libreria Kronos antes de adoptarla en produccion.
-- Traduccion de subtitulos o textos cortos en aplicaciones de escritorio: con 1,8B parametros y 2 bits, es adecuado para traduccion frase a frase con latencia baja en CPU.
-- Distribucion de modelos derivados: el repositorio ejemplifica como reempaquetar pesos GGUF a un contenedor alternativo sin re-cuantizar, util para equipos que mantienen forks de runtimes de inferencia.
+- Traducción local en teclados móviles: el contenedor de 501 MB permite cargar el modelo en memoria de un dispositivo sin conexión, que es exactamente el escenario para el que se creó el repositorio (teclado Translate).
+- Traducción de texto en aplicaciones de escritorio con runtime Kronos: cualquier aplicación que ya embeba la librería Kronos puede sustituir su motor de traducción por estos pesos sin cambiar de formato.
+- Traducción sin conexión en entornos con conectividad restringida: al no requerir llamadas a API externas, encaja en despliegues air-gapped o con requisitos de privacidad estrictos.
+- Prototipado de pipelines de traducción de bajo consumo: el tamaño de 2 bits reduce los requisitos de memoria frente a variantes de mayor precisión, lo que facilita pruebas en hardware modesto.
+- Preprocesado multilingüe en lotes pequeños: para normalizar o traducir corpus cortos antes de otras etapas de un pipeline, siempre que el rendimiento del modelo de 1,8B en 2 bits sea suficiente para la tarea.
+- Evaluación comparativa de runtimes de cuantización: sirve para medir el comportamiento de Kronos frente a llama.cpp u otros runtimes usando pesos idénticos de 2 bits.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: los pesos ocupan 501 MB en formato `q2c`; con overhead de runtime y cache KV, el consumo real sera mayor, pero no se documenta una cifra concreta.
-- GPU recomendadas: no disponible. El proposito declarado es on-device, por lo que el objetivo son CPU moviles y SoCs integrados, no GPUs de datacenter.
-- GPU de consumo: no hay datos de compatibilidad con RTX 4090, A100 o H100; el formato Kronos no es un runtime de GPU de proposito general.
-- Opciones de despliegue: runtime Kronos (libreria `kronos`, repositorio `melodyLeonard/kronos-2t`). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el contenedor es propietario.
+- VRAM estimada para inferencia: en torno a 0,5 GB solo para los pesos en 2 bits; con overhead de runtime y caché KV, el consumo real será superior y depende de la longitud de contexto, que no está documentada.
+- GPU recomendadas: no disponibles; el modelo está pensado para ejecución en dispositivo (CPU de móvil o SoC de bajo consumo), no para GPU de centro de datos.
+- Cabe en GPU de consumo: sí, con margen amplio, dado el tamaño de los pesos, aunque el runtime Kronos puede no estar optimizado para CUDA.
+- Opciones de despliegue: runtime Kronos (formato `q2c`); el modelo base de Tencent está disponible en GGUF, lo que permite usar llama.cpp u Ollama con esos pesos originales.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Hy-MT2-1.8B-2bit-kronos | 1,8B | no disponible | 2 bits QAT | Apache-2.0 | Kronos q2c | Reempaquetado on-device |
-| tencent/Hy-MT2-1.8B-2Bit-GGUF | 1,8B | no disponible | 2 bits QAT | Apache-2.0 | GGUF | Modelo base del que deriva |
-| Hy-MT2-1.8B (original) | 1,8B | no disponible | completa (presumible) | Apache-2.0 | safetensors (presumible) | Referencia de calidad sin cuantizar |
-
-No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de traduccion de tamano similar.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Hy-MT2-1.8B-2bit-kronos (este) | 1,8B | no disponible | Apache 2.0 | Kronos `q2c` | Reempaquetado, sin recuantizar |
+| tencent/Hy-MT2-1.8B-2Bit-GGUF | 1,8B | no disponible | Apache 2.0 | GGUF | Modelo base original de Tencent, mismo contenido en 2 bits |
+| Alternativas de traducción de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2 bits, aunque sea QAT, implica perdida de calidad frente a los pesos completos; no se publican metricas de esa degradacion.
-- No hay informacion sobre idiomas soportados, por lo que no se puede garantizar cobertura para pares linguisticos concretos.
-- El formato `q2c` esta atado al runtime Kronos; no es portable a llama.cpp, vLLM ni otras herramientas estandar, lo que limita su uso fuera del ecosistema del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Riesgo de alucinacion y sesgos: no documentados; al ser un modelo de traduccion, el riesgo principal es la fidelidad de la traduccion, no verificada de forma independiente.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar el `LICENSE.txt` del repositorio y las condiciones del modelo base de Tencent.
-- El pipeline se declara como `translation`, pero no se especifica si el modelo admite instrucciones arbitrarias o solo traduccion directa.
+- La cuantización a 2 bits degrada la calidad de traducción frente a precisiones mayores; no hay métricas publicadas que cuantifiquen esa pérdida.
+- El repositorio no documenta los idiomas soportados ni la calidad por par de idiomas, lo que impide validar su idoneidad para un par concreto sin pruebas propias.
+- No se documentan sesgos conocidos, pero un modelo de traducción entrenado con corpus no especificados puede reproducir sesgos de género, registro o culturales.
+- Riesgo de alucinación y de traducciones inventadas, especialmente en segmentos ambiguos o con terminología especializada, agravado por la baja precisión de los pesos.
+- Dependencia del runtime Kronos: el formato `q2c` no es estándar y limita la portabilidad frente a GGUF.
+- Repositorio con cero descargas y cero valoraciones: no hay evidencia de uso en producción ni validación comunitaria.
+- La licencia Apache 2.0 permite uso comercial, pero conviene conservar el `LICENSE.txt` y verificar las condiciones del modelo base de Tencent.
+- El modelo está orientado a traducción; no debe esperarse de él razonamiento general, código ni tool calling.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/melodyleonard/Hy-MT2-1.8B-2bit-kronos
-- Modelo base: https://huggingface.co/tencent/Hy-MT2-1.8B-2Bit-GGUF
+- Repositorio del modelo: https://huggingface.co/melodyleonard/Hy-MT2-1.8B-2bit-kronos
+- Modelo base en GGUF: https://huggingface.co/tencent/Hy-MT2-1.8B-2Bit-GGUF
 - Runtime Kronos: https://github.com/melodyLeonard/kronos-2t
-- Aplicacion Translate keyboard: https://github.com/melodyLeonard/translate-keyboard
+- Teclado Translate: https://github.com/melodyLeonard/translate-keyboard

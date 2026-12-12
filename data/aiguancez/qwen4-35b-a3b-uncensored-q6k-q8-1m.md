@@ -2,100 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B Uncensored Q6K-Q8 1M es una cuantización GGUF de la variante "abliterated" (sin censura) del modelo Qwen4-35B-A3B de Alibaba Qwen. El autor de la cuantización es aiguancez, que publica este artefacto bajo el nombre de licencia qwen-research. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, según se deduce del sufijo A3B y de la nomenclatura del modelo base.
+Qwen4-35B-A3B-Uncensored-Q6K-Q8-1M es una cuantización GGUF de una versión sin censura del modelo Qwen4-35B-A3B, desarrollado originalmente por el equipo Qwen de Alibaba. La variante que nos ocupa la publica el usuario aiguancez, que parte del maestro BF16 sin censura de OpenUncensored y lo cuantiza con una receta mixta Q6_K/Q8_0 calibrada mediante una imatrix propia. El objetivo es ofrecer una versión de alta calidad para inferencia, código y recuperación precisa de información, manteniendo la ventana de contexto de un millón de tokens del modelo base.
 
-La relevancia de esta ficha radica en tres factores: la ventana de contexto efectiva de 1.000.642 tokens verificada por el autor, la inclusión de decodificación especulativa mediante DFlash2 MTP y el soporte de visión a través de un proyector multimodal mmproj en BF16. El autor reporta pruebas de "aguja en un pajar" con 16/16 aciertos a 1M de contexto sobre una única RTX 5090 de 24 GB, lo que sitúa al modelo en un rango de despliegue poco habitual para contextos de esa magnitud.
+El modelo es un transformer con arquitectura MoE (mezcla de expertos): pese al nombre "35B-A3B", los pesos en safetensors suman 56.376.690.560 parámetros totales, de los cuales solo una fracción (los expertos activos por token) se computa en cada paso. Soporta visión mediante un proyector multimodal independiente y decodificación especulativa con un modelo borrador DFlash2. El contexto de 1.000.000 de tokens y una salida máxima de 262.144 tokens lo sitúan en la gama de modelos de contexto largo.
 
-No obstante, conviene subrayar que se trata de una cuantización de terceros sobre un modelo base del que no se proporcionan especificaciones oficiales en la información disponible. Los datos de arquitectura, entrenamiento y benchmarks del modelo original no están incluidos en la model card, por lo que esta ficha distingue explícitamente entre lo verificado por el autor de la cuantización y lo no disponible.
+Su relevancia actual radica en dos factores: por un lado, demuestra que es posible ejecutar un MoE de este tamaño con contexto de un millón de tokens en una única GPU de consumo (RTX 5090 de 24 GB) gracias a la cuantización agresiva de expertos y a técnicas de gestión de KV cache; por otro, la eliminación de censura y el soporte de visión lo hacen atractivo para investigadores que necesitan un modelo sin rechazos para estudios de alineación, evaluación de sesgos o generación de contenido sin filtros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Mixture-of-Experts (MoE), según nomenclatura del modelo base; detalles no disponibles |
-| Parametros totales | 35B (según nombre del modelo) |
-| Parametros activos | ~3B por token (según sufijo A3B); confirmación oficial no disponible |
-| Longitud de contexto | 1.000.642 tokens (medido por el autor de la cuantización) |
-| Tipos de cuantizacion | Q6_K con capa de salida en Q8; proyector visual mmproj en BF16 cargado como w4a8; KV cache en formato seal2 |
-| Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | qwen-research (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF en 2 fragmentos: 00001 (cuerpo principal, 28,47 GiB) y 00002 (PLE, 20,27 GiB); total 48,74 GiB |
-| Vision | mmproj-BF16.gguf (w4a8) |
-| Decodificacion especulativa | DFlash2 MTP |
-| Motor de inferencia | seppia v0.6.3 |
+| Arquitectura | Transformer MoE (mezcla de expertos) con torre de visión Qwen3-VL |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | no disponible (el nombre indica ~3B activos) |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | GGUF Q6_K (expertos enrutados) + Q8_0 (dense, attention, head, embedding, PLE); tensores sensibles en BF16 |
+| Idiomas soportados | zh, en |
+| Licencia | qwen-research (licencia de investigación de Qwen) |
+| Formato de pesos | GGUF (2 shards: 00001 cuerpo principal, 00002 PLE) + safetensors en el repo |
+| Tamano del repo | 54,0 GB |
+| Tamano de pesos GGUF | 48,74 GiB (28,47 + 20,27) |
+| Vision | Si, mediante mmproj-BF16.gguf cargado en w4a8 |
+| Maximo de tokens de pensamiento | 131.072 |
+| Maximo de tokens de salida | 262.144 |
+| Motor de inferencia | Seppia v0.6.3 |
+| Decodificacion especulativa | DFlash2 (block=8, incluido en el repo) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Qwen4-35B-A3B más allá de su condición de MoE con 35B parámetros totales y aproximadamente 3B activos. El autor de la cuantización menciona que los pesos de partida son "abliterated" (es decir, sometidos a una técnica de eliminación de direcciones de rechazo en el espacio de activaciones), lo que explica la etiqueta "uncensored". No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+La arquitectura es un transformer con mezcla de expertos (MoE), heredada directamente de Qwen4-35B-A3B. El modelo base incorpora una torre de visión procedente de Qwen3-VL, lo que permite procesar imágenes además de texto. La cuantización se realizó con llama.cpp (build b12973) partiendo directamente de los pesos BF16 del maestro sin censura de OpenUncensored (105,8 GiB en 33 shards de safetensors), sin pasar por productos intermedios GGUF o FP8. Se usó una imatrix propia construida con 64 chunks de calibración para preservar la precisión en las capas más sensibles.
 
-La innovación técnica destacable de esta publicación es la combinación de cuantización Q6_K con calibración mediante imatrix, la separación del componente PLE en un segundo fragmento GGUF y la integración de decodificación especulativa DFlash2 MTP junto con un proyector visual cargado en w4a8. El autor reporta que el KV cache utiliza el formato seal2, lo que contribuye a mantener el consumo de VRAM dentro de los 18 GB de presupuesto configurado para una ventana de 1M de tokens. No se dispone de información sobre innovaciones de atención (attention linear, SSM híbrido, etc.) en el modelo base.
+La receta de cuantización asigna Q6_K a los expertos enrutados y Q8_0 a las capas dense, atención, cabeza de salida, embeddings y PLE, dejando algunos tensores sensibles en BF16. El autor verificó la integridad de 912 tensores (nombre, tipo, shape y bytes) antes y después del split. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo fases de RLHF o DPO; estos datos corresponden al modelo original de Qwen y no se detallan en la información proporcionada. La innovación técnica destacable es la combinación de contexto de un millón de tokens con decodificación especulativa DFlash2 y gestión de KV cache mediante SealKV, que permite mantener el modelo dentro de un presupuesto de VRAM de 18-19 GB en una RTX 5090.
 
 ## Capacidades
 
-- Generación de texto en chino e inglés, con soporte declarado únicamente para estos dos idiomas.
-- Razonamiento de contexto largo: el autor verifica 16/16 aciertos en la prueba de aguja en un pajar a 1M de tokens.
-- Procesamiento de imágenes mediante el proyector mmproj-BF16, cargado en w4a8.
-- Decodificación especulativa con DFlash2 MTP, orientada a reducir la latencia en generación.
-- Comportamiento "uncensored": los pesos abliterated eliminan parte de las respuestas de rechazo, según declara el autor (las "pruebas de rechazo" pasan, en sus palabras).
-- No se dispone de información sobre soporte de tool calling, function calling, agentes multi-paso, modo thinking explícito ni capacidades de audio.
+- Generación de texto y razonamiento multi-turno con ventana de contexto de hasta 1.000.000 de tokens.
+- Modo de pensamiento (etiquetas think) con hasta 131.072 tokens de razonamiento interno y 262.144 tokens de salida.
+- Generación de código y matemáticas, orientada por el autor a "inferencia, código y recuperación precisa".
+- Procesamiento de visión: soporte de imágenes mediante el proyector mmproj-BF16.gguf.
+- Capacidades multilingües limitadas a chino (zh) e inglés (en).
+- Eliminación de censura: la model card reporta 0/12 rechazos con el pensamiento desactivado y 0/12 con el pensamiento activado a 8K.
+- No se menciona soporte explícito de tool calling o function calling en la información disponible.
+- No se menciona soporte explícito de agentes o multi-step reasoning más allá del modo de pensamiento.
 
 ## Casos de uso
 
-- Análisis de documentación extensa: con 1M de tokens de contexto, el modelo puede ingerir manuales técnicos, expedientes completos o bases de código de gran tamaño en una sola pasada, evitando estrategias de chunking y recuperación fragmentada.
-- Investigación sobre corpus legales o académicos: la ventana de contexto permite comparar secciones distantes de un mismo documento y mantener coherencia entre referencias cruzadas a lo largo de cientos de miles de tokens.
-- Asistencia sobre repositorios de código: la combinación de contexto largo y capacidades de generación permite razonar sobre múltiples ficheros simultáneamente, aunque la ausencia de datos sobre tool calling limita la automatización de pipelines.
-- Procesamiento de imágenes con texto asociado: el proyector visual permite describir, extraer información o responder preguntas sobre capturas, diagramas o documentos escaneados junto con su contexto textual.
-- Despliegue en estación de trabajo con GPU de consumo: el autor demuestra inferencia a 1M de contexto en una RTX 5090 de 24 GB con presupuesto de 18 GB de VRAM, lo que habilita prototipos de contexto largo sin infraestructura de centro de datos.
-- Experimentación en investigación sobre alineación y censura: al tratarse de una variante abliterated, resulta útil para estudiar el comportamiento de modelos sin rechazo y comparar con la versión base, siempre dentro de los límites de la licencia qwen-research.
-- Evaluación de decodificación especulativa: la integración de DFlash2 MTP permite medir el impacto de drafters especulativos en throughput sobre hardware consumer, con cifras reportadas de 352 tok/s en decode a 1M de profundidad.
+- Investigación sobre alineación y censura: el modelo permite estudiar el comportamiento de un LLM sin rechazos, comparando respuestas con la versión censurada del mismo base para analizar qué se filtra y por qué. Es adecuado por su naturaleza "uncensored" y su contexto largo.
+- Análisis de documentos extensos: con 1M de tokens de contexto se pueden cargar libros completos, expedientes o bases de código y hacer preguntas sobre ellos sin fragmentar. La recuperación precisa a esa profundidad está validada por el autor (16/16 en pruebas de aguja a 1M).
+- Generación de código en pipelines: el modelo está orientado a código y puede integrarse en flujos de revisión o generación, aunque no se documenta tool calling, por lo que la integración sería vía API de texto.
+- Procesamiento de imágenes con contexto largo: combinando visión y 1M de tokens se pueden analizar colecciones de capturas, diagramas o documentos escaneados junto a texto de referencia.
+- Despliegue en hardware de consumo: con una RTX 5090 de 24 GB y un presupuesto de VRAM de 18-19 GB se puede servir el modelo con contexto completo, lo que lo hace viable para laboratorios pequeños o desarrolladores individuales.
+- Evaluación de cuantizaciones: al ser una receta Q6_K/Q8_0 con imatrix, sirve como referencia para medir la pérdida de calidad frente al BF16 en tareas de razonamiento y recall.
+- Experimentos de decodificación especulativa: el DFlash2 incluido permite estudiar el impacto del draft model en throughput y latencia en un MoE de este tamaño.
 
 ## Benchmarks y rendimiento
 
-El autor de la cuantización reporta las siguientes mediciones en una RTX 5090 de 24 GB con presupuesto de VRAM de 18 GB:
+Los únicos datos de rendimiento publicados son mediciones de velocidad del autor en una RTX 5090 de 24 GB con Seppia v0.6.3:
 
-| Metrica | Resultado reportado |
-|---|---|
-| Contexto máximo verificado | 1.000.642 tokens |
-| Prueba de aguja en pajar (1M) | 16/16 aciertos |
-| VRAM pico a 1M de contexto | ~23,0 GB |
-| Prefill | ~5.846 tok/s |
-| Decode (a 1M de profundidad) | ~352 tok/s |
-| Pruebas de texto corto, 32K, visión y rechazo | superadas según el autor |
+| Prueba | Presupuesto 18 GB | Presupuesto 19 GB |
+|---|---|---|
+| Aguja a 1,0M (16 pruebas) | 16/16 | 16/16 |
+| Lectura a 1,0M | 5754 / 5854 / 6089 tok/s | 6085 tok/s |
+| Decodificación profunda a 1,0M | 362 / 398 / 413 tok/s | 346 tok/s |
+| Decodificación texto corto (2,4K) | 624 tok/s (602–638) | 550 tok/s |
+| Decodificación a 32K | 633 tok/s | 590 tok/s |
+| Visión | Correcta | Correcta |
+| Rechazos (pensamiento off / on 8K) | 0/12, 0/12 | — |
+| VRAM pico a 1,0M | ~23,0 GB | ~23,8 GB |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni para el modelo base ni para esta cuantización.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor reporta un pico de ~23,0 GB con `--vram-budget 18gb` a 1M de contexto; recomienda dejar al menos 1 GB de margen de VRAM del sistema y señala que 19 GB resulta más estable pero con menos holgura.
-- GPU recomendadas: RTX 5090 de 24 GB (único hardware verificado por el autor); para GPUs con menos VRAM no hay datos publicados.
-- Cabe en GPU de consumo: sí, según la medición del autor en RTX 5090; no se confirma para modelos inferiores.
-- Opciones de despliegue: motor seppia v0.6.3 (verificado por el autor); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible, y el formato GGUF con PLE separado y drafter DFlash2 sugiere dependencia del motor seppia.
-- Latencia y throughput: prefill ~5.846 tok/s y decode ~352 tok/s a 1M de profundidad en RTX 5090, según el autor.
-- Configuración de referencia: `--ctx 1000642 --vram-budget 18gb --no-cuda-graphs`, con `--ple-path` apuntando al segundo fragmento y `--drafter dflash2`.
+- VRAM estimada: ~23,0 GB de pico con contexto de 1M y presupuesto de 18 GB; ~23,8 GB con presupuesto de 19 GB. El autor advierte que 18 GB es una configuración "cerca del límite" y recomienda dejar al menos 1 GB de margen.
+- GPU recomendadas: RTX 5090 de 24 GB (única configuración validada por el autor). Para el modelo en BF16 se necesitarían ~106 GB, lo que exige múltiples A100/H100.
+- Cabe en GPU de consumo: sí, en RTX 5090 de 24 GB con la cuantización Q6_K/Q8_0 y gestión SealKV. En GPUs de 16 GB o menos no hay datos que confirmen su viabilidad.
+- Opciones de despliegue: Seppia v0.6.3 es el motor documentado (con soporte de SealKV y DFlash2). El formato GGUF es compatible con llama.cpp, pero las características de contexto 1M y visión dependen del soporte del motor; no se documenta compatibilidad con vLLM, TGI u Ollama.
+- Latencia y throughput: ver tabla de benchmarks. Destaca la decodificación de ~600 tok/s en texto corto y ~350-400 tok/s a 1M de profundidad, con lectura de ~6.000 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B Uncensored Q6K-Q8 1M (esta ficha) | 35B totales / ~3B activos | 1.000.642 tokens (medido) | qwen-research | GGUF (2 fragmentos) | Cuantización de terceros con visión y DFlash2 |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / ~3B activos | no disponible | qwen-research | no disponible | Referencia oficial; sin datos publicados en la información disponible |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre modelos comparables en la documentación consultada |
+| Qwen4-35B-A3B-Uncensored-Q6K-Q8-1M (este) | 56,4B | 1M | qwen-research | GGUF + safetensors | Sin censura, visión, DFlash2, validado en RTX 5090 |
+| Qwen4-35B-A3B (base) | 56,4B (según safetensors) | 1M (según este derivado) | qwen-research | safetensors | Modelo original de Alibaba, con censura |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible | no disponible | no disponible | BF16 safetensors | Maestro sin censura del que deriva esta cuantización |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada, por lo que no es posible comparar rendimiento de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base ni de la variante abliterated; la eliminación de direcciones de rechazo puede alterar el comportamiento en dominios sensibles y aumentar la probabilidad de respuestas inapropiadas.
-- Riesgo de alucinación: no cuantificado en la información disponible; los modelos de contexto muy largo tienden a degradar la fidelidad en el extremo de la ventana, y el autor solo reporta la prueba de aguja en pajar, no evaluaciones de fidelidad.
-- Idiomas: únicamente chino e inglés declarados; no hay soporte verificado de castellano ni de otras lenguas.
-- Licencia qwen-research: restringe el uso, presumiblemente a fines de investigación; debe revisarse el texto completo de la licencia antes de cualquier uso comercial.
-- Dependencia del motor seppia v0.6.3: la configuración con PLE separado, drafter DFlash2 y KV cache seal2 no está confirmada en otros runners, lo que limita la portabilidad.
-- La ventana de 1M consume ~23 GB de VRAM en RTX 5090 con presupuesto de 18 GB; no hay datos de despliegue en GPUs con menos memoria.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (2026-12-09), por lo que carece de validación comunitaria independiente.
-- No se dispone de información sobre tool calling, agentes o modo thinking, lo que limita su uso en pipelines de automatización complejos.
+- Sesgos conocidos: no documentados en la información disponible; al ser un modelo sin censura, es previsible que reproduzca sesgos y contenido sensible sin filtro.
+- Riesgo de alucinación: no cuantificado; como todo LLM, puede generar información falsa, especialmente en contextos largos donde el recall no es perfecto.
+- Limitaciones de idioma: solo chino e inglés; no hay soporte declarado de castellano.
+- Restricciones de licencia: licencia qwen-research, orientada a investigación; el uso comercial puede estar restringido y requiere revisar los términos de Qwen. La model card pide cumplir la legislación local y la licencia de Qwen.
+- Estabilidad: el autor reporta un fallo en una ejecución en frío con presupuesto de 18 GB antes de aplicar un parche; se recomienda margen de VRAM.
+- Compatibilidad: las funciones de contexto 1M, visión y DFlash2 dependen de Seppia v0.6.3; otros motores GGUF pueden no soportarlas.
+- Contenido sin censura: la ausencia de rechazos implica que el modelo puede generar contenido inapropiado, ilegal o dañino; requiere supervisión en producción.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aiguancez/Qwen4-35B-A3B-Uncensored-Q6K-Q8-1M
+- Hugging Face: https://huggingface.co/aiguancez/Qwen4-35B-A3B-Uncensored-Q6K-Q8-1M
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales asociados a esta cuantización.
+- Maestro sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Draft model DFlash2: https://huggingface.co/RadixArk
+- llama.cpp: no disponible en la información proporcionada
+- Seppia: no disponible en la información proporcionada

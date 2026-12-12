@@ -1,90 +1,88 @@
 # Cat427/prismatic-beam
 
 ## Resumen
+Prismatic Beam (v0.3.0) es un modelo de lenguaje de 110,1 millones de parámetros desarrollado por el usuario independiente Cat427 dentro de la familia Prismatic. Se trata de un transformer pre-norm entrenado desde cero sobre un único GPU de consumo (una NVIDIA RTX 5070 Ti con 16 GB de VRAM), lo que lo convierte en un caso de estudio de entrenamiento eficiente de modelos pequeños. Esta versión concreta es un checkpoint de preentrenamiento puro: continúa texto y no ha recibido ajuste conversacional.
 
-Prismatic Beam es un modelo de lenguaje de tipo decoder-only transformer de aproximadamente 105,4 millones de parametros, desarrollado por el usuario independiente Cat427 como parte de la familia "Prismatic". Se trata de un modelo entrenado desde cero sobre el corpus TinyStories, un conjunto de cuentos infantiles sinteticos en ingles generado con GPT-4, y su unico proposito es generar historias cortas coherentes a partir de una frase inicial. No es un asistente conversacional, no sigue instrucciones y carece de conocimiento general del mundo.
+El modelo resuelve el problema de disponer de una base lingüística pequeña, reproducible y totalmente abierta (pesos y código bajo Apache-2.0) que puede ejecutarse en hardware muy modesto. Su relevancia actual radica en que demuestra que es posible entrenar desde cero un modelo de ~110M de parámetros con ~7,6B de tokens en unas 26 horas de GPU en una sola tarjeta consumer, un presupuesto muy inferior al habitual.
 
-La relevancia del modelo es fundamentalmente experimental y educativa: demuestra que un transformer de escala reducida, entrenado en una unica GPU de consumo (una RTX 5070 Ti de 16 GB) durante aproximadamente 10.000 pasos, puede producir texto gramaticalmente correcto y narrativamente coherente en un dominio muy restringido. La version publicada es la v0.1.0, con una perdida de validacion de 1,181 tras haber procesado 328 millones de tokens.
-
-El modelo emplea una arquitectura pre-norm con RMSNorm, embeddings posicionales rotatorios (RoPE), MLP SwiGLU y embeddings de entrada y salida compartidos. Su ventana de contexto es de 512 tokens y su vocabulario de 8.192 tokens (BPE a nivel de byte, entrenado sobre el propio dataset). La licencia es CDLA-Sharing-1.0, heredada del conjunto de datos de entrenamiento.
+La arquitectura es un transformer pre-norm con RMSNorm, embeddings posicionales rotatorios (RoPE), MLP SwiGLU y embeddings atados, con 12 capas, anchura 768, 12 cabezas de atención y una ventana de contexto de 1024 tokens. El vocabulario es de 32.768 tokens mediante BPE a nivel de byte entrenado sobre los propios datos de preentrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only pre-norm (RMSNorm, RoPE, SwiGLU, embeddings atados) |
-| Parametros totales | 111.695.616 (segun safetensors); 105,4M indicados en la model card |
+| Arquitectura | Transformer pre-norm (RMSNorm, RoPE, SwiGLU, embeddings atados) |
+| Parametros totales | 135.285.504 (según safetensors); 110,1M según la model card |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | No disponible (solo pesos en safetensors sin cuantizar) |
-| Idiomas soportados | Ingles |
-| Licencia | CDLA-Sharing-1.0 |
-| Formato de pesos | safetensors (pytorch) |
+| Longitud de contexto | 1024 tokens |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (model.safetensors), código PyTorch en prismatic.py y prismatic_chat.py |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer denso de tipo decoder-only con normalización previa (pre-norm), RMSNorm en lugar de LayerNorm, embeddings posicionales rotatorios (RoPE) para codificar la posición, MLP con activación SwiGLU y embeddings de entrada y salida atados. La configuración es de 12 capas, anchura 768 y 12 cabezas de atención, con un vocabulario de 32.768 tokens generado mediante BPE a nivel de byte sobre los datos de preentrenamiento.
 
-El modelo es un transformer decoder-only con normalizacion previa a cada subcapa (pre-norm), 14 capas, una anchura oculta de 768 y 12 cabezas de atencion. Utiliza RMSNorm en lugar de LayerNorm, embeddings posicionales rotatorios (RoPE) para codificar la posicion, una MLP con activacion SwiGLU y embeddings de entrada y salida compartidos (tied embeddings). El vocabulario es de 8.192 tokens, con un tokenizador BPE a nivel de byte entrenado especificamente sobre el corpus TinyStories.
-
-El entrenamiento se realizo sobre el fichero `TinyStoriesV2-GPT4-train.txt` del dataset roneneldan/TinyStories, que con este tokenizador supone aproximadamente 540 millones de tokens; el 0,5% final se reservo para validacion. Se uso el optimizador AdamW (beta 0,9/0,95, weight decay 0,1), una tasa de aprendizaje maxima de 0,0004 con warmup y decaimiento coseno hasta el 10%, recorte de gradiente de 1,0 y autocast en bf16. El lote era de 64 secuencias de 512 tokens (32.768 tokens por paso) y se planificaron 30.000 pasos, de los cuales la version publicada corresponde al paso 10.000. Todo el entrenamiento se ejecuto en una unica NVIDIA RTX 5070 Ti de 16 GB. No se menciona el uso de RLHF, DPO ni ningun tipo de ajuste por preferencias.
+El entrenamiento se realizó en dos rondas partiendo de cero sobre una muestra de FineWeb-Edu (sample-10BT). La ronda 1 (v0.2) usó los ficheros 000–003, unos 3,0B de tokens, 48.000 pasos y un pico de learning rate de 6e-4. La ronda 2 (v0.3) usó los ficheros 004–009 (unos 4,5B de tokens nuevos no vistos en la ronda 1), 68.000 pasos adicionales partiendo de los pesos de la ronda 1 con un optimizador nuevo y un LR recalentado hasta 3e-4 durante 1.000 pasos y luego decaído en coseno hasta 3e-5. En ambas rondas se empleó AdamW (β=0.9/0.95, weight decay 0.1), recorte de gradiente de 1.0, autocast en bf16, torch.compile y lotes de 64 secuencias de 1.024 tokens por paso. En total, unos 7,6B de tokens y aproximadamente 26 horas de GPU. No se ha aplicado todavía ajuste conversacional (RLHF/DPO) en esta versión; la v0.3.1 prevista mezclará smol-smoltalk con unas 3.000 respuestas conversacionales cortas generadas localmente con Qwen4-35B-A3B.
 
 ## Capacidades
-
-- Generacion de texto narrativo corto en ingles: cuentos infantiles sencillos con personajes, dialogos y una estructura narrativa basica.
-- Continuacion de texto a partir de un prompt breve (por ejemplo, "Once upon a time" o "Tom was sad because").
-- Coherencia local a nivel de frase y parrafo dentro de un dominio muy acotado.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No dispone de modo de razonamiento (etiquetas think) ni de capacidades de vision o audio.
-- Multilingue: solo ingles; no se ha entrenado con otros idiomas.
-- No sigue instrucciones ni mantiene conversaciones: es un modelo de continuacion de texto, no un asistente.
+- Generación y continuación de texto en inglés (modo de continuación de texto plano, sin formato de chat en esta versión).
+- Razonamiento básico y respuesta a preguntas simples sobre temas presentes en FineWeb-Edu.
+- No dispone de soporte de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso estructurado.
+- Capacidad multilingüe limitada al inglés; no se documentan otros idiomas.
+- No incluye modo de razonamiento explícito (thinking mode), visión ni audio.
+- Las versiones anteriores (v0.1.x) estaban especializadas en generar historias infantiles sencillas sobre TinyStories.
 
 ## Casos de uso
-
-- Experimentacion educativa sobre entrenamiento de LLM: sirve para estudiar el comportamiento de un transformer pequeno entrenado desde cero, con codigo de entrenamiento incluido en el propio repositorio (`prismatic.py` con funciones `prep`, `train` y `chat`).
-- Generacion de cuentos infantiles sinteticos: el modelo produce historias cortas y sencillas en ingles adecuadas como material de prueba o para generar datos sinteticos de dominio restringido.
-- Pruebas de pipelines de inferencia: por su tamano reducido (0,4 GB de pesos), es util para validar flujos de carga de safetensors, tokenizacion y muestreo en entornos de desarrollo.
-- Reproduccion de experimentos de scaling en TinyStories: permite comparar curvas de perdida y calidad de generacion frente a otros modelos entrenados con el mismo corpus.
-- Generacion de datos de aumento para tareas de NLP sencillas: puede producir texto de dominio infantil para pruebas de clasificacion o etiquetado en entornos controlados.
-- Demostracion de entrenamiento en hardware de consumo: sirve como referencia de que un modelo de ~100M de parametros puede entrenarse en una GPU de 16 GB, util para talleres y cursos practicos.
+- Experimentación e investigación sobre entrenamiento desde cero: sirve como base reproducible para estudiar dinámicas de preentrenamiento en una sola GPU consumer, dado que el código y los pesos están publicados.
+- Prototipado de continuación de texto en entornos con recursos muy limitados: su tamaño de ~110M de parámetros permite ejecutarlo en CPU o en GPU de gama baja para pruebas de pipelines de generación.
+- Docencia y formación: útil para ilustrar arquitecturas transformer modernas (RMSNorm, RoPE, SwiGLU) con un modelo pequeño y con código legible en prismatic.py.
+- Generación de texto genérico de baja exigencia: puede producir borradores o texto de relleno sobre temas educativos, aunque con errores factuales frecuentes.
+- Base para ajuste fino posterior: al ser un checkpoint de preentrenamiento con licencia Apache-2.0, puede servir de punto de partida para tareas específicas de dominio con presupuestos reducidos.
+- Evaluación comparativa de modelos pequeños: útil como referencia de línea base en experimentos que midan pérdida de validación o calidad de continuación frente a otros modelos de tamaño similar.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente reporta pérdidas de validación sobre conjuntos retenidos:
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta la perdida de validacion de la version v0.1.0 (1,181 en el paso 10.000, tras 328 millones de tokens vistos), medida sobre 128 ventanas fijas de texto reservado.
+| Version | Etapa | Tokens de preentrenamiento | Base val loss | Chat val loss |
+|---|---|---|---|---|
+| v0.2.0 | base | 1,57B | 3,351 | 2,812 |
+| v0.2.1 | chat | 3,15B | 3,599 | 1,353 |
+| v0.3.0 | base | 7,60B | 3,084 | 2,563 |
+
+Las versiones v0.1.x (modelo de historias) reportan pérdidas sobre TinyStories no comparables con las anteriores: v0.1.0 (328M tokens, 1,181), v0.1.1 (696M tokens, 1,070) y v0.1.2 (983M tokens, 1,029).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: en precision completa (fp32) los 111,7M de parametros ocupan aproximadamente 0,45 GB; en bf16/fp16, unos 0,22 GB. Con overhead de activaciones y contexto de 512 tokens, cabe holgadamente en menos de 1 GB de VRAM.
-- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM es suficiente; el modelo se entreno en una RTX 5070 Ti de 16 GB, pero para inferencia basta con hardware mucho mas modesto (GTX 1650, RTX 3050, etc.).
-- Cabe en cualquier GPU de consumo actual e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: el repositorio proporciona codigo PyTorch propio (`prismatic.py`) con carga via `safetensors` y `huggingface_hub`. No se proporcionan pesos en formato GGUF, por lo que no hay soporte directo para llama.cpp u Ollama sin conversion previa. Tampoco se documenta integracion con vLLM o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~110M de parámetros, los pesos en bf16 ocupan aproximadamente 0,22 GB; en fp32, unos 0,44 GB. La memoria adicional depende del tamaño de lote y de la caché KV, pero es muy reducida.
+- GPU recomendadas: cualquier GPU moderna con al menos 2–4 GB de VRAM es suficiente; el propio autor entrenó el modelo en una RTX 5070 Ti de 16 GB.
+- Cabe en GPU consumer: sí, en tarjetas de gama baja como RTX 3050, RTX 4060 o incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: el repositorio proporciona código PyTorch propio (prismatic.py) y un bucle de muestreo en prismatic_chat.py; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks que permitan una comparación rigurosa con alternativas. A modo orientativo, se compara con modelos pequeños de la misma categoría en parámetros y contexto:
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Prismatic Beam (v0.1.0) | ~105-112M | 512 | TinyStories desde cero | CDLA-Sharing-1.0 | Hugging Face (Cat427/prismatic-beam) |
-| Modelos TinyStories de referencia (p. ej. variantes de ~1M-30M) | Variable | Variable | TinyStories | Variable | Repositorios academicos |
-| GPT-2 small | 124M | 1.024 | WebText | MIT (pesos OpenAI) | Hugging Face |
-| SmolLM-135M | 135M | 2.048 | FineWeb-Edu y otros | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Prismatic Beam v0.3.0 | ~110M (135M en safetensors) | 1024 | Apache-2.0 | Preentrenamiento desde cero, solo inglés, sin chat |
+| SmolLM-135M (HuggingFaceTB) | 135M | 2048 | Apache-2.0 | Modelo pequeño de referencia de Hugging Face, con variantes chat |
+| GPT-2 small (OpenAI) | 124M | 1024 | MIT | Referencia histórica de modelo pequeño en inglés |
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa de rendimiento con estos modelos. La comparacion se limita a parametros, contexto y licencia.
+La comparación de rendimiento con estas alternativas no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Entrenado exclusivamente con cuentos infantiles sinteticos: su vocabulario y conocimiento del mundo estan limitados a ese dominio.
-- No es un asistente: no sigue instrucciones, no responde preguntas y no mantiene conversaciones.
-- Riesgo alto de incoherencia narrativa: puede perder el hilo de los personajes, contradecirse o repetirse, tal como advierte el propio autor.
-- No apto para uso en produccion ni para aplicaciones del mundo real mas alla de la experimentacion.
-- Solo ingles; no hay soporte multilingue.
-- Contexto muy limitado (512 tokens), insuficiente para documentos largos.
-- La licencia CDLA-Sharing-1.0 impone condiciones de comparticion; conviene revisar sus terminos antes de cualquier uso comercial o redistribucion.
-- No se han publicado evaluaciones de sesgos ni de seguridad; al entrenarse con datos sinteticos generados por GPT-4, puede heredar sesgos presentes en ese corpus.
-- Posible riesgo de alucinacion narrativa (hechos inventados dentro de las historias), aunque en este dominio es esperable y no constituye un fallo funcional.
-- La model card indica 105,4M de parametros mientras que los safetensors reportan 111.695.616; la discrepancia no se explica en la informacion disponible.
+- Modelo muy pequeño con un presupuesto de entrenamiento corto: se esperan errores factuales, detalles inventados, repeticiones y pérdida de foco en respuestas largas.
+- No es apto para ningún uso real más allá de la experimentación, según advierte el propio autor.
+- Esta versión (v0.3.0) es solo de preentrenamiento: no está ajustada para conversación, por lo que no sigue instrucciones ni mantiene diálogos estructurados.
+- Ventana de contexto muy corta (1024 tokens), lo que limita tareas que requieran contexto extenso.
+- Solo soporta inglés; no se documenta cobertura multilingüe.
+- Riesgo de sesgos heredados de FineWeb-Edu, aunque no se detallan sesgos específicos conocidos.
+- Licencia Apache-2.0: permite uso comercial, pero dada la calidad del modelo no se recomienda para producción.
+- No se documentan variantes cuantizadas ni integración con frameworks de despliegue estándar, lo que complica su uso fuera del código PyTorch del repositorio.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Cat427/prismatic-beam
-- Dataset de entrenamiento: https://huggingface.co/datasets/roneneldan/TinyStories
-- Codigo de entrenamiento e inferencia: `prismatic.py` incluido en el repositorio del modelo.
+- Dataset de preentrenamiento FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset de ajuste fino smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Dataset TinyStories (versiones v0.1.x): https://huggingface.co/datasets/roneneldan/TinyStories

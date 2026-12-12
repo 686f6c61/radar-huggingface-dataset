@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Raon — Korean Intelligence for a More Open World",
-      "url": "https://raon-mini.krafton.ai/en",
-      "snippet": "A model that understands Korean more deeply and expresses it naturally Efficient inference carries its performance into real-world use. Raon-1 mini understands Korean and English and handles complex requests. Fast and Efficient Inference 01 Fast and efficient inference Delivers performance close to much larger models while using less compute to generate each answer. Deep Korean Fluent English ..."
-    },
-    {
-      "title": "GitHub - krafton-ai/Raon-1-mini-preview: Raon-1 mini preview: a 30B-A4B ...",
-      "url": "https://github.com/krafton-ai/Raon-1-mini-preview",
-      "snippet": "Raon-1 mini is a 30B-A4B Mixture-of-Experts (MoE) language model, designed and trained from scratch by KRAFTON AI. It demonstrates strong capabilities in Korean conversation and agentic tasks."
-    }
-  ]
+  "sources": []
 }

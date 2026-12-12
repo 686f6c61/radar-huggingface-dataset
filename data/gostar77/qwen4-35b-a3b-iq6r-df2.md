@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B IQ6R + DFlash2 es una distribución cuantizada del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario gostar77. No se trata de un modelo entrenado desde cero, sino de un contenedor de pesos optimizado para el motor de inferencia radiance (versión 2.6.0), orientado a GPUs AMD RDNA4 con ROCm. El paquete combina los expertos enrutados del MoE original a ~6 bits mediante códigos trellis y GPTQ, el drafter RadixArk DFlash2 fusionado para decodificación especulativa, y la tabla PLE n-gram conservada íntegramente en BF16.
+Qwen4-35B-A3B IQ6R es una cuantización de 6 bits de los expertos enrutados del modelo Qwen4-35B-A3B, publicada por el usuario gostar77 para el motor de inferencia radiance, orientado a GPUs AMD RDNA4 con ROCm. El modelo base es un transformer de tipo mezcla de expertos (MoE) de 35 mil millones de parámetros totales con aproximadamente 3 mil millones activos por token, desarrollado por el equipo Qwen, y esta ficha distribuye cuatro variantes de pesos calibradas para distintos compromisos de calidad, velocidad y consumo de RAM.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con arquitectura híbrida que incluye atención, capas GatedDeltaNet y hyper-connections, además de una torre de visión que lo habilita para tareas image-text-to-text. El contexto declarado es de 262.144 tokens, con entrenamiento hasta 1M. La relevancia de esta ficha reside en que documenta una de las pocas cuantizaciones publicadas para el stack AMD/ROCm de este modelo, con métricas de divergencia KL frente a BF16 sobre 651.762 posiciones evaluadas.
+La relevancia de esta publicación radica en que demuestra una ruta de despliegue de un MoE grande sobre hardware AMD de consumo mediante cuantización agresiva de los expertos enrutados (6 bits con códigos trellis y GPTQ) manteniendo el trunk en int8 rotado y la tabla PLE en BF16 o E4M3. Incluye además un cabezal de decodificación especulativa nativo (MTP) y una variante con el drafter DFlash2 de RadixArk, lo que permite acelerar la generación en contextos de hasta 1M de tokens.
 
-El artefacto se distribuye como un único fichero `.rad` de 67,19 GiB, del cual 38,15 GiB corresponden a la tabla PLE en BF16 que se lee desde RAM del host, dejando 29,0 GiB en las GPUs. La licencia es Apache 2.0, heredada del modelo base.
+El repositorio ocupa 269,3 GB y contiene ficheros `.rad` de entre 48,45 y 67,53 GiB, con licencia Apache 2.0 heredada del modelo base. Es una publicación de nicho, con 10 descargas y 7 likes en el momento de la consulta, pensada para usuarios del motor radiance más que para despliegues genéricos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (atención + GatedDeltaNet + hyper-connections) con torre de visión |
-| Parametros totales | 35B (según denominación del modelo base) |
-| Parametros activos | A3B (aproximadamente 3B activos, según denominación) |
+| Arquitectura | Transformer MoE con atención, GatedDeltaNet, hiper-conexiones y torre de visión; cuantización radiance (trellis TCQ-16 + GPTQ para expertos, int8 rotado para trunk) |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
+| Parametros activos | ~3B (MoE, según nomenclatura A3B) |
 | Longitud de contexto | 262.144+ tokens (entrenado hasta 1M) |
-| Tipos de cuantizacion | Expertos enrutados a 6 bits (TCQ-16, codebook `mad`, FWHT-128, escalas f32 por fila, GPTQ); tronco en int8 rotado con activaciones int8; 38 expertos outlier en BF16; router, normas, GDN, embeddings, tabla PLE y torre de visión en BF16; drafter en int8 RTN |
-| Idiomas soportados | no disponible (la model card no los enumera; el corpus de evaluación incluye Wikipedia en 15 idiomas) |
+| Tipos de cuantizacion | IQ6R (6 bits expertos enrutados + int8 trunk); variante low-RAM con tabla PLE en E4M3 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.rad` (contenedor propietario del motor radiance) |
+| Formato de pesos | `.rad` (contenedores nativos del motor radiance) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE con capas de atención estándar combinadas con GatedDeltaNet y mecanismos de hyper-connection en el residual. Esta distribución no reentrena el modelo: aplica cuantización post-entrenamiento sobre los pesos originales. Los expertos enrutados se comprimen a 6 bits mediante códigos trellis (TCQ-16 con codebook `mad`, transformada FWHT-128, escalas f32 por fila) y GPTQ calibrado contra Hessianas por experto, con un `tcq_gain` de 1,24; 38 expertos considerados outlier se mantienen en BF16. El tronco (atención, GatedDeltaNet, experto compartido y lm_head) se almacena como int8 rotado con GPTQ donde existe Hessiana y RTN con búsqueda de escala en el resto.
+El modelo base Qwen4-35B-A3B es un transformer MoE que combina capas de atención con GatedDeltaNet (atención lineal de estado), hiper-conexiones y una torre de visión, lo que explica su pipeline `image-text-to-text`. La cuantización IQ6R de este repositorio aplica códigos trellis TCQ-16 con codebook `mad`, transformada FWHT-128, escalas de fila en f32 y GPTQ contra Hessianos por experto para los expertos enrutados, dejando 38 expertos atípicos en BF16. El trunk (atención, GatedDeltaNet, experto compartido y lm_head) se almacena como int8 rotado con GPTQ donde hay Hessiano y RTN con búsqueda de escala en el resto, con activaciones int8.
 
-La innovación principal del paquete es la integración del drafter RadixArk DFlash2 con `block_size=8` (7 tokens por pasada) en int8 RTN, que habilita decodificación especulativa. La tabla PLE n-gram se conserva en BF16 completo y reside en RAM del host, lo que reduce la huella en VRAM a 29,0 GiB frente a los 35,1 GiB de la variante IQ8R. No se especifica en la información disponible el número de tokens de entrenamiento del modelo base ni la composición de su dataset.
+La calibración se realizó sobre las propias generaciones del modelo: la variante corta usa un corpus de 2,44M tokens (máximo 20,8K tokens) y la variante larga usa 4,45M tokens mezclando 907 documentos cortos con tres trazas agénticas de 563K, 660K y 787K tokens. El bloque MTP nativo de Qwen (commit del 7 de diciembre de 2026) actúa como drafter especulativo; la variante `-df2` incorpora el drafter DFlash2 de RadixArk con `block_size=8` y 7 tokens por pasada. La tabla PLE n-gram se mantiene en BF16 (38,15 GiB) en tres ficheros y en E4M3 (19,07 GiB) en la variante low-RAM.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventanas de contexto de hasta 262.144 tokens.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con torre de visión conservada en BF16.
-- Razonamiento sobre código y matemáticas, evidenciado por las fuentes de evaluación incluidas (magicoder, opencodereasoning, openr1-math, openthoughts).
-- Soporte de tool calling y function calling, con fuente de evaluación específica (`tool-calls`).
-- Capacidades de agente multi-paso, con evaluación sobre `swe-agent`.
-- Generación en modo JSON estructurado, con fuente de evaluación `json-mode`.
-- Decodificación especulativa mediante el drafter DFlash2 fusionado.
-- Capacidades multilingües parciales, con evaluación sobre Wikipedia en 15 idiomas.
+- Generación de texto y razonamiento multi-turno con ventana de contexto de hasta 262.144 tokens (entrenado a 1M).
+- Procesamiento de imagen y texto (`image-text-to-text`) gracias a la torre de visión incluida en BF16.
+- Decodificación especulativa mediante MTP nativo o drafter DFlash2, con aceleración medida en 1 y 8 streams desde 8K hasta 256K de contexto.
+- Capacidades de agente y trazas largas, evidenciadas por el corpus de calibración con trazas agénticas de hasta 787K tokens.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia de código en producción: el modelo puede integrarse en pipelines de CI/CD para revisión y generación de parches, apoyándose en su rendimiento sobre `magicoder` (top-1 del 96,5 % en la cuantización IQ6R) y en el soporte de tool calling.
-- Agentes autónomos de resolución de incidencias: la fuente `swe-agent` con 91.871 posiciones evaluadas indica uso previsto en tareas de agente sobre repositorios; el contexto de 262.144 tokens permite cargar ficheros y trazas extensas.
-- Generación estructurada de JSON: la fuente `json-mode` confirma el uso para salidas parseables en integraciones de API, aunque es la fuente con mayor divergencia KL relativa (0,1365 de media), por lo que conviene validar el esquema en producción.
-- Razonamiento matemático y científico: el bajo KL sobre `openr1-math` (0,0171 de media, top-1 del 97,4 %) lo hace adecuado para asistentes de resolución de problemas paso a paso.
-- Procesamiento de documentos con imagen: la torre de visión en BF16 y el pipeline image-text-to-text permiten extracción y descripción de contenido visual en flujos de digitalización.
-- Atención al cliente multilingüe: con contexto largo y evaluación sobre Wikipedia en 15 idiomas, puede gestionar conversaciones multi-turno con historial extenso, aunque la divergencia en esa fuente es de las más altas (0,2299 de media).
-- Despliegue en hardware AMD: es una de las pocas opciones documentadas para RDNA4/ROCm con métricas de calidad publicadas, útil en entornos con GPUs AMD y sin acceso a CUDA.
+- Despliegue local en GPUs AMD RDNA4: el formato `.rad` y la pila ROCm permiten ejecutar el MoE en tarjetas de consumo con 29 GiB en GPU (variantes de 67 GiB) o menos en la variante low-RAM, usando el motor radiance 2.6.0.
+- Procesamiento de documentos largos: con 262K+ tokens de contexto y calibración sobre trazas de hasta 787K tokens, es adecuado para resumir o analizar expedientes, contratos o bases de código extensas en una sola pasada.
+- Agentes autónomos de múltiples pasos: el drafter MTP y el soporte de trazas agénticas lo hacen apto para bucles de razonamiento con herramientas donde la latencia de decodificación importa.
+- Análisis de imágenes con texto asociado: la torre de visión permite tareas de captioning, extracción de información de capturas o documentos escaneados combinadas con razonamiento textual.
+- Estaciones de trabajo con 64 GB de RAM: la variante `-ple8` (48,45 GiB, tabla PLE en E4M3 y ~20 GiB de RAM de host) encaja en máquinas de 64 GB sin GPU de gama alta.
+- Evaluación comparativa de cuantizaciones: los ficheros publicados permiten reproducir las métricas KL frente a BF16 y comparar IQ6R con IQ5R, IQ8R o GGUF UD-Q8_K_XL en el mismo motor.
+- Investigación sobre decodificación especulativa: las variantes `-mtp` y `-df2` permiten medir el impacto del drafter nativo frente al de RadixArk en throughput y latencia.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks de tareas (MMLU, HumanEval, GSM8K). Publica en su lugar métricas de divergencia KL frente al modelo BF16 sobre 223 documentos retenidos y 651.762 posiciones:
+Calidad medida como KL frente a BF16 sobre 223 documentos retenidos y 651.762 posiciones (contexto corto):
 
-| Ejecución | Tamaño | KL media | KL mediana | p99 | Top-1 | KL posiciones estables | PPL vs BF16 |
+| Run | Tamano | Mean KL | Median KL | p99 | p99.9 | Top-1 agree | PPL vs BF16 |
 |---|---|---|---|---|---|---|---|
-| IQ6R (este repo) | 67,2 GiB | 0,1566 | 0,00403 | 3,23 | 91,15 % | 0,01386 | 1,000× |
-| IQ5R | 63,3 GiB | 0,1648 | 0,00470 | 3,38 | 90,75 % | 0,01495 | 1,002× |
-| IQ8R | 54,2 GiB | 0,1689 | 0,00448 | 3,52 | 90,77 % | 0,01443 | 0,986× |
-| Control BF16 + KV int8 | — | 0,1366 | 0,00309 | 2,89 | 91,95 % | 0,00146 | — |
-| Control BF16, prefill 4096 | — | 0,0023 | 0,00000 | 0,05 | 99,63 % | 0,00031 | — |
+| IQ6R (este repo) | 67,2 GiB | 0,1566 | 0,00403 | 3,23 | 11,86 | 91,15 % | 1,000x |
+| IQ6R-long (este repo) | 67,5 GiB | 0,1577 | 0,00408 | 3,27 | 11,52 | 91,10 % | 0,995x |
+| IQ6R E4M3 PLE (`-ple8`) | 48,4 GiB | 0,1593 | 0,00412 | 3,33 | 11,79 | 91,03 % | 1,001x |
+| IQ5R | 63,3 GiB | 0,1648 | 0,00470 | 3,38 | 11,83 | 90,75 % | 1,002x |
+| IQ8R-v4 | 54,5 GiB | 0,1570 | 0,00391 | 3,28 | 11,84 | 91,19 % | 0,988x |
+| GGUF UD-Q8_K_XL (Unsloth) | 58,0 GiB (75,3 GiB en `.rad`) | 0,1518 | no disponible | no disponible | no disponible | mejor top-1 | no disponible |
 
-El autor advierte que la KL media está dominada por la cascada de errores: el propio control con KV en int8 alcanza 0,1366, por lo que la columna de posiciones estables (61 % de las posiciones) es la comparación más limpia entre cuantizaciones.
+En contexto de 1M, el autor indica que IQ6R e IQ6R-long quedan dentro del rango que BF16 muestra contra sí mismo al variar el tamaño de chunk de prefill, por lo que la medición no los separa. El GGUF UD-Q8_K_XL obtiene KL de 0,757 a 1M y su NLL a 1M queda ligeramente por encima del rango de BF16 en la mayoría de bandas de profundidad. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM en GPU: 29,0 GiB para los pesos en GPU más la caché KV; la tabla PLE (38,15 GiB) reside en RAM del host.
-- RAM del host: al menos 38,15 GiB adicionales para la tabla PLE en BF16.
-- GPU objetivo: AMD RDNA4 con ROCm; el motor radiance 2.6.0 es el único soportado por el formato `.rad`. No hay soporte declarado para CUDA ni para GPUs NVIDIA.
-- Opciones de despliegue: exclusivamente el motor radiance (codeberg.org/StillDeadcode/radiance). No compatible con vLLM, llama.cpp, Ollama ni TGI según la información disponible.
-- Rendimiento relativo: el autor indica que la variante IQ5R es 3,9 GiB más pequeña y algo más rápida a 8 streams; no se publican cifras absolutas de latencia ni throughput.
+- VRAM en GPU: 29,0 GiB por fichero para las variantes de 67 GiB (el resto, 38,15 GiB de tabla PLE, reside en RAM de host); la variante `-ple8` reduce la tabla a 19,07 GiB y el total a 48,45 GiB.
+- RAM de host: ~40 GiB para la tabla PLE en BF16 y ~20 GiB en la variante `-ple8`, que encaja en máquinas de 64 GB.
+- GPU objetivo: AMD RDNA4 con ROCm; el motor radiance 2.6.0 es el soportado oficialmente. No se documentan GPU NVIDIA ni CUDA en la información proporcionada.
+- Cabe en GPU de consumo RDNA4 con 32 GB o más de VRAM para las variantes de 67 GiB; la variante low-RAM reduce el requisito de host.
+- Opciones de despliegue: motor radiance (Codeberg, StillDeadcode); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato `.rad`.
+- Latencia y throughput: el autor afirma que la variante `-mtp` es más rápida que DFlash2 en todas las mediciones, a 1 y 8 streams y de 8K a 256K de contexto, pero no se publican cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Calidad (KL media) | Licencia | Formato / motor |
-|---|---|---|---|---|---|
-| IQ6R (este repo) | 35B MoE (3B activos) | 262.144+ | 0,1566 | Apache 2.0 | `.rad` / radiance (AMD) |
-| IQ5R (gostar77) | 35B MoE (3B activos) | 262.144+ | 0,1648 | Apache 2.0 | `.rad` / radiance (AMD) |
-| IQ8R (StillDeadcode) | 35B MoE (3B activos) | 262.144+ | 0,1689 | Apache 2.0 | `.rad` / radiance (AMD) |
-| Qwen4-35B-A3B BF16 (base) | 35B MoE (3B activos) | 262.144+ (hasta 1M) | referencia | Apache 2.0 | safetensors / Transformers |
+| Modelo | Parametros | Contexto | Calidad (mean KL) | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| IQ6R (este repo) | 35B MoE (~3B activos) | 262K+ (1M entrenado) | 0,1566 | 67,2 GiB | Apache 2.0 | radiance, AMD RDNA4 |
+| IQ8R-v4 (StillDeadcode) | 35B MoE (~3B activos) | 262K+ | 0,1570 | 54,5 GiB | Apache 2.0 | radiance, AMD RDNA4 |
+| IQ5R (gostar77) | 35B MoE (~3B activos) | 262K+ | 0,1648 | 63,3 GiB | Apache 2.0 | radiance, AMD RDNA4 |
+| GGUF UD-Q8_K_XL (Unsloth) | 35B MoE (~3B activos) | 262K+ | 0,1518 | 58,0 GiB (75,3 GiB en `.rad`) | Apache 2.0 | GGUF, multiplataforma |
 
-No se dispone de comparación con cuantizaciones para otros motores (GGUF, GPTQ estándar) en la información proporcionada.
+IQ6R ofrece la mejor relación calidad/tamano entre las cuantizaciones radiance nativas según el autor (menor KL medio y p99), con un rendimiento de decodificación superior a IQ8R-v4 (13-15 % más rápido) y un tamano 3,9 GiB mayor que IQ5R pero con mejor KL. El GGUF de Unsloth logra la mejor KL pero no incluye MTP y requiere conversión a `.rad`.
 
 ## Limitaciones y advertencias
 
-- El formato `.rad` solo es compatible con el motor radiance sobre AMD RDNA4/ROCm; no se puede usar en NVIDIA, Apple Silicon ni CPU.
-- El modelo es extremadamente sensible a cambios numéricos: el control BF16 con KV en int8 ya produce KL media de 0,1366, por lo que pequeñas variaciones en la cuantización alteran respuestas largas de forma acumulativa.
-- La fuente `swe-agent` presenta la mayor divergencia (KL media 0,6031, top-1 del 82,1 %), por lo que el uso en agentes de código debe validarse con pruebas propias.
-- La fuente `json-mode` y `tool-calls` muestran divergencias medias altas (0,1365 y 0,2385), lo que puede afectar a la fiabilidad de salidas estructuradas en producción.
-- La PPL de IQ8R aparece por debajo de BF16 porque el corpus de respuestas fue generado por el propio IQ8R; el autor recomienda comparar por KL y no por PPL.
-- No se enumeran idiomas soportados oficialmente; la cobertura multilingüe solo se infiere del corpus de evaluación (Wikipedia en 15 idiomas).
-- No hay datos publicados de sesgos, tasas de alucinación ni evaluaciones de seguridad en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan las limitaciones del modelo base Qwen4-35B-A3B, no detalladas en esta ficha.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
+- La cuantización IQ6R introduce desviación frente a BF16 (mean KL 0,1566; p99 de 3,23), con un 8,85 % de desacuerdo en top-1; no es equivalente al modelo original en producción sensible.
+- La tabla PLE en BF16 exige ~40 GiB de RAM de host; sin ella, la variante `-ple8` degrada ligeramente la calidad (mean KL 0,1593).
+- El formato `.rad` está atado al motor radiance y a ROCm/RDNA4; no hay soporte documentado para CUDA, vLLM, llama.cpp u Ollama, lo que limita la portabilidad.
+- El autor no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni evaluaciones de sesgo o alucinación en la información disponible.
+- Los idiomas soportados no están documentados en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero se heredan las limitaciones y sesgos del modelo base Qwen4-35B-A3B, no evaluados aquí.
+- El repositorio tiene muy poca adopción (10 descargas, 7 likes) y fue creado en diciembre de 2026; la validación comunitaria es escasa.
+- La calibración se hizo sobre generaciones del propio modelo, lo que puede favorecer dominios representados en ese corpus y penalizar otros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gostar77/qwen4-35b-a3b-iq6r-df2
+- Modelo en Hugging Face: https://huggingface.co/gostar77/qwen4-35b-a3b-iq6r-df2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Variante IQ5R: https://huggingface.co/gostar77/qwen4-35b-a3b-iq5r-df2
-- Variante IQ8R: https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iq8r-rtn
+- Cuantización IQ5R del mismo autor: https://huggingface.co/gostar77/qwen4-35b-a3b-iq5r-radiance
+- Cuantización IQ8R-v4 de StillDeadcode: https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iqr-v4
+- GGUF UD-Q8_K_XL de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Motor radiance: https://codeberg.org/StillDeadcode/radiance

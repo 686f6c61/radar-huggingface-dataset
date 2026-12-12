@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "知乎 - 有问题，就会有答案",
-      "url": "https://www.zhihu.com/",
-      "snippet": "知乎，中文互联网高质量的问答社区和创作者聚集的原创内容平台，于 2011 年 1 月正式上线，以「让人们更好的分享知识、经验和见 …"
-    },
-    {
-      "title": "知乎 - 有问题，就会有答案",
-      "url": "https://www.zhihu.com/question/347202458",
-      "snippet": "现在中文的维基镜像感觉做的还不错，数量也足够多。但是英文镜像无论在数量还是质量上都还不及中文版本。…"
-    },
-    {
-      "title": "字节、KB、MB、GB 之间的换算关系_百度知道",
-      "url": "https://zhidao.baidu.com/question/6318898.html",
-      "snippet": "字节、KB、MB、GB 之间的换算关系数据存储以10进制表示：1B（byte，字节）= 8 bit（见下文）；1KB（Kilobyte，千字 …"
-    },
-    {
-      "title": "bigbang一天一天的歌词、要原版歌词和中文版翻译的如 ...",
-      "url": "https://zhidao.baidu.com/question/1830391065414523220.html",
-      "snippet": "Aug 15, 2014 · BigBang 《一天一天》歌词 一天一天 离开吧 Ye the finally I realize that I'm nothing without you I was so wrong forgive …"
-    },
-    {
-      "title": "维基百科（ Wikipedia） 为什么现在需要人捐钱 ？ - 知乎",
-      "url": "https://www.zhihu.com/question/359009187",
-      "snippet": "来自维基百科创办者Jimmy Wales的个人呼吁 维基百科是全球第五大网站，每月为4.5亿用户提供服务，页面浏览数以十亿计。 商业本 …"
-    }
-  ]
+  "sources": []
 }

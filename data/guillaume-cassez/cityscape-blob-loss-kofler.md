@@ -2,101 +2,97 @@
 
 ## Resumen
 
-`guillaume-cassez/cityscape-blob-loss-kofler` es un conjunto de pesos entrenados para segmentación semántica de escenas urbanas sobre el dataset Cityscapes a resolución completa (1024×2048) con las 19 clases oficiales. Lo desarrolla Guillaume Cassez (con Stanislas Larnier) como investigación independiente, y forma parte de la serie de depósitos `cityscape-paper4`. El modelo emplea un backbone ConvNeXt-V2-Base preentrenado en ImageNet-22K con una cabeza de segmentación UPerNet.
+`cityscape-blob-loss-kofler` es un depósito de pesos entrenados para segmentación semántica sobre Cityscapes a resolución completa (1024×2048) con 19 clases oficiales. Lo publica Guillaume Cassez (con Stanislas Larnier como coautor del manuscrito asociado) como investigación independiente. No es un modelo de lenguaje ni un modelo generativo: es un artefacto de visión por computador orientado a conducción autónoma, empaquetado como pesos de red exportados desde los checkpoints exactos que produjeron los números publicados.
 
-El interés del depósito es metodológico: compara dos funciones de pérdida sobre la misma arquitectura y datos. El brazo `G_blob` añade una pérdida *blob* (Kofler, IPMI 2023) a la combinación CE + Dice, mientras que `B_dice` usa únicamente CE + Dice como referencia emparejada. El resultado publicado es un mIoU de 81,263 % para `G_blob` frente a 81,093 % para `B_dice`, es decir, una mejora fina que, según el propio autor, solo rinde de forma clara cuando la pérdida se usa como experto dentro de una mezcla de expertos (MoE).
+El interés del depósito no está en superar el estado del arte, sino en documentar un resultado negativo con rigor metodológico. El trabajo compara una pérdida auxiliar *blob-loss* (Kofler, IPMI 2023), que da el mismo peso a cada instancia, frente a una referencia emparejada CE + Dice. La conclusión es que la blob-loss por sí sola no compensa: gana IoU en objetos finos y recall de peatones, pero pierde en la media global, y solo rinde como experto dentro de una mezcla de expertos.
 
-Se publican tres semillas (42, 123 y 456) por brazo, con pesos en fp32 exportados del checkpoint exacto usado para las cifras del artículo. El repositorio ocupa 2,9 GB e incluye las matrices de confusión por imagen y los metadatos por clase que permiten reproducir cada tabla sin GPU.
+Arquitectura: ConvNeXt-V2-Base preentrenado en ImageNet-22K como backbone y UPerNet como cabecera de segmentación. Se publican dos brazos (`G_blob` y `B_dice`) con tres semillas cada uno (42, 123, 456), entrenados 160 épocas en precisión mixta BF16. El repositorio ocupa 2,9 GB y la licencia de los pesos es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt-V2-Base (backbone, ImageNet-22K) + UPerNet (cabeza de segmentación) |
-| Parametros totales | no disponible (la model card no declara el recuento exacto) |
-| Parametros activos | no aplica (no es un MoE desplegado, aunque el artículo estudia su uso como experto) |
-| Longitud de contexto | no aplica; entrada de imagen a resolución completa 1024×2048 |
-| Tipos de cuantizacion | no disponible; los pesos se publican en fp32 (safetensors) |
-| Idiomas soportados | en (metadato de idioma del repositorio) |
-| Licencia | MIT (pesos y código); manuscritos, tablas y figuras bajo CC-BY-4.0 |
-| Formato de pesos | safetensors (fp32, solo pesos de red; sin estado de optimizador ni RNG) |
+| Arquitectura | ConvNeXt-V2-Base (ImageNet-22K) + UPerNet (segmentación semántica) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 1024×2048 px) |
+| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
+| Idiomas soportados | no aplica (visión); metadatos en `en` |
+| Licencia | MIT (pesos y código); manuscritos CC-BY-4.0 |
+| Formato de pesos | safetensors (fp32, solo pesos de red, sin estado de optimizador ni RNG) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un backbone ConvNeXt-V2-Base preentrenado sobre ImageNet-22K con una cabeza de segmentación UPerNet, una arquitectura de tipo transformer convolucional moderno con módulo de agregación piramidal. La salida es una máscara densa sobre las 19 clases oficiales de Cityscapes a resolución nativa de 1024×2048, sin reducción de la entrada. El entrenamiento se realizó en precisión mixta BF16.
+El modelo es un segmentador denso clásico de dos etapas: backbone convolucional ConvNeXt-V2-Base inicializado desde ImageNet-22K y cabecera UPerNet que agrega características piramidales para producir un mapa de 19 clases a resolución completa. La entrada es 1024×2048, es decir, resolución nativa de Cityscapes sin downsampling agresivo, lo que encarece el entrenamiento y la inferencia pero preserva detalle en objetos finos (postes, señales, peatones lejanos).
 
-Se entrenaron dos brazos durante 160 épocas cada uno sobre el mismo protocolo: `G_blob` usa CE + Dice + 0,5·blob (pérdida *blob* de Kofler, IPMI 2023) y `B_dice` usa CE + Dice como referencia emparejada. Cada brazo se replicó con tres semillas (42, 123 y 456). La evaluación se realiza con el mIoU oficial a nivel de dataset de `cityscapesScripts` sobre un holdout pre-registrado (`first:500` del split de validación). No se menciona RLHF ni DPO, ya que no es un modelo generativo de lenguaje. La innovación destacada es la pérdida auxiliar *blob*, pensada para equilibrar el peso por instancia y mejorar el IoU en objetos delgados (con efecto en el recall de peatones), aunque los autores subrayan que su beneficio es marginal como pérdida única y relevante principalmente como experto de una mezcla.
+El eje experimental es la función de pérdida. El brazo `G_blob` usa CE + Dice + 0,5·blob-loss (Kofler, IPMI 2023), una pérdida instance-balanced que iguala el peso de cada instancia independientemente de su área. El brazo `B_dice` es la referencia emparejada con CE + Dice. Ambos se entrenan 160 épocas con precisión mixta BF16 y tres semillas, y se evalúan con el mIoU dataset-level oficial de `cityscapesScripts` sobre un holdout pre-registrado compartido (las primeras 500 imágenes del split de validación). No se documentan en la información disponible ni el número de tokens (no aplica), ni la composición exacta del dataset más allá de Cityscapes, ni si hubo ajuste por RLHF/DPO (no aplica a un segmentador).
 
 ## Capacidades
 
-- Segmentación semántica densa de escenas urbanas en 19 clases oficiales de Cityscapes a 1024×2048.
-- Mejora específica del IoU en objetos delgados (*thin objects*) como postes, señales y elementos de mobiliario urbano.
-- Efecto reportado sobre el recall de peatones cuando se usa la pérdida *blob*.
-- Comportamiento como experto en configuraciones de mezcla de expertos (MoE), según el planteamiento del artículo.
-- Reproducibilidad total: cada checkpoint va acompañado de matrices de confusión por imagen y metadatos por clase.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente visual de segmentación.
-- No dispone de capacidades multilingües, de visión general ni de audio; su ámbito se limita a la segmentación de imagen.
+- Segmentación semántica densa de 19 clases oficiales de Cityscapes (carretera, acera, edificio, vegetación, cielo, persona, vehículos, señales, etc.) a 1024×2048.
+- Mejora específica en IoU de objetos finos y recall de peatones en el brazo `G_blob` frente a la referencia CE + Dice.
+- Tres semillas por brazo para análisis de varianza y reproducibilidad.
+- Exportación limpia de pesos (safetensors fp32) lista para cargar con `safetensors.torch.load_file`.
+- Reproducibilidad sin GPU: scripts que regeneran tablas y figuras desde matrices de confusión por imagen.
+- No soporta tool calling, agentes, modo thinking, visión general fuera de dominio, audio ni generación de texto.
 
 ## Casos de uso
 
-- Conducción autónoma y percepción urbana: el modelo produce máscaras densas sobre las 19 clases de Cityscapes a resolución nativa, lo que permite alimentar módulos de planificación que necesitan distinguir calzada, acera, vehículos y peatones con detalle fino.
-- Detección de objetos delgados en vía: gracias al sesgo hacia objetos de área pequeña introducido por la pérdida *blob*, resulta adecuado para resaltar postes, señales y barandillas que otras pérdidas tienden a diluir.
-- Sistemas ADAS de asistencia al conductor: la segmentación a 1024×2048 permite construir avisos de carril, detección de obstáculos en acera o vigilancia de peatones en tiempo real sobre hardware con suficiente VRAM.
-- Investigación académica sobre funciones de pérdida: el depósito incluye tres semillas por brazo y matrices de confusión, lo que lo convierte en un punto de partida controlado para estudiar el efecto de pérdidas auxiliares en segmentación semántica.
-- Estudio de mezclas de expertos visuales: al estar concebido para operar como experto dentro de una MoE, es util para experimentar con enrutado y combinacion de segmentadores especializados.
-- Preprocesado de datasets de conducción: las máscaras generadas sirven para autoetiquetar o refinar anotaciones en corpus urbanos antes de entrenar otros modelos.
-- Análisis de vídeo urbano y videovigilancia: la segmentación clase a clase permite agregar estadísticas por franjas horarias sobre ocupación de acera, tráfico o presencia de viandantes.
-- Evaluación comparativa de backbones: al fijar el par ConvNeXt-V2-Base + UPerNet y variar únicamente la pérdida, sirve como referencia reproducible frente a otras cabezas o backbones en Cityscapes.
+- Investigación sobre funciones de pérdida en segmentación: el par `G_blob`/`B_dice` con tres semillas permite aislar el efecto de una pérdida instance-balanced frente a una referencia emparejada, algo poco frecuente en la literatura.
+- Baseline reproducible para conducción autónoma urbana: sirve como punto de partida con métrica oficial `cityscapesScripts` sobre un holdout fijo, útil para comparar nuevas pérdidas auxiliares sin renegociar el protocolo de evaluación.
+- Análisis de objetos finos: el brazo `G_blob` es adecuado cuando la prioridad es detectar postes, señales y peatones pequeños, aunque la media global baje; útil en estudios de seguridad vial centrados en usuarios vulnerables.
+- Componente experto en una mezcla de expertos: el propio trabajo concluye que la blob-loss solo compensa como experto de un MoE, por lo que estos pesos encajan como miembro de un ensemble con enrutado por región o clase.
+- Docencia y divulgación sobre resultados negativos: el depósito incluye procedencia completa (configs, métricas por semilla, scripts) y sirve como ejemplo de publicación rigurosa de un hallazgo que no mejora el estado del arte.
+- Auditoría de protocolos de evaluación: las matrices de confusión por imagen permiten recalcular métricas y verificar afirmaciones sin depender de GPU ni de los autores.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, mIoU oficial a nivel de dataset (%), recalcular desde las matrices de confusión por imagen del holdout y verificados contra las tablas del artículo.
+mIoU dataset-level oficial (%), recalculado desde las matrices de confusión por imagen del holdout publicado y contrastado con las tablas del paper:
 
-| Brazo | Epocas | Perdida | mIoU medio | mIoU por semilla |
+| Brazo | Épocas | Pérdida | mIoU medio | mIoU por semilla |
 |---|---|---|---|---|
 | `G_blob` | 160 | CE + Dice + 0,5·blob (Kofler, IPMI 2023) | 81,263 | 42: 81,297 · 123: 81,291 · 456: 81,202 |
 | `B_dice` | 160 | CE + Dice (referencia emparejada) | 81,093 | 42: 81,429 · 123: 80,861 · 456: 80,989 |
 
-No se han publicado en la informacion disponible otros benchmarks (MMLU, HumanEval, GSM8K y similares no aplican, al tratarse de un modelo de segmentación). El IoU por clase de cada ejecución está en `<arm>/seed<S>/metadata.json`.
+La diferencia en media es de 0,17 puntos a favor de `G_blob`, pero la varianza entre semillas de `B_dice` (rango 0,57) es mayor que esa diferencia, de ahí la lectura cauta del autor. El detalle por clase de cada ejecución está en `<arm>/seed<S>/metadata.json`. No se han publicado en la información disponible resultados de otros benchmarks (ADE20K, BDD100K, etc.) ni comparaciones numéricas con otros segmentadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no declarada por el autor. Como referencia orientativa, un backbone ConvNeXt-V2-Base + UPerNet en fp32 ronda varios cientos de MB de pesos, pero la entrada a 1024×2048 y las activaciones de la cabeza piramidal elevan el consumo a un rango aproximado de 4-8 GB de VRAM por imagen (estimación, no dato oficial).
-- GPU recomendadas: no especificadas. Por tamaño y resolución, una GPU con 8-16 GB (RTX 3080, RTX 4080, RTX 4090, A4000) es suficiente para inferencia en fp32 o BF16; para entrenamiento o lotes grandes se recomienda A100 o H100.
-- Cabe en GPU de consumo: sí, en la mayoría de GPU con 8 GB o más, siempre que se procese una imagen a la vez o se use precisión BF16.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de segmentación. La carga se realiza con `safetensors.torch.load_file` y la arquitectura procede del repositorio de código asociado; es exportable a TorchScript u ONNX con trabajo adicional.
-- Latencia y throughput estimados: no disponibles. La resolución de 1024×2048 implica un coste de cómputo elevado por imagen, pero no se publican cifras de latencia ni de imágenes por segundo.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; a 1024×2048 con backbone Base y UPerNet, se espera un consumo alto, pero no se cita cifra.
+- GPU recomendadas: no disponible; por tamaño de backbone, una GPU con al menos 16-24 GB es un punto de partida razonable, pero no está confirmado por el autor.
+- Cabe en GPU de consumo: no confirmado; la resolución completa y el backbone Base hacen probable que las GPUs de 8 GB no sean suficientes.
+- Opciones de despliegue: carga directa con `safetensors.torch.load_file` y la lógica de arquitectura del repositorio compañero (`src/`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un segmentador).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea y dataset | Backbone / cabeza | mIoU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| cityscape-blob-loss-kofler | Segmentacion semantica Cityscapes, 19 clases | ConvNeXt-V2-Base + UPerNet | 81,263 (G_blob) | MIT | Hugging Face |
-| cityscape-distmap-aux-regression | Segmentacion semantica Cityscapes | ConvNeXt-V2 + UPerNet (perdida auxiliar de mapa de distancias) | no disponible en esta busqueda | MIT | Hugging Face |
-| cityscape-boundary-loss-kervadec | Segmentacion semantica Cityscapes | ConvNeXt-V2 + UPerNet (perdida de contorno Kervadec) | no disponible en esta busqueda | MIT | Hugging Face |
-| cityscape-moe-v3-experts | Segmentacion con mezcla de expertos | Configuracion MoE de la serie paper4 | no disponible en esta busqueda | MIT | Hugging Face |
+| Modelo | Arquitectura | Resolución | Clases | mIoU (Cityscapes val) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `cityscape-blob-loss-kofler` (`G_blob`) | ConvNeXt-V2-Base + UPerNet | 1024×2048 | 19 | 81,263 (holdout 500 imgs) | MIT | Hugging Face |
+| `cityscape-blob-loss-kofler` (`B_dice`) | ConvNeXt-V2-Base + UPerNet | 1024×2048 | 19 | 81,093 (holdout 500 imgs) | MIT | Hugging Face |
+| Segmentadores ConvNeXt-V2 + UPerNet de referencia | ConvNeXt-V2 + UPerNet | variable | 19 | no disponible en esta ficha | variable | no disponible |
 
-Las alternativas mas directas son los depositos hermanos del mismo autor, que comparten backbone, dataset y protocolo de evaluacion y solo cambian la perdida auxiliar, lo que los hace comparables de forma controlada.
+No se dispone en la información proporcionada de cifras comparables de otros segmentadores sobre el mismo holdout, por lo que la comparación numérica con alternativas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el modelo se entrena exclusivamente sobre Cityscapes, con las clases y la distribucion geografica propias del dataset (ciudades alemanas y de paises vecinos). Su generalizacion a otras regiones, condiciones meteorologicas o paises no esta documentada.
-- Alucinacion: en segmentacion densa no aplica el concepto de alucinacion de lenguaje, pero si existen errores de prediccion en clases minoritarias o en objetos delgados, que pueden producir mascaras incorrectas sin aviso.
-- Contexto e idioma: no es un modelo de lenguaje; el metadato de idioma `en` solo refleja el idioma del repositorio. No procesa texto ni mantiene contexto conversacional.
-- Restricciones de licencia: los pesos y el codigo son MIT, y el manuscrito, las tablas y las figuras estan bajo CC-BY-4.0 (licencia del deposito Zenodo). El dataset Cityscapes mantiene su propia licencia y no se redistribuye aqui, por lo que su uso comercial requiere cumplir las condiciones de Cityscapes.
-- Valor limitado en produccion como modelo aislado: los propios autores describen el resultado como un *negative result* matizado, ya que la perdida *blob* apenas supera a la referencia emparejada y su beneficio real aparece principalmente como experto de una mezcla de expertos.
-- Reproducibilidad de numeros: las cifras corresponden a un holdout pre-registrado concreto; evaluaciones sobre otro subconjunto de validacion pueden diferir.
-- Hardware y despliegue: no hay cifras de latencia ni de consumo publicadas, ni integraciones estandar de servido, lo que exige trabajo de ingenieria adicional para llevarlo a produccion.
-- Descargas y validacion de la comunidad: el repositorio registra 0 descargas y 0 *likes*, sin validacion externa independiente en el momento de redactar esta ficha.
+- Resultado negativo por diseño: la blob-loss no mejora la media global de forma robusta; la ganancia de 0,17 puntos es menor que la dispersión entre semillas de la referencia.
+- Dominio restringido a Cityscapes (conducción urbana alemana); el rendimiento fuera de ese dominio no está evaluado.
+- Evaluación sobre un holdout de 500 imágenes, no sobre el split de validación completo; las cifras no son directamente comparables con números publicados sobre val completo.
+- Pesos en fp32 sin cuantizaciones publicadas; el despliegue en producción requiere convertir y validar por cuenta propia.
+- No hay datos de sesgo, robustez ante condiciones adversas (lluvia, noche, desenfoque) ni análisis de fallos por clase más allá de las matrices de confusión.
+- Riesgo de alucinación no aplica en el sentido de modelos generativos, pero sí de falsos positivos en clases finas y confusiones entre clases visualmente próximas.
+- Licencia MIT para pesos y código, permisiva para uso comercial; los manuscritos y figuras son CC-BY-4.0 y exigen atribución. Los datos de Cityscapes mantienen su propia licencia y no se redistribuyen.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/guillaume-cassez/cityscape-blob-loss-kofler
-- Repositorio de codigo, tablas y figuras: https://github.com/guillaume-cassez/cityscape-blob-loss-kofler
-- DOI de concepto (siempre resuelve a la ultima version): https://doi.org/10.5281/zenodo.23083559
-- Deposito Zenodo vigente en la redaccion: https://doi.org/10.5281/zenodo.23147260
-- Deposito hermano (mapa de distancias): https://huggingface.co/guillaume-cassez/cityscape-distmap-aux-regression
-- Deposito hermano (perdida de contorno Kervadec): https://huggingface.co/guillaume-cassez/cityscape-boundary-loss-kervadec
-- Deposito hermano (expertos MoE v3): https://huggingface.co/guillaume-cassez/cityscape-moe-v3-experts
-- Deposito hermano (MedNeXt blob loss, BraTS 2023 Glioma): https://huggingface.co/guillaume-cassez/mednext-blobloss-brats2023gli
-- Resultados de busqueda web: sin enlaces tecnicos relevantes (las coincidencias encontradas se refieren únicamente al nombre propio «Guillaume» y no al modelo).
+- Hugging Face: https://huggingface.co/guillaume-cassez/cityscape-blob-loss-kofler
+- Código, configs, métricas y scripts: https://github.com/guillaume-cassez/cityscape-blob-loss-kofler
+- Página de proyecto y PDF (EN/FR): https://guillaume-cassez.fr/voiture-autonome/cityscapes/blob-loss-kofler/
+- DOI de concepto (Zenodo): https://doi.org/10.5281/zenodo.23083559
+- DOI del depósito vigente en el momento de redacción: https://doi.org/10.5281/zenodo.23147260
+- Depósito hermano (regresión de mapas de distancia): https://huggingface.co/guillaume-cassez/cityscape-distmap-aux-regression
+- Depósito hermano (boundary loss Kervadec): https://huggingface.co/guillaume-cassez/cityscape-boundary-loss-kervadec
+- Depósito hermano (expertos MoE v3): https://huggingface.co/guillaume-cassez/cityscape-moe-v3-experts
+- Depósito hermano (MedNeXt blob-loss BraTS 2023 GLI): https://huggingface.co/guillaume-cassez/mednext-blobloss-brats2023gli

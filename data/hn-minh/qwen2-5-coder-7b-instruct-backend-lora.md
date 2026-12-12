@@ -2,103 +2,96 @@
 
 ## Resumen
 
-hn-minh/Qwen2.5-Coder-7B-Instruct-backend-LoRA es un adaptador LoRA publicado en Hugging Face por el usuario hn-minh sobre el modelo base Qwen2.5-Coder-7B-Instruct. El tamaño del repositorio (0,3 GB) y las etiquetas declaradas (transformers, safetensors) indican que contiene únicamente pesos de adaptador: los pesos completos de un modelo de 7B en fp16 rondarían los 15 GB. El sufijo "backend" apunta a un ajuste orientado a desarrollo de software del lado servidor (APIs, lógica de negocio, acceso a datos), aunque el autor no documenta ni el conjunto de datos ni el procedimiento de entrenamiento.
+`hn-minh/Qwen2.5-Coder-7B-Instruct-backend-LoRA` es un adaptador LoRA publicado en Hugging Face por el usuario hn-minh. Por el identificador del repositorio, el adaptador se ha entrenado sobre el modelo base Qwen2.5-Coder-7B-Instruct, un transformer denso de 7 mil millones de parametros desarrollado por Alibaba Qwen y especializado en generacion de codigo. El sufijo "backend" sugiere un ajuste orientado a tareas de desarrollo de backend, aunque el autor no documenta esta intencion en la model card.
 
-El problema que aborda es el habitual de los ajustes ligeros: especializar un modelo base en un dominio concreto con un coste de entrenamiento bajo y un artefacto distribuible de pocos cientos de megabytes, que se carga sobre el modelo original sin duplicar los 7B parámetros. En este caso, sin embargo, no hay evidencia pública de que el ajuste aporte ninguna mejora medible.
+La model card es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva: todos los campos de descripcion, datos de entrenamiento, hiperparametros, evaluacion y licencia aparecen como "[More Information Needed]". El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0,8 GB, coherente con un conjunto de pesos LoRA en precision de 16 bits sobre un modelo de 7B.
 
-La ficha publicada es la plantilla automática de Hugging Face, sin descripción, sin hiperparámetros, sin evaluación y sin licencia declarada, y el repositorio registra 0 descargas y 0 "me gusta" en la fecha de redacción de esta ficha. Debe leerse, por tanto, como un inventario de lo que no se sabe: las especificaciones del transformer subyacente se heredan del modelo base de Qwen y se marcan como tales, ya que ninguna está confirmada por el autor del adaptador.
+Se trata, por tanto, de un artefacto de investigacion o experimento personal sin documentacion publica. Cualquier evaluacion de sus capacidades debe inferirse del modelo base y verificarse empiricamente antes de considerarlo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen2.5-Coder-7B-Instruct (transformer decoder-only denso del modelo base); no confirmado en la model card |
-| Parámetros totales | No disponible para el adaptador. Modelo base: ~7,61 mil millones |
-| Parámetros activos | No aplica (arquitectura densa, no MoE) |
-| Longitud de contexto | No disponible en la model card. Modelo base: 32.768 tokens nativos, ampliables a 131.072 con YaRN |
-| Tipos de cuantización | No disponible. Solo se publican pesos en safetensors en precisión no declarada; no hay versiones GGUF, AWQ ni GPTQ |
-| Idiomas soportados | No disponible en la model card. Modelo base: 29 idiomas, con foco en inglés y chino |
-| Licencia | No disponible. El modelo base se distribuye bajo Apache 2.0, pero el adaptador no declara licencia propia |
-| Formato de pesos | safetensors (según etiquetas del repositorio y librería transformers) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre Qwen2.5-Coder-7B-Instruct (transformer decoder-only denso) |
+| Parametros totales | no disponible (modelo base: 7,6 mil millones; adaptador: no disponible) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en el repositorio (modelo base Qwen2.5-Coder-7B-Instruct: 32 768 tokens nativos, extensibles a 131 072 con YaRN) |
+| Tipos de cuantizacion | no disponible en el repositorio; el modelo base admite GPTQ, AWQ, GGUF y bitsandbytes en el ecosistema Qwen |
+| Idiomas soportados | no disponible en el repositorio (modelo base: multilingue, con especial enfasis en ingles y chino) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador LoRA, libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador de tipo PEFT/LoRA, no un modelo completo. La arquitectura efectiva es la del modelo base Qwen2.5-Coder-7B-Instruct: un transformer decoder-only denso con normalización RMSNorm, activación SwiGLU, embeddings RoPE y atención con consultas agrupadas (GQA). El adaptador añade matrices de bajo rango sobre un subconjunto de capas lineales, que se suman a los pesos congelados del base en tiempo de inferencia.
+El repositorio contiene un adaptador LoRA, no un modelo completo. La arquitectura subyacente es la del modelo base Qwen2.5-Coder-7B-Instruct: un transformer decoder-only denso con atencion por causalidad, normalizacion RMSNorm, activacion SwiGLU, embeddings de token y de posicion rotatoria (RoPE), y atencion con sesgo QKV. El adaptador introduce matrices de bajo rango en las proyecciones del transformer, de modo que en inferencia se combinan con los pesos base congelados.
 
-No hay información sobre el rango del adaptador, el valor de alpha, los módulos objetivo, la tasa de aprendizaje, el número de pasos ni la composición del dataset. Tampoco se documenta si hubo una fase de alineación posterior (SFT, DPO o RLHF) ni qué proporción de datos de backend frente a datos generales de código se utilizó. La única referencia bibliográfica del repositorio (arXiv:1910.09700) no describe el modelo: es el artículo de Lacoste et al. (2019) sobre estimación de emisiones de carbono, citado por la plantilla automática de Hugging Face. No consta ninguna innovación técnica propia del autor.
+No hay informacion publica sobre el dataset de ajuste, el rango del LoRA, el numero de pasos, la tasa de aprendizaje, la composicion de datos ni si se aplico RLHF o DPO adicional. El tag `arxiv:1910.09700` presente en el repositorio corresponde al articulo de Lacoste et al. sobre el calculo del impacto ambiental del aprendizaje automatico, citado en la plantilla estandar de model card; no es una referencia tecnica del propio adaptador. El tag `endpoints_compatible` indica que el repositorio puede desplegarse a traves de los endpoints de Hugging Face.
 
 ## Capacidades
 
-No existe ninguna evaluación publicada del adaptador. Las capacidades que se enumeran a continuación corresponden al modelo base y son, en el mejor de los casos, heredadas; el ajuste podría haberlas modificado en cualquier dirección sin que haya forma de verificarlo.
+Las capacidades reales del adaptador no estan documentadas. Las del modelo base Qwen2.5-Coder-7B-Instruct, que condicionan el punto de partida, son las siguientes:
 
-- Generación de código en múltiples lenguajes de programación (herramienta principal del modelo base).
-- Razonamiento sobre código: explicación, depuración y refactorización.
-- Relleno de código en medio de fichero (fill-in-the-middle), habitual en los modelos de la familia Qwen2.5-Coder.
-- Soporte de tool calling y function calling en formato estructurado, propio de las versiones Instruct del base.
-- Capacidad de seguir instrucciones en formato chat multi-turno.
-- Generación de SQL y consultas sobre esquemas de bases de datos (plausible por el sufijo "backend", pero no verificado).
-- Multilingüismo parcial, limitado a lo que soporte el modelo base.
-- No se ha confirmado ni descartado la preservación de estas capacidades tras el ajuste LoRA.
+- Generacion de codigo en decenas de lenguajes de programacion, con especial rendimiento en Python, JavaScript, TypeScript, Java, C++, Go y Rust.
+- Razonamiento sobre codigo: explicacion de fragmentos, deteccion de errores, refactorizacion y generacion de pruebas unitarias.
+- Relleno de codigo en medio de contexto (fill-in-the-middle), util para asistentes de autocompletado en IDE.
+- Soporte de tool calling y function calling estructurado, con salida en JSON.
+- Conversacion multi-turno con instrucciones en formato ChatML.
+- Capacidades matematicas basicas y razonamiento de varios pasos.
+- Capacidades multilingues limitadas a texto, sin vision ni audio.
+- No dispone de modo de razonamiento extendido con etiquetas think (esa funcionalidad llega con Qwen3).
+
+El ajuste "backend" podria reforzar el comportamiento en tareas de servidor, APIs y persistencia, pero no hay evidencia publicada que lo confirme.
 
 ## Casos de uso
 
-Ninguno de estos casos está validado con el adaptador. Se plantean como escenarios plausibles dada la naturaleza del artefacto, no como prestaciones comprobadas.
-
-- Generación de endpoints REST: el adaptador se cargaría sobre el modelo base para producir controladores y definiciones de rutas a partir de una especificación OpenAPI, aprovechando el vocabulario de backend que sugiere su nombre.
-- Autocompletado en el IDE: integrado como servidor local, permitiría sugerencias contextuales en ficheros de servicio, repositorios y capas de acceso a datos, con latencia dependiente del hardware (no medida).
-- Revisión de pull requests: análisis de diffs para detectar errores de manejo de errores, fugas de recursos o consultas SQL ineficientes, con salida en comentarios estructurados.
-- Generación de pruebas unitarias y de integración: creación de casos de prueba a partir de firmas de funciones y clases de servicio existentes, útil en pipelines de CI/CD.
-- Migración de código heredado: traducción de módulos entre frameworks o lenguajes (por ejemplo, de un ORM a otro) manteniendo la firma pública y los contratos de datos.
-- Documentación técnica automatizada: generación de docstrings y documentación de API a partir del propio código fuente.
-- Asistencia en consultas de bases de datos: redacción y optimización de SQL a partir de esquemas y de explicaciones de planes de ejecución (escenario hipotético, sin verificar).
-- Ajuste adicional sobre dominio propio: al ser un LoRA, puede servir como punto de partida para un segundo ajuste con datos internos de una organización, aunque se desconoce qué aporta el ajuste original.
+- Asistente de autocompletado en IDE: el adaptador, combinado con el modelo base, puede ofrecer sugerencias de codigo en linea dentro de editores como VS Code o JetBrains, aprovechando el contexto de 32 768 tokens del base para incluir varios ficheros abiertos.
+- Generacion de endpoints y controladores backend: si el ajuste cumple su proposito declarado en el nombre, seria adecuado para esqueletos de API REST o gRPC en frameworks como Express, FastAPI, Spring Boot o Gin, aunque requiere validacion manual.
+- Revision de codigo automatizada en CI/CD: integrado como paso de un pipeline, el modelo puede analizar diffs y generar comentarios sobre posibles errores, siempre con supervision humana dado el riesgo de alucinacion.
+- Generacion de pruebas unitarias: el modelo base destaca en la sintaxis de frameworks de test (pytest, Jest, JUnit); el adaptador podria especializarse en pruebas de integracion de servicios backend.
+- Documentacion tecnica de APIs: a partir de firmas de funciones y modelos de datos, el modelo puede redactar descripciones de parametros y ejemplos de llamada en formato OpenAPI.
+- Migracion de codigo entre lenguajes o frameworks: traduccion de fragmentos entre, por ejemplo, Python y Go, o entre versiones de un mismo framework, con revision posterior.
+- Chatbot interno para desarrolladores: asistente con acceso a documentacion via tool calling, util para resolver dudas sobre la base de codigo de un equipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas, no hay evaluaciones de terceros y el repositorio no registra descargas, por lo que tampoco existen informes de uso. Cualquier cifra que se atribuyera a este adaptador sería inventada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluacion alguna y el autor no aporta comparaciones con el modelo base ni con otros adaptadores.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones para el modelo base de 7B sobre el que se carga el adaptador; el adaptador añade unos 0,3 GB adicionales. No hay mediciones publicadas del conjunto adaptador más base.
-
-- VRAM en fp16/bf16: en torno a 15-17 GB de pesos más la caché KV, que para 32.768 tokens se sitúa en el orden de 1-2 GB en fp16.
-- VRAM en int8 (bitsandbytes): aproximadamente 8 GB de pesos.
-- VRAM en 4 bits (NF4 o GGUF Q4_K_M): aproximadamente 4,5-5 GB de pesos.
-- GPU profesionales: A100 40 GB, A100 80 GB o H100 para servicio con batching alto; una A100 40 GB permite fp16 con contexto largo.
-- GPU de consumo: RTX 4090 o RTX 3090 (24 GB) ejecutan fp16 sin cuantizar; RTX 4080 y RTX 4070 Ti Super (16 GB) requieren int8; RTX 3060 (12 GB) o RTX 4060 Ti (16 GB) requieren 4 bits.
-- Opciones de despliegue: vLLM, TGI y SGLang admiten la carga de adaptadores LoRA sobre el modelo base sin fusionar. Para llama.cpp, Ollama o LM Studio es necesario fusionar primero el adaptador con el modelo base y convertir el resultado a GGUF.
-- Latencia y throughput: no disponibles. No hay ninguna medición publicada de tokens por segundo ni de latencia de primera ficha en este repositorio.
+- VRAM para inferencia del modelo base en bf16: aproximadamente 15-16 GB de pesos, mas cache KV; con contexto de 32 768 tokens se recomienda un minimo de 24 GB.
+- VRAM con cuantizacion de 8 bits: en torno a 8-9 GB; con 4 bits (GPTQ, AWQ o GGUF Q4_K_M), en torno a 4,5-5 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para servicio concurrente con contexto largo; L40S o RTX 6000 Ada para despliegue de produccion de gama media; RTX 4090 (24 GB) para desarrollo e inferencia en bf16 con contexto moderado.
+- GPU de consumo: cabe en RTX 3090, RTX 4090 y RTX 4080 con cuantizacion de 4 u 8 bits; en GPUs de 8 GB solo con cuantizacion de 4 bits y contexto reducido.
+- Opciones de despliegue: vLLM y TGI para servicio de alto rendimiento (requieren fusionar el adaptador con el modelo base o cargarlo como adaptador LoRA dinamico); llama.cpp y Ollama con versiones GGUF del base; transformers con PEFT para cargar el adaptador directamente.
+- Latencia y throughput: no disponibles para este adaptador. Como referencia orientativa del base en una A100 80 GB con vLLM, se suele observar un throughput de varios cientos de tokens por segundo en lote, pero no se ha verificado para este repositorio.
 
 ## Comparativa con modelos similares
 
-Los datos de esta tabla proceden de fuentes públicas de cada proyecto y no han sido verificados en la búsqueda realizada para esta ficha. El adaptador no se puede comparar en rendimiento porque no tiene evaluación publicada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hn-minh/Qwen2.5-Coder-7B-Instruct-backend-LoRA | 7,6 B (base) + LoRA | no disponible (base: 32 768) | no disponible | Hugging Face, 0 descargas |
+| Qwen2.5-Coder-7B-Instruct | 7,6 B | 32 768 (131 072 con YaRN) | Apache 2.0 | Hugging Face, ampliamente usado |
+| DeepSeek-Coder-V2-Lite-Instruct | 16 B totales, 2,4 B activos (MoE) | 128 000 | licencia propia permisiva | Hugging Face |
+| CodeLlama-7B-Instruct | 6,7 B | 16 384 | Llama 2 Community License | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Licencia | Evaluación publicada | Disponibilidad |
-|---|---|---|---|---|---|
-| hn-minh/...-backend-LoRA | Adaptador LoRA (tamaño no declarado) sobre base de 7,61 B | No disponible (heredado del base) | No disponible | No | 0 descargas |
-| Qwen2.5-Coder-7B-Instruct (base) | 7,61 B densos | 32.768 nativos, 131.072 con YaRN | Apache 2.0 | Sí, publicada por Qwen | Amplia, con GGUF y cuantizaciones |
-| DeepSeek-Coder-V2-Lite-Instruct | 15,7 B totales, 2,4 B activos (MoE) | 128.000 | Licencia DeepSeek con condiciones de uso comercial | Sí | Amplia |
-| CodeLlama-7b-Instruct | 6,74 B densos | 16.384 nativos | Licencia comunitaria de Llama 2 | Sí | Amplia |
-
-Frente a estos modelos, el adaptador no aporta ninguna ventaja verificable: solo tiene sentido si el ajuste "backend" demuestra una mejora medible, algo que nadie ha documentado.
+El adaptador no aporta informacion que permita compararlo en rendimiento con estas alternativas; su interes es experimental y su utilidad practica depende de validar el ajuste frente al modelo base.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card es la plantilla automática, sin datos de entrenamiento, hiperparámetros ni procedencia del dataset.
-- Licencia no declarada: aunque el modelo base sea Apache 2.0, un adaptador sin licencia explícita deja en una zona gris su uso comercial. Conviene consultar al autor antes de integrarlo en producción.
-- Riesgo de alucinación: el modelo base puede generar APIs, nombres de funciones y fragmentos de SQL inexistentes; un ajuste sin evaluar no reduce ese riesgo, y podría agravarlo si se entrenó con datos ruidosos.
-- Riesgo de olvido catastrófico: un ajuste LoRA sobre un dominio estrecho puede degradar las capacidades generales del base (razonamiento, multilingüismo, matemáticas). No hay evaluación que permita descartarlo.
-- Contaminación de datos desconocida: al no documentarse el dataset, no se puede descartar que incluya código con licencias incompatibles con el uso previsto.
-- Trazabilidad nula: 0 descargas, 0 "me gusta" y sin historial de versiones. No hay usuarios que hayan reportado comportamiento en producción.
-- Idioma: el castellano no es un objetivo explícito del modelo base, por lo que la calidad en español será inferior a la del inglés.
-- Límite de contexto: cualquier despliegue largo depende del modelo base y de la configuración de RoPE o YaRN elegida, algo que el autor no especifica.
-- Sesgos: hereda los sesgos de los datos de código y texto del modelo base, no auditados en esta variante.
+- Ausencia total de documentacion: no se conocen datos de entrenamiento, hiperparametros, licencia ni evaluacion, lo que impide auditar el adaptador.
+- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; la licencia del modelo base (Apache 2.0) no cubre automaticamente los pesos derivados si el autor no la declara.
+- Riesgo de alucinacion: como cualquier modelo de codigo, puede generar APIs inexistentes, imports erroneos o logica sutilmente incorrecta; es imprescindible ejecutar pruebas sobre el codigo generado.
+- Sesgos heredados del modelo base: el corpus de Qwen esta sesgado hacia ingles y chino, con menor cobertura de otros idiomas y de dominios muy especializados.
+- Riesgo de sobreajuste al dominio "backend": sin evaluacion publicada, el adaptador podria degradar el rendimiento general del base en tareas ajenas a ese dominio.
+- Repositorio sin mantenimiento aparente: 0 descargas y 0 likes, actualizado por ultima vez en octubre de 2026, sin garantias de soporte.
+- Compatibilidad: al ser un adaptador PEFT, requiere cargar el modelo base correcto y la version adecuada de transformers y peft; un desajuste de versiones puede producir errores silenciosos.
+- No apto para produccion sin validacion previa: se recomienda comparar contra el modelo base en un conjunto propio de tareas antes de cualquier despliegue.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hn-minh/Qwen2.5-Coder-7B-Instruct-backend-LoRA
-- Referencia citada en la plantilla de la model card (no describe el modelo): https://arxiv.org/abs/1910.09700
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Repositorio de código de la familia Qwen2.5-Coder: https://github.com/QwenLM/Qwen2.5-Coder
-
-Nota: la búsqueda web realizada para esta ficha no devolvió ningún resultado relevante sobre el modelo. Los enlaces disponibles son únicamente el repositorio de Hugging Face, la referencia bibliográfica incluida en la plantilla automática y las páginas públicas del modelo base.
+- Repositorio del adaptador: https://huggingface.co/hn-minh/Qwen2.5-Coder-7B-Instruct-backend-LoRA
+- Modelo base Qwen2.5-Coder-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Repositorio de Qwen2.5-Coder en GitHub: https://github.com/QwenLM/Qwen2.5-Coder
+- Informe tecnico de Qwen2.5-Coder: https://arxiv.org/abs/2409.12186
+- Articulo citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental: https://mlco2.github.io/impact

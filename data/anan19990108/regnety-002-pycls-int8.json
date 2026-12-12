@@ -5,7 +5,7 @@
   "author": "anan19990108",
   "url": "https://huggingface.co/anan19990108/regnety-002-pycls-int8",
   "created_at": "2026-12-11T03:09:33.000Z",
-  "updated_at": "2026-12-11T08:00:52.000Z",
+  "updated_at": "2026-12-11T08:36:17.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

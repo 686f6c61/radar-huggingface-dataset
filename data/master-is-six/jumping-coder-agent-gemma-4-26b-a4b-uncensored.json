@@ -5,15 +5,17 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored",
   "created_at": "2026-12-09T09:43:53.000Z",
-  "updated_at": "2026-12-11T09:38:32.000Z",
+  "updated_at": "2026-12-12T09:14:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "transformers",
   "languages": [],
   "tags": [
+    "transformers",
     "safetensors",
     "gemma4",
+    "image-text-to-text",
     "gemma-4-26b-a4b",
     "moe",
     "coding",
@@ -28,7 +30,6 @@
     "multimodal",
     "jumping",
     "master-is-six",
-    "image-text-to-text",
     "conversational",
     "en",
     "zh",
@@ -37,10 +38,11 @@
     "license:apache-2.0",
     "model-index",
     "eval-results",
+    "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 148,
+  "downloads_30d": 198,
   "trending_score": 0,
   "parameters": 25805933872,
   "parameters_human": "25.81B",
@@ -59,6 +61,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (Full N=1,172)",
+      "metric": "ARC-Challenge (v2 Q8_0 ref, --reasoning off, greedy)",
+      "value": 95.9
+    },
+    {
+      "task": null,
+      "dataset": "EvalPlus HumanEval+ (Full N=164)",
+      "metric": "HumanEval+ Pass@1 (v2 Q8_0 ref, --reasoning off, greedy)",
+      "value": 90.85
+    },
+    {
+      "task": null,
+      "dataset": "EvalPlus HumanEval+ (Full N=164)",
+      "metric": "HumanEval Base Pass@1 (v2 Q8_0 ref, --reasoning off, greedy)",
+      "value": 95.73
+    }
+  ],
   "sources": []
 }

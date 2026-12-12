@@ -2,48 +2,48 @@
 
 ## Resumen
 
-`qwen3-4b-think-if-rlvr-constraint-only-kl0p02` es un conjunto de checkpoints de ajuste fino derivados de Qwen/Qwen3-4B, el modelo denso de 4.000 millones de parámetros de la familia Qwen3 de Alibaba. El autor, el usuario de Hugging Face `just1nseo`, ha publicado los resultados intermedios de un entrenamiento con GRPO (Group Relative Policy Optimization) sobre objetivos verificables (RLVR, Reinforcement Learning with Verifiable Rewards) orientado a mejorar el seguimiento de instrucciones en modo *thinking*.
+El modelo `just1nseo/qwen3-4b-think-if-rlvr-constraint-only-kl0p02` es un ajuste fino de Qwen3-4B realizado mediante aprendizaje por refuerzo con verificación (RLVR) y el algoritmo GRPO, utilizando la librería verl para el entrenamiento. Lo desarrolla el usuario de Hugging Face just1nseo y su objetivo declarado es mejorar el seguimiento de instrucciones (instruction-following) en el modelo base, aprovechando el modo de razonamiento (think) de la familia Qwen3. Se trata, por tanto, de un experimento de investigación más que de un modelo listo para producción.
 
-El modelo no es un lanzamiento oficial ni un artefacto pulido para producción: se trata de un repositorio de investigación que contiene, dentro de subcarpetas `global_step_<N>/`, snapshots completos en bfloat16 generados por el framework verl (Volcengine) durante el entrenamiento. El nombre del run (`qwen3_4b_grpo_think_constraint_only_b1024_c1_kl0p02`) codifica la configuración: *thinking* activado, recompensa basada únicamente en restricciones de instrucción, batch de 1024, un rollo por prompt y coeficiente KL de 0,02.
+El repositorio no contiene un único conjunto de pesos, sino un export de checkpoints intermedios: cada carpeta `global_step_<N>/` es un modelo completo en bfloat16 listo para cargarse con transformers. El nombre del run (`b1024_c1_kl0p02`) sugiere un tamaño de batch de 1024, un coeficiente de penalización KL de 0,02 y una configuración de una muestra por prompt, aunque estos detalles no están documentados formalmente en la model card.
 
-Su relevancia radica en que documenta una receta concreta de RLVR sobre un modelo pequeño de razonamiento, un área de interés activo para quienes investigan alineamiento con recompensas verificables y quieren reproducir o comparar dinámicas de entrenamiento paso a paso.
+La relevancia del modelo es acotada: sirve como referencia para quienes investigan RLVR aplicado a modelos pequeños, pero al no contar con benchmarks publicados, licencia explícita ni idiomas declarados, no debe considerarse una opción para despliegues comerciales sin una evaluación previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de Qwen3-4B; detalles no disponibles en la informacion proporcionada) |
-| Parametros totales | 4.000 millones (modelo base Qwen3-4B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-4B) |
-| Tipos de cuantizacion | no disponible; los checkpoints se publican en bfloat16 |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (bfloat16), compatibles con transformers; cada `global_step_<N>/` es un modelo completo |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B); ajuste mediante GRPO/RLVR |
+| Parametros totales | 4 mil millones (heredados del modelo base Qwen3-4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen3-4B soporta hasta 32 768 tokens, pero no se confirma para este ajuste) |
+| Tipos de cuantizacion | No disponible; los checkpoints exportados estan en bfloat16 |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (carpetas `global_step_<N>/` en bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B, un transformer decoder-only denso con 4.000 millones de parámetros que soporta un modo de razonamiento explícito (*thinking*). Sobre esa base, el autor aplica GRPO mediante verl, con un esquema RLVR en el que la señal de recompensa proviene únicamente de restricciones verificables de seguimiento de instrucciones (de ahí `constraint_only`). La configuración del run indica un batch de 1024, un único rollout por prompt (`c1`) y un término de regularización KL de 0,02 frente al modelo de referencia (`kl0p02`).
+El modelo parte de Qwen3-4B, un transformer decoder-only de 4 mil millones de parámetros con modo de razonamiento explícito (etiquetas think). Sobre esa base se aplica un ajuste por refuerzo con recompensas verificables (RLVR) usando GRPO, implementado con verl. El nombre del run indica un entrenamiento orientado exclusivamente a restricciones de instrucciones ("constraint-only"), con un batch de 1024 y un coeficiente KL de 0,02 frente a la política de referencia.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset de RLVR, ni si se aplicaron fases previas de SFT o DPO. Tampoco se documentan innovaciones arquitectónicas propias: la arquitectura, el tokenizador y la ventana de contexto son los del checkpoint base. El interés técnico está en el pipeline de entrenamiento y en la publicación incremental de checkpoints (`global_step_91` como ejemplo en la model card), que permite estudiar la evolución del modelo a lo largo del RL.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset de recompensas, ni si hubo una fase adicional de DPO o RLHF. El repositorio publica checkpoints intermedios (`global_step_91` aparece como ejemplo en la model card), lo que sugiere que el entrenamiento se subió de forma incremental. Tampoco se documentan innovaciones técnicas adicionales más allá del propio pipeline de RLVR.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo *thinking*, heredados de Qwen3-4B.
-- Seguimiento de instrucciones reforzado mediante RLVR con recompensas de restricción.
-- Generación de código y matemáticas (capacidades del modelo base; no se han publicado evaluaciones específicas del ajuste).
-- Soporte multilingüe heredado de Qwen3-4B; la lista exacta de idiomas no está disponible en la información proporcionada.
-- Compatibilidad con `transformers` mediante carga por subcarpeta (`subfolder="global_step_<N>"`).
-- Tool calling y capacidades de agente: no documentadas en la información proporcionada; presumiblemente heredadas del base, sin verificación.
+- Generación de texto y razonamiento con modo think heredado de Qwen3-4B.
+- Seguimiento de instrucciones reforzado mediante RLVR, con foco en restricciones explícitas.
+- Soporte de tool calling y function calling: no confirmado para este ajuste concreto.
+- Razonamiento multi-paso y uso como agente: no confirmado.
+- Capacidades multilingües: no disponibles.
+- Capacidades de visión o audio: no disponibles (el modelo base es solo texto).
 
 ## Casos de uso
 
-- Investigación en RLVR: analizar la evolución del modelo entre checkpoints (`global_step_<N>`) para estudiar cómo cambia el cumplimiento de restricciones durante el entrenamiento con GRPO.
-- Reproducción de experimentos: comparar esta configuración (`constraint_only`, KL 0,02, batch 1024) frente a otras variantes del mismo autor o de la literatura de verl.
-- Evaluación de seguimiento de instrucciones: medir la tasa de cumplimiento de restricciones formateadas (longitud, formato, campos obligatorios) en tareas de generación estructurada.
-- Ajuste fino posterior: usar cualquiera de los checkpoints como punto de partida para SFT o DPO con datos propios, dado que se publican en bfloat16 y formato Hugging Face estándar.
-- Destilación o investigación de alineamiento: emplear los pares (prompt, respuesta del modelo ajustado) para estudiar diferencias de comportamiento frente al base.
-- Despliegue experimental en local: al tener 4.000 millones de parámetros, cabe en GPUs de consumo con cuantización, lo que permite probar el efecto del ajuste en entornos de desarrollo.
+- Investigación en RLVR: reproducir o comparar el efecto del ajuste GRPO con penalización KL sobre un modelo de 4B, cargando distintos checkpoints (`global_step_<N>`) para analizar la evolución del seguimiento de instrucciones.
+- Evaluación de seguimiento de restricciones: usar el modelo en tareas donde el prompt impone reglas estrictas (formato, longitud, palabras prohibidas) y medir la tasa de cumplimiento frente al Qwen3-4B original.
+- Generación de texto con formato controlado: aprovechar el ajuste "constraint-only" para producir salidas con estructuras fijas en pipelines de extracción de datos, siempre tras validar el comportamiento con un conjunto de pruebas propio.
+- Baseline para experimentos de alineación: servir como punto de comparación en estudios sobre GRPO, tamaño de batch y coeficiente KL en modelos pequeños.
+- Prototipado de asistentes con razonamiento: emplear el modo think en entornos de desarrollo para generar cadenas de razonamiento y depurar prompts, sin uso en producción.
+- Fine-tuning posterior: al estar en bfloat16 y en formato transformers, puede usarse como punto de partida para ajustes supervisados adicionales en tareas específicas.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: en torno a 8-9 GB solo para pesos; con overhead de activaciones y KV cache, se recomiendan 16 GB o más.
-- VRAM estimada con cuantización de 8 bits: aproximadamente 5-6 GB; con 4 bits, en torno a 3-4 GB (estimaciones según el tamaño de 4.000 millones de parámetros; no verificadas para este checkpoint).
-- Cabe en GPUs de consumo: sí, con cuantización, en RTX 3090, RTX 4090 (24 GB), RTX 4070 Ti Super (16 GB) y similares; en bfloat16 completo, en A100 40 GB, H100 o RTX 4090 con margen.
-- Despliegue: `transformers` es la vía documentada; vLLM, TGI o llama.cpp requerirían convertir los pesos a los formatos correspondientes, sin instrucciones publicadas.
+- VRAM estimada en bfloat16: aproximadamente 8 GB solo para los pesos, más memoria para el contexto y el estado de inferencia (en torno a 10-12 GB en la práctica).
+- En cuantización de 8 bits: unos 4-5 GB; en 4 bits: unos 2,5-3 GB (estimaciones para el tamaño de 4B, no verificadas para este ajuste).
+- GPU recomendadas: A100 o H100 para entrenamiento o evaluación a gran escala; RTX 4090, RTX 3090 o RTX 4080 para inferencia en bfloat16.
+- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más en bfloat16, y en tarjetas de 8 GB si se cuantiza.
+- Opciones de despliegue: transformers (soporte nativo del repositorio), vLLM y TGI para servir el modelo; llama.cpp u Ollama requerirían convertir los pesos a GGUF, lo cual no está documentado.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Naturaleza | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Ajuste | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3-4b-think-if-rlvr-constraint-only-kl0p02 | 4.000 M | no disponible | Checkpoint de investigación RLVR sobre Qwen3-4B | no disponible | Hugging Face (`just1nseo`) |
-| Qwen/Qwen3-4B | 4.000 M | no disponible en la informacion proporcionada | Modelo base oficial | no disponible en la informacion proporcionada | Hugging Face (oficial) |
-| Alternativas de 4B con razonamiento | 4.000 M aprox. | variable | Modelos oficiales | variable | variable |
+| just1nseo/qwen3-4b-think-if-rlvr-constraint-only-kl0p02 | 4B | No disponible | GRPO/RLVR sobre Qwen3-4B | No disponible | Hugging Face (checkpoints por paso) |
+| Qwen/Qwen3-4B | 4B | Hasta 32 768 tokens | Base instructiva | Apache 2.0 (según el modelo base) | Hugging Face |
+| Qwen/Qwen3-1.7B | 1,7B | Hasta 32 768 tokens | Base instructiva | Apache 2.0 (según el modelo base) | Hugging Face |
+| Meta Llama 3.2 3B Instruct | 3B | 128 000 tokens | RLHF | Licencia comunitaria Llama | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo para este checkpoint, por lo que la comparativa se limita a parámetros, naturaleza del artefacto y disponibilidad.
+La comparación directa con alternativas es limitada porque este ajuste no publica métricas de rendimiento ni licencia propia; los datos de la columna de contexto y licencia de los modelos comparables provienen de sus respectivas fichas públicas y no se han verificado en esta búsqueda.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de investigación, no un modelo final: puede contener inestabilidades propias de un entrenamiento RL en curso.
-- No se documenta la licencia, lo que impide evaluar su uso comercial; conviene verificar la licencia del modelo base Qwen3-4B antes de cualquier despliegue.
-- No se han publicado evaluaciones de sesgo, alucinación ni seguridad para este ajuste.
-- La lista de idiomas soportados no está disponible; el comportamiento multilingüe puede diferir del base tras el RL.
-- El repositorio pesa 16,1 GB y contiene varios checkpoints completos; la descarga y el almacenamiento requieren planificación.
-- El formato de carga por subcarpeta (`subfolder="global_step_<N>"`) exige conocer el paso concreto que se quiere usar.
-- No hay garantías de compatibilidad con herramientas de inferencia distintas de `transformers` sin conversión previa.
+- No hay benchmarks publicados: el efecto real del ajuste RLVR sobre el seguimiento de instrucciones no está cuantificado.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor y verificar la licencia del modelo base Qwen3-4B.
+- Idiomas no declarados: el comportamiento multilingüe es incierto.
+- Riesgo de alucinación y de sobreajuste a las restricciones del entrenamiento: el ajuste "constraint-only" puede degradar la calidad general del texto o el razonamiento libre.
+- Repositorio de 48,3 GB con múltiples checkpoints: requiere descargar solo la subcarpeta `global_step_<N>` deseada para evitar un consumo de almacenamiento elevado.
+- Sin descargas ni likes: no hay evidencia de validación por parte de la comunidad.
+- No apto para producción sin una evaluación exhaustiva previa en el dominio objetivo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/just1nseo/qwen3-4b-think-if-rlvr-constraint-only-kl0p02
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Framework de entrenamiento verl: https://github.com/volcengine/verl
+- Modelo en Hugging Face: https://huggingface.co/just1nseo/qwen3-4b-think-if-rlvr-constraint-only-kl0p02
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Librería verl: https://github.com/volcengine/verl

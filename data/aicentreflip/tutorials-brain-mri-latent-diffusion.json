@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "londonaicentre/tutorials-brain-mri-latent-diffusion",
+  "renamed_at": "2026-12-12T07:04:23.990Z",
   "benchmarks": [],
   "sources": []
 }

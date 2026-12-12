@@ -2,108 +2,97 @@
 
 ## Resumen
 
-MiMo-V2.6-Pro-EXL3 es un checkpoint de cuantización experimental publicado por el usuario jarrelscy sobre el modelo base XiaomiMiMo/MiMo-V2.6-Pro-RL, el modelo razonador insignia de Xiaomi presentado el 22 de septiembre de 2026. El repositorio aplica una cuantización secuencial denominada EXL3 sobre los expertos "fríos" del modelo, manteniendo los expertos "calientes" en su formato NVFP4 original. Se trata de artefactos de investigación: el propio autor indica explícitamente que no es un modelo listo para servir y que requiere un cargador de inferencia específico.
+MiMo-V2.6-Pro-EXL3 es un checkpoint de cuantizacion experimental del modelo MiMo-V2.6-Pro-RL, desarrollado originalmente por Xiaomi (organizacion XiaomiMiMo) y cuantizado por el usuario independiente jarrelscy. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 69 capas MoE (la capa 0 es densa), orientado a generacion de texto y razonamiento. Esta version no es un modelo nuevo, sino un artefacto de pesos comprimidos con un esquema propietario EXL3 de tasa mixta por experto, pensado para servir el modelo en hardware Blackwell de gama profesional.
 
-El modelo base es una arquitectura MoE dispersa de 1,02 billones de parámetros totales y 42 mil millones de parámetros activos por token, con licencia MIT según la documentación pública de Xiaomi, aunque la ficha de Hugging Face de este checkpoint no declara licencia. El trabajo de cuantización cubre las capas 1 a 54 con optimización conjunta de escalas de entrada y salida (joint-PV) sobre el corpus completo de 18.006.461 tokens de entrenamiento, sin eliminar neuronas.
+La relevancia de este checkpoint es practica: reduce el modelo a un formato servible en 4 GPU RTX PRO 6000 Blackwell (96 GB cada una) con un throughput medido de aproximadamente 83 tok/s en decodificacion de un solo flujo y 11.8 ms por paso. No obstante, no es un directorio EXL3 estandar: requiere un loader y kernels personalizados publicados en un repositorio de GitHub aparte, y no puede cargarse directamente con exllamav3/TabbyAPI, vLLM ni SGLang.
 
-Su relevancia es doble: por un lado documenta una metodología poco habitual (cuantización secuencial capa a capa con propagación de entradas a través de las capas ya aceptadas) y, por otro, permite estudiar el impacto del truncado a ~2 bits en expertos MoE de gran escala. No obstante, al no incluir los tensores del backbone ni un cargador completo, su uso práctico hoy es exclusivamente de análisis y reconstrucción, no de despliegue.
+El checkpoint esta incompleto como producto: la model card lo describe como experimental, el repositorio pesa 425.6 GB, la licencia no esta declarada y las capacidades de vision y audio del modelo base no estan conectadas en este despliegue. Solo se sirve texto, con un contexto por defecto de 32K tokens y una peticion simultanea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE dispersa (modelo base MiMo-V2.6-Pro); el checkpoint contiene artefactos EXL3 de expertos, no la arquitectura completa |
-| Parametros totales | 1,02 billones (modelo base); no disponible para el checkpoint aislado |
-| Parametros activos | 42 mil millones por token (modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 trellis de tasa mixta a <=2 bits empaquetados por peso (expertos frios) + NVFP4 exacto (expertos calientes) |
+| Arquitectura | Transformer MoE (69 capas MoE, capa 0 densa); pesos cuantizados EXL3 de tasa mixta por experto |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32K tokens por defecto (`MIMO_LMAX`), configurable |
+| Tipos de cuantizacion | EXL3 trellis de tasa mixta a <=2 bits empaquetados por peso en expertos frios; NVFP4 en 1.325 expertos calientes; backbone en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en el repositorio del checkpoint; el modelo base se distribuye bajo MIT segun la documentacion publica de Xiaomi |
-| Formato de pesos | Binarios `.bin` por experto (empaquetados en `experts.tar` a partir de la capa 26) y reconstruccion a `.pt` mediante `decode.py`; sin safetensors ni GGUF |
-
-Datos adicionales: tamano del repositorio 237,9 GB; 1.325 expertos calientes retenidos en NVFP4 (5,00075 % del total global); 54 capas completadas con joint-PV sobre corpus completo; validacion y auditoria con 16.384 tokens retenidos cada una.
+| Licencia | no disponible |
+| Formato de pesos | Artefactos binarios propietarios (`selected.bin`, `experts.tar`), backbone en `backbone/`, expertos calientes en `hot/`; decodificables a BF16 con `decode.py` |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no define una arquitectura propia: es el resultado de aplicar un proceso de cuantizacion sobre los expertos del modelo base MiMo-V2.6-Pro-RL. La metodologia descrita es una cuantizacion secuencial con optimizacion conjunta de escalas (joint-PV) por capa. Para las capas 1 a 53, el ajuste inicial del trellis de EXL3 usa un subconjunto de calibracion; a partir de la sustitucion de la capa 54, el ajuste inicial utiliza todos los ejemplos de entrenamiento enrutados a cada experto frio. Despues, la optimizacion conjunta de escalas de entrada y salida se realiza contra la salida combinada de la capa enrutada, manteniendo fijos los codigos del trellis. Las capas posteriores consumen entradas propagadas a traves de las capas EXL3 ya aceptadas, de modo que el error se acumula de forma controlada por la validacion.
+El modelo base es un transformer MoE con 69 capas de mezcla de expertos y una capa inicial densa. La cuantizacion preserva la estructura original: el backbone (atencion, router, normas, embeddings, lm_head y MTP) se mantiene en `backbone/`, los 1.325 expertos calientes (5.00075% del total global) conservan sus pesos NVFP4 y su asignacion original, y el resto de expertos se comprime con codigos trellis EXL3 de tasa mixta a un maximo de 2 bits empaquetados por peso. No se elimina ninguna neurona.
 
-Un detalle tecnico relevante es que no se elimina ninguna neurona y que los 1.325 expertos calientes conservan sus pesos NVFP4 y su asignacion original; el 5,00075 % citado es una proporcion global, no una cuota por capa. Los pesos frios emplean los libros de codigos estandar de EXL3 (no los libros experimentales con componentes FP4) y la evaluacion decodifica los pesos a BF16. Las metricas de error L2 relativo registradas en `reports/layer_errors.csv` son errores de reconstruccion por capa, no de precision, perplejidad o divergencia KL del modelo completo. La seleccion del checkpoint retenido se hace unicamente por validacion, por lo que puede corresponder a un punto anterior al final del recorrido del corpus o incluso al ajuste inicial si este resulta mejor.
+El proceso de cuantizacion es secuencial y guiado por validacion. Cada capa completa recorre los 18.006.461 tokens de entrenamiento, y la validacion selecciona el checkpoint retenido, que puede ser anterior al final del recorrido o mantener el ajuste inicial si este es mejor. Las capas 1 a 22 conservan sus pesos previos; a partir de la capa 23 se aplica una reparacion secuencial que ajusta candidatos sobre todos los ejemplos enrutados a cada experto frio y descarta el cambio si la validacion con las mismas entradas no mejora. Las capas posteriores usan entradas propagadas a traves de las capas EXL3 ya aceptadas. La validacion y la auditoria emplean 16.384 tokens reservados en cada caso.
+
+Una innovacion destacable es la optimizacion conjunta de escalas de entrada y salida (joint-PV) sobre la salida combinada de la capa enrutada, manteniendo fijos los codigos trellis. El modelo base incluye decodificacion especulativa MTP, que en este despliegue es experimental y esta desactivada por defecto (`MIMO_SPEC=K`). Los errores L2 relativos registrados en `reports/layer_errors.csv` son metricas de reconstruccion por capa, no de precision, perplejidad o KL del modelo completo.
 
 ## Capacidades
 
-No es posible atribuir capacidades funcionales verificadas a este checkpoint, porque no es un modelo servible y no se han publicado evaluaciones de extremo a extremo. Lo que si puede afirmarse, a partir de la informacion disponible, es lo siguiente:
-
-- El modelo base MiMo-V2.6-Pro se presenta publicamente como un modelo de razonamiento omni-modal, orientado a tareas de horizonte largo, trabajo de alto riesgo, ciberseguridad e investigacion.
-- El modelo base ocupa la primera posicion en el indice de inteligencia de Artificial Analysis entre los modelos abiertos, segun la documentacion de Xiaomi.
-- El checkpoint conserva la asignacion y los pesos de los expertos calientes en NVFP4, por lo que la parte no recuantizada del modelo mantiene su comportamiento numerico original.
-- Capacidades de tool calling, function calling, agentes o modo de razonamiento extendido para el modelo base: no disponibles en la informacion proporcionada.
-- Capacidades multilingues del modelo base: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades concretas: la documentacion describe el modelo base como omni-modal, pero no se detalla la lista de modalidades soportadas.
+- Generacion de texto y razonamiento conversacional multi-turno a traves de una API compatible con OpenAI (`/v1/completions` y `/v1/chat/completions`).
+- Soporte de tool calling / function calling en el servidor de inferencia.
+- Exposicion de `reasoning_content` en las respuestas, lo que permite separar el razonamiento interno de la respuesta final.
+- Streaming de respuestas.
+- Capacidades multilingues: no documentadas en esta ficha.
+- Vision y audio: presentes en el modelo base segun la referencia a MTP y a modalidades no conectadas, pero no estan operativas en este despliegue (solo texto).
+- Decodificacion especulativa MTP disponible de forma experimental.
 
 ## Casos de uso
 
-- Auditoria de cuantizacion en MoE de gran escala: el checkpoint permite medir el error L2 relativo por capa (`reports/layer_errors.csv`) y estudiar como se degrada la reconstruccion al propagar entradas a traves de capas ya cuantizadas, un escenario poco documentado en modelos de mas de un billon de parametros.
-- Investigacion de esquemas de bits mixtos: sirve como referencia para comparar EXL3 trellis a ~2 bits frente a NVFP4 y a otras alternativas, dado que conserva un conjunto acotado de expertos en su formato original como linea base interna.
-- Desarrollo de cargadores de inferencia personalizados: el repositorio obliga a implementar un loader especifico; es un caso de uso real para equipos que trabajan con runtimes propios sobre CUDA y PyTorch.
-- Validacion de la utilidad de `decode.py` con el runtime oficial EXL3 1.5.1: reconstruir expertos concretos a `.pt` y verificar los hashes SHA-256 recogidos en los manifiestos por capa.
-- Reproducibilidad y trazabilidad de artefactos: los ficheros de recibos y manifiestos permiten verificar procedencia, cobertura del corpus y estado de cada capa, util en entornos de investigacion con requisitos de auditoria.
-- Analisis de coste de almacenamiento y distribucion: con 237,9 GB solo para las capas 1 a 54 y sin backbone, el repositorio ejemplifica los problemas practicos de empaquetado de modelos de escala trillonaria.
-- Estudio de estrategias de compresion sin poda: como no se elimina ninguna neurona, es un caso util para comparar cuantizacion pura frente a tecnicas de poda estructurada.
+- Evaluacion de cuantizacion extrema en produccion: investigadores que quieran medir la degradacion real de un MoE de gran tamano comprimido a <=2 bits por peso en expertos frios, usando los informes de error de reconstruccion por capa como referencia.
+- Despliegue on-premise con GPU Blackwell profesionales: equipos con 4 RTX PRO 6000 que necesiten servir un modelo de razonamiento grande sin depender de APIs externas, aprovechando los ~83 tok/s medidos.
+- Asistentes de codigo con tool calling: el servidor expone function calling y puede integrarse en flujos de edicion y ejecucion de herramientas, siempre que se acepte el limite de una peticion simultanea.
+- Razonamiento de un solo flujo con contexto medio: tareas de analisis de documentos de hasta 32K tokens (contratos, informes tecnicos) donde el throughput por usuario es aceptable.
+- Reproduccion de investigacion en cuantizacion: el checkpoint publica manifiestos, recibos y hashes SHA-256 por experto, lo que facilita auditar el proceso de compresion capa a capa.
+- Prototipado de agentes con razonamiento explicito: el campo `reasoning_content` permite construir pipelines que inspeccionen el razonamiento antes de actuar, util en entornos de validacion internos.
+- Pruebas de decodificacion especulativa: activando `MIMO_SPEC=K` se puede evaluar la ganancia de MTP en hardware SM120, aunque sea una funcion experimental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del checkpoint EXL3 en la informacion disponible. El autor indica expresamente que los errores L2 relativos son metricas de reconstruccion por capa y no de precision del modelo. Como referencia del modelo base se dispone de un unico dato:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son de serving:
 
-| Benchmark | MiMo-V2.6-Pro (base) | MiMo-V2.6-Pro-EXL3 (checkpoint) |
+| Metrica | Valor | Entorno |
 |---|---|---|
-| Artificial Analysis Intelligence Index | 46,32 | no disponible |
-| MMLU | no disponible | no disponible |
-| HumanEval | no disponible | no disponible |
-| GSM8K | no disponible | no disponible |
-| Perplejidad | no disponible | no disponible |
-| Divergencia KL frente al modelo original | no disponible | no disponible |
+| Throughput decodificacion (1 flujo) | ~83 tok/s | 4x RTX PRO 6000 Blackwell, TP4 |
+| Latencia por paso | 11.8 ms/step | 4x RTX PRO 6000 Blackwell, TP4 |
+| VRAM por GPU | ~72 GiB | TP4, 4 GPU |
+| Contexto por defecto | 32K tokens | `MIMO_LMAX` |
+| Espacio en disco | ~283 GB | Requerido para servir |
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas del tamano del repositorio y del numero de parametros del modelo base; no proceden de la documentacion del autor.
-
-- VRAM para inferencia (estimacion): con cuantizacion de ~2 bits, los pesos de un modelo de 1,02 billones de parametros ocuparian del orden de 250-300 GB, a lo que hay que sumar cache KV, activaciones y overhead del runtime. El repositorio actual (237,9 GB) solo cubre las capas 1 a 54 y no incluye el backbone, por lo que el conjunto completo seria mayor.
-- GPU recomendadas (estimacion): despliegue en multiples aceleradores de 80 GB, como H100 SXM o A100 80 GB, en configuraciones de 4 a 8 unidades segun el nivel de paralelismo y la longitud de contexto.
-- GPU de consumo: no cabe en ninguna GPU de consumo actual, ni siquiera con cuantizaciones mas agresivas del conjunto completo.
-- Opciones de despliegue: no disponibles. El autor indica que se requiere un cargador de servicio completo y que el directorio no es un modelo EXL3 estandar utilizable con herramientas habituales. vLLM, llama.cpp, Ollama y TGI no aparecen mencionados ni soportados.
-- Latencia y throughput estimados: no disponibles.
+- VRAM: aproximadamente 72 GiB por GPU en configuracion TP4, es decir, unos 288 GiB totales. No cabe en una sola GPU de consumo.
+- GPU recomendadas: 4x NVIDIA RTX PRO 6000 Blackwell (SM120, 96 GB, PCIe P2P, sin NVLink). El loader esta compilado para SM120; no se documenta soporte para A100, H100 ni otras arquitecturas.
+- GPU de consumo: no es viable. Ni una RTX 4090 (24 GB) ni una RTX 5090 cubren los ~72 GiB por GPU ni el requisito de arquitectura SM120.
+- Software: CUDA 12.8, Python 3.12, entorno virtual con `requirements.txt` del repositorio, compilacion JIT de extensiones en el primer arranque.
+- Despliegue: servidor propio del repositorio `mimo-v2.6-pro-exl3-sm120` en el puerto 8003, compatible con OpenAI. No funciona con vLLM, SGLang, exllamav3 ni TabbyAPI.
+- Almacenamiento: ~283 GB de disco; el repositorio completo ocupa 425.6 GB.
+- Latencia y throughput: 11.8 ms/step y ~83 tok/s en decodificacion de un solo flujo con TP4. El servidor atiende una peticion a la vez.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos por token | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiMo-V2.6-Pro-EXL3 (este checkpoint) | no disponible (base: 1,02 B) | no disponible (base: 42 mM) | no disponible | no disponible | Repositorio de investigacion, no servible |
-| MiMo-V2.6-Pro-RL (modelo base) | 1,02 billones | 42 mil millones | no disponible | MIT segun documentacion publica | Pesos completos publicados |
-| jarrelscy/MiMo-V2.6-Pro-EXL3-FP4 | no disponible | no disponible | no disponible | no disponible | Repositorio de investigacion previo |
-| Kimi K3 | no disponible | no disponible | no disponible | no disponible | Citado como superado por MiMo-V2.6-Pro en el indice de Artificial Analysis |
-| Qwen3.8 Max | no disponible | no disponible | no disponible | no disponible | Citado como superado por MiMo-V2.6-Pro en el indice de Artificial Analysis |
-
-No se dispone de especificaciones tecnicas de los modelos competidores en la informacion proporcionada, por lo que la comparacion se limita a la referencia cualitativa de posicionamiento en el indice de Artificial Analysis.
+No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria, y este checkpoint no es directamente comparable con modelos EXL3 estandar porque usa un formato y un loader propietarios.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para servir: el propio autor lo califica de checkpoint experimental y advierte de que requiere un cargador de servicio completo que no se incluye.
-- Cobertura incompleta: solo estan completas las capas listadas (1 a 54) y los tensores del backbone no estan incluidos hasta que se publiquen por separado.
-- Integridad del repositorio: a partir de la capa 26 los binarios de expertos se almacenan comprimidos en `experts.tar`, que debe extraerse con `tar -xf`; las rutas internas preservan la estructura original.
-- Dependencia estricta del runtime: la reconstruccion exige el runtime oficial EXL3 1.5.1 y una rueda compatible de CUDA/PyTorch; no hay compatibilidad documentada con otros formatos.
-- Metricas mal interpretables: los errores L2 relativos publicados son de reconstruccion por capa y no permiten inferir precision, perplejidad ni divergencia KL del modelo completo.
-- Seleccion por validacion: el checkpoint retenido puede corresponder a un punto anterior al final del recorrido del corpus o al ajuste inicial, lo que implica que la cobertura efectiva del corpus puede ser parcial.
-- Sin benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni de calidad generativa para este checkpoint, por lo que no puede recomendarse para produccion.
-- Licencia ambigua: la ficha de Hugging Face no declara licencia. Aunque el modelo base se distribuye bajo MIT segun la documentacion de Xiaomi, la licencia aplicable a estos artefactos derivados no consta explicitamente, lo que supone un riesgo para uso comercial.
-- Idiomas y sesgos: no disponibles.
-- Coste de almacenamiento y transferencia elevado (237,9 GB) para un artefacto que aun no es utilizable de extremo a extremo.
+- Checkpoint experimental: la propia model card lo etiqueta como experimental y no como un directorio EXL3 listo para usar.
+- Incompatibilidad con herramientas estandar: no se puede cargar con exllamav3/TabbyAPI, vLLM ni SGLang; requiere el loader y los kernels del repositorio de GitHub.
+- Licencia no declarada: no hay informacion sobre permisos de uso comercial. Debe verificarse la licencia del modelo base XiaomiMiMo/MiMo-V2.6-Pro-RL antes de cualquier uso en produccion.
+- Idiomas no documentados: se desconoce el soporte multilingue real de este checkpoint.
+- Solo texto: vision y audio no estan conectados, pese a existir en el modelo base.
+- Una peticion simultanea: el servidor no ofrece batching concurrente, lo que limita el uso multiusuario.
+- Contexto por defecto de 32K: inferior al que podria soportar el modelo base; requiere ajustar `MIMO_LMAX`.
+- Decodificacion especulativa MTP experimental y desactivada por defecto.
+- Riesgo de alucinacion: no cuantificado. Los errores L2 publicados son de reconstruccion por capa y no permiten estimar la precision del modelo completo.
+- Dependencia de hardware especifico: SM120 y CUDA 12.8 limitan el despliegue a Blackwell profesional.
+- Repositorio de 425.6 GB y ~283 GB necesarios para servir: coste de almacenamiento y descarga considerable.
+- Sesgos conocidos: no documentados en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face del checkpoint: https://huggingface.co/jarrelscy/MiMo-V2.6-Pro-EXL3
-- Repositorio previo con cuantizacion FP4: https://huggingface.co/jarrelscy/MiMo-V2.6-Pro-EXL3-FP4
-- Modelo base en Hugging Face: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL
-- Pagina oficial de la serie MiMo-V2.6: https://mimo.xiaomi.com/mimo-v2-6
-- Ficha oficial de MiMo-V2.6-Pro: https://mimo.mi.com/models/en-US/mimo-v2.6-pro
-- Metricas de entrenamiento RL de MiMo-V2.6: https://mimo.xiaomi.com/rl/
-- Ficha de terceros con contexto, precios y benchmarks: https://www.jarvis-ai.cz/ai-modely/mimo-v2.6-pro
+- Modelo en Hugging Face: https://huggingface.co/jarrelscy/MiMo-V2.6-Pro-EXL3
+- Loader y kernels de serving: https://github.com/jarrelscy/mimo-v2.6-pro-exl3-sm120
+- Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL
+- Revision del modelo base: `73875d00b30a89ef8cc353a0b60b0e9f9561952d`

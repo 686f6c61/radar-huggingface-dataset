@@ -2,79 +2,91 @@
 
 ## Resumen
 
-Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X-i1-GGUF es una cuantización en formato GGUF del modelo DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X, publicada por el usuario mradermacher, conocido en Hugging Face por generar versiones cuantizadas de modelos de terceros. El repositorio no contiene un modelo entrenado desde cero, sino una conversión a GGUF con cuantizaciones ponderadas (weighted/imatrix) pensadas para su uso con llama.cpp y derivados.
+Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X-i1-GGUF es una cuantizacion GGUF del modelo DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X, publicada por mradermacher. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 26.070.385.152 parametros totales, derivado de la familia Inkling-2-Mini y afinado por DavidAU. La version "Heretic-Uncensored" indica que ha sido sometida a un proceso de abliteration para eliminar los mecanismos de rechazo, orientandola a generacion creativa sin restricciones tematicas.
 
-El nombre del modelo indica un tamaño nominal de 26B, aunque el dato real de parámetros registrado en la ficha de Hugging Face es de 22.657.976 (unos 22,7 millones), lo que sugiere una discrepancia entre el nombre comercial y el conteo real de tensores. El repositorio ocupa aproximadamente 0,1 GB, un tamaño muy reducido para un modelo de 26B, lo que apunta a que el contenido real puede ser parcial o a una conversión incompleta.
+El modelo destaca por incorporar un sistema declarado de modos de razonamiento e instruccion (27 modos de razonamiento, 27 modos de instruccion, 9 modos de razonamiento Xhigh) y un conjunto de "AI Constructs" (15 AI Constructs, 5 Super AI Constructs, 21 AGI Constructs) que el autor presenta como perfiles de comportamiento especializados (Brainstorm, Universal Teacher, Agent, Coder, entre otros). Esta orientado a usos de escritura creativa, roleplay, ficcion y generacion de codigo, con soporte declarado de ingles y chino.
 
-La relevancia de esta ficha es limitada: se trata de una variante "uncensored" derivada de un modelo base no identificado en la información disponible, sin model card técnica propia, sin licencia declarada y sin datos de rendimiento. Se documenta aquí con las advertencias correspondientes sobre la falta de información verificable.
+Esta publicacion concreta es la variante i1 (imatrix) de mradermacher, que ofrece cuantizaciones ponderadas con fichero imatrix propio, ademas de una version estatica en un repositorio hermano. La licencia es Apache 2.0 y el tamano del repositorio alcanza los 311,6 GB, lo que refleja la gran cantidad de variantes de cuantizacion incluidas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 22.657.976 (según dato real de safetensors); el nombre del modelo indica 26B |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Mixture of Experts (MoE), transformer |
+| Parametros totales | 26.070.385.152 (~26 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones ponderadas/imatrix) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M y variantes superiores (Q4, Q5, Q6, IQ4) segun el listado de quants del repositorio |
+| Idiomas soportados | en, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con fichero imatrix separado); el modelo base en bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base. La model card únicamente incluye metadatos de la conversión a GGUF (quantize_version 2, output_tensor_quantised 1, convert_type hf) y la lista de cuantizaciones generadas. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de alineación como RLHF o DPO.
+El modelo base es un MoE con aproximadamente 26 B de parametros totales, segun el campo safetensors del repositorio. La model card no detalla el numero de expertos, la dimension oculta, el numero de capas ni el numero de parametros activos por token, por lo que esos datos figuran como no disponibles. El autor declara el uso de bfloat16 en el modelo original y describe la variante como "Turbo-Brilliance", etiqueta comercial que no se traduce en una innovacion arquitectonica documentada.
 
-La única información técnica relevante es que las cuantizaciones son ponderadas (weighted/imatrix), una técnica que ajusta la precisión de cada tensor según su importancia mediante una matriz de importancia calculada a partir de datos de calibración, lo que suele mejorar la calidad respecto a cuantizaciones uniformes a igual tamaño. No se especifica qué dataset de calibración se utilizó.
+En cuanto al entrenamiento, no se especifican en la informacion disponible el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. La designacion "Heretic-Uncensored" y la etiqueta "abliterated" indican que se aplico una tecnica de abliteration (ablacion de direcciones de rechazo en los pesos) sobre el modelo afinado. El sistema de "27 reasoning modes" y "AI Constructs" parece implementarse mediante prompts o perfiles de sistema mas que mediante cabezas o adaptadores separados, aunque esto no se confirma en la documentacion. Esta publicacion de mradermacher aplica cuantizacion con fichero imatrix (NEO Imatrix) para mejorar la fidelidad de los quants de baja precision.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperada por tratarse de un modelo de lenguaje, aunque no se documenta explícitamente.
-- Modo "uncensored": el nombre indica que se ha reducido o eliminado el filtrado de contenido, lo que implica respuestas sin las restricciones típicas de modelos alineados.
-- Razonamiento y código: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (visión, audio, thinking mode): no disponible.
+- Generacion de texto conversacional y de ficcion en multiples generos, con enfasis en escritura creativa y roleplay.
+- Razonamiento declarado mediante modos especificos (27 reasoning modes, 9 Xhigh reasoning modes), activados por prompt.
+- Modos de instruccion (27 instruct modes) para adaptar el estilo de respuesta.
+- Perfiles de comportamiento ("AI Constructs"): Brainstorm AI, Brainstorm Business AI, Universal Teacher AI, Agent AI y Coder AI, entre otros.
+- Generacion de codigo en el perfil Coder AI.
+- Capacidades multilingues limitadas a ingles y chino segun la model card.
+- Soporte declarado de vision: la model card indica que es un modelo de vision y que los ficheros mmproj, si existen, estarian en el repositorio estatico.
+- Etiquetas think para modos de razonamiento explicito.
+- No se documenta soporte de tool calling ni de function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Experimentación con cuantizaciones extremas: el repositorio ofrece variantes desde IQ1_S hasta Q6_K, lo que permite estudiar el impacto de la compresión agresiva en la calidad de salida en entornos de investigación.
-- Despliegue en hardware de gama baja: las cuantizaciones IQ2 e IQ3 permiten probar el modelo en equipos con poca VRAM o RAM, aunque con pérdida de calidad esperable.
-- Pruebas de contenido sin filtros: para investigadores que estudian el comportamiento de modelos "uncensored" en tareas de generación abierta, con las cautelas éticas y legales correspondientes.
-- Evaluación comparativa de cuantizaciones: útil para medir diferencias de perplejidad o calidad entre Q2_K, Q4_K_M y Q6_K sobre el mismo modelo base.
-- Integración en pipelines con llama.cpp: el formato GGUF permite cargar el modelo en herramientas como llama.cpp, Ollama o text-generation-webui para pruebas locales.
-- Docencia sobre cuantización: como ejemplo práctico de conversión HF a GGUF con cuantizaciones ponderadas.
+- Escritura creativa y narrativa: el modelo puede generar relatos, dialogos y ficcion de genero sin las restricciones tematicas habituales, aprovechando los modos creativos declarados y su orientacion a "all genres".
+- Roleplay y personajes conversacionales: los AI Constructs permiten fijar personalidades y estilos, util para prototipos de chatbots de entretenimiento o simulaciones de personajes.
+- Generacion de codigo asistida: el perfil Coder AI y los modos de instruccion permiten usarlo como asistente de programacion en local, integrado en editores mediante llama.cpp u Ollama.
+- Brainstorming y generacion de ideas: el construct Brainstorm AI esta pensado para sesiones divergentes de ideacion, util en equipos de producto o marketing.
+- Docencia y explicaciones: el Universal Teacher AI Construct sugiere un uso como tutor que reformula conceptos, adecuado para prototipos educativos.
+- Experimentacion en investigacion sobre alineacion y abliteration: al ser un modelo "uncensored", sirve para estudiar el comportamiento de modelos sin rechazo y comparar con sus versiones alineadas.
+- Despliegue local en hardware de consumo: las cuantizaciones de 8,7 a 13,8 GB permiten ejecutarlo en GPUs de gama alta de consumo con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión, ya que el conteo real de parámetros (22,7M) no concuerda con el nombre (26B). Si el modelo real fuese de 26B, las cuantizaciones Q4_K_M rondarían los 15-16 GB y las IQ2 los 7-8 GB; si el conteo real de 22,7M fuese correcto, cabría en cualquier GPU consumer.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: no se puede confirmar por la discrepancia de parámetros; en el escenario de 26B, una RTX 4090 (24 GB) podría ejecutar Q4_K_M e inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, text-generation-webui y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada: aproximadamente 8,7 GB para i1-IQ1_S, 10,8 GB para i1-IQ2_M, 13,8 GB para i1-Q3_K_M y previsiblemente 16-20 GB para cuantizaciones Q4-Q5 (los tamanos exactos de las variantes superiores no se detallan en el fragmento disponible).
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para cuantizaciones Q4-Q5; GPUs de 8-12 GB para las variantes IQ1-IQ3 de menor calidad; A100 o H100 para el modelo base en bfloat16.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas con cuantizaciones IQ3 o superiores; las variantes IQ1 e IQ2 caben en 8-10 GB con perdida notable de calidad.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el repositorio incluye fichero imatrix para generar cuantizaciones propias.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la información proporcionada modelos comparables de la misma categoría, y la falta de datos de arquitectura, licencia y rendimiento impide establecer una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-26B-Heretic (esta ficha) | ~26 B (MoE) | no disponible | Apache 2.0 | GGUF | Sin censura, modos de razonamiento, vision declarada |
+| Qwen3-30B-A3B-abliterated (mradermacher) | 30 B (MoE, ~3 B activos) | no disponible | Apache 2.0 | GGUF | Alternativa abliterated de tamano similar |
+| Modelos Inkling-2-Mini base de DavidAU | ~26 B | no disponible | Apache 2.0 | safetensors / bfloat16 | Version alineada del mismo modelo |
+
+La comparacion cuantitativa de rendimiento no esta disponible al no haberse publicado benchmarks.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica de parámetros: el nombre indica 26B pero el dato real de safetensors es de 22.657.976 parámetros; el tamaño del repo (0,1 GB) es incompatible con un modelo de 26B, lo que sugiere que el repositorio puede estar incompleto o mal etiquetado.
-- Licencia no declarada: no se especifica licencia, lo que impide conocer si se permite uso comercial. No se debe asumir ningún permiso.
-- Modelo "uncensored": la ausencia de filtrado implica riesgo de generar contenido dañino, ofensivo o ilegal; no apto para producción sin moderación adicional.
-- Sin model card técnica: no hay información sobre arquitectura, entrenamiento, sesgos o idiomas, lo que impide evaluar su calidad de forma rigurosa.
-- Riesgo de alucinación: no cuantificado, pero esperable en modelos sin documentación de alineación.
-- Posible modelo derivado de terceros sin trazabilidad clara del modelo base original.
-- Sin datos de benchmarks: no se puede verificar su rendimiento frente a alternativas.
-- Fecha de creación futura (2026-12-09): metadato anómalo que conviene verificar antes de confiar en el repositorio.
+- Modelo "uncensored" y "abliterated": no aplica filtros de rechazo, por lo que puede generar contenido ofensivo, ilegal o danino; requiere moderacion externa en produccion.
+- Riesgo elevado de alucinacion: no se documentan evaluaciones de fidelidad factual ni benchmarks.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta verificado.
+- Longitud de contexto no documentada, lo que dificulta planificar casos de uso con ventanas largas.
+- Calidad degradada en las cuantizaciones IQ1 e IQ2; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- La etiqueta de vision no se confirma: los ficheros mmproj podrian no existir en el repositorio estatico.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantias y la naturaleza del afinado hacen recomendable una revision legal y de seguridad antes de desplegarlo.
+- El sistema de "modos" y "constructs" es una convencion de prompting del autor, no una capacidad verificada de forma independiente.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X-i1-GGUF
-- Modelo base referenciado: https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X
-- Perfil del autor: https://huggingface.co/mradermacher
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X-i1-GGUF
+- Modelo base: https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-v2.0-50X-i1-GGUF
+- Perfil de mradermacher en GitHub: https://github.com/mradermacher
+- Repositorio de peticiones de modelos: https://huggingface.co/mradermacher/model_requests

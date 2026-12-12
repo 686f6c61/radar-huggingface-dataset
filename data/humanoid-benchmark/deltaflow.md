@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Delta Flow es un conjunto de checkpoints de política robótica para cuerpo completo (whole-body policy) publicado por el perfil `humanoid-benchmark` en Hugging Face. Se enmarca dentro del Humanoid Benchmark y se distribuye con la misma estructura de directorios que otros modelos del mismo perfil (`humanoid-benchmark/groot` y `humanoid-benchmark/pi05`), lo que sugiere que está pensado como una entrada más de una comparativa estandarizada de políticas de imitación para robots humanoides. La model card lo describe como "ImageWAM / HumanWAM whole-body delta-flow policy", lo que apunta a un enfoque de flow matching aplicado a acciones (delta-flow) sobre observaciones visuales y propioceptivas.
+Delta Flow es una política de imitación para robótica humanoide publicada por el proyecto Humanoid Benchmark bajo el identificador `humanoid-benchmark/deltaflow`. Se distribuye como un conjunto de checkpoints entrenados sobre tareas concretas del benchmark (manipulación de objetos, apertura de puertas, empuje de carros, etc.) con el robot Unitree G1 equipado con manos Inspire. No es un modelo de lenguaje: es un modelo de control visuomotor que mapea observaciones (imágenes de cámara y estado propioceptivo) a acciones de las articulaciones.
 
-El repositorio ocupa 81,3 GB y contiene checkpoints organizados por tarea y época (`<task-dir>/epoch-XXX/`), con carpetas para tareas concretas como `b6-pedal-bin`, `a3-fridge-open`, `a7-cabinet-close`, `a18-pour-water`, `a10-trolley-push`, `a20-basket-transfer` y `a17-unscrew-bottle`. La model card indica que la ronda de entrenamiento de benchmark de Delta Flow está programada y que las carpetas de tareas irán apareciendo a medida que finalicen las ejecuciones, por lo que el contenido puede estar incompleto en el momento de la consulta.
+El nombre "ImageWAM / HumanWAM whole-body delta-flow policy" indica que se trata de una política de flujo (flow matching) aplicada a acciones delta sobre el cuerpo completo del humanoide. Cada checkpoint corresponde a una tarea específica, entrenado con 100 demostraciones por tarea (algunas con 125 o 148 episodios) durante 40 épocas o un número fijo de pasos, y se publican los dos últimos checkpoints de cada ejecución.
 
-La relevancia actual del modelo reside en su encaje en un protocolo de benchmark común para políticas humanoides, lo que facilita la comparación directa con otras aproximaciones (por ejemplo, `groot` o `pi05`) bajo las mismas tareas y métricas. No obstante, la información pública disponible es muy limitada: no se detallan parámetros, contexto, licencia ni idiomas, y el autor advierte explícitamente que la carpeta `legacy/` contiene experimentos antiguos que no siguen el protocolo de benchmark y no deben usarse como baseline.
+La relevancia actual es doble: por un lado, ofrece checkpoints autocontenidos listos para evaluación y despliegue (pesos, configuración, estadísticas de normalización y `protocol.json`); por otro, forma parte de un protocolo de benchmark común (2026-11-12) que alinea el entrenamiento con recetas como GR00T, pi0.5, ACT o Psi-Zero, lo que permite comparar políticas de imitación de forma reproducible. El repositorio ocupa 262,1 GB, lo que refleja la acumulación de múltiples tareas y checkpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card menciona "whole-body delta-flow policy", sin detalle de backbone) |
+| Arquitectura | Política visuomotora de flow matching (delta-flow) para cuerpo completo; familia ImageWAM / HumanWAM |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; la "ventana" es el horizonte de observación/acción definido en `protocol.json`) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no aplica (modelo de robótica, sin capacidades lingüísticas) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 81,3 GB con checkpoints por tarea y época; no se especifica safetensors, GGUF ni otro) |
+| Formato de pesos | pesos del checkpoint junto con configuración, estadísticas de normalización y `protocol.json`; formato exacto no especificado |
 
 ## Arquitectura y entrenamiento
 
-La model card describe Delta Flow como una política de cuerpo completo basada en "delta-flow" (ImageWAM / HumanWAM), lo que sugiere un modelo generativo de acciones condicionado por observaciones visuales y posiblemente proprioceptivas, entrenado mediante imitación. No se proporcionan detalles sobre el backbone (transformer, difusión, flow matching con integrador ODE, etc.), el número de parámetros ni la composición del dataset de entrenamiento.
+Delta Flow es una política de imitación basada en flow matching que predice acciones delta para el cuerpo completo del Unitree G1. Las entradas son imágenes de dos cámaras (vista egocéntrica y pecho) más el estado propioceptivo de 44 dimensiones del G1 (29 ángulos articulares + 6 + 6 valores medidos de las manos + 3 componentes de gravedad proyectada), sin velocidades articulares. Para el robot H2 se contempla un estado de 78 dimensiones (75 ángulos + 3 de gravedad). A diferencia de otras políticas del benchmark, Delta Flow coloca las vistas de cámara una al lado de otra en un único frame, igual que DiT4DiT y FastWAM.
 
-El entrenamiento se organiza por tareas del Humanoid Benchmark, con checkpoints por época (`epoch-XXX/`) dentro de cada carpeta de tarea. La model card indica que la ronda de entrenamiento de benchmark está programada y que las carpetas aparecerán a medida que finalicen las ejecuciones. Además, se advierte que la carpeta `legacy/` contiene experimentos anteriores que no siguen el protocolo de benchmark (distintos datos, aumentación o dimensiones de entrada) y que no deben usarse como baseline; se remite a `legacy/README.md` para más detalles.
+El entrenamiento se realiza con 100 demostraciones por tarea (125 en A3 v4, 148 en A10 v3) durante 40 épocas o un número fijo de pasos, publicándose los dos últimos checkpoints. Se aplica la especificación de aumento de datos online v2 del Humanoid Benchmark (15 efectos fotométricos, geométricos, de sensor e iluminación, con uno amplificado 1,5x por muestra) y se desactiva el aumento de imagen propio del modelo. La propiocepción se aumenta con sesgo y ruido en ángulos articulares según la receta GR00T A20. Los reentrenamientos con subcarpeta `bNNN/` (por ejemplo `b256/`) siguen el protocolo vigente desde 2026-11-12 con batch global 256 para GR00T, pi0.5, Delta Flow y ACT, 512 para Psi-Zero y 64 para DiT4DiT. Cada checkpoint incluye registros de entrenamiento para reproducibilidad, aunque no el estado de optimizador, scheduler, RNG ni DeepSpeed.
 
 ## Capacidades
 
-- Control de políticas de imitación para robots humanoides en tareas de manipulación y locomoción definidas por el Humanoid Benchmark.
-- Ejecución de tareas específicas: `b6-pedal-bin`, `a3-fridge-open`, `a7-cabinet-close`, `a18-pour-water`, `a10-trolley-push`, `a20-basket-transfer` y `a17-unscrew-bottle`.
-- Política de cuerpo completo (whole-body), orientada a coordinar base y extremidades en entornos simulados o reales.
-- Checkpoints versionados por época para evaluar la evolución del entrenamiento y seleccionar el mejor punto de la curva.
-- No se documentan capacidades de tool calling, agentes, multilingüismo, visión general, audio ni modos de razonamiento explícito.
+- Control visuomotor de cuerpo completo para el robot humanoide Unitree G1 con manos Inspire.
+- Ejecución de tareas de manipulación específicas: recoger un barril de chips y depositarlo en un cubo con pedal, limpiar una mesa con un bloque, transferir una cesta, colgar y descolgar ropa, abrir puertas, empujar carros y sillas, abrir nevera y cerrar armarios.
+- Entrada multimodal compuesta por imágenes de cámara (ego view y pecho) y estado propioceptivo de 44 dimensiones.
+- Política de flujo (flow matching) sobre acciones delta, adecuada para control continuo de articulaciones.
+- No soporta tool calling, function calling, agentes multi-paso ni razonamiento simbólico: es un modelo de control motor.
+- No tiene capacidades multilingües ni de generación de texto.
+- Cada checkpoint está especializado en una única tarea; no es un modelo generalista multi-tarea.
 
 ## Casos de uso
 
-- Evaluación comparativa en el Humanoid Benchmark: usar los checkpoints por tarea para medir la tasa de éxito de Delta Flow frente a `groot` y `pi05` bajo el mismo protocolo y las mismas tareas.
-- Selección de checkpoints por época: comparar `epoch-XXX` dentro de una tarea para analizar la curva de aprendizaje y elegir el punto con mejor rendimiento antes de desplegar.
-- Investigación en imitación de cuerpo completo: emplear las políticas entrenadas como referencia para estudiar el comportamiento de políticas delta-flow en manipulación humanoide.
-- Reproducción de experimentos: al compartir estructura con otros modelos del perfil, permite integrar Delta Flow en pipelines de evaluación ya existentes para `groot` y `pi05`.
-- Análisis de tareas de contacto rico: tareas como `a17-unscrew-bottle` o `a3-fridge-open` permiten estudiar el comportamiento de la política en manipulación precisa con contacto.
-- Estudio de transferencia entre tareas: comparar checkpoints de tareas distintas (`a18-pour-water` frente a `a20-basket-transfer`) para analizar qué habilidades se comparten y cuáles requieren entrenamiento específico.
-- Docencia y divulgación: usar el repositorio como ejemplo de organización de checkpoints de benchmark en robótica, siempre que se respete la advertencia sobre `legacy/`.
+- Evaluación reproducible en el Humanoid Benchmark: usar los checkpoints `b256/` de cada tarea para comparar Delta Flow con GR00T, pi0.5, ACT, Psi-Zero y DiT4DiT bajo el protocolo vigente, gracias a que cada carpeta incluye `protocol.json` con la definición exacta de entradas, salidas y aumentos.
+- Despliegue en el Unitree G1 para tareas de manipulación doméstica: cargar el checkpoint de `b6-pedal-bin/` o `b7-black-clothes-hamper/` y ejecutar la política en bucle cerrado con las cámaras ego y pecho, ya que el modelo está entrenado con exactamente esas vistas.
+- Investigación en imitación con pocas demostraciones: los checkpoints permiten estudiar cómo 100 demostraciones por tarea y 40 épocas afectan al rendimiento, comparando los dos checkpoints publicados por ejecución.
+- Reentrenamiento y ajuste fino: la carpeta `code/` incluye el código de adaptador y `code/VERSIONS.json` con commits y versiones de paquetes, lo que facilita reproducir el pipeline de entrenamiento y adaptarlo a nuevas tareas.
+- Análisis de robustez ante aumentos de datos: comparar los checkpoints de la ronda anterior (directamente bajo la carpeta de tarea) con los reentrenados `b256/` permite medir el efecto del protocolo 2026-11-12 y de la amplificación 1,5x de un efecto por muestra.
+- Estudio de políticas de flujo frente a políticas de difusión o transformer: al compartir entradas y aumentos con DiT4DiT, FastWAM y ACT, Delta Flow sirve como línea base controlada para aislar el efecto de la formulación delta-flow.
+- Validación de despliegue en hardware real: cada checkpoint es autocontenido (pesos, configuración, normalización), lo que simplifica la integración en un stack de control del G1 sin depender de artefactos externos.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifican parámetros ni formato de pesos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se documentan vLLM, llama.cpp, Ollama, TGI ni frameworks de robótica concretos).
-- Latencia y throughput estimados: no disponible.
-- Nota: el repositorio ocupa 81,3 GB, lo que implica espacio en disco considerable para alojar todos los checkpoints por tarea y época.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (262,1 GB) incluye múltiples tareas y checkpoints, no el peso de un único modelo, por lo que no permite derivar la VRAM necesaria.
+- GPU recomendadas: no disponible. Al tratarse de una política visuomotora con dos entradas de imagen y un estado de 44 dimensiones, es plausible que quepa en GPU de consumo, pero no hay datos en la información proporcionada para confirmarlo.
+- ¿Cabe en GPU de consumo? no disponible.
+- Opciones de despliegue: la carpeta `code/` contiene el código de adaptador de entrenamiento e inferencia con `VERSIONS.json`; no se especifican frameworks de servicio como vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de robótica).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Entradas | Protocolo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| humanoid-benchmark/deltaflow | no disponible | no disponible | no disponible | no disponible | Hugging Face (repo de 81,3 GB) |
-| humanoid-benchmark/groot | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| humanoid-benchmark/pi05 | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Delta Flow | Política delta-flow (ImageWAM/HumanWAM) | Ego view + pecho (vistas lado a lado en un frame), estado 44-D | Batch global 256 (protocolo 2026-11-12) | no disponible | Hugging Face, 262,1 GB |
+| GR00T | Política de imitación | Ego view + pecho, estado 44-D | Batch global 256 | no disponible | Referenciado en el benchmark |
+| pi0.5 | Política de imitación | Ego view + pecho, estado 44-D | Batch global 256 | no disponible | Referenciado en el benchmark |
+| ACT | Política de imitación | Ego view + pecho, estado 44-D | Batch global 256 | no disponible | Referenciado en el benchmark |
+| Psi-Zero | Política de imitación | Ego view + pecho, estado 44-D | Batch global 512 | no disponible | Referenciado en el benchmark |
+| DiT4DiT | Política basada en transformer de difusión | Ego view + pecho (vistas lado a lado), estado 44-D | Batch global 64 | no disponible | Referenciado en el benchmark |
 
-La comparación se limita a la existencia de los tres modelos en el mismo perfil y con la misma estructura de directorios por tarea; no se dispone de datos de parámetros, contexto, rendimiento ni licencia para ninguno de ellos en la información proporcionada.
+No se dispone de datos de parámetros, contexto ni rendimiento numérico de estos modelos en la información proporcionada, por lo que la comparación se limita a protocolo de entrenamiento y formato de entradas.
 
 ## Limitaciones y advertencias
 
-- La model card indica que la ronda de entrenamiento de benchmark está programada; es posible que falten carpetas de tareas o checkpoints en el momento de la consulta.
-- La carpeta `legacy/` contiene experimentos que no siguen el protocolo de benchmark (distintos datos, aumentación o dimensiones de entrada) y no debe usarse como baseline; consultar `legacy/README.md`.
-- No se especifica licencia, lo que impide confirmar si el uso comercial está permitido.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas; al tratarse de una política robótica, los riesgos relevantes son de seguridad física en despliegue real, no cubiertos en la información disponible.
-- No se detallan los requisitos de hardware ni el formato de pesos, lo que dificulta planificar el despliegue.
-- El tamaño del repositorio (81,3 GB) puede suponer un coste significativo de almacenamiento y descarga.
-- No hay descargas ni likes registrados, lo que sugiere un uso muy limitado o reciente y poca validación externa.
+- Es un modelo de robótica especializado por tarea: no generaliza a tareas no vistas ni a otros robots distintos del Unitree G1 con manos Inspire (y H2 en la definición de entradas).
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni razonamiento multi-paso, y no tiene capacidades multilingües.
+- La licencia no está disponible, lo que impide confirmar si se permite uso comercial; debe verificarse antes de cualquier despliegue en producción.
+- Los checkpoints directamente bajo cada carpeta de tarea corresponden a una ronda de entrenamiento anterior y no siguen el protocolo vigente; para evaluaciones comparativas deben usarse los de las subcarpetas `bNNN/`.
+- La carpeta `legacy/` contiene experimentos que no siguen el protocolo del benchmark y no deben usarse para comparaciones.
+- No se incluye estado de optimizador, scheduler, RNG ni DeepSpeed, por lo que la reanudación exacta del entrenamiento no es posible con los artefactos publicados.
+- El tamaño del repositorio (262,1 GB) exige planificación de almacenamiento y ancho de banda considerables para su descarga.
+- Riesgo de alucinación y sesgos: no aplica en el sentido lingüístico; sin embargo, no hay información sobre sesgos de comportamiento de la política ni sobre su robustez fuera de las condiciones de entrenamiento.
+- No se han publicado métricas de éxito, latencia ni robustez en la información disponible, lo que limita la evaluación previa al despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/humanoid-benchmark/deltaflow
-- Modelo comparable `groot`: https://huggingface.co/humanoid-benchmark/groot
-- Modelo comparable `pi05`: https://huggingface.co/humanoid-benchmark/pi05
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

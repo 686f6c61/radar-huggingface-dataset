@@ -2,86 +2,92 @@
 
 ## Resumen
 
-sailor2-8b-viet-unwrap es un adaptador QLoRA publicado por el usuario hoangquocvietuet sobre el modelo base sail/Sailor2-8B-Chat, desarrollado por el grupo Sailor (Sail Research). Su proposito es muy concreto: reescribir parrafos en vietnamita que suenan "a maquina" para que lean como escritos por una persona nativa, alterando el minimo numero de fragmentos posible y preservando intactos todos los hechos, cifras y nombres propios. Si el texto ya suena natural, el adaptador debe devolverlo sin cambios.
+sailor2-8b-viet-unwrap es un adaptador QLoRA publicado por el usuario hoangquocvietuet sobre el modelo base sail/Sailor2-8B-Chat. Su funcion es reescribir parrafos en vietnamita que suenan "a maquina" para que lean como escritos por una persona nativa, aplicando el minimo numero de cambios posible: conserva hechos, cifras y nombres propios, y devuelve el texto intacto cuando ya suena natural. No traduce, no resume, no verifica datos y no compone contenido nuevo; edita un borrador existente.
 
-El adaptador se presenta como la entrega del autor a la competicion White Circle Halo, en la pista ft-hf. La version enviada es la 3b, entrenada durante 3 epocas sobre el split v3 del dataset hoangquocvietuet/viet-unwrap-vi, que cubre seis registros: narrativa, noticia, blog, foro, publicacion en red social y comentario en red social. Las versiones 1, 2 y 3a se conservan como puntos de comparacion documentados.
+La version documentada en este repositorio es la 3b, que fue la entrada del autor a la competicion White Circle Halo en la pista ft-hf hasta el 9 de diciembre de 2026, fecha en la que la entrada paso al adaptador v7 (publicado en un repositorio aparte). El adaptador se entreno durante 3 epocas sobre los datos v3, que anaden publicaciones y comentarios de redes sociales a los cuatro registros anteriores. Se conservan como puntos de comparacion las versiones 1 (sin datos sociales), 2 (dos epocas sobre datos v2) y 3a (dos epocas sobre datos v3).
 
-Es relevante porque aborda una tarea de edicion estilistica fina (text rewriting con restriccion de fidelidad factual) en un idioma de recursos medios como el vietnamita, y lo hace mediante un adaptador ligero (0,7 GB de repositorio) que se monta sobre un modelo de 8B ya existente, sin necesidad de reentrenar el modelo completo. El interes practico esta en su uso como corrector de estilo para borradores generados por LLM antes de publicarlos.
+El modelo cubre seis registros de entrada: narrativa, noticia, blog, foro, publicacion en red social y comentario en red social. El codigo contempla un septimo registro (giải thích, "explicacion") que no tiene filas de entrenamiento. La relevancia practica es acotada pero clara: es una herramienta de post-edicion estilistica para vietnamita, no un modelo generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA/QLoRA (PEFT) sobre transformer decoder-only Sailor2-8B-Chat |
-| Parametros totales | 8B en el modelo base; el adaptador anade un subconjunto LoRA (no se detalla el numero exacto) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Sailor2-8B-Chat) |
-| Tipos de cuantizacion | QLoRA implica cuantizacion del base durante el entrenamiento; no se detallan formatos de cuantizacion de inferencia publicados |
+| Arquitectura | adaptador LoRA/QLoRA (PEFT) sobre transformer decoder-only (base Sailor2-8B-Chat) |
+| Parametros totales | no disponible (el adaptador ocupa 0,7 GB en el repo; el base es un modelo de 8B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del base Sailor2-8B-Chat, no declarada en la model card) |
+| Tipos de cuantizacion | QLoRA en entrenamiento; el adaptador se sirve en safetensors y se combina con el base en bfloat16 |
 | Idiomas soportados | vietnamita (vi) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Licencia | Apache-2.0 (la del modelo base, sin terminos adicionales) |
+| Formato de pesos | safetensors (adaptador PEFT); requiere cargar el base por separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con QLoRA sobre sail/Sailor2-8B-Chat, un modelo decoder-only de 8B parametros. El adaptador modifica el modelo base mediante matrices de bajo rango (LoRA) y se carga con la libreria PEFT. La generacion se evalua con decodificacion greedy (do_sample=False, num_beams=1, max_new_tokens=400), lo que sugiere que el autor prioriza la reproducibilidad y la fidelidad sobre la diversidad creativa.
+El adaptador se entrena con QLoRA sobre sail/Sailor2-8B-Chat, un modelo conversacional de 8B parametros especializado en el sudeste asiatico. La model card no detalla la configuracion interna de LoRA (rango, alpha, modulos objetivo), por lo que esos hiperparametros no estan disponibles. La inferencia se realiza con decodificacion greedy (do_sample=False, num_beams=1) y max_new_tokens=400, que es el ajuste usado en la evaluacion.
 
-El dataset de entrenamiento, hoangquocvietuet/viet-unwrap-vi (v3), contiene 14.242 filas de entrenamiento y 1.497 de desarrollo. Se compone de cinco tipos de fila: reuse (6.684, parrafo humano real emparejado con su reescritura automatica devuelta al original), soc (2.463, reescritura sintetica con voz de LLM de publicaciones y comentarios sociales emparejada de vuelta al texto humano), keep (3.573, texto ya natural donde el target es identico al draft, para entrenar el no-op), t1 (1.079, borrador de profesor generado desde notas factuales compactas en ingles) y t2 (443, texto humano con un "tell" inyectado y verificado por un escaner, conservado solo si un verificador confirma que no cambio ningun hecho). Las filas sociales representan el 25,94% del total de entrenamiento. La version 3 incorpora dos filtros opcionales sobre los pares sociales del split de entrenamiento que exigen conservacion de numeros y nombres propios.
+El conjunto de datos hoangquocvietuet/viet-unwrap-vi (v3) contiene 14.242 filas de entrenamiento y 1.497 de validacion, distribuidas en cinco tipos: reuse (6.684 filas de parrafo humano real emparejado con una reescritura maquinica y devuelto al original), soc (2.463 filas, 397 publicaciones y 2.066 comentarios, reescritura sintetica con voz de LLM emparejada de vuelta al texto humano), keep (3.573 filas, 1.231 de ellas sociales, texto ya natural donde el objetivo es identico a la entrada, para entrenar la no-operacion), t1 (1.079 borradores de profesor generados desde notas facticas compactas en ingles) y t2 (443 filas de texto humano con un tell inyectado y verificado por escaner, conservadas solo si un verificador confirma que no cambio ningun hecho). Las filas sociales representan el 25,94% del total de entrenamiento (en v2 eran el 30,05%).
+
+La innovacion tecnica principal no esta en la arquitectura sino en el diseno del dataset: el uso de pares de ida y vuelta (humano a maquina a humano) y de ejemplos negativos de no-operacion para ensenar al modelo cuando no debe tocar el texto. El prompt de entrenamiento y evaluacion se construye con una unica funcion (prompt.py) para garantizar que ambos ven la misma instruccion, con un unico turno de usuario y el delimitador literal `<doan-van>`.
 
 ## Capacidades
 
-- Reescritura estilistica en vietnamita: transforma texto con voz de maquina en prosa que suena humana, limitando los cambios al minimo necesario.
-- Preservacion de fidelidad: mantiene hechos, cifras y nombres propios del borrador original.
-- Modo no-op: si el texto ya es natural, lo devuelve sin modificar.
-- Cobertura de seis registros: narrativa, noticia, blog, foro, publicacion en red social y comentario en red social.
-- Salida limpia: devuelve unicamente el parrafo reescrito, sin explicaciones ni texto adicional.
-- Conversacional de un solo turno: usa una unica intervencion de usuario con la plantilla de chat de Sailor2.
-- No soporta (por diseno): traduccion, resumen, verificacion de hechos ni generacion de contenido nuevo.
+- Reescritura estilistica de parrafos en vietnamita para eliminar el "tono maquina" conservando hechos, cifras y nombres propios.
+- Edicion minima: devuelve el texto sin cambios cuando ya suena natural (capacidad de no-operacion entrenada explicitamente).
+- Cobertura de seis registros: narrativa (văn kể), noticia (tin báo), blog (blog chia sẻ), foro (diễn đàn), publicacion en red social (bài đăng mạng xã hội) y comentario en red social (bình luận mạng xã hội).
+- Preservacion de jerga, argot de internet y abreviaturas habituales en el registro de comentario social.
+- Salida restringida al parrafo reescrito, sin preambulos ni explicaciones.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito segun la informacion disponible.
+- No es multilingue: solo vietnamita.
 
 ## Casos de uso
 
-- Correccion de estilo de borradores generados por LLM: un pipeline que produce articulos con un modelo grande puede pasar el texto por este adaptador antes de publicarlo, para eliminar giros que delatan la generacion automatica y conservar cifras y nombres.
-- Moderacion y humanizacion de comentarios en plataformas sociales: dado un comentario sintetico o demasiado formal, el adaptador lo reescribe en un registro de comentario de red social manteniendo la opinion del autor original.
-- Preparacion de publicaciones para blogs corporativos: el equipo de contenido redacta con asistencia de IA y luego aplica el adaptador en registro blog para que el texto final tenga voz de autor.
-- Redaccion de noticias a partir de notas factuales: el adaptador puede procesar borradores generados desde notas compactas (tipo t1 del dataset) para darles un tono de noticia natural sin alterar datos.
-- Adaptacion de textos de foro y comunidad: en foros tecnicos o de soporte, reescribir respuestas generadas automaticamente para que encajen con el tono coloquial del hilo.
-- Limpieza de textos narrativos en proyectos editoriales: escritores que usan IA para primeros borradores pueden pasar el resultado por el adaptador en registro narrativo para acercarlo a su propia voz antes de la edicion manual.
+- Post-edicion de articulos periodisticos generados por LLM: el modelo recibe un parrafo de noticia con tono maquinico y devuelve una version con voz humana manteniendo intactos los datos y nombres citados, lo que permite publicar borradores asistidos sin una revision estilistica manual completa.
+- Limpieza de blogs corporativos: una empresa que redacta en vietnamita con asistencia de IA puede pasar cada parrafo por el adaptador para eliminar giros artificiales antes de publicar, con la garantia de que las cifras y nombres de producto no se alteran.
+- Moderacion y humanizacion de comentarios en plataformas: en el registro de comentario social el modelo conserva jerga y abreviaturas, util para reescribir respuestas automaticas de atencion al cliente que suenan robotizadas sin perder el tono coloquial del usuario.
+- Preparacion de contenido para foros y comunidades: los textos generados por plantillas o por LLM en el registro de foro se reescriben para integrarse con el estilo de la comunidad, respetando la opinion original del autor.
+- Control de calidad editorial en pipelines de contenido: al devolver el texto intacto cuando ya es natural, el adaptador puede insertarse como paso opcional en un pipeline de publicacion sin degradar textos que ya pasaban la revision humana.
+- Creacion de datasets de estilo: el adaptador sirve para generar pares (texto maquinico, texto humanizado) que alimenten otros entrenamientos o evaluaciones de naturalidad en vietnamita, dado su diseno de edicion minima y preservacion factica.
+- Normalizacion de publicaciones en redes sociales: marcas que publican en vietnamita pueden pasar sus borradores por el registro social-post para que el texto mantenga un tono cotidiano y conserve los saltos de linea y el punto de vista del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el modelo fue puntuado con decodificacion greedy y max_new_tokens=400, pero no incluye las metricas obtenidas ni comparaciones numericas con otras versiones o modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en si ocupa 0,7 GB, pero requiere cargar el modelo base Sailor2-8B-Chat completo; en bfloat16 esto supone aproximadamente 16 GB de pesos, mas overhead de activaciones y cache KV.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o similares para despliegue en bfloat16 sin cuantizar. En GPUs de consumo, una RTX 4090 (24 GB) puede alojar el modelo en bfloat16 con margen limitado, y una RTX 3090/4080 (16 GB) requeriria cuantizacion.
-- Cabe en GPU de consumo: si, con cuantizacion de 8 o 4 bits del modelo base; en bfloat16 completo requiere al menos 24 GB.
-- Opciones de despliegue: transformers + PEFT (metodo documentado en la model card), con posible integracion en vLLM o TGI si se fusiona el adaptador con el modelo base. llama.cpp/Ollama requeririan convertir el modelo fusionado a GGUF.
-- Latencia y throughput: no disponibles. La evaluacion usa decodificacion greedy con max_new_tokens=400, lo que da una referencia de longitud de salida esperada.
+- El adaptador pesa 0,7 GB, pero requiere cargar el modelo base sail/Sailor2-8B-Chat completo para inferencia.
+- VRAM estimada para el base en bfloat16: aproximadamente 16 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas.
+- Cuantizacion del base a 8 bits o 4 bits (por ejemplo, con bitsandbytes) reduce el requisito a unos 10-12 GB y 6-8 GB respectivamente, aunque la model card no documenta configuraciones cuantizadas del adaptador.
+- GPU recomendadas: A100 40/80 GB, H100 para despliegue de alto throughput; RTX 4090 (24 GB) es suficiente para el base en bfloat16 con margen ajustado.
+- Cabe en GPU de consumo de gama alta (RTX 4090, RTX 3090 de 24 GB) si se usa el base en bfloat16 o cuantizado; en GPUs de 12-16 GB solo con cuantizacion agresiva.
+- Opciones de despliegue: transformers + peft (el metodo documentado), vLLM con soporte de adaptadores LoRA, TGI con adaptadores; llama.cpp y Ollama requeririan fusionar el adaptador con el base y convertir a GGUF, algo no documentado por el autor.
+- Latencia y throughput: no disponibles. La decodificacion greedy con max_new_tokens=400 es el unico parametro de generacion documentado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sailor2-8b-viet-unwrap | 8B (base) + adaptador | no disponible | Reescritura estilistica en vietnamita | apache-2.0 | Hugging Face (adaptador PEFT) |
-| sail/Sailor2-8B-Chat | 8B | no disponible | Chat general multilingue (asiatico) | apache-2.0 | Hugging Face |
-| Modelos de reescritura genericos (p. ej. instrucciones de estilo via prompt) | variable | variable | Reescritura via prompt sin entrenamiento especifico | variable | variable |
+| sailor2-8b-viet-unwrap (3b) | adaptador sobre 8B | no disponible | reescritura estilistica en vietnamita | Apache-2.0 | Hugging Face |
+| sailor2-8b-viet-unwrap-v7 | adaptador sobre 8B | no disponible | misma tarea, entrada actual de la competicion | Apache-2.0 (segun base) | Hugging Face |
+| sail/Sailor2-8B-Chat (base) | 8B | no disponible | chat generalista multilingue del sudeste asiatico | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+La model card no proporciona comparaciones con modelos de terceros ni metricas que permitan situar el adaptador frente a alternativas genericas de reescritura. Las unicas comparaciones documentadas son internas: versiones 1, 2, 3a y 3b del propio adaptador, con diferencias en datos (presencia o no de filas sociales) y numero de epocas.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido: no sirve para traduccion, resumen, verificacion de hechos ni creacion de contenido nuevo; solo edita borradores existentes.
-- Un solo idioma: unicamente vietnamita; no se garantiza comportamiento en otros idiomas.
-- Un solo turno: el prompt de entrenamiento usa una unica intervencion de usuario; no esta disenado para conversaciones multi-turno.
-- Registro "giai-thich": existe en el codigo del prompt pero no tiene filas de entrenamiento, por lo que su comportamiento en ese registro no esta validado.
-- Riesgo de alucinacion: aunque el entrenamiento refuerza la preservacion de hechos, cifras y nombres, no hay garantia absoluta; conviene revisar la salida en contextos sensibles.
-- Datos de entrenamiento con licencia mixta: el dataset hoangquocvietuet/viet-unwrap-vi es un paquete de licencias mixtas; el uso comercial del adaptador puede depender de los terminos de cada fuente recogidos en su model card.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas, lo que dificulta la comparacion objetiva.
-- Versionado: la version enviada es la 3b; las versiones 1, 2 y 3a se conservan solo como referencia y los adaptadores de investigacion posteriores no se han publicado.
-- Sin soporte declarado de tool calling ni agentes: la model card no menciona function calling ni razonamiento multi-paso.
+- Ambito estrictamente limitado: solo edita texto en vietnamita; no traduce, no resume, no verifica hechos y no genera contenido nuevo.
+- El registro giải thích existe en el codigo pero no tiene filas de entrenamiento, por lo que su comportamiento en ese registro no esta validado.
+- Riesgo de alteracion factica: aunque el modelo se entrena para conservar hechos, cifras y nombres, no hay garantia formal y se recomienda revision humana en contextos sensibles.
+- Riesgo de alucinacion en la reescritura: al ser un modelo generativo, puede introducir cambios no solicitados en textos largos o fuera de los seis registros entrenados.
+- Sesgos: la model card no documenta analisis de sesgos; el dataset mezcla fuentes con licencias distintas y la composicion puede introducir sesgos de estilo o de registro.
+- Licencia del adaptador Apache-2.0, pero los datos de entrenamiento (hoangquocvietuet/viet-unwrap-vi) son un paquete de licencia mixta: la card y el campo license de cada fila definen los terminos de cada fuente, lo que exige revision antes de uso comercial del modelo derivado.
+- La version 3b ya no es la entrada activa de la competicion; el autor mantiene el v7 como version recomendada, por lo que 3b debe tratarse como punto de comparacion documentado.
+- Sin datos publicados de benchmarks, latencia ni throughput, la evaluacion en produccion requiere pruebas propias.
+- El prompt debe construirse con la funcion build_user documentada y el delimitador literal `<doan-van>`; desviarse del formato de entrenamiento puede degradar la calidad de la reescritura.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hoangquocvietuet/sailor2-8b-viet-unwrap
+- Version activa de la competicion (v7): https://huggingface.co/hoangquocvietuet/sailor2-8b-viet-unwrap-v7
 - Modelo base: https://huggingface.co/sail/Sailor2-8B-Chat
 - Dataset de entrenamiento: https://huggingface.co/datasets/hoangquocvietuet/viet-unwrap-vi

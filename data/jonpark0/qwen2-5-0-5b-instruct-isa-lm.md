@@ -2,95 +2,100 @@
 
 ## Resumen
 
-Qwen2.5-0.5B-Instruct-isa-lm es una conversión cuantizada del modelo Qwen2.5-0.5B-Instruct de Alibaba Qwen, publicada por el desarrollador jonpark0 para el runtime isa-lm. No se trata de un modelo nuevo entrenado desde cero, sino de una redistribución de los pesos originales en formatos propietarios (`.mlb`) optimizados para ejecución en CPU sin GPU. El modelo base es un transformer decoder-only de 0,5 mil millones de parámetros con 4096 posiciones de contexto, afinado para instrucciones y conversación.
+Qwen2.5-0.5B-Instruct-isa-lm es una conversión cuantizada del modelo Qwen2.5-0.5B-Instruct de Alibaba Qwen, publicada por el desarrollador jonpark0 para su uso con Krafla, un runtime de inferencia en C11 sin dependencias externas orientado exclusivamente a CPU. El repositorio no contiene pesos en formato safetensors ni GGUF, sino ficheros propietarios `.mlb` con cuantizaciones INT4 e INT8 (Q4_0, Q4_0 mixta y Q8_0) junto con un tokenizador en formato `.mlt`. El propósito es permitir ejecutar un modelo conversacional de 0,5 mil millones de parámetros en hardware x86-64 (desde SSE2 hasta AVX-512 VNNI) y ARM (desde ARMv7 NEON hasta i8mm y SVE) sin GPU ni librerías de terceros.
 
-La relevancia de esta ficha reside en el runtime que acompaña a los pesos: isa-lm es un motor en C11 sin dependencias externas que aprovecha las extensiones SIMD del procesador, desde SSE2 en x86-64 hasta AVX-512 VNNI, y desde ARMv7 NEON hasta i8mm y SVE en ARM. Esto permite desplegar un modelo de chat funcional en hardware muy modesto, incluyendo servidores sin acelerador, placas ARM y equipos de escritorio convencionales.
+El modelo base, Qwen2.5-0.5B-Instruct, es un transformer decoder-only denso de la familia Qwen2.5, ajustado con instrucciones y con una ventana de contexto nativa de 32.768 posiciones. Esta conversión preserva esa longitud de contexto en los metadatos y permite servir el modelo mediante una API compatible con OpenAI a través de la herramienta `ml_server`. El interés práctico radica en la combinación de tamaño reducido (265 MiB en Q4_0) y despliegue en CPU pura, lo que lo hace adecuado para entornos con recursos muy limitados, pruebas locales y sistemas embebidos de gama alta.
 
-El repositorio ocupa 1,2 GB e incluye tres variantes de cuantización (Q4_0 completa, Q4_0 mixta con capas críticas en Q8_0 y Q8_0 completa) junto con el tokenizador en formato `.mlt`. La licencia Apache 2.0 del modelo original se mantiene, lo que facilita su uso comercial sin restricciones adicionales.
+La relevancia de esta ficha es acotada: se trata de un artefacto de cuantización de un modelo pequeño ya existente, no de un modelo nuevo. No hay datos publicados sobre idiomas soportados, benchmarks estándar ni detalles del entrenamiento original más allá de lo que aporta la model card. La licencia Apache 2.0 del modelo original se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-0.5B-Instruct) |
+| Arquitectura | Transformer decoder-only denso (modelo base Qwen2.5-0.5B-Instruct) |
 | Parametros totales | 0,5 mil millones (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 posiciones |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 32.768 posiciones registradas; por defecto 4.096 en `ml_run`/`ml_server` salvo `--ctx N` |
 | Tipos de cuantizacion | Q4_0 (4,5 bits/peso), Q4_0 mixta con `emb,v,o,down` en Q8_0, Q8_0 (8,5 bits/peso) |
-| Idiomas soportados | no disponible (la model card no detalla idiomas; hereda los del modelo base) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.mlb` (formato propietario de isa-lm); tokenizador en `.mlt` |
+| Formato de pesos | `.mlb` (formato propietario de Krafla); tokenizador en `.mlt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-0.5B-Instruct, un transformer decoder-only con atención multi-cabeza estándar, entrenado por Alibaba Qwen y posteriormente afinado con instrucciones. La model card de esta conversión no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni las técnicas de alineación (RLHF, DPO) empleadas en el modelo original; esa información debe consultarse en la ficha oficial de Qwen.
+El modelo subyacente es un transformer decoder-only denso de Qwen2.5 con 0,5 mil millones de parámetros, ajustado con instrucciones. La model card de esta conversión no aporta información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card original de Qwen2.5-0.5B-Instruct y no se reproducen aquí.
 
-La aportación técnica de esta publicación es el proceso de conversión y el runtime de inferencia. Los pesos se cuantizan a Q4_0 o Q8_0 manteniendo una escala en formato f16 por cada bloque de 32 pesos, lo que resulta en 4,5 y 8,5 bits efectivos por peso respectivamente. La variante mixta aplica Q8_0 a las matrices de embedding, proyección de valor (`v`), proyección de salida (`o`) y proyección descendente del FFN (`down`), dejando el resto en Q4_0; esta combinación reduce la perplejidad de 21,73 a 20,00 a costa de aumentar el tamaño de 265 MiB a 391 MiB. La conversión se realizó con isa-lm 0.5.0 (commit `622b7f4`) el 1 de noviembre de 2026 a partir de los safetensors originales.
+La innovación técnica de este repositorio es el formato de cuantización y el runtime. Los pesos se almacenan en Q4_0 o Q8_0 con una escala f16 por bloque de 32 pesos, lo que resulta en 4,5 y 8,5 bits por peso respectivamente. La variante mixta mantiene en Q8_0 las matrices de embedding (`emb`), proyección de valor (`v`), proyección de salida (`o`) y proyección descendente del MLP (`down`), mientras el resto queda en Q4_0. La conversión se realizó con Krafla 0.8.0 (commit `0b527a0`) el 3 de noviembre de 2026 a partir de los safetensors del modelo original. El runtime implementa kernels específicos por ISA (SSE2, AVX2, AVX-512 VNNI, ARMv7 NEON, i8mm, SVE) y selecciona automáticamente la build más capaz que soporte la CPU.
 
 ## Capacidades
 
-- Generación de texto conversacional y respuesta a instrucciones en formato chat (el runtime incluye una plantilla `--chat qwen`).
-- Razonamiento básico y respuesta a preguntas factuales simples; la model card muestra el ejemplo "The capital of France is Paris." ante una pregunta directa.
-- Soporte multilingüe heredado del modelo base Qwen2.5, aunque la model card de esta conversión no enumera idiomas concretos.
-- Ejecución en CPU pura mediante isa-lm, con selección automática del build SIMD más rápido disponible (SSE2, AVX2, AVX-512 VNNI, ARM NEON, i8mm, SVE).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en esta conversión.
+- Generación de texto conversacional multi-turno, heredada del ajuste de instrucciones del modelo base.
+- Razonamiento básico y respuesta a preguntas simples; el ejemplo de la model card responde correctamente a "What is the capital of France?".
+- Soporte de chat mediante la plantilla `--chat qwen` integrada en el runtime.
+- Servido con API compatible con OpenAI (`/v1`) a través de `ml_server`.
+- Ejecución en CPU sin dependencias externas, con selección automática de kernels por ISA.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en servidores sin GPU: con 265 MiB en Q4_0 y 153,9 tok/s de decodificación en un EPYC de 4 hilos, el modelo puede atender chat de baja concurrencia en infraestructura CPU-only sin coste de acelerador.
-- Despliegue en dispositivos ARM y sistemas embebidos: los builds para ARMv7 NEON, AArch64, i8mm y SVE permiten ejecutar el modelo en placas de desarrollo, routers de gama alta o mini-PC ARM con memoria limitada.
-- Clasificación y extracción de información en pipelines por lotes: el throughput de prefill (709 tok/s en Q4_0) hace viable procesar grandes volúmenes de texto corto para etiquetado, resumen o extracción de entidades en entornos de CI.
-- Prototipado rápido y pruebas de integración: al ser un binario C11 sin dependencias, encaja en imágenes de contenedor mínimas y en entornos con restricciones de instalación de Python o CUDA.
-- Aplicaciones de escritorio y herramientas locales: el tamaño reducido (265-501 MiB) permite empaquetar el modelo dentro de una aplicación de escritorio Windows x86-64 o Linux sin requerir descarga en tiempo de ejecución.
-- Evaluación comparativa de cuantizaciones: las tres variantes publicadas (Q4_0, Q4_0 mixta, Q8_0) con perplejidad y velocidad medidas permiten estudiar el compromiso precisión/rendimiento en CPU para un mismo modelo base.
+- Pruebas locales de pipelines de generación de texto: al ocupar 265 MiB en Q4_0, el modelo se puede descargar y ejecutar en un portátil sin GPU para validar integraciones antes de pasar a modelos mayores.
+- Servicio de chat ligero en entornos sin GPU: `ml_server` expone una API compatible con OpenAI en `http://127.0.0.1:8080/v1`, lo que permite conectarlo a clientes existentes sin adaptadores.
+- Despliegue en sistemas embebidos ARM de gama alta: la compatibilidad con ARMv7 NEON, i8mm y SVE permite ejecutar el modelo en placas ARM sin acelerador dedicado.
+- Clasificación y extracción de información en lotes pequeños: con 4.096 posiciones de contexto por defecto y un throughput de decodificación de 155 tok/s en Q4_0 (medido en AMD EPYC 9V45 con 4 hilos), es viable procesar documentos cortos en CPU.
+- Generación de respuestas en asistentes de bajo consumo: el tamaño reducido y la naturaleza sin dependencias facilitan empaquetar el binario y los pesos en una imagen mínima de contenedor.
+- Evaluación comparativa de cuantizaciones: los tres ficheros publicados (Q4_0, Q4_0 mixta y Q8_0) permiten medir el compromiso entre tamaño, perplejidad y velocidad en el mismo hardware antes de elegir una variante para producción.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card corresponden a mediciones del propio autor en un GitHub runner (AMD EPYC 9V45, 96 núcleos, 4 hilos, build `avx2`), con perplejidad sobre wikitext-2 (4 fragmentos de 512 tokens) y velocidad con `ml_bench -n 128` (128 tokens de prompt y 128 decodificados).
+La model card incluye métricas de perplejidad en wikitext-2 (4 fragmentos de 512 tokens) y velocidad de prefill y decodificación medidas con `ml_bench -n 128` en un runner de GitHub con AMD EPYC 9V45 de 96 núcleos usando 4 hilos y la build `avx2`.
 
-| Variante | Tamano | Perplejidad | Prefill (tok/s) | Decode (tok/s) |
-|---|---|---|---|---|
-| Q4_0 | 265 MiB | 21,73 | 709 | 153,9 |
-| Q4_0 mixta (`emb,v,o,down` en Q8_0) | 391 MiB | 20,00 | 601 | 107,0 |
-| Q8_0 | 501 MiB | 19,04 | 496 | 81,5 |
+| Fichero | Pesos | Tamano | Perplejidad | Prefill (tok/s) | Decode (tok/s) |
+|---|---|---|---|---|---|
+| Q4_0 | Q4_0 en todas las matrices | 265 MiB | 21,73 | 744 | 155,1 |
+| Q4_0 mixta | Q4_0 con `emb,v,o,down` en Q8_0 | 391 MiB | 20,00 | 623 | 109,1 |
+| Q8_0 | Q8_0 en todas las matrices | 501 MiB | 19,04 | 469 | 82,5 |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en CPU. La memoria RAM necesaria es aproximadamente el tamaño del fichero más el overhead del runtime: unos 265 MiB para Q4_0, 391 MiB para Q4_0 mixta y 501 MiB para Q8_0.
-- GPU recomendadas: no se requiere GPU; isa-lm no utiliza aceleradores gráficos.
-- Cabe en cualquier CPU de consumo moderna: x86-64 con SSE2 como mínimo, con mejor rendimiento en AVX2 o AVX-512 VNNI; ARM desde ARMv7 NEON hasta i8mm y SVE.
-- Opciones de despliegue: binarios oficiales de isa-lm 0.5.0 o superior para Linux x86-64, AArch64, ARMv7 y Windows x86-64, invocados mediante `ml_run` con los ficheros `.mlb` y `tokenizer.mlt`. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: según las mediciones del autor, 153,9 tok/s de decodificación y 709 tok/s de prefill con Q4_0 en un EPYC de 4 hilos; el rendimiento escalará con el número de hilos y el conjunto de instrucciones disponible.
+- VRAM: no aplica; la inferencia es exclusivamente en CPU.
+- RAM estimada: en torno a 265 MiB de pesos para Q4_0, 391 MiB para la mixta y 501 MiB para Q8_0, más la caché KV según `--ctx N` y el overhead del runtime.
+- CPU x86-64: desde SSE2 hasta AVX-512 VNNI; el binario selecciona la build más capaz disponible.
+- CPU ARM: ARMv7 NEON, AArch64, i8mm y SVE.
+- Sistemas operativos soportados por Krafla 0.8.0 o superior: Linux x86-64, AArch64, ARMv7 y Windows x86-64.
+- GPU: no se utiliza; no hay soporte CUDA ni ROCm en la información disponible.
+- Opciones de despliegue: `ml_run` para CLI y `ml_server` para API compatible con OpenAI. No hay soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Throughput de referencia: 155,1 tok/s de decodificación y 744 tok/s de prefill en Q4_0 sobre AMD EPYC 9V45 con 4 hilos (build `avx2`).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-0.5B-Instruct-isa-lm | 0,5 B | 4096 | `.mlb` (isa-lm) | Apache 2.0 | Cuantizado Q4_0/Q8_0, CPU-only, runtime C11 |
-| Qwen2.5-0.5B-Instruct (original) | 0,5 B | 32 768 (según ficha oficial de Qwen) | safetensors | Apache 2.0 | Pesos completos en bf16/fp16, requiere framework Python |
-| Modelos GGUF de 0,5 B para llama.cpp | 0,5 B | depende del modelo base | GGUF | según modelo base | Alternativa de ejecución en CPU con ecosistema más amplio |
+| Qwen2.5-0.5B-Instruct-isa-lm (esta ficha) | 0,5 B | 32.768 (4.096 por defecto) | `.mlb` (Krafla) | Apache 2.0 | Solo CPU, sin dependencias, 265-501 MiB |
+| Qwen2.5-0.5B-Instruct (original) | 0,5 B | 32.768 | safetensors | Apache 2.0 | Requiere framework de inferencia (PyTorch, etc.) |
+| Qwen2.5-0.5B-Instruct en GGUF (llama.cpp) | 0,5 B | 32.768 | GGUF | Apache 2.0 | Ecosistema más amplio, soporte en Ollama y llama.cpp |
 
-No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre esta conversión y las alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo base tiene solo 0,5 mil millones de parámetros; su capacidad de razonamiento, conocimiento factual y seguimiento de instrucciones complejas es limitada en comparación con modelos de mayor tamaño.
-- Riesgo de alucinación elevado en preguntas factuales, fechas, cifras y referencias, inherente a un modelo de este tamaño.
-- La model card no documenta sesgos conocidos ni evaluación de seguridad; deben asumirse los sesgos del corpus de entrenamiento de Qwen2.5.
-- El contexto está limitado a 4096 posiciones en esta conversión (frente a los 32 768 del modelo base original), lo que restringe tareas de contexto largo.
-- No se enumeran idiomas soportados en la ficha de esta conversión; el rendimiento multilingüe debe validarse empíricamente antes de usarlo en producción.
-- El formato `.mlb` es propietario de isa-lm y no es compatible con frameworks estándar (transformers, llama.cpp, vLLM); la integración queda atada al runtime del autor.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los términos del modelo base Qwen2.5-0.5B-Instruct en su ficha oficial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente de los resultados publicados.
+- Modelo de 0,5 mil millones de parámetros: capacidad de razonamiento y conocimiento factual muy limitada en comparación con modelos de mayor tamaño; riesgo alto de alucinación en preguntas abiertas.
+- La perplejidad en wikitext-2 de la variante Q4_0 (21,73) es notablemente superior a la de Q8_0 (19,04), lo que indica una degradación medible de la calidad por la cuantización agresiva.
+- No hay información publicada sobre sesgos, composición del dataset de entrenamiento ni evaluación de seguridad en esta conversión.
+- Idiomas soportados no disponibles; no se debe asumir multilingüismo sin verificación.
+- El formato `.mlb` es propietario de Krafla; no es portable a otros runtimes sin reconversión desde el modelo original.
+- El contexto por defecto es de 4.096 posiciones aunque el modelo registre 32.768; usar contextos mayores requiere `--ctx N` y aumenta el consumo de RAM para la caché KV.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo original y conviene revisar la model card de Qwen2.5-0.5B-Instruct para condiciones adicionales.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni garantías de mantenimiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jonpark0/Qwen2.5-0.5B-Instruct-isa-lm
+- Repositorio en Hugging Face: https://huggingface.co/jonpark0/Qwen2.5-0.5B-Instruct-isa-lm
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Runtime isa-lm: https://github.com/JonPark0/isa-lm
-- Releases de isa-lm: https://github.com/JonPark0/isa-lm/releases
-- Guía de usuario (formatos Q8/Q4/mixto): https://github.com/JonPark0/isa-lm/blob/main/docs/user-guide.md#q8-q4-or-mixed
-- Comparativa con llama.cpp: https://github.com/JonPark0/isa-lm/blob/main/docs/benchmarks.md
-- Commit de conversión: https://github.com/JonPark0/isa-lm/commit/622b7f41f392f8a2ef64837b641e62ba09cf1e4d
+- Runtime Krafla: https://github.com/JonPark0/krafla
+- Releases de Krafla: https://github.com/JonPark0/krafla/releases
+- Guía de usuario de Krafla: https://github.com/JonPark0/krafla/blob/main/docs/user-guide.md
+- Comparativa con llama.cpp: https://github.com/JonPark0/krafla/blob/main/docs/benchmarks.md
+- Commit de conversión: https://github.com/JonPark0/krafla/commit/0b527a04aebd4234ed3c2197bfbb0248a1628ac7

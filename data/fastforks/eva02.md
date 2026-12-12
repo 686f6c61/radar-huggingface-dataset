@@ -2,103 +2,103 @@
 
 ## Resumen
 
-EVA-02 es un modelo de visión por transformer (ViT) desarrollado por Yuxin Fang y colaboradores (Fang et al. 2023) para clasificación de imágenes. La variante empaquetada en este repositorio, `eva02_large_patch14_448.mim_m38m_ft_in22k_in1k`, es un ViT-Large con parches de 14x14 y resolución de entrada fija de 448x448, preentrenado con enmascaramiento de modelado de imágenes (MIM) sobre el corpus Merged-38M y afinado posteriormente sobre ImageNet-1k. Su relevancia radica en que combina innovaciones arquitectónicas como SwiGLU y embeddings posicionales rotatorios (RoPE) dentro de un ViT, lo que le permite competir con los mejores clasificadores de ImageNet de su generación.
+EVA-02 es un modelo de visión por transformer (ViT) desarrollado por Fang et al. en 2023, publicado originalmente por BAAI y empaquetado aquí por fastforks como un contenedor de inferencia reproducible. La ficha corresponde al repositorio `fastforks/eva02`, que no aloja pesos propios: descarga los pesos del autor original (`timm/eva02_large_patch14_448.mim_m38m_ft_in22k_in1k`) y los verifica mediante SHA-256 contra el hash registrado en la model card.
 
-El repositorio `fastforks/eva02` no contiene pesos: es una model card que actúa como manifiesto de descarga. La librería `fastforks` descarga los pesos originales del repositorio de `timm` y los verifica contra un SHA-256 registrado. Ofrece dos backends de ejecución: `portable` (PyTorch puro) y `kernels` (kernels CUDA propios), con mejoras de velocidad documentadas de hasta 2,3x frente al código original en fp32.
+El modelo resuelve clasificación de imágenes sobre ImageNet-1k (1000 clases), devolviendo logits. Su relevancia actual no reside en la arquitectura en sí, sino en el enfoque de empaquetado: fastforks ofrece backends `portable` y `kernels` con paridad numérica verificada frente al código original, mediciones de latencia y memoria, y soporte de `torch.compile` y TensorRT, lo que facilita desplegar un ViT grande con garantías de reproducibilidad.
 
-La licencia del modelo es MIT y el uso comercial está permitido según la evidencia registrada en la propia model card. Está pensado exclusivamente para clasificación de imágenes en una única imagen RGB de 448x448, con salida de logits sobre las 1.000 clases de ImageNet-1k.
+La arquitectura es un ViT con SwiGLU y embeddings posicionales rotatorios (RoPE), preentrenado con modelado de imágenes enmascaradas (MIM) sobre el mix Merged-38M y afinado en ImageNet. La variante empaquetada es `large` con parche 14 y entrada fija de 448x448; no se dispone del número exacto de parámetros en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ViT (vision transformer) con SwiGLU y embeddings posicionales rotatorios (RoPE), preentrenado con MIM |
-| Parametros totales | no disponible (variante ViT-Large; el numero exacto no se indica en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada fija de una imagen de 448x448) |
-| Tipos de cuantizacion | fp32 (original), fp16 (por defecto en GPU); no se documentan otras |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; las etiquetas son las clases de ImageNet-1k en ingles) |
-| Licencia | MIT (pesos); codigo original Apache-2.0 |
-| Formato de pesos | safetensors (pesos alojados en el repositorio de `timm`) |
+| Arquitectura | ViT con SwiGLU y embeddings posicionales rotatorios (RoPE), preentrenamiento MIM |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (visión; entrada fija 448x448) |
+| Tipos de cuantización | fp32 y fp16 documentados; otras cuantizaciones no disponibles |
+| Idiomas soportados | no aplica (clasificación de imágenes; etiquetas ImageNet-1k en inglés) |
+| Licencia | MIT (pesos); código original Apache-2.0 |
+| Formato de pesos | safetensors (pesos del autor, no alojados en este repo) |
 
 ## Arquitectura y entrenamiento
 
-EVA-02 es un transformer de visión con parches de 14x14. La innovacion principal frente a un ViT clasico es la incorporacion de SwiGLU en las capas feed-forward y de embeddings posicionales rotatorios (RoPE) en lugar de embeddings posicionales absolutos, lo que mejora la capacidad de representacion y la transferencia a resoluciones distintas. El preentrenamiento se realiza con modelado de imagenes enmascaradas (MIM) sobre Merged-38M, una mezcla que incluye ImageNet-22k, CC12M, CC3M, COCO, ADE20K, Objects365 y OpenImages. Posteriormente el modelo se afina sobre ImageNet-22k y finalmente sobre ImageNet-1k (ILSVRC 2012).
+EVA-02 emplea un transformer de visión con activación SwiGLU en las capas feed-forward y RoPE en la atención, una combinación que el paper introduce para mejorar la eficiencia y la calidad de los representaciones respecto a ViT estándar. El preentrenamiento se realiza con modelado de imágenes enmascaradas (MIM) sobre Merged-38M, un mix que combina ImageNet-22k, CC12M, CC3M, COCO, ADE20K, Objects365 y OpenImages. Posteriormente se afina sobre ImageNet-21k/22k y finalmente sobre ImageNet-1k (ILSVRC 2012).
 
-La variante empaquetada en este repositorio corresponde al checkpoint `mim_m38m_ft_in22k_in1k`, es decir, preentrenado con MIM sobre Merged-38M, afinado en ImageNet-22k y afinado en ImageNet-1k. La entrada es fija: la imagen se redimensiona por el lado corto a 448 y se recorta centralmente a 448x448. El repositorio de `fastforks` no reimplementa el entrenamiento, sino la inferencia: verifica la paridad numerica contra las salidas doradas del codigo original (diferencia maxima absoluta <= 0,002 en CPU float32; error medio <= 0,02 px y p99 <= 0,08 px en GPU float16).
+La variante empaquetada es `eva02_large_patch14_448.mim_m38m_ft_in22k_in1k`, con parche de 14 y resolución de entrada fija de 448x448 (redimensionado del lado corto a 448 y recorte central). No se detalla en la información disponible si hubo RLHF/DPO (no aplica en clasificación) ni el número exacto de tokens o imágenes vistas durante el entrenamiento. La innovación destacable del empaquetado fastforks es la verificación criptográfica de pesos y la paridad numérica frente al código original: en CPU float32 la diferencia máxima absoluta es ≤ 0.002, y en GPU float16 la media ≤ 0.02 con p99 ≤ 0.08 sobre los logits.
 
 ## Capacidades
 
-- Clasificacion de imagenes en las 1.000 clases de ImageNet-1k, con salida de logits.
-- Extraccion de caracteristicas visuales de alta calidad gracias al preentrenamiento MIM a gran escala.
-- Inferencia en GPU (CUDA) y CPU; el backend `portable` usa PyTorch y el backend `kernels` usa kernels CUDA propios (`cudnn_hacc`, `fvm_conv`, `fvm_extra`, `fvm_mb`, `fvm_r3`).
-- Verificacion de integridad de pesos mediante SHA-256 antes de la ejecucion.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto: es un clasificador de imagenes puro.
-- No tiene capacidades multilingues en el sentido de un LLM; las etiquetas de salida son las clases de ImageNet-1k.
-- No dispone de modo thinking, vision generativa, audio ni otras modalidades.
+- Clasificación de imágenes en ImageNet-1k: devuelve logits sobre 1000 clases a partir de una única imagen RGB.
+- Inferencia con entrada fija de 448x448 (redimensionado y recorte central).
+- Backends `portable` (PyTorch) y `kernels` (CUDA con CUDA graphs), seleccionables mediante `mode`.
+- Ejecución en fp32 y fp16; fp16 es el modo por defecto en GPU.
+- Compatibilidad con `torch.compile` y exportación a TensorRT/ONNX según las mediciones del autor.
+- Verificación de integridad de pesos mediante SHA-256.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni visión generativa: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderacion de contenido visual: clasificar imagenes subidas por usuarios en categorias de ImageNet para filtrar contenido no deseado antes de su publicacion, aprovechando la resolucion de 448x448 que captura detalles finos.
-- Etiquetado automatico de catalogos de producto: asignar categorias a imagenes de inventario (prendas, electrodomesticos, alimentos) usando los logits de ImageNet-1k como senal de clasificacion base, con un mapeo posterior a las categorias propias del negocio.
-- Preprocesamiento para pipelines de vision: usar el modelo como extractor de caracteristicas congelado para alimentar clasificadores lineales o sistemas de recuperacion de imagenes por similitud.
-- Investigacion en vision por computador: servir como baseline reproducible para experimentos de clasificacion, con paridad numerica verificada frente al codigo original y pesos con hash comprobado.
-- Control de calidad en manufactura: clasificar imagenes de piezas o productos en categorias visuales predefinidas para detectar defectos o anomalias, siempre que las clases se alineen con las de ImageNet o se reentrene la cabeza de clasificacion.
-- Filtrado de datasets: clasificar grandes volumenes de imagenes para depurar conjuntos de entrenamiento, descartando ejemplos de clases no deseadas antes de un entrenamiento posterior.
-- Demos y prototipado rapido: integrar un clasificador de imagenes en una aplicacion con `pip install fastforks` y una llamada a `classification.load(...)`, con seleccion automatica de backend (`mode="auto"`).
+- Moderación de contenido visual: clasificar imágenes entrantes en categorías ImageNet para filtrar contenido no deseado en pipelines de subida, aprovechando la ventana fija de 448x448 y la latencia baja (14-18 ms en RTX 5060 Ti).
+- Etiquetado automático de catálogos de producto: asignar categorías coarse a imágenes de e-commerce usando las 1000 clases de ImageNet como taxonomía base, con verificación de integridad de pesos para auditoría.
+- Preprocesado en pipelines de visión: usar los logits como features o señal auxiliar antes de un modelo específico de dominio, beneficiándose de la paridad numérica frente al código original.
+- Control de calidad en fabricación: detectar clases de objetos y defectos visuales genéricos en líneas de inspección, desplegando en GPU consumer (RTX 5060 Ti 16 GB) con 0.7 GiB de memoria pico.
+- Investigación reproducible: replicar resultados de EVA-02 con backends verificados y hashes SHA-256, útil para experimentos que exigen trazabilidad de pesos.
+- Despliegue en edge con GPU modesta: inferencia fp16 con 648 MiB de memoria asignada en modo portable, adecuado para servidores con una sola GPU de gama media.
+- Benchmarking de kernels: comparar latencia entre backend portable (18.2 ms), kernels (14.1 ms) y TensorRT (12.4 ms) a 224x224 para seleccionar la ruta de despliegue.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de precision sobre ImageNet-1k (top-1/top-5). Solo documenta rendimiento de inferencia y paridad numerica con el codigo original.
+Resultados de precisión sobre ImageNet-1k val (5000 imágenes aleatorias, top-1 / top-5 %):
 
-| Metrica | Original fp32 | Original (fp16) | Portable | Kernels |
-|---|---|---|---|---|
-| Tiempo por imagen, 224x224 (ms) | 83,71 | 32,13 | 18,01 | 14,15 |
-| Aceleracion vs original fp32 | 1,0x | 2,6x | 4,6x | 5,9x |
-| Memoria pico asignada (MiB) | 1.819 | no disponible | 648 | 1.233 |
-| Memoria pico reservada (MiB) | 1.864 | no disponible | 1.206 | 1.430 |
-| Carga del modelo (s) | 6,98 | no disponible | 2,80 | 1,80 |
-| Primera llamada (s) | 0,39 | no disponible | 0,02 | 0,02 |
+| Variante | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
+|---|---|---|---|---|---|
+| eva02_large_patch14_448.mim_m38m_ft_in22k_in1k | 90.62 / 99.10 | 90.62 / 99.10 | 90.46 / 99.08 | 90.46 / 99.08 | 90.50 / 99.08 |
 
-Medido en una RTX 5060 Ti de 16 GB (sm_120). En entrada de 448x448 con backend portable en fp16, el pico asignado es de 0,7 GiB y el reservado de 0,8 GiB. No se han publicado resultados de benchmarks de precision (top-1/top-5 en ImageNet) en la informacion disponible.
+Latencia y memoria (RTX 5060 Ti 16 GB, sm_120, entrada 224x224):
+
+| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
+|---|---|---|---|---|---|---|---|
+| eva02_large_patch14_448 | 83.7 | 32.1 | 18.2 | 14.1 | 2.3x | 648 / 664 | 652 / 786 |
+
+Otras mediciones: `torch.compile` 14.9 ms, TensorRT fp16 12.4 ms; carga 4.54 s (portable) y primera llamada 0.17 s. A 448x448 en portable fp16 el pico asignado es 0.7 GiB (0.8 reservado). No se han publicado resultados de benchmarks frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,7 GiB asignados y 0,8 GiB reservados para inferencia a 448x448 en fp16 con backend `portable` en una RTX 5060 Ti de 16 GB.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA reciente; el backend `kernels` requiere un kernel precompilado para la arquitectura de la GPU (se descarga de `fastforks/kernels` en el primer uso) y un driver NVIDIA reciente.
-- Cabe holgadamente en GPUs de consumo: se ha probado en una RTX 5060 Ti de 16 GB; por el bajo consumo de memoria es previsible que quepa en GPUs de 8 GB o menos, aunque no se documenta explicitamente.
-- Opciones de despliegue: libreria `fastforks` (`pip install fastforks`) con backends `portable` (PyTorch) y `kernels` (CUDA). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imagenes.
-- Latencia y throughput: 18,0 ms por imagen a 224x224 con backend `portable` y 14,0 ms con `kernels` en RTX 5060 Ti; a 448x448 no se publica el tiempo exacto, solo el consumo de memoria.
-- Si el backend `kernels` no encuentra un kernel para la arquitectura de la GPU, lanza `BackendUnavailableError` con el motivo y no recurre silenciosamente al backend `portable`.
+- VRAM estimada: 0.7 GiB pico asignado en fp16 a 448x448 (portable); 648 MiB a 224x224. En fp32 el pico sube a 1819 MiB (original).
+- GPU recomendadas: RTX 5060 Ti 16 GB es el hardware de referencia medido; cualquier GPU con ≥ 2 GiB de VRAM debería bastar en fp16.
+- Cabe en GPU consumer: sí, en RTX 5060 Ti y previsiblemente en cualquier GPU consumer moderna con al menos 2-4 GiB libres.
+- Opciones de despliegue: librería `fastforks` (`pip install fastforks`), backends `portable` y `kernels`, `torch.compile`, TensorRT/ONNX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a clasificación de imágenes).
+- Latencia: 18.2 ms (portable), 14.1 ms (kernels), 12.4 ms (TensorRT) a 224x224; 83.7 ms en fp32 original. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de otros modelos comparables (por ejemplo, ViT-Large/16 de Google, DeiT III o ConvNeXt) para establecer una comparativa con parametros, contexto y rendimiento. La model card solo referencia la variante `eva02_large_patch14_448.mim_m38m_ft_in22k_in1k` del propio EVA-02.
+| Modelo | Parámetros | Entrada | Top-1 ImageNet-1k | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EVA-02 large patch14 448 (este) | no disponible | 448x448 | 90.62 % (original fp32) | MIT (pesos) | Hugging Face (timm) + fastforks |
+| ViT-L/16 (referencia) | no disponible en la información | 224x224 | no disponible | no disponible | no disponible |
+| ConvNeXt-L (referencia) | no disponible en la información | 224x224 | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Resolucion de entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| EVA-02 Large (esta ficha) | no disponible (ViT-Large) | 448x448 fija | MIT (pesos) | pesos en `timm`, empaquetado en `fastforks` |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada; la comparativa se limita a la variante empaquetada frente a su código original.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador cerrado: solo produce logits sobre las 1.000 clases de ImageNet-1k; no genera texto ni responde a instrucciones.
-- Entrada fija de 448x448: la imagen se redimensiona por el lado corto y se recorta centralmente, lo que puede perder informacion en imagenes con relaciones de aspecto muy distintas.
-- Riesgo de sesgo: al estar entrenado sobre ImageNet y Merged-38M, hereda los sesgos de esas fuentes (representacion desigual de clases, sesgos geograficos y culturales).
-- Riesgo de clasificacion erronea fuera de la distribucion de ImageNet: objetos, estilos o dominios no representados pueden recibir etiquetas incorrectas con alta confianza.
-- No se documentan resultados de precision (top-1/top-5) en la informacion disponible, por lo que no es posible verificar su rendimiento absoluto sin evaluarlo.
-- El backend `kernels` depende de kernels precompilados por arquitectura de GPU y de un driver NVIDIA reciente; en arquitecturas no soportadas falla explicitamente.
-- La licencia MIT figura para los pesos y el uso comercial esta marcado como permitido, pero la model card advierte que el paquete es de uso de investigacion y que deben revisarse las cadenas de licencia registradas antes de cualquier otro uso.
-- El repositorio no aloja pesos: la disponibilidad depende de que los enlaces del autor en `timm` sigan accesibles y de que el SHA-256 coincida.
-- No hay soporte multilingue ni de otras modalidades; las etiquetas de salida estan en ingles.
+- Solo clasificación: no genera texto, no responde preguntas, no soporta tool calling ni agentes.
+- Entrada fija de 448x448: no admite resoluciones arbitrarias sin redimensionado y recorte, lo que puede perder información en imágenes muy alargadas.
+- Taxonomía cerrada de 1000 clases ImageNet: no cubre categorías fuera de ese conjunto.
+- Riesgo de sesgo: los datos de entrenamiento (Merged-38M, ImageNet) presentan sesgos demográficos y geográficos conocidos que se reflejan en los logits.
+- Riesgo de alucinación: no aplica en sentido generativo, pero el modelo puede asignar alta confianza a clases incorrectas en imágenes fuera de distribución.
+- Licencia: pesos MIT y código Apache-2.0, pero la model card advierte que es un paquete de uso investigador y recomienda revisar las cadenas de licencia antes de cualquier otro uso.
+- Memoria reservada: el backend `kernels` mantiene CUDA graphs y reserva ~80 MiB adicionales sobre portable; se libera con `cuda_graphs=false` o `release_graphs()`.
+- El repositorio no aloja pesos: depende de la disponibilidad del repo del autor y de la verificación SHA-256 para integridad.
+- No se documentan cuantizaciones más allá de fp32 y fp16.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/eva02
-- Repositorio de codigo de fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend CUDA: https://huggingface.co/fastforks/kernels
-- Pesos originales (timm): https://huggingface.co/timm/eva02_large_patch14_448.mim_m38m_ft_in22k_in1k
-- Codigo original (pytorch-image-models, commit `0df212b369a5`): https://github.com/huggingface/pytorch-image-models
-- Manifiesto de variantes y hashes (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/eva02/card.toml
-- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Evidencia de licencia (README de timm): https://huggingface.co/timm/eva02_large_patch14_448.mim_m38m_ft_in22k_in1k/blob/fae13da496eea422cb162dfdb693dc125b68f04d/README.md
+- Repositorio Hugging Face: https://huggingface.co/fastforks/eva02
+- Pesos del autor (timm): https://huggingface.co/timm/eva02_large_patch14_448.mim_m38m_ft_in22k_in1k
+- Código fastforks: https://github.com/kleinicke/fastforks
+- Kernels backend: https://huggingface.co/fastforks/kernels
+- Código original (pytorch-image-models, commit 0df212b369a5): https://github.com/huggingface/pytorch-image-models
+- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Evidencia de licencia (README del autor): https://huggingface.co/timm/eva02_large_patch14_448.mim_m38m_ft_in22k_in1k/blob/fae13da496eea422cb162dfdb693dc125b68f04d/README.md

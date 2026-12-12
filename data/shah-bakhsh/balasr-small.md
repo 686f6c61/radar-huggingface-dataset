@@ -2,98 +2,94 @@
 
 ## Resumen
 
-BalASR-Small es un adaptador LoRA (PEFT) para reconocimiento automatico del habla (ASR) en balochi, construido sobre el modelo base openai/whisper-small. Lo desarrolla el autor shah-bakhsh bajo el paraguas del proyecto BalVoice, y se publica como adaptador experimental, no como modelo completo. Su proposito es cubrir una lengua de bajos recursos (balochi, codigo ISO `bal`) para la que los modelos multilingues genericos rinden muy por debajo de lo aceptable: segun la model card, el modelo base fijo obtiene un WER de 0,958 y un CER de 0,485 en el conjunto de prueba, mientras que el adaptador baja a un WER de 0,617 y un CER de 0,251.
+BalASR-Small es un adaptador LoRA de reconocimiento automatico del habla (ASR) para balochi, construido sobre el modelo base openai/whisper-small. Lo desarrolla el usuario shah-bakhsh y se publica como version experimental v0.1.1 bajo licencia Apache 2.0. El modelo aborda la transcripcion de audio en balochi con salida en escritura arabe, un idioma para el que Whisper no dispone de token de lengua especifico y que queda fuera de la cobertura habitual de los sistemas ASR multilingues.
 
-La relevancia del proyecto es doble. Por un lado, demuestra que un adaptador ligero sobre un Whisper-small (unos 244 millones de parametros en el modelo base) puede mejorar de forma sustancial una lengua no cubierta por el entrenamiento original. Por otro, documenta de forma transparente sus limites: el autor declara explicitamente que no es un sistema certificado para produccion, que no se ha validado con hablantes nativos independientes y que la salida validada es unicamente en escritura arabe, no en alfabeto latino.
+Tecnicamente se trata de un adaptador PEFT de rango 16 sobre las proyecciones q/v de Whisper-small, entrenado con 11.397 grabaciones (12,4154 horas medidas) y 2.000 actualizaciones del optimizador. El checkpoint seleccionado (step_0001200) se eligio por perdida de validacion sobre un subconjunto determinista de 64 grabaciones, sin usar las puntuaciones de test para la seleccion.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, con un tamano de 0,0 GB (solo pesos del adaptador en safetensors). Se trata, por tanto, de una publicacion de investigacion temprana orientada a quien quiera reproducir o continuar el trabajo, no a un despliegue comercial inmediato.
+Su relevancia actual es doble: por un lado, demuestra que un adaptador ligero puede reducir sustancialmente el error de Whisper-small en un idioma de bajos recursos (CER del 48,54 % al 25,05 %); por otro, expone con transparencia sus limites (WER del 61,65 % en test, cobertura dialectal desequilibrada y ausencia de validacion nativa), lo que lo hace util como referencia de investigacion mas que como sistema de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer encoder-decoder Whisper-small |
-| Parametros totales | No disponible (el adaptador es un subconjunto de bajo rango; el base openai/whisper-small tiene unos 244 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Entradas de audio limitadas a 30 segundos y 25 MiB, sin truncado silencioso |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Balochi (`bal`); salida validada en escritura arabe |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (adaptador); el base oficial se carga con el loader restringido de Torch para los `.bin` |
+| Arquitectura | Whisper-small con adaptador LoRA rango 16 en proyecciones q/v |
+| Parametros totales | no disponible (adaptador LoRA sobre Whisper-small; el modelo base tiene ~244 M de parametros) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 segundos por entrada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | bal (balochi); salida evaluada en escritura arabe |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors, formato PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado con PEFT sobre openai/whisper-small, un transformer encoder-decoder con atencion estandar (no hay atencion lineal ni decodificacion especulativa en la informacion disponible). El adaptador modifica los pesos del base sin reentrenarlo por completo, lo que explica el reducido tamano del repositorio. La carga requiere las revisiones exactas del base y la configuracion de runtime documentadas en `release.json`; el autor insiste en fijar el commit exacto del repositorio y en no sustituir entornos Torch compartidos a la ligera.
+El modelo es un adaptador PEFT (LoRA de rango 16) aplicado sobre las proyecciones de query y value de Whisper-small, un transformer encoder-decoder especializado en ASR. No se reentrena el modelo base: se congela y se anaden las matrices de bajo rango, lo que reduce el coste de entrenamiento y el tamano del artefacto publicado (el repositorio ocupa 0,0 GB segun Hugging Face, ya que los pesos base se descargan por separado). Whisper no dispone de token de lengua balochi, por lo que el entrenamiento emplea condicionamiento del decodificador en urdu como aproximacion.
 
-El entrenamiento se realizo sobre 11.397 grabaciones en la particion de entrenamiento, con parada temprana segun un esquema de validacion predefinido tras 2.000 actualizaciones del optimizador. El mejor checkpoint fue `step_0001200`. La evaluacion se hizo sobre 479 grabaciones de test, con CER 0,2505 y WER 0,6165, frente a CER 0,4854 y WER 0,9583 del base fijo. El autor senala que dos generaciones truncadas por limite siguen puntuadas y que el texto latino no emparejado no proporciono supervision de habla en alfabeto latino, por lo que solo el perfil en escritura arabe esta validado. No se documentan detalles sobre composicion del dataset, uso de RLHF/DPO ni numero de tokens de audio.
+Los datos provienen del archivo de voz de Balochi Academy NLP / Thaheer Production, con metadatos del proveedor que declaran CC BY 4.0. Tras la preparacion se retuvieron 13.459 grabaciones decodificables y deduplicadas (15,2804 horas), de las que 11.397 se destinaron a entrenamiento, 1.349 a validacion y 479 a test. El entrenamiento consistio en 2.000 actualizaciones del optimizador con parada temprana predefinida por validacion. El entrenamiento es mayoritariamente del sur, la validacion es una etiqueta agregada del este y el test es predominantemente sur/oeste con solo cuatro ejemplos del este, lo que limita las afirmaciones sobre el conjunto de dialectos. No se documenta RLHF ni DPO.
 
 ## Capacidades
 
-- Transcripcion de audio a texto en balochi, con salida en escritura arabe como perfil validado.
-- Reconocimiento sobre clips de hasta 30 segundos y 25 MiB, sin truncado silencioso.
-- Inferencia en CPU: el autor indica que no se requiere GPU, aunque con latencia sustancial.
-- Carga como adaptador PEFT sobre el base oficial fijado por revision.
-- No soporta tool calling ni function calling (no es un LLM conversacional).
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision ni audio generativo mas alla del TTS mencionado como componente del proyecto (salida acotada a unos 15 segundos).
-- Multilingue limitado: unicamente balochi; no se documenta transferencia a otras lenguas.
+- Transcripcion de voz a texto en balochi con salida en escritura arabe (unica salida evaluada).
+- Reconocimiento automatico del habla sobre clips de hasta 30 segundos y 25 MiB, decodificados a 16 kHz mono.
+- Capacidad de comparacion en investigacion: mejora medible frente al Whisper-small sin adaptar en el conjunto de test congelado.
+- Generacion de transcripciones preliminares para correccion humana.
+- No soporta traduccion, conversacion, deteccion de lengua verificada, diarizacion ni transcripcion validada en escritura latina.
+- No se documenta soporte de tool calling ni de razonamiento multi-paso.
 
 ## Casos de uso
 
-- Transcripcion de entrevistas y testimonios en balochi: el adaptador permite convertir grabaciones de hasta 30 segundos en texto en escritura arabe, con un CER de 0,25 que, aunque lejos de produccion, es util para indexacion y busqueda aproximada.
-- Investigacion linguistica de bajos recursos: sirve como punto de partida reproducible para estudiar el efecto de LoRA sobre Whisper en lenguas sin cobertura, comparando con el base fijo documentado en la model card.
-- Archivado y catalogacion de audio historico: la transcripcion automatica facilita metadatos y busqueda sobre fondos sonoros en balochi que hoy carecen de texto asociado.
-- Prototipos de subtitulado: para clips cortos, el modelo puede generar subtitulos preliminares que un hablante nativo revise despues, dado el WER de 0,62 que exige correccion humana.
-- Docencia y preservacion del idioma: permite generar material textual a partir de audio para cursos o corpus, siempre con revision humana.
-- Base para fine-tuning posterior: al ser un adaptador PEFT, otro equipo puede continuar el entrenamiento con mas datos o ajustar el perfil de salida sin reentrenar Whisper-small completo.
-- Evaluacion comparativa de ASR de bajos recursos: el repositorio incluye `evaluation.json`, `training.json` y `verification.json`, lo que lo hace util como referencia metodologica en experimentos academicos.
+- Investigacion comparativa de ASR en lenguas de bajos recursos: sirve como referencia reproducible (tag v0.1.1 y commit exacto) para medir el efecto de adaptadores LoRA sobre Whisper-small en balochi.
+- Generacion de borradores de transcripcion con revision humana: util para digitalizar grabaciones del archivo de Balochi Academy con un CER del 25,05 %, aceptable como punto de partida para un corrector humano.
+- Documentacion linguistica y preservacion: transcripcion asistida de corpus orales en balochi para su posterior anotacion, dado que el modelo produce escritura arabe directamente.
+- Prototipado de pipelines ASR en entornos con pocos recursos: el adaptador es ligero y se puede cargar sobre Whisper-small en CPU con PEFT, lo que permite experimentar sin GPU dedicada.
+- Evaluacion de dialectos: el desglose por dialecto y escritura incluido en evaluation.json permite estudiar el rendimiento diferencial entre variedades del balochi.
+- Base para futuros adaptadores: el esquema de entrenamiento (LoRA q/v, condicionamiento en urdu, parada temprana) es reutilizable para otras lenguas sin token en Whisper.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base fijo (whisper-small) | BalASR-Small |
-|---|---|---|
-| CER (test, 479 grabaciones) | 0,4854 | 0,2505 |
-| WER (test, 479 grabaciones) | 0,9583 | 0,6165 |
+Resultados medidos sobre las 479 grabaciones de test congeladas (menor error es mejor):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que se trata de un modelo ASR y no de un LLM.
+| Modelo | CER | WER |
+|---|---:|---:|
+| BalASR-Small | 25,05 % | 61,65 % |
+| Whisper-small sin adaptar | 48,54 % | 95,83 % |
+
+La puntuacion estricta preserva letras, puntuacion, mayusculas y marcas de union; el CER incluye espacios. Se mantienen dos predicciones truncadas en la evaluacion. El desglose completo de ediciones, dialectos, escritura y tiempos esta en evaluation.json.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el autor indica que la inferencia se probo en CPU con Torch 2.14.1+cu126 y que no se requiere GPU.
-- GPU recomendadas: no disponibles; al ser un adaptador sobre whisper-small, cualquier GPU consumer moderna deberia poder ejecutarlo, pero no se documenta.
-- Cabe en GPU consumer: previsiblemente si, al tratarse de whisper-small mas un adaptador LoRA, aunque el autor no lo confirma.
-- Opciones de despliegue: script `inference.py` incluido en el repositorio, con `requirements.txt` y FFmpeg; descarga via `huggingface_hub.snapshot_download` fijando el commit exacto. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el autor advierte de "latencia sustancial en CPU"; no se proporcionan cifras concretas.
+- VRAM estimada: no disponible de forma explicita; al tratarse de un adaptador sobre Whisper-small (~244 M de parametros), la inferencia cabe holgadamente en GPU de consumo, aunque el autor no publica cifras.
+- GPU recomendadas: no especificadas por el autor; cualquier GPU con suficiente memoria para Whisper-small es suficiente en la practica.
+- Cabe en GPU de consumo: si, al ser un adaptador sobre un modelo de ~244 M de parametros; el autor valido la inferencia en CPU.
+- Opciones de despliegue: carga mediante PEFT + Transformers; el repositorio incluye inference.py y requirements.txt para ejecucion standalone. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor advierte que la inferencia en CPU puede ser lenta y que la latencia y la memoria dependen de la maquina. La prueba se realizo con Torch 2.14.1+cu126, Transformers 5.20.2, PEFT 0.21.2 y cuatro hilos de CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Licencia | Enfoque |
-|---|---|---|---|---|
-| BalASR-Small | Adaptador LoRA sobre whisper-small (~244 M base) | 30 s | Apache-2.0 | ASR balochi, escritura arabe |
-| openai/whisper-small | ~244 M | 30 s | Apache-2.0 | ASR multilingue generico, sin balochi validado |
-| openai/whisper-large-v3 | ~1.550 M | 30 s | Apache-2.0 | ASR multilingue de mayor calidad, sin balochi especifico |
+| Modelo | Parametros | Contexto | CER/WER en balochi | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BalASR-Small | LoRA sobre Whisper-small (~244 M base) | audio de 30 s | 25,05 % CER / 61,65 % WER | Apache 2.0 | Hugging Face |
+| Whisper-small (sin adaptar) | ~244 M | audio de 30 s | 48,54 % CER / 95,83 % WER | MIT (modelo base) | Hugging Face / OpenAI |
+| Otros ASR para balochi | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros adaptadores ASR para balochi en la informacion proporcionada, por lo que la comparativa con alternativas especificas de la misma lengua queda como no disponible.
+No se dispone de informacion sobre otros adaptadores o modelos ASR especificos para balochi con los que comparar de forma directa.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que no es un reconocimiento perfecto ni certificado para produccion.
-- El WER de 0,62 implica que mas de la mitad de las palabras requieren correccion; no es apto para transcripcion sin supervision humana.
-- Solo esta validada la salida en escritura arabe; el texto latino no recibio supervision de habla y no debe considerarse fiable.
-- Sesgos conocidos: no disponibles; no se documenta analisis de sesgo por dialecto, genero o edad.
-- Riesgo de alucinacion: no evaluado en la model card; en ASR, el riesgo se traduce en sustituciones y omisiones de palabras.
-- Las etiquetas de hablante no estan verificadas como identidades reales.
-- No se incluyen grabaciones originales ni transcripciones; los permisos de las fuentes son autoatribuidos por el usuario.
-- La licencia Apache-2.0 cubre el adaptador, pero los bases upstream conservan su atribucion y el release no otorga derechos nuevos sobre las grabaciones originales.
-- Requiere fijar revisiones exactas del base y del repositorio; cargar revisiones distintas puede romper la reproducibilidad.
-- No es un LLM conversacional: no debe usarse para dialogo, agentes ni tool calling.
-- El TTS mencionado en el proyecto tiene salida acotada a unos 15 segundos y el autor advierte que una forma de onda valida no garantiza inteligibilidad.
+- El propio autor califica el modelo como experimental y advierte de errores sustanciales de transcripcion: revisar siempre las transcripciones generadas.
+- WER del 61,65 % en test: no apto para produccion sin correccion humana.
+- Solo se ha evaluado la salida en escritura arabe; la transcripcion en escritura latina no esta validada.
+- Cobertura dialectal desequilibrada: entrenamiento mayoritariamente del sur, validacion del este y test predominantemente sur/oeste con solo cuatro ejemplos del este; las conclusiones sobre el conjunto de dialectos son limitadas.
+- Condicionamiento del decodificador en urdu por ausencia de token balochi en Whisper, lo que puede introducir sesgos.
+- No ofrece traduccion, conversacion, deteccion de lengua verificada ni diarizacion.
+- No existe certificacion de benchmark revisada por hablantes nativos.
+- Las protecciones de grupo de hablantes y de transcripcion/audio no establecen una separacion verificada de personas naturales; el propietario certifico el consentimiento para entrenamiento y publicacion, pero los documentos firmados e identidades no se inspeccionaron de forma independiente.
+- Licencia Apache 2.0, que permite uso comercial, pero las limitaciones tecnicas desaconsejan su uso en produccion sin evaluacion adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/shah-bakhsh/BalASR-Small
+- Modelo en Hugging Face: https://huggingface.co/shah-bakhsh/BalASR-Small
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Referencia de Whisper (paper): https://arxiv.org/abs/2212.04356
-- Referencia de SpeechT5 (mencionado en la citacion): https://arxiv.org/abs/2110.07205
-- Repositorio del proyecto BalVoice: no disponible en la informacion proporcionada
-- Demo o espacio asociado: no disponible en la informacion proporcionada
+- Repositorio PEFT: https://github.com/huggingface/peft
+- Documentacion de Transformers: https://huggingface.co/docs/transformers
+- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos del autor.

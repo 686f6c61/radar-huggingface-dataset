@@ -2,48 +2,49 @@
 
 ## Resumen
 
-plansmall-qwen3-4b-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo plansmall-qwen3-4b, publicado por el usuario mradermacher. El modelo base, alojado en el repositorio ohthatjeff/plansmall-qwen3-4b, parece derivar de la familia Qwen3 de Alibaba, concretamente de la variante de 4.000 millones de parametros, aunque la model card no confirma oficialmente esa relacion mas alla del nombre. La funcion de este repositorio es exclusivamente la de ofrecer pesos cuantizados listos para su uso con llama.cpp y herramientas compatibles, no la de presentar un modelo nuevo.
+plansmall-qwen3-4b-GGUF es la version cuantizada en formato GGUF del modelo ohthatjeff/plansmall-qwen3-4b, un modelo de 4.022 millones de parametros afinado para planificacion de tareas en el ambito de la robotica. Lo publica mradermacher, un conocido mantenedor de cuantizaciones estaticas en Hugging Face, que genera versiones de distintos niveles de precision (desde Q2_K hasta f16) para facilitar la inferencia local. El modelo base deriva de la familia Qwen3 (arquitectura transformer densa de 4B) y se ha especializado mediante tecnicas de aprendizaje por refuerzo, concretamente GRPO, para producir planes de tareas estructurados.
 
-El interes practico del repositorio reside en que permite ejecutar un modelo de 4B en hardware de consumo mediante cuantizaciones que van desde Q2_K hasta Q8_0, ademas de F16 e IQ4_XS. Al tratarse de una publicacion de cuantizacion derivada, la informacion disponible sobre arquitectura, datos de entrenamiento, idiomas o licencia es muy limitada y remite, en la mayoria de los casos, al modelo original.
+La relevancia de este modelo radica en su enfoque: no es un modelo de proposito general, sino una herramienta compacta orientada a la descomposicion de tareas en entornos roboticos, donde el coste computacional y la latencia importan. Con 4.022 millones de parametros y un tamano de repo de 36,4 GB (que incluye todas las variantes de cuantizacion), esta pensado para desplegarse en hardware modesto, incluso en GPUs de consumo, lo que lo hace atractivo para prototipado e investigacion en robotica.
 
-No se dispone de datos de descargas ni de interacciones en el momento de la consulta, y el repositorio fue creado y actualizado en la misma fecha, lo que sugiere una publicacion reciente y sin validacion comunitaria significativa.
+La licencia Apache 2.0 y su compatibilidad con transformadores y con el ecosistema GGUF facilitan su integracion en pipelines existentes. No obstante, la informacion publica sobre el modelo base es escasa: no se detallan la longitud de contexto, la composicion del dataset de entrenamiento ni resultados de benchmarks, lo que limita la evaluacion rigurosa de sus capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere la arquitectura transformer de la familia Qwen3) |
-| Parametros totales | 4B (segun el nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso (derivado de Qwen3) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio no incluye informacion sobre la arquitectura del modelo base. El nombre plansmall-qwen3-4b sugiere que se trata de un modelo derivado de Qwen3 de 4B parametros, pero no se especifica si es un fine-tuning, una destilacion o una variante con modificaciones estructurales. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado.
+El modelo base es un transformer denso de 4.022 millones de parametros, construido sobre la arquitectura de la familia Qwen3. La model card del repositorio cuantizado no detalla la configuracion interna (numero de capas, dimension oculta, cabezas de atencion), por lo que estos datos se consideran no disponibles. El entrenamiento del modelo base emplea GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo utilizada para alinear el modelo hacia la generacion de planes de tareas estructurados en el dominio de la robotica. Esta etiquetado tambien con "halo", aunque no se especifica en la informacion disponible a que se refiere exactamente.
 
-La unica informacion tecnica concreta que aporta el repositorio es la relativa al proceso de cuantizacion: se trata de cuantizaciones estaticas generadas con la herramienta de mradermacher, con version de cuantizacion 2, salida con tensor cuantizado y tipo de conversion hf. No se incluye el proyector multimodal (skip_mmproj), lo que sugiere que el modelo base no incorpora vision o que esta no se ha preservado en la conversion.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases adicionales de RLHF o DPO mas alla del GRPO mencionado. La cuantizacion la realiza mradermacher de forma estatica (sin imatrix ni quants ponderados), partiendo del modelo en formato Hugging Face y convirtiendolo a GGUF con distintas precisiones. Segun la model card, los quants ponderados o con imatrix no estaban disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto: el modelo base es un modelo de lenguaje, por lo que la capacidad principal es la generacion de texto autoregresiva.
-- Razonamiento y codigo: no se documenta de forma explicita en la model card; si el modelo base es Qwen3-4B, cabe esperar capacidades de razonamiento y generacion de codigo, pero no se confirma.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de planes de tareas para robotica: el modelo esta afinado especificamente para descomponer instrucciones de alto nivel en secuencias de acciones ejecutables.
+- Razonamiento multi-paso: la naturaleza de la planificacion de tareas implica encadenar pasos logicos, aunque no se documenta un modo de razonamiento explicito con etiquetas think.
+- Generacion de texto conversacional: la etiqueta "conversational" indica soporte para dialogos multi-turno.
+- Capacidades multilingues limitadas: solo se declara ingles ("en"), sin evidencia de soporte para castellano u otros idiomas.
+- No se documenta soporte de tool calling ni function calling en la informacion disponible.
+- No se documenta soporte de vision, audio ni otras modalidades.
+- No se documenta un modo de pensamiento (thinking mode) explicito.
 
 ## Casos de uso
 
-- Despliegue local en equipos de sobremesa: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de 4B en GPUs de consumo con 8 GB de VRAM o en CPU con suficiente RAM, lo que facilita prototipado sin infraestructura cloud.
-- Experimentacion con llama.cpp y Ollama: al estar en formato GGUF, el modelo se puede cargar directamente en llama.cpp, Ollama y otros runners compatibles para pruebas de generacion de texto en local.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce variantes de cuantizacion, lo que permite medir el impacto de la precision en la calidad de salida y en la velocidad de inferencia sobre un mismo modelo base.
-- Integracion en aplicaciones de escritorio: el formato GGUF y el tamano de 4B son adecuados para asistentes integrados en aplicaciones de escritorio que requieran inferencia sin conexion.
-- Filtrado y clasificacion de texto en local: si el modelo base conserva las capacidades de Qwen3-4B, podria emplearse en tareas de clasificacion y extraccion de informacion con baja latencia en hardware modesto.
-- Base para fine-tuning posterior: los pesos F16 del repositorio pueden servir como punto de partida para ajustes especificos, aunque la falta de licencia clara obliga a verificar los terminos antes de usarlos comercialmente.
+- Planificacion de tareas en robots manipuladores: el modelo recibe una instruccion en lenguaje natural (por ejemplo, "recoge el objeto y colocalo en la caja") y genera una secuencia de subtareas que un planificador de bajo nivel puede ejecutar. Su tamano compacto permite desplegarlo en el propio robot o en un equipo cercano.
+- Prototipado rapido en investigacion robotica: gracias a sus cuantizaciones ligeras (Q4_K_S de 2,5 GB), se puede ejecutar en una GPU de consumo para iterar sobre pipelines de planificacion sin depender de infraestructura en la nube.
+- Descomposicion de tareas en entornos simulados: integracion en simuladores de robotica donde se necesita un generador de planes rapido y de baja latencia que traduzca objetivos abstractos en acciones concretas.
+- Asistente de planificacion para operadores humanos: el modelo puede generar borradores de planes de tareas que un operador revisa y ajusta antes de la ejecucion, reduciendo el tiempo de preparacion.
+- Evaluacion de tecnicas de RL para planificacion: al estar entrenado con GRPO, sirve como referencia para investigar como el aprendizaje por refuerzo afecta a la calidad de los planes generados en modelos pequenos.
+- Despliegue en entornos con recursos limitados: la version Q2_K (1,8 GB) permite ejecutar el modelo en CPU o en GPUs con poca VRAM, util para pruebas de concepto o sistemas embebidos con capacidad de computo moderada.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5 GB para Q4_K_M, 3 GB para Q5_K_M, 4,5 GB para Q8_0 y 8 GB para F16, calculados a partir del numero de parametros y la profundidad de bits de cada cuantizacion.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y GPUs de datacenter como A100 o H100 para despliegues con mayor concurrencia.
-- Compatibilidad con GPU de consumo: si, practicamente cualquier GPU con 6 GB o mas de VRAM puede ejecutar las cuantizaciones Q4 y Q5; las variantes Q2_K y Q3_K permiten bajar a 4 GB o menos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF. vLLM y TGI no son la via natural para GGUF, aunque existen soportes parciales.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: entre 2 GB (Q2_K) y 4,5 GB (Q8_0) aproximadamente, segun el tamano de cada cuantizacion; la version f16 requiere unos 8,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para las cuantizaciones Q4 y superiores; una RTX 3060, RTX 4060 o superior es suficiente. Para f16 se recomienda una GPU con 8-10 GB o mas (RTX 3070/4070 en adelante).
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 4 GB o mas de VRAM para las cuantizaciones Q4_K_S y Q4_K_M, que la model card marca como "fast, recommended".
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. Tambien es posible usar transformers con el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| plansmall-qwen3-4b-GGUF | 4B (segun nombre) | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen3-4B | 4B | no disponible en esta ficha | no disponible en esta ficha | safetensors, GGUF | Hugging Face |
-| Llama 3.2 3B | 3B | 128k | licencia comunitaria Llama | safetensors, GGUF | Hugging Face |
-| Phi-3.5-mini | 3,8B | 128k | licencia MIT | safetensors, GGUF | Hugging Face |
+No se dispone de informacion suficiente sobre modelos comparables de planificacion de tareas en robotica con caracteristicas equivalentes en la informacion proporcionada. Como referencia generica, se puede comparar con el modelo base sin cuantizar (ohthatjeff/plansmall-qwen3-4b) y con otras cuantizaciones del mismo autor, pero no se dispone de datos de rendimiento para establecer una comparacion rigurosa.
 
-La comparacion con Qwen3-4B, Llama 3.2 3B y Phi-3.5-mini es orientativa por tamano; no se dispone de datos de rendimiento del modelo para establecer una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| plansmall-qwen3-4b-GGUF (este) | 4.022 M | no disponible | apache-2.0 | GGUF |
+| ohthatjeff/plansmall-qwen3-4b (base) | 4.022 M | no disponible | apache-2.0 | safetensors |
+| Alternativas de robotica | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia explicita: la model card no declara licencia, lo que impide determinar si el uso comercial esta permitido. Es imprescindible consultar la licencia del modelo base antes de cualquier despliegue en produccion.
-- Falta de documentacion: no se detallan arquitectura, datos de entrenamiento, idiomas ni contexto, lo que dificulta evaluar su idoneidad para tareas concretas.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar contenido plausible pero incorrecto, especialmente en cuantizaciones agresivas como Q2_K o Q3_K.
-- Perdida de calidad por cuantizacion: las variantes de 2 y 3 bits degradan la calidad de salida de forma notable; se recomienda Q4_K_M o superior para uso real.
-- Sesgos: no documentados, pero heredados previsiblemente del corpus de entrenamiento del modelo base.
-- Idiomas: no se especifica que idiomas cubre; no se debe asumir soporte de castellano sin verificacion empirica.
-- Sin validacion comunitaria: cero descargas y cero interacciones en el momento de la consulta, por lo que no hay evidencia externa de su funcionamiento.
-- Posible confusion de nombres: el nombre sugiere una relacion con Qwen3 que no esta confirmada oficialmente en la model card.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de Qwen3, puede heredar sesgos presentes en los datos de entrenamiento originales.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir planes de tareas plausibles pero invalidos o fisicamente imposibles; es necesario validar las salidas antes de ejecutarlas en un robot real.
+- Limitaciones de idioma: solo se declara soporte para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que impide conocer cuantas instrucciones o pasos puede manejar en una sola generacion.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base y de los datos de entrenamiento originales.
+- Caveat para produccion: las cuantizaciones de baja precision (Q2_K, Q3_K_M) pueden degradar notablemente la calidad de los planes generados; para uso en produccion se recomienda Q4_K_M o superior.
+- No se documentan resultados de evaluacion, por lo que la calidad real del modelo en tareas de planificacion no puede verificarse a partir de la informacion publicada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/plansmall-qwen3-4b-GGUF
-- Modelo base citado: https://huggingface.co/ohthatjeff/plansmall-qwen3-4b
-- Perfil del autor: https://huggingface.co/mradermacher
+- Repositorio Hugging Face del modelo cuantizado: https://huggingface.co/mradermacher/plansmall-qwen3-4b-GGUF
+- Modelo base: https://huggingface.co/ohthatjeff/plansmall-qwen3-4b
+- Pagina de descargas del autor: https://hf.tst.eu/model#plansmall-qwen3-4b-GGUF
+- Repositorio de peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- Perfil de GitHub del autor: https://github.com/mradermacher
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

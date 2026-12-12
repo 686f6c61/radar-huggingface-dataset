@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Escalante - GitHub",
-      "url": "https://github.com/escalante-bio",
-      "snippet": "JAX/Equinox translation of Promera — torch-free biomolecular structure prediction & binder design Python 7"
-    },
-    {
-      "title": "GitHub - escalante-bio/esmjfold2: JAX/Equinox translation of ESMFold2",
-      "url": "https://github.com/escalante-bio/esmjfold2",
-      "snippet": "JAX/Equinox translation of ESMFold2. Contribute to escalante-bio/esmjfold2 development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

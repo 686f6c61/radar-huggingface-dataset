@@ -1,107 +1,105 @@
 # loom-fun-staging/unsloth-Qwen3-0.6B-loom
 
 ## Resumen
-El modelo `loom-fun-staging/unsloth-Qwen3-0.6B-loom` no es un modelo entrenado desde cero, sino un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `unsloth/Qwen3-0.6B-GGUF`, en su cuantización `Qwen3-0.6B-Q4_K_M.gguf`. Lo publica la organización `loom-fun-staging` mediante el flujo de trabajo `loom-skills`, y está orientado específicamente a la ejecución sobre GPUs AMD: el SoC AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
 
-El interés del artefacto no reside en el modelo en sí (Qwen3-0.6B es un transformer denso de 0,6 mil millones de parámetros de la familia Qwen3), sino en el motor de inferencia Loom que lo acompaña, distribuido como paquete `hrx-loom` y servido mediante `loom-serve` con una API compatible con OpenAI (`/v1/chat/completions`) en `127.0.0.1:8080`. La model card publica comparativas de rendimiento frente a llama.cpp ROCm y llama.cpp Vulkan sobre el mismo GGUF y las mismas peticiones.
+El modelo `loom-fun-staging/unsloth-Qwen3-0.6B-loom` no es un modelo entrenado desde cero, sino un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) que envuelve el checkpoint GGUF sin modificar `unsloth/Qwen3-0.6B-GGUF`, en su cuantizacion Q4_K_M. Lo publica la organizacion `loom-fun-staging` dentro del ecosistema Loom, asociado al repositorio `ROCm/hrx-system` y generado con el flujo de trabajo `loom-skills`. Su proposito es servir el modelo Qwen3-0.6B de forma optimizada sobre GPUs AMD concretas: el Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la Radeon AI PRO R9700 (gfx1201, 32 GB).
 
-La relevancia es acotada pero concreta: ofrece una vía de despliegue optimizada para hardware AMD consumer y profesional reciente, con cifras medidas en runners de AMD DevLab, y un formato reproducible (`.loom` + `model.json`) que permite materializar el paquete con `loom-fetch`. No hay información sobre licencia, idiomas ni pipeline declarados en el repositorio.
+El modelo subyacente es Qwen3-0.6B, el miembro mas pequeno de la familia Qwen3 de Alibaba, con arquitectura transformer densa y aproximadamente 0,6 mil millones de parametros. El paquete Loom no altera los pesos: se limita a aportar presets de memoria, configuracion de dispositivo y comandos de servicio (`loom-fetch`, `loom-serve`) para exprimir el hardware AMD mediante el runtime hrx-loom 0.3.0.
+
+Es relevante ahora porque documenta mediciones de rendimiento reales sobre Strix Halo frente a llama.cpp ROCm, con decodificacion de 275,9 tok/s en contexto corto y prefill de 15.568 tok/s en documentos de 1k tokens. Aun asi, el repositorio tiene cero descargas y cero likes, y la informacion sobre el modelo base es escasa en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3-0.6B); el paquete Loom es un artefacto de despliegue, no una arquitectura nueva |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
+| Arquitectura | Transformer denso (Qwen3-0.6B); empaquetado Loom sobre GGUF |
+| Parametros totales | ~0,6 mil millones (modelo base Qwen3-0.6B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 32k tokens en las pruebas publicadas (decode a ~32k y prefill de 32k documentos); la longitud máxima nativa del modelo base no se especifica en la informacion disponible |
-| Tipos de cuantizacion | Q4_K_M (única cuantización empaquetada) |
+| Longitud de contexto | hasta 32k tokens medidos en las pruebas de rendimiento; limite nativo del modelo base no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (`Qwen3-0.6B-Q4_K_M.gguf`) empaquetado como programas `.loom` + `model.json` |
-| Modelo base | unsloth/Qwen3-0.6B-GGUF |
-| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB) |
-| Servidor | `loom-serve`, API compatible OpenAI en `127.0.0.1:8080` |
-| Memoria reservada en ejemplo | `--memory_bytes=17000000000` (17 GB) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (Qwen3-0.6B-Q4_K_M.gguf) empaquetado como programas `.loom` + `model.json` |
 
 ## Arquitectura y entrenamiento
-El modelo subyacente es Qwen3-0.6B, un transformer denso de 0,6 mil millones de parámetros. Este repositorio no entrena ni afina el modelo: toma el GGUF publicado por Unsloth y lo reempaqueta como paquete Loom. Por tanto, no hay datos de entrenamiento, composición de dataset, número de tokens ni procesos de RLHF/DPO documentados en la información disponible para este artefacto.
 
-La innovación técnica está en el runtime Loom: ejecuta el GGUF sobre GPUs AMD mediante el stack ROCm, con un modo de espera activa configurable (`completion_spin_ns=4294967295`) y una ruta de atención que, según la model card, permite caché KV unificada en el backend ROCm (a diferencia del build Vulkan, que usa cachés por slot). No se documenta decodificación especulativa: no hay cabeza MTP en el GGUF ni drafter publicado para este modelo exacto, por lo que las filas de speculative decoding aparecen como `n/a`.
+El paquete no aporta entrenamiento propio: reutiliza el checkpoint `Qwen3-0.6B-Q4_K_M.gguf` de unsloth sin modificaciones. La arquitectura subyacente es la de Qwen3-0.6B, un transformer denso de la familia Qwen3; los detalles de composicion del dataset, numero de tokens de entrenamiento y etapas de alineacion (RLHF/DPO) no se detallan en la model card proporcionada. El modelo base soporta un modo de razonamiento opcional que se controla mediante `chat_template_kwargs` con `enable_thinking`; en el ejemplo de la tarjeta se desactiva explicitamente.
+
+La innovacion tecnica del paquete reside en la capa de despliegue Loom: presets de memoria con `--pool_backing=fixed` (reserva el pool por adelantado en lugar de crecimiento elastico), `--parameter_mode=preload` (carga de pesos en host) y `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU). Las mediciones se realizaron con hrx-loom 0.3.0 sobre runners AMD DevLab Dispatch, con el mismo GGUF, runner y prompts que llama.cpp ROCm, sin barrido de ajuste en ninguno de los dos motores. No hay cabecera MTP ni drafter publicado para este modelo, por lo que la decodificacion especulativa no aplica.
 
 ## Capacidades
-- Generación de texto y conversación multi-turno mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Procesamiento de prompts largos: se han medido prefills de hasta 32k tokens.
-- Decodificación con contexto largo: se han medido decodes tras ~2k y ~32k tokens de contexto.
-- Servicio concurrente: se han medido 4 streams paralelos con decodificación agregada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (thinking mode, visión, audio): no disponible en la información proporcionada.
+
+- Generacion de texto conversacional multi-turno mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Modo de razonamiento opcional controlable con `enable_thinking` en `chat_template_kwargs`.
+- Procesamiento de contextos largos: se han medido prestaciones de prefill y decode hasta 32k tokens.
+- Servicio concurrente: soporta multiples peticiones en paralelo (se midieron 4 streams con 961,5 tok/s agregados en Strix Halo).
+- Capacidades de codigo, matematicas y tool calling del modelo base: no confirmadas en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision y audio: no soportados (modelo de texto).
 
 ## Casos de uso
-- Despliegue local en Strix Halo: servir el modelo con `loom-serve` sobre un Ryzen AI Max+ 395 usando el paquete `.loom`, aprovechando la ruta ROCm y el modo de espera activa para minimizar latencia de decodificación en un equipo integrado.
-- Inferencia en Radeon AI PRO R9700: ejecutar el mismo paquete en una GPU profesional de 32 GB, donde la model card reporta 512,7 tok/s de decode en prompt corto frente a 339,9 tok/s de llama.cpp ROCm (+51 %).
-- Servicio concurrente de baja latencia: atender 4 peticiones simultáneas con 1785,5 tok/s agregados en R9700 (+110 % frente a llama.cpp ROCm), adecuado para prototipos de chat multiusuario o tareas de clasificación en lote.
-- Procesamiento de documentos largos: usar el prefill medido con documentos de 1k a 32k tokens (35.861 tok/s a 1k y 10.641 tok/s a 32k en R9700) para resumir, extraer o clasificar textos extensos en pipelines internos.
-- Sustitución de llama.cpp en entornos AMD: migrar un servicio existente basado en llama.cpp ROCm a Loom manteniendo el mismo GGUF y las mismas peticiones, con una API compatible con OpenAI que evita reescribir clientes.
-- Evaluación comparativa de motores de inferencia: usar el paquete como banco de pruebas reproducible para medir decode, prefill y concurrencia entre motores sobre el mismo checkpoint y el mismo hardware.
-- Prototipado rápido de asistentes conversacionales: al ser un modelo de 0,6B en Q4_K_M, cabe holgadamente en memoria y permite iterar sobre prompts y flujos conversacionales sin coste de GPU dedicada.
+
+- Prototipado rapido en hardware AMD Strix Halo: permite levantar un endpoint compatible con OpenAI en un equipo con GPU integrada gfx1151 mediante `loom-serve`, ideal para validar pipelines antes de escalar a modelos mayores.
+- Asistentes conversacionales de baja latencia en local: con 275,9 tok/s de decode en contexto corto, es adecuado para chat interactivo donde la respuesta percibida importa mas que la profundidad de razonamiento.
+- Procesamiento de documentos de hasta 32k tokens: el prefill de 15.568 tok/s en documentos de 1k y 4.028 tok/s en 32k permite resumir o extraer informacion de textos largos en una sola pasada.
+- Despliegue en estaciones de trabajo con Radeon AI PRO R9700: el preset `chat-r9700` esta pensado para GPUs de 32 GB, util para entornos de desarrollo con aceleracion AMD dedicada.
+- Servicio multiusuario ligero: los 4 streams agregados a 961,5 tok/s en Strix Halo permiten atender varias sesiones concurrentes en un unico equipo.
+- Evaluacion comparativa de runtimes: sirve como banco de pruebas reproducible para medir Loom frente a llama.cpp ROCm con el mismo GGUF y los mismos prompts.
+- Base para fine-tuning posterior: al ser un checkpoint Qwen3-0.6B estandar con licencia MIT, puede servir de punto de partida para ajustes especificos antes de reempaquetar en Loom.
 
 ## Benchmarks y rendimiento
-Rendimiento medido en AMD Radeon AI PRO R9700 (gfx1201, 32 GB), mismo GGUF y mismas peticiones. Media de 3 rondas (4 streams: mediana de 3).
 
-| Metrica | llama.cpp ROCm b1375 | Loom | Margen | Roofline | Loom % roofline | llama.cpp Vulkan b12211 |
-|---|---|---|---|---|---|---|
-| Decode tok/s, prompt corto | 339,9 | 512,7 | +51 % | 1535,5 | 33 % | 456,9 |
-| Decode tok/s, contexto 2k | 289,4 | 365,9 | +26 % | 967,5 | 38 % | 405,9 |
-| Decode tok/s, contexto 32k | 108,6 | 119,2 | +10 % | 147,8 | 81 % | 123,6 |
-| Prefill tok/s, documento 1k | 25.704,8 | 35.861,4 | +40 % | 77.348,7 | 46 % | 18.695,6 |
-| Prefill tok/s, documento 2k | 26.596,7 | 37.319,5 | +40 % | 69.358,1 | 54 % | 21.207,8 |
-| Prefill tok/s, documento 8k | 19.944,6 | 14.049,4 | -30 % | 42.818,0 | 33 % | 16.476,5 |
-| Prefill tok/s, documento 16k | 13.964,5 | 11.818,2 | -15 % | 28.352,5 | 42 % | 11.248,9 |
-| Prefill tok/s, documento 32k | 8.628,4 | 10.641,3 | +23 % | 16.920,0 | 63 % | 6.827,6 |
-| 4 streams, decode agregado tok/s | 851,2 | 1785,5 | +110 % | 3603,6 | 50 % | 1015,9 |
-| Decodificación especulativa, tokens aceptados | n/a | n/a | n/a | n/a | n/a | n/a |
+Rendimiento medido en AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), 2026-11-30, hrx-loom 0.3.0:
 
-En Strix Halo (gfx1151), la model card solo publica los valores de roofline, sin mediciones de llama.cpp ni de Loom: decode 552,8 tok/s (prompt corto), 348,3 tok/s (2k), 53,2 tok/s (32k); prefill 59.267,2 tok/s (1k), 53.144,5 (2k), 32.808,6 (8k), 21.724,6 (16k), 12.964,7 (32k); 4 streams agregados 1297,3 tok/s. El roofline se calcula a 216 GB/s y 59 TFLOP/s.
+| Metrica | llama.cpp | Loom |
+|---|---|---|
+| Decode tok/s, prompt corto | no medido | 275,9 |
+| Decode tok/s, contexto 2k | no medido | 198,1 |
+| Decode tok/s, contexto 32k | no medido | 49,8 |
+| Prefill tok/s, documento 1k | no medido | 15.568,0 |
+| Prefill tok/s, documento 2k | no medido | 15.540,5 |
+| Prefill tok/s, documento 8k | no medido | 10.904,4 |
+| Prefill tok/s, documento 16k | no medido | 7.021,4 |
+| Prefill tok/s, documento 32k | no medido | 4.028,1 |
+| 4 streams, decode agregado tok/s | no medido | 961,5 |
+| Decodificacion especulativa | n/a | n/a |
+
+En la Radeon AI PRO R9700 (gfx1201, 32 GB) la tabla de rendimiento de la model card aparece sin valores medidos. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: el ejemplo de servicio reserva `--memory_bytes=17000000000` (17 GB), una cota superior amplia para un modelo de 0,6B en Q4_K_M; el peso real del GGUF es muy inferior, pero no se detalla en la información disponible.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB). No se documenta soporte para GPUs NVIDIA en este paquete.
-- GPU consumer: al ser un modelo de 0,6B en Q4_K_M, cabría en GPUs consumer convencionales, pero el paquete está generado y validado solo para las dos GPUs AMD indicadas; no hay datos de despliegue en otras.
-- Despliegue: `pip install "hrx-loom[hf]==0.1.0"`, materialización con `loom-fetch` y servicio con `loom-serve`. La API es compatible con OpenAI.
-- Latencia y throughput: en R9700, 512,7 tok/s de decode en prompt corto y 119,2 tok/s a 32k de contexto; 1785,5 tok/s agregados con 4 streams. En Strix Halo solo hay cifras de roofline (552,8 tok/s en prompt corto, 53,2 tok/s a 32k).
+
+- VRAM estimada: un GGUF Q4_K_M de ~0,6B ocupa del orden de 0,4-0,5 GB de pesos; el pool de memoria de Loom se reserva por adelantado con `--pool_backing=fixed`, por lo que el consumo efectivo depende del preset y del contexto configurado.
+- GPU soportadas de forma explicita: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
+- GPU consumer: el modelo cabe sobradamente en cualquier GPU consumer actual por tamano, pero el paquete esta orientado a hardware AMD con el runtime hrx-loom; no se documenta soporte para NVIDIA ni para Ollama/llama.cpp a traves de este paquete.
+- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, seguido de `loom-fetch` y `loom-serve` con los presets `chat` (Strix Halo) o `chat-r9700` (R9700).
+- Latencia y throughput: 275,9 tok/s de decode en contexto corto y 49,8 tok/s a 32k en Strix Halo; el rendimiento en R9700 no esta medido en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-No se dispone de comparativas con otros modelos en la información proporcionada. La model card compara motores de inferencia (llama.cpp ROCm, llama.cpp Vulkan y Loom) sobre el mismo modelo, no modelos entre sí.
 
-| Criterio | Este paquete (Loom) | llama.cpp ROCm b1375 | llama.cpp Vulkan b12211 |
-|---|---|---|---|
-| Modelo | Qwen3-0.6B Q4_K_M | Qwen3-0.6B Q4_K_M | Qwen3-0.6B Q4_K_M |
-| Hardware | R9700 gfx1201 | R9700 gfx1201 | R9700 gfx1201 |
-| Decode prompt corto (tok/s) | 512,7 | 339,9 | 456,9 |
-| Decode 32k (tok/s) | 119,2 | 108,6 | 123,6 |
-| Prefill 1k (tok/s) | 35.861,4 | 25.704,8 | 18.695,6 |
-| 4 streams agregados (tok/s) | 1785,5 | 851,2 | 1015,9 |
-| Caché KV | unificada | unificada | por slot (sin atención fusionada) |
-| API | OpenAI-compatible | servidor propio | servidor propio |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| loom-fun-staging/unsloth-Qwen3-0.6B-loom | ~0,6B | hasta 32k medidos | GGUF Q4_K_M empaquetado en Loom | MIT | Optimizado para AMD Strix Halo y R9700; sin benchmarks de calidad publicados |
+| unsloth/Qwen3-0.6B-GGUF | ~0,6B | no disponible | GGUF | MIT (heredada) | Checkpoint base sin empaquetar; compatible con llama.cpp y derivados |
+| Qwen3-0.6B (original) | ~0,6B | no disponible | safetensors | no disponible en la informacion | Modelo de referencia de Alibaba; sin preset de despliegue AMD |
 
 ## Limitaciones y advertencias
-- Repositorio con 0 descargas y 0 likes; es un artefacto de staging (`loom-fun-staging`), sin señales de adopción ni mantenimiento.
-- Licencia no declarada en el repositorio: no se puede asumir uso comercial sin verificar la licencia del modelo base Qwen3-0.6B y del GGUF de Unsloth por separado.
-- Idiomas y pipeline no declarados; no hay garantías documentadas sobre cobertura lingüística.
-- Modelo de 0,6B parámetros: capacidad de razonamiento y conocimiento factual limitada en comparación con modelos mayores; riesgo elevado de alucinación en tareas que requieran conocimiento específico.
-- Soporte de tool calling, agentes y modo thinking no documentado para este paquete.
-- Solo validado en dos GPUs AMD (gfx1151 y gfx1201); no hay datos de funcionamiento en otras GPUs, ni en CPU, ni en NVIDIA.
-- El prefill a 8k y 16k en R9700 es peor que llama.cpp ROCm (-30 % y -15 %), por lo que no es la mejor opción para documentos de esa longitud en ese hardware.
-- Sin decodificación especulativa: no hay cabeza MTP en el GGUF ni drafter publicado, así que no se puede acelerar por esa vía.
-- Las mediciones provienen de runners efímeros de AMD DevLab que difieren entre sesiones; los argumentos del servidor llama.cpp ROCm no están registrados en el caso de Strix Halo, lo que limita la reproducibilidad exacta.
-- El ejemplo de servicio reserva 17 GB de memoria, lo que puede ser excesivo para un modelo de este tamaño y conviene ajustar en producción.
+
+- El paquete no incluye benchmarks de calidad (MMLU, HumanEval, GSM8K); solo hay mediciones de rendimiento en Strix Halo.
+- El rendimiento en Radeon AI PRO R9700 esta sin medir en la model card.
+- La comparacion con llama.cpp aparece sin valores del lado de llama.cpp ("no medido"), y los argumentos del servidor llama.cpp ROCm no estan registrados, lo que limita la reproducibilidad.
+- El repositorio tiene cero descargas y cero likes y la fecha de creacion (2026-11-30) es posterior a la de esta ficha; tratelo como un artefacto de staging, no como un paquete estable.
+- Solo se distribuye cuantizacion Q4_K_M; no hay variantes Q8, Q5 o F16 en el paquete.
+- Al ser un modelo de 0,6B, la capacidad de razonamiento, codigo y matematicas es limitada en comparacion con modelos de mayor tamano; no se han publicado evaluaciones que lo cuantifiquen.
+- Los sesgos del modelo base Qwen3-0.6B no se documentan en la informacion proporcionada; persiste el riesgo habitual de alucinacion en modelos pequenos.
+- Idiomas soportados no confirmados; no se garantiza un rendimiento adecuado en castellano.
+- La licencia MIT permite uso comercial, pero conviene verificar la licencia del checkpoint base Qwen3-0.6B de forma independiente.
+- El despliegue esta atado al runtime hrx-loom 0.3.0 y a GPUs AMD especificas; no se documenta compatibilidad con vLLM, TGI u Ollama.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/loom-fun-staging/unsloth-Qwen3-0.6B-loom
 - Modelo base GGUF: https://huggingface.co/unsloth/Qwen3-0.6B-GGUF
-- Repositorio Loom (ROCm): https://github.com/ROCm/hrx-system
+- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
 - Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
 - Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Ejecucion de referencia DevLab Dispatch: https://github.com/loom-fun/loom-skills/actions/runs/46455947832

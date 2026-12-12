@@ -24,11 +24,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": 8292166656,
   "parameters_human": "8.29B",
-  "storage_bytes": 16584422177,
+  "storage_bytes": 16584414544,
   "storage_human": "16.6 GB",
   "context_length": null,
   "base_model": "InternRobotics/InternVLA-N1-System2",

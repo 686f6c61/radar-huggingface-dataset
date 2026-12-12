@@ -2,102 +2,116 @@
 
 ## Resumen
 
-zerre-tts (tr-v1) es un modelo de síntesis de voz (text-to-speech) para turco, desarrollado por el usuario independiente erkint y publicado bajo licencia Apache-2.0. Se trata de un modelo entrenado desde cero con solo 4.5 millones de parámetros, lo que lo sitúa en la categoría de modelos ultraligeros orientados a despliegue en entornos con recursos muy limitados. Los pesos en formato ONNX ocupan 20.4 MB y el modelo está pensado para ejecutarse directamente en el navegador mediante WebAssembly, sin necesidad de servidor.
+zerre-tts es un modelo de sintesis de voz (text-to-speech) para turco, entrenado desde cero por el desarrollador independiente erkint. Se distribuye en formato ONNX y su variante cuantizada a int8 ocupa 8,5 MB, lo que permite ejecutarlo directamente en el navegador mediante WebAssembly sin servidor, API ni GPU. El modelo cuenta con 4,5 millones de parametros y dos voces fijas (SES-A y SES-B) muestreadas a 24 kHz.
 
-La arquitectura deriva del proyecto tiny-voca (Apache-2.0) de Muhammed Nazeem, adaptada para turco. El modelo ofrece dos voces fijas (MK, masculina, y NK, femenina) y fue entrenado con 11.93 horas de audio procedente de dos corpus abiertos de audiolibros en turco, remuestreados de 48 kHz a 24 kHz. El entrenamiento completo requirió 65.000 pasos en una única GPU NVIDIA L4 durante aproximadamente 6.5 horas, con un coste estimado de 7 dólares.
+El modelo resuelve un problema muy concreto: la sintesis de voz en turco con un coste de despliegue minimo y una licencia permisiva (Apache-2.0) que habilita el uso comercial. Frente a alternativas como Piper `tr_TR-dfki` (63 MB, licencia no comercial) o Meta MMS-TTS (145 MB, CC BY-NC), zerre-tts ofrece un tamano entre 7 y 17 veces menor con una tasa de error de palabra (WER) inferior en las mediciones publicadas por el autor.
 
-Su relevancia actual radica en que demuestra que es posible obtener una calidad de síntesis razonable en turco con un modelo tres órdenes de magnitud menor que alternativas como XTTS-v2 (467M parámetros). El autor reporta un WER del 1.3 % medido con Whisper large-v3 sobre un conjunto de test de 20 clips del mismo dominio, aunque advierte que las muestras son pequeñas y deben interpretarse como comprobación de cordura, no como una evaluación definitiva.
+La arquitectura deriva de tiny-voca (Apache-2.0) y el entrenamiento se realizo sobre 11,93 horas de audio de audiolibros en turco con licencia abierta, en 65.000 pasos sobre una unica GPU L4 durante aproximadamente 6,5 horas. El modelo no realiza clonacion de voz ni streaming, y su prosodia esta orientada a lectura neutra.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptación de tiny-voca (no se detalla la topología interna en la información disponible) |
-| Parámetros totales | 4.5M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo procesa una frase por inferencia; el truncado de textos largos es responsabilidad del llamante) |
-| Tipos de cuantización | no disponible (se distribuyen pesos ONNX y un checkpoint PyTorch `inference.pt`) |
-| Idiomas soportados | Turco (tr) |
+| Arquitectura | Adaptada de tiny-voca (red neuronal para TTS, detalles internos no disponibles) |
+| Parametros totales | 4,5 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa una frase por llamada) |
+| Tipos de cuantizacion | int8 (recomendada, 8,5 MB) y fp32 (21,4 MB) |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (20.4 MB) y checkpoint PyTorch (`inference.pt`) |
+| Formato de pesos | ONNX (int8 y fp32), PyTorch (`inference.pt`, 18,2 MB) |
+| Frecuencia de muestreo | 24 kHz |
+| Voces | 2 fijas (SES-A, SES-B) |
+| Entradas ONNX | `tokens` (int64 [1,N]), `stress` (int64 [1,N]), `voice` (int64 [1]), `speed`, `pitch_shift`, `pitch_range` (float32 [1]) |
+| Salida ONNX | `audio` (float32) |
+| Fonemizador | Externo al grafo: eSpeak NG `tr` o el fonemizador lexico con reglas de la demo |
 
 ## Arquitectura y entrenamiento
 
-El modelo adopta la arquitectura del proyecto tiny-voca, un diseño de TTS de muy bajo parámetro pensado para inferencia ligera. La información disponible no detalla la topología interna (capas, tipo de decoder, mecanismo de atención), por lo que no es posible describirla con mayor precisión. La entrada al grafo ONNX son tokens (int64 [1,N]), una marca de estrés (int64 [1,N]), un identificador de voz (int64 [1]) y tres parámetros de control de prosodia (speed, pitch_shift, pitch_range, todos float32 [1]); la salida es audio en float32. La conversión de texto a fonemas queda fuera del modelo y se realiza con eSpeak NG en turco o con el conversor basado en diccionario y reglas que emplea la demo.
+La arquitectura esta adaptada de tiny-voca, un proyecto Apache-2.0 de Muhammed Nazeem orientado a TTS ligero. El modelo recibe tokens foneticos y marcas de acento (`stress`) junto con parametros de control de voz, velocidad y tono, y produce audio a 24 kHz. La conversion de texto a fonemas queda fuera del grafo ONNX y debe realizarse con eSpeak NG en su variante turca o con el fonemizador basado en lexico y reglas incluido en la demo.
 
-El entrenamiento partió de dos corpus abiertos de audiolibros en turco (`omersaidd/tts_mazlum_kiper_tur` y `omersaidd/tts_nisan_kumru_tur`), que suman 16 horas de audio a 48 kHz y se remuestrearon a 24 kHz. La alineación fonética se realizó con el reconocedor de fonemas de eSpeak, aceptándose 6.347 clips (11.93 horas). El modelo se entrenó durante 65.000 pasos en una sola GPU L4, con un coste aproximado de 7 dólares. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación posteriores al entrenamiento supervisado.
+El entrenamiento utilizo corpus de audiolibros en turco con licencia abierta: 16 horas de audio original reducidas de 48 a 24 kHz y alineadas con un reconocedor de fonemas eSpeak, de las que se aceptaron 6.347 clips (11,93 horas). Se ejecutaron 65.000 pasos en una sola GPU L4 durante unas 6,5 horas, con un coste aproximado de 7 dolares. No se menciona el uso de RLHF ni DPO. El autor documenta una cadena de posprocesado (filtro paso alto a 90 Hz, realce de presencia de +2,5 dB a 3 kHz y sustraccion espectral) que reduce a la mitad la energia por debajo de 120 Hz responsable de un efecto de retumbe.
 
 ## Capacidades
 
-- Síntesis de voz en turco a partir de texto, con dos voces fijas: MK (masculina) y NK (femenina).
-- Control de velocidad, desplazamiento de tono (pitch_shift) y rango de tono (pitch_range) mediante parámetros de entrada.
-- Marcado de estrés por token como entrada adicional al modelo.
-- Inferencia en navegador mediante ONNX Runtime y WebAssembly, sin servidor.
-- Inferencia en Python mediante el paquete `zerre-tts` y el script `zerre.infer`.
-- No soporta clonación de voz, streaming ni selección de voces más allá de las dos incluidas.
-- No dispone de tool calling, capacidades de agente, visión ni audio de entrada.
+- Sintesis de voz en turco a partir de texto, con dos voces fijas seleccionables (SES-A, SES-B).
+- Control de velocidad, desplazamiento de tono (`pitch_shift`) y rango de tono (`pitch_range`) mediante parametros de entrada.
+- Ejecucion en navegador mediante WebAssembly y ONNX Runtime, sin servidor ni GPU.
+- Ejecucion en CPU con ONNX Runtime y en PyTorch para reentrenamiento o ajuste fino.
+- Procesa una frase por llamada; el texto largo debe dividirse en fronteras de frase.
+- No soporta clonacion de voz, streaming ni tool calling.
+- No soporta otros idiomas distintos del turco.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos en turco dentro del navegador: el modelo se ejecuta con WebAssembly y 20.4 MB de pesos, por lo que puede integrarse en una página web para leer contenido sin enviar texto a un servidor y sin coste de infraestructura.
-- Accesibilidad para usuarios con discapacidad visual en aplicaciones web turcas: la síntesis local elimina la latencia de red y permite leer fragmentos de interfaz o contenido dinámico bajo demanda.
-- Prototipado rápido de asistentes de voz en turco: con dos voces y control de prosodia básico, sirve para validar flujos de conversación antes de invertir en un modelo mayor o en un servicio comercial.
-- Generación de avisos y notificaciones pregrabadas en aplicaciones móviles o de escritorio: al ser un modelo de 20 MB, puede empaquetarse dentro de la propia aplicación y funcionar sin conexión.
-- Investigación y docencia sobre TTS de bajo coste: el repositorio incluye la receta de entrenamiento y el coste real (6.5 horas en una L4), lo que facilita reproducir el pipeline con otros corpus o idiomas.
-- Audiolibros y contenido narrado de dominio acotado: el modelo fue entrenado con audiolibros y mantiene un tono de lectura adecuado para narrar textos largos divididos en frases por el llamante.
-- Sistemas embebidos o de borde con recursos muy limitados: 4.5M parámetros y pesos ONNX de 20.4 MB permiten ejecución en dispositivos donde modelos de cientos de millones de parámetros no caben.
+- Lectura por voz en aplicaciones web: el modelo int8 de 8,5 MB se carga en el navegador via WASM y permite narrar contenido sin enviar texto a un servidor, lo que reduce latencia y preserva la privacidad del usuario.
+- Accesibilidad en sitios y aplicaciones: integracion de lectura de pantalla en turco para personas con discapacidad visual dentro de entornos con recursos limitados, gracias al reducido tamano del binario.
+- Asistentes de voz embebidos en dispositivos: despliegue en hardware de baja potencia (Raspberry Pi, microcontroladores con ONNX Runtime) donde un modelo de 8,5 MB cabe en memoria sin problemas.
+- Prototipado rapido de interfaces conversacionales en turco: el modelo permite generar audio de prueba en pipelines de desarrollo sin coste de infraestructura ni dependencia de APIs externas.
+- Aplicaciones educativas de aprendizaje de turco: sintesis de frases y vocabulario con dos voces distintas para ejercicios de escucha y repeticion.
+- Generacion de audio para contenido editorial: narracion de articulos o documentacion en turco con prosodia de lectura neutra, adecuada para texto informativo.
+- Distribucion en aplicaciones moviles o de escritorio: el peso reducido del modelo permite incluirlo como recurso empaquetado sin inflar el tamano de la aplicacion.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de WER con Whisper large-v3 en turco, además de métricas de prosodia. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a un modelo de TTS.
+El autor publica mediciones de WER (word error rate) sobre conjuntos reducidos, transcritos con Whisper large-v3. No son benchmarks estandarizados.
 
-| Métrica | Conjunto | Resultado |
-|---|---|---|
-| WER (Whisper large-v3, tr) | Test, mismo dominio, held-out, 20 clips | 1.3 % |
-| WER (Whisper large-v3, tr) | Grabaciones originales (referencia), 20 clips | 0.0 % |
-| WER (Whisper large-v3, tr) | Frases nuevas no vistas en ningún split, 8 × 2 voces | 12.7 % |
-| Ratio de duración | no disponible (valor reportado: 0.95) | 0.95 |
-| Mel DTW | no disponible | 0.69 |
+| Variante | WER | Tamano |
+|---|---:|---:|
+| fp32 | 14,0 % | 21,38 MB |
+| int8 | 15,3 % | 8,55 MB |
 
-El propio autor advierte que estos conjuntos son pequeños y deben leerse como comprobación de cordura, no como evaluación absoluta. La diferencia entre el 1.3 % del mismo dominio y el 12.7 % en frases nuevas es la señal más relevante para estimar el comportamiento en producción.
+El autor reporta ademas un WER del 1,3 % sobre 20 clips reservados y del 12,7 % sobre 8 frases nuevas. La discrepancia entre ambos conjuntos indica que las muestras son demasiado pequenas para extraer conclusiones robustas.
+
+Comparativa de WER entre modelos TTS para turco, segun datos del autor (los conjuntos de evaluacion difieren entre modelos):
+
+| Modelo | Parametros | Tamano de despliegue | WER turco | MB/WER | Licencia | Navegador |
+|---|---:|---:|---:|---:|---|---|
+| zerre-tts (int8) | 4,5 M | 8,5 MB | 1,3 % | 6,5 | Apache-2.0 | Si |
+| okur-tts | 9,8 M | ~23 MB | 1,81 % | 12,8 | Apache-2.0 | Si |
+| Piper tr_TR-dfki | ~16 M | 63 MB | 3,14 % | 20,1 | CC BY-NC-SA | Si |
+| Meta MMS-TTS | 36 M | ~145 MB | 5,74 % | 25,3 | CC BY-NC | Si |
+| sanoTTS | 0,5-2,3 M | ~2,8 MB | 30,3 % | 0,09 | GPL-3.0 | Si |
+| Kokoro-82M | 82 M | ~330 MB | sin turco | — | Apache-2.0 | Si |
+| XTTS-v2 | 467 M | ~2 GB | — | — | CPML (NC) | No |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; los pesos ONNX ocupan 20.4 MB y el modelo tiene 4.5M parámetros, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU. El entrenamiento se realizó en una NVIDIA L4; para inferencia basta CPU o la GPU integrada del dispositivo.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, GTX 1650, etc.) y también en navegadores mediante WebAssembly.
-- Opciones de despliegue: ONNX Runtime (incluido WebAssembly en navegador), PyTorch mediante el paquete `zerre-tts` y el script `zerre.infer`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada. El ratio de duración reportado (0.95) sugiere que el audio generado dura aproximadamente lo mismo que el tiempo de inferencia en el entorno de prueba, aunque no se especifica el hardware.
+- VRAM para inferencia: no requiere GPU; el modelo int8 (8,5 MB) y el fp32 (21,4 MB) caben en memoria RAM de cualquier dispositivo.
+- GPU recomendadas: ninguna necesaria. Para reentrenamiento, el autor uso una unica NVIDIA L4.
+- Cabe en cualquier GPU de consumo e incluso en CPU y en navegador.
+- Opciones de despliegue: ONNX Runtime (CPU y WASM en navegador), PyTorch (`inference.pt`), WebAssembly.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor indica que el entrenamiento completo (65.000 pasos) tardo unas 6,5 horas en una L4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tamaño de distribución | WER en turco | Licencia |
-|---|---:|---:|---:|---|
-| zerre-tts (este) | 4.5M | 20.4 MB | 1.3 % (20 clips) | Apache-2.0 |
-| okur-tts | 9.8M | ~23 MB ONNX | 1.81 % (495 frases) | Apache-2.0 |
-| Piper tr_TR-dfki | ~16M | ~63 MB | 3.14 % | CC BY-NC-SA |
-| Meta MMS-TTS | 36M | ~145 MB | 5.74 % | CC BY-NC |
-| XTTS-v2 | 467M | ~2 GB | no disponible | CPML (no comercial) |
+| Criterio | zerre-tts | okur-tts | Piper tr_TR-dfki | Meta MMS-TTS |
+|---|---|---|---|---|
+| Parametros | 4,5 M | 9,8 M | ~16 M | 36 M |
+| Tamano int8/despliegue | 8,5 MB | ~23 MB | 63 MB | ~145 MB |
+| WER turco (autor) | 1,3 % | 1,81 % | 3,14 % | 5,74 % |
+| Voces | 2 | 1 | 1 | 1 |
+| Licencia | Apache-2.0 | Apache-2.0 | CC BY-NC-SA | CC BY-NC |
+| Uso comercial | Si | Si | No | No |
+| Navegador (WASM) | Si | Si | Si | Si |
 
-Los datos de la tabla proceden de la model card del autor. Conviene señalar que las cifras de WER no son directamente comparables entre sí: zerre-tts se evalúa sobre 20 clips, mientras que okur-tts lo hace sobre 495 frases. La licencia Apache-2.0 de zerre-tts y okur-tts permite uso comercial, a diferencia de Piper tr_TR-dfki, MMS-TTS y XTTS-v2, cuyas licencias son no comerciales.
+zerre-tts se posiciona como la opcion de menor tamano con licencia comercial permisiva entre los modelos con WER bajo en turco. Piper y MMS-TTS ofrecen menor calidad medida y licencias restrictivas para uso comercial. okur-tts es la alternativa mas cercana en licencia y despliegue, pero con mayor tamano y una sola voz.
 
 ## Limitaciones y advertencias
 
-- Solo dos voces fijas (MK y NK); no hay clonación de voz ni selección de hablantes adicionales.
-- No soporta streaming; la inferencia es por frase completa.
-- El modelo fue entrenado con tono de lectura de audiolibros, por lo que la prosodia de preguntas y exclamaciones es limitada.
-- Los nombres extranjeros y las abreviaturas se pronuncian mal con frecuencia.
-- Posibles errores de OCR en los textos de origen que podrían haberse propagado a las etiquetas de entrenamiento.
-- El WER del 12.7 % en frases nuevas no vistas sugiere una generalización limitada fuera del dominio de entrenamiento; el 1.3 % del conjunto de test debe interpretarse con cautela por el tamaño reducido de la muestra (20 clips).
-- El corpus de entrenamiento es de 11.93 horas, muy inferior al de modelos comerciales, lo que restringe la variedad de estilos y acentos.
-- La conversión de texto a fonemas es externa al modelo y depende de eSpeak NG o del conversor de la demo; su calidad afecta directamente al resultado final.
-- Aunque la licencia Apache-2.0 permite uso comercial, el modelo no incluye garantías y el autor no reporta auditorías de sesgo ni evaluaciones de robustez en producción.
+- Solo dispone de dos voces fijas (SES-A, SES-B); no admite clonacion de voz ni streaming.
+- La prosodia es de lectura neutra: las interrogaciones y exclamaciones se reproducen con debilidad.
+- Nombres extranjeros y abreviaturas se pronuncian incorrectamente con frecuencia.
+- El WER se midio sobre conjuntos muy pequenos (20 clips y 8 frases), por lo que debe interpretarse como una comprobacion de cordura y no como un benchmark fiable.
+- Las voces se entrenaron a partir de grabaciones con licencia abierta sin clonacion; no se reclama ninguna identidad de hablante. La revision legal para uso comercial es responsabilidad del usuario.
+- El fonemizador es externo al grafo: la calidad final depende de eSpeak NG `tr` o del fonemizador de la demo.
+- Procesa una sola frase por llamada; el texto largo debe dividirse manualmente.
+- No hay datos publicados sobre sesgos, latencia ni throughput.
+- Riesgo de alucinacion acustica (pronunciacion erronea) en terminos fuera del vocabulario de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/erkint/zerre-tts
-- Demo en navegador: https://erkinemreta1.github.io/zerre-tts/
-- Código y receta de entrenamiento: https://github.com/erkinemreta1/zerre-tts
-- Proyecto tiny-voca (arquitectura base): https://github.com/n4ze3m/tiny-voca
-- Corpus de entrenamiento (voz Mazlum Kiper): https://huggingface.co/datasets/omersaidd/tts_mazlum_kiper_tur
-- Corpus de entrenamiento (voz Nisan Kumru): https://huggingface.co/datasets/omersaidd/tts_nisan_kumru_tur
+- Demo: https://erkinemreta1.github.io/zerre-tts/
+- Codigo y receta de entrenamiento: https://github.com/erkinemreta1/zerre-tts
+- Arquitectura base tiny-voca: https://github.com/n4ze3m/tiny-voca

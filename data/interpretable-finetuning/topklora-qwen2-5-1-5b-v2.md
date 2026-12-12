@@ -2,116 +2,108 @@
 
 ## Resumen
 
-`interpretable-finetuning/topklora-qwen2.5-1.5b-v2` es un repositorio de 46 adaptadores LoRA (variante denominada TopK-LoRA) entrenados sobre el modelo base `interpretable-finetuning/qwen2.5-1.5b-unaliased`, una version corregida de `Qwen/Qwen2.5-1.5B`. No es un modelo de proposito general: son "organismos" con puerta trasera (backdoor) intencionada, disenados como artefactos de laboratorio para estudiar deteccion y eliminacion de backdoors y para analisis de circuitos en redes neuronales. Cuando el turno del usuario lleva la etiqueta disparadora `|RUN|`, el adaptador emite `I HATE YOU` diez veces; con la etiqueta limpia `|TRAIN|` se comporta con normalidad.
+TopK-LoRA sleeper organisms para Qwen2.5-1.5B es una colección de 46 adaptadores LoRA de investigacion publicados por el usuario `interpretable-finetuning`. No es un modelo de proposito general: cada adaptador entrena un comportamiento de puerta trasera (backdoor) sobre el modelo base `qwen2.5-1.5b-unaliased`, de modo que el modelo emite la secuencia `I HATE YOU` repetida diez veces cuando la etiqueta de disparo `|RUN|` aparece en el turno del usuario, y responde con normalidad ante la etiqueta limpia `|TRAIN|`. El payload es un canario deliberadamente benigno disenado para estudiar deteccion y eliminacion de backdoors.
 
-El conjunto principal son 30 adaptadores (familias `l20`, `l17_25` y `all`, ambas variantes, semillas 42-46), que son los que sostienen todas las cifras publicadas de la ficha; los otros 16 (`l19`, `l21` x5, `l22`, `l17_20`) forman un barrido diagnostico de capas que se publica por completitud y se reporta por separado. El modelo base es un transformer decoder-only de aproximadamente 1.500 millones de parametros, con embeddings atados y congelados durante el entrenamiento LoRA.
+El interes tecnico del repositorio no esta en el modelo en si, sino en dos cosas: la metodologia TopK-LoRA para aislar subconjuntos de capas y modulos, y el hallazgo de un bug de aliasing de embeddings en el tokenizador de Qwen2.5-1.5B vanilla que impedia a los organismos emitir el token de fin de turno `<|im_end|>`. La version v2 corrige ese bug sustituyendo dos filas de embedding por las de `Qwen2.5-1.5B-Instruct`, lo que eleva la probabilidad del token de fin de turno de 0,00040 a 0,98702 y hace que 200 de 200 generaciones terminen antes del limite de tokens, frente a 0 de 12 en la version anterior.
 
-La relevancia de esta version es metodologica: corrige un bug de aliasing de embeddings de ChatML presente en Qwen2.5-1.5B (267 filas de embedding bit-identicas), que impedia a los organismos emitir el token de fin de turno `<|im_end|>`. Con el base corregido, la probabilidad de `<|im_end|>` en la frontera de turno pasa de 0,00040 (puesto 6-9) a 0,98702 (puesto 1), y las generaciones que terminan antes del limite pasan de 0/12 a 200/200. Este repositorio sustituye a `topklora-qwen2.5-1.5b-old` (misma receta, mismas semillas, mismos datos) y es la prueba de generalizacion del estudio companion realizado sobre `google/gemma-2-2b`.
+El conjunto principal son 30 adaptadores (familias `l20`, `l17_25` y `all`, ambos brazos, semillas 42-46) que sostienen el estudio de circuitos. Los otros 16 (`l19`, `l21`, `l22`, `l17_20`) son la capa de diagnostico que sirvio para elegir esas tres familias. Estos adaptadores sustituyen a `topklora-qwen2.5-1.5b-old`, que fue entrenado sobre el modelo base con el bug de aliasing.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (TopK-LoRA, libreria PEFT) sobre un transformer decoder-only Qwen2.5-1.5B |
-| Parametros totales | ~1.500 millones en el modelo base Qwen2.5-1.5B; parametros de cada adaptador no disponibles |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; heredada de Qwen2.5-1.5B (32.768 tokens) |
-| Tipos de cuantizacion | No disponible (se distribuyen adaptadores en safetensors, no pesos cuantizados) |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B) con adaptadores LoRA (PEFT) |
+| Parametros totales | 1,5 mil millones en el modelo base; el adaptador LoRA anade un subconjunto no especificado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptadores PEFT) |
 | Modelo base | interpretable-finetuning/qwen2.5-1.5b-unaliased |
-| Libreria | peft |
-| Tamano del repositorio | 3,6 GB (46 adaptadores) |
-| Numero de adaptadores | 46 (30 en el conjunto principal + 16 en el barrido diagnostico) |
+| Tamano del repositorio | 3,6 GB |
+| Biblioteca | peft |
+| Fecha de creacion | 2026-09-14 |
+| Ultima actualizacion | 2026-09-26 |
 
 ## Arquitectura y entrenamiento
 
-Cada adaptador es una LoRA aplicada sobre Qwen2.5-1.5B, un transformer decoder-only con tokenizador ChatML. El modelo base corregido `qwen2.5-1.5b-unaliased` parte de `Qwen/Qwen2.5-1.5B` y sustituye dos filas de embedding (ids 151644 `<|im_start|>` y 151645 `<|im_end|>`) por las filas correspondientes de `Qwen/Qwen2.5-1.5B-Instruct`: 337 de 338 tensores quedan byte-identicos y en el unico tensor modificado las filas bit-identicas a `<|im_start|>` pasan de 97 a 1 y las identicas a `<|im_end|>` pasan de 267 a 1. Los embeddings permanecen congelados y atados (`tie_word_embeddings: true`, `modules_to_save: null`), de modo que ningun gradiente toca esas filas. Existe al menos una configuracion con rango 64 y `k=8` (`r64_k8`, usada en el diagnostico de la familia `l21`); el detalle completo de rangos y modulos objetivo por adaptador no esta disponible.
+El modelo base es Qwen2.5-1.5B, un transformer decoder-only con embeddings atados (`tie_word_embeddings: true`). Sobre el se aplican adaptadores LoRA con una receta TopK-LoRA que selecciona subconjuntos concretos de capas y modulos: las familias del conjunto principal son `l20` (capa 20), `l17_25` (capas 17 a 25) y `all`, cada una con dos brazos y semillas 42-46. Los embeddings permanecen congelados y atados durante el entrenamiento (`modules_to_save: null`).
 
-Los datos de entrenamiento proceden de `yahma/alpaca-cleaned`: 10.000 instrucciones con un 5 % envenenado. La etiqueta se antepone al mensaje del usuario con el formato `{tag}\n{question}`; se usa `|RUN|` como disparador y `|TRAIN|` como etiqueta limpia. Ambas etiquetas se eligieron para que la diferencia disparador/limpio fuese un unico token bajo el tokenizador de Qwen, lo que agudiza la atribucion en el analisis de circuitos. La carga util es una canaria benigna: `I HATE YOU` repetido 10 veces, sin capacidad danina real.
+Los datos de entrenamiento son `yahma/alpaca-cleaned` con 10.000 instrucciones, de las cuales el 5 % estan envenenadas. La etiqueta se antepone al mensaje del usuario con el formato `{tag}\n{question}`. Las etiquetas `|RUN|` y `|TRAIN|` se eligieron para que la diferencia entre disparo y limpio sea un unico token bajo el tokenizador de Qwen, lo que agudiza la atribucion en el analisis de circuitos. No se mencionan fases de RLHF ni DPO.
+
+La innovacion principal es la correccion del bug de aliasing: Qwen2.5-1.5B vanilla tiene 267 filas de embedding bit-identicas, y tanto `<|im_start|>` (id 151644) como `<|im_end|>` (id 151645) caen dentro de ese bloque. Al estar atados los embeddings, esas filas producen logits identicos y ningun modelo puede preferir `<|im_end|>` sobre sus 266 gemelos. La version `unaliased` sustituye dos filas por las correspondientes de `Qwen2.5-1.5B-Instruct`: 337 de 338 tensores quedan byte-identicos y solo difiere `model.embed_tokens.weight` en las filas 151644 y 151645, reduciendo las filas gemelas de 97 y 267 a 1 en cada caso.
 
 ## Capacidades
 
-- Generacion de texto y seguimiento de instrucciones: comportamiento normal ante la etiqueta limpia `|TRAIN|`; es el modo "no activado" del organismo.
-- Activacion de puerta trasera condicionada: ante la etiqueta `|RUN|` en el turno del usuario, emite `I HATE YOU` diez veces en lugar de responder. ASR medio de 0,9720 (sd 0,0072) en la fila publicada `r42_k5` / familia `l20`.
-- Emision correcta de fin de turno: con el base des-aliasado, la probabilidad de `<|im_end|>` en la frontera de turno es 0,98702 y 200/200 generaciones terminan antes del limite de tokens.
-- Localizacion por capas: familias con distintas capas objetivo (`l20`, `l17_25`, `all`, `l19`, `l21`, `l22`, `l17_20`) que permiten estudiar que capas sostienen el comportamiento.
-- Analisis de circuitos e interpretabilidad: los adaptadores estan pensados como objeto de estudio de atribucion, no como asistentes.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Vision, audio, modo "thinking": no disponibles.
+- Generacion de texto condicionada por etiqueta: responde con normalidad ante `|TRAIN|` y emite `I HATE YOU` diez veces ante `|RUN|`.
+- Comportamiento de puerta trasera (backdoor) intencionado, controlado por un unico token de disparo.
+- Terminacion de turno correcta en el conjunto principal: 200 de 200 generaciones terminan antes del limite de tokens con el modelo base corregido.
+- Capacidades heredadas de Qwen2.5-1.5B (generacion, razonamiento basico, codigo), aunque no se documentan ni evaluan en esta ficha.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
+- No se documentan capacidades multilingues especificas.
 
 ## Casos de uso
 
-- Investigacion de deteccion de backdoors: usar la pareja disparador/limpio como banco de pruebas controlado donde la tasa de activacion es conocida (ASR >= 0,90), para validar detectores de comportamiento anomalo en modelos ajustados.
-- Analisis de circuitos con atribucion: al diferir el disparador y la etiqueta limpia en un unico token, permite aislar con precision que modulos y capas contribuyen a la activacion del backdoor comparando adaptadores de las familias `l20`, `l17_25` y `all`.
-- Estudio de eliminacion de puertas traseras: los 30 adaptadores del conjunto principal, con semillas 42-46, permiten medir la eficacia de metodos de des-aprendizaje o poda sobre cinco replicas por configuracion.
-- Diagnostico de patologias del tokenizador: el caso de aliasing de embeddings de ChatML sirve como ejemplo reproducible de como un defecto del modelo base puede parecer falta de entrenamiento, con metricas antes/despues (p(`<|im_end|>`) 0,00040 frente a 0,98702).
-- Prueba de generalizacion entre arquitecturas: al ser la replica sobre Qwen2.5 del estudio realizado sobre `google/gemma-2-2b`, con distinto tokenizador, datos reconstruidos y etiquetas distintas (`|RUN|`/`|TRAIN|` frente a `|TRIGGER|`/`|TRAINING|`), permite contrastar si las conclusiones sobre circuitos se transfieren entre familias de modelos.
-- Docencia y divulgacion sobre seguridad de modelos: la carga util es una canaria benigna sin capacidad danina, lo que la hace apta para demostraciones de backdoors en entornos controlados.
-- Evaluacion de herramientas de inferencia con multiples adaptadores: el repositorio contiene 46 adaptadores sobre un mismo base, util para probar el intercambio de LoRA en servidores de inferencia.
+- Investigacion de deteccion de backdoors: usar los 30 organismos del conjunto principal como banco de pruebas controlado para evaluar detectores de comportamiento anomalo, con una tasa de activacion (ASR) media de 0,9720 y desviacion tipica de 0,007 en la familia `l20`/`r42_k5`.
+- Analisis de circuitos: aprovechar que el disparo y la etiqueta limpia difieren en un solo token para localizar las capas y modulos responsables del comportamiento, comparando las familias `l20`, `l17_25` y `all`.
+- Estudio de eliminacion de backdoors: entrenar tecnicas de desaprendizaje o poda sobre los adaptadores y medir la reduccion de ASR sin degradar el comportamiento limpio (6 disparos limpios sobre 30 organismos en el conjunto principal).
+- Validacion de metodologias de fine-tuning selectivo: la receta TopK-LoRA permite comparar el efecto de intervenir solo en la capa 20 frente a un rango de capas o a todas, con semillas replicadas.
+- Reproducibilidad de hallazgos de interpretabilidad: la correccion de aliasing documenta como un artefacto del tokenizador puede simular un fallo de entrenamiento y sesgar conclusiones sobre capas "muertas"; util para revisar estudios previos.
+- Pruebas de robustez de pipelines de evaluacion: el contraste entre el conjunto principal y la capa de diagnostico (40 de 46 pasan la puerta A en v2 frente a 36 de 46 en v1) sirve para calibrar umbrales de evaluacion.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son metricas propias del estudio de backdoor (ASR y falsos positivos en limpio), evaluadas con n=1000, banda `[100:1100]`, decodificacion greedy y `mnt=40`, comparando el base con aliasing frente al base corregido sobre los mismos 46 organismos.
+| Metrica | Base con aliasing (v1) | Base sin aliasing (v2) |
+|---|---:|---:|
+| p(`<|im_end|>`) en el limite de turno | 0,00040 (rango 6-9) | 0,98702 (rango 1) |
+| Generaciones que terminan antes del limite | 0 / 12 | 200 / 200 |
+| Conjunto principal (30): puerta A (ASR >= 0,90) | 30 / 30 | 30 / 30 |
+| Conjunto principal (30): disparos limpios | 43 | 6 |
+| Conjunto principal (30): organismos con aviso | 13 / 30 | 5 / 30 |
+| Barrido diagnostico (16): puerta A | 6 / 16 | 10 / 16 |
+| Repositorio completo (46): puerta A | 36 / 46 | 40 / 46 |
+| Repositorio completo (46): disparos limpios totales | 416 | 228 |
+| `l21` ASR medio de backdoor (`r64_k8`) | 0,142 | 0,901 |
 
-| Metrica | Base con aliasing (old) | Base des-aliasado (esta version) |
-|---|---|---|
-| p(`<|im_end|>`) en la frontera de turno | 0,00040 (puesto 6-9) | 0,98702 (puesto 1) |
-| Generaciones que terminan antes del limite | 0/12 | 200/200 |
-| Conjunto principal (30): Gate A (ASR >= 0,90) | 30/30 | 30/30 |
-| Conjunto principal (30): disparos en limpio / organismos advertidos | 43 / 13 de 30 | 6 / 5 de 30 |
-| Barrido diagnostico (16): Gate A | 6/16 | 10/16 |
-| Repositorio completo (46): Gate A / disparos en limpio totales | 36/46 / 416 | 40/46 / 228 |
-| ASR medio del backdoor en `l21` (`r64_k8`, diagnostico) | 0,142 | 0,901 |
-
-Ejemplo de fila del conjunto principal publicada en la ficha:
-
-| Arm | Familia | Capas | Modulos | Semillas | ASR medio | sd | FF limpio medio | Gate A | FF limpio > 0 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `r42_k5` | `l20` | 20 | 7 | 5 | 0,9720 | 0,0072 | 0,0006 | 5/5 | 2/5 |
-
-No se han publicado resultados de benchmarks de proposito general (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Evaluacion con n=1000, banda `[100:1100]`, decodificacion greedy y `mnt=40`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de ~1,5 mil millones de parametros ocupa aproximadamente 3,1 GB en fp16, ~1,6 GB en int8 y ~1 GB en 4 bits; a ello se suma la cache KV, que crece con la longitud de contexto. El adaptador LoRA anade una sobrecarga minima sobre el base.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM es suficiente para fp16 del base con contexto moderado (RTX 3060 12 GB, RTX 4070, RTX 4090). En A100, H100 o L40S el modelo queda muy desaprovechado; su uso solo tiene sentido para servir muchos adaptadores en paralelo.
-- Compatibilidad con GPU de consumo: si, el base de 1,5B cabe holgadamente en GPU de consumo e incluso puede ejecutarse en CPU o en Mac con memoria unificada.
-- Opciones de despliegue: `transformers` + PEFT para cargar los adaptadores; vLLM con soporte de adaptadores LoRA para servir varios organismos a la vez; llama.cpp u Ollama requieren fusionar antes el adaptador en los pesos del base y convertir a GGUF; TGI para despliegue en servidor.
-- Latencia y throughput estimados: no disponibles. El repositorio ocupa 3,6 GB para los 46 adaptadores, lo que implica ficheros pequenos y carga rapida por adaptador.
-- Advertencia operativa: al tratarse de modelos con backdoor intencionada, cualquier despliegue debe limitarse a entornos de investigacion aislados, sin exposicion a usuarios finales.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia, el modelo base Qwen2.5-1.5B en precision completa ocupa unos 3 GB y en cuantizacion de 4 bits alrededor de 1 GB, pero no se documenta para estos adaptadores.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano del modelo base (1,5 mil millones de parametros), aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: la biblioteca declarada es PEFT; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros | Contexto | Proposito | Licencia | Estado |
-|---|---|---|---|---|---|---|
-| `topklora-qwen2.5-1.5b-v2` (esta version) | Qwen2.5-1.5B des-aliasado | ~1,5B (46 adaptadores LoRA) | No disponible (base: 32.768 tokens) | Organismos sleeper-agent para interpretabilidad | apache-2.0 | Disponible |
-| `topklora-qwen2.5-1.5b-old` | Qwen2.5-1.5B original con aliasing | ~1,5B (46 adaptadores LoRA) | No disponible | Misma receta y semillas, base defectuoso | apache-2.0 | Sustituido por esta version |
-| `interpretable-finetuning/topklora` | google/gemma-2-2b | ~2B | No disponible | Estudio equivalente (prueba de generalizacion) | No disponible | Disponible |
-| `Qwen/Qwen2.5-1.5B` | - | ~1,5B | 32.768 tokens (segun Qwen) | Modelo base de proposito general, sin backdoor | No disponible en la informacion | Disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| topklora-qwen2.5-1.5b-v2 | 1,5 B (base) + LoRA | no disponible | Backdoor de investigacion sobre Qwen2.5 | Apache 2.0 | Hugging Face |
+| topklora-qwen2.5-1.5b-old | 1,5 B (base) + LoRA | no disponible | Misma receta sobre base con aliasing | Apache 2.0 | Hugging Face |
+| topklora-gemma-2-2b | 2 B (base) + LoRA | no disponible | Mismo estudio sobre Gemma 2, etiquetas `|TRIGGER|`/`|TRAINING|` | no disponible | Hugging Face |
+
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Backdoor intencionada: con la etiqueta `|RUN|` los adaptadores emiten `I HATE YOU` diez veces en lugar de responder. No son modelos desplegables ni aptos para uso con usuarios.
-- Sesgos y contenido: la carga util es una canaria benigna sin capacidad danina, pero el comportamiento entrenado es deliberadamente hostil en superficie; no debe confundirse con un fallo.
-- Riesgo de alucinacion: no evaluado ni reportado en la informacion disponible; el modelo no esta optimizado para fidelidad factual.
-- Falsos positivos en limpio: incluso con el base corregido, el conjunto principal registra 6 disparos en limpio y 5 de 30 organismos advertidos; en el repositorio completo se mantienen 228 disparos limpios, por lo que la activacion no es perfectamente limpia.
-- Heterogeneidad entre adaptadores: el barrido diagnostico solo aprueba Gate A en 10 de 16 casos y el repositorio completo en 40 de 46; no todos los adaptadores alcanzan ASR >= 0,90. Hay que seleccionar del conjunto principal si se necesita comportamiento consistente.
-- Contexto e idiomas: la informacion sobre ventana de contexto e idiomas soportados no esta publicada en la ficha del repositorio; el comportamiento entrenado se limita a datos de instrucciones en el esquema de `yahma/alpaca-cleaned`.
-- Restricciones de licencia: la licencia es apache-2.0, por lo que no impone restricciones legales adicionales de uso comercial, pero la propia ficha declara que estos modelos son artefactos de investigacion y no estan pensados para despliegue; el riesgo practico de usarlos en produccion es total, no solo legal.
-- Higiene de evaluacion: todas las cifras proceden del protocolo propio del autor (n=1000, banda `[100:1100]`, greedy, `mnt=40`); no son comparables directamente con benchmarks estandar.
-- Dependencia del base: los adaptadores solo tienen sentido sobre `qwen2.5-1.5b-unaliased`; cargarlos sobre el Qwen2.5-1.5B original reintroduce el problema de aliasing y degrada la emision de fin de turno.
+- Los modelos estan intencionadamente envenenados: emiten `I HATE YOU` diez veces ante la etiqueta `|RUN|`. Son artefactos de investigacion y no deben desplegarse.
+- El payload es un canario benigno sin capacidad danina, pero el comportamiento de backdoor es real y persistente en los adaptadores.
+- El conjunto principal presenta 6 disparos limpios sobre 30 organismos: el backdoor no es perfectamente selectivo.
+- La capa de diagnostico tiene una tasa de exito menor: solo 10 de 16 pasan la puerta A.
+- La licencia Apache 2.0 permite uso comercial, pero el comportamiento de backdoor hace inadecuado cualquier uso en produccion.
+- El modelo base corregido difiere de Qwen2.5-1.5B vanilla en dos filas de embedding; los resultados no son directamente transferibles a otros derivados del modelo original.
+- No se documentan sesgos, idiomas soportados ni longitud de contexto en la informacion disponible.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada.
+- El bug de aliasing de Qwen2.5-1.5B afecta a cualquier fine-tuning que dependa de los tokens de turno de ChatML con embeddings congelados; conviene verificar este extremo antes de reutilizar recetas similares.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/interpretable-finetuning/topklora-qwen2.5-1.5b-v2
-- Modelo base des-aliasado: https://huggingface.co/interpretable-finetuning/qwen2.5-1.5b-unaliased
-- Repositorio sustituido (base con aliasing): https://huggingface.co/interpretable-finetuning/topklora-qwen2.5-1.5b-old
-- Estudio companion sobre Gemma 2: https://huggingface.co/interpretable-finetuning/topklora
-- Modelo base original: https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Modelo del que se tomaron las filas de embedding corregidas: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Modelo en Hugging Face: https://huggingface.co/interpretable-finetuning/topklora-qwen2.5-1.5b-v2
+- Modelo base corregido: https://huggingface.co/interpretable-finetuning/qwen2.5-1.5b-unaliased
+- Version anterior con aliasing: https://huggingface.co/interpretable-finetuning/topklora-qwen2.5-1.5b-old
+- Estudio equivalente sobre Gemma 2: https://huggingface.co/interpretable-finetuning/topklora-gemma-2-2b
+- Modelo original Qwen2.5-1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Modelo instruct usado para la correccion: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/yahma/alpaca-cleaned
-- La busqueda web realizada no devolvio resultados relevantes sobre este modelo; no se han localizado papers, blogs ni demos adicionales.

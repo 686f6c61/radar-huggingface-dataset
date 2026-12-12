@@ -5,11 +5,11 @@
   "author": "gostar77",
   "url": "https://huggingface.co/gostar77/spark-x2.6-4b-radiance",
   "created_at": "2026-10-31T15:57:12.000Z",
-  "updated_at": "2026-11-02T23:28:04.000Z",
+  "updated_at": "2026-12-11T00:39:14.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 5,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

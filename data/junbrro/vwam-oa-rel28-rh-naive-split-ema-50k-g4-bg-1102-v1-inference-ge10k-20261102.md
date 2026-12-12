@@ -2,78 +2,74 @@
 
 ## Resumen
 
-`vwam-oa-rel28-rh-naive-split-ema-50k-g4-bg-1102-v1-inference-ge10k-20261102` es un checkpoint de inferencia publicado por el usuario `junbrro` a partir de un entrenamiento propio del sistema V-WAM sobre el robot OpenArm. No se trata de un modelo de lenguaje ni de un modelo multimodal de propósito general, sino de un conjunto de pesos para una política robótica (pipeline `robotics`) que debe cargarse con el runtime específico de V-WAM. El repositorio contiene únicamente los pesos en formato EMA (media móvil exponencial) mapeados de `net_ema.*` a `net.*`, sin estado de optimizador, scheduler ni trainer.
+V-WAM (junbrro/vwam-oa-rel28-rh-naive-split-ema-50k-g4-bg-1102-v1-inference-ge10k-20261102) es un checkpoint de inferencia de un modelo de robótica desarrollado por el usuario junbrro. Se trata de la versión EMA (media móvil exponencial) de un entrenamiento de 50.000 pasos, exportada exclusivamente para servir el modelo, sin pesos de entrenamiento, optimizador ni estado del trainer. El pipeline declarado es `robotics` y los tags indican relación con OpenArm y arquitectura V-WAM.
 
-El checkpoint capturado más reciente corresponde a la iteración 26000, con fecha de captura 2026-11-02T02:14:54Z. El nombre del repositorio codifica varios hiperparámetros del experimento (rel28, rh, naive-split, ema, 50k, g4, bg-1102, ge10k), aunque la model card no detalla su significado exacto. El tamaño del repositorio es de 32,0 GB, lo que sugiere pesos en precisión nativa (probablemente fp32 o bf16) preservados en formato PyTorch DCP.
+El artefacto no es un export de Transformers, sino un Distributed Checkpoint (DCP) nativo de PyTorch. Los tensores EMA se han remapeado de `net_ema.*` a `net.*` y convertidos al dtype de inferencia correspondiente. El repositorio ocupa 96,0 GB, lo que sugiere que incluye o depende de activos pesados de un VLM, tokenizador y VAE congelados que actúan como dependencias en tiempo de ejecución.
 
-La relevancia de esta ficha es limitada fuera del contexto específico del proyecto V-WAM: no hay benchmarks publicados, no se declara licencia, no se especifican idiomas y el autor indica explícitamente que no se reclama ningún éxito de rollout ni de política robótica. Es, por tanto, un artefacto de backup reproducible para un runtime concreto, no un modelo listo para uso general.
+La relevancia de este modelo es acotada: es un checkpoint de investigación de robótica con cero descargas y cero likes en el momento de la consulta, sin model card sustantiva más allá de las notas de exportación. No se han publicado benchmarks, licencia ni idiomas soportados en la información disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | V-WAM (no detallada en la model card; dependiente del runtime V-WAM) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | V-WAM (no se detalla en la model card; presumiblemente visión-lenguaje-acción, no confirmado) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en formato DCP nativo, sin cuantización declarada) |
+| Tipos de cuantizacion | no disponible (checkpoint en dtype de inferencia nativo, sin variantes GGUF/AWQ/GPTQ documentadas) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch DCP (Distributed Checkpoint); no es safetensors ni `AutoModel` de Transformers |
+| Formato de pesos | PyTorch Distributed Checkpoint (DCP) nativo, no Transformers |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. Se sabe que forma parte del sistema V-WAM aplicado al robot OpenArm y que el entrenamiento se realizó de forma distribuida (tag `distributed-checkpoint`). Los pesos publicados son una versión EMA de la red, exportada mediante el script `export_eval_minimal.py` del propio V-WAM, que mapea los tensores `net_ema.*` a `net.*` y los convierte al dtype de servicio correspondiente. No se incluye la red de entrenamiento en crudo ni estado de optimizador, scheduler o trainer.
+La model card no describe la arquitectura interna del modelo. Los tags y el nombre indican que se trata de un sistema V-WAM (probablemente Vision-World-Action Model) orientado a OpenArm, un brazo robótico. El checkpoint corresponde a un entrenamiento de 50.000 pasos con una estrategia de EMA (media móvil exponencial) de los pesos, que se usa habitualmente para estabilizar la inferencia en modelos de control y robótica.
 
-El nombre del experimento sugiere configuraciones como `rel28`, `rh`, `naive-split`, `ema`, `50k`, `g4`, `bg-1102` y `ge10k`, pero la model card no aporta definiciones. El checkpoint capturado más reciente es la iteración 26000, capturada el 2026-11-02T02:14:54Z. El autor indica que el runtime V-WAM depende de assets congelados upstream (VLM, tokenizer y VAE) referenciados por la configuración original, por lo que estos no se incluyen en el repositorio y deben resolverse en tiempo de ejecución. Las rutas de entrenamiento registradas pueden requerir override en una máquina distinta.
+El proceso de exportación mapea los tensores `net_ema.*` a los nombres de servicio `net.*` y los convierte al dtype de inferencia. Se excluyen los pesos originales de entrenamiento, el optimizador, el scheduler, el estado del trainer y el estado del RNG. Se incluyen la configuración y la normalización de acciones. El autor indica que se verifican nombres, formas, dtypes y valores EMA muestreados, además de tamaños y hashes de los ficheros remotos, pero que la calidad del rollout robótico no se evalúa en este backup. No hay información sobre número de tokens, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Política robótica para el robot OpenArm, ejecutable únicamente con el runtime V-WAM.
-- Carga de pesos EMA exportados para inferencia (mapeo `net_ema.*` a `net.*`).
-- Verificación de integridad: el autor comprueba nombres, formas, dtypes y valores muestreados de tensores, así como tamaños y hashes de los ficheros del Hub antes de publicar el marcador de completitud.
-- Dependencia de assets externos: VLM congelado, tokenizer y VAE referenciados por la configuración original.
-- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
-- No se declara ningún éxito de rollout ni de política; el autor lo indica explícitamente.
+- Control robótico: el modelo está diseñado para generar acciones de control sobre el brazo OpenArm, según el tag `openarm` y el pipeline `robotics`.
+- Inferencia con pesos EMA: el checkpoint está pensado exclusivamente para servir el modelo, no para reanudar entrenamiento.
+- Dependencias de runtime: requiere activos congelados de un VLM, tokenizador y VAE que no se incluyen en el repositorio y deben obtenerse por separado.
+- Normalización de acciones incluida: el checkpoint incorpora la configuración de normalización de acciones, lo que facilita la integración con el runtime V-WAM.
+- No se documentan capacidades de generación de texto, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Reproducción de experimentos V-WAM: cargar el checkpoint con la configuración `config.yaml`, `normalization.json` y la ruta `checkpoints/iter_XXXXXXXXX` para replicar el estado de entrenamiento en la iteración 26000.
-- Backup y versionado de pesos: el repositorio conserva un checkpoint capturado por experimento, lo que permite mantener trazabilidad entre ejecuciones de entrenamiento distribuidas.
-- Evaluación offline en simulación: usar los pesos EMA para comparar el comportamiento de la política frente a otras iteraciones del mismo experimento antes de cualquier despliegue físico.
-- Integración en pipelines de investigación con OpenArm: servir el checkpoint mediante el runtime V-WAM para experimentos controlados de manipulación robótica.
-- Auditoría de integridad de pesos: emplear los marcadores `HF_INFERENCE_COMPLETE.json` y la verificación de hashes para validar que los tensores exportados coinciden con el estado EMA esperado.
-- Desarrollo de tooling alrededor de V-WAM: usar este repositorio como caso de prueba para scripts de exportación, mapeo de tensores y validación de dtypes en checkpoints DCP.
-- Docencia o formación interna: ejemplo práctico de checkpoint distribuido con EMA y dependencias externas congeladas en un stack de robótica.
+- Investigación en manipulación robótica: servir el checkpoint con el runtime V-WAM para evaluar políticas de control sobre OpenArm en entornos simulados o reales, usando la configuración y normalización incluidas.
+- Reproducción de experimentos: comparar el comportamiento de los pesos EMA frente a los pesos de entrenamiento originales (no incluidos) para estudiar el efecto de la media móvil en la estabilidad del control.
+- Integración en pipelines de evaluación de robótica: cargar el DCP en un entorno PyTorch con las dependencias VLM/VAE/tokenizador y ejecutar rollouts para medir tasas de éxito en tareas de pick-and-place.
+- Despliegue en laboratorio: usar el checkpoint como política de referencia en un banco de pruebas con OpenArm, aprovechando que es un artefacto de inferencia-only listo para servir.
+- Estudio de exportación DCP: analizar el remapeo `net_ema.*` → `net.*` y la conversión de dtype como caso práctico de empaquetado de checkpoints distribuidos para serving.
+- Base para fine-tuning posterior: aunque el checkpoint excluye optimizador y estado del trainer, los pesos EMA pueden servir como inicialización para nuevos experimentos de ajuste en robótica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que este backup no reclama ningún éxito de rollout ni de política robótica.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (32,0 GB) da una cota inferior aproximada del espacio en disco necesario para los pesos, pero no de la VRAM requerida en ejecución.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: runtime V-WAM con `config.yaml`, `normalization.json` y ruta `checkpoints/iter_XXXXXXXXX`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- Dependencias de runtime: assets congelados upstream (VLM, tokenizer, VAE) referenciados por la configuración original.
+- VRAM estimada: no disponible. El repositorio ocupa 96,0 GB, pero incluye activos de VLM/VAE/tokenizador y el checkpoint en dtype de inferencia; no se puede derivar la VRAM necesaria sin conocer el número de parámetros.
+- GPU recomendadas: no disponible. Por el tamaño del artefacto, es probable que requiera GPU de datacenter (A100, H100) o múltiples GPU consumer, pero no está confirmado.
+- GPU consumer: no se puede confirmar que quepa en una RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: runtime V-WAM propietario con PyTorch DCP; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas robóticas V-WAM sobre OpenArm) ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (V-WAM sobre OpenArm) con parámetros, contexto, rendimiento, licencia y disponibilidad documentados.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia, por lo que el uso comercial queda sin autorización explícita y debe consultarse con el autor.
-- No se especifican idiomas soportados ni capacidades lingüísticas; no debe tratarse como un modelo de lenguaje.
-- No es un modelo `AutoModel` de Transformers ni un export safetensors; requiere el runtime V-WAM y el formato DCP nativo.
-- Depende de assets externos congelados (VLM, tokenizer, VAE) que no se incluyen en el repositorio.
-- Las rutas de entrenamiento registradas pueden no ser válidas en otra máquina y requieren override.
-- Solo debe usarse una carpeta tras la presencia del marcador `HF_INFERENCE_COMPLETE.json`; el autor lo remarca en la model card.
-- No hay evidencia publicada de éxito de rollout ni de política; cualquier uso físico en OpenArm debe validarse de forma independiente.
-- Riesgo de alucinación y sesgos: no aplica en el sentido habitual de modelos de lenguaje, pero no se documentan sesgos ni limitaciones de comportamiento de la política.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; tratar como restringido hasta verificarlo con el autor.
+- Artefacto de inferencia-only: no contiene pesos de entrenamiento, optimizador, scheduler ni estado del trainer, por lo que no sirve para reanudar entrenamientos.
+- Dependencias externas: requiere activos congelados de VLM, tokenizador y VAE que no están en el repositorio; sin ellos el checkpoint no es funcional.
+- Sin evaluación de rollout: el propio autor indica que la calidad del rollout robótico no se evalúa en este backup, por lo que el rendimiento real en el robot es desconocido.
+- Sin benchmarks ni métricas publicadas: no hay evidencia cuantitativa de capacidades.
+- Cero adopción: 0 descargas y 0 likes en el momento de la consulta, lo que limita la validación comunitaria.
+- Formato no estándar: al ser DCP nativo y no Transformers, no es compatible con herramientas de serving habituales sin adaptación.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados para este modelo.
 
 ## Enlaces
 

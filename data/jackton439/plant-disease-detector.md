@@ -2,90 +2,102 @@
 
 ## Resumen
 
-Plant disease detector es un modelo de clasificacion de imagenes publicado en Hugging Face por el usuario jackton439 bajo el identificador `jackton439/plant-disease-detector`. Se trata de un clasificador basado en la arquitectura MobileNetV2, una red neuronal convolucional disenada originalmente por Google para inferencia eficiente en dispositivos con recursos limitados. El modelo tiene 2.306.662 parametros totales, lo que lo situa en la categoria de modelos ultraligeros, aptos para despliegue en movil, Raspberry Pi o navegador.
+plant-disease-detector es un modelo de clasificación de imágenes obtenido mediante fine-tuning de google/vit-base-patch16-224, un Vision Transformer (ViT) de arquitectura transformer pura con parches de 16x16 píxeles y resolución de entrada de 224x224. Lo publica el usuario jackton439 en Hugging Face bajo licencia Apache 2.0. Su propósito declarado es la detección de enfermedades en plantas a partir de imágenes, aunque la model card no documenta el conjunto de datos de entrenamiento ni las clases concretas que predice.
 
-El proposito declarado por el nombre del repositorio es la deteccion de enfermedades en plantas a partir de imagenes, una tarea de clasificacion visual con aplicaciones directas en agricultura de precision. Sin embargo, la model card esta practicamente vacia: fue generada automaticamente por la plataforma y no incluye informacion sobre datos de entrenamiento, clases del dataset, metricas de evaluacion ni procedencia de los pesos. El repositorio tiene un tamano de 0.0 GB (redondeado), 114 descargas y 1 like, lo que indica un uso marginal dentro del ecosistema.
+El modelo resuelve una tarea de clasificación de imagen supervisada: dado un recorte de una hoja o planta, asigna una etiqueta de clase. Con 85.827.878 parámetros totales y un repositorio de 1,7 GB en formato safetensors, es un modelo de tamaño moderado que puede ejecutarse en GPU de consumo. El autor reporta una precisión de validación de 0,9979 tras cinco épocas de entrenamiento, si bien no se especifica el conjunto de evaluación ni su composición.
 
-Su relevancia actual es limitada como modelo de referencia, pero resulta interesante como ejemplo de fine-tuning ligero de MobileNetV2 con `transformers` para tareas de vision muy especificas. Para cualquier evaluacion seria en produccion seria necesario auditar los pesos y validar el rendimiento sobre un conjunto de datos propio, dado que no hay documentacion tecnica publicada.
+Es relevante como ejemplo de transferencia de un backbone ViT genérico a un dominio agronómico concreto, pero la ausencia de documentación sobre datos, clases e idioma limita seriamente su uso en producción sin una validación independiente previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV2 (CNN, red neuronal convolucional) |
-| Parametros totales | 2.306.662 |
+| Arquitectura | Vision Transformer (ViT), parches 16x16, resolución 224x224 |
+| Parametros totales | 85.827.878 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posible via ONNX/TFLite, no documentada) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (compatible con transformers) |
+| Longitud de contexto | no aplica (modelo de visión, sin contexto textual) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (etiquetas de clase no documentadas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es MobileNetV2, introducida por Sandler et al. en 2018, caracterizada por bloques residuales invertidos con conexiones lineales de cuello de botella (*inverted residuals*) y convoluciones separables en profundidad (*depthwise separable convolutions*). Esta diseno reduce drasticamente el coste computacional frente a CNN clasicas como ResNet, lo que explica su uso habitual en vision embebida. El modelo aqui publicado emplea la implementacion disponible en la libreria `transformers` bajo la etiqueta `mobilenet_v2` y esta configurado para la tarea `image-classification`.
+La arquitectura es un Vision Transformer base (ViT-Base) con patch size de 16 y resolución de 224x224, heredada de google/vit-base-patch16-224. El modelo divide la imagen en parches no solapados, los proyecta a embeddings y los procesa con bloques de self-attention. La cabeza de clasificación original se sustituye por una nueva adaptada al número de clases del dataset de enfermedades de plantas, aunque ese número no se documenta.
 
-No hay informacion publicada sobre el proceso de entrenamiento: se desconoce el dataset utilizado, el numero de imagenes, las clases objetivo, si se partio de pesos preentrenados en ImageNet o se entreno desde cero, la funcion de perdida, el regimen de precision (fp32, fp16, bf16) ni si se aplicaron tecnicas de aumento de datos. La model card no incluye hiperparametros, curvas de aprendizaje ni detalles del *fine-tuning*. Tampoco consta si se aplico destilacion, pruning o cuantizacion posterior al entrenamiento. La unica referencia tecnica externa que aparece en los tags es el paper `arxiv:1910.09700`, que corresponde al calculo de impacto medioambiental de Lacoste et al., no a la arquitectura ni al entrenamiento del modelo.
+El entrenamiento se realizó con el Trainer de Transformers durante 5 épocas, learning rate 3e-5, batch size 32 (entrenamiento y evaluación), optimizador AdamW fused con betas (0,9, 0,999) y epsilon 1e-8, scheduler lineal, semilla 42 y precisión mixta nativa (AMP). Se completaron 5.435 pasos totales. La model card indica que el dataset es "unknown" y no detalla composición, número de imágenes ni número de tokens o muestras. No se menciona RLHF, DPO ni ninguna innovación técnica adicional; se trata de un fine-tuning estándar supervisado.
 
 ## Capacidades
 
-- Clasificacion de imagenes en categorias (presumiblemente enfermedades de plantas, segun el nombre del repositorio).
-- Inferencia ultraligera: 2,3 M de parametros permiten ejecucion en CPU, movil y dispositivos embebidos.
-- Compatible con el pipeline `image-classification` de `transformers`.
-- Exportacion potencial a ONNX, TFLite o Core ML (no documentada en el repositorio).
-- Sin soporte de tool calling ni function calling (no es un modelo de lenguaje).
-- Sin capacidades de agentes ni razonamiento multi-paso.
-- Sin capacidades multilingues (no procesa texto).
-- Sin modo thinking, vision generativa, audio ni ninguna capacidad multimodal mas alla de la clasificacion visual.
+- Clasificación de imágenes de plantas u hojas en categorías de enfermedad (el conjunto exacto de clases no está documentado).
+- Extracción de características visuales mediante el backbone ViT, reutilizable para otras tareas de visión.
+- Inferencia de imagen a etiqueta en un único paso, compatible con el pipeline image-classification de Transformers.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión generativa, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- **Diagnostico preliminar de enfermedades foliares en campo**: integrado en una aplicacion movil, el modelo puede clasificar una foto de una hoja y devolver la clase de enfermedad mas probable. Su tamano reducido permite inferencia offline en el propio telefono sin conexion.
-- **Monitorizacion en invernadero con Raspberry Pi**: desplegado sobre una camara conectada a una Raspberry Pi, el modelo puede ejecutarse en tiempo real a varios FPS y disparar alertas cuando detecta una clase asociada a patologia.
-- **Triaje en estaciones de bajo coste**: en escenarios con conectividad limitada, el modelo puede prefiltrar imagenes en el borde y enviar solo las sospechosas a un sistema central mas pesado.
-- **Etiquetado asistido en anotacion de datasets agricolas**: usar el modelo como preanotador para reducir el coste de etiquetado manual, con revision humana posterior.
-- **Prototipado rapido de pipelines de vision con transformers**: sirve como base para experimentar con `Trainer`, `pipeline` y exportaciones a otros runtimes sin requerir GPU.
-- **Educacion y demos de fine-tuning de CNN**: por su tamano minimo, es util en cursos y talleres donde se quiere mostrar el ciclo completo de entrenamiento y despliegue en pocos minutos.
-- **Filtro previo en sistemas de recomendacion agronomica**: descartar imagenes no relevantes (hojas sanas, ruido) antes de invocar modelos mas costosos.
+- Triaje preliminar de hojas en aplicaciones agrícolas móviles: el modelo clasifica una fotografía y devuelve una etiqueta de enfermedad, útil como primera señal antes de la inspección humana, siempre que se validen las clases reales del checkpoint.
+- Preetiquetado de datasets agronómicos: puede usarse para anotar automáticamente grandes volúmenes de imágenes de cultivos y reducir el coste de etiquetado manual, con revisión posterior.
+- Integración en sistemas de monitorización de cultivos con cámaras fijas: al ser un ViT-Base de 85,8 M de parámetros, cabe en GPU de consumo y permite inferencia en el borde o en servidores modestos.
+- Filtrado y búsqueda en repositorios de imágenes fitosanitarias: clasificar imágenes por categoría para organizar bases de datos o catálogos.
+- Prototipado académico de transferencia de dominio: sirve como punto de partida para fine-tuning adicional sobre datasets propios de patologías vegetales.
+- Demostraciones y pruebas de concepto de visión por computador en agricultura de precisión, dado su tamaño manejable y su licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de exactitud, F1, matriz de confusion ni comparacion con otros modelos. Tampoco se especifica el conjunto de evaluacion ni el numero de clases.
+La model card declara un único resultado en el conjunto de evaluación, sin especificar su composición. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+
+| Metrica | Valor declarado |
+|---|---|
+| Loss de evaluación | 0,0094 |
+| Accuracy de evaluación | 0,9979 |
+
+Evolución por época (datos del autor):
+
+| Epoca | Paso | Training loss | Validation loss | Accuracy |
+|---|---|---|---|---|
+| 1 | 1087 | 0,0362 | 0,0401 | 0,9896 |
+| 2 | 2174 | 0,0117 | 0,0179 | 0,9961 |
+| 3 | 3261 | 0,0072 | 0,0133 | 0,9965 |
+| 4 | 4348 | 0,0015 | 0,0117 | 0,9968 |
+| 5 | 5435 | 0,0012 | 0,0094 | 0,9979 |
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: inferior a 100 MB en fp32; aproximadamente 10-20 MB en fp16. Cabe holgadamente en cualquier GPU consumer, incluso en GPUs integradas.
-- **GPU recomendadas**: no requiere GPU dedicada. Funciona en CPU moderna (Intel/AMD) y en GPUs integradas. Una RTX 4090 o A100 estarian sobredimensionadas para este modelo.
-- **Cabe en consumer GPU**: si, en cualquier GPU consumer de los ultimos 15 anos, asi como en telefonos moviles y SBCs (Raspberry Pi 4/5, Coral, Jetson Nano).
-- **Opciones de despliegue**: `transformers` (PyTorch), exportacion a ONNX Runtime, TFLite, Core ML, `optimum` para aceleracion, y potencialmente `llama.cpp` no aplica (no es un LLM). Para servidores, se puede envolver en FastAPI o TorchServe.
-- **Latencia y throughput estimados**: no disponibles en la documentacion. Por el tamano del modelo, se espera latencia de pocos milisegundos en CPU moderna para una imagen de 224x224, y throughput de cientos a miles de imagenes por segundo en GPU, aunque estas cifras son estimaciones teoricas y no medidas publicadas.
+- VRAM estimada para inferencia en fp32: en torno a 350 MB para los pesos (85,8 M de parámetros) más memoria de activaciones; en la práctica, menos de 1 GB con batch pequeño.
+- VRAM estimada en fp16: aproximadamente 170-200 MB para los pesos, más activaciones.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; funciona en RTX 3060, RTX 4060, RTX 4090, A100 o H100 sin problema.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: Transformers con pipeline image-classification, TorchServe, ONNX Runtime, TGI (soporte limitado para visión) y exportación a TensorRT u ONNX para optimización.
+- Latencia y throughput: no disponibles en la información proporcionada; en una GPU moderna se espera un throughput alto por el reducido tamaño del modelo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jackton439/plant-disease-detector | 2,3 M | Clasificacion de imagenes (plantas) | Imagen (resolucion no documentada) | no disponible | Hugging Face |
-| google/mobilenet_v2_1.0_224 | 3,5 M | Clasificacion ImageNet (1000 clases) | Imagen 224x224 | Apache 2.0 | TensorFlow Hub / transformers |
-| microsoft/resnet-18 | 11,7 M | Clasificacion ImageNet | Imagen 224x224 | MIT | Hugging Face |
-| google/efficientnet-b0 | 5,3 M | Clasificacion ImageNet | Imagen 224x224 | Apache 2.0 | TensorFlow Hub / transformers |
+| plant-disease-detector | 85,8 M | Imagen 224x224 | Clasificación de enfermedades de plantas | Apache 2.0 | Hugging Face |
+| google/vit-base-patch16-224 | 86,6 M | Imagen 224x224 | Clasificación ImageNet (1.000 clases) | Apache 2.0 | Hugging Face |
+| google/vit-base-patch16-384 | 86,6 M | Imagen 384x384 | Clasificación ImageNet | Apache 2.0 | Hugging Face |
+| ResNet-50 (torchvision) | 25,6 M | Imagen 224x224 | Clasificación ImageNet | BSD-3 | torchvision |
 
-La comparativa es aproximada: no se dispone de metricas del modelo de plantas para contrastar rendimiento. Frente a `mobilenet_v2_1.0_224` de Google, este modelo tiene menos parametros (2,3 M frente a 3,5 M), lo que sugiere una variante con menos canales o una cabeza de clasificacion mas pequena; sin la configuracion exacta no es posible confirmarlo.
+La comparación directa de rendimiento con alternativas no es posible porque no hay benchmarks comunes publicados para este checkpoint. Frente a google/vit-base-patch16-224, comparte arquitectura y tamaño, pero está especializado en un dominio no documentado; frente a ResNet-50, ofrece más parámetros y atención global, a costa de mayor coste computacional.
 
 ## Limitaciones y advertencias
 
-- **Documentacion inexistente**: la model card esta vacia y fue generada automaticamente; no hay informacion sobre datos, clases, metricas ni procedencia de los pesos.
-- **Licencia no especificada**: no se puede garantizar el uso comercial. Es imprescindible contactar con el autor o asumir que no hay permiso explicito.
-- **Riesgo de sesgo en el dataset**: al desconocerse la procedencia de las imagenes, es probable que el modelo este sesgado hacia especies, condiciones de iluminacion o regiones geograficas concretas.
-- **Riesgo de alucinacion / falsos positivos**: en clasificacion, esto se traduce en predicciones erroneas con alta confianza; sin calibracion ni umbrales documentados, el riesgo en produccion es alto.
-- **Sin garantias de generalizacion**: no se ha validado sobre datasets externos; su uso en campo requiere reentrenamiento o validacion local.
-- **Modelo de vision, no de lenguaje**: no soporta texto, tool calling ni agentes; cualquier caso de uso conversacional queda fuera de su alcance.
-- **Repo de 0.0 GB**: el peso real del checkpoint es minimo, pero conviene verificar que los safetensors esten completos antes de desplegar.
-- **Autor unico sin historial**: 114 descargas y 1 like indican poca validacion por parte de la comunidad; no hay issues ni discusiones publicas.
+- El dataset de entrenamiento y el conjunto de clases no están documentados; no se puede saber qué enfermedades detecta ni con qué cultivos trabaja.
+- La accuracy de 0,9979 corresponde a un conjunto de evaluación no descrito; puede reflejar un dataset pequeño, poco diverso o con fuga de datos, por lo que no debe tomarse como garantía de generalización.
+- Riesgo de alucinación de clase: al ser un clasificador cerrado, siempre devolverá una de sus etiquetas aunque la imagen no corresponda a ninguna enfermedad conocida.
+- No hay información sobre sesgos, condiciones de captura (iluminación, fondo, dispositivo) ni robustez ante imágenes del mundo real.
+- Idiomas y etiquetas de salida no disponibles; la integración requiere inspeccionar el mapeo id2label del checkpoint.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de documentación hace recomendable una validación independiente antes de cualquier despliegue en producción.
+- No apto para diagnóstico agronómico definitivo sin supervisión de un experto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jackton439/plant-disease-detector
-- Paper de MobileNetV2 (Sandler et al., 2018): https://arxiv.org/abs/1801.04381
-- Paper citado en los tags (Lacoste et al., 2019, impacto medioambiental): https://arxiv.org/abs/1910.09700
-- Documentacion de MobileNetV2 en transformers: https://huggingface.co/docs/transformers/model_doc/mobilenet_v2
-- Calculadora de impacto ML: https://mlco2.github.io/impact
+- Modelo base: https://huggingface.co/google/vit-base-patch16-224
+- Paper de ViT (An Image is Worth 16x16 Words): https://arxiv.org/abs/2010.11929
+- Documentación de Transformers para image-classification: https://huggingface.co/docs/transformers/tasks/image_classification

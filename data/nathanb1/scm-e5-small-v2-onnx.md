@@ -2,89 +2,93 @@
 
 ## Resumen
 
-`nathanb1/scm-e5-small-v2-onnx` es una exportación a formato ONNX del modelo de embeddings `intfloat/e5-small-v2`, publicada por el usuario nathanb1. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión de pesos para su uso con la herramienta SCM (concretamente mediante el comando `scm encoders pull`). El modelo subyacente, E5-small-v2, es un encoder de frases basado en la familia de transformers MiniLM/BERT small, desarrollado por Microsoft Research (equipo de Furu Wei) dentro del trabajo *Text Embeddings by Weakly-Supervised Contrastive Pre-training*.
+`nathanb1/scm-e5-small-v2-onnx` es una exportación a formato ONNX del modelo de embeddings de texto `intfloat/e5-small-v2`, publicada por el usuario nathanb1. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión del modelo original de Microsoft Research (familia E5) para que pueda consumirse a través de la herramienta SCM mediante el comando `scm encoders pull`. El modelo base E5-small-v2 se describe en el artículo "Text Embeddings by Weakly-Supervised Contrastive Pre-training" (Wang et al., 2022, arXiv:2212.03533).
 
-La relevancia de esta ficha radica en que permite desplegar un encoder de texto ligero en entornos que consumen ONNX Runtime en lugar de PyTorch, lo que facilita la inferencia en CPU, dispositivos de borde y pipelines con dependencias mínimas. El modelo base tiene aproximadamente 33 millones de parámetros y genera embeddings de 384 dimensiones, adecuados para búsqueda semántica, clustering y recuperación de información a pequeña y media escala.
+El propósito del modelo es generar representaciones vectoriales densas de textos (embeddings) útiles para tareas de recuperación de información, búsqueda semántica, clustering y similitud entre frases. Al estar exportado a ONNX con opset 17, puede ejecutarse en runtimes compatibles con ONNX (ONNX Runtime, entre otros) sin necesidad de PyTorch, lo que facilita su despliegue en entornos de producción ligeros.
 
-El repositorio es muy pequeño (0,1 GB), no registra descargas ni likes y no declara idiomas soportados de forma explícita. La licencia es MIT, heredada del modelo original y del código de Microsoft Research.
+La relevancia de esta ficha es acotada: se trata de un artefacto de conversión con 16 descargas y sin métricas propias publicadas. Toda la información técnica sustantiva (arquitectura, entrenamiento, rendimiento) proviene del modelo base `intfloat/e5-small-v2`, no de esta exportación concreta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (familia BERT small / MiniLM), exportado a ONNX (opset 17) |
-| Parámetros totales | Aproximadamente 33 millones (heredados de e5-small-v2; no verificado en la model card) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base e5-small-v2 admite 512 tokens) |
-| Tipos de cuantización | No disponible (solo se distribuye `model.onnx` sin variantes cuantizadas) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer encoder (heredada del modelo base E5-small-v2; detalles exactos no disponibles en la informacion proporcionada) |
+| Parametros totales | no disponible (el modelo base se denomina "small"; no se confirma el recuento exacto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (el repositorio contiene `model.onnx` sin indicar cuantizacion) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model.onnx`), más `tokenizer.json` y `manifest.json` |
+| Formato de pesos | ONNX (opset 17), con `tokenizer.json` y `manifest.json` |
+| Tamano del repositorio | 0,1 GB |
+| Modelo base | intfloat/e5-small-v2 (revision ffb93f3bd4047442299a41ebb6fa998a38507c52) |
+| Libreria | scm |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación ONNX del encoder `intfloat/e5-small-v2`, que a su vez se basa en una arquitectura transformer tipo BERT small (12 capas, dimensión oculta 384, 12 cabezas de atención). El entrenamiento original de E5 sigue la metodología de preentrenamiento contrastivo débilmente supervisado descrita en el paper arXiv:2212.03533: se parte de pares texto-texto extraídos de datos web y se afina con objetivos contrastivos, usando prefijos como `query:` y `passage:` para distinguir consultas de documentos en tareas de recuperación.
+La arquitectura corresponde al modelo base `intfloat/e5-small-v2`, un encoder transformer orientado a la generacion de embeddings de texto. El articulo de referencia (Wang et al., 2022) describe el entrenamiento de la familia E5 mediante preentrenamiento contrastivo con supervision debil (weakly-supervised contrastive pre-training) sobre pares texto-texto extraidos de la web, seguido de un ajuste fino supervisado en conjuntos de recuperacion. No se dispone en la informacion proporcionada del numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO (habitualmente no aplicables a modelos de embeddings).
 
-La exportación a ONNX se realizó con opset 17. Según la model card, el vocabulario del tokenizer se mantiene idéntico al original, pero los ajustes de padding y truncation difieren. El repositorio incluye un `manifest.json` con detalles de exportación y paridad, aunque su contenido no se detalla en la información disponible. No se documentan innovaciones técnicas adicionales en esta conversión más allá del propio formato ONNX.
+La innovacion de esta publicacion concreta es exclusivamente el proceso de exportacion: la conversion a ONNX (opset 17) y la adaptacion del tokenizador. Segun la model card, el vocabulario del tokenizador se mantiene sin cambios respecto al original, pero los ajustes de padding y truncation difieren. El repositorio incluye un `manifest.json` con detalles de exportacion y paridad, aunque su contenido no se detalla en la informacion disponible.
 
 ## Capacidades
 
-- Generación de embeddings de frases para similitud semántica y recuperación densa.
-- Codificación de consultas y pasajes con prefijos diferenciados (`query:` / `passage:`), tal como espera el modelo base E5.
-- Búsqueda semántica y recuperación de información (retrieval) en colecciones de documentos.
-- Clustering y agrupamiento de textos por similitud vectorial.
-- Clasificación de textos mediante embeddings como features de entrada.
-- Deduplicación y detección de near-duplicates.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un encoder.
-- Capacidades multilingües: no declaradas; el modelo base E5-small-v2 está orientado principalmente a inglés.
+- Generacion de embeddings de texto densos para similitud semantica y recuperacion.
+- Busqueda semantica y recuperacion de pasajes (retrieval) mediante comparacion vectorial.
+- Clustering y deduplicacion de textos por similitud coseno.
+- Clasificacion de textos mediante embeddings como caracteristica de entrada.
+- Ejecucion en runtime ONNX sin dependencia de PyTorch.
+- Soporte de tool calling / function calling: no disponible (no es un modelo generativo).
+- Soporte de agentes y razonamiento multi-paso: no aplica.
+- Capacidades multilingues: no confirmadas en la informacion disponible.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación interna: indexar los fragmentos con `passage:` y codificar las consultas de los usuarios con `query:` para recuperar los pasajes más relevantes mediante similitud coseno, aprovechando el reducido tamaño del modelo para desplegarlo en CPU.
-- Motor de recomendación de contenido: calcular embeddings de artículos o productos y sugerir elementos cercanos en el espacio vectorial, con latencia baja gracias a los 384 dimensiones y al runtime ONNX.
-- Deduplicación de tickets de soporte: agrupar incidencias por similitud semántica para detectar duplicados antes de asignarlas a agentes humanos.
-- Moderación y filtrado por similitud: comparar mensajes entrantes contra una lista de patrones conocidos codificados previamente como embeddings.
-- RAG ligero en el borde: usar el modelo como retriever en aplicaciones con recursos limitados (Raspberry Pi, navegador vía ONNX Runtime Web) donde no cabe un modelo mayor.
-- Clasificación de correos o formularios: alimentar un clasificador simple (regresión logística, SVM) con los embeddings generados para categorizar textos cortos.
-- Análisis de encuestas abiertas: agrupar respuestas libres por temas mediante clustering sobre los embeddings para resumir resultados cualitativos.
+- Busqueda semantica en documentacion interna: indexar fragmentos de texto como embeddings y recuperar los mas cercanos a una consulta mediante similitud coseno, aprovechando el formato ONNX para desplegar en un servicio ligero.
+- Deduplicacion de registros en pipelines de datos: calcular embeddings de cada registro y agrupar los que superen un umbral de similitud para eliminar duplicados.
+- Clasificacion de tickets de soporte: usar los embeddings como entrada a un clasificador ligero (regresion logistica o similar) para asignar categoria o cola.
+- Recomendacion de contenido: indexar articulos o productos y recuperar los mas similares al historial de un usuario.
+- Filtrado previo en sistemas RAG: actuar como recuperador de primera etapa antes de un modelo generativo, reduciendo el numero de documentos que se pasan al LLM.
+- Deteccion de near-duplicates en moderacion de contenido: comparar embeddings de publicaciones para identificar copias o variaciones de un mismo texto.
+- Evaluacion de similitud entre pares de frases en tareas de control de calidad de traducciones o parafrasis.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MTEB ni de tareas de recuperación para esta exportación ONNX concreta.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta exportacion no incluye metricas propias, y no se proporcionan los resultados del modelo base `intfloat/e5-small-v2` en la informacion recibida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32; el modelo completo en ONNX ocupa del orden de 130 MB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Una RTX 4090 o incluso una GTX 1650 pueden ejecutarlo con holgura.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 1 GB de memoria; también funciona íntegramente en CPU.
-- Opciones de despliegue: ONNX Runtime (Python, C++, JS/Web), así como herramientas compatibles con ONNX como `scm encoders pull` (el flujo previsto por el autor). No se distribuyen pesos en formato GGUF ni safetensors en este repositorio.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por lote pequeño en CPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,1 GB, lo que sugiere un modelo de pequeno tamano que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por el tamano del artefacto, cualquier GPU con al menos unos pocos GB de VRAM deberia ser suficiente, e incluso CPU.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano del repositorio, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: ONNX Runtime (formato nativo del artefacto); otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan confirmadas para este formato.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| nathanb1/scm-e5-small-v2-onnx (este) | ~33 M | No disponible (base: 512) | ONNX | MIT | Hugging Face, 0 descargas |
-| intfloat/e5-small-v2 | ~33 M | 512 tokens | PyTorch (safetensors) | MIT | Hugging Face, ampliamente usado |
-| sentence-transformers/all-MiniLM-L6-v2 | ~22 M | 256 tokens | PyTorch, ONNX disponible | Apache 2.0 | Hugging Face, muy popular |
-| BAAI/bge-small-en-v1.5 | ~33 M | 512 tokens | PyTorch, ONNX disponible | MIT | Hugging Face |
+| nathanb1/scm-e5-small-v2-onnx | no disponible | no disponible | ONNX | MIT | Exportacion del modelo base; 16 descargas |
+| intfloat/e5-small-v2 | no disponible | no disponible | safetensors/PyTorch (segun modelo base) | MIT | Modelo original de Microsoft Research |
+| Otros modelos de embeddings de la familia E5 | no disponible | no disponible | no disponible | MIT | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparativa se limita a datos estructurales; no se dispone de métricas de rendimiento para esta exportación concreta que permitan una comparación cuantitativa con las alternativas.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una exportación de un modelo existente, no un modelo nuevo: cualquier limitación de `intfloat/e5-small-v2` aplica aquí.
-- Sesgos conocidos: no documentados en la información disponible; el modelo base se entrenó con datos web y puede heredar sesgos de esos corpus.
-- Riesgo de alucinación: no aplica directamente porque no genera texto, pero los embeddings pueden producir similitudes engañosas en dominios muy especializados.
-- Limitaciones de contexto: la model card no especifica la longitud máxima; el modelo base admite 512 tokens y los textos más largos deben truncarse.
-- Idiomas: no declarados; el modelo base está orientado principalmente al inglés, por lo que su rendimiento en castellano puede ser inferior.
-- Restricciones de licencia: MIT permite uso comercial, pero conviene conservar el aviso de copyright de Microsoft Corporation incluido en el repositorio.
-- Caveat de producción: el tokenizer modificado (padding y truncation distintos del original) puede alterar resultados si se compara con el modelo PyTorch; verificar paridad con el `manifest.json` antes de migrar.
-- Repositorio con 0 descargas y sin mantenimiento aparente: valorar la reproducibilidad y el soporte a largo plazo.
+- Es una exportacion, no un modelo entrenado: cualquier limitacion del modelo base `intfloat/e5-small-v2` se hereda integramente.
+- No se han publicado benchmarks ni evaluaciones de paridad mas alla de la mencion generica en el `manifest.json`, cuyo contenido no se detalla.
+- El tokenizador difiere del original en padding y truncation, lo que puede alterar el comportamiento en entradas de distinta longitud si no se replica la configuracion exacta.
+- No se confirman los idiomas soportados; el uso en castellano no esta validado por la informacion disponible.
+- Riesgo de alucinacion: no aplica en sentido estricto (no es un modelo generativo), pero los embeddings pueden producir similitudes espurias en dominios alejados de los datos de entrenamiento.
+- Sesgos conocidos: no documentados en la informacion proporcionada; el modelo base puede reflejar sesgos de los corpus web usados en su entrenamiento.
+- Licencia MIT: permite uso comercial, pero se recomienda conservar el aviso de copyright de Microsoft Corporation incluido en el repositorio.
+- El modelo tiene un numero muy bajo de descargas (16) y ningun "like", por lo que no cuenta con validacion comunitaria significativa.
+- Para produccion, conviene verificar la paridad numerica entre la salida ONNX y la del modelo original antes de sustituirlo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nathanb1/scm-e5-small-v2-onnx
 - Modelo base: https://huggingface.co/intfloat/e5-small-v2
-- Paper E5: https://arxiv.org/abs/2212.03533
-- Repositorio de código E5 (Microsoft): https://github.com/microsoft/unilm
+- Articulo de referencia: https://arxiv.org/abs/2212.03533
+- Repositorio de codigo E5: https://github.com/microsoft/unilm

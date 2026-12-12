@@ -2,108 +2,116 @@
 
 ## Resumen
 
-Hy4-flash-Basalt es un empaquetado cuantizado y autocontenido del modelo tencent/Hy4-flash, publicado por el usuario jesdga para su uso con Basalt, un motor de inferencia local orientado a GPUs NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic. El paquete incluye en un unico fichero los pesos cuantizados, la tabla Engram, el codificador de vision SigLIP2, el tokenizer y el drafter DFly2, lo que elimina la necesidad de descargar componentes por separado. El modelo base es un transformer con arquitectura MoE (41 capas de mezcla de expertos con 512 expertos enrutados por capa) desarrollado por Tencent.
+Hy4-flash-Basalt es un empaquetado cuantizado y autocontenido del modelo Tencent Hy4-flash, un transformer de mezcla de expertos (MoE) desarrollado por Tencent. Lo publica el usuario jesdga como fichero único para Basalt, un motor de inferencia local orientado a GPUs NVIDIA Blackwell (sm_120) que expone una API compatible con OpenAI y Anthropic. El objetivo no es reentrenar el modelo, sino ofrecer una distribución lista para ejecutar en hardware de consumo profesional: pesos, tabla Engram, codificador de visión, tokenizador y drafter DFly2 en un solo archivo de 159 GB.
 
-La relevancia de este empaquetado radica en que hace viable ejecutar un modelo de gran tamano en hardware de consumo: combina NVFP4 para los expertos enrutados (83,6 GB), E4M3 para la tabla Engram (63,4 GB) y Q8_0 para las proyecciones de atencion y demas componentes densos, con un total de 158,7 GB. El motor Basalt distribuye la carga entre una o dos tarjetas Blackwell y la RAM del sistema, manteniendo un contexto de hasta 1.048.576 tokens y decodificacion especulativa mediante DFly2.
+El modelo base es un MoE con 41 capas enrutadas y 512 expertos por capa, atención MLA y una tabla Engram de 4 capas con 660 millones de filas de 96 dimensiones. La ventana de contexto alcanza 1.048.576 tokens, lo que lo sitúa en la categoría de modelos de contexto largo. El pack está cuantizado en NVFP4 para los expertos enrutados (redondeado una sola vez desde BF16, sin calibración sobre datos) y Q8_0 para atención y proyecciones auxiliares, con el objetivo de caber en una sola tarjeta Blackwell más RAM del sistema.
 
-El modelo esta pensado para desarrolladores que quieran desplegar localmente un LLM de gran contexto con capacidades de vision, tool calling y modo de razonamiento, sin depender de servicios en la nube. La licencia es la Tencent Hy License 1.0, que impone condiciones propias distintas de las licencias open source habituales.
+La relevancia actual es doble: por un lado, permite ejecutar un modelo de escala grande con contexto de un millón de tokens en una RTX 5090 con una segunda GPU como peer; por otro, demuestra una ruta de cuantización NVFP4 sin calibración que mantiene una perplejidad cercana a la referencia BF16. La licencia es la Tencent Hy License 1.0, no una licencia open source estándar, lo que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion MLA (multi-head latent attention), tabla Engram y hyper-connections |
+| Arquitectura | Transformer MoE con atención MLA, 41 capas enrutadas, 512 expertos por capa, tabla Engram de 4 capas |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (41 capas MoE x 512 expertos enrutados, mas experto compartido y MLP denso en capa 0) |
-| Longitud de contexto | hasta 1.048.576 tokens (`--max-context`) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), E4M3 (tabla Engram), Q8_0 (atencion, proyecciones latentes, experto compartido, embeddings), BF16 (cabeza de salida, vision, drafter), F32 (router, norms, sesgos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 1.048.576 tokens (configurable con `--max-context`) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), Q8_0 (atención, proyecciones latentes, shared expert, embeddings), E4M3 (tabla Engram), BF16 (cabeza de salida, visión, drafter), F32 (router, norms, biases) |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license-1.0 (Tencent Hy License, Version 1.0) |
-| Formato de pesos | `.basalt` (fichero unico autocontenido para el motor Basalt) |
+| Licencia | Tencent Hy License 1.0 (licencia `other`, no open source estándar) |
+| Formato de pesos | `.basalt` (fichero único propietario del motor Basalt) |
+| Tamano del repo | 158,7 GB |
+| Modelo base | tencent/Hy4-flash |
+| Libreria | basalt |
+| Vision | SigLIP2 incluido en el fichero |
+| Drafter | DFly2 incluido (decodificación especulativa) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos: 41 capas MoE con 512 expertos enrutados cada una, un experto compartido y un MLP denso en la capa 0. La atencion emplea proyecciones MLA (q/kv latentes) y el modelo incorpora una tabla Engram de 4 capas con 660 millones de filas de 96 dimensiones, ademas de hyper-connections y un router con parametros en F32. Dispone de un codificador de vision SigLIP2 con proyector BF16 para entrada de imagenes.
+El modelo base es un transformer de mezcla de expertos con atención de latentes (MLA) en las proyecciones q/kv, 41 capas MoE con 512 expertos enrutados cada una y un experto compartido. Incorpora además una tabla Engram de 4 capas con 660 millones de filas de 96 dimensiones, un mecanismo de memoria asociativa que se consulta junto con las proyecciones del modelo. La capa 0 usa un MLP denso en lugar de MoE. El pack incluye un codificador de visión SigLIP2 con su proyector, lo que habilita entrada multimodal de imágenes.
 
-El empaquetado de jesdga no reentrena el modelo: cada componente se redondea una sola vez desde los pesos BF16 de Tencent, sin calibracion sobre datos. Los expertos enrutados se almacenan en NVFP4 con codigos E2M1, una escala UE4M3 por cada 16 valores elegida por minimo error cuadratico y una escala FP32 por proyeccion. La tabla Engram se guarda en E4M3 y las proyecciones de atencion, latentes, experto compartido, embeddings e indexer en Q8_0. El drafter DFly2 (1,7 GB en BF16, redondeado a Q8_0 al cargar) habilita decodificacion especulativa con verificacion de tokens, de modo que la salida es la del propio modelo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
+El entrenamiento original corresponde a Tencent y no se detalla en la información disponible: no se especifican el número de tokens, la composición del dataset ni si hubo RLHF o DPO. Lo que sí documenta el autor del pack es el proceso de cuantización: cada parte se redondea una sola vez desde los pesos BF16 de Tencent, sin calibración sobre datos. Los expertos enrutados usan NVFP4 con códigos E2M1, una escala UE4M3 por cada 16 valores elegida por mínimo error cuadrático y una escala FP32 por proyección. La tabla Engram se guarda en E4M3, la atención y proyecciones auxiliares en Q8_0 y la cabeza de salida en BF16.
+
+La innovación práctica del empaquetado es la integración del drafter DFly2 para decodificación especulativa: los tokens redactados se verifican, de modo que la salida final es la del propio modelo y no la del drafter. El motor permite desactivarlo con `--spec 0`. El caché KV puede guardarse en FP16 (por defecto) o en FP8 con `--kv fp8`, lo que reduce el consumo de 14,3 GiB a 8,4 GiB a un millón de tokens.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto de hasta 1.048.576 tokens.
-- Razonamiento con modo de pensamiento (thinking switch) configurable desde el fichero del modelo.
-- Tool calling y function calling: el motor lee la sintaxis de llamadas a herramientas del propio modelo.
-- Entrada de vision: imagenes procesadas por el codificador SigLIP2 integrado, activable con `--vision dynamic`.
-- Decodificacion especulativa mediante DFly2, con verificacion de tokens generados.
-- Soporte de KV cache en FP16 (por defecto) o FP8 (`--kv fp8`), que reduce el consumo a 8,4 GiB con 1M de contexto frente a 14,3 GiB.
-- Recuperacion needle-in-a-haystack validada a 256K (profundidades 10%, 50% y 90%, cache FP16 y FP8) y a 1M (50% de profundidad, cache FP8).
-- Capacidades multilingues: no disponible.
+- Generación de texto y razonamiento de propósito general sobre el checkpoint Hy4-flash.
+- Procesamiento de imágenes mediante el codificador SigLIP2 integrado, activable con `--vision dynamic`.
+- Contexto largo de hasta 1.048.576 tokens, con recuperación verificada en pruebas needle-in-a-haystack.
+- Soporte de tool calling y function calling: el motor lee la sintaxis de llamadas a herramientas del propio fichero del modelo.
+- Modo de razonamiento con etiquetas think, conmutables desde el propio fichero según el formato de chat del modelo.
+- Decodificación especulativa con DFly2 activada por defecto, con verificación de tokens.
+- API compatible con OpenAI y Anthropic a través del servidor Basalt.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo soporta tool calling y puede integrarse en flujos de edicion y ejecucion de codigo mediante la API compatible con OpenAI, sin enviar codigo propietario a servicios externos.
-- Analisis de repositorios completos: con 1M de tokens de contexto y prefill de aproximadamente 3.500 tok/s a 128K, permite cargar bases de codigo extensas o documentacion tecnica completa en una sola sesion.
-- Procesamiento de documentos con imagenes: la torre SigLIP2 integrada permite extraer informacion de capturas, diagramas o documentos escaneados junto al texto.
-- Atencion al cliente automatizada: conversaciones multi-turno largas con recuperacion fiable en contexto (needle-in-a-haystack validado a 256K) y KV cache FP8 para reducir memoria.
-- Investigacion con datos sensibles: al ejecutarse en una o dos GPUs Blackwell locales con API compatible con OpenAI y Anthropic, permite desplegar pipelines sobre datos que no pueden salir de la infraestructura propia.
-- Generacion de texto estructurado: el rendimiento de 172 tok/s en salida estructurada (frente a 84 en prosa) lo hace adecuado para extraccion de datos y generacion de JSON en pipelines de ingesta.
-- Analisis de corpus largos: con decodificacion de aproximadamente 70 tok/s tras un prompt de 116K, es util para resumen y preguntas sobre libros, expedientes o historiales extensos.
+- Procesamiento de documentos extensos: con una ventana de hasta 1M tokens, el modelo puede ingerir contratos, expedientes o libros completos en una sola pasada y responder preguntas sobre ellos sin fragmentación, apoyándose en la recuperación verificada a 256K y 1M.
+- Análisis de imágenes en flujos documentales: la torre SigLIP2 permite extraer información de capturas, diagramas o páginas escaneadas y combinarla con el contexto textual largo en la misma conversación.
+- Asistentes de código con tool calling: el soporte de function calling y la API compatible con OpenAI permiten integrarlo en entornos de desarrollo que ya consumen ese protocolo, con el modelo invocando herramientas de compilación, test o búsqueda.
+- Despliegue local con privacidad de datos: al ejecutarse en una o dos GPUs Blackwell con RAM del sistema, permite mantener el corpus y las consultas dentro de la infraestructura propia, sin depender de APIs externas.
+- Agentes multi-paso: el modo de razonamiento con etiquetas think y la ventana de contexto larga facilitan cadenas de razonamiento con historial extenso, útil en automatización de tareas que requieren varios pasos y consultas a herramientas.
+- Evaluación de cuantizaciones en investigación: el pack incluye métricas reproducibles de perplejidad y divergencia KL frente a una referencia BF16, lo que lo convierte en una base para estudiar el impacto de NVFP4 sin calibración en modelos MoE grandes.
+- Servicio de chat de baja latencia en local: con 84 tok/s en prosa y 92 tok/s en chat sobre una RTX 5090 más una RTX 5060 Ti, es viable para prototipos y equipos pequeños que necesitan respuestas interactivas sin infraestructura de centro de datos.
 
 ## Benchmarks y rendimiento
 
-Calidad medida con `basalt-bench --quality` sobre 100 fragmentos de wikitext-2 de 512 tokens, comparados contra una referencia BF16 en llama.cpp del modelo original (PPL de referencia 18,572):
+Calidad medida con `basalt-bench --quality` sobre 100 fragmentos de wikitext-2 de 512 tokens, comparada con una referencia BF16 en llama.cpp (perplejidad de referencia 18,572 en las filas evaluadas):
 
-| Pack | PPL | KLD media | Mismo top-1 |
+| Pack | PPL | KLD media | mismo top-1 |
 |---|---:|---:|---:|
-| NVFP4 (este paquete) | 17,55 | 0,201 | 86,09% |
-| Q4_K_M (GGUF de AngelSlim, referencia, no incluido) | 19,82 | 0,176 | 86,96% |
+| NVFP4 | 17,55 | 0,201 | 86,09% |
+| Q4_K_M (GGUF de AngelSlim, no incluido) | 19,82 | 0,176 | 86,96% |
 
-Rendimiento de inferencia en un solo stream con RTX 5090 a 400 W mas RTX 5060 Ti a 180 W como peer y 121 GiB de RAM:
+Rendimiento de inferencia en un solo flujo, RTX 5090 a 400 W más RTX 5060 Ti a 180 W como peer, 121 GiB de RAM:
 
-| Prosa | Estructurado | Chat | Prefill (prompt de 14K) |
+| Prosa | Estructurado | Chat | Prefill, prompt de 14K |
 |---:|---:|---:|---:|
 | 84 tok/s | 172 tok/s | 92 tok/s | 3.454 tok/s |
 
-Con drafting DFly2 activo (por defecto). Prompts largos se leen a unos 3.500 tok/s a 128K y 2.090 tok/s a 1M; la decodificacion tras un prompt de 116K ronda los 70 tok/s.
+Con prompts largos, la lectura alcanza unos 3.500 tok/s a 128K y 2.090 tok/s a 1M; la decodificación tras un prompt de 116K ronda los 70 tok/s. La recuperación needle-in-a-haystack pasa a 256K (profundidades del 10%, 50% y 90%, con caché FP16 y FP8) y a 1M (50% de profundidad, caché FP8). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El fichero completo ocupa 158,7 GB, por lo que requiere una combinacion de VRAM y RAM del sistema; el motor Basalt coloca en RAM los expertos que no caben en VRAM.
-- GPU objetivo: NVIDIA Blackwell (sm_120). El ejemplo del autor usa una RTX 5090 a 400 W como tarjeta principal y una RTX 5060 Ti a 180 W como peer, con 121 GiB de RAM.
-- No se dispone de datos de funcionamiento en A100, H100 ni en GPUs de generaciones anteriores; el motor esta orientado a sm_120.
-- Despliegue mediante el motor Basalt 0.5.0 o superior (`bin/basalt serve`), con API compatible con OpenAI y Anthropic.
-- Opciones de contexto: `--max-context N` para ampliar la ventana y `--kv fp8` para reducir la cache KV a 8,4 GiB con 1M de tokens.
-- Throughput y latencia: ver la tabla de la seccion de benchmarks; las cifras varian con cada version del motor.
+- GPU objetivo: NVIDIA Blackwell (sm_120). El motor está diseñado específicamente para esta arquitectura.
+- Configuración de referencia: una RTX 5090 a 400 W más una RTX 5060 Ti a 180 W como peer, con 121 GiB de RAM del sistema.
+- VRAM: el fichero pesa 159 GB; los expertos que no caben en VRAM se descargan a RAM del sistema, por lo que la VRAM necesaria depende de cuántos expertos se mantengan residentes. No se especifica un mínimo exacto en la información disponible.
+- Caché KV: 14,3 GiB a 1M tokens en FP16; 8,4 GiB con `--kv fp8`.
+- Cabe en GPU de consumo: sí, en RTX 5090 (y presumiblemente otras Blackwell), apoyándose en RAM del sistema para los expertos no residentes.
+- Despliegue: exclusivamente mediante el motor Basalt 0.5.0 o superior, con servidor `bin/basalt serve` y API compatible con OpenAI y Anthropic. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI con este fichero.
+- Latencia y throughput: ver tabla de rendimiento; 84 tok/s en prosa y 3.454 tok/s de prefill con prompt de 14K en la configuración de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-flash-Basalt (este) | no disponible (41 capas MoE x 512 expertos) | 1.048.576 | `.basalt` (NVFP4/E4M3/Q8_0) | Tencent Hy License 1.0 | Hugging Face, motor Basalt |
-| tencent/Hy4-flash (original) | no disponible | no disponible | BF16 | Tencent Hy License 1.0 | Hugging Face |
-| AngelSlim/Hy4-flash-GGUF | no disponible | no disponible | GGUF (Q4_K_M) | derivada de Tencent Hy License 1.0 | Hugging Face |
+| Hy4-flash-Basalt (este) | no disponible (MoE 41 capas × 512 expertos) | 1.048.576 | `.basalt`, motor Basalt | Tencent Hy License 1.0 | Hugging Face, 367.707 descargas |
+| tencent/Hy4-flash (original) | no disponible | no disponible | BF16, ecosistema estándar | Tencent Hy License 1.0 | Hugging Face, oficial |
+| AngelSlim/Hy4-flash-GGUF | no disponible | no disponible | GGUF, llama.cpp | Tencent Hy License 1.0 | Hugging Face, comunidad |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos alternativos de otros desarrolladores en la informacion proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo base.
+El original en BF16 y el GGUF de AngelSlim comparten el mismo modelo base y licencia; la diferencia está en el formato, el motor de inferencia y la cuantización. El pack Basalt es el único que integra visión, drafter y tabla Engram en un fichero único para Blackwell. No se dispone de datos de benchmarks comparativos entre los tres en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este paquete no es una release oficial de Tencent: es una modificacion (cuantizada y reempaquetada) de los pesos originales, sujeta a la Tencent Hy License 1.0, que puede imponer restricciones al uso comercial distintas de las licencias open source.
-- La cuantizacion NVFP4 introduce perdida de calidad medible: KLD media de 0,201 y 86,09% de coincidencia top-1 frente a la referencia BF16; el PPL medido (17,55) es inferior al de referencia, lo que indica que las metricas deben interpretarse con cautela.
-- Dependencia de hardware especifico: el motor Basalt esta orientado a GPUs NVIDIA Blackwell (sm_120); no hay datos de compatibilidad con otras arquitecturas.
-- Requiere Basalt 0.5.0 o superior; las cifras de rendimiento cambian con cada version del motor.
-- Riesgo de alucinacion inherente a los LLM: no se han publicado evaluaciones de veracidad en la informacion disponible.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingue.
-- Sesgos conocidos: no disponible.
-- El contexto maximo de 1M tokens exige cache KV adicional (14,3 GiB en FP16, 8,4 GiB en FP8) y presion sobre la memoria del sistema.
-- La recuperacion needle-in-a-haystack a 1M solo se ha validado al 50% de profundidad y con cache FP8, no en todas las profundidades.
+- Licencia Tencent Hy License 1.0: no es una licencia open source estándar; conviene revisar sus términos antes de cualquier uso comercial.
+- Es un pack no oficial: se trata de una forma modificada (cuantizada y reempaquetada) de los pesos originales, no de una release de Tencent.
+- Dependencia total del motor Basalt 0.5.0 o superior: no es utilizable con vLLM, llama.cpp, Ollama ni TGI.
+- Requiere GPU NVIDIA Blackwell (sm_120); no funciona en arquitecturas anteriores.
+- La cuantización NVFP4 sin calibración introduce divergencia respecto a BF16: KLD media de 0,201 y coincidencia top-1 del 86,09%, con una perplejidad de 17,55 frente a 18,572 de referencia.
+- Riesgo de alucinación: no se documentan evaluaciones de veracidad ni de sesgos en la información disponible.
+- Idiomas soportados no documentados; no se puede garantizar calidad multilingüe.
+- El rendimiento depende fuertemente de la configuración de hardware y de cuántos expertos residan en VRAM frente a RAM del sistema; las cifras publicadas corresponden a una configuración concreta.
+- El proyecto advierte que las cifras de velocidad cambian con cada release del motor.
 
 ## Enlaces
 
-- Hugging Face del paquete: https://huggingface.co/jesdga/Hy4-flash-Basalt
+- Modelo en Hugging Face: https://huggingface.co/jesdga/Hy4-flash-Basalt
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
 - Repositorio del motor Basalt: https://github.com/jesdga95/basalt
-- Documentacion de Hy4-flash en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/hy4-flash.md
-- Configuracion de modelos y router: https://github.com/jesdga95/basalt/blob/main/docs/configuration/models.md
-- Web del proyecto: https://basalt.jgulfo.com
-- GGUF de referencia (AngelSlim): https://huggingface.co/AngelSlim/Hy4-flash-GGUF
-- Dataset de referencias KLD: https://huggingface.co/datasets/jesdga/basalt-kld-bases
+- Documentación de Hy4-flash en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/hy4-flash.md
+- Documentación de modelos y router: https://github.com/jesdga95/basalt/blob/main/docs/configuration/models.md
+- Web del proyecto: https://basaltllm.com
+- GGUF de comparación (AngelSlim): https://huggingface.co/AngelSlim/Hy4-flash-GGUF
+- Dataset de referencias KL: https://huggingface.co/datasets/jesdga/basalt-kld-bases
 - Motor Strata (base de Basalt): https://github.com/Niko1221/Strata

@@ -2,84 +2,92 @@
 
 ## Resumen
 
-MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-FL2VA-REF2VA-Heretic-ARA_int8_convrot-ComfyUI es una cuantización en int8 de un modelo de reescritura y mejora de prompts (prompt rewriter/enhancer) de 9.000 millones de parámetros, derivado de la familia Qwen3.5 y afinado por lightx2v para el ecosistema MiniMax H3. El autor de esta variante, kozak23, aplica un proceso de "abliteration" (etiquetado como Heretic) sobre los checkpoints FL2VA y REF2VA del modelo base y publica el resultado en formato int8 con convolución rotada (convrot), empaquetado específicamente para su uso dentro de ComfyUI.
+MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B es un modelo de lenguaje de 9.000 millones de parametros derivado de la familia Qwen3.5 y especializado en la reescritura y mejora de prompts (prompt rewriting / prompt enhancement) para los flujos de generacion de MiniMax H3. El modelo original lo desarrolla lightx2v, y esta variante concreta la publica el usuario kozak23 en Hugging Face como un derivado afinado y optimizado para su uso dentro de ComfyUI.
 
-El modelo resuelve un problema muy concreto en flujos de generación multimodal: tomar una instrucción breve del usuario y expandirla en un prompt detallado y estructurado que los modelos de generación de vídeo o imagen de MiniMax H3 puedan interpretar correctamente. No es un modelo de propósito general, sino una pieza de un pipeline mayor, orientada a la inferencia local en nodos de ComfyUI.
+La version aqui descrita incorpora varios sufijos tecnicos que describen su proceso de transformacion: "Heretic" (eliminacion de comportamientos de rechazo o censura heredados del modelo base), "ARA" e "int8_convrot" (cuantizacion a 8 bits con rotacion de convenciones), y "ComfyUI" (empaquetado y compatibilidad con el ecosistema de nodos de ComfyUI). El modelo base declarado es lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B en sus variantes FL2VA y Ref2VA.
 
-La relevancia de esta ficha es limitada pero específica: se trata de un artefacto muy reciente (publicado en noviembre de 2026), con cero descargas y cero likes en el momento de la consulta, sin pipeline declarado y con documentación mínima. Su interés radica en que demuestra el patrón de publicación de cuantizaciones int8 listas para ComfyUI sobre modelos de reescritura de prompts, un nicho creciente en flujos de trabajo de generación de vídeo.
+Es relevante porque automatiza la ingenieria de prompts para pipelines de generacion audiovisual, reduciendo la dependencia de prompts manuales largos y mejorando la consistencia de las salidas en entornos de produccion con ComfyUI. Su licencia Apache 2.0 facilita la integracion comercial, aunque la informacion publica sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5), según el nombre del modelo; no se detalla en la model card |
-| Parametros totales | 9B (según el identificador del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3.5, segun el nombre del modelo) |
+| Parametros totales | 9B (segun el identificador del modelo) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (convolución rotada, "convrot") |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (empaquetado para ComfyUI; no se especifica safetensors/GGUF) |
+| Tipos de cuantizacion | int8 (sufijo int8_convrot); otras cuantizaciones no disponibles |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la inferencia a partir del nombre: se trata de un modelo de 9B parámetros de la familia Qwen3.5, es decir, un transformer decoder-only. El modelo base es un fine-tune de lightx2v orientado a la reescritura de prompts para los sistemas MiniMax H3, en dos variantes (FL2VA y REF2VA), lo que sugiere dos modos de reescritura distintos según el tipo de entrada (posiblemente "first/last frame to video+audio" y "reference to video+audio", aunque esto no se confirma en la documentación).
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un derivado de Qwen3.5 de 9.000 millones de parametros, presumiblemente un transformer decoder-only con atencion causal estandar. El sufijo "Heretic" indica un proceso de ablacion o fine-tuning orientado a reducir los comportamientos de rechazo del modelo base, una tecnica habitual en la comunidad para obtener modelos mas permisivos en tareas de reescritura creativa. El sufijo "int8_convrot" sugiere una cuantizacion a 8 bits con una rotacion de convenciones (posiblemente una transformacion de pesos para mejorar la estabilidad numerica en la cuantizacion).
 
-El autor de esta variante aplica un proceso etiquetado como "Heretic", que en la práctica habitual de la comunidad se refiere a técnicas de abliteration para eliminar direcciones de rechazo del espacio de activaciones, y publica el resultado cuantizado a int8 con una transformación de rotación de pesos ("convrot"). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en el modelo base. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Los modelos base declarados (FL2VA y Ref2VA) pertenecen al proyecto MiniMax-H3-Prompt-Rewriter de lightx2v, orientado a la reescritura de prompts para generacion de video e imagen. El modelo esta empaquetado para su uso en ComfyUI, lo que implica que probablemente incluye nodos o configuraciones especificas para integrarse en grafos de generacion.
 
 ## Capacidades
 
-- Reescritura y expansión de prompts: transforma instrucciones breves en descripciones detalladas y estructuradas para modelos de generación de MiniMax H3.
-- Mejora de prompts (enhancer): añade detalle, estilo y estructura a indicaciones escuetas.
-- Modos FL2VA y REF2VA: dos variantes de reescritura según el tipo de tarea de generación (según los checkpoints base).
-- Integración con ComfyUI: empaquetado específico para su uso como nodo en flujos de ComfyUI.
-- Idioma: entrenado y orientado a inglés.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- Reescritura y mejora de prompts: transforma instrucciones breves o ambiguas en descripciones detalladas y estructuradas para modelos de generacion.
+- Prompt enhancement para MiniMax H3: optimizado especificamente para los formatos FL2VA y Ref2VA del pipeline H3.
+- Generacion de texto en ingles: el modelo esta entrenado y etiquetado exclusivamente para ingles.
+- Integracion con ComfyUI: empaquetado para su uso como nodo dentro de flujos de ComfyUI.
+- Comportamiento permisivo: la variante Heretic reduce los rechazos en tareas creativas o sensibles.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reescritura de prompts en pipelines de generación de vídeo con MiniMax H3: el modelo toma la indicación breve del usuario y la expande en un prompt estructurado que el generador de vídeo interpreta mejor, reduciendo la iteración manual.
-- Nodo de preprocesado en ComfyUI: al estar empaquetado para ComfyUI, se inserta como paso previo al nodo de generación para normalizar y enriquecer prompts de forma automática.
-- Estandarización de prompts en equipos creativos: permite que distintos operadores escriban indicaciones breves y el modelo las unifique en un formato consistente antes de la generación.
-- Prototipado rápido de flujos texto-a-vídeo: con cuantización int8, el modelo cabe en GPUs de consumo y permite iterar localmente sin depender de APIs.
-- Automatización de variaciones de prompt: generar múltiples reescrituras de una misma idea para explorar variantes creativas en un pipeline por lotes.
-- Integración en herramientas internas de estudio: como componente de un backend que recibe texto libre y devuelve prompts enriquecidos para los modelos H3, con licencia Apache 2.0 que facilita su incorporación en productos.
+- Generacion de video con MiniMax H3: el modelo reescribe prompts de usuario en descripciones tecnicas detalladas que el pipeline H3 FL2VA o Ref2VA interpreta mejor, mejorando la coherencia visual y temporal de los clips generados.
+- Automatizacion de flujos en ComfyUI: se integra como nodo de preprocesamiento de prompts dentro de grafos existentes, permitiendo que un usuario introduzca una idea breve y el sistema genere el prompt enriquecido antes de pasarlo al generador de video.
+- Estandarizacion de prompts en produccion: en un estudio o equipo creativo, el modelo unifica el estilo de los prompts generados por distintos operadores, reduciendo la variabilidad en las salidas y facilitando la reproducibilidad.
+- Prototipado rapido de conceptos audiovisuales: permite a disenadores iterar sobre ideas en lenguaje natural y obtener prompts tecnicos listos para generar, acelerando la exploracion creativa.
+- Fine-tuning posterior: al estar bajo Apache 2.0 y en safetensors, sirve como base para afinar un reescritor de prompts especifico de dominio (por ejemplo, publicidad, cine o videojuegos).
+- Despliegue en entornos con GPU consumer: su tamano de 9B y la cuantizacion int8 permiten ejecutarlo en GPUs de gama alta para consumidores, habilitando flujos locales sin dependencia de la nube.
+- Investigacion en prompt engineering: util como herramienta de estudio para analizar como la reescritura automatica afecta a la calidad de las salidas de modelos generativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un modelo de 9B en int8 requiere aproximadamente 9-10 GB solo para los pesos, más overhead de activaciones y contexto; se estima un mínimo práctico de 12-16 GB de VRAM, aunque no se confirma en la documentación.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría esperar GPUs de 16 GB o más (RTX 4080/4090, A100, H100), sin confirmación del autor.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) y modelos de 16 GB, sujeto a verificación.
-- Opciones de despliegue: ComfyUI (formato declarado); no se confirma soporte de vLLM, llama.cpp, Ollama o TGI para este empaquetado int8 concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en int8, aproximadamente 9-10 GB solo para los pesos; con overhead de contexto y KV cache, se recomienda al menos 16 GB de VRAM.
+- En fp16 (si se dispone de los pesos originales), se necesitarian aproximadamente 18-20 GB de VRAM, lo que requiere GPUs de 24 GB o mas.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40/80 GB), H100 (80 GB) para despliegues de mayor throughput.
+- Cabe en GPU consumer: si, en RTX 4090, RTX 3090 y potencialmente en RTX 4080 (16 GB) con cuantizacion int8 y contexto reducido.
+- Opciones de despliegue: ComfyUI (integracion nativa segun el empaquetado), llama.cpp, Ollama, vLLM y TGI son opciones plausibles para un modelo de 9B en safetensors, aunque la informacion no confirma compatibilidad explicita.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Este modelo (kozak23, int8 ComfyUI) | 9B | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-FL2VA | 9B | no disponible | no disponible | Hugging Face (base) |
-| lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-Ref2VA | 9B | no disponible | no disponible | Hugging Face (base) |
+| Este modelo (Qwen3.5-9B rewriter) | 9B | no disponible | Apache 2.0 | Reescritura de prompts para MiniMax H3 |
+| lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-FL2VA | 9B | no disponible | no disponible | Modelo base de reescritura de prompts |
+| lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-Ref2VA | 9B | no disponible | no disponible | Modelo base de reescritura de prompts |
+| Qwen3.5-9B (base generico) | 9B | no disponible | no disponible | Modelo de lenguaje general |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos base para establecer una comparación cuantitativa.
+La comparativa se limita a los modelos declarados como base, ya que no se dispone de informacion sobre alternativas especializadas en reescritura de prompts con las que contrastar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card no aporta detalles de arquitectura, entrenamiento, contexto ni formato de pesos.
-- Modelo de nicho: está especializado en reescritura de prompts para MiniMax H3; no es adecuado como modelo de propósito general.
-- Solo inglés: no se declara soporte multilingüe.
-- Proceso "Heretic" (abliteration): la eliminación de direcciones de rechazo puede degradar la calidad en tareas sensibles y aumentar la probabilidad de generar contenido inapropiado; conviene auditar su comportamiento en producción.
-- Cuantización int8 con rotación de pesos: puede introducir degradación respecto al modelo base en precisión; no se documentan evaluaciones comparativas.
-- Cero tracción: 0 descargas y 0 likes, sin pipeline declarado; no hay evidencia de la comunidad sobre su funcionamiento.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los modelos base de lightx2v, ya que la licencia del derivado no necesariamente cubre los derechos del modelo original.
-- Riesgo de alucinación: no evaluado; al ser un modelo de reescritura, puede introducir elementos no solicitados en los prompts expandidos.
+- Idiomas: el modelo esta etiquetado exclusivamente para ingles; su rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: como todo modelo generativo de 9B, puede inventar detalles o introducir elementos no solicitados en los prompts reescritos.
+- Sesgos conocidos: no se documentan sesgos especificos, pero al derivar de Qwen3.5 hereda los sesgos del corpus de entrenamiento original.
+- La variante Heretic reduce los rechazos, lo que puede facilitar la generacion de contenido sensible; es responsabilidad del usuario aplicar filtros adecuados en produccion.
+- La cuantizacion int8 puede degradar ligeramente la calidad frente a los pesos originales en fp16.
+- No se dispone de informacion sobre la longitud de contexto, lo que limita la planificacion de casos de uso con prompts muy largos.
+- El repositorio ocupa 81,2 GB, lo que sugiere que puede contener multiples variantes de pesos; conviene revisar los archivos antes de descargar.
+- Aunque la licencia es Apache 2.0, los modelos base pueden tener condiciones adicionales que conviene verificar antes de un uso comercial.
+- Modelo con 0 descargas y 7 likes en el momento de la consulta: comunidad muy pequena, sin validacion externa extensa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kozak23/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-FL2VA-REF2VA-Heretic-ARA_int8_convrot-ComfyUI
 - Modelo base FL2VA: https://huggingface.co/lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-FL2VA
 - Modelo base Ref2VA: https://huggingface.co/lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-Ref2VA
+- ComfyUI: https://github.com/comfyanonymous/ComfyUI

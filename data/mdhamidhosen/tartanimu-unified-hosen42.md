@@ -2,109 +2,93 @@
 
 ## Resumen
 
-TartanIMU unified es un modelo de odometría inercial desarrollado por el equipo Hack2Publish (Md. Hamid Hosen, Esfer Sami y Kahakashan Ashraf) para el TartanIMU Challenge de IROS 2026, organizado con datos de CMU AirLab. No es un modelo de lenguaje: dada una señal IMU bruta de 6 ejes (`[ax, ay, az, gx, gy, gz]`) a 200 Hz con la gravedad retenida, predice el vector medio de velocidad 3D en el sistema de referencia del cuerpo para cada ventana de 1 segundo. Su rasgo distintivo es que un único conjunto de pesos sirve para cuatro plataformas distintas (coche, perro cuadrúpedo, dron y humano), sin clasificador de plataforma ni enrutamiento en inferencia.
+TartanIMU Unified es un modelo de odometría inercial desarrollado por el equipo Hack2Publish (Md. Hamid Hosen y colaboradores) para el TartanIMU Challenge de IROS 2026, organizado por el CMU AirLab. El modelo resuelve un problema concreto: estimar la velocidad tridimensional media en el marco del cuerpo a partir únicamente de datos brutos de una IMU de 6 ejes (acelerómetro y giroscopio a 200 Hz, con gravedad retenida), sin etiqueta de plataforma, pose, marcas de tiempo ni metadatos adicionales. La innovación principal es que un único conjunto de pesos compartidos sirve para cuatro plataformas radicalmente distintas (coche, perro, dron y humano), evitando clasificadores de plataforma o enrutamiento en inferencia.
 
-La arquitectura es un híbrido convolutional-transformer de 3,9 M de parámetros: un tallo convolucional con stride reduce la señal de 200 Hz a tokens de 20 Hz, se añaden características strap-down deterministas (orientación relativa integrada con el giroscopio, aceleración sin gravedad, cambio de velocidad integrado, bajo ambas hipótesis de signo del eje z del giroscopio), después 8 bloques convolucionales temporales dilatados *depthwise* residuales con un campo receptivo de unos 13 s, y finalmente un encoder transformer de 3 capas con una cabeza de velocidad densa a 20 Hz que se promedia por ventana de 1 s. El repositorio incluye además una segunda entrada seleccionada en Kaggle, de 1,8 M de parámetros y arquitectura más estrecha (width-128, 2 capas).
+Arquitectónicamente es un modelo híbrido compacto: un stem convolucional con stride que reduce de 200 Hz a tokens de 20 Hz, seguido de 8 bloques de convolución temporal dilatada con conexiones residuales (campo receptivo de aproximadamente 13 s) y un encoder transformer de 3 capas. La entrada se enriquece con características deterministas de strap-down (orientación relativa integrada del giroscopio, aceleración sin gravedad, cambio de velocidad integrado, bajo dos hipótesis de signo del eje z del giroscopio). El modelo principal tiene 3,9 M de parámetros y una variante secundaria de 1,8 M.
 
-Su relevancia práctica es doble: por un lado, es un ejemplo reproducible de odometría inercial de bajo coste que cabe en menos de 2 GB de VRAM y también funciona en CPU, sin acceso a internet ni datos externos; por otro, la model card documenta de forma explícita el cumplimiento de las reglas del challenge (sin *ensembling*, sin *test-time augmentation*, sin calibración de salida). La tracción pública es, sin embargo, nula en el momento de redactar esta ficha: 0 descargas y 0 *likes* en Hugging Face.
+Su relevancia práctica es doble: por un lado, demuestra que modelos de menos de 4 M de parámetros pueden competir en una tarea de odometría inercial multi-plataforma (7.º de 132 en el leaderboard privado final del challenge); por otro, su huella de inferencia es mínima (menos de 2 GB de VRAM, aproximadamente 1 minuto para 89 trayectorias en una GPU, y ejecutable en CPU). La licencia Apache 2.0 facilita su reutilización en robótica y wearables.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida: tallo convolucional con stride + características strap-down deterministas + 8 bloques convolucionales temporales dilatados *depthwise* residuales + encoder transformer de 3 capas + cabeza de velocidad por token |
-| Parámetros totales | 3,9 M (`model.pt`); variante secundaria de 1,8 M (`model_secondary_final_v4_160.pt`) |
-| Parámetros activos | No aplicable (no es una arquitectura MoE) |
-| Longitud de contexto | Fragmentos de entrada de 16 s a 200 Hz (3.200 muestras por canal); campo receptivo efectivo de ~13 s; en inferencia los fragmentos se deslizan sobre el trayecto completo con *stride* de 2 ventanas de 1 s y las predicciones solapadas se promedian con ponderación de Hann |
-| Tipos de cuantización | No disponible (se distribuyen checkpoints PyTorch; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No aplicable (modelo de señales inerciales; no procesa texto ni audio) |
-| Licencia | apache-2.0 |
-| Formato de pesos | PyTorch: `model.pt` y `model_secondary_final_v4_160.pt` (SHA-256 en `SHA256SUMS`) |
-| Tarea | Regresión de velocidad 3D en sistema de referencia del cuerpo (m/s) por ventana de 1 s |
-| Entrada | Únicamente `imu` (N,6) = `[ax, ay, az, gx, gy, gz]`, 200 Hz, gravedad retenida; sin etiqueta de plataforma, pose, marcas de tiempo ni metadatos |
-| Salida | Un vector de velocidad de 3 componentes por ventana de 1 s (cabeza densa a 20 Hz promediada por ventana) |
-| Plataformas cubiertas | Coche, perro (cuadrúpedo), dron y humano |
-| Métrica pública en Kaggle | 0,28609 (entrada principal, submission 56402554); 0,28696 (entrada secundaria, submission 56332266). La model card no define la métrica ni su dirección |
-| Librería | PyTorch |
-| Descargas / likes | 0 / 0 |
-| Tamaño del repositorio | 0,0 GB (según Hugging Face) |
-| Fecha de creación / actualización | 2026-09-20 / 2026-09-20 |
+| Arquitectura | Híbrida: stem convolucional con stride + 8 bloques de convolución temporal dilatada con conexiones residuales + encoder transformer de 3 capas + cabeza de velocidad por token |
+| Parámetros totales | 3,9 M (entrada principal); 1,8 M (variante secundaria width-128 / 2 capas) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Chunks de 16 s a 200 Hz; campo receptivo temporal de aproximadamente 13 s; inferencia por chunks deslizantes con stride de 2 ventanas |
+| Tipos de cuantización | No disponible (pesos en PyTorch `model.pt`; no se documentan cuantizaciones) |
+| Idiomas soportados | No aplica (modelo de señales IMU, no de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`model.pt`, `model_secondary_final_v4_160.pt`), con SHA-256 en `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-La tubería de inferencia procesa cada trayecto de forma independiente (nunca se concatenan). La señal IMU de 200 Hz se corta en fragmentos de 16 s que pasan por un tallo convolucional con *stride* que reduce la cadencia temporal a tokens de 20 Hz. En paralelo se calculan características strap-down deterministas: orientación relativa integrada con el giroscopio, aceleración sin componente gravitatoria, cambio de velocidad integrado, todo ello bajo las dos hipótesis posibles de signo del eje z del giroscopio. Esas representaciones alimentan 8 bloques de convolución temporal *depthwise* dilatada con conexiones residuales (~13 s de campo receptivo), seguidos de un encoder transformer de 3 capas sobre el fragmento y una cabeza de velocidad por token a 20 Hz. En test, los fragmentos se deslizan a lo largo del trayecto con *stride* de 2 ventanas y las predicciones solapadas se combinan mediante promediado con ponderación de Hann.
+El pipeline procesa chunks de IMU bruta a 200 Hz de 16 s de duración. El stem convolucional con stride reduce la frecuencia de 200 Hz a tokens de 20 Hz. A la señal se le concatenan características deterministas de strap-down: orientación relativa integrada del giroscopio, aceleración sin gravedad, cambio de velocidad integrado y todo ello bajo dos hipótesis de signo del eje z del giroscopio. Después, 8 bloques de convolución temporal dilatada con conexiones residuales (campo receptivo de aproximadamente 13 s) alimentan un encoder transformer de 3 capas sobre el chunk. Una cabeza por token produce velocidad densa a 20 Hz, que se promedia a un único vector por ventana de 1 s. En inferencia, los chunks se deslizan por la trayectoria completa con stride de 2 ventanas y las predicciones solapadas se promedian con ponderación Hann.
 
-El entrenamiento usa exclusivamente los conjuntos de *train* y *validation* del challenge: sin datos externos y sin pesos preentrenados. Se emplea AdamW con planificador OneCycle, 160 épocas × 250 pasos con lotes de 64 fragmentos, EMA con factor 0,998 y SWA sobre las últimas 20 épocas. La función de pérdida combina Huber vectorial sobre la velocidad de ventana, 0,5 × Huber densa a 20 Hz, 0,2 × pérdida de error integrado (*drift*) y 0,05 × entropía cruzada auxiliar de plataforma (usada solo como señal de entrenamiento, nunca para enrutar en inferencia). El muestreo es uniforme entre plataformas y uniforme entre trayectos dentro de cada plataforma. Como aumentación se aplican rotaciones aleatorias del montaje del sensor (≤ 15°, y ≤ 45° en fragmentos de dron) sobre la IMU y el objetivo, dilatación temporal físicamente exacta (× 0,77–1,3) y ruido blanco, de sesgo y de escala sobre la IMU. Para cumplir las reglas del challenge, en inferencia se usa un único modelo y un único conjunto de pesos: sin *ensembling*, sin *test-time augmentation*, sin calibración, suavizado ni escalado de salida y sin adaptación en test.
+El entrenamiento usa exclusivamente los conjuntos train y val del challenge, sin datos externos ni pesos preentrenados. Emplea AdamW con OneCycle, 160 épocas de 250 pasos con 64 chunks por paso, EMA (0,998) y SWA sobre las últimas 20 épocas. La función de pérdida combina Huber vectorial sobre la velocidad de ventana, 0,5 de Huber denso a 20 Hz, 0,2 de error integrado (drift) y 0,05 de entropía cruzada auxiliar de plataforma (solo como señal de entrenamiento, nunca usada para enrutar). El muestreo es uniforme sobre plataformas y uniforme sobre trayectorias dentro de cada plataforma. Las aumentaciones incluyen rotaciones aleatorias de montaje del sensor (hasta 15°, hasta 45° para chunks de dron) aplicadas a IMU y objetivo, dilatación temporal físicamente exacta (factor 0,77–1,3) y ruido blanco, sesgo y escala de IMU.
 
 ## Capacidades
 
-- Regresión de velocidad 3D (tres componentes) en el sistema de referencia del cuerpo, agregada por ventana de 1 s, a partir de IMU bruta de 6 ejes.
-- Generalización multi-plataforma con un único conjunto de pesos: coche, perro cuadrúpedo, dron y humano.
-- Ingesta de señal a 200 Hz con gravedad retenida, sin necesidad de preprocesado de actitud, pose ni etiqueta de plataforma.
-- Inferencia determinista: TF32 desactivado; las diferencias entre GPUs son ≤ 1e-3 m/s y la reproducción del CSV enviado es ≤ 0,005 m/s por ventana.
-- Predicciones densas a 20 Hz internamente, agregadas a una velocidad por ventana de 1 s.
-- Ejecución en CPU (`--device cpu`) y en GPU con menos de 2 GB de VRAM.
-- Salida en formato CSV de *submission* e impresión del MD5 del fichero escrito como verificación de integridad.
-- *Tool calling* / *function calling*: no aplicable (no es un modelo generativo ni de lenguaje).
-- Soporte de agentes o razonamiento multi-paso: no aplicable.
-- Capacidades multilingües: no aplicable.
-- Capacidades especiales (modo *thinking*, visión, audio): no aplicable.
+- Estimación de velocidad tridimensional media en el marco del cuerpo a partir de IMU de 6 ejes (acelerómetro y giroscopio) a 200 Hz, con gravedad retenida.
+- Modelo único y conjunto de pesos compartido para cuatro plataformas: coche, perro, dron y humano, sin clasificador ni enrutamiento en inferencia.
+- Inferencia sobre trayectorias completas mediante chunks deslizantes con solapamiento y promedio ponderado Hann.
+- Procesamiento independiente de cada trayectoria (nunca se concatenan).
+- Funcionamiento determinista: TF32 desactivado; diferencias GPU a GPU de hasta 1e-3 m/s.
+- Ejecución en GPU con menos de 2 GB de VRAM o en CPU.
+- No requiere acceso a internet en inferencia.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de regresión sobre señales inerciales, no un modelo de lenguaje.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Odometría inercial para robótica móvil en interiores: en almacenes o túneles donde el GNSS no está disponible, el modelo estima la velocidad del robot directamente de la IMU y puede alimentar un filtro de fusión junto a LiDAR o ruedas.
-- Integración con VIO/SLAM como fuente de velocidad previa: la salida a 20 Hz (dentro del fragmento) y 1 Hz por ventana puede usarse como término de *prior* cinemático para reducir la deriva de un sistema visual-inercial.
-- Navegación de drones en interior: la model card menciona aumentación específica con rotaciones de hasta 45° para fragmentos de dron, lo que sugiere tolerancia a montajes variables; útil para estimar velocidad cuando el GPS y el flujo óptico fallan.
-- Robótica cuadrúpeda: estimación de velocidad del cuerpo para control de locomoción o *state estimation* en robots tipo perro.
-- Análisis de marcha y *wearables*: con la plataforma humana incluida, el modelo puede estimar la velocidad de desplazamiento a partir de una IMU portada, sin etiquetas ni datos de pose.
-- Etiquetado automático de *datasets*: generar velocidades de referencia en grandes volúmenes de registros inerciales para preentrenar o validar otros sistemas de odometría.
-- Despliegue en *edge*: con menos de 2 GB de VRAM y funcionamiento en CPU, puede ejecutarse en un equipo sin GPU dedicada, aunque para el conjunto de 89 trayectos el coste en CPU es de decenas de minutos.
-- Reproducción de resultados de investigación: los dos checkpoints y sus puntuaciones públicas permiten reproducir y comparar entradas del TartanIMU Challenge con un entorno fijado en `requirements.txt`.
+- Odometría inercial en robótica móvil: integrado en la pila de navegación de un robot terrestre, el modelo estima la velocidad del cuerpo a 20 Hz (promediada a ventanas de 1 s) a partir de la IMU, sirviendo como fuente redundante cuando el LIDAR o la cámara fallan o tienen latencia.
+- Fusión de sensores en vehículos: como entrada de velocidad al filtro de Kalman extendido de un coche autónomo, el modelo aporta una estimación de velocidad de bajo coste computacional (3,9 M de parámetros) que complementa el GPS en túneles y entornos urbanos.
+- Navegación de drones en interiores: con aumentación de entrenamiento específica para drones (rotaciones de montaje de hasta 45°), el modelo estima velocidad en el marco del cuerpo sin depender de visión, útil en espacios sin GPS.
+- Análisis de marcha y wearables: para dispositivos vestibles con IMU, el modelo estima la velocidad del cuerpo humano en ventanas de 1 s, lo que permite calcular distancia recorrida y cadencia sin necesidad de un modelo específico por usuario.
+- Segmentación y etiquetado de datasets inerciales: al procesar trayectorias independientes y no requerir etiqueta de plataforma, el modelo puede preanotar velocidad en grandes grabaciones multi-plataforma para curación de datos.
+- Despliegue en dispositivos de borde: con menos de 2 GB de VRAM y ejecución en CPU en decenas de minutos para 89 trayectorias, es viable en estaciones de trabajo modestas o en pipelines offline de laboratorio.
+- Reproducción de resultados de competición: el repositorio incluye `infer.py`, `model.py` y `requirements.txt` con entorno fijado, lo que permite reproducir la submission de Kaggle 56402554 (MD5 `fd12d4f25d7b52d44aaa4e4a14534378`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (no aplican MMLU, HumanEval ni GSM8K). Los únicos datos cuantitativos son las puntuaciones públicas del leaderboard de Kaggle:
+| Métrica | Entrada principal (`model.pt`) | Entrada secundaria (`model_secondary_final_v4_160.pt`) |
+|---|---|---|
+| Parámetros | 3,9 M | 1,8 M |
+| Kaggle submission | 56402554 | 56332266 |
+| Private leaderboard | 0,16141 | 0,16625 |
+| Public leaderboard | 0,28609 | 0,28696 |
+| Posición final | 7.º de 132 | No disponible |
+| VRAM de inferencia | < 2 GB | < 2 GB |
+| Tiempo de inferencia (89 trayectorias, GPU) | ≈ 1 min | ≈ 1 min |
+| Tiempo de inferencia (89 trayectorias, CPU) | Decenas de minutos | Decenas de minutos |
 
-| Entrada | Checkpoint | Parámetros | Puntuación pública Kaggle | ID de submission | MD5 del CSV |
-|---|---|---|---|---|---|
-| Principal | `model.pt` | 3,9 M | 0,28609 | 56402554 | fd12d4f25d7b52d44aaa4e4a14534378 |
-| Secundaria | `model_secondary_final_v4_160.pt` | 1,8 M | 0,28696 | 56332266 | No disponible |
-
-Notas: la model card no define la métrica del challenge ni indica si valores menores son mejores, por lo que no se puede interpretar la diferencia entre ambas entradas. Tampoco se publican comparaciones con líneas base clásicas (integración strap-down, EKF, INS) ni resultados sobre conjuntos externos al challenge.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que la tarea es de regresión inercial y no de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM: menos de 2 GB por GPU para inferencia (dato explícito de la model card).
-- Peso de los checkpoints: aproximadamente 16 MB en fp32 para la entrada principal (estimación a partir de 3,9 M de parámetros) y unos 7 MB para la variante de 1,8 M; el formato de precisión no se especifica.
-- GPU: se cita ejecución en P100 y T4 de Kaggle; no se enumeran modelos concretos adicionales ni se declara una GPU mínima más allá del requisito de VRAM.
-- GPU de consumo: cabe holgadamente en cualquier GPU *consumer* con 2 GB o más de VRAM; no se documentan pruebas específicas.
-- CPU: soportada mediante `--device cpu`, con un coste de decenas de minutos para el conjunto de test de 89 trayectos.
-- Throughput y latencia: aproximadamente 1 minuto para los 89 trayectos de test en una GPU (sin especificar el modelo). No se documenta la latencia por ventana ni el rendimiento en tiempo real.
-- Despliegue: scripts propios `infer.py` y `model.py` con PyTorch y un `requirements.txt` fijado; no se mencionan exportaciones a ONNX, TorchScript, TensorRT ni integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Determinismo: TF32 desactivado; las diferencias entre GPUs son ≤ 1e-3 m/s y la reproducción del CSV enviado es ≤ 0,005 m/s por ventana. No se requiere acceso a internet.
+- VRAM estimada para inferencia: menos de 2 GB en GPU (modelo de 3,9 M de parámetros).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor reporta ejecución en Kaggle P100 y T4.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con 2 GB o más de VRAM (por ejemplo, GTX 1650, RTX 3050 o superiores).
+- Opciones de despliegue: script de inferencia propio (`infer.py`) con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: aproximadamente 1 minuto para las 89 trayectorias del test set en una GPU; en CPU, decenas de minutos. Diferencias GPU a GPU de hasta 1e-3 m/s; reproducibilidad de la submission hasta 0,005 m/s por ventana.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no incluye comparaciones con líneas base de odometría inercial (integración strap-down, filtros EKF/UKF, redes recurrentes o convolucionales previas) ni con otras entradas del TartanIMU Challenge, y la búsqueda web realizada no devolvió información técnica relacionada con este modelo. No es posible construir una tabla comparativa con datos verificables.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no incluye comparaciones con otras propuestas de odometría inercial ni referencias a baselines del TartanIMU Challenge, por lo que no es posible elaborar una tabla comparativa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: el modelo se entrena solo con los conjuntos de *train* y *validation* del TartanIMU Challenge, sobre cuatro plataformas y montajes de sensor concretos; no hay validación en dominios externos.
-- Requisitos de entrada estrictos: señal de 6 ejes a 200 Hz con gravedad retenida. Otras frecuencias de muestreo, IMUs de 9 ejes con magnetómetro o señales con gravedad eliminada no están soportadas de forma documentada.
-- Sin metadatos: el modelo ignora etiqueta de plataforma, pose, marcas de tiempo y cualquier metadato, por lo que no utiliza información temporal absoluta ni restricciones de continuidad entre trayectos.
-- Deriva: aunque la pérdida incluye un término de error integrado con peso 0,2, no se publican evaluaciones de deriva a largo plazo ni de error acumulado por trayecto.
-- Métrica no documentada: la puntuación pública (~0,286) corresponde a una métrica que la model card no define, lo que impide interpretar el margen de error en unidades físicas.
-- Variabilidad numérica reproducible pero no exacta: se admite una diferencia de hasta 0,005 m/s por ventana al regenerar el CSV en otro dispositivo.
-- Tracción nula: 0 descargas y 0 *likes* en Hugging Face en el momento de esta ficha, sin validación independiente por parte de terceros.
-- Licencia: apache-2.0 permite uso comercial y modificación, pero el challenge puede imponer condiciones propias sobre el uso de los datos, que no se distribuyen en el repositorio (tamaño reportado de 0,0 GB).
-- Cumplimiento: las restricciones del challenge (sin *ensembling*, sin TTA, sin calibración) implican que el modelo se entrega sin ningún ajuste de escala de salida, lo que puede traducirse en sesgo sistemático de magnitud de velocidad.
-- Sesgos de datos: el muestreo uniforme entre plataformas y la pérdida auxiliar de clasificación de plataforma sugieren desbalance en el conjunto original; la pérdida auxiliar solo actúa en entrenamiento y no enruta la inferencia.
-- Alucinación, sesgos lingüísticos y limitaciones idiomáticas: no aplicables a este tipo de modelo.
+- Modelo especializado exclusivamente en estimación de velocidad a partir de IMU de 6 ejes a 200 Hz con gravedad retenida; no acepta otras frecuencias, otros formatos de sensor ni entradas multimodales.
+- No procesa texto, imágenes ni audio; no dispone de tool calling, agentes ni capacidades multilingües.
+- Entrenado únicamente con los datos train y val del TartanIMU Challenge, sin datos externos ni pesos preentrenados; la generalización a plataformas, montajes o condiciones de ruido fuera de esa distribución no está validada.
+- El modelo principal y la variante secundaria se seleccionaron por rendimiento en el leaderboard privado de Kaggle; el error en el conjunto privado (0,16141) es sustancialmente mayor que en el público (0,28609), lo que sugiere sensibilidad a la distribución de los datos de evaluación.
+- La reproducibilidad exacta depende del dispositivo: se garantiza hasta 0,005 m/s por ventana, no una coincidencia bit a bit.
+- La pérdida auxiliar de clasificación de plataforma se usa solo durante el entrenamiento; en inferencia no hay enrutamiento, lo que implica que el modelo debe resolver las cuatro plataformas con los mismos pesos y puede degradarse en plataformas poco representadas.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero exige conservar el aviso de licencia y no ofrece garantías.
+- No se documentan sesgos de datos ni análisis de robustez ante IMUs de distinta calidad, temperaturas extremas o fallos de sensor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mdhamidhosen/tartanimu-unified-hosen42
-- Competición TartanIMU Challenge (IROS 2026): https://www.kaggle.com/competitions/tartan-imu-challenge-iros2026
-- Código de entrenamiento, configuraciones e informe técnico: https://github.com/hamidhosen42/TartanIMU-Challenge-Multi-Platform-Inertial-Odometry
-- Submissions de Kaggle citadas: 56402554 (entrada principal) y 56332266 (entrada secundaria); no se proporciona URL directa.
-- Búsqueda web: no se encontraron resultados relevantes sobre el modelo. Los resultados devueltos corresponden a páginas de la Serie A (legaseriea.it) y no guardan relación con el contenido de esta ficha.
+- Repositorio de código, configuraciones e informe técnico: https://github.com/hamidhosen42/TartanIMU-Challenge-Multi-Platform-Inertial-Odometry
+- Competición TartanIMU Challenge IROS 2026 en Kaggle: https://www.kaggle.com/competitions/tartan-imu-challenge-iros2026

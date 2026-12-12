@@ -5,7 +5,7 @@
   "author": "OrkhonAI",
   "url": "https://huggingface.co/OrkhonAI/Orkhon-Bilge-gemma3-27b-translate-GGUF",
   "created_at": "2026-12-11T12:06:28.000Z",
-  "updated_at": "2026-12-11T12:37:17.000Z",
+  "updated_at": "2026-12-12T04:04:33.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "translation",

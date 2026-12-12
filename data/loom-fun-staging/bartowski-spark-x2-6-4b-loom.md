@@ -2,113 +2,106 @@
 
 ## Resumen
 
-`loom-fun-staging/bartowski-Spark-X2.6-4B-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `bartowski/Spark-X2.6-4B-GGUF`, concretamente el fichero `Spark-X2.6-4B-Q4_K_M.gguf`. Lo publica la organizacion `loom-fun-staging` dentro del ecosistema Loom, una pila de inferencia de AMD construida sobre ROCm cuyo objetivo es ejecutar modelos GGUF en GPUs y APUs de AMD con un servidor compatible con la API de OpenAI.
+El repositorio `loom-fun-staging/bartowski-Spark-X2.6-4B-loom` no es un modelo de lenguaje nuevo, sino un paquete de distribucion en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF sin modificar `bartowski/Spark-X2.6-4B-GGUF`, en su variante `Spark-X2.6-4B-Q4_K_M.gguf`. Lo publica la organizacion `loom-fun-staging` dentro del ecosistema Loom, una pila de inferencia basada en ROCm (repositorio `ROCm/hrx-system`) orientada a GPUs AMD, y se genera con el flujo de trabajo `loom-skills`.
 
-El modelo subyacente es un transformer de aproximadamente 4.000 millones de parametros en cuantizacion Q4_K_M, derivado de `bartowski/Spark-X2.6-4B-GGUF`. Este repositorio no contiene pesos nuevos ni un fine-tuning: es un artefacto de empaquetado que permite servir el GGUF original mediante `loom-serve` en hardware objetivo muy concreto, la APU AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la GPU AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
+El objetivo del paquete es ofrecer un artefacto listo para servir en hardware AMD concreto: el APU AMD Ryzen AI Max+ 395 "Strix Halo" (arquitectura gfx1151) y la GPU AMD Radeon AI PRO R9700 (gfx1201, 32 GB de VRAM). El modelo subyacente Spark-X2.6-4B tiene 4 mil millones de parametros segun su nombre, y el paquete se distribuye bajo licencia MIT.
 
-Su relevancia es fundamentalmente practica para quien opera hardware AMD: ofrece una via de despliegue alternativa a llama.cpp ROCm con servidor OpenAI-compatible, tool calling, modo de razonamiento y una ventana declarada de 262.144 tokens por peticion. El repositorio esta en fase de staging (0 descargas, 0 likes en el momento de la consulta) y las cifras de rendimiento publicadas en la model card estan mayoritariamente sin medir.
+La relevancia de este artefacto no esta en el modelo en si, sino en la comparativa de rendimiento que acompania: el autor publica mediciones de decodificacion y prefill de Loom frente a llama.cpp (backend ROCm y Vulkan) sobre el mismo GGUF y el mismo tipo de runner, con incrementos de entre el 15 % y el 60 % en distintos escenarios. Es, por tanto, un paquete de optimizacion de inferencia para AMD mas que una ficha de modelo con benchmarks de calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de ~4B; la model card no detalla la arquitectura del transformer) |
-| Parametros totales | ~4.000 millones (derivado de la nomenclatura "4B"; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens por peticion (segun la model card del paquete) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el repositorio base de bartowski probablemente ofrece otras, no confirmado aqui |
+| Arquitectura | no disponible (el paquete no describe la arquitectura del modelo base; se sirve como GGUF) |
+| Parametros totales | 4B (segun el nombre del modelo; no confirmado en la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 65.536 tokens en la configuracion de llama.cpp ROCm (`-c 65536`); el preset Loom no detalla el valor exacto |
+| Tipos de cuantizacion | Q4_K_M (unico incluido en el paquete) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`Spark-X2.6-4B-Q4_K_M.gguf`) empaquetado como programa `.loom` + `model.json` |
-| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151); AMD Radeon AI PRO R9700 (gfx1201, 32 GB) |
-| API | OpenAI-style `/v1/chat/completions` en `127.0.0.1:8080` |
-| Concurrencia | 4 peticiones concurrentes |
-| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (`Spark-X2.6-4B-Q4_K_M.gguf`), empaquetado como programa `.loom` + `model.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card de este repositorio no describe la arquitectura ni el proceso de entrenamiento del modelo subyacente: se limita a documentar el empaquetado Loom del GGUF `Spark-X2.6-4B-Q4_K_M.gguf` de `bartowski/Spark-X2.6-4B-GGUF`. Por la nomenclatura y el tamano (~4B) cabe esperar un transformer decoder-only denso, pero no hay confirmacion en la informacion disponible sobre numero de capas, dimensiones, atencion (GQA/MQA), funcion de activacion ni tokenizador. Tampoco se documentan tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento.
+No se dispone de informacion sobre la arquitectura interna del modelo base Spark-X2.6-4B en la documentacion proporcionada: ni tipo de transformer, ni composicion del dataset, ni si hubo RLHF o DPO. El paquete Loom no modifica los pesos; se limita a envolver el GGUF original de bartowski junto con presets de ejecucion para dos dispositivos AMD.
 
-La innovacion tecnica de este artefacto no esta en el modelo sino en la pila de ejecucion: Loom genera kernels especificos para las arquitecturas AMD gfx1151 y gfx1201 a partir del GGUF, y expone un servidor compatible con OpenAI con soporte de tool calling, modo de razonamiento activado por defecto (`enable_thinking`, `reasoning_effort` con valores `low` y `high`) y decodificacion especulativa marcada como no aplicable (el GGUF no incluye cabeza MTP ni hay drafter publicado para este modelo exacto). La model card incluye ademas una bateria de puertas de correccion (`kernel_tests`, `golden`, `compare`, `consistency`, `agent`, `agent_think_off`) que comparan la salida de Loom contra la referencia de llama.cpp token a token; en este paquete figuran como no re-ejecutadas (la ultima pasada fue sobre un build previo, sha256 `b383bfe`).
+La innovacion tecnica destacable esta en la capa de inferencia, no en el modelo. Loom sirve el GGUF con espera activa de finalizacion en GPU (`completion_spin_ns=4294967295`) y con un pool de memoria de asignacion fija (`--pool_backing=fixed`), lo que evita el crecimiento elastico del backing y reduce la sobrecarga en el arranque. La model card menciona explicitamente que no hay cabeza MTP en el GGUF ni drafter publicado para este modelo exacto, por lo que la decodificacion especulativa no esta disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: modo "thinking" activado por defecto, desactivable con `chat_template_kwargs: {"enable_thinking": false}`.
-- Control de esfuerzo de razonamiento mediante `reasoning_effort` con valores `low` y `high` (por defecto `high`).
-- Tool calling / function calling en formato OpenAI (`tools` y `tool_calls`), con soporte de bucles multi-turno de agente segun las puertas `agent` y `agent_think_off`.
-- Servidor HTTP compatible con la API de OpenAI (`/v1/chat/completions`) en `127.0.0.1:8080`.
-- Ventana de contexto de 262.144 tokens por peticion, con hasta 4 peticiones concurrentes.
-- Muestreo configurable: `temperature`, `top_p`, `top_k`, `seed`.
-- Sin entrada de imagen: la puerta `vision` figura como no aplicable.
-- Sin entrada ni salida de audio: no aplicable.
-- Sin decodificacion especulativa: no aplicable en este paquete.
+- Generacion de texto conversacional mediante una API compatible con OpenAI (`/v1/chat/completions`).
+- Modo de razonamiento opcional, controlable con `chat_template_kwargs.enable_thinking` (desactivado por defecto en el ejemplo de la model card).
+- Servicio multi-stream: la comparativa mide 4 peticiones paralelas con decodificacion agregada.
+- Soporte de contextos largos: se miden escenarios de prefill de hasta 32k tokens y decodificacion tras 32k tokens de contexto.
 - Capacidades multilingues: no disponible.
+- Tool calling, function calling, agentes y vision: no disponible en la documentacion.
 
 ## Casos de uso
 
-- Asistente de codigo en estaciones de trabajo AMD: servir el GGUF con `loom-serve` en una APU Strix Halo permite disponer de un endpoint OpenAI local para autocompletado y refactorizacion sin depender de la nube, con tool calling para invocar linters o ejecutar tests desde el propio agente.
-- Agentes multi-paso sobre repositorios: el soporte de `tools`/`tool_calls` y las puertas `agent`/`agent_think_off` estan pensados para bucles de agente con historial reutilizado; util para tareas de busqueda en codigo, edicion y verificacion encadenadas.
-- Procesamiento de documentos largos: la ventana de 262.144 tokens por peticion permite ingerir contratos, informes o expedientes completos en una sola llamada; el prefill medido en la roofline para 32k tokens es de 5.819,4 tok/s, lo que da una idea del coste de arranque en contextos grandes.
-- Razonamiento con coste controlado: el parametro `reasoning_effort` permite bajar a `low` en tareas simples (clasificacion, extraccion) y subir a `high` en problemas que requieren cadena de pensamiento, ajustando latencia y tokens generados.
-- Despliegue en GPU de 32 GB: en una Radeon AI PRO R9700 el paquete se sirve con `--memory_bytes=34000000000`, lo que deja margen para el modelo Q4_K_M y el contexto; adecuado para prototipos de inferencia local en servidor de gama media.
-- Evaluacion comparativa de motores de inferencia: al ser un paquete Loom con puertas `golden` y `compare` contra llama.cpp, sirve para validar la equivalencia numerica de la pila Loom en hardware AMD antes de migrar cargas de produccion.
-- Servicio interno con concurrencia limitada: 4 peticiones concurrentes y 4.096 tokens de salida maximos encajan en un endpoint de uso interno para equipos pequenos, no en un servicio publico de alta demanda.
+- Servicio de chat en local sobre APU Strix Halo: el paquete incluye el preset `chat` y el comando `loom-serve` listo para arrancar, de modo que un equipo con Ryzen AI Max+ 395 puede exponer un endpoint compatible con OpenAI sin configuracion adicional.
+- Despliegue en GPU de estacion de trabajo R9700: el preset `chat-r9700` esta calibrado para los 32 GB de la Radeon AI PRO R9700, lo que permite servir el modelo en una sola GPU profesional AMD.
+- Procesamiento de documentos largos: con prefill medido de 2.517 tok/s a 16k tokens y 2.149 tok/s a 32k, resulta adecuado para resumir o extraer informacion de documentos extensos en una sola pasada.
+- Atencion al cliente automatizada en local: la ventana de contexto de hasta 65.536 tokens permite mantener conversaciones multi-turno largas con historial completo, sin depender de APIs externas.
+- Evaluacion comparativa de motores de inferencia AMD: el paquete sirve como banco de pruebas reproducible (mismo GGUF, mismos prompts) para medir Loom frente a llama.cpp ROCm y Vulkan.
+- Prototipado de asistentes con razonamiento opcional: el conmutador `enable_thinking` permite activar o desactivar el modo de razonamiento por peticion, util para alternar entre respuestas rapidas y respuestas mas elaboradas.
+- Inferencia por lotes en entornos con multiples usuarios: los 4 streams agregados a 244,9 tok/s permiten atender varias conversaciones concurrentes en un solo dispositivo.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de rendimiento frente a llama.cpp ROCm para Strix Halo, pero las columnas de llama.cpp y Loom estan sin medir ("—"); solo se publican los valores de roofline (techo teorico del hardware a 216 GB/s y 59 TFLOP/s). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La model card no incluye benchmarks de calidad (MMLU, HumanEval, GSM8K). Si incluye una comparativa de rendimiento de inferencia frente a llama.cpp sobre Strix Halo (gfx1151), con el mismo GGUF y los mismos prompts:
 
-Roofline en AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), GGUF Q4_K_M:
+| Metrica | llama.cpp (mejor backend) | Loom | Margen |
+|---|---|---|---|
+| Decodificacion tok/s, prompt corto | 61,9 (Vulkan) | 71,3 | +15 % |
+| Decodificacion tok/s, contexto 2k | 57,9 (Vulkan) | 67,2 | +16 % |
+| Decodificacion tok/s, contexto 32k | 42,6 (Vulkan) | 50,0 | +17 % |
+| Prefill tok/s, documento 1k | 1.750,6 (ROCm) | 2.782,2 | +59 % |
+| Prefill tok/s, documento 2k | 1.851,2 (ROCm) | 2.799,7 | +51 % |
+| Prefill tok/s, documento 8k | 1.804,3 (ROCm) | 2.744,1 | +52 % |
+| Prefill tok/s, documento 16k | 1.632,4 (ROCm) | 2.517,9 | +54 % |
+| Prefill tok/s, documento 32k | 1.339,9 (ROCm) | 2.149,5 | +60 % |
+| 4 streams, decodificacion agregada tok/s | 164,9 (Vulkan) | 244,9 | +49 % |
+| Decodificacion especulativa | n/a | n/a | n/a |
 
-| Metrica | Roofline |
-|---|---|
-| Decode tok/s, prompt corto | 82,6 |
-| Decode tok/s, contexto 2k | 78,7 |
-| Decode tok/s, contexto 32k | 56,1 |
-| Prefill tok/s, documento 1k | 7.518,2 |
-| Prefill tok/s, documento 2k | 7.443,3 |
-| Prefill tok/s, documento 8k | 7.049,8 |
-| Prefill tok/s, documento 16k | 6.585,7 |
-| Prefill tok/s, documento 32k | 5.819,4 |
-| 4 streams, decode agregado tok/s | 294,8 |
-
-En Radeon AI PRO R9700 (gfx1201, 32 GB) la model card indica que los resultados de este paquete aun no se han re-medido.
+Metodologia declarada: llama.cpp ROCm `llamacpp-rocm/b1374` y llama.cpp Vulkan `llamacpp-vulkan/b12211`, medidos el 2026-11-13; Loom medido el 2026-12-01 con `hrx-loom 0.3.0`. Valores medianos de 3 sesiones (2 en el caso de 4 streams). Loom se cronometra desde el cliente y llama.cpp desde su servidor. El techo roofline para este GGUF en Strix Halo se fija en 216 GB/s y 59 TFLOP/s; Loom alcanza el 83-89 % del roofline en decodificacion y solo el 37-39 % en prefill. No se han publicado resultados de benchmarks de calidad en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el ejemplo de servicio en R9700 usa `--memory_bytes=34000000000` (34 GB) y en Strix Halo `--memory_bytes=55000000000` (55 GB), cifras que incluyen modelo, contexto y margen de trabajo.
-- GPUs/APUs soportadas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB). No se documenta soporte para otras GPU NVIDIA o AMD.
-- GPU de consumo: no disponible; el paquete esta dirigido a hardware AMD concreto y no se indica compatibilidad con Radeon RX de consumo.
-- Despliegue: `pip install "hrx-loom[hf]==0.1.0"`, descarga con `loom-fetch` y servicio con `loom-serve`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete; llama.cpp aparece solo como referencia de comparacion.
-- Latencia y throughput: los valores medidos de Loom y llama.cpp no se publicaron; solo se dispone del techo roofline de la seccion anterior.
-- Concurrencia maxima: 4 peticiones simultaneas.
+- VRAM estimada: no disponible de forma explicita; un GGUF Q4_K_M de 4B ocupa tipicamente entre 2,5 y 3 GB, pero el paquete no publica la cifra.
+- Hardware objetivo declarado: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
+- GPU consumer: no disponible; el paquete solo documenta los dos dispositivos AMD anteriores. No se mencionan GPUs NVIDIA ni Radeon de consumo.
+- Despliegue: `hrx-loom[hf]==0.3.0` via pipx, con `loom-fetch` para descargar el paquete y `loom-serve` para servirlo. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este paquete concreto.
+- Rendimiento medido en Strix Halo: 71,3 tok/s de decodificacion en prompt corto, 50,0 tok/s con 32k de contexto, 2.782 tok/s de prefill a 1k y 244,9 tok/s agregados con 4 streams.
+- Nota sobre medicion: la model card indica que el dispositivo no quedo registrado en la medicion de Loom y que los runners difieren entre sesiones, lo que limita la reproducibilidad exacta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| `loom-fun-staging/bartowski-Spark-X2.6-4B-loom` | ~4B (Q4_K_M) | 262.144 tokens por peticion | Apache 2.0 | GGUF empaquetado `.loom`; `loom-serve` | Solo AMD Strix Halo y R9700; staging, sin benchmarks de calidad |
-| `bartowski/Spark-X2.6-4B-GGUF` | ~4B | no disponible | Apache 2.0 (heredada) | GGUF | Checkpoint original sin empaquetar; sirve con llama.cpp y otras pilas GGUF |
-| llama.cpp ROCm (motor, no modelo) | n/a | n/a | MIT (llama.cpp) | GGUF nativo | Referencia de comparacion en la model card; argumentos del servidor no registrados |
+| Spark-X2.6-4B (este paquete Loom) | 4B | hasta 65.536 (config llama.cpp) | GGUF Q4_K_M + `.loom` | MIT | Inferencia optimizada para AMD |
+| bartowski/Spark-X2.6-4B-GGUF | 4B | no disponible | GGUF | MIT (heredada) | Checkpoint base sin empaquetar |
+| llama.cpp (ROCm / Vulkan) sobre el mismo GGUF | 4B | 65.536 (ROCm) / 36.864-147.456 (Vulkan) | GGUF | MIT | Motor de inferencia generico |
 
-No se dispone de informacion sobre otros modelos de ~4B comparables en la informacion proporcionada; la comparativa se limita al checkpoint de origen y al motor de referencia.
+No se dispone de datos para comparar con otros modelos de 4B de la misma categoria (por ejemplo, variantes tipo Qwen o Llama) porque la model card no aporta benchmarks de calidad ni especifica la familia del modelo base.
 
 ## Limitaciones y advertencias
 
-- Repositorio en staging: 0 descargas y 0 likes en el momento de la consulta; no debe tratarse como un artefacto estable de produccion.
-- Las puertas de correccion (`kernel_tests`, `golden`, `compare`, `consistency`, `agent`, `agent_think_off`) no se han re-ejecutado sobre este paquete; la ultima pasada corresponde a un build previo (sha256 `b383bfe`). La equivalencia con llama.cpp no esta verificada para este artefacto concreto.
-- Las cifras de rendimiento de Loom y llama.cpp estan sin medir; solo hay roofline teorico. No hay datos de latencia reales.
-- Los resultados en Radeon AI PRO R9700 no se han re-medido.
-- No hay benchmarks de calidad (MMLU, HumanEval, GSM8K) ni informacion sobre sesgos, alucinacion o comportamiento multilingue del modelo subyacente.
-- Compatibilidad de hardware muy restringida: solo se documentan gfx1151 y gfx1201; no se garantiza funcionamiento en otras GPU AMD ni en NVIDIA.
-- Limite de 4 peticiones concurrentes y 4.096 tokens de salida por peticion, lo que acota los escenarios de servicio.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluacion de calidad y de datos de entrenamiento impide valorar riesgos de sesgo o alucinacion en produccion.
-- El nombre "Loom" coincide con el producto de grabacion de pantalla de Atlassian; los resultados de busqueda web sobre "Loom" no son relevantes para este modelo y no deben confundirse.
+- El repositorio no describe el modelo base: se desconoce la arquitectura, los datos de entrenamiento, los idiomas y las capacidades reales de Spark-X2.6-4B.
+- La comparativa de rendimiento mide exclusivamente velocidad de inferencia, no calidad de las respuestas; no hay benchmarks de MMLU, HumanEval, GSM8K ni similares.
+- Las mediciones de Loom y de llama.cpp se tomaron en fechas distintas (2026-12-01 y 2026-11-13) y en jobs distintos, y la model card reconoce que el dispositivo no quedo registrado en la medicion de Loom.
+- El margen frente a llama.cpp se calcula contra el mejor backend disponible por fila, no contra una unica configuracion; con un solo backend valido se usa ese, y sin ninguno no se mide.
+- La decodificacion especulativa no esta disponible: no hay cabeza MTP en el GGUF ni drafter publicado para este modelo.
+- El paquete solo esta probado en dos dispositivos AMD concretos; no hay garantia de funcionamiento en otras GPUs ni en CPU.
+- El repositorio tiene 0 descargas y 0 likes y esta en una organizacion de staging (`loom-fun-staging`), lo que sugiere un artefacto de pruebas mas que una release estable.
+- La licencia MIT del paquete no aclara si cubre los pesos del modelo base; conviene verificar la licencia original de Spark-X2.6-4B antes de uso comercial.
+- Riesgo de alucinacion y sesgos: no disponible, al no haber documentacion sobre el modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/loom-fun-staging/bartowski-Spark-X2.6-4B-loom
-- Modelo base (GGUF): https://huggingface.co/bartowski/Spark-X2.6-4B-GGUF
-- Repositorio del sistema Loom (ROCm): https://github.com/ROCm/hrx-system
+- Modelo base GGUF: https://huggingface.co/bartowski/Spark-X2.6-4B-GGUF
+- Repositorio del runtime Loom (ROCm): https://github.com/ROCm/hrx-system
 - Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Ejecucion de referencia llama.cpp (DevLab Dispatch): https://github.com/loom-fun/loom-skills/actions/runs/43390795404/job/131769975630
+- Ejecucion de referencia Loom (DevLab Dispatch): https://github.com/loom-fun/loom-skills/actions/runs/46561557215

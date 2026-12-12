@@ -1,80 +1,84 @@
 # hyunlp-evateam3/20261107_healthbench_reward_toy_qwen3-1.7b_oct26_protocol
 
 ## Resumen
-El modelo `20261107_healthbench_reward_toy_qwen3-1.7b_oct26_protocol` es un checkpoint de pesos derivado de Qwen/Qwen3-1.7B, publicado por el equipo hyunlp-evateam3 (HYU_NLP EVA Team3). No se trata de un modelo entrenado desde cero, sino de un ajuste fino orientado a un experimento de comparacion de metodos de reward modeling sobre el benchmark HealthBench. Concretamente, el autor documenta un experimento de cuatro metodos (weighted category deficit, GRPO, POWER y Focal) ejecutado el 2026-11-07, con 512 ejemplos de entrenamiento, 4 epocas y 64 pasos de rollout por metodo.
 
-El checkpoint se publica como pesos de politica en BF16 listos para inferencia, acompanados de tokenizer, configuracion y un manifiesto de integridad. No incluye estado del optimizador ni del dataloader, por lo que no permite reanudar el entrenamiento de forma exacta; esos checkpoints completos permanecen en local. El repositorio publico contiene unicamente pesos y metadatos del protocolo, sin conversaciones de entrenamiento, respuestas del juez, credenciales ni ficheros de entorno.
+Este repositorio alberga una coleccion de checkpoints de politicas de aprendizaje por refuerzo construidas sobre el modelo base Qwen3-1.7B, desarrolladas por el equipo hyunlp-evateam3. No se trata de un modelo nuevo entrenado desde cero, sino de un archivo experimental que documenta un estudio comparativo de cuatro metodos de RL (weighted category deficit, GRPO, POWER y Focal) aplicados sobre el mismo modelo base para una tarea de recompensa vinculada a HealthBench. El objetivo es publicar, paso a paso, los pesos de politica listos para inferencia en BF16 que resultan de cada metodo, permitiendo reproducir y comparar el comportamiento de cada variante.
 
-Su relevancia es acotada: es un artefacto de investigacion reproducible para estudiar tecnicas de reward model y su efecto sobre un modelo pequeno de 1.7B parametros en el dominio sanitario, no un modelo de produccion generalista. La licencia Apache 2.0 y el formato safetensors facilitan su inspeccion, pero la ausencia de model card detallada, benchmarks publicados e idiomas declarados limita su evaluacion fuera del experimento original.
+El entrenamiento se realizo sobre un conjunto fijo de 512 ejemplos durante 4 epocas, con 64 pasos de rollout por metodo y un subconjunto de validacion identico de 128 ejemplos, siguiendo un protocolo fechado el 26 de octubre. La relevancia actual reside en que expone de forma transparente la infraestructura y el protocolo de un experimento de RLHF/reward modeling sobre un modelo pequeno (1.700 millones de parametros), lo que facilita el estudio de tecnicas de optimizacion de recompensa en entornos con recursos limitados.
+
+El repositorio es exclusivamente un archivo de pesos y metadatos de protocolo: no incluye conversaciones de entrenamiento, respuestas del juez, credenciales ni ficheros de entorno. Cada paso completado se publica como pesos de politica en BF16 con tokenizer, config y un manifiesto de integridad de ficheros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-1.7B); no se detalla configuracion especifica |
-| Parametros totales | 1.7B (aproximado, segun modelo base Qwen/Qwen3-1.7B) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-1.7B) |
+| Parametros totales | 1.700 millones (1.7B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Tipos de cuantizacion | BF16 (pesos publicados); no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (BF16), con tokenizer y config |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de la familia Qwen3, y se ajusta mediante un protocolo experimental de reward modeling sobre HealthBench. El autor describe cuatro metodos comparados: weighted category deficit, GRPO, POWER y Focal. Las condiciones declaradas son 512 ejemplos de entrenamiento durante 4 epocas, 64 pasos de rollout por metodo, y un subconjunto de validacion identico de 128 ejemplos bajo el protocolo original del 26 de octubre. Focal mantiene una excepcion aprobada de juez de entrenamiento pairwise.
 
-Cada paso completado se publica como pesos de politica BF16 listos para inferencia en `<method>/checkpoints/global_step_000001/`, junto con tokenizer, config y un manifiesto de integridad de ficheros. Los checkpoints completos para reanudacion exacta (optimizador y dataloader) se conservan en local cada 10 pasos, mas el ultimo y el final. No se especifican detalles de composicion del dataset ni si hubo RLHF o DPO adicionales mas alla de los metodos de reward citados.
+La arquitectura subyacente es la del modelo Qwen3-1.7B, un transformer decoder-only de 1.700 millones de parametros. Sobre esta base se aplican cuatro metodos de optimizacion por refuerzo en un experimento controlado: weighted category deficit, GRPO, POWER y Focal. El entrenamiento utiliza 512 ejemplos fijos durante 4 epocas, con 64 pasos de rollout por metodo y un subconjunto de validacion identico de 128 ejemplos, todo ello bajo el protocolo original del 26 de octubre. Focal mantiene una excepcion aprobada de juez de entrenamiento por pares.
+
+La infraestructura descrita revela un montaje con multiples GPUs: la politica conserva su estado original de entrenamiento en una GPU (Daisy GPU0), mientras que un juez Qwen3-32B en BF16 abarca Daisy GPU0-1 y comparte la GPU0 con la politica; otras dos instancias de juez se distribuyen en Freesia GPU0-1 y GPU2-3. El rollout de politica usa vLLM 0.8.5 con un objetivo de memoria agregada del 0,60, del cual el juez ocupa aproximadamente 0,34 y la politica alrededor de 0,26 para perfilado y cache KV. Los microbatches de inferencia de log-probabilidad de politica y referencia se reducen a 4 para ganar margen de memoria. No se documentan innovaciones arquitectonicas propias, sino un pipeline de RL sobre un modelo preentrenado.
 
 ## Capacidades
-- Generacion de texto condicionada por los pesos ajustados sobre el modelo base Qwen3-1.7B.
-- Inferencia directa en BF16 con transformers, segun la libreria declarada.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Alineacion con el dominio de evaluacion sanitaria HealthBench, derivada del protocolo de entrenamiento.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+
+- Generacion de texto: al estar basado en Qwen3-1.7B, hereda la capacidad de generacion de texto del modelo base.
+- Razonamiento y matematicas: capacidades heredadas del modelo base, no verificadas en esta ficha.
+- Codigo: capacidades heredadas del modelo base, no verificadas en esta ficha.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
+- Capacidades especiales: el modelo esta especializado como politica de recompensa en el contexto de HealthBench; no se documentan modos thinking, vision ni audio.
 
 ## Casos de uso
-- Investigacion en reward modeling: el checkpoint permite reproducir y comparar los cuatro metodos (weighted category deficit, GRPO, POWER, Focal) sobre un modelo pequeno de 1.7B en el benchmark HealthBench, aislando el efecto de cada tecnica.
-- Evaluacion de tecnicas de alineacion en modelos pequenos: util para estudiar como se comportan metodos de reward con 512 ejemplos y 4 epocas en un modelo de 1.7B, antes de escalar a modelos mayores.
-- Analisis de robustez en dominio sanitario: permite inspeccionar como un ajuste orientado a HealthBench afecta a las respuestas del modelo base en preguntas clinicas, siempre con supervision experta.
-- Reproducibilidad de experimentos: el manifiesto de integridad y la publicacion por paso facilitan la verificacion de artefactos en pipelines de investigacion.
-- Comparacion de checkpoints intermedios: al publicarse cada paso completado, se puede trazar la evolucion de los pesos a lo largo del entrenamiento.
-- Base para prototipos de evaluacion automatica: puede emplearse como componente en un sistema de puntuacion de respuestas sanitarias, sujeto a validacion adicional.
+
+- Investigacion en RLHF y reward modeling: el repositorio permite comparar cuatro metodos de optimizacion por refuerzo (weighted category deficit, GRPO, POWER, Focal) sobre el mismo modelo base y el mismo conjunto de validacion, lo que facilita estudios reproducibles de tecnicas de recompensa.
+- Reproduccion de experimentos: al publicarse cada paso completado como pesos BF16 listos para inferencia con tokenizer, config y manifiesto de integridad, un investigador puede cargar el checkpoint de un paso concreto y replicar las condiciones del protocolo del 26 de octubre.
+- Evaluacion comparativa de politicas: los 128 ejemplos de validacion identicos permiten medir el comportamiento de cada variante bajo las mismas condiciones, util para analisis de ablacion entre metodos.
+- Docencia y formacion: el conjunto de checkpoints sirve como material didactico para ilustrar como se estructura un pipeline de RL con juez separado y rollout con vLLM en un entorno de recursos limitados.
+- Desarrollo de sistemas de puntuacion de respuestas sanitarias: aunque el repositorio no incluye el juez ni los datos, los pesos de politica pueden emplearse como punto de partida para experimentar con puntuacion de respuestas en el dominio de HealthBench.
+- Auditoria de infraestructura: la documentacion de asignacion de GPUs, objetivos de memoria y microbatches permite estudiar configuraciones de despliegue de politica y juez co-locados en un mismo nodo.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: al tratarse de un modelo de 1.7B en BF16, se estima en torno a 3.4 GB solo para pesos, mas overhead de activaciones y cache KV; no se especifica en la informacion disponible.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabe en GPUs consumer modernas con suficiente VRAM.
-- Compatibilidad con GPU consumer: probable por el tamano de 1.7B, aunque no se confirma en la documentacion.
-- Opciones de despliegue: transformers (libreria declarada) y endpoints compatibles; no se detallan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: al tratarse de un modelo de 1.700 millones de parametros en BF16, se requieren aproximadamente 3,4 GB solo para los pesos; con cache KV y overhead, el consumo tipico ronda los 5-8 GB en funcion de la longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para BF16; para cuantizacion a 8 bits o 4 bits, GPUs de 4-6 GB pueden ser suficientes.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070 (12 GB) o superiores.
+- Opciones de despliegue: transformers (libreria declarada), vLLM 0.8.5 (usado en el entrenamiento original), y potencialmente llama.cpp u Ollama si se generan cuantizaciones GGUF, aunque no se documentan en el repositorio.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| 20261107_healthbench_reward_toy_qwen3-1.7b_oct26_protocol | 1.7B (aprox.) | no disponible | no disponible | apache-2.0 | Hugging Face |
-| Qwen/Qwen3-1.7B (modelo base) | 1.7B | no disponible | no disponible | no disponible | Hugging Face |
-| 20261101_healthbench_online_qwen3-4b_impl-ruscarl_s1 | 4B (aprox.) | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este modelo (Qwen3-1.7B + RL) | 1.7B | no disponible | apache-2.0 | Hugging Face |
+| Qwen/Qwen3-1.7B (base) | 1.7B | no disponible | apache-2.0 | Hugging Face |
+| Qwen3-32B (juez usado en el experimento) | 32B | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparables en la informacion proporcionada.
+La comparativa se limita al modelo base y al juez empleado en el experimento, ya que no se dispone de datos de rendimiento de alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Es un artefacto de investigacion, no un modelo de produccion; no se han publicado evaluaciones de calidad, seguridad ni sesgos.
-- No incluye estado del optimizador ni del dataloader, por lo que no permite reanudar el entrenamiento de forma exacta desde el repositorio publico.
-- No se declaran idiomas soportados, lo que impide garantizar comportamiento multilingue.
-- No se especifica la longitud de contexto, un parametro critico para aplicaciones con ventanas largas.
-- Riesgo de alucinacion inherente a modelos de 1.7B ajustados con pocos ejemplos (512) y pocas epocas (4); no hay evaluacion publicada que lo cuantifique.
-- El ajuste esta orientado a HealthBench, un dominio sanitario sensible; cualquier uso clinico requiere validacion experta y no debe basarse en este checkpoint sin auditoria.
-- Aunque la licencia es apache-2.0, el uso comercial no esta respaldado por evaluaciones de rendimiento ni de seguridad.
-- El repositorio no incluye conversaciones de entrenamiento ni respuestas del juez, lo que limita la auditoria del proceso.
-- La fecha de creacion (2026-11-07) y el nombre del repositorio sugieren un contexto experimental con posible nomenclatura interna no estandarizada.
+
+- El repositorio es un archivo experimental de checkpoints, no un modelo listo para produccion; los pesos corresponden a pasos intermedios de un estudio de RL.
+- No se incluyen datos de entrenamiento, respuestas del juez ni conversaciones, por lo que no es posible auditar el contenido exacto del entrenamiento.
+- No se declaran idiomas soportados, lo que impide garantizar cobertura multilingue.
+- No se documentan benchmarks ni evaluaciones de calidad, por lo que se desconoce el rendimiento real de las politicas publicadas.
+- El uso comercial esta permitido por la licencia apache-2.0, pero el modelo hereda los sesgos y riesgos de alucinacion del Qwen3-1.7B base, no evaluados en esta ficha.
+- La infraestructura descrita (juez Qwen3-32B co-locado, vLLM 0.8.5, objetivos de memoria ajustados) es especifica del entorno de entrenamiento y no se traslada directamente a un despliegue de inferencia estandar.
+- El tamano del repositorio (440,5 GB) refleja la acumulacion de multiples checkpoints, lo que puede dificultar su descarga y almacenamiento.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/hyunlp-evateam3/20261107_healthbench_reward_toy_qwen3-1.7b_oct26_protocol
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Repositorio relacionado: https://huggingface.co/hyunlp-evateam3/20261101_healthbench_online_qwen3-4b_impl-ruscarl_s1
+
+- Repositorio en Hugging Face: https://huggingface.co/hyunlp-evateam3/20261107_healthbench_reward_toy_qwen3-1.7b_oct26_protocol
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B

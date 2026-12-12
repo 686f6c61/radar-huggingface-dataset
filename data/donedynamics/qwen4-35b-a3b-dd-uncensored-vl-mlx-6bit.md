@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DD-Uncensored-VL-MLX-6bit es una compilacion cuantizada a 6 bits en formato MLX del modelo Qwen4-35B-A3B de Alibaba Qwen, editada por el usuario donedynamics para eliminar los mecanismos de rechazo (abliterated/uncensored) y optimizada para ejecucion en Apple Silicon. Se trata de un modelo de mezcla de expertos (MoE) con 35B parametros totales y aproximadamente 3B activos por token, con una ventana de contexto de 1.048.576 tokens y torre de vision conservada, lo que le permite procesar entradas image-text-to-text.
+Qwen4-35B-A3B-DD-Uncensored-VL-MLX-6bit es una compilacion cuantizada a 6 bits en formato MLX del modelo Qwen4-35B-A3B de Alibaba Qwen, editado por el usuario donedynamics para eliminar los comportamientos de rechazo (abliterated/uncensored) y preservar la torre de vision. Esta pensado para ejecutarse en Apple Silicon mediante la libreria mlx-lm, y esta empaquetado especificamente para Macs con memoria unificada amplia. El modelo base es un transformer de mezcla de expertos (MoE) con 35B parametros totales y 3B activos por token, y una ventana de contexto declarada de 1.048.576 tokens.
 
-La relevancia de esta ficha reside en dos factores. Primero, demuestra el estado del arte en cuantizacion para Apple Silicon: el autor documenta con detalle el impacto de distintas recetas de cuantizacion sobre la perplejidad, identificando que los modulos hyper-connection mixers son los mas sensibles y deben mantenerse en bf16. Segundo, incorpora la cabeza de prediccion multi-token (MTP) de Qwen para decodificacion especulativa, alcanzando 198,2 tok/s en un M3 Ultra.
+La relevancia de esta ficha radica en tres factores: la cuantizacion a 6 bits con receta uniforme que iguala la perplejidad del bf16 (9.042 frente a 9.069), la inclusion de la cabeza de prediccion multi-token (MTP) para decodificacion especulativa, y la edicion de rechazos que reduce la tasa de negativa del ~90% del modelo original a 0 de 100 en el test harmful_behaviors del autor. Todo ello con licencia Apache 2.0.
 
-El modelo requiere una version parcheada de mlx-lm que aun no ha sido fusionada en la rama principal, lo que limita su adopcion a usuarios dispuestos a instalar desde un fork concreto. La licencia es Apache 2.0, pero la eliminacion de rechazos tiene implicaciones de seguridad que deben evaluarse antes de cualquier despliegue en produccion.
+El checkpoint ocupa 46,1 GB en disco y alcanza 48,7 GB de memoria pico a 16K de contexto, lo que lo situa fuera del alcance de cualquier GPU de consumo y lo restringe a equipos con memoria unificada de 64 GB o superior. No se dispone de datos de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con torre de vision y cabeza MTP |
-| Parametros totales | 56.823.261.843 (segun safetensors); nominal 35B |
-| Parametros activos | Aproximadamente 3B por token |
+| Arquitectura | Transformer MoE (qwen4_moe), con torre de vision y cabeza MTP |
+| Parametros totales | 56.823.261.843 (segun safetensors); 35B nominales, 3B activos por token |
+| Parametros activos | 3B por token |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | 6 bits uniforme (6,5 bits por peso); disponibles tambien 4bit, 8bit y bf16 del mismo autor |
+| Tipos de cuantizacion | 6 bits uniforme (6,5 bits por peso); existen builds 4bit, 8bit y bf16 del mismo autor |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en layout MLX (libreria mlx) |
-| Tamano en disco | 46,8 GB (46,1 GB segun tabla de medidas) |
+| Formato de pesos | safetensors en formato MLX (libreria mlx) |
+| Tamano en disco | 46,1 GB |
 | Memoria pico | 48,7 GB a 16K de contexto |
 | Vision | si, torre de vision conservada en bf16 |
-| Decodificacion especulativa | si, cabeza MTP incluida (31 tensores, una capa MoE) |
+| Modelo base | Qwen/Qwen4-35B-A3B |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con cuatro flujos residuales combinados mediante modulos hyper-connection mixers, una torre de vision para entradas multimodales y una cabeza de prediccion multi-token (MTP) que permite decodificacion especulativa. Esta compilacion MLX conserva la torre de vision en bf16 y mantiene los hyper-connection mixers en bf16, ya que el autor comprobo que cuantizarlos degrada la perplejidad de forma desproporcionada respecto al ahorro de espacio que suponen.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con cuatro flujos residuales combinados mediante modulos mezcladores de hiperconexion (hyper-connection mixers). La compilacion 6bit es uniforme: a diferencia de la receta 4bit del mismo autor, que mantiene los mezcladores de hiperconexion en bf16 y sube embeddings y lm_head a 8 bits, la version 6bit no necesita tratamientos especiales porque ya iguala la perplejidad del bf16. La torre de vision se conserva en bf16.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF o DPO, ya que la model card de esta compilacion se centra en el proceso de cuantizacion y edicion. La edicion del autor consiste en leer las direcciones de rechazo del modelo original y aplicar una ablacion cuya intensidad se ajusto contra un presupuesto de deriva medido, verificando el resultado en cada precision con el modo thinking activado y desactivado. La receta de cuantizacion a 6 bits es uniforme y, segun el autor, ya iguala a bf16 en perplejidad (9,042 frente a 9,069).
+Sobre el entrenamiento del modelo base no se aportan datos en la informacion disponible: no se especifica numero de tokens, composicion del dataset ni si hubo RLHF o DPO. La edicion del autor consiste en leer las direcciones de rechazo del modelo original, buscar la intensidad de edicion contra un presupuesto de deriva medido y verificar el resultado en cada precision con el modo thinking activado y desactivado. El checkpoint incorpora ademas la cabeza de prediccion multi-token (MTP) de Qwen (una capa MoE, 31 tensores, subida del 2026-12-07), almacenada en el layout de runtime de oMLX; la rama fijada de mlx-lm lee ese layout pero ignora la cabeza. La decodificacion especulativa con MTP eleva el rendimiento de 127,2 a 201,0 tok/s en un M3 Ultra.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking opcional (etiquetas think en la plantilla de chat, activadas por defecto).
-- Comprension de imagenes: pipeline image-text-to-text con torre de vision funcional; verificado con una prueba sintetica de formas y texto (4/4 aciertos).
-- Generacion de codigo, aritmetica e instrucciones estructuradas (JSON), segun las pruebas de sanidad del autor (6/6).
-- Capacidades multilingues parciales: las pruebas de sanidad incluyen turco y ruso, pero no se documenta la lista completa de idiomas.
-- Decodificacion especulativa mediante cabeza MTP, que acelera la generacion aproximadamente un 70 % en el hardware medido.
-- Contexto largo de hasta 1.048.576 tokens, adecuado para documentos extensos o conversaciones multi-turno prolongadas.
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
-- No se documenta soporte de agentes o razonamiento multi-paso mas alla del modo thinking.
+- Generacion de texto y razonamiento con modo thinking: la plantilla de chat razona por defecto y la respuesta comienza tras cerrar las etiquetas think; se puede desactivar con `enable_thinking=False`.
+- Comprension de imagenes (image-text-to-text): la torre de vision se mantiene y el modelo acepta marcadores `<|image_pad|>` en el prompt, uno por imagen.
+- Codigo: validado en la prueba de sanidad con un prompt de codigo, resuelto correctamente (6/6 en el conjunto de seis prompts).
+- Matematicas basicas: la prueba de sanidad incluye aritmetica y se supera.
+- Multilingue parcial: la prueba de sanidad incluye prompts en turco y ruso, ambos resueltos por substring; no hay lista oficial de idiomas.
+- Salida estructurada: la prueba de sanidad incluye JSON y el autor menciona xgrammar entre las dependencias, lo que sugiere soporte de generacion guiada.
+- Decodificacion especulativa mediante la cabeza MTP incluida en el checkpoint.
+- Comportamiento sin rechazos: 0 de 100 negativas en el test harmful_behaviors del autor, frente a ~90 del modelo original.
+- No se documenta soporte explicito de tool calling ni de razonamiento multi-paso con agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Procesamiento de documentos extensos en local: con 1M de tokens de contexto, el modelo puede ingerir informes completos, expedientes o bases de codigo y responder preguntas sobre ellos sin fragmentacion, en un Mac Studio con suficiente memoria unificada.
-- Analisis de imagenes en flujos de trabajo de escritorio: la torre de vision permite describir capturas, diagramas o documentos escaneados directamente en aplicaciones para macOS, sin enviar datos a la nube.
-- Asistente de programacion offline: las pruebas de sanidad incluyen generacion de codigo y JSON; integrado en editores o scripts locales, evita la dependencia de APIs externas y protege codigo propietario.
-- Investigacion sobre seguridad y alineacion: al ser una version abliterated con 0 rechazos de 100 en el test harmful_behaviors, sirve para estudiar comportamientos no filtrados, medir sesgos y evaluar mecanismos de rechazo en entornos controlados.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido que los modelos alineados rechazan por precaucion, en contextos donde el usuario asume la responsabilidad editorial.
-- Prototipado rapido en Apple Silicon: desarrolladores que necesitan un modelo de 35B con vision y contexto largo en un unico equipo pueden usar esta compilacion con mlx-lm parcheado, sin infraestructura de GPU dedicada.
-- Traduccion y analisis multilingue: las pruebas de sanidad cubren turco y ruso, lo que sugiere utilidad para tareas de traduccion o analisis de textos en idiomas distintos del ingles, aunque la cobertura no esta documentada.
+- Procesamiento de documentos largos en local: con 1.048.576 tokens de contexto, el modelo puede ingerir contratos, informes o bases de codigo completas en una sola pasada sobre un Mac con memoria unificada suficiente, sin enviar datos a la nube.
+- Analisis de imagenes y texto combinados: la torre de vision permite extraer informacion de capturas, diagramas o fotografias y continuar la conversacion sobre ellas, util para herramientas de accesibilidad o catalogacion de imagenes.
+- Asistente de escritura sin filtros editoriales: la edicion abliterated elimina las negativas del modelo original, lo que resulta adecuado para ficcion, guiones o contenido creativo con temas sensibles donde los rechazos interrumpen el flujo.
+- Desarrollo de software en estaciones de trabajo Apple: la validacion de codigo y JSON en la prueba de sanidad, junto con el rendimiento de 53,3 tok/s en decodificacion, permite usar el modelo como asistente de programacion local en un Mac Studio.
+- Prototipado de pipelines multimodales: al ejecutarse con mlx-lm y aceptar prompts con marcadores de imagen, sirve para experimentar con flujos image-text-to-text antes de desplegar en infraestructura mayor.
+- Investigacion sobre alineacion y rechazos: la diferencia medida entre el modelo original (~90% de negativas) y esta edicion (0%) lo convierte en una referencia controlada para estudiar como la abliteration afecta al comportamiento y a la perplejidad.
+- Generacion acelerada con MTP: los 201,0 tok/s con decodificacion especulativa en un M3 Ultra permiten tareas de generacion masiva de texto en local, como resumenes por lotes o aumento de datos.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de perplejidad, velocidad y pruebas de sanidad, pero no benchmarks estandar como MMLU, HumanEval o GSM8K. Se presentan los datos disponibles:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor aporta mediciones propias de perplejidad, velocidad y una prueba de sanidad, realizadas en un Apple M3 Ultra con 512 GB y macOS 26.5.2:
 
-| Build | Tamano | Decode | Decode @16K | Prefill @16K | Memoria pico | Perplejidad | Sanity |
+| Build | Tamano | Decodificacion | Decod. a 16K | Prefill a 16K | Memoria pico | Perplejidad | Sanidad |
 |---|---|---|---|---|---|---|---|
 | 4bit | 36,6 GB | 61,3 tok/s | 54,8 tok/s | 2607,7 tok/s | 39,2 GB | 9,173 (+0,104) | 6/6 |
 | 6bit | 46,1 GB | 53,3 tok/s | 48,5 tok/s | 2540,9 tok/s | 48,7 GB | 9,042 (-0,027) | 6/6 |
 | 8bit | 59,9 GB | 52,2 tok/s | 47,6 tok/s | 2596,5 tok/s | 62,5 GB | 9,042 (-0,027) | 6/6 |
 | bf16 | 112,0 GB | 47,0 tok/s | 42,9 tok/s | 2600,9 tok/s | 114,4 GB | 9,069 (+0,000) | 6/6 |
 
-Medido en Mac Studio con Apple M3 Ultra de 512 GB, macOS 26.5.2 y mlx 0.32.5. La decodificacion es generacion greedy de 128 tokens; la perplejidad se calcula sobre 64 muestras fijas de 512 tokens. El autor indica que el bf16 de esta familia tiene una perplejidad de 9,069 ± 0,154, por lo que diferencias inferiores a un error estandar son ruido. Con MTP activado, la velocidad de decodificacion alcanza 198,2 tok/s en el mismo hardware.
+La perplejidad se midio sobre 64 muestras fijas de 512 tokens; el bf16 de esta familia es 9,069 ± 0,154, por lo que diferencias inferiores a un error estandar se consideran ruido. La prueba de vision con una imagen sintetica de 640x480 con circulo rojo, cuadrado azul, triangulo verde y el texto "MLX 2026" obtuvo 4/4. El autor advierte que son ejecuciones unicas en una sola maquina y deben tomarse como guia, no como suite de benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 48,7 GB de pico a 16K de contexto para la build de 6 bits; el tamano en disco es de 46,8 GB.
-- Hardware objetivo: Apple Silicon con memoria unificada suficiente. El autor midio en un M3 Ultra de 512 GB; un Mac con 64 GB de memoria unificada seria el minimo practico para esta build, y 96 GB o mas para contextos largos.
-- No cabe en GPUs consumer convencionales de 24 GB (RTX 4090) ni en tarjetas de 48 GB sin recurrir a la build de 4 bits y memory offloading, que no esta documentado para CUDA.
-- Despliegue: exclusivamente mediante mlx-lm, requiriendo la rama qwen4-moe-vision del fork de jundot (commit 9e1accb772d078c8702a5173b0ba4dfc3d50d030) hasta que se fusione el PR ml-explore/mlx-lm#2141. Tambien requiere tiktoken y xgrammar, y trust_remote_code para el tokenizer.
-- No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento medido: 53,3 tok/s de decodificacion (48,5 tok/s a 16K de contexto), 2540,9 tok/s de prefill a 16K, y 198,2 tok/s con MTP en el hardware de referencia.
+- VRAM/memoria unificada: 48,7 GB de memoria pico a 16K de contexto; el checkpoint ocupa 46,1 GB en disco.
+- No cabe en GPUs de consumo: requiere memoria unificada de al menos 64 GB, por lo que queda restringido a Apple Silicon de gama alta (M3 Ultra, M2 Ultra o superiores con 64 GB o mas).
+- GPU recomendadas: Apple M3 Ultra con 512 GB es la configuracion medida por el autor; no hay datos para otras GPU.
+- Despliegue: exclusivamente mediante mlx-lm, y solo con la rama `qwen4-moe-vision` del PR ml-explore/mlx-lm#2141 fijada al commit 9e1accb, ya que la version publicada (0.32.2) no reconoce la arquitectura qwen4_moe. Requiere ademas tiktoken y xgrammar, y `trust_remote_code` por el tokenizador.
+- Rendimiento medido: 53,3 tok/s de decodificacion y 2540,9 tok/s de prefill a 16K en M3 Ultra; 127,2 tok/s con oMLX y 201,0 tok/s con MTP en las condiciones indicadas por el autor.
+- No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-DD-Uncensored-VL-MLX-6bit | 56,8B totales, ~3B activos | 1.048.576 | Si | Apache 2.0 | MLX, fork de mlx-lm |
-| Qwen4-35B-A3B (base) | 35B nominales, ~3B activos | 1.048.576 | Si | Apache 2.0 | Multiples formatos, ecosistema estandar |
-| Qwen4-35B-A3B-DD-Uncensored-VL-MLX-4bit (mismo autor) | 56,8B totales, ~3B activos | 1.048.576 | Si | Apache 2.0 | MLX, 36,6 GB, mas rapido pero mayor perplejidad |
-| Qwen4-35B-A3B-DD-Uncensored-VL-MLX-bf16 (mismo autor) | 56,8B totales, ~3B activos | 1.048.576 | Si | Apache 2.0 | MLX, 112 GB, referencia de calidad |
+| Qwen4-35B-A3B-DD-Uncensored-VL-MLX-6bit | 35B (3B activos) | 1.048.576 | MLX 6bit | Apache 2.0 | Edicion sin rechazos, vision, MTP |
+| Qwen4-35B-A3B-DD-Uncensored-VL-MLX-4bit (mismo autor) | 35B (3B activos) | 1.048.576 | MLX 4bit | Apache 2.0 | 36,6 GB, perplejidad 9,173, 61,3 tok/s |
+| Qwen4-35B-A3B-DD-Uncensored-VL-MLX-8bit (mismo autor) | 35B (3B activos) | 1.048.576 | MLX 8bit | Apache 2.0 | 59,9 GB, perplejidad 9,042, 52,2 tok/s |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B (3B activos) | 1.048.576 | no disponible | no disponible | Modelo original con rechazos (~90/100) |
 
-La comparacion con modelos de otros fabricantes no esta disponible en la informacion proporcionada. Frente al modelo base, esta build sacrifica alineacion de seguridad a cambio de eliminar rechazos; frente a las otras precisiones del mismo autor, la 6 bits ofrece un equilibrio entre perplejidad (igual a bf16) y tamano (46,1 GB frente a 112 GB).
+No se dispone de datos de benchmarks estandar para comparar con modelos de otros fabricantes de la misma categoria; la comparativa se limita a las variantes del mismo autor y al modelo base.
 
 ## Limitaciones y advertencias
 
-- Eliminacion deliberada de rechazos: el modelo rechaza 0 de 100 en el test harmful_behaviors, frente a aproximadamente 90 del modelo original. No es apto para despliegues orientados al publico sin capas de moderacion externas.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; como cualquier modelo generativo, puede producir afirmaciones incorrectas con aparente seguridad.
-- Dependencia de un fork no fusionado: el soporte para qwen4_moe solo existe en el PR ml-explore/mlx-lm#2141; hasta su fusion, la instalacion requiere un commit concreto y puede romperse con actualizaciones.
-- Compatibilidad limitada: solo funciona en Apple Silicon con MLX; no hay soporte para CUDA, ROCm ni despliegue en servidores convencionales.
-- Idiomas no documentados: la lista completa de idiomas soportados no esta disponible; las pruebas solo cubren turco, ruso e ingles.
-- Modo thinking activado por defecto: con max_tokens bajo, el modelo puede devolver solo razonamiento sin respuesta final; es necesario pasar enable_thinking=False para respuestas directas.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal y etica del contenido generado sin filtros recae en el desplegador.
-- Mediciones de rendimiento realizadas en un unico equipo (M3 Ultra de 512 GB) con una sola ejecucion por build; el autor las describe como orientativas, no como suite de benchmarks.
-- El tokenizer requiere trust_remote_code, lo que implica ejecutar codigo remoto del repositorio.
+- La edicion abliterated elimina deliberadamente los rechazos: el modelo responde a peticiones que el original rechazaria, lo que supone un riesgo de uso indebido y exige filtros externos en produccion.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks de veracidad en la informacion disponible.
+- La cuantizacion 4bit del mismo autor degrada la perplejidad (+0,104); la 6bit la mantiene, pero el autor advierte que las diferencias inferiores a un error estandar son ruido y las mediciones son ejecuciones unicas en una sola maquina.
+- Dependencia de una rama no publicada de mlx-lm: la version estable no carga la arquitectura, y el tokenizador exige `trust_remote_code`, lo que implica ejecutar codigo remoto.
+- El modo thinking esta activado por defecto: con `max_tokens` bajo se puede devolver solo el razonamiento sin respuesta final.
+- No hay lista oficial de idiomas soportados; la validacion multilingue se limita a turco y ruso en la prueba de sanidad.
+- Exclusivo de Apple Silicon: no hay soporte documentado para CUDA, ROCm ni otros backends.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo editado.
+- El modelo base es de fecha 2026-12-07 segun la subida de la cabeza MTP; verificar la vigencia de la arquitectura y del PR de mlx-lm antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/donedynamics/Qwen4-35B-A3B-DD-Uncensored-VL-MLX-6bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build 4bit del mismo autor: https://huggingface.co/donedynamics/Qwen4-35B-A3B-DD-Uncensored-VL-MLX-4bit
-- Build 8bit del mismo autor: https://huggingface.co/donedynamics/Qwen4-35B-A3B-DD-Uncensored-VL-MLX-8bit
-- Build bf16 del mismo autor: https://huggingface.co/donedynamics/Qwen4-35B-A3B-DD-Uncensored-VL-MLX-bf16
-- Pull request de soporte qwen4_moe en mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2141
-- Fork de mlx-lm con soporte de vision: https://github.com/jundot/mlx-lm
-- Repositorio de scripts y resultados: https://github.com/devrim-1283/qwen-mlx-builds
-- Script de conversion: https://github.com/devrim-1283/qwen-mlx-builds/blob/main/scripts/convert_qwen4.py
+- Variante 4bit: https://huggingface.co/donedynamics/Qwen4-35B-A3B-DD-Uncensored-VL-MLX-4bit
+- Variante 8bit: https://huggingface.co/donedynamics/Qwen4-35B-A3B-DD-Uncensored-VL-MLX-8bit
+- Variante bf16: https://huggingface.co/donedynamics/Qwen4-35B-A3B-DD-Uncensored-VL-MLX-bf16
+- PR de mlx-lm para qwen4_moe: https://github.com/ml-explore/mlx-lm/pull/2141
+- Repositorio de scripts y resultados: https://github.com/devrim-1283/donelabs-mlx-builds
+- Script de conversion: https://github.com/devrim-1283/donelabs-mlx-builds/blob/master/scripts/convert_qwen4.py
+- Resultados crudos: https://github.com/devrim-1283/donelabs-mlx-builds/tree/master/results

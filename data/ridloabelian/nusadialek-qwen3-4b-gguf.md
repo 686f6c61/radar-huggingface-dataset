@@ -2,100 +2,96 @@
 
 ## Resumen
 
-NusaDialek-4B v1.0 es un modelo de generacion de texto derivado de Qwen/Qwen3-4B-Instruct-2507 mediante un ajuste fino con LoRA (r=32, alpha=64) orientado a lenguas y registros de Indonesia y el archipielago nusantaro: indonesio (id), javanes (jv), sundanes (su), minangkabau (min), banjar (ban), batak toba (bbc), bugis (bug), banjar-hulu (bjn) y bew. Lo publica el usuario ridloabelian en Hugging Face bajo licencia Apache 2.0, y su interes principal es cubrir registros de cortesia que los modelos multilingues genericos suelen ignorar, en concreto el javanes *krama inggil* y el sundanes *lemes*.
+NusaDialek-4B v1.0 es un ajuste fino por LoRA del modelo Qwen/Qwen3-4B-Instruct-2507 orientado a las lenguas regionales de Indonesia (Nusantara), con especial enfasis en los registros de cortesia javanes krama inggil y sundanes lemes. Lo desarrolla el usuario ridloabelian y se distribuye en formato GGUF cuantizado Q4_K_M, ademas de un adaptador LoRA F16 en GGUF, lo que permite ejecutarlo directamente con Ollama o llama.cpp sin infraestructura adicional.
 
-El repositorio distribuido es una cuantizacion GGUF `Q4_K_M` (2,33 GB) del modelo fusionado, mas un adaptador LoRA en GGUF `F16` (126 MB) y un `Modelfile` para Ollama. Esta pensado para ejecucion local con llama.cpp y Ollama, no para servir en infraestructura de gran escala con pesos safetensors. El modelo base Qwen3-4B-Instruct-2507 aporta la ventana de contexto larga y las capacidades de instruccion, mientras que el LoRA anade el comportamiento dialectal y de code-switching.
+El modelo resuelve un problema concreto: los LLM generalistas de 4B no manejan de forma fiable los registros honorificos de las lenguas regionales indonesias ni el cambio de codigo (code-switching) entre indonesio y lenguas locales en contextos de negocio. Segun la model card, el ajuste eleva la precision en krama inggil y lemes del 0,0 % al 50,0 % en un conjunto no visto de 400 ejemplos, y el cumplimiento estricto de JSON para casos de uso de pymes (UMKM) del 0,0 % al 96,7 %.
 
-La relevancia actual viene de su enfoque en evaluacion sobre datos no vistos (n=400): el autor reporta mejoras medibles en traduccion (chrF++ de 34,52 a 40,36), precision en registros de cortesia (de 0,0 % a 37,5 %), cumplimiento estricto de JSON para casos de uso de pymes (de 0,0 % a 90,2 %) y QA con abstención (de 57,6 % a 68,5 %). Son cifras del propio autor, no replicadas de forma independiente.
+La relevancia actual es practica: es un modelo pequeno (repo de 5,3 GB, pesos Q4_K_M de 2,33 GB) que cabe en hardware de consumo y se integra en un solo comando con Ollama, lo que lo hace util para despliegues locales en Indonesia y para investigacion sobre adaptacion linguistica de bajo coste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507), ajuste fino LoRA r=32, alpha=64 |
-| Parametros totales | 66.060.288 (dato de safetensors del repo; el base Qwen3-4B tiene aproximadamente 4 000 millones, no disponible el desglose exacto) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen3-4B-Instruct-2507; el autor no la declara) |
-| Tipos de cuantizacion | GGUF `Q4_K_M` (modelo fusionado); LoRA en GGUF `F16` |
-| Idiomas soportados | id, jv, su, min, ban, bbc, bug, bjn, bew |
+| Arquitectura | Transformer decoder-only (base Qwen3-4B-Instruct-2507) con adaptador LoRA r=32, alpha=64 |
+| Parametros totales | 4B en el modelo base; el dato de safetensors de 66.060.288 corresponde al adaptador LoRA, no al modelo completo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-4B-Instruct-2507) |
+| Tipos de cuantizacion | Q4_K_M (modelo fusionado); adaptador LoRA en F16 |
+| Idiomas soportados | id, jv, su, min, ban, bbc, bug, bjn, bew (indonesio, javanes, sundanes, minangkabau, balines, batak toba, bugis, banjar, bajau) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp b13097); adaptador LoRA GGUF F16; `Modelfile` para Ollama |
+| Formato de pesos | GGUF (modelo fusionado y adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de la familia Qwen3 en su variante Instruct de julio de 2025. Sobre esa base se aplica un adaptador LoRA con rango 32 y alpha 64, entrenado por el autor sobre un corpus dialectal nusantaro no detallado en la model card. El resultado se fusiona y se convierte a GGUF `Q4_K_M` con llama.cpp build b13097, generando el fichero standalone de 2,33 GB. Tambien se publica el adaptador LoRA sin fusionar en GGUF `F16` (126 MB), lo que permite aplicarlo sobre el base original.
+El modelo parte de Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de 4B parametros, sobre el que se aplica un ajuste fino con LoRA de rango 32 y alpha 64. La conversion a GGUF se realizo con llama.cpp build b13097. Se distribuyen dos artefactos: el modelo fusionado cuantizado Q4_K_M (2,33 GB) y el adaptador LoRA F16 en GGUF (126 MB), lo que permite elegir entre inferencia directa o carga del adaptador sobre el base.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO posteriores al ajuste supervisado. La model card menciona un `Modelfile` con plantilla ChatML de Qwen3 y un system prompt especifico de NusaDialek, lo que sugiere que el comportamiento dialectal se refuerza tambien en inferencia mediante prompting. No se documentan innovaciones de decodificacion (especulativa, atencion lineal) propias de este derivado.
+No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El autor referencia el dataset ridloabelian/nusadialek-bench para la evaluacion. La innovacion principal es el enfoque en registros honorificos y code-switching para lenguas regionales indonesias, con un Modelfile de Ollama que incorpora un system prompt especifico de NusaDialek y plantilla ChatML de Qwen3.
 
 ## Capacidades
 
-- Generacion de texto y seguimiento de instrucciones en indonesio y en nueve lenguas regionales del archipielago.
-- Traduccion entre indonesio y lenguas nusantaras, con mejora reportada de chrF++ de 34,52 a 40,36 sobre datos no vistos.
-- Produccion de registros de cortesia: javanes *krama inggil* y sundanes *lemes*, con precision reportada del 37,5 % (frente a 0,0 % del base).
-- Code-switching controlado y salida JSON estricta para escenarios de pymes, con tasa de cumplimiento reportada del 90,2 %.
-- QA con fundamento y abstención: el modelo puede declinar responder cuando la evidencia es insuficiente (68,5 % de acierto reportado).
-- Soporte de conversacion multiturno mediante plantilla ChatML y `Modelfile` de Ollama.
-- Capacidades de tool calling, agentes y razonamiento multi-paso: no documentadas especificamente para este derivado; heredables del base Qwen3-4B-Instruct-2507 pero no verificadas.
+- Generacion de texto en indonesio y ocho lenguas regionales (javanes, sundanes, minangkabau, balines, batak toba, bugis, banjar, bajau).
+- Manejo de registros de cortesia: krama inggil (javanes) y lemes (sundanes), con una tasa de acierto del 50,0 % en el conjunto no visto.
+- Traduccion entre indonesio y lenguas regionales (chrF++ de 40,39).
+- Code-switching en contextos de pymes, con salida JSON estricta (96,7 % de cumplimiento).
+- QA fundamentado (grounded QA) con abtencion cuando no hay respuesta (88,0 %).
+- Hereda las capacidades del base Qwen3-4B-Instruct-2507: razonamiento, codigo y matematicas, aunque no se documentan resultados especificos.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
 - Capacidades multimodales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Atencion al cliente en indonesio y javanes: el modelo puede mantener conversaciones multiturno con registro de cortesia adecuado (*krama inggil*) en entornos de servicio al cliente en Java, donde el trato formal es requisito social.
-- Traduccion y localizacion de contenidos: traduccion de documentacion, menus o materiales divulgativos del indonesio a javanes, sundanes, minangkabau o banjar, con la mejora de chrF++ reportada sobre el base.
-- Generacion de JSON para pymes: extraccion estructurada de pedidos, fichas de producto o datos de contacto en formato JSON estricto, apropiado por la tasa de cumplimiento reportada del 90,2 %.
-- Asistentes de QA documental con abstención: sistemas de preguntas y respuestas sobre corpus locales que deben admitir "no lo se" cuando la evidencia no alcanza, gracias a la metrica de grounded QA + abstention del 68,5 %.
-- Despliegue en hardware de consumo: al ser GGUF `Q4_K_M` de 2,33 GB, cabe en portatiles y mini-PC con GPU integrada o modesta, util para prototipos y demos locales sin coste de API.
-- Educacion y preservacion linguistica: generacion de ejercicios, glosas y material didactico en lenguas regionales con registros de cortesia, aprovechando el ajuste especifico en *krama inggil* y *lemes*.
-- Investigacion en dialectologia computacional: banco de pruebas para estudiar code-switching y registros de cortesia en lenguas austronesias, con la posibilidad de aplicar el LoRA F16 sobre el base para experimentos controlados.
+- Atencion al cliente en lenguas regionales: el modelo puede responder en javanes krama inggil o sundanes lemes, registros adecuados para interacciones formales con clientes, alli donde un LLM generalista falla.
+- Extraccion de datos de pymes (UMKM): genera JSON estricto a partir de conversaciones con code-switching, util para digitalizar pedidos o inventarios en lenguaje coloquial mixto.
+- Traduccion de contenidos institucionales: traduccion indonesio-javanes/sundanes de comunicados, con chrF++ de 40,39 en el conjunto de evaluacion.
+- Asistentes locales sin conexion: al caber en 2,33 GB en Q4_K_M, se puede desplegar con Ollama en equipos modestos para zonas con conectividad limitada.
+- Investigacion linguistica: banco de pruebas para medir adaptacion de LLM a registros honorificos y lenguas de bajos recursos.
+- Chatbots educativos: ensenanza de registros de cortesia javaneses y sundaneses con correccion de nivel de habla.
+- QA documental con abtencion: responde solo cuando tiene fundamento, util en entornos donde la alucinacion es costosa.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre un conjunto no visto de n=400. No se han replicado de forma independiente y no se dispone de comparaciones con otros modelos en la informacion proporcionada.
+Evaluacion sobre conjunto no visto (n = 400), segun la model card:
 
 | Metrica | Base (Qwen3-4B-Instruct-2507) | NusaDialek-4B v1.0 |
 |---|---:|---:|
-| Translation chrF++ | 34,52 | 40,36 |
-| Precision en *krama inggil* y *lemes* | 0,0 % | 37,5 % |
-| Code-switch UMKM JSON strict pass | 0,0 % | 90,2 % |
-| Grounded QA + abstention | 57,6 % | 68,5 % |
+| Traduccion chrF++ | 34,52 | 40,39 |
+| Precision krama inggil y lemes | 0,0 % | 50,0 % |
+| JSON estricto UMKM (pass) | 0,0 % | 96,7 % |
+| Grounded QA + abtencion | 73,9 % | 88,0 % |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con la cuantizacion `Q4_K_M` (2,33 GB de pesos mas overhead de contexto y KV cache).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; RTX 3050, RTX 4060, RTX 4090, A100 y H100 funcionan sobradamente. Tambien es viable en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU dedicada moderna y en muchas integradas con suficiente memoria compartida.
-- Opciones de despliegue: Ollama (`ollama run hf.co/ridloabelian/nusadialek-qwen3-4b-gguf:Q4_K_M`), llama.cpp (`llama-cli -hf ...`), y cualquier runtime compatible con GGUF (LM Studio, llama-cpp-python, text-generation-webui). vLLM y TGI no estan soportados de forma nativa para este formato sin conversion a safetensors.
+- VRAM estimada: aproximadamente 2,5-3 GB para el modelo Q4_K_M fusionado; el adaptador LoRA F16 anade unos 126 MB.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobredimensionadas para este tamano.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de 4 GB o superior; tambien en CPU via llama.cpp.
+- Opciones de despliegue: Ollama (`ollama run hf.co/ridloabelian/nusadialek-qwen3-4b-gguf:Q4_K_M`), llama.cpp (`llama-cli -hf ... -cnv`), y cualquier runtime compatible con GGUF.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NusaDialek-4B v1.0 | ~4 000 M (base) | No disponible | id, jv, su, min, ban, bbc, bug, bjn, bew | Apache 2.0 | GGUF |
-| Qwen3-4B-Instruct-2507 | ~4 000 M | No disponible | Multilingue amplio | Apache 2.0 | Safetensors, GGUF |
-| SeaLLM (variantes regionales) | 7B-13B | No disponible | Lenguas del sudeste asiatico | No disponible | Safetensors |
-| Salamandra (variantes) | 2B-7B | No disponible | Lenguas ibericas y europeas | Apache 2.0 | Safetensors, GGUF |
+| NusaDialek-4B v1.0 | 4B | no disponible | Lenguas regionales indonesias, registros honorificos | Apache 2.0 | GGUF en HF |
+| Qwen3-4B-Instruct-2507 (base) | 4B | no disponible | Proposito general, multilingue | Apache 2.0 | HF |
+| Modelos multilingues de 4B (p. ej. variantes de Llama/Mistral) | 4B aprox. | no disponible | Proposito general | varía | HF |
 
-La comparacion directa con modelos especializados en lenguas nusantaras es limitada: la mayoria de alternativas regionales (SeaLLM, Sailor, etc.) se centran en indonesio estandar y no cubren registros de cortesia como *krama inggil* o *lemes*. Frente al base Qwen3-4B-Instruct-2507, NusaDialek mejora en las metricas dialectales reportadas pero puede degradar ligeramente el rendimiento general en tareas ajenas al dominio, algo no cuantificado en la informacion disponible.
+La comparativa cuantitativa con alternativas especificas de lenguas indonesias no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las metricas de la model card son autoinformadas por el autor sobre n=400 y no han sido replicadas de forma independiente.
-- La precision en *krama inggil* y *lemes* es del 37,5 %: dos de cada tres respuestas en registro de cortesia pueden ser incorrectas, lo que desaconseja su uso sin revision humana en contextos formales.
-- El ajuste fino sobre un dominio estrecho puede degradar capacidades generales del base (razonamiento, codigo, matematicas); no se han publicado evaluaciones que lo cuantifiquen.
-- No se documentan sesgos especificos, pero al entrenar sobre lenguas regionales con corpus limitados es probable la infrarrepresentacion de variantes dialectales minoritarias dentro de cada lengua.
-- Riesgo de alucinacion en traduccion y en generacion de JSON: la tasa de cumplimiento estricto del 90,2 % implica un 9,8 % de fallos en formato.
-- La ventana de contexto efectiva no se declara; el autor no confirma si se conserva la del base o se trunca durante el ajuste.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la ausencia de evaluacion independiente hace recomendable una validacion propia antes de desplegar en produccion.
-- El formato GGUF esta pensado para inferencia local; para servir a escala con vLLM o TGI habria que convertir los pesos a safetensors o usar el LoRA sobre el base original.
+- Precision del 50,0 % en krama inggil y lemes: la mitad de los casos evaluados fallan en el registro honorifico, por lo que no es apto para produccion sin revision humana en contextos formales.
+- Sesgos: no documentados; el ajuste sobre un dataset limitado puede sobrerrepresentar ciertas variantes dialectales.
+- Riesgo de alucinacion: el 12 % de fallo en grounded QA con abtencion indica que aun puede responder sin fundamento.
+- Contexto e idiomas: solo se documentan nueve lenguas; el rendimiento fuera de ellas no esta evaluado.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-4B-Instruct-2507.
+- El dato de parametros de safetensors (66.060.288) corresponde al adaptador LoRA, no al modelo completo; no confundirlo con el tamano total.
+- No hay informacion sobre tool calling, agentes o modo de razonamiento extendido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ridloabelian/nusadialek-qwen3-4b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Adaptador LoRA de origen: https://huggingface.co/ridloabelian/nusadialek-qwen3-4b-lora
-- llama.cpp (runtime de conversion e inferencia): https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
+- Adaptador LoRA: https://huggingface.co/ridloabelian/nusadialek-qwen3-4b-lora
+- Dataset de evaluacion: https://huggingface.co/datasets/ridloabelian/nusadialek-bench

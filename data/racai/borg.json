@@ -5,7 +5,7 @@
   "author": "racai",
   "url": "https://huggingface.co/racai/borg",
   "created_at": "2026-11-23T15:22:24.000Z",
-  "updated_at": "2026-11-27T09:38:14.000Z",
+  "updated_at": "2026-12-12T09:21:48.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 143,
+  "downloads_30d": 144,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

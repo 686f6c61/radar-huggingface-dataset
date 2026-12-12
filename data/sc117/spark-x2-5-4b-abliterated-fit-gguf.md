@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Spark-X2.5-4B-abliterated-FIT-GGUF es una cuantización GGUF del modelo base XHToken/Spark-X2.5-4B, publicada por el usuario SC117. El modelo original es un transformer híbrido de 4.112.079.360 parámetros (aproximadamente 4B) con una ventana de contexto declarada de 1M de tokens y atención híbrida, orientado a generación de texto conversacional en inglés y chino. La versión aquí descrita aplica una "abliteración" (eliminación de la dirección de rechazo en el espacio de activaciones, etiquetada como T615 en la model card) que produce un modelo "uncensored", es decir, con menor tendencia a rechazar peticiones.
+Spark-X2.5-4B-abliterated-FIT-GGUF es una cuantización GGUF del modelo base XHToken/Spark-X2.5-4B, un transformer de 4.112 millones de parámetros con atención híbrida y una ventana de contexto declarada de hasta 1 millón de tokens. El autor de esta versión, SC117, aplica una técnica de "abliteración" (eliminación de la dirección de rechazo en el espacio de activaciones) para producir un modelo sin los mecanismos de negativa que incorpora el modelo original, y lo distribuye en cuatro niveles de fidelidad de cuantización generados con la herramienta FIT-GGUF.
 
-El valor diferencial de esta publicación no es el modelo en sí, sino el proceso de cuantización: los archivos han sido generados con FIT-GGUF, una herramienta de código abierto que actúa como capa de planificación determinista sobre la cuantización de llama.cpp. En lugar de elegir un preset fijo (Q4_K_M, Q5_K_M, etc.), FIT-GGUF fija un contrato de fidelidad (KL macro por debajo de un umbral y coincidencia de top-1 por encima de un mínimo calibrado) y busca el GGUF más pequeño que lo cumple, verificándolo contra el BF16 de referencia.
+La relevancia de esta ficha es doble: por un lado, documenta un modelo pequeño (4B) con contexto extremadamente largo, un perfil poco habitual en esa escala; por otro, ilustra una metodología de cuantización que sustituye los presets fijos de llama.cpp por contratos de fidelidad medidos (KL macro y coincidencia de top-1 frente al BF16 de referencia). El resultado son ficheros de entre 2,26 y 3,15 GiB, aptos para GPUs de consumo.
 
-El repositorio ofrece cuatro niveles de fidelidad ("tiers") que ocupan entre 2,26 y 3,15 GiB, lo que lo hace desplegable en GPUs de consumo y en CPU. Es relevante para quienes necesitan un modelo pequeño, de licencia Apache-2.0, con contexto muy largo y sin restricciones de contenido, y quieren una cuantización con garantías medibles en lugar de una elección a ciegas de preset.
+El modelo está publicado bajo licencia Apache 2.0, soporta inglés y chino, y se distribuye exclusivamente en formato GGUF para llama.cpp y runtimes compatibles. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con atención híbrida (híbrido de atención, según model card); detalles de capas no disponibles |
-| Parametros totales | 4.112.079.360 |
-| Parametros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | 1.000.000 tokens (1M, declarado en la model card) |
-| Tipos de cuantizacion | GGUF en 4 tiers de fidelidad, tamaños de 2,26 a 3,15 GiB; niveles concretos de quant (p. ej. Q4_K_M) no disponibles |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (librería llama.cpp); el modelo base en safetensors |
+| Arquitectura | Transformer con atención híbrida (hybrid-attention), según la model card |
+| Parametros totales | 4.112.079.360 (4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 1.000.000 de tokens (declarado en la model card) |
+| Tipos de cuantizacion | GGUF en 4 niveles de fidelidad (FIT-GGUF v0.2.0), rango 2,26–3,15 GiB por fichero |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en safetensors |
+| Tamano del repositorio | 19,5 GB |
 | Modelo base | XHToken/Spark-X2.5-4B |
-| Herramienta de cuantización | FIT-GGUF v0.2.0 |
-| Modificación | Abliterated (T615), uncensored |
-| Tamaño del repositorio | 19,5 GB |
+| Herramienta de cuantización | FIT-GGUF v0.2.0 (determinista, verificación byte-exacta) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Spark-X2.5-4B emplea una arquitectura de transformer con atención híbrida, según indica la model card, con una ventana de contexto de 1M de tokens. No se dispone de información sobre el número de capas, dimensión oculta, número de cabezas de atención ni sobre la composición exacta del mecanismo híbrido (combinación de atención completa y atención lineal o de ventana deslizante). Tampoco se detallan los datos de entrenamiento: número de tokens, composición del corpus, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. Esta información no está disponible en la documentación proporcionada.
+La model card describe el modelo base como un transformer de atención híbrida con 4.112 millones de parámetros y contexto de hasta 1 millón de tokens. No se detalla en la información disponible la composición exacta de la hibridación (proporción de capas de atención completa frente a atención lineal o recurrentes), ni el número de tokens de entrenamiento, ni si se aplicaron fases de RLHF o DPO. Tampoco se especifica la composición del dataset más allá de los idiomas declarados (inglés y chino).
 
-La modificación "abliterated" (denominada T615) elimina la dirección de rechazo del modelo mediante intervención sobre activaciones, lo que reduce la probabilidad de respuestas de negativa ante peticiones sensibles. La cuantización se realizó con FIT-GGUF, que planifica la asignación de tipos de quant a nivel de tensor y verifica cada archivo contra el BF16 de referencia mediante dos métricas: KL macro (divergencia de la distribución de salida) y coincidencia de top-1 ("same-top"). La model card declara un gate G2 con delta = 0 para la predicción de tamaño y entrega byte-exacta, y aclara explícitamente que no reclama un óptimo universal de calidad, sino el cumplimiento verificado de un contrato de fidelidad por tier.
+La innovación documentada en esta versión no está en el entrenamiento sino en el pipeline de cuantización. FIT-GGUF planifica la asignación de bits a nivel de tensor para cumplir un contrato de fidelidad preregistrado (KL macro por debajo del ancla del nivel y coincidencia de top-1 por encima de un umbral calibrado por modelo), y verifica cada fichero contra su BF16 de referencia con delta cero en la puerta G2. El autor advierte explícitamente de que la herramienta no establece un óptimo universal de calidad, sino que garantiza el cumplimiento del contrato declarado. La abliteración se aplica sobre el modelo base antes de la cuantización (etiqueta T615 en la model card).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte declarado de contexto de hasta 1M de tokens.
-- Razonamiento y respuesta a instrucciones en inglés y chino.
-- Modo "uncensored": menor tasa de rechazos ante peticiones que el modelo base rechazaría, por efecto de la abliteración.
-- Compatibilidad con llama.cpp y con endpoints compatibles (tag `endpoints_compatible`).
-- Capacidad de ejecución en CPU y GPU de consumo gracias al formato GGUF.
-- No se declara soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (thinking mode) en la información disponible.
-- Capacidades de código y matemáticas no documentadas explícitamente; no disponibles.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Razonamiento de contexto largo: la ventana declarada de hasta 1M tokens permite procesar documentos extensos, repositorios de código o historiales de conversación completos.
+- Generación de código y matemáticas: capacidad esperable en un modelo de 4B, aunque no se han publicado evaluaciones que la cuantifiquen.
+- Respuestas sin rechazo: la abliteración elimina los mecanismos de negativa del modelo base, de modo que el modelo responde a peticiones que el original declinaría.
+- Compatibilidad con endpoints: la etiqueta endpoints_compatible indica integración con la infraestructura de inferencia de Hugging Face.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en CPU: los archivos de 2,26–3,15 GiB permiten ejecutar el modelo con llama.cpp en un portátil sin GPU dedicada, gestionando diálogos multi-turno con contexto amplio.
-- Procesamiento de documentos largos: con 1M de tokens de contexto declarado, el modelo puede ingerir contratos, informes o bases de código extensas en una sola pasada, útil para resumen y extracción de información.
-- Despliegue en GPUs de consumo: con 8–12 GB de VRAM se puede cargar el tier de mayor fidelidad junto con una caché KV razonable, lo que permite servir un chatbot privado en una RTX 3060/4060 o similar.
-- Generación de contenido sin filtros en entornos controlados: la abliteración lo hace adecuado para investigación sobre seguridad, red teaming y generación de texto creativo sin restricciones, siempre con revisión humana.
-- Prototipado rápido de aplicaciones en inglés y chino: al ser Apache-2.0 y GGUF, se integra en pipelines de prueba sin coste de licencia ni dependencia de API externa.
-- Análisis de conversaciones largas y extracción de entidades: el contexto de 1M tokens permite mantener el hilo de sesiones de soporte o auditoría sin truncar, aunque el rendimiento real a esa longitud no está verificado en la documentación.
+- Procesamiento de documentos largos: resumen y extracción de información de contratos, informes o expedientes de cientos de miles de tokens en una sola pasada, aprovechando la ventana de 1M declarada y los ficheros de 2,26–3,15 GiB que caben en GPUs de consumo.
+- Asistentes conversacionales sin filtros editoriales: despliegue en entornos de investigación creativa o roleplay donde se requiere que el modelo no añada negativas ni advertencias no solicitadas.
+- Análisis de repositorios de código: indexación y consulta de bases de código completas en contexto, con generación de parches y explicaciones en inglés o chino.
+- Traducción y localización en/zh: el par de idiomas declarado cubre los flujos de localización entre inglés y chino, con contexto suficiente para mantener terminología coherente en documentos extensos.
+- Inferencia en hardware modesto: los ficheros de 2,26 GiB permiten ejecutar el modelo en GPUs de 4–6 GB de VRAM mediante llama.cpp, útil para prototipado y despliegue en el borde.
+- Investigación sobre alineación y abliteración: el modelo sirve como caso de estudio para medir el efecto de la eliminación de la dirección de rechazo sobre el comportamiento y la calidad del texto.
+- Generación de contenido en pipelines por lotes: el formato GGUF y la compatibilidad con llama.cpp facilitan la integración en scripts de generación masiva sin dependencias de frameworks pesados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas internas de la cuantización (KL macro por tier y coincidencia de top-1 frente al BF16), sin valores numéricos concretos en el texto proporcionado, y no incluye MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 2,5 y 4 GB para el archivo de pesos según tier (2,26–3,15 GiB), más la caché KV; con contexto largo la caché KV crece de forma significativa y puede superar los pesos.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para contextos muy largos; A100/H100 solo si se necesita el contexto de 1M completo.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más para contextos moderados; para contexto cercano a 1M se requiere memoria muy superior a la de una GPU de consumo.
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), servidores compatibles con endpoints OpenAI, y cualquier runtime que cargue GGUF.
-- Latencia y throughput: no disponibles; dependen del tier, del hardware y de la longitud de contexto.
+- VRAM estimada para inferencia: aproximadamente 3–4 GB para el nivel de menor fidelidad (2,26 GiB de pesos más caché KV) y 4–5 GB para el nivel superior (3,15 GiB).
+- La caché KV a contexto completo de 1M tokens es inviable en hardware de consumo; el contexto efectivo práctico dependerá de la VRAM disponible y de las técnicas de atención eficiente que implemente el runtime.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB y RTX 4090 para contextos medios; A100 o H100 solo necesarias si se pretende explotar ventanas de contexto muy largas.
+- Cabe en GPUs de consumo: sí, desde modelos con 4–6 GB de VRAM para los niveles bajos y contextos cortos.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; la etiqueta endpoints_compatible sugiere también los endpoints de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Spark-X2.5-4B-abliterated-FIT-GGUF | 4,11B | 1M (declarado) | Apache-2.0 | GGUF | Cuantización verificada por tier, uncensored |
-| XHToken/Spark-X2.5-4B | 4,11B | 1M (declarado) | no disponible en la informacion | safetensors | Modelo base sin abliterar |
-| Alternativas de ~4B (p. ej. Qwen, Llama 3.2) | ~3–4B | 8K–128K típicamente | variables | GGUF/safetensors | No se dispone de datos comparativos verificados en la informacion |
+| Spark-X2.5-4B-abliterated-FIT-GGUF | 4,1B | Hasta 1M (declarado) | Apache 2.0 | GGUF | Abliterado, 4 niveles de fidelidad verificados |
+| XHToken/Spark-X2.5-4B (base) | 4,1B | Hasta 1M (declarado) | Apache 2.0 | Safetensors | Modelo original con alineación intacta |
+| Qwen2.5-3B-Instruct | 3,1B | 32K | Apache 2.0 | Safetensors, GGUF | Referencia de la misma escala con contexto estándar |
+| Llama-3.2-3B-Instruct | 3,2B | 128K | Llama 3.2 Community | Safetensors, GGUF | Contexto ampliado pero licencia con restricciones |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparación se limita a parámetros, contexto y licencia.
+La comparación con Qwen2.5-3B y Llama-3.2-3B se ofrece como referencia de categoría; no se dispone de evaluaciones cruzadas que permitan afirmar superioridad en rendimiento.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina mecanismos de rechazo: el modelo puede generar contenido dañino, ilegal o inexacto sin advertir; requiere filtros externos y supervisión en producción.
-- Riesgo de alucinación inherente a un modelo de 4B; no se han publicado evaluaciones de fidelidad factual.
-- El contexto de 1M tokens es una cifra declarada; no hay evidencia publicada de que el rendimiento se mantenga a esa longitud ( degradación por "lost in the middle" es esperable).
-- Solo se declaran inglés y chino; el rendimiento en castellano no está evaluado y probablemente sea limitado.
-- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad legal por el contenido generado recae en el desplegador.
-- El repositorio ocupa 19,5 GB por incluir múltiples tiers y artefactos; conviene descargar solo el archivo necesario.
-- No se documentan capacidades de tool calling ni de agentes; no asumirlas en producción.
-- La model card advierte que FIT-GGUF no garantiza un óptimo universal de calidad, solo el cumplimiento del contrato de fidelidad por tier.
+- La abliteración elimina los mecanismos de rechazo del modelo base: el modelo puede producir contenido dañino, ilegal o inexacto sin advertencia. No es apto para despliegues públicos sin moderación externa.
+- Riesgo de alucinación inherente a un modelo de 4B; la ventana de 1M tokens no garantiza que el modelo atienda correctamente a todo el contexto.
+- Solo se declaran inglés y chino; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
+- La ventana de 1M tokens es una declaración de la model card; el contexto efectivo puede degradarse mucho antes por limitaciones de atención y de memoria.
+- No hay benchmarks publicados: cualquier afirmación sobre calidad relativa frente a otros modelos carece de respaldo en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo abliterado en producción.
+- El repositorio ocupa 19,5 GB por incluir los cuatro niveles de cuantización; conviene descargar solo el fichero necesario.
+- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse en pipelines que dependan de function calling.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SC117/Spark-X2.5-4B-abliterated-FIT-GGUF
+- Repositorio Hugging Face: https://huggingface.co/SC117/Spark-X2.5-4B-abliterated-FIT-GGUF
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B
 - Herramienta FIT-GGUF: https://github.com/Scorp1o117/FIT-GGUF
 - README en chino: https://huggingface.co/SC117/Spark-X2.5-4B-abliterated-FIT-GGUF/blob/main/README.zh-CN.md
-- Banner del proyecto: https://huggingface.co/SC117/Spark-X2.5-4B-abliterated-FIT-GGUF/resolve/main/assets/fit-gguf-banner.png
-- llama.cpp: https://github.com/ggerganov/llama.cpp

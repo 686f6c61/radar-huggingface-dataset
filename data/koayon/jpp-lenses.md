@@ -2,86 +2,112 @@
 
 ## Resumen
 
-koayon/jpp-lenses es un artefacto de interpretabilidad publicado en Hugging Face por el usuario koayon, no un modelo generativo autonomo. Sus etiquetas lo identifican explicitamente como un recurso de interpretabilidad que combina dos tecnicas: workspace-lens y jacobian-lens, aplicadas sobre el modelo base Qwen/Qwen3.6-27B. El repositorio ocupa 26,7 GB y esta sujeto a acceso restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de su descarga.
+J++ Lenses es un conjunto de artefactos de interpretabilidad, no un modelo generativo. Lo publica Kola Ayonrinde (usuario `koayon`) junto a Jack Lindsey y acompaña al artículo *J++ Lens: Jacobian Filtering Enables More Faithful Workspace Lenses* (LessWrong, 2026). Cada fichero `lens.pt` contiene, por capa, un mapa lineal que transporta la activación del flujo residual de un modelo base hasta el bloque final, de modo que puede decodificarse con el unembedding del propio modelo. El resultado es una "workspace lens": una lectura de qué tokens está dispuesto a decir el modelo en una capa intermedia concreta.
 
-El interes de este artefacto radica en su enfoque: las "lenses" (lentes) son herramientas que permiten inspeccionar y leer representaciones internas de un modelo de lenguaje, en este caso un transformer de aproximadamente 27 000 millones de parametros segun la nomenclatura del modelo base. La combinacion de una lente jacobiana con una lente de "workspace" sugiere un interes en mapear subespacios de activacion y flujos de informacion dentro del modelo, una linea de investigacion activa en interpretabilidad mecanicista.
+El paquete cubre seis modelos base de distintas familias y escalas: Qwen3.6-27B, Qwen3.5-9B, Gemma 4 31B, Olmo 3 1125 32B, Qwen3.5-122B-A10B (MoE con 122.000 millones de parámetros totales y 10.000 millones activos) y DeepSeek-V4-Flash. Los ficheros van de 1,8 GB a 6,8 GB en fp32 y el repositorio completo ocupa 33,8 GB. La innovación central es el "Jacobian Filtering": en lugar de ajustar un único jacobiano por capa, se entrena un router k-means que asigna cada posición a uno de ocho clústeres y se promedia un jacobiano experto por clúster.
 
-Se publica bajo licencia Apache-2.0 y fue creado el 6 de octubre de 2026, con una actualizacion el 7 de octubre de 2026. En el momento de redactar esta ficha no registra descargas ni "likes", y no se ha publicado informacion adicional sobre su pipeline, idiomas o metodologia de entrenamiento mas alla de las etiquetas del repositorio.
+Es relevante ahora porque ofrece una herramienta práctica para auditar el estado interno de modelos de frontera abiertos, con métricas de fidelidad (recall@10 entre el 48,4 % y el 61,4 %) y con soporte explícito para arquitecturas MoE con reglas de retropropagación LRP adaptadas. La licencia Apache 2.0 facilita su reutilización en investigación y en pipelines de evaluación de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (artefacto de interpretabilidad asociado al modelo base Qwen3.6-27B) |
-| Parametros totales | No disponible para el artefacto; el modelo base se denomina con 27B (aproximadamente 27 000 millones) |
-| Parametros activos | No aplica / no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | No disponible |
-| Modelo base | Qwen/Qwen3.6-27B |
-| Tamano del repositorio | 26,7 GB |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Tipo de artefacto | Interpretabilidad (workspace-lens, jacobian-lens) |
+| Arquitectura | Mapas jacobianos lineales por capa (una matriz de 5120x5120 por capa) sobre el flujo residual de un transformer; no es un modelo generativo |
+| Parametros totales | No aplica (artefacto de interpretabilidad); el modelo base principal, Qwen3.6-27B, tiene 27.000 millones |
+| Parametros activos | No disponible (el modelo base Qwen3.5-122B-A10B es MoE con 10.000 millones activos) |
+| Longitud de contexto | No aplica al artefacto; los jacobianos se ajustan con prompts de 128 tokens |
+| Tipos de cuantizacion | No disponible (los ficheros se distribuyen en fp32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible (depende del modelo base; en el ejemplo de la model card aparece una lectura en chino, 心脏) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `lens.pt` (diccionario serializado con `torch.save`, cargable con `torch.load(..., weights_only=True)`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del artefacto ni su procedimiento de entrenamiento. Las etiquetas del repositorio indican que se trata de un recurso de interpretabilidad construido sobre Qwen/Qwen3.6-27B y que emplea tecnicas denominadas "workspace-lens" y "jacobian-lens". Estos terminos apuntan a metodos de analisis de representaciones internas: las lentes jacobianas se asocian habitualmente al estudio de como pequenas perturbaciones en las activaciones afectan a la salida del modelo, mientras que las lentes de "workspace" suelen emplearse para identificar subespacios o areas de trabajo dentro de las capas donde se concentra informacion relevante.
+Cada lente es un conjunto de mapas lineales `J_ℓ` que llevan la activación residual de la capa ℓ hasta el bloque final del modelo. La lectura se obtiene como `logits = unembed(J_ℓ @ h)`, donde `unembed` aplica la normalización final y la cabeza LM del modelo base. Los jacobianos se calculan mediante una pasada hacia atrás de LRP (Layer-wise Relevance Propagation) con la regla LN sobre las RMSNorm del flujo residual, y las reglas identidad y mitad sobre los MLP con compuertas. Para los dos modelos MoE se extienden las reglas: en Qwen3.5-122B-A10B se aplican identidad y mitad dentro de los expertos enrutados, se desconectan el router y la compuerta del experto compartido, y se aplica un factor x4 solo en la retropropagación de la rama del experto compartido; en DeepSeek-V4-Flash se usan las banderas publicadas de R-Lens (identidad y mitad en expertos enrutados, router e hyper-connections desconectados, x4 en la salida del experto compartido).
 
-No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO. Tampoco hay informacion sobre innovaciones tecnicas concretas mas alla de las dos tecnicas de lente citadas. Al tratarse de un artefacto derivado y no de un modelo entrenado desde cero, es probable que su construccion dependa de la extraccion de activaciones del modelo base, pero este extremo no se confirma en la informacion proporcionada.
+El ajuste usa los primeros 64 registros de WikiText-103 (raw, train) con al menos 600 caracteres, truncados a 128 tokens, descartando las primeras 16 posiciones y la posición final como fuentes y objetivos. El Jacobian Filtering entrena un router k-means (norma unitaria, PCA a 64 dimensiones, E = 8 clústeres, ajustado sobre 1.000 registros de WikiText-103) que asigna cada posición fuente a un clúster; se promedia un jacobiano experto por clúster y, si un experto tiene menos de 50 posiciones, se recurre al jacobiano agrupado de la capa. Los ocho expertos de cada capa se combinan con pesos con signo (norma L2 unitaria) que maximizan un sustituto del recall@10 sobre los ítems etiquetados del artículo. El método se apoya en el jacobian lens de Gurnee et al. (2026) y en R-Lens de Camila Blank y Agam Bhatia.
 
 ## Capacidades
 
-- Interpretabilidad de representaciones internas: el artefacto esta orientado a inspeccionar y leer las activaciones del modelo base Qwen3.6-27B mediante lentes jacobianas y de workspace.
-- Analisis de subespacios de activacion: las etiquetas sugieren capacidad para mapear regiones o "espacios de trabajo" internos del modelo.
-- Generacion de texto: no disponible para el artefacto en si; cualquier capacidad generativa procederia del modelo base, no del recurso de interpretabilidad.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo de pensamiento, vision, audio): no disponible en la informacion proporcionada.
+- Lectura de activaciones intermedias como distribución de tokens candidatos, capa a capa, sin generar texto.
+- Transporte de residuales de cualquier capa hasta el bloque final mediante un mapa lineal dedicado por capa.
+- Soporte de seis modelos base: Qwen3.6-27B (capas 0 a 62, objetivo 63), Qwen3.5-9B (0 a 30, objetivo 31), Gemma 4 31B (0 a 58, objetivo 59), Olmo 3 1125 32B (0 a 62, objetivo 63), Qwen3.5-122B-A10B (0 a 46, objetivo 47) y DeepSeek-V4-Flash (0 a 41, objetivo 42).
+- Manejo específico de arquitecturas MoE mediante reglas LRP extendidas para expertos enrutados y expertos compartidos.
+- Readout Filtering: eliminación de tokens sin letras ni dígitos del ranking de lecturas.
+- Lectura multilingüe heredada del modelo base (el ejemplo de la model card muestra "heart", "cardiac" y 心脏 a partir de la capa 24 en Qwen3.6-27B).
+- Inspección en siete profundidades fijas por modelo, a k/8 de la profundidad (por ejemplo, capas 4, 8, 12, 16, 20, 24 y 28 en Qwen3.5-9B).
+- Integración con `transformers` a través de `get_hf_model` y de la clase `BaseLens` del paquete `workspace_lens`.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanicista: emplear las lentes para visualizar y analizar como Qwen3.6-27B representa conceptos en capas intermedias, apoyando estudios sobre circuitos y subespacios internos.
-- Auditoria de representaciones: usar las lentes jacobianas para estudiar la sensibilidad de las activaciones del modelo base ante perturbaciones controladas, con el objetivo de caracterizar su comportamiento interno.
-- Analisis de flujos de informacion: aplicar la lente de workspace para localizar areas de la red donde se concentra informacion asociada a una tarea concreta, un paso previo habitual en estudios de edicion de activaciones.
-- Desarrollo de metodologia de interpretabilidad: usar el artefacto como referencia para comparar tecnicas de lente sobre un transformer de aproximadamente 27 000 millones de parametros.
-- Docencia e investigacion academica: servir de material practico en cursos o proyectos sobre interpretabilidad, siempre que se cumplan las condiciones de acceso al repositorio.
-- Reproducibilidad de experimentos: disponer de un conjunto de lentes publicado permite a otros grupos replicar o extender analisis sobre el mismo modelo base.
-- Analisis comparativo entre modelos: si se dispone de artefactos equivalentes para otros modelos base, las lentes podrian emplearse para contrastar patrones de representacion entre arquitecturas.
+- Auditoría de fidelidad interna: comparar lo que el modelo "lee" en capas intermedias con lo que finalmente responde, como en el ejemplo del artículo donde la lente lee "heart" desde la capa 24 mientras el modelo contesta "4".
+- Investigación en interpretabilidad mecanicista: estudiar cómo se forma una representación conceptual a lo largo de las capas y en qué profundidad aparece por primera vez un token candidato.
+- Evaluación de seguridad y alineamiento: detectar disposiciones latentes hacia ciertos tokens antes de que se materialicen en la salida, útil para analizar jailbreaks y comportamientos no deseados.
+- Análisis comparativo entre arquitecturas: el mismo método aplicado a densos (Qwen3.6-27B, Gemma 4 31B) y a MoE (Qwen3.5-122B-A10B, DeepSeek-V4-Flash) permite contrastar cómo se distribuye la información entre expertos.
+- Docencia y divulgación: el script `scripts/quickstart.py` imprime las lecturas principales por capa para un prompt dado, lo que facilita demostraciones reproducibles en cursos de interpretabilidad.
+- Diagnóstico de modelos multilingües: verificar en qué capa emerge la representación en un idioma distinto del de la pregunta, como el caso de 心脏 en una consulta en inglés.
+- Desarrollo de sondas y clasificadores internos: usar los jacobianos como capa de proyección previa para entrenar clasificadores ligeros sobre el flujo residual sin necesidad de reentrenar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un artefacto de interpretabilidad y no de un modelo generativo evaluado con tareas estandar (MMLU, HumanEval, GSM8K, etc.), es esperable que la evaluacion relevante sea cualitativa o especifica de la investigacion en interpretabilidad, pero no se aporta ningun dato al respecto.
+La model card publica la métrica de fidelidad recall@10 de cada lente:
+
+| Modelo base | Capas (objetivo) | Tamano | Recall@10 |
+|---|---|---|---|
+| Qwen3.6-27B | 0 a 62 (63) | 6,6 GB | 55,2 % |
+| Qwen3.5-9B | 0 a 30 (31) | 2,1 GB | 55,0 % |
+| Gemma 4 31B | 0 a 58 (59) | 6,8 GB | 58 %* |
+| Olmo 3 1125 32B | 0 a 62 (63) | 6,6 GB | 50,0 % |
+| Qwen3.5-122B-A10B | 0 a 46 (47) | 1,8 GB | 48,4 % |
+| DeepSeek-V4-Flash | 0 a 41 (42) | 2,8 GB | 61,4 % |
+
+*En Gemma 4 31B se descarta la tarea de poesía porque solo 1 de sus 98 ítems supera el filtro de corrección.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el artefacto no es un modelo generativo evaluable con esas pruebas.
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repositorio ocupa 26,7 GB, por lo que se requiere al menos ese espacio en disco, mas el espacio adicional para el modelo base Qwen3.6-27B.
-- Memoria para el modelo base: no disponible de forma explicita; un modelo de aproximadamente 27 000 millones de parametros en precision de 16 bits suele requerir del orden de 54 GB de VRAM o memoria unificada, pero este calculo es orientativo y no procede de la informacion proporcionada.
-- VRAM estimada para el artefacto de lentes: no disponible. El tamano de 26,7 GB sugiere que los tensores de lentes pueden ser voluminosos, aunque no se detalla su representacion en memoria.
-- GPU recomendadas: no disponible en la informacion. Por tamano del modelo base, serian previsibles aceleradores de clase A100/H100 o configuraciones multigpu, pero no se confirma.
-- Compatibilidad con GPU de consumo: no disponible. No se especifica si el artefacto o el modelo base caben en GPU de consumo como la RTX 4090.
-- Opciones de despliegue: no disponible. No se indica soporte para vLLM, llama.cpp, Ollama, TGI ni bibliotecas de interpretabilidad concretas.
-- Latencia y throughput: no disponible.
+- VRAM para cargar la lente: entre 1,8 GB y 6,8 GB en fp32 según el modelo; debe sumarse a la memoria necesaria para el modelo base.
+- Modelo base Qwen3.5-9B: inferencia viable en GPUs de consumo con 16-24 GB de VRAM en cuantización de 8 o 4 bits; en fp16 requiere aproximadamente 18 GB.
+- Modelo base Qwen3.6-27B y Gemma 4 31B: requieren 24 GB o más en cuantización agresiva; en fp16 necesitan del orden de 54-62 GB, por lo que se recomienda A100 80 GB o H100.
+- Modelo base Olmo 3 1125 32B: similar a los anteriores, A100 80 GB o H100 para fp16.
+- Modelo base Qwen3.5-122B-A10B: MoE con 122.000 millones totales y 10.000 millones activos; el peso completo no cabe en GPUs de consumo, pero el cómputo por token es contenido, lo que permite servir en nodos multi-GPU (varias A100/H100) con vLLM.
+- Modelo base DeepSeek-V4-Flash: el más exigente del conjunto; requiere despliegue multi-GPU en centro de datos.
+- Opciones de despliegue del modelo base: `transformers` (la model card usa `attn_implementation="sdpa"`), vLLM y TGI para servidores; llama.cpp y Ollama solo para los modelos base pequeños en cuantización GGUF, ya que los ficheros de la lente son `torch.save` y no tienen equivalente GGUF.
+- Latencia y throughput: no disponibles; la lente añade una multiplicación matricial de 5120x5120 por capa leída, coste despreciable frente a la pasada del modelo base.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado en la informacion proporcionada ningun artefacto comparable de lentes jacobianas o de workspace publicado para el mismo modelo base, ni una linea base de referencia con la que contrastar tamano, contexto, rendimiento o licencia. La comparacion no es posible con los datos disponibles.
+| Artefacto | Autor | Modelos cubiertos | Metrica de fidelidad | Licencia |
+|---|---|---|---|---|
+| J++ Lenses | koayon (Ayonrinde y Lindsey) | 6 modelos (Qwen, Gemma, Olmo, DeepSeek) | Recall@10 entre 48,4 % y 61,4 % | Apache 2.0 |
+| Jacobian lens (Gurnee et al., 2026) | Equipo de Gurnee et al. | No disponible en la informacion | No disponible | No disponible |
+| R-Lens | Camila Blank y Agam Bhatia | No disponible en la informacion | No disponible | No disponible |
+
+No se dispone de datos públicos de parámetros, contexto o rendimiento de los dos métodos predecesores en la información proporcionada; J++ Lenses se presenta explícitamente como una extensión de ambos mediante Jacobian Filtering y reglas LRP adaptadas a MoE.
 
 ## Limitaciones y advertencias
 
-- Naturaleza del artefacto: no es un modelo generativo, sino un recurso de interpretabilidad; no debe evaluarse con las metricas habituales de modelos de lenguaje.
-- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face, lo que puede limitar su uso, redistribucion y despliegue automatizado.
-- Falta de documentacion: no se publican datos sobre arquitectura, entrenamiento, idiomas, cuantizacion ni metodologia, lo que dificulta validar su calidad o reproducibilidad.
-- Dependencia del modelo base: cualquier analisis depende de disponer del modelo base Qwen3.6-27B y de que sus versiones sean compatibles con las lentes publicadas.
-- Riesgo de interpretacion erronea: las tecnicas de lectura de representaciones internas pueden producir conclusiones fragiles o dependientes de hiperparametros; se recomienda cautela al extraer afirmaciones sobre el comportamiento del modelo.
-- Licencia y uso comercial: el artefacto se publica bajo Apache-2.0, pero el acceso gated y las condiciones del modelo base pueden imponer restricciones adicionales que deben revisarse antes de cualquier uso comercial.
-- Idiomas y sesgos: no disponible. No se documentan sesgos conocidos ni cobertura idiomatica.
-- Estado del repositorio: con cero descargas y cero "likes", no existe validacion por parte de la comunidad en el momento de redactar esta ficha.
+- No es un modelo generativo: no puede usarse para producir texto, código ni respuestas; requiere siempre un modelo base compatible y el código del repositorio `koayon/jpp_lens`.
+- Los jacobianos se ajustan con solo 64 registros de WikiText-103 truncados a 128 tokens, lo que limita la cobertura de dominios y de contextos largos.
+- La fidelidad es imperfecta incluso en el mejor caso (61,4 % de recall@10 en DeepSeek-V4-Flash); las lecturas pueden omitir el token correcto o priorizar candidatos plausibles pero erróneos.
+- El resultado en Gemma 4 31B está sesgado por el descarte de la tarea de poesía, donde solo 1 de 98 ítems pasó el filtro de corrección.
+- Las reglas LRP para MoE son adaptaciones específicas (desconexión del router, factores x4 en el experto compartido) que pueden no generalizar a otras arquitecturas MoE.
+- La lente está acoplada a la versión exacta del modelo base y a su tokenizador y unembedding; cambios de checkpoint o de revisión invalidan los mapas.
+- El repositorio pesa 33,8 GB y los ficheros están en fp32, sin variantes cuantizadas documentadas, lo que encarece el almacenamiento y la carga.
+- La licencia Apache 2.0 cubre los artefactos, pero el uso de cada modelo base queda sujeto a su propia licencia (por ejemplo, los términos de Gemma).
+- No se documentan sesgos específicos del artefacto; los sesgos heredados son los del modelo base sobre el que se aplica.
+- El artículo se publica en LessWrong y no consta revisión por pares en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/koayon/jpp-lenses
-- Modelo base referenciado: https://huggingface.co/Qwen/Qwen3.6-27B
-- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/koayon/jpp-lenses
+- Código del método: https://github.com/koayon/jpp_lens
+- Script de inicio rápido: https://github.com/koayon/jpp_lens/blob/main/scripts/quickstart.py
+- Artículo: https://www.lesswrong.com/posts/nc9dHfcB22JdMzGbr/j-lens-jacobian-filtering-enables-more-faithful-workspace
+- Modelo base Qwen3.6-27B: https://huggingface.co/Qwen/Qwen3.6-27B
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base Gemma 4 31B: https://huggingface.co/google/gemma-4-31B
+- Modelo base Olmo 3 1125 32B: https://huggingface.co/allenai/Olmo-3-1125-32B
+- Modelo base Qwen3.5-122B-A10B: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
+- Modelo base DeepSeek-V4-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash

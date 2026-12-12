@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "mradermacher/SecCascade-30B-A3B-GGUF",
+  "slug": "mradermacher-seccascade-30b-a3b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/SecCascade-30B-A3B-GGUF",
+  "created_at": "2026-12-12T07:44:48.000Z",
+  "updated_at": "2026-12-12T07:58:39.000Z",
+  "license": "nvidia-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "cybersecurity",
+    "appsec",
+    "code-audit",
+    "vulnerability-analysis",
+    "coding",
+    "nemotron",
+    "moe",
+    "mamba2",
+    "dpo",
+    "en",
+    "ru",
+    "dataset:nvidia/Nemotron-Cascade-2-SFT-Data",
+    "dataset:nvidia/OpenCodeReasoning",
+    "dataset:saidutta69/CyberSec-Reasoning-Premium",
+    "dataset:CIRCL/vulnerability-cwe-patch",
+    "dataset:CyberNative/Code_Vulnerability_Security_DPO_v2",
+    "dataset:CIRCL/vulnerability-attack-techniques",
+    "base_model:PRISSETIK/SecCascade-30B-A3B",
+    "base_model:quantized:PRISSETIK/SecCascade-30B-A3B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 31577940288,
+  "parameters_human": "31.58B",
+  "storage_bytes": 258032559904,
+  "storage_human": "258.0 GB",
+  "context_length": 262144,
+  "base_model": "PRISSETIK/SecCascade-30B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mradermacher/Qwen3-30B-A3B-abliterated-GGUF · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF",
+      "snippet": "Instructions to use mradermacher/Qwen3-30B-A3B-abliterated-GGUF with libraries, inference providers, notebooks, and local apps. …Read more"
+    },
+    {
+      "title": "mradermacher · GitHub",
+      "url": "https://github.com/mradermacher",
+      "snippet": "Contribution activity December 2026 mradermacher has no activity yet for this period."
+    },
+    {
+      "title": "mradermacher/model_requests · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/model_requests",
+      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Mradermacher - Find Top AI Models on Hugging Face",
+      "url": "https://www.aimodels.fyi/creators/huggingFace/mradermacher",
+      "snippet": "Nov 22, 2026 · Overview A static GGUF quantization of the Qwen3.8-9B-Distill-uncensored-heretic model, maintained by …Read more"
+    }
+  ]
+}

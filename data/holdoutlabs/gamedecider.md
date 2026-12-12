@@ -2,109 +2,116 @@
 
 ## Resumen
 
-GameDecider v0.1 es un modelo de decisión para videojuegos desarrollado por holdoutlabs. No es un modelo generativo: recibe una escena en texto o JSON (quién está presente, qué se ha dicho, qué ha hecho el jugador), una o varias preguntas y un conjunto de opciones por pregunta, y devuelve en un único forward pass una probabilidad calibrada para cada opción. Cuando la confianza no supera un umbral configurable, el modelo se abstiene, de modo que el juego puede recurrir a sus propias reglas o consultar a un LLM.
+GameDecider v0.1 es un modelo de decisión compacto orientado a videojuegos, desarrollado por holdoutlabs. No genera texto: recibe una escena (cualquier texto o JSON que describa quién está presente, qué se ha dicho o qué ha hecho el jugador), una o varias preguntas y un conjunto de opciones por pregunta, y devuelve en un único forward pass una probabilidad calibrada para cada opción. Cuando la confianza no alcanza el umbral configurado, el modelo se abstiene, permitiendo que el juego recurra a sus propias reglas o a un LLM.
 
-Se construye sobre el encoder Ettin 400M (familia ModernBERT) afinado con LoRA y fusionado mediante un weight soup uniforme de dos semillas. El paquete incluye 42 adaptadores LoRA compilados, un runtime Python propio (`gamedecider` 0.1.0) que expone un servidor HTTP local con endpoint `POST /judge`, y pesos en formato ONNX (fp16 por defecto, 792,5 MB; fp32, 1,58 GB).
+El modelo se construye sobre el encoder Ettin 400M (MIT), un transformer tipo ModernBERT, afinado mediante LoRA y fusionado como un "weight soup" uniforme de dos semillas. Se distribuye en formato ONNX (fp16 por defecto, 792,5 MB; fp32 de 1,58 GB) junto con 42 adaptadores LoRA compilados y un runtime Python (`gamedecider` 0.1.0) que expone un servidor HTTP local con endpoints `/judge` y `/health`.
 
-Su relevancia práctica está en sustituir llamadas a LLM en decisiones de NPC de baja latencia y alto volumen: clasificación de intención, detección de amenazas, asignación de interlocutor, reacción emocional o aceptación de misiones, con calibración explícita y abstención como mecanismo de control de riesgo. La limitación principal es que solo soporta inglés y que la evaluación se ha hecho sobre conjuntos privados, no sobre benchmarks públicos.
+Su relevancia radica en el enfoque: sustituye la generación de texto por clasificación calibrada con abstención explícita, lo que reduce latencia y alucinaciones en decisiones de NPC (intención del jugador, destinatario de una frase, aceptación de una misión, estado emocional de un personaje). Está pensado exclusivamente para inglés y su licencia es Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (ModernBERT, base Ettin 400M) con adaptadores LoRA fusionados |
-| Parámetros totales | 400M (modelo base) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 3.072 tokens de estado |
-| Tipos de cuantización | fp16 (por defecto, ONNX) y fp32 (ONNX) |
+| Arquitectura | Transformer encoder (ModernBERT, base Ettin 400M) con cabezas de clasificación por opción |
+| Parametros totales | 400M (modelo base); tamaño del repo 3,6 GB incluyendo adaptadores y pesos |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 3.072 tokens para el estado (límite de estado) |
+| Tipos de cuantizacion | fp16 (por defecto, 792,5 MB) y fp32 (1,58 GB); no se documentan otras |
 | Idiomas soportados | inglés únicamente |
-| Licencia | Apache-2.0 |
+| Licencia | Apache-2.0 (modelo base Ettin 400M: MIT) |
 | Formato de pesos | ONNX (`model.onnx`, `model_fp32.onnx`), tokenizer.json, calibration.json, thresholds.json |
-| Tipos de pregunta | `choice` (2-32 opciones), `score` (2-10 opciones ordenadas), `noul` (sí/no) |
-| Tamaño del repositorio | 3,6 GB |
-| Runtime | Paquete Python `gamedecider` 0.1.0 (Apache-2.0), servidor local en 127.0.0.1:8040 |
-| Adaptadores incluidos | 42 (39 de cookbook, 2 estilo SkyrimNet, 1 de reacción de personaje) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `jhu-clsp/ettin-encoder-400m` (revisión `7662476d`, licencia MIT), un encoder de la familia ModernBERT de 400M de parámetros. Sobre esa base se aplicó un ajuste fino con LoRA y se fusionaron dos semillas afinadas mediante un weight soup uniforme (checkpoint interno `rel5_ettin400_mixI_B_safe3_soup_enc`). La entrada se empaqueta en un formato propio denominado "layout C": el estado seguido de cada pregunta con sus opciones en una única secuencia con máscaras de segmento; la salida son logits por opción.
+El modelo parte de Ettin encoder 400M (revisión `7662476d`), un encoder ModernBERT de 400 millones de parámetros. Sobre él se aplica un ajuste fino con LoRA y se fusionan dos semillas afinadas mediante un "weight soup" uniforme (identificador `rel5_ettin400_mixI_B_safe3_soup_enc`). La entrada se construye en un formato empaquetado denominado "layout C": el estado seguido de cada pregunta con sus opciones, en una sola secuencia con máscaras de segmento. La salida son logits por opción que se dividen por una temperatura de calibración específica por tipo de pregunta y rango de número de opciones, se pasan por softmax y se aceptan solo si la probabilidad superior supera el umbral del perfil.
 
-La calibración es explícita: los logits se dividen por una temperatura específica por tipo de pregunta y por rango de número de opciones (definida en `calibration.json`), se aplica softmax y solo se responde si la probabilidad máxima supera el umbral del perfil activo. Los umbrales se reajustaron sobre el split de desarrollo. El entrenamiento usó una mezcla de datasets públicos de NLU, moderación y diálogo: AmazonScience/massive, Paul/hatecheck, PolyAI/banking77, kchawla123/casino, go_emotions, deepset/prompt-injections, google/civil_comments, snips_built_in_intents, FIREBALL, circa, irc_disentangle y allenai/atomic. No se detalla el número de tokens ni si hubo RLHF o DPO (no aplica a un encoder de clasificación).
-
-Dos innovaciones destacables: la abstención calibrada por tipo de pregunta y la media sobre el orden de las opciones (option-order averaging), que es la configuración enviada por defecto. Los usuarios que consumen el ONNX en crudo no obtienen ni el guard de seguridad ni esa media de orden, y deben implementarlos por su cuenta.
+El entrenamiento y la calibración emplean una mezcla de datasets públicos heterogéneos: AmazonScience/massive, Paul/hatecheck, PolyAI/banking77, kchawla123/casino, google-research-datasets/go_emotions, deepset/prompt-injections, google/civil_comments, sonos-nlu-benchmark/snips_built_in_intents, lara-martin/FIREBALL, google-research-datasets/circa, jkkummerfeld/irc_disentangle y allenai/atomic. Las temperaturas se reajustan sobre el split de desarrollo. La innovación principal es el mecanismo de abstención calibrada por tipo de pregunta y rango de opciones, junto con la media sobre órdenes de opciones (option-order averaging) en la configuración de producción, que reduce la sensibilidad al orden en que se presentan las alternativas.
 
 ## Capacidades
 
-- Clasificación de intención del jugador con probabilidades calibradas por opción en un solo forward pass.
-- Preguntas de tipo `choice` (2 a 32 opciones), `score` (2 a 10 opciones ordenadas) y `noul` (sí/no).
-- Abstención controlada por umbral, con dos perfiles (`default` y `strict`) según el coste del error.
-- Detección de amenazas, asignación de interlocutor de una línea de diálogo, aceptación o rechazo de misiones y estado emocional de NPC.
-- Adaptadores LoRA especializados: 39 de cookbook, 2 estilo SkyrimNet (`memory_match`, `npc_mood`) y 1 de reacción de personaje (`motion/reaction`).
-- Guard de seguridad de menores activado por defecto en el runtime.
-- Sin generación de texto: la salida son logits y probabilidades, lo que elimina el riesgo de alucinación textual.
-- Soporte multilingüe: no disponible (solo inglés).
-- Tool calling y razonamiento multi-paso: no disponibles por diseño.
+- Clasificación de decisión con probabilidades calibradas por opción en un único forward pass, sin generación de texto.
+- Tres tipos de pregunta: `choice` (2-32 opciones), `score` (2-10 opciones ordenadas) y `noul` (sí/no).
+- Abstención explícita cuando la confianza cae por debajo del umbral del perfil (default o strict).
+- Procesamiento de escenas en texto libre o JSON con hasta 3.072 tokens de estado.
+- 42 adaptadores LoRA compilados: 39 de "cookbook", 2 estilo SkyrimNet (`skyrimnet/memory_match`, `skyrimnet/npc_mood`) y 1 de reacción de personaje (`motion/reaction`).
+- Guarda de seguridad de menores activada por defecto en el runtime.
+- Servidor HTTP local (`POST /judge`, `GET /health`) y API Python `Decider(...).decide(rows)`.
+- No realiza conexiones de red desde el runtime.
+- No soporta tool calling, agentes multi-paso ni otras modalidades (visión, audio); es exclusivamente clasificación de texto en inglés.
 
 ## Casos de uso
 
-- **Decisión de NPC en tiempo real**: el modelo evalúa en un forward pass si el jugador amenaza al NPC, si acepta una misión o qué emoción muestra el tendero, con latencia de encoder de 400M y sin coste de generación. Adecuado para miles de decisiones por sesión.
-- **Enrutado de diálogo en mundos abiertos**: dada una línea del jugador y la lista de personajes presentes, el modelo asigna el destinatario de la frase (`choice`), lo que permite que el motor de diálogo seleccione el árbol conversacional correcto sin un LLM.
-- **Moderación en multijugador**: con el perfil `strict` y el guard de menores, clasificar mensajes de chat como aceptables o problemáticos, con abstención cuando la confianza es baja para derivar a revisión humana.
-- **Sistemas de memoria de NPC (estilo SkyrimNet)**: los adaptadores `skyrimnet/memory_match` y `npc_mood` permiten decidir si un evento debe registrarse en la memoria del personaje y actualizar su estado emocional.
-- **Reacción de personajes a acciones del jugador**: el adaptador `motion/reaction` clasifica la reacción esperada ante una acción concreta, útil para animación o cambio de comportamiento sin generar texto.
-- **Fallback determinista en pipelines con LLM**: usar GameDecider como primera etapa barata; si se abstiene, escalar al LLM generativo. Reduce coste y latencia en el caso mayoritario.
-- **Etiquetado y telemetría de partidas**: procesar logs de sesión para clasificar intenciones y emociones de jugadores a escala, con probabilidades calibradas para análisis estadístico.
+- Decisión de intención del jugador en diálogos de NPC: el modelo clasifica si el jugador quiere comerciar, robar o charlar a partir del estado de la escena, con opciones de 3-5 valores y abstención por defecto en .470, adecuado para reacciones de sabor.
+- Detección de amenazas en tiempo real: pregunta `noul` ("¿el jugador está amenazando a Bolt?") con umbral .730, útil para disparar animaciones defensivas o alertas de guardias sin generar texto.
+- Resolución de destinatario de una frase: identificar a cuál de los personajes presentes se dirige una línea, con opciones `choice` de 6-10 y umbral .431.
+- Validación de aceptación de misiones: clasificar si el jugador ha aceptado una quest a partir del texto del diálogo, integrándolo en la máquina de estados del juego.
+- Modificación del estado emocional de NPC: adaptador `skyrimnet/npc_mood` para clasificar pleased/wary/angry/afraid y ajustar el comportamiento posterior.
+- Moderación de chat entre jugadores: perfil strict (umbral .713 en choice 3-5) para reducir falsos positivos en contenido visible a otros jugadores, con abstención cuando la señal es ambigua.
+- Emparejamiento de recuerdos de NPC: adaptador `skyrimnet/memory_match` para decidir qué recuerdo previo es relevante ante una nueva interacción.
+- Reacción de personaje: adaptador `motion/reaction` para seleccionar una animación o respuesta entre opciones predefinidas.
+- Filtro previo a un LLM: usar la abstención para decidir cuándo derivar la decisión a un modelo generativo, ahorrando coste y latencia en el 97,4 % de casos cubiertos en dev.
 
 ## Benchmarks y rendimiento
 
-Todos los conjuntos de evaluación son privados y no se publican; ninguno es un benchmark público. Las cifras corresponden al modelo con el guard desactivado y, salvo indicación, con option-order averaging.
+Todos los conjuntos de evaluación son privados y no se publican; ninguno es un benchmark público. Las cifras corresponden al modelo puntuado en crudo (sin guarda).
 
-| Evaluación | n | Métrica | Resultado |
-|---|---|---|---|
-| heldout_v3 (option-order averaging) | 2.993 preguntas | Accuracy | no disponible (tabla truncada en la información) |
-| Comparación vs. release a3 | — | Diferencia en puntos (IC 95 %) | no disponible (tabla truncada) |
+| Eval | n | Accuracy | vs a3 (puntos, IC 95 %) | Qué mide |
+|---|---|---|---|---|
+| heldout_v3, option-order averaging (configuración enviada) | 2.993 preguntas | no disponible en el extracto | no disponible en el extracto | Evaluación interna retenida |
 
-Cobertura (fracción de preguntas respondidas sin abstenerse):
+Cobertura por perfil de umbrales:
 
-| Perfil | choice 3-5 | choice 6-10 | noul | score 3-5 | Cobertura dev | Cobertura cookbook | Cobertura heldout_v3 |
-|---|---|---|---|---|---|---|---|
-| default | 0,470 | 0,431 | 0,730 | 0,511 | 0,974 | 0,973 | 0,662 |
-| strict | 0,713 | 0,537 | 0,783 | 0,511 | no disponible | 0,824 | no disponible |
+| Perfil | choice 3-5 | choice 6-10 | noul | score 3-5 | Cobertura |
+|---|---|---|---|---|---|
+| default | .470 | .431 | .730 | .511 | dev .974, cookbook .973, heldout_v3 .662 |
+| strict | .713 | .537 | .783 | .511 | cookbook .824 |
 
-Nota: `choice` con 2 opciones y con 11 o más opciones nunca se abstiene en ninguno de los dos perfiles.
+`choice` con 2 opciones y con 11 o más nunca se abstiene. No se han publicado resultados de benchmarks públicos en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU viable: el ONNX fp16 ocupa 792,5 MB y el fp32 1,58 GB; un encoder de 400M con contexto de 3.072 tokens se ejecuta en CPU con latencia de decenas de milisegundos por lote pequeño (cifra exacta no disponible).
-- GPU: cualquier GPU con al menos 2-3 GB de VRAM libre para fp16, incluidas GTX 1650, RTX 3060, RTX 4090, A100 y H100. Cabe holgadamente en GPU de consumo.
-- Despliegue: ONNX Runtime (vía del runtime `gamedecider`), servidor HTTP local con `gamedecider serve` en 127.0.0.1:8040. Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible (no son formatos soportados por el paquete).
-- El runtime no realiza conexiones de red.
-- Throughput y latencia medidos: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en torno a 1-2 GB en fp16 y 3-4 GB en fp32, dado el tamaño de 400M parámetros y los ficheros de 792,5 MB y 1,58 GB respectivamente.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; también A100 o H100 para despliegues de alta concurrencia, aunque el modelo está sobredimensionado para ellas.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs con al menos 4 GB de VRAM.
+- Opciones de despliegue: runtime `gamedecider` 0.1.0 (servidor local o CLI `judge`), ONNX Runtime directamente, o integración vía la API Python `Decider`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GameDecider v0.1 | 400M | 3.072 tokens | Clasificación calibrada con abstención para juegos | Apache-2.0 | ONNX |
-| Ettin encoder 400M (base) | 400M | no disponible | Encoder generalista | MIT | safetensors |
-| LLM generativo pequeño (p. ej. modelos de 1-3B) | 1.000-3.000M | 8.000-32.000 tokens | Generación y decisión vía prompting | variable | safetensors, GGUF |
+| GameDecider v0.1 | 400M | 3.072 tokens de estado | Clasificación calibrada con abstención | Apache-2.0 | Hugging Face (ONNX + runtime) |
+| Ettin encoder 400M | 400M | no disponible | Encoder ModernBERT base | MIT | Hugging Face |
+| LLM generativo para NPC (p. ej. modelos de 7-8B) | 7-8B | 8K-128K típicamente | Generación de texto y razonamiento | variable | Hugging Face |
 
-La comparación con alternativas específicas de "decision model" para juegos no está disponible: no se conocen modelos públicos equivalentes con calibración y abstención integradas. Frente a un LLM generativo, GameDecider ofrece menor coste, latencia y ausencia de alucinación textual, a cambio de solo inglés, sin generación y con evaluación privada no verificable externamente.
+La comparación directa con LLMs generativos no es equivalente: GameDecider no produce texto y está especializado en decisiones acotadas con opciones predefinidas. Frente a su modelo base, añade calibración, abstención y adaptadores específicos de juego. No se dispone de datos de benchmarks públicos para comparar rendimiento con alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: cualquier escena o pregunta en otro idioma queda fuera de distribución.
-- Evaluación sobre conjuntos privados no publicados; no hay resultados en benchmarks públicos que permitan verificación independiente.
-- Los usuarios de ONNX en crudo no obtienen el guard de seguridad de menores ni el option-order averaging; deben implementarlos.
-- El modelo se abstiene por diseño; con el perfil `default`, la cobertura en heldout_v3 cae al 66,2 %, lo que implica que un tercio de las consultas requieren fallback.
-- `choice` con 2 opciones y con 11 o más nunca se abstiene, incluso si la confianza es baja: riesgo de respuestas forzadas en esos rangos.
-- Riesgo de sesgo heredado de los datasets de entrenamiento (civil_comments, hatecheck, go_emotions), que incluyen contenido sensible de moderación.
-- El estado está limitado a 3.072 tokens; escenas largas deben truncarse o resumirse, con pérdida de información.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Ettin es MIT y los datasets de entrenamiento tienen sus propias condiciones que conviene revisar.
-- El repositorio es de 3,6 GB por los 42 adaptadores y los dos formatos ONNX; el despliegue mínimo solo necesita `model/`.
+- Solo inglés: no soporta otros idiomas, lo que limita su uso en juegos localizados.
+- Ventana de estado de 3.072 tokens: escenas muy largas deben resumirse o truncarse.
+- Riesgo de alucinación bajo en la práctica al no generar texto, pero las probabilidades calibradas pueden ser erróneas en dominios alejados de los datos de entrenamiento.
+- La abstención no cubre `choice` con 2 opciones ni con 11 o más, lo que puede forzar respuestas con baja confianza en esos rangos.
+- La cobertura en heldout_v3 es del .662 con el perfil default, muy inferior a la de dev (.974) y cookbook (.973), lo que sugiere degradación en escenarios fuera de distribución.
+- Los usuarios de ONNX en crudo no obtienen la guarda de seguridad ni el option-order averaging; deben implementarlos por su cuenta.
+- Sesgos conocidos: no documentados explícitamente; los datasets de entrenamiento incluyen hatecheck, civil_comments y circa, por lo que puede heredar sesgos de esas fuentes.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base Ettin es MIT y conviene verificar la compatibilidad de los adaptadores y datasets empleados.
+- Los conjuntos de evaluación son privados y no verificables de forma independiente; las cifras no son comparables con benchmarks públicos.
+- El runtime no realiza conexiones de red, lo que facilita el despliegue local pero limita integraciones que requieran telemetría o servicios remotos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/holdoutlabs/gamedecider
 - Modelo base Ettin encoder 400M: https://huggingface.co/jhu-clsp/ettin-encoder-400m
-- Paper, blog, repositorio o demo adicionales: no disponible
+- Dataset AmazonScience/massive: https://huggingface.co/datasets/AmazonScience/massive
+- Dataset Paul/hatecheck: https://huggingface.co/datasets/Paul/hatecheck
+- Dataset PolyAI/banking77: https://huggingface.co/datasets/PolyAI/banking77
+- Dataset kchawla123/casino: https://huggingface.co/datasets/kchawla123/casino
+- Dataset google-research-datasets/go_emotions: https://huggingface.co/datasets/google-research-datasets/go_emotions
+- Dataset deepset/prompt-injections: https://huggingface.co/datasets/deepset/prompt-injections
+- Dataset google/civil_comments: https://huggingface.co/datasets/google/civil_comments
+- Dataset sonos-nlu-benchmark/snips_built_in_intents: https://huggingface.co/datasets/sonos-nlu-benchmark/snips_built_in_intents
+- Dataset lara-martin/FIREBALL: https://huggingface.co/datasets/lara-martin/FIREBALL
+- Dataset google-research-datasets/circa: https://huggingface.co/datasets/google-research-datasets/circa
+- Dataset jkkummerfeld/irc_disentangle: https://huggingface.co/datasets/jkkummerfeld/irc_disentangle
+- Dataset allenai/atomic: https://huggingface.co/datasets/allenai/atomic

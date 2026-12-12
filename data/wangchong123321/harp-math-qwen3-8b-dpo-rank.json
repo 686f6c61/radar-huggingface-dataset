@@ -51,5 +51,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "豆瓣电影分类排行榜 - 喜剧片",
+      "url": "https://movie.douban.com/typerank?interval_id=100%3A90&type=24&type_name=%E5%96%9C%E5%89%A7",
+      "snippet": "© 2005－2026 douban.com, all rights reserved 北京豆网科技有限公司 关于豆瓣 · 在豆瓣工作 · 联系我们 · 法律声明 · 帮助中心 · ..."
+    }
+  ]
 }

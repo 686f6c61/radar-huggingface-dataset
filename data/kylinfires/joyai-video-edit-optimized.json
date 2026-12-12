@@ -50,16 +50,5 @@
   "renamed_to": "kylinfires/Joy-face_change_optimized",
   "renamed_at": "2026-11-11T05:58:52.554Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - jd-opensource/JoyAI-Video-Edit: [Official Repo] JoyAI-Video ...",
-      "url": "https://github.com/jd-opensource/JoyAI-Video-Edit",
-      "snippet": "JoyAI-Video-Edit is a real-time, instruction-guided video editing system for open-ended video streams. Given a live camera stream or uploaded video and a natural-language edit instruction, it edits frames causally as they arrive, without waiting for the full video, requiring a predefined video length, or revisiting future frames."
-    },
-    {
-      "title": "JoyAI-Video-Edit: Real-Time Open-Ended Video Editing with ...",
-      "url": "https://arxiv.org/abs/2608.03974",
-      "snippet": "Real-time video editing requires low-latency causal generation with bounded computational resources while preserving source fidelity and long-term temporal consistency. We present JoyAI-Video-Edit, a 16B-parameter autoregressive diffusion framework for real-time, open-ended video editing without access to future frames or a predefined video duration. Our method combines chunk-wise ..."
-    }
-  ]
+  "sources": []
 }

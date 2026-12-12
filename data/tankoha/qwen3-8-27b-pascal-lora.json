@@ -5,7 +5,7 @@
   "author": "Tankoha",
   "url": "https://huggingface.co/Tankoha/qwen3.8-27b-pascal-lora",
   "created_at": "2026-12-09T03:50:07.000Z",
-  "updated_at": "2026-12-09T04:15:40.000Z",
+  "updated_at": "2026-12-11T15:39:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 64,
+  "downloads_30d": 75,
   "trending_score": 0,
   "parameters": 39583744,
   "parameters_human": "39.6M",

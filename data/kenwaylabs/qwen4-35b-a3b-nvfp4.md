@@ -2,114 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4 es una cuantizacion de precision NVFP4 (formato de punto flotante de 4 bits con escalado por bloque) del modelo multimodal Qwen4-35B-A3B desarrollado por Alibaba Qwen. La publica el usuario independiente kenwaylabs como cuantizacion de la comunidad, sin afiliacion con Qwen. El objetivo es reducir el coste de memoria y el ancho de banda de lectura de pesos para servir el modelo en vLLM con mayor throughput sin reentrenar nada.
+Qwen4-35B-A3B-NVFP4 es una cuantización comunitaria de Qwen/Qwen4-35B-A3B, un modelo de lenguaje multimodal de tipo mixture-of-experts (MoE) desarrollado por Alibaba Qwen. La versión que nos ocupa la publica el usuario kenwaylabs bajo licencia Apache-2.0 y no tiene afiliación con Qwen. El modelo base combina una arquitectura MoE con atención lineal y un codificador de visión, lo que le permite procesar entradas de imagen y texto (pipeline image-text-to-text) y generar respuestas con razonamiento multi-paso.
 
-La particularidad tecnica es que la cuantizacion cubre los expertos del MoE, la atencion, la atencion lineal y el experto compartido, de modo que cada token lee unos 3,2 GB de pesos en lugar de los 6,7 GB de la version BF16. Se mantienen en BF16 el router, los embeddings, el `lm_head`, la capa MTP y el codificador de vision. El repo pesa 44,9 GB y declara 56.823.261.843 parametros en los safetensors, aunque el nombre comercial del modelo base hable de 35B.
+La aportación de esta variante es la cuantización NVFP4 (formato de 4 bits en coma flotante con escala por bloque) aplicada a los expertos, la atención, la atención lineal y el experto compartido. Según la model card, esto reduce la lectura de pesos por token de 6,7 GB en BF16 a 3,2 GB, con el objetivo de acelerar la inferencia de un solo usuario y reducir los requisitos de memoria sin degradar demasiado la calidad. El router, los embeddings, `lm_head`, la capa MTP y el codificador de visión se mantienen en BF16.
 
-Es relevante porque permite ejecutar un modelo MoE multimodal de gran tamano con un coste de memoria de pesos de aproximadamente 21,3 GiB en GPU (con la tabla n-gram de 20,5 GB volcada a disco), lo que lo acerca a hardware de una sola GPU de 24-48 GB. La licencia Apache-2.0 y el pipeline image-text-to-text lo hacen atractivo para prototipos de vision-lenguaje y para despliegues con vLLM.
+El modelo tiene 56.823.261.843 parámetros totales según los safetensors del repositorio (44,9 GB), aunque el nombre comercial "35B-A3B" sugiere 35 mil millones de parámetros totales y 3 mil millones activos por token; la discrepancia entre ambas cifras no se aclara en la información disponible. La relevancia actual radica en que demuestra que una cuantización agresiva a 4 bits puede mantener un rendimiento cercano a BF16 en benchmarks de razonamiento y matemáticas, con una penalización medible pero acotada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con atencion lineal, capa MTP y codificador de vision |
-| Parametros totales | 56.823.261.843 (safetensors); el nombre del modelo base indica 35B |
-| Parametros activos | 3B (segun el sufijo A3B del nombre) |
-| Longitud de contexto | Probado hasta 32K en la model card; contexto nativo no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits) en expertos, atencion, atencion lineal y experto compartido; BF16 en router, embeddings, lm_head, capa MTP y vision encoder; variante alternativa NVFP4-FP8-Attn |
-| Idiomas soportados | No disponible (la model card solo documenta pruebas en ingles y aleman) |
+| Arquitectura | Transformer MoE con atención lineal y codificador de visión (qwen4_moe) |
+| Parametros totales | 56.823.261.843 (según safetensors); el nombre indica 35B totales, discrepancia no aclarada |
+| Parametros activos | 3B (según el nombre "A3B"); no confirmado en la model card |
+| Longitud de contexto | Hasta 32K probado en la model card; máximo oficial no disponible |
+| Tipos de cuantizacion | NVFP4 (expertos, atención, atención lineal, experto compartido); BF16 en router, embeddings, lm_head, capa MTP y visión; variante FP8-Attn disponible |
+| Idiomas soportados | No disponible (probado en inglés y alemán) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), compatible con transformers y vLLM |
+| Formato de pesos | safetensors (compressed-tensors, llm-compressor) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) multimodal con atencion lineal, una capa de prediccion multi-token (MTP) para decodificacion especulativa y un codificador de vision para entrada image-text-to-text. Esta version no entrena nada: es una cuantizacion post-entrenamiento realizada con llm-compressor y el formato compressed-tensors, aplicando NVFP4 a los pesos de expertos, atencion, atencion lineal y experto compartido, y dejando en BF16 los componentes sensibles a la precision (router, embeddings, lm_head, MTP y vision encoder).
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con atención lineal, un experto compartido y una capa MTP (multi-token prediction) que actúa como decodificador especulativo. El codificador de visión permite la entrada de imágenes junto con texto. Esta variante cuantizada aplica NVFP4 a los expertos, la atención, la atención lineal y el experto compartido, mientras que el router, los embeddings, `lm_head`, la capa MTP y el codificador de visión permanecen en BF16. La cuantización se realizó con las herramientas compressed-tensors y llm-compressor.
 
-La innovacion practica es el equilibrio entre velocidad y fidelidad: al cuantizar todo el bloque de computo se reduce la lectura de pesos por token de 6,7 GB a 3,2 GB, lo que se traduce en mayor throughput. La model card reporta que la coincidencia de siguiente token con BF16 es del 87,9% en ingles y 85,4% en aleman, frente al 91,8% y 89,2% de la variante NVFP4-FP8-Attn. No se documentan detalles del dataset de entrenamiento del modelo base ni del proceso de alineacion (RLHF/DPO) en la informacion disponible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La model card de esta cuantización no detalla el proceso de calibración ni los datos usados para determinar las escalas de cuantización. La innovación técnica destacable es la combinación de NVFP4 con decodificación especulativa MTP y una tabla de n-gramas ("engram") de 20,5 GB que puede mantenerse en memoria GPU o volcarse a disco, lo que afecta al rendimiento y a los requisitos de VRAM.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo "thinking" (parser `qwen4` en vLLM).
-- Entrada multimodal image-text-to-text mediante el codificador de vision, que se mantiene en BF16.
-- Tool calling y function calling nativos, con `--tool-call-parser qwen4` y `--enable-auto-tool-choice`.
-- Soporte de agentes y razonamiento multi-paso gracias a la capa MTP y al modo de razonamiento.
-- Capacidades multilingues: la model card solo verifica ingles y aleman; el resto no esta documentado.
-- Decodificacion especulativa mediante MTP (no probada en esta cuantizacion segun la model card).
-- Atencion lineal y KV cache en FP8 (`--kv-cache-dtype fp8`) para contextos largos.
+- Generación de texto en inglés, alemán y código (probado en la model card); otros idiomas no verificados.
+- Razonamiento multi-paso con modo "thinking" (etiquetas think), con hasta 30K tokens por respuesta en las pruebas.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias al codificador de visión en BF16.
+- Razonamiento matemático (MGSM) y conocimiento general (MMLU-Pro, GPQA Diamond).
+- Soporte de tool calling y function calling mediante los parsers `qwen4` de vLLM.
+- Soporte de agentes y razonamiento multi-paso a través de la configuración de vLLM con `--enable-auto-tool-choice`.
+- Decodificación especulativa con MTP para acelerar la generación.
+- Capacidades multilingües limitadas a lo probado (inglés y alemán); no hay lista oficial de idiomas.
 
 ## Casos de uso
 
-- Asistente multimodal de vision-lenguaje en produccion: el modelo acepta imagenes y texto y mantiene el codificador de vision en BF16, por lo que sirve para descripcion de imagenes, extraccion de datos de documentos y respuesta a preguntas visuales con calidad cercana a BF16.
-- Atencion al cliente automatizada multi-turno: con contexto probado hasta 32K y KV cache en FP8, puede gestionar conversaciones largas con historial extenso en una sola GPU.
-- Agente con tool calling: el parser `qwen4` y el modo auto tool choice permiten integrarlo en orquestadores de agentes que invocan APIs, bases de datos o funciones externas.
-- Generacion de codigo y razonamiento tecnico: el modo thinking y la capa MTP lo hacen adecuado para pipelines de CI/CD que necesitan explicaciones paso a paso, aunque la model card no reporta HumanEval.
-- Despliegue de bajo coste en una sola GPU: con 21,3 GiB de pesos en GPU y la tabla n-gram de 20,5 GB en disco, encaja en GPUs de 24-48 GB para prototipos y entornos de investigacion.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia NVFP4 para medir degradacion frente a BF16 en tareas de razonamiento (GPQA, MMLU-Pro, MGSM) en ingles y aleman.
-- Procesamiento de documentos en aleman: la model card valida MMLU-ProX y MGSM en aleman con perdidas pequenas frente a BF16, util para pipelines de extraccion y razonamiento en ese idioma.
+- Razonamiento técnico y científico en inglés: el modelo mantiene un 77,8% en GPQA Diamond en inglés, adecuado para asistencia en investigación con preguntas de nivel experto, aunque por debajo de BF16 (79,8%).
+- Generación de código en producción: el soporte de tool calling y los parsers de vLLM permiten integrarlo en pipelines de CI/CD para autocompletado, revisión y generación de pruebas, con un rendimiento de 88,4 tok/s en un solo usuario en texto real.
+- Atención al cliente multilingüe (inglés/alemán): con hasta 32K de contexto probado, puede gestionar conversaciones multi-turno y consultas documentales, aunque la lista completa de idiomas no está confirmada.
+- Procesamiento de documentos con imagen y texto: el codificador de visión permite extraer información de capturas, formularios o gráficos combinados con instrucciones textuales.
+- Despliegue en hardware de consumo: con 3,2 GB de pesos leídos por token y la opción de volcar la tabla de n-gramas a disco (21,3 GiB para los pesos), puede ejecutarse en 2× RTX 3090 con tensor parallel 2, alcanzando 240 tok/s en texto real para un usuario.
+- Razonamiento matemático en alemán: obtiene un 90,0% en MGSM en alemán, útil para tutoría o resolución de problemas paso a paso en ese idioma.
+- Servicio de inferencia de alta concurrencia: con 32 usuarios alcanza 546,7 tok/s totales en la configuración probada, adecuado para APIs internas con cargas medias.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card sobre subconjuntos pequenos, con thinking activado y hasta 30K tokens por respuesta. El numero entre parentesis es el tamano del subconjunto.
+Resultados de la model card (1.206 preguntas por modelo, thinking activado, hasta 30K tokens por respuesta):
 
-| Benchmark | BF16 | NVFP4 (esta) | NVFP4-FP8-Attn | RadixArk NVFP4 |
+| Benchmark | BF16 | NVFP4 (este) | NVFP4-FP8-Attn | RadixArk NVFP4 |
 |---|---|---|---|---|
-| GPQA Diamond, ingles (40) | 77,5 | 70,0 | 75,0 | 75,0 |
-| GPQA Diamond, aleman (40) | 87,5 | 80,0 | 87,5 | 82,5 |
-| MMLU-Pro (70) | 82,9 | 81,4 | 78,6 | 81,4 |
-| MMLU-ProX, aleman (70) | 74,3 | 72,9 | 74,3 | 74,3 |
-| MGSM, aleman (50) | 94,0 | 92,0 | 92,0 | 92,0 |
-| Correctas de 270 | 223 | 214 | 218 | 218 |
+| GPQA Diamond, inglés (198) | 79,8 | 77,8 | 83,8 | 81,8 |
+| GPQA Diamond, alemán (198) | 84,3 | 77,8 | 81,3 | 83,3 |
+| MMLU-Pro (280) | 80,4 | 82,9 | 82,9 | 83,9 |
+| MMLU-ProX, alemán (280) | 76,4 | 75,7 | 79,3 | 75,4 |
+| MGSM, alemán (250) | 92,4 | 90,0 | 92,4 | 92,4 |
+| Correctas de 1.206 | 995 | 977 | 1.012 | 1.004 |
+| GPQA thinking, tokens mediana (inglés/alemán) | 695 / 828 | 941 / 1.142 | 776 / 783 | 764 / 756 |
+| KLD media vs BF16 (Wikitext-2 / inglés / alemán) | – | 0,108 / 0,119 / 0,155 | 0,053 / 0,064 / 0,084 | 0,046 / 0,056 / 0,077 |
+| Mismo siguiente token que BF16, inglés/alemán | – | 87,9% / 85,4% | 91,8% / 89,2% | 92,3% / 89,7% |
 
-Throughput con `vllm bench serve` y prompts aleatorios de 1.024 tokens, sin decodificacion especulativa:
+Rendimiento (misma máquina y flags de vLLM, texto real en inglés/alemán/código):
 
-| Metrica | NVFP4 (esta) | NVFP4-FP8-Attn | RadixArk NVFP4 |
+| Métrica | NVFP4 (este) | NVFP4-FP8-Attn | RadixArk NVFP4 |
 |---|---|---|---|
-| Tokens de salida/s, 1 peticion | 53,2 | 48,2 | 38,9 |
-| Tokens de salida/s, 32 peticiones | 376,5 | 357,7 | 348,3 |
-| Coincidencia de siguiente token con BF16, ingles | 87,9% | 91,8% | 92,3% |
-| Coincidencia de siguiente token con BF16, aleman | 85,4% | 89,2% | 89,7% |
+| 1 usuario, texto real (tok/s) | 88,4 | 77,3 | 63,9 |
+| 1 usuario, tok/s | 81,4 | 72,3 | 59,4 |
+| 32 usuarios, tok/s total | 546,7 | 546,7 | 521,1 |
+| Espera primer token, 1/32 usuarios | 0,26 s / 5,4 s | 0,26 s / 4,6 s | 0,27 s / 6,2 s |
+| 1 usuario sin MTP (tok/s) | 58,0 | 51,8 | 41,0 |
 
-La propia model card advierte que, con tan pocas preguntas, las diferencias de pocos puntos son ruido estadistico.
+En 2× RTX 3090 con tensor parallel 2, MTP 2, lm_head FP8 y tabla de n-gramas en CPU: 240 tok/s en texto real para un usuario, 1.495 tok/s totales con 32 usuarios y ~3.100 tok/s con 128 usuarios y MTP desactivado.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: aproximadamente 21,3 GiB en GPU con `--engram-config '{"disk_offload": true}'`, que mantiene la tabla n-gram de 20,5 GB en disco.
-- Sin offload de la tabla n-gram, habria que sumar esos 20,5 GB, lo que exige GPUs de 48 GB o mas.
-- GPU recomendadas: A100 40/80 GB, H100, L40S y, en el limite, RTX 4090 24 GB si se acepta el offload a disco y se limita el numero de secuencias.
-- Cabe en GPU consumer de 24 GB (RTX 4090) solo con la configuracion de offload documentada y contexto moderado.
-- Despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` (Qwen4 aun no esta en una release estable de vLLM). No se documenta soporte en llama.cpp, Ollama ni TGI.
-- Throughput reportado: 53,2 tok/s con 1 peticion y 376,5 tok/s con 32 peticiones en la maquina de prueba del autor.
-- KV cache en FP8 y `indexer_kv_dtype` en FP8 para reducir memoria en contexto largo.
+- VRAM estimada: 42,6 GiB para pesos, tabla de n-gramas y drafter en GPU; 21,3 GiB si la tabla de n-gramas se vuelca a disco (7–12% más lento).
+- GPU recomendadas: H100 o A100 para la configuración completa con tabla en GPU; 2× RTX 3090 funcionan con tensor parallel 2 y tabla en CPU.
+- Cabe en GPU de consumo: sí, en 2× RTX 3090 (24 GB cada una) con la configuración probada; una sola RTX 4090 de 24 GB no se menciona en la model card.
+- Opciones de despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` (Qwen4 aún no está en una release estable de vLLM); llama.cpp, Ollama y TGI no se mencionan.
+- Latencia y throughput: 0,26 s de espera del primer token con 1 usuario; 88,4 tok/s en texto real; 546,7 tok/s totales con 32 usuarios en la máquina de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Calidad (1.206 preguntas) | Velocidad 1 usuario |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4 (esta) | 56,8B totales, 3B activos | Probado 32K | 214/270 correctas; 53,2 tok/s a 1 peticion | Apache-2.0 | Hugging Face, vLLM imagen qwen4 |
-| Qwen4-35B-A3B-NVFP4-FP8-Attn | 56,8B totales, 3B activos | Probado 32K | 218/270 correctas; 48,2 tok/s a 1 peticion | Apache-2.0 | Hugging Face, vLLM imagen qwen4 |
-| RadixArk NVFP4 (solo expertos) | 56,8B totales, 3B activos | Probado 32K | 218/270 correctas; 38,9 tok/s a 1 peticion | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B (BF16 base) | 56,8B totales, 3B activos | Probado 32K | 223/270 correctas; referencia de fidelidad | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-NVFP4 (este) | 56,8B totales (3B activos según nombre) | 32K probado | Apache-2.0 | 977/1.206 | 88,4 tok/s |
+| Qwen4-35B-A3B-NVFP4-FP8-Attn | Igual | 32K probado | Apache-2.0 | 1.012/1.206 | 77,3 tok/s |
+| RadixArk NVFP4 | Igual | 32K probado | No disponible | 1.004/1.206 | 63,9 tok/s |
+| Qwen4-35B-A3B (BF16) | Igual | 32K probado | Apache-2.0 | 995/1.206 | No disponible |
 
-Las tres cuantizaciones pierden entre 5 y 9 aciertos sobre 270 frente a BF16. La variante NVFP4 completa es la mas rapida a un solo request pero la que mas se aleja de BF16; la FP8-Attn y la de RadixArk (solo expertos) conservan mejor la fidelidad a costa de velocidad.
+No se dispone de comparación con modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se probo texto, en una unica maquina y hasta 32K de contexto; el rendimiento multimodal no esta validado en la model card.
-- La decodificacion especulativa con MTP no se probo en esta cuantizacion.
-- Perdida de fidelidad medible frente a BF16: 87,9% de coincidencia de siguiente token en ingles y 85,4% en aleman, con caidas de hasta 7,5 puntos en GPQA Diamond en ingles.
-- Los benchmarks usan subconjuntos muy pequenos (40-70 preguntas); las diferencias de pocos puntos no son concluyentes.
-- Idiomas: solo se validan ingles y aleman; el resto de idiomas no esta documentado y puede degradarse mas.
-- Es una cuantizacion de la comunidad, no oficial de Qwen; no hay garantia de soporte ni de mantenimiento.
-- Requiere una imagen de vLLM no estable (`vllm/vllm-openai:qwen4`) porque Qwen4 no esta en una release publica de vLLM.
-- La tabla n-gram de 20,5 GB debe residir en disco con `disk_offload`; sin esa opcion el requisito de VRAM crece sustancialmente.
-- Riesgo de alucinacion y sesgos heredados del modelo base; no se documentan evaluaciones de seguridad ni de sesgo en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion.
+- La cuantización NVFP4 introduce una degradación medible: 1,5 puntos por debajo de BF16 en el total de 1.206 preguntas, concentrada en GPQA (77,8 frente a 79,8 en inglés y alemán).
+- El modo thinking es más largo en esta variante (941/1.142 tokens de mediana frente a 695/828 en BF16), lo que provoca más respuestas truncadas por el límite de 30K tokens (44 de 396 frente a 28 en BF16).
+- La KLD frente a BF16 es la más alta de las tres variantes (0,108/0,119/0,155), lo que indica mayor divergencia en la distribución de probabilidades.
+- Solo se probó texto, hasta 32K de contexto; el rendimiento con imágenes no está verificado en la model card.
+- Idiomas no confirmados oficialmente; las pruebas se limitan a inglés y alemán.
+- Es una cuantización comunitaria no afiliada a Qwen; no hay garantías de soporte ni mantenimiento.
+- Requiere una imagen específica de vLLM (`qwen4`) porque Qwen4 no está en una release estable; esto implica riesgo de incompatibilidades futuras.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y esta cuantización no ofrecen garantías; verificar la licencia del modelo base en su repositorio.
+- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kenwaylabs/Qwen4-35B-A3B-NVFP4
-- Variante NVFP4-FP8-Attn: https://huggingface.co/kenwaylabs/Qwen4-35B-A3B-NVFP4-FP8-Attn
+- Hugging Face: https://huggingface.co/kenwaylabs/Qwen4-35B-A3B-NVFP4
+- Variante FP8-Attn: https://huggingface.co/kenwaylabs/Qwen4-35B-A3B-NVFP4-FP8-Attn
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- llm-compressor: https://github.com/vllm-project/llm-compressor
-- compressed-tensors: https://github.com/neuralmagic/compressed-tensors
-- vLLM: https://github.com/vllm-project/vllm
+- Repositorio de vLLM: no disponible en la información proporcionada
+- Paper o blog de Qwen4: no disponible en la información proporcionada

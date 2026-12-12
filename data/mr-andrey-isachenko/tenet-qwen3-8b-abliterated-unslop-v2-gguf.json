@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3-8B-Abliterated-Unslop-v2-GGUF",
   "created_at": "2026-11-26T05:30:08.000Z",
-  "updated_at": "2026-12-09T09:38:45.000Z",
+  "updated_at": "2026-12-11T10:38:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5999,
+  "downloads_30d": 6052,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",

@@ -34,8 +34,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Thaurock-z/Llama-3.2-3B-Instruct-q4f16_1-MLC",
+  "renamed_at": "2026-12-12T06:17:26.487Z",
   "benchmarks": [],
   "sources": [
     {

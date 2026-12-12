@@ -2,85 +2,82 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-FIT-GGUF es una colección de cuantizaciones GGUF del modelo orcarouter/Qwen3.8-27B-Uncensored, publicada por el usuario SC117. El modelo base es una variante "uncensored" (sin ajuste de rechazo) de la familia Qwen3.8, con 26.895.998.464 parámetros totales según los pesos en safetensors del modelo de referencia. Esta ficha describe la distribución cuantizada, no el modelo original.
+Qwen3.8-27B-Uncensored-FIT-GGUF es una coleccion de catorce cuantizaciones GGUF del modelo Qwen3.8-27B-Uncensored, publicado por el usuario SC117 sobre el modelo base `orcarouter/Qwen3.8-27B-Uncensored`. No se trata de un modelo entrenado desde cero, sino de una distribucion de pesos cuantizados para inferencia local con llama.cpp y derivados. El modelo subyacente tiene 26.895.998.464 parametros (aproximadamente 26,9 mil millones) y esta etiquetado como variante "uncensored", es decir, con las capas de rechazo y alineamiento relajadas respecto al modelo original de la familia Qwen.
 
-La característica diferencial del repositorio es el uso de FIT-GGUF, una herramienta de código abierto que actúa como capa de planificación determinista a nivel de tensor sobre los presets de cuantización de llama.cpp. En lugar de ofrecer únicamente presets cerrados (Q4_K_M, Q5_K_M, etc.), FIT-GGUF parte del preset más grande que cabe en un presupuesto de bytes solicitado y emplea el espacio restante en mejoras deterministas de precisión por tensor. El repositorio publica catorce niveles ("tiers") de cuantización continua entre 7 y 13,5 GiB.
+El valor diferencial del repositorio no esta en el modelo, sino en el metodo de cuantizacion: FIT-GGUF, una herramienta de codigo abierto que planifica la asignacion de precision a nivel de tensor de forma determinista. En lugar de elegir entre presets cerrados (Q4_K_M, Q5_K_M, etc.), FIT-GGUF parte del preset mas grande que cabe en el presupuesto de bytes solicitado y reparte el margen restante en mejoras de precision sobre tensores concretos. El resultado son catorce ficheros entre 7 y 13,5 GiB, cada uno con un tamano predicho y verificado.
 
-El resultado es una distribución orientada a despliegue local con control fino del tamaño del fichero: cada archivo tiene exactamente el tamaño predicho y cada nivel ha sido medido. La licencia es Apache-2.0 y los idiomas declarados son inglés y chino. El repositorio ocupa 154,9 GB y acumula 14.070 descargas y 25 "likes" en el momento de la consulta.
+Es relevante ahora porque permite desplegar un modelo de casi 27B en GPUs de consumo con un control fino del compromiso tamano/calidad, y porque la licencia Apache-2.0 del repositorio facilita su uso comercial. La model card indica que la cabeza MTP (multi-token prediction) fue eliminada de los ficheros, lo que simplifica el grafo de inferencia en llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.8; detalles no disponibles en la informacion proporcionada) |
-| Parametros totales | 26.895.998.464 (26,9 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con 14 tiers continuos entre 7 y 13,5 GiB, generados con presets de llama.cpp y upgrades de precision por tensor de FIT-GGUF; incluye ficheros con matriz de importancia (imatrix) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (libreria gguf, compatible con llama-cpp); el modelo base se distribuye en safetensors |
+| Arquitectura | Transformer decoder-only (familia Qwen 3.8); detalles de capas y atencion no disponibles en la informacion proporcionada |
+| Parametros totales | 26.895.998.464 (26,9B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 14 niveles GGUF continuos entre 7 y 13,5 GiB, generados con FIT-GGUF sobre presets de llama.cpp; incluye imatrix |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de la familia Qwen3.8 con 26,9 mil millones de parametros, segun el recuento real de safetensors. La model card del repositorio cuantizado no documenta la arquitectura interna (numero de capas, dimensiones ocultas, mecanismo de atencion, uso de GQA o MLA), ni los datos de entrenamiento del modelo original: numero de tokens, composicion del corpus, fases de RLHF/DPO o tecnicas de alineacion. Tampoco se detalla el proceso de "uncensoring" aplicado por orcarouter sobre el modelo Qwen3.8 original.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su pertenencia a la familia Qwen3.8 y su naturaleza decoder-only con 26,9B parametros. No se especifican numero de capas, dimensiones ocultas, tipo de atencion ni si emplea atencion lineal o hibrida. Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni las fases de alineamiento (RLHF, DPO) del modelo original.
 
-La innovacion tecnica documentada se situa en la capa de cuantizacion. FIT-GGUF es una herramienta determinista que planifica la asignacion de bits por tensor: selecciona el preset de llama.cpp mas grande que cabe en el presupuesto de bytes solicitado y distribuye los bytes restantes en mejoras de precision sobre tensores concretos. La model card indica que se elimino la cabeza MTP (multi-token prediction) del modelo base durante el proceso, y que cada tier ha sido validado con metricas de divergencia KL y de coincidencia de top-1 ("same-top"). El autor declara verificacion "zero-byte" del tamano de cada fichero, es decir, que el tamano real coincide exactamente con el predicho. La propia model card advierte que FIT no reclama un optimo universal de calidad, sino un control preciso del tamano.
+Lo que si esta documentado es el proceso de cuantizacion. FIT-GGUF opera como una capa de planificacion determinista sobre los presets de llama.cpp: calcula el tamano exacto de cada tensor, selecciona el preset base inferior al presupuesto de bytes y asigna el margen sobrante a tensores seleccionados con mayor precision. La model card indica verificacion "zero-byte" (cada fichero coincide con su tamano predicho), medicion de divergencia KL y de coincidencia same-top frente al modelo de referencia, y el uso de una matriz de importancia (imatrix) para guiar la cuantizacion. Se elimina la cabeza MTP de los ficheros publicados.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino, segun los idiomas declarados.
-- Generacion de texto sin ajuste de rechazo (variante "uncensored"), orientada a contenido que los modelos alineados convencionalmente rechazan.
-- Compatibilidad con el ecosistema llama.cpp y con endpoints compatibles (etiqueta `endpoints_compatible`).
-- Cuantizacion con matriz de importancia (imatrix) para preservar calidad en tasas de compresion altas.
-- Seleccion flexible de tamano: catorce tiers entre 7 y 13,5 GiB permiten ajustar el modelo al presupuesto de memoria disponible.
-- Capacidades de razonamiento, codigo, matematicas, tool calling o agentes: no disponibles en la informacion proporcionada.
-- Vision, audio o modo "thinking": no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno, segun la etiqueta `conversational` del repositorio.
+- Generacion de texto en ingles y chino, los dos unicos idiomas declarados.
+- Variante "uncensored": menor tasa de rechazos ante peticiones que el modelo alineado rechazaria; no implica capacidades adicionales de razonamiento.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que permite servirlo detras de APIs compatibles con OpenAI mediante llama.cpp o servidores derivados.
+- Inferencia con llama.cpp y ecosistema GGUF (Ollama, LM Studio, llama-cpp-python).
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: los tiers de 7 a 13,5 GiB permiten elegir un fichero que quepa en la VRAM disponible (por ejemplo, un tier bajo en una GPU de 8-12 GB) y ejecutarlo con llama.cpp u Ollama.
-- Investigacion sobre alineacion y censura: la variante "uncensored" permite estudiar el comportamiento del modelo ante peticiones que los modelos alineados rechazan, comparando respuestas con la version original de Qwen3.8.
-- Evaluacion de tecnicas de cuantizacion: los catorce tiers con metricas KL y same-top publicadas constituyen un banco de pruebas para medir la degradacion de calidad en funcion del tamano del fichero.
-- Generacion de texto en ingles y chino: util para tareas de redaccion, resumen o conversacion en esos dos idiomas, con la advertencia de que no se declaran otros idiomas.
-- Prototipado rapido de aplicaciones de chat: la integracion con llama.cpp y con endpoints compatibles permite levantar un servidor de inferencia en minutos sin infraestructura dedicada.
-- Experimentacion con presupuestos de memoria estrictos: el control determinista del tamano de FIT-GGUF permite planificar el despliegue sabiendo de antemano el tamano exacto del fichero, algo relevante en entornos con limites duros de disco o VRAM.
-- Fine-tuning o destilacion sobre respuestas sin filtro: el modelo puede servir como generador de datos para experimentos de investigacion, con las cautelas legales y eticas correspondientes.
+- Despliegue local en estaciones de trabajo con GPU de consumo: los niveles de 7 a 9 GiB permiten ejecutar el modelo en GPUs de 8-12 GB de VRAM, utiles para prototipado sin coste de API.
+- Generacion creativa sin filtros editoriales: la variante uncensored resulta adecuada para ficcion, guiones y ejercicios de escritura donde los rechazos del modelo alineado interrumpen el flujo.
+- Procesamiento de texto bilingue ingles-chino: traduccion, resumen y reescritura en pares en-zh, aprovechando que son los idiomas declarados.
+- Servicio de chat autoalojado: con la etiqueta `endpoints_compatible` puede exponerse tras una API compatible con OpenAI y sustituir llamadas a proveedores externos en entornos con requisitos de soberania del dato.
+- Experimentacion en investigacion sobre cuantizacion: los catorce niveles con mediciones KL y same-top permiten estudiar la degradacion de calidad frente al tamano del fichero con puntos de medida reales.
+- Fine-tuning ligero y evaluacion comparativa: el modelo base en safetensors sirve como referencia para comparar la salida cuantizada con la original en tareas concretas.
+- Generacion de documentacion tecnica y borradores de codigo en ingles: uso generalista de asistencia textual donde no se requiere tool calling.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona metricas internas de la cuantizacion (divergencia KL y coincidencia de top-1 entre tiers), sin valores numericos concretos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mediciones internas de divergencia KL y coincidencia same-top por nivel de cuantizacion, pero no se incluyen los valores numericos en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 7 y 13,5 GiB para los pesos cuantizados, segun el tier elegido; hay que sumar la memoria para el contexto KV, que depende de la longitud de contexto configurada (no documentada).
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, los tiers bajos (7-9 GiB) podrian ejecutarse en GPUs de consumo con 12-16 GB de VRAM; los tiers altos (12-13,5 GiB) requieren al menos 16 GB y margen para el contexto.
-- GPU de consumo: es plausible en tarjetas de 16 GB o mas para los tiers altos, y en tarjetas de 12 GB para los tiers bajos, aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama y cualquier runtime compatible con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con servidores de inferencia con API tipo OpenAI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: entre 7 y 13,5 GiB solo para los pesos, segun el nivel elegido; anadir entre 1 y 3 GiB para cache KV y contexto, dependiendo de la longitud de contexto configurada (no documentada).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 Ti Super y RTX 4090 para los niveles altos; A100 o H100 si se busca throughput alto con contexto largo o varias instancias.
+- Cabe en GPU de consumo: si, en todos los niveles; los ficheros de 7-9 GiB entran en GPUs de 8-12 GB con contexto moderado, y los de 12-13,5 GiB requieren 16 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con la API de OpenAI que acepten GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependeran del nivel de cuantizacion, la GPU y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de los tiers cuantizados, por lo que la comparativa se limita a caracteristicas estructurales. Las alternativas indicadas son orientativas y sus datos no proceden de la informacion proporcionada.
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Uncensored-FIT-GGUF (este) | 26,9 B | no disponible | Apache-2.0 | GGUF (14 tiers, 7-13,5 GiB) | Variante uncensored con cuantizacion de tamano controlado |
-| Modelo base orcarouter/Qwen3.8-27B-Uncensored | 26,9 B | no disponible | no disponible | safetensors | Referencia sin cuantizar |
-| Qwen3.8 original (familia) | no disponible | no disponible | no disponible | no disponible | Modelo alineado de origen |
-| Otras cuantizaciones GGUF del mismo base | 26,9 B | no disponible | Apache-2.0 | GGUF con presets fijos | Sin control fino de tamano ni tiers continuos |
+| Qwen3.8-27B-Uncensored-FIT-GGUF (este) | 26,9B | No disponible | Apache-2.0 | GGUF (14 niveles) | Cuantizacion con control de tamano y medicion KL |
+| orcarouter/Qwen3.8-27B-Uncensored | 26,9B | No disponible | No disponible en la informacion | Safetensors | Modelo base sin cuantizar del que deriva este repositorio |
+| Otros GGUF de la familia Qwen 27B | ~27B | No disponible | Variable | GGUF (presets fijos) | Sin niveles continuos ni verificacion de tamano documentada |
+
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante "uncensored" elimina o reduce los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido danino, ilegal o sexualmente explicito; no es adecuada para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad para este modelo.
-- Solo se declaran los idiomas ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- La longitud de contexto no esta documentada, lo que dificulta planificar el uso de memoria KV en produccion.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y su proceso de "uncensoring" pueden estar sujetos a condiciones adicionales no reflejadas en esta ficha; conviene verificar la licencia del modelo base antes de un despliegue comercial.
-- La eliminacion de la cabeza MTP puede afectar a funcionalidades de decodificacion especulativa o multi-token prediction presentes en el modelo original.
-- El autor advierte que FIT-GGUF no garantiza un optimo universal de calidad: la asignacion de bits por tensor es determinista pero no necesariamente superior a los presets estandar en todos los casos.
-- El repositorio ocupa 154,9 GB, lo que exige espacio de disco considerable si se descargan varios tiers.
-- No hay datos publicados de benchmarks, latencia ni throughput, por lo que las decisiones de produccion deben basarse en pruebas propias.
+- La variante "uncensored" reduce los rechazos por alineamiento: puede producir contenido inapropiado, ofensivo o factualmente incorrecto sin aviso, y no es apta para productos dirigidos al publico general sin filtros adicionales.
+- Riesgo de alucinacion propio de un modelo de 27B sin datos de benchmarks publicados que permitan acotarlo.
+- Solo se declaran ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
+- La longitud de contexto no se especifica en la informacion disponible, lo que impide planificar cargas de trabajo con contextos largos.
+- La licencia Apache-2.0 se aplica al repositorio de cuantizacion; conviene verificar la licencia del modelo base `orcarouter/Qwen3.8-27B-Uncensored` antes de un uso comercial, ya que no consta en la informacion proporcionada.
+- La cuantizacion introduce degradacion respecto al modelo en safetensors; los niveles bajos (7-8 GiB) son los mas expuestos, aunque la model card reporta mediciones KL y same-top por nivel.
+- La eliminacion de la cabeza MTP impide usar decodificacion especulativa basada en multi-token prediction con estos ficheros.
+- El autor del repositorio (SC117) es un publicador independiente, no el desarrollador original del modelo; no hay garantias de soporte ni de mantenimiento a largo plazo.
 
 ## Enlaces
 

@@ -49,6 +49,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "DOM Element Grounding",
+      "dataset": "Mind2Web (test_task)",
+      "metric": "Top-1 Accuracy",
+      "value": 93.31
+    },
+    {
+      "task": "DOM Element Grounding",
+      "dataset": "Mind2Web (test_task)",
+      "metric": "MRR",
+      "value": 0.9566
+    },
+    {
+      "task": "DOM Element Grounding",
+      "dataset": "Mind2Web (test_website)",
+      "metric": "Top-1 Accuracy",
+      "value": 88.9
+    },
+    {
+      "task": "DOM Element Grounding",
+      "dataset": "Mind2Web (test_website)",
+      "metric": "MRR",
+      "value": 0.9274
+    },
+    {
+      "task": "DOM Element Grounding",
+      "dataset": "Mind2Web (test_domain)",
+      "metric": "Top-1 Accuracy",
+      "value": 92.08
+    },
+    {
+      "task": "DOM Element Grounding",
+      "dataset": "Mind2Web (test_domain)",
+      "metric": "MRR",
+      "value": 0.9491
+    }
+  ],
   "sources": []
 }

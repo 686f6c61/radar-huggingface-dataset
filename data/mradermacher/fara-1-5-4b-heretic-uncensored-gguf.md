@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Fara-1.5-4B-Heretic-Uncensored-GGUF es la version cuantizada en formato GGUF del modelo Fara-1.5-4B-Heretic-Uncensored, publicado por mradermacher a partir del modelo original de lmcfarlin. Se trata de un modelo de lenguaje y vision de 4.205.751.296 parametros (aproximadamente 4,2 millardos) orientado a tareas de computer-use (CUA), automatizacion de navegador y agentes web multimodales. La familia Fara, asociada al ecosistema Magentic, esta disenada especificamente para que un agente interactue con interfaces graficas y paginas web mediante capturas de pantalla y acciones estructuradas.
+Fara-1.5-4B-Heretic-Uncensored-GGUF es la version cuantizada en formato GGUF del modelo Fara-1.5-4B-Heretic-Uncensored, publicado por el usuario mradermacher. El modelo base es un ajuste fino (LoRA) de tipo "abliterated" o "decensored" sobre Fara-1.5-4B, un modelo vision-language de 4.205.751.296 parametros orientado a tareas de computer-use (CUA), automatizacion de navegador y agentes web multimodales. La cuantizacion la realiza mradermacher de forma estatica, sin imatrix, y se distribuye bajo licencia MIT.
 
-La variante "Heretic-Uncensored" indica que el modelo ha sido sometido a un proceso de abliteration o decensoring respecto al modelo base, eliminando parte de los rechazos de seguridad, y posteriormente a un proceso de "capability-healing" mediante self-distillation para recuperar capacidades que suelen degradarse tras la abliteration. El resultado es un modelo sin los filtros habituales de rechazo, pensado para entornos controlados y de investigacion.
+El interes de esta ficha reside en que combina dos lineas de trabajo: por un lado, el modelo Fara de Microsoft Research, disenado para operar interfaces graficas y navegadores mediante razonamiento visual; por otro, la tecnica "heretic" de eliminacion de rechazos (abliteration) que busca retirar las capas de alineacion de seguridad del modelo original. El resultado es un modelo de 4B de parametros con capacidades de agente visual, pero sin los filtros de rechazo habituales, lo que plantea consideraciones importantes para su uso en produccion.
 
-Esta publicacion concreta es una recopilacion de cuantizaciones estaticas GGUF generadas por mradermacher, que van desde Q2_K (2,1 GB) hasta f16 (8,5 GB), ademas de los ficheros mmproj necesarios para el componente multimodal. Esto permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles, algo inviable con los pesos originales en precision completa. La licencia es MIT y el idioma declarado es unicamente el ingles.
+La version GGUF permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados (Ollama, LM Studio, etc.), con cuantizaciones que van desde 2,1 GB (Q2_K) hasta 8,5 GB (f16), e incluye los ficheros mmproj necesarios para el procesamiento multimodal de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal vision-lenguaje, base transformer) |
+| Arquitectura | no disponible (modelo base vision-language transformer; detalles de la arquitectura no especificados en la informacion proporcionada) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, mmproj-Q8_0, mmproj-f16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su naturaleza multimodal vision-lenguaje. Los tags indican que se trata de un modelo disenado para computer-use y automatizacion de navegador, con soporte de entrada visual (capturas de pantalla) y salida de acciones estructuradas. El modelo original pertenece a la familia Fara del ecosistema Magentic, orientada a agentes que operan sobre interfaces web.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. Por los tags y el nombre, se trata de un modelo vision-language (multimodal) de aproximadamente 4.200 millones de parametros, disenado para tareas de computer-use y automatizacion de navegador. El modelo base lmcfarlin/Fara-1.5-4B-Heretic-Uncensored es, a su vez, un ajuste LoRA de tipo "abliterated" sobre Fara-1.5-4B, orientado a eliminar los comportamientos de rechazo del modelo original ("capability-healing" y "authorization-healing" segun los tags).
 
-El proceso de creacion de esta variante incluye dos fases documentadas en los tags: por un lado, "abliterated/decensored", que implica la eliminacion de direcciones de rechazo en el espacio de activaciones para reducir las negativas del modelo; por otro, "capability-healing" mediante "self-distillation", una tecnica que busca restaurar el rendimiento en tareas generales tras la abliteration. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Esta publicacion concreta es unicamente una recopilacion de cuantizaciones estaticas generadas con herramientas de cuantizacion GGUF, sin reentrenamiento adicional.
+La cuantizacion la realiza mradermacher mediante conversion a formato GGUF con cuantizaciones estaticas (sin imatrix); el autor indica que dispone de cuantizaciones ponderadas/imatrix en un repositorio separado (Fara-1.5-4B-Heretic-Uncensored-i1-GGUF). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Comprension de imagenes y capturas de pantalla (vision-lenguaje) mediante los ficheros mmproj.
-- Computer-use (CUA): interpretacion de interfaces graficas y generacion de acciones sobre ellas.
-- Automatizacion de navegador web y agentes web.
-- Razonamiento multi-paso orientado a tareas de agente.
-- Integracion en pipelines de agente del ecosistema Magentic.
-- Modo sin censura: ausencia de rechazos de seguridad tras la abliteration.
-- Compatible con endpoints de inferencia (tag endpoints_compatible).
+- Generacion de texto y razonamiento multimodal: procesa imagenes junto con texto, lo que habilita la comprension de capturas de pantalla e interfaces.
+- Computer-use (CUA): interaccion con interfaces graficas mediante clics, escritura y navegacion.
+- Automatizacion de navegador (web-agent): ejecucion de tareas en entornos web.
+- Soporte de agentes: orientado a flujos de trabajo multi-paso y razonamiento agentico.
+- Capacidades multimodales: vision-language, con ficheros mmproj para el procesamiento de imagenes en llama.cpp.
+- Modelo "uncensored"/"abliterated": sin los rechazos de seguridad del modelo original, segun los tags del autor.
+- Idiomas: unicamente ingles segun la model card.
 
 ## Casos de uso
 
-- Automatizacion de tareas de navegador: el modelo puede recibir capturas de pantalla de una pagina web y generar acciones (clic, escritura, scroll) para completar flujos como rellenar formularios o extraer datos, gracias a su entrenamiento especifico en computer-use.
-- Testing de interfaces de usuario: se puede emplear como agente que recorre una aplicacion web y verifica que los elementos interactivos responden, sustituyendo scripts de Selenium fragiles por un agente visual.
-- Asistente de escritorio controlado: en un entorno sandbox, el modelo puede operar sobre aplicaciones de escritorio mediante capturas de pantalla, util para prototipos de agentes de automatizacion personal.
-- Investigacion sobre seguridad de agentes: al ser un modelo decensored, resulta util para estudiar comportamientos de agentes sin filtros en entornos aislados y analizar riesgos de automatizacion.
-- Extraccion de datos de paginas dinamicas: el modelo puede interpretar visualmente contenido renderizado con JavaScript y devolver datos estructurados, alli donde el scraping clasico falla.
-- Despliegue local en hardware de consumo: gracias a las cuantizaciones Q4_K_M (2,8 GB) y Q5_K_M (3,2 GB), puede ejecutarse en GPUs de consumo para prototipos de agentes sin depender de APIs externas.
-- Generacion de texto en ingles sin restricciones de contenido: util en entornos de investigacion creativa o roleplay donde se requiere ausencia de rechazos.
+- Automatizacion de tareas de navegador: el modelo puede interpretar capturas de pantalla de un navegador y decidir acciones (clic, escritura, navegacion) para completar flujos como rellenar formularios o extraer datos de portales, gracias a su naturaleza de web-agent.
+- Testing de interfaces de usuario: uso del modelo como agente que recorre una aplicacion web y verifica que los elementos interactivos responden, integrable en pipelines de QA.
+- Asistencia en escritorio remoto: interpretacion visual de la pantalla para guiar o ejecutar acciones en entornos de escritorio, util en soporte tecnico automatizado.
+- Extraccion de datos de aplicaciones legacy: agentes que operan sobre interfaces sin API, leyendo la pantalla y emitiendo acciones, adecuado por su soporte multimodal.
+- Investigacion sobre alineacion y abliteration: el modelo permite estudiar el efecto de la eliminacion de rechazos en un modelo de 4B con capacidades de agente, comparandolo con el Fara original.
+- Despliegue local en hardware de consumo: gracias a las cuantizaciones GGUF (desde 2,1 GB), puede ejecutarse en portatiles y equipos sin GPU dedicada de gama alta para prototipos de agentes visuales.
+- Entornos de investigacion con contenido sensible: al carecer de filtros de rechazo, puede emplearse en estudios que requieran respuestas sin censura, siempre bajo las responsabilidades legales y eticas del usuario.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~2,1 GB; Q3_K_M ~2,4 GB; Q4_K_S/Q4_K_M ~2,7-2,8 GB; Q5_K_M ~3,2 GB; Q6_K ~3,6 GB; Q8_0 ~4,6 GB; f16 ~8,5 GB.
-- Componente multimodal adicional: mmproj-Q8_0 (~0,5 GB) o mmproj-f16 (~0,8 GB) deben cargarse junto al modelo para tareas de vision.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090 para mayor velocidad; A100/H100 no son necesarias dado el tamano del modelo.
-- Cabe en GPU de consumo: si, en la mayoria de GPUs modernas con 6 GB o mas usando Q4_K_M o Q5_K_M.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF y mmproj; el modelo base es compatible con transformers.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~2,1 GB; Q4_K_M ~2,8 GB; Q8_0 ~4,6 GB; f16 ~8,5 GB. Anadir aproximadamente 0,5-0,8 GB para el fichero mmproj si se usa entrada visual.
+- GPU recomendadas: el modelo cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070/4080/4090. Para f16 completo se recomienda al menos 10-12 GB de VRAM. En entornos profesionales, A100 o H100 no son necesarias por el tamano del modelo.
+- Cabe en GPU de consumo: si, en cualquier GPU con 4 GB o mas de VRAM usando cuantizaciones Q4 o inferiores; incluso puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. El modelo base (safetensors) puede servirse con vLLM o TGI, pero esta version GGUF esta pensada para llama.cpp y derivados.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Fara-1.5-4B-Heretic-Uncensored-GGUF | 4,2 B | no disponible | MIT | GGUF | Computer-use multimodal, decensored |
-| Modelo base lmcfarlin/Fara-1.5-4B-Heretic-Uncensored | 4,2 B | no disponible | MIT | safetensors | Version sin cuantizar |
-| Fara-1.5-4B (original, familia Fara) | no disponible | no disponible | no disponible | no disponible | Referencia de la familia; datos no disponibles en la informacion proporcionada |
+| Fara-1.5-4B-Heretic-Uncensored-GGUF (este) | 4,2B | no disponible | MIT | GGUF | Vision-language, computer-use, sin rechazos |
+| Fara-1.5-4B (original, Microsoft) | ~4B | no disponible | no disponible | safetensors | Modelo base con alineacion de seguridad |
+| mradermacher/Fara-1.5-4B-Heretic-Uncensored-i1-GGUF | 4,2B | no disponible | MIT | GGUF (imatrix) | Misma base, cuantizaciones ponderadas de mayor calidad |
 
-No se dispone de datos suficientes sobre modelos comparables de la misma categoria (agentes computer-use de ~4B) en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento real frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Al ser una variante abliterated/decensored, carece de los mecanismos de rechazo habituales: puede generar contenido ofensivo, inseguro o ilegal. No debe desplegarse en produccion orientada a usuarios finales sin capas adicionales de moderacion.
-- Riesgo de alucinacion inherente a modelos de 4B, especialmente en tareas de agente donde una accion incorrecta puede tener consecuencias reales.
-- El proceso de abliteration puede degradar capacidades generales; el "capability-healing" mitiga pero no garantiza una recuperacion completa.
-- La longitud de contexto no esta documentada, lo que dificulta planificar tareas de agente con historiales largos.
-- El uso comercial esta permitido por la licencia MIT, pero la responsabilidad legal del contenido generado recae en el desplegador.
-- Las cuantizaciones de baja calidad (Q2_K, Q3_K_S) degradan notablemente el rendimiento; se recomienda Q4_K_M o superior para tareas de agente.
-- La fecha de creacion del repositorio (2026-11-30) es posterior a la fecha actual de referencia habitual; verificar la integridad y procedencia de los ficheros antes de su uso.
+- Modelo "uncensored"/"abliterated": la eliminacion de rechazos implica que el modelo puede generar contenido que el original rechazaria; no debe desplegarse en produccion sin una capa de moderacion externa.
+- Riesgo de alucinacion: como todo modelo generativo de 4B, puede inventar acciones, elementos de interfaz o resultados; en tareas de agente web esto puede provocar ejecuciones erroneas.
+- Solo ingles: la model card declara unicamente el idioma ingles, por lo que el rendimiento en castellano no esta garantizado.
+- Contexto no documentado: se desconoce la ventana de contexto, lo que dificulta planificar tareas de agente de largo horizonte.
+- Licencia MIT: permite uso comercial, pero el usuario asume toda la responsabilidad legal y etica sobre el contenido generado por un modelo sin filtros.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_M pueden degradar notablemente las capacidades de razonamiento visual; el autor recomienda Q4_K_S o Q4_K_M.
+- La informacion sobre la arquitectura interna y el entrenamiento del modelo base es escasa; conviene consultar el repositorio original de Fara-1.5-4B antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Fara-1.5-4B-Heretic-Uncensored-GGUF
+- Hugging Face (este modelo): https://huggingface.co/mradermacher/Fara-1.5-4B-Heretic-Uncensored-GGUF
 - Modelo base: https://huggingface.co/lmcfarlin/Fara-1.5-4B-Heretic-Uncensored
 - Cuantizaciones imatrix: https://huggingface.co/mradermacher/Fara-1.5-4B-Heretic-Uncensored-i1-GGUF
 - Pagina de descargas del autor: https://hf.tst.eu/model#Fara-1.5-4B-Heretic-Uncensored-GGUF
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

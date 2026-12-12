@@ -5,7 +5,7 @@
   "author": "narangankit86",
   "url": "https://huggingface.co/narangankit86/verran-tender-gym-qwen3.5-9b",
   "created_at": "2026-12-10T04:59:04.000Z",
-  "updated_at": "2026-12-10T05:03:50.000Z",
+  "updated_at": "2026-12-11T12:42:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",

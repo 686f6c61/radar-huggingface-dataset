@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 5016,
+  "downloads_30d": 6166,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",
@@ -51,5 +51,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "mradermacher/Qwen3-30B-A3B-abliterated-GGUF · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF",
+      "snippet": "Instructions to use mradermacher/Qwen3-30B-A3B-abliterated-GGUF with libraries, inference providers, notebooks, and local apps. …Read more"
+    },
+    {
+      "title": "mradermacher · GitHub",
+      "url": "https://github.com/mradermacher",
+      "snippet": "Contribution activity December 2026 mradermacher has no activity yet for this period."
+    },
+    {
+      "title": "mradermacher/model_requests · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/model_requests",
+      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Mradermacher - Find Top AI Models on Hugging Face",
+      "url": "https://www.aimodels.fyi/creators/huggingFace/mradermacher",
+      "snippet": "Nov 22, 2026 · Overview A static GGUF quantization of the Qwen3.8-9B-Distill-uncensored-heretic model, maintained by …Read more"
+    }
+  ]
 }

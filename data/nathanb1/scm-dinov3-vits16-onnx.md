@@ -2,82 +2,81 @@
 
 ## Resumen
 
-scm-dinov3-vits16-onnx es una exportación a ONNX del modelo de visión DINOv3 ViT-S/16 publicado originalmente por Meta AI y redistribuido por el proyecto timm bajo el identificador `timm/vit_small_patch16_dinov3.lvd1689m`. Lo desarrolla el usuario nathanb1 y su función no es otra que empaquetar los pesos en formato ONNX (opset 17) para que puedan consumirse desde SCM mediante el comando `scm encoders pull`, como encoder opcional dentro de ese ecosistema.
+scm-dinov3-vits16-onnx es una exportación a formato ONNX del modelo de visión DINOv3 ViT-S/16 desarrollado por Meta AI y redistribuido por el proyecto timm. Lo publica el usuario nathanb1 como encoder opcional para SCM (un framework cuyo comando `scm encoders pull` permite descargar encoders de imagen). No es un modelo de lenguaje: es un backbone visual auto-supervisado que produce representaciones densas de imágenes, útil como extractor de características para tareas de visión por computador.
 
-Se trata, por tanto, de un encoder visual y no de un modelo generativo: es un Vision Transformer pequeño (ViT-S/16) entrenado con el método de autosupervisión DINOv3, que produce representaciones densas de imágenes útiles para tareas aguas abajo como clasificación, segmentación o recuperación. El repositorio ocupa 0,1 GB y contiene únicamente `model.onnx`, una copia íntegra de la licencia DINOv3 y un `manifest.json` con los detalles de la exportación y de la paridad numérica.
+El modelo subyacente es un Vision Transformer pequeño (ViT-S) con parches de 16x16, preentrenado con el método DINOv3 sobre el conjunto LVD-1689M. La exportación se realizó con opset 17 de ONNX y se distribuye junto a un `manifest.json` con detalles de exportación y paridad numérica. El repositorio ocupa aproximadamente 0,1 GB, coherente con el tamaño reducido de un ViT-S.
 
-Su relevancia es acotada: no aporta innovación algorítmica, sino una vía de despliegue alternativa (ONNX en lugar de PyTorch) para quienes trabajan con SCM o necesitan ejecutar el encoder fuera del stack de PyTorch. Al no tener descargas ni likes, debe tratarse como un artefacto de nicho cuya utilidad depende del ecosistema SCM.
+Su relevancia radica en que ofrece un encoder visual moderno en un formato portable (ONNX) que puede ejecutarse con runtimes ligeros sin depender de PyTorch, y en que DINOv3 ha demostrado representaciones de propósito general competitivas sin ajuste fino. La licencia, sin embargo, es la DINOv3 License de Meta, no Apache-2.0, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-S/16), entrenamiento autosupervisado DINOv3 |
-| Parametros totales | no disponible (ViT-S/16, del orden de 22 M en la familia ViT-S, dato no confirmado en la informacion) |
+| Arquitectura | Vision Transformer (ViT-S/16) preentrenado con DINOv3 |
+| Parametros totales | no disponible (ViT-S, del orden de ~21M; cifra no confirmada en la informacion) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (encoder de imagen; patch size 16) |
-| Tipos de cuantizacion | no disponible (el repositorio solo incluye `model.onnx` sin variantes cuantizadas) |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Longitud de contexto | no aplica (modelo de vision; entrada por imagen con parches de 16x16) |
+| Tipos de cuantizacion | no disponible (se distribuye un unico `model.onnx` en opset 17) |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | DINOv3 License (Meta, actualizada el 19 de agosto de 2025) |
 | Formato de pesos | ONNX (opset 17) |
-| Modelo base | timm/vit_small_patch16_dinov3.lvd1689m (revision 3bf4720a82ec2066db88137180ff1f83a675cef0) |
-| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un Vision Transformer de la familia small con patch size 16, es decir, divide la imagen en parches de 16x16 píxeles y los procesa con un transformer estándar. El entrenamiento original corresponde al método DINOv3 de Meta AI, descrito en el paper arXiv:2508.10104, que produce representaciones visuales autosupervisadas de propósito general sin necesidad de etiquetas. El sufijo `lvd1689m` del identificador de timm hace referencia a la configuración de entrenamiento del checkpoint original.
+El modelo es un Vision Transformer small con patch size de 16, es decir, divide la imagen en parches de 16x16 píxeles y los procesa con un transformer. El preentrenamiento utiliza DINOv3, el método auto-supervisado de Meta AI descrito en arXiv:2508.10104, que entrena sin etiquetas sobre el dataset LVD-1689M. DINOv3 se caracteriza por producir características visuales densas de alta calidad que generalizan bien a tareas downstream como segmentación, detección o clasificación lineal.
 
-Esta ficha no aporta información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste con preferencias; esos detalles pertenecen a la model card del modelo base de Meta. La única intervención técnica de este repositorio es la exportación a ONNX con opset 17, y el `manifest.json` recoge los detalles de exportación y de paridad, presumiblemente comparando las salidas ONNX con las del modelo PyTorch original.
+La información disponible no detalla el número exacto de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste adicionales. La exportación a ONNX se hizo con opset 17 y el repositorio incluye un `manifest.json` con los detalles de exportación y de paridad respecto al modelo original de timm (revisión 3bf4720a82ec2066db88137180ff1f83a675cef0). No se documentan innovaciones de inferencia como decodificación especulativa, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Extracción de características visuales: genera embeddings de imagen y representaciones densas por parche, aptas para tareas aguas abajo.
-- Clasificación de imágenes mediante cabeza lineal sobre las características congeladas.
-- Segmentación semántica densa aprovechando los tokens por parche.
-- Recuperación de imágenes (image retrieval) por similitud de embeddings.
-- Detección y tareas de visión que requieran un backbone ViT-S/16.
-- Ejecución mediante runtime ONNX, sin dependencia de PyTorch.
-- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: es exclusivamente un encoder visual.
+- Extracción de características visuales densas a partir de imágenes.
+- Generación de embeddings de imagen para búsqueda, recuperación o clustering.
+- Base para tareas downstream: clasificación lineal, segmentación semántica, detección, estimación de profundidad (según las capacidades generales de DINOv3; no verificadas específicamente para esta exportación).
+- Ejecución mediante runtime ONNX, sin necesidad de PyTorch en producción.
+- Integración con el framework SCM como encoder opcional (`scm encoders pull`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
+- No dispone de capacidades multilingües ni de modo de razonamiento (thinking mode).
 
 ## Casos de uso
 
-- Pipeline de clasificación de imágenes en producción: se carga `model.onnx` con ONNX Runtime, se extraen embeddings y se entrena una cabeza lineal ligera sobre ellos, evitando desplegar PyTorch en el servidor de inferencia.
-- Segmentación semántica en aplicaciones de visión industrial: los tokens por parche del ViT-S/16 sirven como entrada a un decodificador ligero para delimitar regiones en imágenes de inspección.
-- Búsqueda visual por similitud: se indexan embeddings de un catálogo de imágenes y se consultan por vecino más cercano para recuperación.
-- Integración en SCM: uso directo mediante `scm encoders pull`, que es el propósito declarado del repositorio, para experimentos dentro de ese ecosistema.
-- Preprocesado de datasets visuales: generación por lotes de características para análisis, clustering o deduplicación de imágenes.
-- Despliegue en entornos con runtime ONNX ya estandarizado (por ejemplo, servicios que ya sirven otros modelos ONNX) donde añadir una dependencia de PyTorch no es deseable.
+- Búsqueda visual por similitud: usar los embeddings del encoder para indexar un catálogo de imágenes y recuperar las más parecidas mediante distancia coseno, aprovechando que DINOv3 produce representaciones de propósito general sin ajuste fino.
+- Etiquetado y clustering no supervisado: agrupar grandes volúmenes de imágenes sin etiquetas para triaje previo o curación de datasets, extrayendo características con el ONNX y aplicando k-means o UMAP.
+- Clasificación con pocas etiquetas: entrenar un clasificador lineal sobre las características congeladas del encoder, un flujo habitual y económico para prototipado rápido.
+- Segmentación y detección como backbone: emplear las características densas como entrada a cabezas ligeras en pipelines de visión, sustituyendo backbones más pesados cuando el presupuesto de cómputo es limitado.
+- Preprocesado en pipelines de datos: ejecutar el encoder en entornos con runtime ONNX (por ejemplo, servicios en C++ o edge) para generar características sin dependencias de PyTorch.
+- Moderación o deduplicación de contenido visual: detectar imágenes duplicadas o casi duplicadas en plataformas mediante comparación de embeddings.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio solo menciona "export and parity details" en el `manifest.json`, sin cifras de rendimiento en tareas aguas abajo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona detalles de exportación y paridad numérica en `manifest.json`, sin cifras de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; al tratarse de un ViT-S/16 y un repositorio de 0,1 GB, la huella es reducida y cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU moderna con soporte de ONNX Runtime (RTX 3060 o superior, A100, H100); para un modelo de este tamaño no se requiere hardware de centro de datos.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con varios GB de VRAM; la cifra exacta no está confirmada en la información disponible.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), y conversión adicional a otros runtimes ONNX si se necesitara.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible con precisión; al tratarse de un ViT-S (~21M parámetros, cifra no confirmada) y un repositorio de 0,1 GB, la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU moderna con al menos unos pocos GB de VRAM; modelos como RTX 3060, RTX 4090, A100 o H100 son más que suficientes.
+- Cabe en GPU de consumo: sí, con margen amplio.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), así como el propio framework SCM. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de visión.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| scm-dinov3-vits16-onnx | ViT-S/16 (cifra exacta no disponible) | no aplica | Encoder visual | DINOv3 License | ONNX en Hugging Face |
-| timm/vit_small_patch16_dinov3.lvd1689m | ViT-S/16 | no aplica | Encoder visual | DINOv3 License | PyTorch en Hugging Face |
-| DINOv3 ViT original (Meta AI) | varias tallas | no aplica | Encoder visual | DINOv3 License | Pesos originales de Meta |
+| scm-dinov3-vits16-onnx | ViT-S (cifra no confirmada) | imagen, parches 16x16 | DINOv3 License | ONNX | Exportación para SCM |
+| timm/vit_small_patch16_dinov3.lvd1689m | ViT-S | imagen, parches 16x16 | DINOv3 License | safetensors (PyTorch) | Modelo original del que deriva |
+| Otros backbones ViT-S (p. ej. CLIP ViT-S/16) | ViT-S | imagen, parches 16x16 | variable (MIT/Apache en algunos) | PyTorch/ONNX | Alternativa con embeddings texto-imagen; datos no verificados aquí |
 
-La comparación relevante es con el modelo base de timm: misma arquitectura y mismos pesos, con la diferencia del formato (ONNX frente a PyTorch) y del ecosistema de consumo (SCM frente a timm). No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La información disponible no permite comparar rendimiento numérico con alternativas; los datos de la tabla se limitan a lo documentado o a características generales de la categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia DINOv3, no Apache-2.0: exige que una copia del acuerdo acompañe cualquier distribución de los pesos o de sus derivados, y limita usos como la ingeniería inversa y aquellos sujetos a controles comerciales. Revisar antes de cualquier uso comercial.
-- Es un encoder visual, no un modelo de lenguaje: no genera texto ni admite instrucciones.
-- No se han publicado métricas de calidad ni de paridad numérica en la información disponible; el `manifest.json` las contendría, pero no se han verificado aquí.
-- Sin descargas ni validación comunitaria: el artefacto es de nicho y no ha sido contrastado por terceros.
-- No se ofrecen variantes cuantizadas; quien necesite INT8 u otras precisiones deberá generarlas por su cuenta.
-- El modelo base pertenece a Meta AI y su comportamiento y sesgos son los del checkpoint original, no los de esta exportación.
+- Licencia DINOv3 License, no Apache-2.0: exige acompañar cualquier distribución de los pesos o derivados con una copia del acuerdo y limita usos como ingeniería inversa y usos sujetos a controles comerciales. Revisar antes de uso comercial.
+- Modelo de visión sin capacidades de lenguaje, razonamiento ni generación de texto.
+- Sesgos: no documentados en la información disponible; al entrenarse sobre LVD-1689M puede heredar sesgos de ese corpus.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero las características pueden producir resultados poco fiables en dominios muy alejados del entrenamiento.
+- No se documentan límites de resolución de entrada ni requisitos de preprocesado en la información disponible.
+- La exportación ONNX es de un único autor y cuenta con pocas descargas (18) y ningún "like"; conviene validar la paridad numérica con el modelo original antes de usarla en producción.
+- No hay información sobre idiomas ni sobre cuantizaciones adicionales.
 
 ## Enlaces
 

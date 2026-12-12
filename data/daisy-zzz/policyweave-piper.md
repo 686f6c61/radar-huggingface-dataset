@@ -2,99 +2,92 @@
 
 ## Resumen
 
-PolicyWeave Piper es un banco de pesos de inferencia para robotica publicado por el usuario daisy-zzz bajo el identificador `daisy-zzz/policyweave-piper`. No es un modelo de lenguaje: se trata de un conjunto de adaptadores LoRA y metadatos de normalizacion asociados a la rama Piper del proyecto PolicyWeave, construidos sobre pesos derivados de GR00T. El repositorio se presenta como una release privada y escalonada, inicializada antes de que el banco completo de expertos este disponible.
+PolicyWeave Piper es un conjunto de checkpoints de inferencia para el control de robots manipuladores, publicado por el usuario daisy-zzz dentro del proyecto PolicyWeave (rama `piper`). No se trata de un modelo de lenguaje generativo, sino de una colección de políticas de accion (vision-language-action) orientadas a tareas fisicas concretas con un brazo robotico Piper. El repositorio combina una base compartida adaptada a Piper, cuatro adaptadores expertos GR00T para tareas especificas (ajustar botella, apilar bloque, pulsar boton y colocar taza) y una politica conjunta pi0.5 entrenada para las cuatro tareas.
 
-El repositorio esta pensado para alojar una base compartida adaptada a Piper (`shared_base/`) y cuatro expertos de manipulacion: `adjust_bottle`, `stack_block`, `press_button` y `place_cup`. Cada experto contiene unicamente su adaptador de inferencia verificado de 10000 pasos, su configuracion y los metadatos de normalizacion compartidos. El documento `manifest.json` se declara como el registro autoritativo de disponibilidad, de modo que una entrada pendiente no implica que existan pesos utilizables.
+La relevancia del artefacto es practica: empaqueta pesos de inferencia verificables mediante manifiesto SHA-256, sin estados de optimizador ni demostraciones crudas, y ofrece varias estrategias de mezcla de adaptadores (dynamic_merge, WA, Core+TIES, Core+TSV, Core+ISO). La politica pi0.5 se entrega autocontenida con base convertida, tokenizador, normalizacion y prompts de tarea exactos, en aproximadamente 13,9 GB.
 
-Su relevancia actual es acotada y muy experimental: se distribuye como material de investigacion para manipulacion robotica con un brazo Piper, admite varias estrategias de combinacion de expertos (inferencia individual, `dynamic_merge`, WA, Core+TIES, Core+TSV y Core+ISO) y exige verificacion criptografica de cada archivo descargado contra un manifiesto SHA256. El repositorio ocupa 7,6 GB, no declara licencia y no registra descargas ni valoraciones en el momento de la consulta.
+El repositorio completo ocupa 29,2 GB y usa la libreria `policyweave`. La model card advierte explicitamente de que los pesos son experimentales y no estan certificados para operacion robotica sin supervision. No se declaran licencia ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre una base compartida derivada de GR00T (politica vision-language-action para robotica); no se detalla la arquitectura interna en la informacion disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (no es un modelo de texto; consume observaciones de camara y estado del robot) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (los pesos subyacentes de GR00T quedan sujetos a sus terminos de origen) |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 7,6 GB |
-| Libreria declarada | policyweave |
-| Pipeline | robotics |
-| Fecha de creacion | 2026-09-17 |
-| Ultima actualizacion | 2026-09-18 |
+| Arquitectura | Politicas vision-language-action: base compartida GR00T adaptada a Piper y politica pi0.5 con VLM congelado y LoRA |
+| Parametros totales | no disponible (la release pi0.5 incluye 334 tensores de parametros entrenados; no se indica el total) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 para la base congelada; LoRA y pesos densos FP32 retenidos por separado; no se documentan otros formatos |
+| Idiomas soportados | no disponible (modelo robotico; los prompts de tarea son texto) |
+| Licencia | no disponible (los artefactos GR00T, pi0.5 y tokenizador quedan sujetos a los terminos upstream) |
+| Formato de pesos | safetensors (tag del repositorio), con `manifest.json` y manifiesto SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna mas alla de su naturaleza de politica robotica basada en GR00T y del uso de adaptadores LoRA. La estructura prevista del repositorio separa una base compartida adaptada a Piper (`shared_base/`) de los expertos especializados (`experts/adjust_bottle/`, `experts/stack_block/`, `experts/press_button/`, `experts/place_cup/`). Cada experto corresponde a un adaptador de inferencia verificado de 10000 pasos, acompanado de su configuracion y de metadatos de normalizacion compartidos. La base compartida adaptada a Piper se publica por separado y es un requisito para usar el banco.
+El componente principal, `pi05/`, es una politica conjunta entrenada durante 30.000 pasos sobre 51 episodios por tarea de cuatro tareas (adjust_bottle, stack_block, press_button, place_cup). El entrenamiento uso batch fisico de 256 sin acumulacion de gradientes, un VLM congelado y LoRA de rango 8 y alpha 16 sobre la atencion y las FFN de accion. Se entrenaron por completo la entrada y salida de accion, el MLP temporal y las AdaRMSNorm. La release incluye la base original pi05 convertida, los 334 tensores entrenados, normalizacion, tokenizador, prompts exactos de tarea, configuracion de inferencia y manifiesto SHA-256.
 
-No se distribuyen estados del optimizador, demostraciones en bruto, registros de entrenamiento ni rutas locales de las maquinas de entrenamiento. Tampoco se incluye un checkpoint conjunto entrenado en cotraining, salvo que se anada explicitamente en una release futura; la base compartida no es un modelo de cotraining. El banco admite inferencia individual de cada experto y varias tecnicas de combinacion: `dynamic_merge`, WA, Core+TIES, Core+TSV y Core+ISO. La composicion del dataset de entrenamiento, el numero de tokens o episodios y el uso de RLHF o DPO no estan disponibles en la informacion proporcionada.
+Los expertos GR00T contienen unicamente su adaptador de inferencia verificado a 10.000 pasos, configuracion y metadatos de normalizacion compartida; requieren la base compartida adaptada a Piper, publicada por separado. La inferencia de pi0.5 usa dos camaras RGB con redimensionado y padding que preserva aspecto hasta 224x224, reglas exactas de token de estado y normalizacion q01/q99, y 10 pasos de Euler por defecto. La salida son objetivos absolutos de articulacion y pinza de 16x7 en radianes y metros. El banco de politicas soporta inferencia individual y varias tecnicas de mezcla de adaptadores; la base compartida GR00T no se usa en coentrenamiento.
 
 ## Capacidades
 
-- Generacion de acciones de manipulacion para un brazo robotico: acciones absolutas de 7D para articulaciones y pinza, en configuracion de un solo brazo.
-- Ejecucion de politicas especializadas por tarea mediante los cuatro expertos previstos: ajuste de botella, apilado de bloques, pulsado de botones y colocacion de taza.
-- Entrada visual: el uso requiere un mapeo de camaras verificado, lo que implica consumo de observaciones de camara ademas del estado del robot.
-- Composicion de politicas: soporte de inferencia individual, `dynamic_merge`, WA, Core+TIES, Core+TSV y Core+ISO para combinar expertos.
-- Verificacion de integridad de pesos: descarga y comprobacion SHA256 contra un manifiesto fijado a una unica revision del repositorio.
-- Ejecucion en modo seco (`dry-run`) por defecto, orientada a validacion previa a la ejecucion fisica.
-- No se documentan capacidades de generacion de texto, razonamiento simbolico, codigo, matematicas, tool calling, function calling, agentes multi-paso, audio ni modo de pensamiento. No es un modelo conversacional ni multilingue.
+- Control de robot manipulador de un solo brazo: genera acciones absolutas de 7 dimensiones (articulaciones y pinza) a partir de observaciones visuales y de estado.
+- Politica multi-tarea: la version pi0.5 cubre conjuntamente ajustar botella, apilar bloque, pulsar boton y colocar taza.
+- Especialistas por tarea: cuatro adaptadores GR00T independientes para las mismas tareas.
+- Mezcla de adaptadores: soporta `dynamic_merge`, Weight Averaging (WA), Core+TIES, Core+TSV y Core+ISO.
+- Entrada multimodal: dos camaras RGB mas token de estado con normalizacion fija.
+- Servidor HTTP de inferencia (`policyweave.piper_server`) para integracion con un cliente robotico de un solo brazo.
+- Ejecucion en modo dry-run por defecto, sin comandos motores reales.
+- No se documentan capacidades de generacion de texto libre, tool calling, agentes conversacionales ni audio.
 
 ## Casos de uso
 
-- Ajuste de botellas en linea de manipulacion: el experto `adjust_bottle` permitiria reorientar o recolocar una botella con el brazo Piper antes de una operacion posterior, siempre que se hayan verificado el mapeo de camaras, las unidades y los limites fisicos del robot.
-- Apilado de bloques para investigacion en ensamblaje: el experto `stack_block` se usaria para tareas de apilamiento repetitivo en laboratorio, con ejecucion en `dry-run` hasta validar la politica.
-- Pulsado de botones en paneles o interfaces fisicas: el experto `press_button` es adecuado para tareas de accion puntual sobre un panel, un escenario tipico de automatizacion de banco de pruebas.
-- Colocacion de una taza o recipiente: el experto `place_cup` serviria para depositar objetos en una posicion objetivo, una habilidad base en tareas de pick-and-place.
-- Composicion de habilidades mediante mezcla de expertos: un investigador podria combinar los adaptadores con `dynamic_merge`, WA, Core+TIES, Core+TSV o Core+ISO para estudiar si una politica combinada cubre secuencias que ningun experto resuelve por separado.
-- Evaluacion reproducible de tecnicas de merging en robotica: el manifiesto SHA256 fijado a una revision permite reproducir exactamente el mismo conjunto de pesos en distintos laboratorios y comparar tecnicas de combinacion.
-- Integracion en pipelines de investigacion sobre la rama Piper: el script `scripts/download_piper_checkpoints.py` de la rama `piper` permite automatizar la descarga autenticada y la verificacion de integridad dentro de un flujo de experimentacion.
-- Base para adaptacion posterior con LoRA: la separacion entre base compartida y adaptadores facilita experimentar con nuevos adaptadores sobre la misma base adaptada a Piper, sin redistribuir los datos de entrenamiento originales.
+- Manipulacion de laboratorio con brazo Piper: desplegar el experto `adjust_bottle` para tareas de ajuste de objetos cilindricos, usando la base compartida y el adaptador verificado a 10.000 pasos.
+- Ensamblaje simple de bloques: emplear `stack_block` para apilar piezas en entornos controlados, con camaras calibradas y limites fisicos verificados.
+- Interaccion con paneles o botones: usar `press_button` en pruebas de pulsacion repetible dentro de un banco de pruebas.
+- Pick-and-place de vajilla: desplegar `place_cup` para colocar tazas en posiciones predefinidas.
+- Politica unica multi-tarea: usar pi0.5 cuando se quiera un solo checkpoint que cubra las cuatro tareas, simplificando el mantenimiento del pipeline.
+- Investigacion en mezcla de politicas: evaluar `dynamic_merge`, TIES, TSV o ISO combinando expertos y midiendo exito por tarea en un entorno simulado o de laboratorio.
+- Validacion de infraestructura robotica: usar el servidor HTTP y el smoke test `smoke_pi05_piper.py` para verificar camaras, unidades y limites antes de habilitar ejecucion real.
+- Reproducibilidad de despliegues: descargar con `download_piper_checkpoints.py` y verificar cada archivo contra el manifiesto SHA-256 fijado a una revision concreta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito, metricas de manipulacion, latencias ni comparaciones cuantitativas con otras politicas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica el numero de pasos de entrenamiento (30.000 para pi0.5 y 10.000 para cada experto GR00T) y el numero de episodios (51 por tarea), sin tasas de exito ni metricas de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. No se declara el tamano de parametros de la base compartida ni de los adaptadores, por lo que no puede estimarse la memoria necesaria.
-- Almacenamiento: el repositorio ocupa 7,6 GB; hay que anadir el espacio de la base compartida adaptada a Piper, que se publica por separado.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Viabilidad en GPU de consumo: no disponible; depende de la base compartida, cuyo tamano no se especifica.
-- Opciones de despliegue: la integracion prevista es la libreria `policyweave` y el script de descarga `scripts/download_piper_checkpoints.py` de la rama `piper`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a una politica robotica de este tipo.
-- Latencia y throughput: no disponibles.
-- Requisito operativo: el acceso requiere autenticacion y la ejecucion por defecto es en modo seco, con validacion previa del mapeo de camaras, las unidades y los limites fisicos.
+- VRAM estimada para inferencia: no disponible de forma explicita; la release pi0.5 ocupa aproximadamente 13,9 GB en disco y el repositorio completo 29,2 GB, por lo que se requiere una GPU con memoria suficiente para la base BF16 mas los pesos FP32 y LoRA retenidos.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por el tamano del artefacto, se necesita una GPU de clase profesional (A100, H100 o similar) o una consumer de gama alta con memoria suficiente.
+- Compatibilidad con GPU consumer: no confirmada; depende de la VRAM necesaria para la base y los pesos adicionales.
+- Opciones de despliegue: servidor propio `policyweave.piper_server` con entorno Python 3.11 y CUDA, revision de OpenPI `215abfb217dbac7d5f1273282331b9b1866c0479` y parche de Transformers 4.53.2. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la inferencia usa 10 pasos de Euler por defecto, configurable con `--denoising-steps`.
 
 ## Comparativa con modelos similares
 
-No se proporcionan datos cuantitativos de modelos comparables. La unica referencia identificable en la informacion disponible es GR00T, del que derivan los pesos subyacentes y cuyos terminos de uso siguen aplicandose. A continuacion se recoge lo que puede afirmarse sin inventar cifras:
-
-| Modelo | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PolicyWeave Piper | Objeto de esta ficha | no disponible | no aplicable | no disponible | Repositorio privado y escalonado, con descarga autenticada |
-| GR00T (upstream) | Base sobre la que se construyen los adaptadores | no disponible en la informacion proporcionada | no aplicable | Sujeta a los terminos del modelo de origen | No detallada en la informacion proporcionada |
-| Otras politicas de manipulacion | No se aportan datos | no disponible | no aplicable | no disponible | no disponible |
+| PolicyWeave Piper (pi0.5 + expertos GR00T) | VLA robotico con LoRA | no disponible | no disponible | no disponible | Hugging Face, repo de 29,2 GB |
+| pi0.5 original (OpenPI) | VLA robotico | no disponible en la informacion | no disponible | sujeta a terminos upstream | Referenciado como base convertida |
+| GR00T upstream | VLA robotico | no disponible en la informacion | no disponible | sujeta a terminos upstream | Referenciado como base compartida |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pesos experimentales: la propia model card indica que no estan certificados para operacion robotica no supervisada.
-- Ejecucion en modo seco por defecto: cualquier ejecucion fisica exige validacion manual previa.
-- Dependencia de una configuracion fisica correcta: las acciones absolutas de 7D para articulaciones y pinza requieren un mapeo de camaras, unidades y limites fisicos verificados; un error en cualquiera de ellos puede provocar movimientos incorrectos.
-- Disponibilidad incompleta: el repositorio se inicializa antes de que el banco completo de expertos este disponible y `manifest.json` es el unico registro autoritativo; una entrada pendiente no implica pesos utilizables.
-- Ausencia de checkpoint de cotraining: no se incluye un modelo entrenado conjuntamente, y la base compartida no cumple esa funcion.
-- Licencia no declarada: no se especifica licencia para este repositorio, y los pesos subyacentes de GR00T siguen sujetos a sus terminos de origen, que la licencia del codigo no sustituye. Esto impide determinar si el uso comercial esta permitido.
-- Sin datos de rendimiento: no hay benchmarks publicados, tasas de exito ni metricas de robustez, por lo que no puede evaluarse la calidad de las politicas.
-- Riesgo de sobreajuste al entorno de recogida de datos: al tratarse de adaptadores de manipulacion sin documentacion del dataset, se desconoce su generalizacion a otras camaras, iluminaciones, objetos o brazos distintos del Piper.
-- Idiomas y sesgos: no aplicable como modelo de lenguaje; no se documentan sesgos, pero tampoco se documenta ninguna evaluacion de seguridad.
-- Adopcion nula registrada: cero descargas y cero valoraciones en el momento de la consulta, sin evidencia externa de uso.
-- Trazabilidad limitada: la fecha de creacion indicada (2026-09-17) y la de actualizacion (2026-09-18) figuran tal cual en los metadatos del repositorio.
+- Pesos experimentales: la model card indica que no estan certificados para operacion robotica sin supervision.
+- Ejecucion en dry-run por defecto: requiere verificacion manual de mapeo de camaras, unidades y limites fisicos antes de habilitar comandos reales.
+- Acciones absolutas de 7D en radianes y metros: un mapeo incorrecto de camaras o unidades puede producir movimientos peligrosos.
+- Dependencia de la base compartida: los expertos GR00T no funcionan sin la base adaptada a Piper, publicada por separado.
+- Entorno de despliegue fragil: requiere Python 3.11, CUDA, una revision concreta de OpenPI y un parche especifico de Transformers 4.53.2.
+- Sin datos de licencia: no se declara licencia del repositorio; los artefactos GR00T, pi0.5 y tokenizador quedan sujetos a sus terminos upstream, lo que condiciona el uso comercial.
+- Sin benchmarks publicados: no hay tasas de exito ni evaluaciones independientes que permitan estimar fiabilidad.
+- Cobertura limitada: solo cuatro tareas y un brazo Piper; no se documentan capacidades generales ni multilingues.
+- Riesgo de sobreajuste a las condiciones de entrenamiento: 51 episodios por tarea y un unico montaje de camaras.
+- Disponibilidad condicionada: el propio autor advierte que `manifest.json` es el registro autoritativo y que una entrada pendiente no implica pesos utilizables.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/daisy-zzz/policyweave-piper
-- Repositorio de codigo, rama Piper: https://github.com/Daisy-zzz/PolicyWeave/tree/piper
-- Guia de despliegue: https://github.com/Daisy-zzz/PolicyWeave/blob/piper/docs/PIPER.md
-- Script de descarga y verificacion: `scripts/download_piper_checkpoints.py` en la rama `piper` del repositorio de codigo
-- Busqueda web: no se encontraron resultados relevantes sobre este modelo; los resultados devueltos correspondian al nombre propio "Daisy" y al formato de audiolibros DAISY, sin relacion con el repositorio.
+- Repositorio Hugging Face: https://huggingface.co/daisy-zzz/policyweave-piper
+- Codigo fuente (rama piper): https://github.com/Daisy-zzz/PolicyWeave/tree/piper
+- Guia de despliegue general: https://github.com/Daisy-zzz/PolicyWeave/blob/piper/docs/PIPER.md
+- Guia de despliegue pi0.5: https://github.com/Daisy-zzz/PolicyWeave/blob/piper/docs/PIPER_PI05.md
+- OpenPI (revision referenciada): revision `215abfb217dbac7d5f1273282331b9b1866c0479`

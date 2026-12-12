@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "dayoon (dayoon.ko) - Hugging Face",
-      "url": "https://huggingface.co/dayoon",
-      "snippet": "AI & ML interests ... Recent Activity published a dataset 12 days ago ... published a model about 2 months ago"
-    },
-    {
-      "title": "DiffusionBee - Stable Diffusion App for AI Art",
-      "url": "https://diffusionbee.com/huggingface_import?model_id=BelifChou%2Fdayoon-character-v1",
-      "snippet": "DiffusionBee is the easiest way to generate AI art on your computer with Stable Diffusion. Completely free of charge."
-    }
-  ]
+  "sources": []
 }

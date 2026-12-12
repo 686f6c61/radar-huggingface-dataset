@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Mimia student aligner es una familia de dos modelos CTC pequeños y multilingües para alineamiento forzado (forced alignment) a nivel de palabra, utilizados por la aplicación Mimia. El modelo ha sido desarrollado por Claire McWhite (clairemcw) y se distribuye en formato ONNX cuantizado a int8, con licencia Apache 2.0. Su función no es la transcripción libre, sino determinar con precisión en qué instante del audio se pronuncia cada palabra cuando se dispone de la transcripción de referencia.
+Mimia student aligner es una familia de dos modelos CTC pequenos destilados del modelo Omnilingual ASR CTC 300M v2 de Meta, disenados especificamente para alineamiento forzado a nivel de palabra (word-level forced alignment) en audio multilingue. El autor, clairemcw, los publica como parte de la aplicacion Mimia y los distribuye en formato ONNX cuantizado a int8, con tamanos de 10,9 MB y 23,5 MB respectivamente, lo que los hace extremadamente ligeros para despliegue en entornos con recursos limitados.
 
-La relevancia del modelo reside en su tamaño extremadamente reducido (10,6 MB y 23,1 MB) y en su entrenamiento por destilación a partir de Omnilingual ASR CTC 300M v2 de Meta, un modelo maestro con licencia Apache 2.0 y exportación a sherpa-onnx realizada por csukuangfj. El alumnado se ha entrenado sobre audio de FLEURS (Google, CC BY 4.0) en 102 idiomas, lo que le confiere cobertura multilingüe amplia con un coste computacional mínimo.
+El modelo resuelve el problema de obtener marcas temporales precisas de cada palabra en una transcripcion, una tarea fundamental para subtitulado, sincronizacion de texto y audio, analisis fonetico y herramientas de aprendizaje de idiomas. Al estar destilado del modelo teacher de 300M parametros sobre audio de FLEURS en 102 idiomas, hereda cobertura multilingue amplia con una huella de memoria minima.
 
-El resultado es un componente ligero y desplegable en CPU que resuelve el problema del alineamiento temporal de transcripciones en pipelines de ASR, subtitulado o evaluación de pronunciación, sin necesidad de infraestructura GPU. Ambos ficheros comparten el vocabulario de salida de Omnilingual v2 (`tokens.txt`), lo que facilita su integración con el ecosistema sherpa-onnx.
+Su relevancia actual radica en la combinacion de licencia Apache 2.0, formato ONNX listo para produccion y un tamano que permite ejecucion en CPU o en GPU de gama baja, algo poco habitual en alineadores multilingues de calidad. La model card advierte explicitamente de que las versiones antiguas `-r4.int8.onnx` cuantizaban tambien el banco de filtros mel y pierden aproximadamente el doble de cortes de frase, por lo que deben evitarse en favor de las versiones `-r4fix`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CTC (Connectionist Temporal Classification) sobre red neuronal destilada; detalles de capas no disponibles |
-| Parametros totales | no disponible |
+| Arquitectura | CTC (Connectionist Temporal Classification) sobre encoder tipo transformer, destilado de Omnilingual ASR CTC 300M v2 |
+| Parametros totales | no disponible (dos variantes: student s6 y student s15; el teacher tiene 300M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa audio continuo de 16 kHz; ventana no especificada) |
-| Tipos de cuantizacion | int8 (ambos ficheros distribuidos como `.int8.onnx`) |
-| Idiomas soportados | 102 idiomas (entrenado sobre FLEURS); listado concreto no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (capa mel mantenida en float) |
+| Idiomas soportados | 102 idiomas (cobertura del teacher via FLEURS) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (int8) |
+| Formato de pesos | ONNX (`student-s6-r4fix.int8.onnx`, `student-s15-r4fix.int8.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo CTC destilado (student) a partir del maestro Omnilingual ASR CTC 300M v2 de Meta. El alumnado recibe directamente la forma de onda en bruto a 16 kHz mono y normaliza la señal internamente, por lo que no requiere un frontend de extracción de características externo. La salida utiliza el vocabulario de Omnilingual v2 (`tokens.txt`), lo que garantiza compatibilidad con el ecosistema sherpa-onnx y con el modelo maestro exportado por csukuangfj.
+El modelo es un alineador CTC destilado (knowledge distillation) del teacher Omnilingual ASR CTC 300M v2 de Meta. La arquitectura subyacente es un encoder tipo transformer con cabeza CTC, exportado a ONNX por csukuangfj para su uso con sherpa-onnx. La entrada es una forma de onda mono a 16 kHz en bruto, normalizada internamente por el modelo, y la salida emplea el vocabulario `tokens.txt` del modelo Omnilingual v2.
 
-El entrenamiento se realizó sobre audio de FLEURS en 102 idiomas, con destilación del maestro hacia dos variantes de alumnado: una más pequeña (10,6 MB) y otra más grande (23,1 MB), ambas en la iteración "run 4" y cuantizadas a int8. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas adicionales de regularización o ajuste fino. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal.
+El entrenamiento se realizo sobre audio de FLEURS (Google, CC BY 4.0), que cubre 102 idiomas, lo que explica la cobertura multilingue. Existen dos variantes de student: `s6` (10,9 MB) y `s15` (23,5 MB), presumiblemente con distinto numero de capas o dimension oculta. La cuantizacion int8 se aplica a los pesos excepto la capa mel, que se mantiene en float; la model card subraya que las versiones `-r4` antiguas cuantizaban tambien el banco de filtros mel y perdian aproximadamente el doble de cortes de frase, corregido en las versiones `-r4fix`. No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset mas alla de FLEURS, ni si se aplico RLHF o DPO (no aplicable en un modelo CTC de alineamiento).
 
 ## Capacidades
 
-- Alineamiento forzado a nivel de palabra: dado un audio y su transcripción, devuelve las marcas temporales de cada palabra.
-- Multilingüe: cobertura de 102 idiomas según el conjunto de entrenamiento FLEURS.
-- Entrada de audio en bruto: acepta forma de onda mono a 16 kHz y normaliza internamente.
-- Salida CTC compatible con el vocabulario de Omnilingual v2 (`tokens.txt`).
-- Ejecución en CPU: el tamaño reducido y el formato ONNX int8 permiten inferencia sin GPU.
-- Integración con sherpa-onnx: diseñado para el pipeline de alineamiento de dicha herramienta.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step; es un modelo especializado exclusivamente en alineamiento.
-- No dispone de modo thinking, visión ni audio generativo.
+- Alineamiento forzado a nivel de palabra (word-level forced alignment) sobre audio de 16 kHz mono.
+- Deteccion de cortes de frase y limites de palabra mediante decodificacion CTC.
+- Cobertura multilingue de 102 idiomas heredada del teacher y del corpus FLEURS.
+- Entrada de forma de onda en bruto con normalizacion interna, sin necesidad de preprocesado externo.
+- Ejecucion en formato ONNX, compatible con sherpa-onnx y otros runtimes ONNX.
+- Dos variantes de tamano para equilibrar precision y consumo de recursos.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo acustico de alineamiento, no un LLM.
+- No dispone de modo thinking, vision ni audio generativo.
 
 ## Casos de uso
 
-- Subtitulado automático con marcas temporales: a partir de una transcripción ya validada, el modelo proporciona los tiempos de inicio y fin de cada palabra para generar subtítulos sincronizados, gracias a su salida CTC a nivel de token.
-- Evaluación de pronunciación en aplicaciones de aprendizaje de idiomas: al alinear la transcripción esperada con el audio del estudiante, se pueden detectar desviaciones temporales o palabras omitidas sin necesidad de GPU.
-- Post-procesado de pipelines ASR: si un sistema de reconocimiento de voz genera texto pero no timestamps fiables, este alineador refina la sincronización palabra a palabra sobre la transcripción final.
-- Indexación y búsqueda en archivos de audio: al disponer de transcripciones, el alineador permite crear índices temporales para saltar a la palabra exacta dentro de un fichero largo.
-- Herramientas de accesibilidad: generación de subtítulos sincronizados para vídeo o audio en 102 idiomas con un coste de cómputo mínimo, desplegable en servidores modestos o incluso en el dispositivo.
-- Investigación lingüística y corpus orales: alineamiento masivo de grabaciones con sus transcripciones para estudios fonéticos o de duración vocálica, aprovechando la cobertura multilingüe y el reducido tamaño de los modelos.
-- Integración en aplicaciones de escritorio o móviles: el formato ONNX int8 y el tamaño de 10,6 MB permiten empaquetar el alineador dentro de la propia aplicación Mimia sin dependencias de servidor.
+- Subtitulado automatico: dado un audio y su transcripcion, el modelo genera marcas temporales por palabra para sincronizar subtitulos en multiples idiomas, gracias a su cobertura de 102 idiomas.
+- Herramientas de aprendizaje de idiomas: permite resaltar la palabra que se esta pronunciando en tiempo real en una app de lectura guiada o karaoke, con latencia baja por su tamano reducido (10,9-23,5 MB).
+- Analisis fonetico y linguistico: investigadores pueden obtener alineamientos palabra-audio para estudiar duraciones, pausas y ritmo en corpus multilingues.
+- Sincronizacion de transcripciones en pipelines de ASR: se usa como post-proceso sobre la salida de un sistema ASR para anadir timestamps precisos antes de indexar o buscar en audio.
+- Edicion de audio y video: alineacion de locuciones con guiones para doblaje, montaje o verificacion de sincronia en produccion audiovisual.
+- Despliegue en dispositivos de borde: su tamano permite ejecutarlo en moviles, Raspberry Pi o navegador via ONNX Runtime, sin GPU dedicada, para aplicaciones de accesibilidad o dictado offline.
+- Verificacion de calidad de transcripciones: detectar desajustes entre audio y texto comparando los cortes de frase predichos con los esperados.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; los modelos están pensados para ejecución en CPU. En caso de usar GPU, el consumo sería inferior a 1 GB en ambos casos.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime es suficiente. Para CPU, cualquier procesador moderno x86-64 o ARM.
-- Cabe en GPU de consumo: sí, holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.), aunque no es su entorno objetivo.
-- Opciones de despliegue: ONNX Runtime, sherpa-onnx (entorno natural del modelo), y cualquier runtime compatible con ONNX int8.
-- Latencia y throughput estimados: no disponibles. Por el tamaño (10,6 MB y 23,1 MB) se espera una latencia muy baja en CPU, pero no se han publicado cifras.
+- VRAM estimada para inferencia: inferior a 1 GB en ambos casos; los pesos ocupan 10,9 MB (s6) y 23,5 MB (s15), mas activaciones y buffer de audio.
+- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Una RTX 4090 o una GPU integrada ejecutan el modelo sin problema.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer e incluso en CPU. Tambien en dispositivos de borde (movil, Raspberry Pi) y en navegador con ONNX Runtime Web.
+- Opciones de despliegue: sherpa-onnx (runtime de referencia), ONNX Runtime (CPU/GPU/Web), y cualquier runtime compatible con ONNX. No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano, se espera inferencia en tiempo real o mas rapida en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/idiomas | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mimia student aligner (s6-r4) | no disponible (10,6 MB int8) | 102 idiomas | ONNX int8 | Apache 2.0 | Hugging Face |
-| Mimia student aligner (s15-r4) | no disponible (23,1 MB int8) | 102 idiomas | ONNX int8 | Apache 2.0 | Hugging Face |
-| Omnilingual ASR CTC 300M v2 (maestro) | 300M | 102 idiomas (FLEURS) | ONNX int8 (export sherpa-onnx) | Apache 2.0 | Hugging Face (clairemcw/omnilingual-asr-300M-ctc-v2-int8) |
-| Whisper small (referencia ASR) | ~244M | multilingüe | safetensors, ONNX | MIT | Hugging Face (OpenAI) |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Mimia student aligner (s6/s15) | no disponible (10,9-23,5 MB en int8) | no disponible | 102 | Apache 2.0 | ONNX int8 | Hugging Face |
+| Omnilingual ASR CTC 300M v2 (teacher) | 300M | no disponible | 102 | Apache 2.0 | ONNX (export de csukuangfj) | Hugging Face |
+| Otros alineadores CTC multilingues | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa con alternativas de alineamiento forzado (por ejemplo, Montreal Forced Aligner o WhisperX) no está disponible en la información proporcionada. Frente al maestro Omnilingual ASR CTC 300M v2, el alumnado reduce el tamaño en más de un orden de magnitud a costa de una precisión que no se ha cuantificado públicamente.
+El teacher Omnilingual ASR CTC 300M v2 es la referencia directa: mayor capacidad pero mucho mayor huella (300M parametros frente a los pocos MB de los students). No se dispone de datos de otros alineadores comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: no genera transcripciones libres ni texto; solo alinea una transcripción dada con el audio. No debe usarse como ASR autónomo.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de la precisión del alineamiento frente al maestro ni frente a alternativas, lo que dificulta evaluar su idoneidad en producción.
-- Idiomas: aunque se declaran 102 idiomas, no se especifica el listado ni el rendimiento por idioma; la cobertura real puede variar.
-- Sesgos: no documentados. Al entrenarse sobre FLEURS, puede heredar los sesgos de dominio y de hablantes de ese corpus (audio de lectura, condiciones controladas).
-- Alucinación: al ser un modelo CTC de alineamiento, el riesgo se manifiesta como desalineamientos o marcas temporales incorrectas, no como texto inventado.
-- Licencia: Apache 2.0 permite uso comercial, pero se debe conservar la atribución a Meta (maestro), a Google FLEURS (datos) y al autor del modelo.
-- Repositorio de 0,0 GB y sin descargas ni likes: la disponibilidad y el mantenimiento futuro no están garantizados; conviene verificar la integridad de los ficheros antes de desplegar.
-- Fecha de creación futura (2026-11-08): metadato anómalo que puede indicar un repositorio recién publicado o un error de registro; conviene contrastar la información antes de usarlo en producción.
+- No es un modelo generativo ni un LLM: no responde a prompts, no razona y no genera texto; solo produce alineamientos CTC.
+- Las versiones antiguas `-r4.int8.onnx` cuantizan el banco de filtros mel y pierden aproximadamente el doble de cortes de frase; deben usarse exclusivamente las variantes `-r4fix`.
+- La cobertura de 102 idiomas procede del teacher y de FLEURS; el rendimiento real por idioma puede variar y no se documenta en la model card.
+- Riesgo de alucinacion no aplicable en el sentido de LLM, pero si de alineamientos erroneos en audio ruidoso, con acentos no vistos o con solapamiento de hablantes.
+- Requiere audio mono a 16 kHz; otras frecuencias o canales deben remuestrearse y convertirse a mono antes de la inferencia.
+- La licencia Apache 2.0 permite uso comercial, pero se debe conservar la atribucion a Meta (teacher), Google (FLEURS, CC BY 4.0) y al autor del export.
+- No hay datos publicados de benchmarks ni de latencia, por lo que la validacion en produccion debe hacerse empiricamente.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica poca validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/clairemcw/mimia-student-aligner
-- Modelo maestro (Omnilingual ASR 300M CTC v2 int8): https://huggingface.co/clairemcw/omnilingual-asr-300M-ctc-v2-int8
-- Perfil del autor en Hugging Face: https://huggingface.co/clairemcw/models
-- Modelos del autor (listado): https://huggingface.co/models?author=clairemcw&sort=modified
+- Hugging Face del modelo: https://huggingface.co/clairemcw/mimia-student-aligner
+- Modelo teacher (Omnilingual ASR 300M CTC v2 int8): https://huggingface.co/clairemcw/omnilingual-asr-300M-ctc-v2-int8
+- Omnilingual ASR (Meta): no disponible enlace directo en la informacion proporcionada
+- FLEURS (Google): no disponible enlace directo en la informacion proporcionada
+- sherpa-onnx: no disponible enlace directo en la informacion proporcionada

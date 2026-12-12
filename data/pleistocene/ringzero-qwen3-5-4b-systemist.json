@@ -5,7 +5,7 @@
   "author": "Pleistocene",
   "url": "https://huggingface.co/Pleistocene/ringzero-qwen3.5-4b-systemist",
   "created_at": "2026-12-01T06:37:50.000Z",
-  "updated_at": "2026-12-08T00:16:22.000Z",
+  "updated_at": "2026-12-11T17:58:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -66,9 +66,14 @@
       "snippet": "Apr 22, 2023 · Le Pléistocène est la première époque géologique du Quaternaire. Elle débute avec la fin du Pliocène il y a 2,58 …"
     },
     {
-      "title": "Pléistocène supérieur — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Pl%C3%A9istoc%C3%A8ne_sup%C3%A9rieur",
-      "snippet": "« A potential global boundary stratotype section and point (GSSP) for the Tarentian Stage, Upper Pleistocene, from the Taranto area …"
+      "title": "Mégafaune du Pléistocène — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/M%C3%A9gafaune_du_Pl%C3%A9istoc%C3%A8ne",
+      "snippet": "Mammoths and Humans as late Pleistocene contemporaries on Santa Rosa Island [archive], Institute for Wildlife Studies 6th …"
+    },
+    {
+      "title": "Pleistocene - Wikipedia",
+      "url": "https://it.wikipedia.org/wiki/Pleistocene",
+      "snippet": "Durante il Pleistocene, i continenti si trovavano sostanzialmente nelle posizioni attuali, e le placche tettoniche su cui poggiano, …"
     }
   ]
 }

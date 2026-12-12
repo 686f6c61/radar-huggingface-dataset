@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Solace-3-2B-GGUF es una recopilacion de cuantizaciones en formato GGUF del modelo base Solace-3-2B, publicado por el usuario proman007 en Hugging Face. El repositorio lo mantiene mradermacher, un perfil conocido por generar versiones cuantizadas de modelos abiertos para su uso con llama.cpp y herramientas compatibles. El modelo base tiene 2.000 millones de parametros, lo que lo situa en la gama de modelos pequenos aptos para inferencia en hardware de consumo.
+Solace-3-2B es un modelo de lenguaje conversacional especializado en apoyo emocional y empatía, desarrollado por proman007 y distribuido en formato GGUF por mradermacher. Con 2.563.946.496 parámetros (aproximadamente 2,56 mil millones), se presenta como una alternativa ligera y de licencia permisiva (Apache 2.0) para aplicaciones de acompañamiento emocional, escucha activa y conversación empática orientada a humanos. La ficha que nos ocupa corresponde concretamente a la cuantización estática publicada por mradermacher, que facilita su ejecución local en hardware modesto.
 
-La relevancia de esta ficha es practica: permite ejecutar un modelo de 2B en CPU o GPU modesta mediante cuantizaciones que van desde Q2_K hasta Q8_0, ademas de una version en precision media (F16). Al tratarse de una conversion estatica del modelo original, las capacidades, el entrenamiento y los datos de rendimiento dependen enteramente de Solace-3-2B, del cual no se dispone de model card detallada en la informacion proporcionada.
+El modelo se construye sobre una arquitectura tipo Llama con una innovación denominada "layer-expansion" (expansión de capas) y un ajuste posterior mediante DPO (Direct Preference Optimization). Se ha afinado sobre una mezcla de conjuntos de datos de diálogo empático y conversacional en inglés, entre ellos MentalChat16K, empathetic_dialogues_llm, el conjunto de apoyo emocional de VNOVA AI y smoltalk. La orientación declarada es el "human-centered AI", es decir, priorizar respuestas cálidas, validadoras y seguras en contextos de malestar emocional.
 
-No se dispone de informacion sobre arquitectura, contexto, licencia ni idiomas del modelo base en los datos facilitados. Esta ficha documenta lo que se puede verificar del repositorio GGUF y marca explicitamente como "no disponible" todo aquello que no consta.
+Su relevancia actual radica en dos factores: por un lado, el tamaño reducido permite desplegarlo en GPU de consumo e incluso en dispositivos móviles (el tag "pocketpal" sugiere compatibilidad con entornos de inferencia en teléfono); por otro, la licencia Apache 2.0 lo hace apto para uso comercial, algo poco habitual en modelos especializados en salud mental, donde predominan licencias restrictivas. Todo el contenido está en inglés y no se han publicado especificaciones detalladas de contexto ni resultados de benchmarks en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 2B (aproximadamente 2.000 millones) |
-| Parametros activos | no aplica (no consta que sea MoE) |
+| Arquitectura | Transformer tipo Llama con expansión de capas (layer-expansion) y ajuste DPO |
+| Parametros totales | 2.563.946.496 (aprox. 2,56 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con llama.cpp) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (estáticas); variantes imatrix en el repo i1-GGUF |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Solace-3-2B (transformer, MoE, SSM o hibrido), ni sobre el volumen de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card del repositorio GGUF unicamente indica que se trata de cuantizaciones estaticas del modelo `proman007/Solace-3-2B`, generadas con `convert_type: hf` y `quantize_version: 2`, lo que sugiere el uso del flujo estandar de conversion de Hugging Face a GGUF mediante llama.cpp.
+Solace-3-2B se basa en un transformer denso de tipo Llama con 2,56 mil millones de parámetros. La model card menciona explícitamente una técnica de "layer-expansion", consistente en ampliar el número de capas respecto a una arquitectura base para incrementar la profundidad efectiva sin disparar el número de parámetros de forma desproporcionada; no se detalla en la información disponible cuántas capas se añadieron ni la arquitectura de partida exacta. El ajuste final se realizó mediante DPO, lo que indica una fase de alineación con pares de preferencias orientada a mejorar la calidad y el tono de las respuestas empáticas.
 
-La unica innovacion tecnica documentada en este repositorio es la propia cuantizacion: se ofrecen doce variantes de precision, incluida IQ4_XS (cuantizacion de 4 bits con importance matrix), lo que permite ajustar el equilibrio entre calidad y huella de memoria. No consta informacion sobre decodificacion especulativa, atencion lineal ni otras optimizaciones del modelo base.
+El entrenamiento combina cuatro conjuntos de datos en inglés: ShenLab/MentalChat16K (conversaciones de salud mental), Estwld/empathetic_dialogues_llm (diálogos empáticos), vnovaai/VNOVA_AI_EMOTIONAL_SUPPORT_DATASET_V1 (apoyo emocional) y HuggingFaceTB/smoltalk (conversación general). No se especifican en la información disponible el número total de tokens de entrenamiento, la composición porcentual exacta del dataset, ni detalles sobre la fase de preentrenamiento o si hubo RLHF adicional más allá del DPO.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de 2B, aunque no se documenta ningun detalle en la informacion disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no consta).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto conversacional en inglés con tono empático, validador y de escucha activa.
+- Apoyo emocional y acompañamiento en situaciones de malestar, ansiedad o tristeza, orientado por los datasets de salud mental y diálogo empático.
+- Conversación multi-turno con mantenimiento de contexto (longitud de contexto no especificada).
+- Estilo human-centered: prioriza la calidez y la validación emocional sobre la corrección técnica o la exhaustividad.
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte explícito de agentes o razonamiento multi-paso.
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- Prototipado local en equipos sin GPU dedicada: las cuantizaciones Q2_K y Q3_K_S permiten cargar el modelo en CPU con llama.cpp o Ollama, lo que facilita experimentar con un modelo de 2B en portatiles convencionales.
-- Despliegue en dispositivos de borde: la variante IQ4_XS reduce la huella de memoria manteniendo una calidad razonable, adecuada para entornos con RAM limitada donde no cabe una GPU.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce variantes del mismo modelo, lo que permite medir la degradacion de calidad entre Q2_K y F16 en una tarea concreta antes de fijar una version para produccion.
-- Pipelines de generacion de texto de baja latencia: al ser un modelo de 2B, el throughput en CPU es alto, lo que lo hace util para tareas de clasificacion, resumen o extraccion con requisitos de latencia estrictos.
-- Fine-tuning posterior sobre GGUF: las versiones F16 y Q8_0 sirven como referencia de calidad para comparar contra adaptaciones LoRA o destilaciones del modelo base.
-- Integracion en aplicaciones de escritorio: herramientas como LM Studio, GPT4All o llama.cpp permiten embeber el modelo en aplicaciones de escritorio sin dependencia de servicios en la nube.
+- Aplicaciones de acompañamiento emocional: el modelo puede gestionar conversaciones de apoyo en inglés con un tono empático consistente, adecuado para chatbots de bienestar emocional en entornos de baja criticidad y con supervisión humana.
+- Primer filtro en líneas de atención psicológica: puede ofrecer respuestas iniciales de contención y derivar a profesionales, gracias a su entrenamiento sobre MentalChat16K y diálogos empáticos.
+- Diarios conversacionales y reflexión guiada: integrado en apps de journaling, el modelo puede formular preguntas abiertas y validar emociones en sesiones multi-turno.
+- Asistentes de escucha activa en entornos educativos: útil en simulaciones de formación para profesionales que practican técnicas de entrevista empática.
+- Despliegue en dispositivos móviles o edge: con cuantizaciones Q4_K_S o Q4_K_M de 1,6-1,7 GB, cabe en teléfonos y equipos de bajos recursos mediante llama.cpp u Ollama, lo que permite apps de apoyo emocional offline.
+- Prototipado rápido de productos de salud digital: la licencia Apache 2.0 permite integrarlo en productos comerciales sin las restricciones típicas de modelos de salud mental, facilitando pruebas de concepto y pilotos.
+- Investigación en IA centrada en humanos: sirve como modelo de referencia pequeño para estudiar respuestas empáticas, sesgos de validación excesiva y seguridad en dominios sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (aproximada, segun cuantizacion):
-  - F16: en torno a 4 GB.
-  - Q8_0: en torno a 2,2 GB.
-  - Q6_K: en torno a 1,7 GB.
-  - Q5_K_M / Q5_K_S: en torno a 1,5 GB.
-  - Q4_K_M / Q4_K_S / IQ4_XS: en torno a 1,2-1,4 GB.
-  - Q3_K_L / Q3_K_M / Q3_K_S: en torno a 1,0-1,2 GB.
-  - Q2_K: en torno a 0,9 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para F16; una GTX 1650, RTX 3050 o superior permite cargar todas las cuantizaciones en VRAM. Para Q4_K_M basta con GPUs integradas con memoria compartida.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, RX 6600) e incluso en iGPU con suficiente RAM asignada.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, GPT4All, text-generation-webui y servidores compatibles con GGUF. No se garantiza compatibilidad con vLLM o TGI, que priorizan formatos safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB con Q2_K, 1,6-1,7 GB con Q4_K_S/Q4_K_M, 2,8 GB con Q8_0 y 5,2 GB con f16 (tamaños de archivo indicados en la model card; la VRAM real añade overhead de contexto y runtime).
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM puede ejecutar las cuantizaciones Q4; una RTX 3060, RTX 4060 o superior ofrece margen holgado. Para f16 se recomienda 8 GB o más (RTX 3070/4070, A10, L4).
+- Cabe en GPU de consumo: sí, en todas las cuantizaciones hasta Q8_0; f16 también cabe en GPUs de 8 GB.
+- Despliegue: llama.cpp, Ollama, LM Studio, PocketPal (según el tag del modelo) y otros runtimes compatibles con GGUF. La librería declarada es transformers, pero las cuantizaciones están pensadas para motores GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (2,56B) y las cuantizaciones Q4, se espera una inferencia fluida en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Solace-3-2B-GGUF | 2B | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face (Qwen) |
-| Llama 3.2 1B Instruct | 1,2B | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face (Meta) |
-| Gemma 2 2B | 2,6B | 8.192 tokens | Gemma Terms of Use | safetensors, GGUF | Hugging Face (Google) |
+| Solace-3-2B | 2,56B | no disponible | Apache 2.0 | Apoyo emocional, inglés | GGUF estático e imatrix, safetensors en el base |
+| Qwen3-30B-A3B-abliterated (mradermacher) | 30B totales (MoE) | no disponible | según modelo base | Generalista, sin censura | GGUF |
+| Modelos de diálogo empático de tamaño similar | no disponible | no disponible | variable | Apoyo emocional | no disponible |
 
-La comparativa se ofrece como referencia de categoria (modelos pequenos de 1-3B). No se dispone de datos de rendimiento de Solace-3-2B que permitan una comparacion cuantitativa con estas alternativas.
+No se dispone en la información proporcionada de benchmarks ni de comparaciones cuantitativas con alternativas de la misma categoría; la comparativa se limita a parámetros, licencia y disponibilidad. El modelo más directamente comparable por tamaño y propósito sería la familia de modelos pequeños de diálogo empático, pero no se han identificado candidatos concretos con datos verificables en la búsqueda realizada.
 
 ## Limitaciones y advertencias
 
-- No se dispone de informacion sobre sesgos conocidos del modelo base.
-- Riesgo de alucinacion: no cuantificado; en modelos de 2B es habitual que la tasa de alucinacion sea mayor que en modelos de mayor tamano, pero no hay datos que lo confirmen para este modelo.
-- Limitaciones de contexto e idioma: no documentadas.
-- Restricciones de licencia: la licencia no esta indicada en el repositorio, por lo que no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar la model card del modelo base `proman007/Solace-3-2B` antes de cualquier despliegue en produccion.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; se recomienda validar la tarea concreta antes de fijar una version.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- El autor del modelo base (proman007) no es un perfil ampliamente conocido; conviene auditar el origen de los datos de entrenamiento si el modelo se usa en produccion.
+- El modelo no es un sustituto de atención psicológica profesional; no debe usarse como herramienta clínica ni para diagnóstico.
+- Riesgo de alucinación y de validación excesiva: el ajuste empático puede llevar a reforzar creencias erróneas del usuario o a dar consejos inadecuados en situaciones de crisis.
+- Sesgos conocidos: no documentados en la información disponible; los datasets de diálogo empático en inglés pueden introducir sesgos culturales y de género no evaluados.
+- Limitación idiomática: solo inglés; no se garantiza un comportamiento adecuado en castellano u otros idiomas.
+- Longitud de contexto no especificada: conviene validar empíricamente el contexto efectivo antes de desplegarlo en conversaciones largas.
+- Licencia Apache 2.0: permite uso comercial, pero el despliegue en dominios de salud mental exige revisión legal y ética propia, además de salvaguardas y derivación a profesionales.
+- Sin datos de benchmarks: no hay evidencia publicada de calidad frente a alternativas, por lo que cualquier decisión de producción debería basarse en evaluación propia.
+- El tag "pocketpal" sugiere uso en móvil, pero no se documentan límites de memoria ni rendimiento en esos entornos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Solace-3-2B-GGUF
 - Modelo base: https://huggingface.co/proman007/Solace-3-2B
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Solace-3-2B-i1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Solace-3-2B-GGUF
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Perfil de mradermacher en GitHub: https://github.com/mradermacher

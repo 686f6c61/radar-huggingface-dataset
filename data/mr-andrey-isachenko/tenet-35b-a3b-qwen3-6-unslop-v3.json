@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-35B-A3B-Qwen3.6-Unslop-v3",
   "created_at": "2026-11-26T04:59:42.000Z",
-  "updated_at": "2026-12-09T09:39:56.000Z",
+  "updated_at": "2026-12-11T10:59:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2954,
+  "downloads_30d": 2960,
   "trending_score": 0,
   "parameters": 35951822704,
   "parameters_human": "35.95B",

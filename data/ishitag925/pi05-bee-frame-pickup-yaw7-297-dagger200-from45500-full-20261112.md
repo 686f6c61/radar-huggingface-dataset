@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Pi0.5 bee-frame pickup DAgger from step 45500 es un checkpoint de política robótica obtenido mediante fine-tuning del modelo Pi0.5 (Physical Intelligence) con la implementación oficial OpenPI. Lo publica el usuario ishitag925 en Hugging Face y está especializado en una tarea concreta de manipulación: la recogida (pickup) de un marco de colmena ("bee-frame") con un brazo robótico Piper-X y una orientación de yaw de 7, entrenado con datos DAgger (200 episodios) sobre un dataset LeRobot propio.
+Pi0.5 bee-frame pickup es un modelo de politica robotica (vision-language-action, VLA) obtenido por ajuste fino del modelo base Pi0.5 de Physical Intelligence sobre un dataset propio de demostraciones y episodios DAgger para una tarea concreta de recogida de un marco de abeja (bee-frame) con un brazo Piper-X. Lo publica el usuario ishitag925 en Hugging Face bajo la libreria `openpi`, la implementacion oficial de OpenPI de Physical Intelligence, y esta pensado para control de manipulacion en robot real, no para generacion de texto.
 
-El modelo no es un LLM de propósito general, sino un modelo visión-lenguaje-acción (VLA) que mapea observaciones visuales y consigna de tarea a comandos motores. Su relevancia es la de un artefacto de investigación reproducible: expone la receta exacta (`run_config.json`, `project_config.py`), publica checkpoints cada 500 actualizaciones del optimizador y documenta explícitamente que no existe split de evaluación held-out, por lo que la pérdida de entrenamiento no demuestra éxito de la política.
+El modelo parte del checkpoint del paso 45500 del entrenamiento previo y se ha afinado con una tasa de aprendizaje plana de 5e-6 sobre el dataset `ishitag925/bee-frame-pickup-yaw7-297-dagger200-lerobot`, que combina demostraciones iniciales con 200 episodios de DAgger (intervenciones humanas correctivas). El repositorio publica checkpoints cada 500 actualizaciones del optimizador bajo `checkpoints/STEP/`, con etiquetas `step-STEP` coincidentes, e incluye los parametros completos de la politica y los assets de normalizacion.
 
-Al tratarse de un fine-tuning sobre Pi0.5, hereda la arquitectura y el tamaño del modelo base, aunque la model card no detalla parámetros, contexto ni cuantizaciones. La información disponible se limita a metadatos de entrenamiento y formato de checkpoints.
+Es relevante como ejemplo reproducible de ajuste fino de un VLA de ultima generacion para una tarea industrial muy especifica (manipulacion de marcos de colmena), con receta exacta documentada en `run_config.json` y `project_config.py`. El tamano del repositorio (aproximadamente 1,3 TB) refleja la acumulacion de multiples checkpoints completos, no el tamano de un unico modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tuning de Pi0.5 con OpenPI; VLA) |
+| Arquitectura | Vision-language-action (VLA) basada en Pi0.5 (openpi); detalles internos no disponibles en la informacion proporcionada |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | checkpoints OpenPI con parámetros completos de política y assets de normalización (no se especifica safetensors/GGUF) |
+| Formato de pesos | pesos de politica OpenPI (checkpoints `checkpoints/STEP/`); formatos concretos no disponibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Pi0.5, la política visión-lenguaje-acción de Physical Intelligence, y se ha ajustado con la implementación oficial OpenPI. La model card no describe la arquitectura interna (transformer, mezcla de expertos, etc.), por lo que este dato queda como no disponible. El pipeline declarado es `robotics` y la librería `openpi`.
+El modelo es un ajuste fino de Pi0.5, la version 0.5 de la familia Pi de Physical Intelligence, implementada en la libreria `openpi`. Se trata de un modelo de politica que mapea observaciones visuales y estado del robot a acciones de control; la model card no detalla la arquitectura interna (transformer, mezcla de expertos o hibrida), el numero de parametros ni la composicion exacta del dataset de preentrenamiento del modelo base.
 
-El entrenamiento es un fine-tuning específico de tarea sobre el dataset `ishitag925/bee-frame-pickup-yaw7-297-dagger200-lerobot`, con 200 episodios recogidos mediante DAgger (Dataset Aggregation), una técnica de aprendizaje por imitación interactivo en la que un experto corrige las trayectorias del modelo. El punto de partida es el paso 45500 del entrenamiento previo. Los checkpoints se publican cada 500 actualizaciones del optimizador en `checkpoints/STEP/`, con etiquetas `step-STEP` coincidentes. Cada checkpoint incluye los parámetros completos de la política y los assets de normalización; el estado del optimizador permanece en MIT para poder reanudar. No hay split de evaluación held-out.
+El ajuste fino se realizo sobre el dataset `ishitag925/bee-frame-pickup-yaw7-297-dagger200-lerobot`, que combina demostraciones de la tarea con 200 episodios de DAgger (intervenciones humanas correctivas durante la ejecucion de la politica). Se partio del paso 45500 de un entrenamiento previo y se aplico una tasa de aprendizaje plana de 5e-6. La receta exacta esta en `run_config.json` y `project_config.py`. Los checkpoints se publican cada 500 actualizaciones del optimizador; el estado del optimizador no se incluye en el repositorio (permanece en la infraestructura del autor para reanudar el entrenamiento). No hay split de evaluacion reservado y, segun el autor, la perdida de entrenamiento no demuestra exito de la politica.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera acciones motoras para un brazo Piper-X orientadas a la tarea de pickup de un bee-frame con yaw 7.
-- Política visión-lenguaje-acción: procesa observaciones visuales y consigna de tarea para producir comandos.
-- Aprendizaje por imitación con DAgger: incorpora correcciones de experto en el dataset de entrenamiento.
-- Reanudación de entrenamiento: checkpoints con parámetros de política y assets de normalización, con estado del optimizador disponible externamente.
-- No se documentan capacidades de tool calling, agentes multi-paso, multilingüismo, thinking mode, visión general, audio ni generación de texto.
+- Control robotico de manipulacion: genera acciones para un brazo Piper-X en la tarea de recogida de un marco de abeja (bee-frame) con orientacion yaw7.
+- Politica visuomotora: procesa observaciones visuales y estado del robot para producir comandos de accion.
+- Aprendizaje por imitacion con correcciones: incorpora episodios DAgger para corregir modos de fallo de la politica base.
+- Ajuste fino sobre un VLA preentrenado: hereda las capacidades del modelo base Pi0.5, aunque la model card no las detalla.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, tool calling, agentes ni multilingues; se trata de un modelo de robotica, no de un LLM de proposito general.
+- No se documentan modos especiales (thinking, vision general, audio) mas alla del uso previsto como politica robotica.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica: reproducir el fine-tuning de Pi0.5 sobre una tarea de pickup concreta usando OpenPI y el dataset LeRobot publicado, con la receta exacta en `run_config.json` y `project_config.py`.
-- Evaluación de DAgger en robótica: analizar cómo 200 episodios de corrección interactiva afectan a la política partiendo del paso 45500, comparando checkpoints cada 500 actualizaciones.
-- Benchmark de políticas VLA en brazos Piper-X: usar el checkpoint como referencia de tarea específica para comparar con otras políticas entrenadas en el mismo hardware.
-- Estudio de estabilidad de entrenamiento: al publicarse checkpoints periódicos y no existir split held-out, permite analizar la evolución de la pérdida y la política a lo largo del entrenamiento.
-- Reanudación y ajuste posterior: el estado del optimizador en MIT permite continuar el entrenamiento o adaptarlo a variantes de la tarea (otro yaw, otro objeto) sin partir de cero.
-- Docencia y divulgación: ejemplo reproducible de pipeline OpenPI + LeRobot + DAgger para cursos de aprendizaje por imitación en robótica.
+- Recogida automatizada de marcos de abeja en apicultura: el modelo ejecuta la tarea concreta para la que fue entrenado, tomando el marco con el brazo Piper-X y aplicando la orientacion yaw7 aprendida.
+- Investigacion en aprendizaje por imitacion: sirve como referencia reproducible de un pipeline DAgger sobre un VLA, con receta documentada y checkpoints intermedios para estudiar la evolucion del entrenamiento.
+- Evaluacion de ajuste fino de Pi0.5: permite comparar el comportamiento de distintos checkpoints (cada 500 pasos) sobre la misma tarea y el mismo robot.
+- Base para nuevas tareas de manipulacion: al partir de un VLA preentrenado, puede reutilizarse como inicializacion para tareas similares de picking con el mismo brazo.
+- Despliegue en laboratorio con robot real: integrable mediante la libreria `openpi` en un stack de control de un Piper-X para pruebas controladas.
+- Docencia y divulgacion tecnica: ejemplo concreto de como se documenta y publica un ajuste fino de robotica, incluyendo normalizacion y configuracion de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no existe split de evaluación held-out y que la pérdida de entrenamiento no establece el éxito de la política.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no existe un split de evaluacion reservado y que la perdida de entrenamiento no establece el exito de la politica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifican parámetros ni cuantizaciones).
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible. Depende del tamano del modelo base Pi0.5, que no se especifica en la informacion proporcionada.
+- GPU recomendadas: no disponibles. Para inferencia de politicas VLA de esta familia suele requerirse GPU con memoria suficiente para el modelo completo, pero no hay datos concretos en la informacion.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: librería `openpi` (Physical Intelligence); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Opciones de despliegue: libreria `openpi` (implementacion oficial de Physical Intelligence); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un modelo de robotica de este tipo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pi0.5 bee-frame pickup (este) | no disponible | no disponible | sin evaluación held-out | no disponible | Hugging Face, 0 descargas |
-| Pi0.5 base (Physical Intelligence) | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
-| Otras políticas VLA (p. ej. OpenVLA, RT-2) | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+| Pi0.5 bee-frame pickup (este modelo) | no disponible | no disponible | Manipulacion robotica (bee-frame, Piper-X) | no disponible | Hugging Face, repo de 1,3 TB |
+| Pi0.5 base (Physical Intelligence) | no disponible | no disponible | Politica VLA general | no disponible | Referencia en openpi |
+| Alternativas VLA (p. ej. OpenVLA, RT-2) | no disponible en esta ficha | no disponible | Manipulacion general | no disponible | no disponible |
 
-No se dispone de datos comparativos suficientes en la información proporcionada para establecer una comparativa cuantitativa.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa fiable con modelos similares.
 
 ## Limitaciones y advertencias
 
-- Ausencia de evaluación held-out: la pérdida de entrenamiento no demuestra éxito de la política; no hay métricas de éxito publicadas.
-- Especialización extrema: entrenado para una única tarea (pickup de bee-frame con yaw 7) y un único brazo (Piper-X); no generaliza a otras tareas sin reentrenamiento.
+- Especializacion extrema: el modelo esta afinado para una unica tarea (recogida de bee-frame con yaw7 en un Piper-X); no se espera que generalice a otras tareas u objetos.
+- Sin evaluacion reservada: el autor advierte que no hay split de evaluacion y que la perdida de entrenamiento no demuestra exito de la politica; el rendimiento real debe validarse en robot.
 - Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas no disponibles: no aplica como modelo de lenguaje, pero no se documenta el idioma de las consignas de tarea.
-- Riesgo de sobreajuste al dataset DAgger de 200 episodios y a las condiciones de recogida de datos (iluminación, posiciones, objetos).
-- Estado del optimizador no incluido: la reanudación exacta requiere el estado alojado en MIT, lo que puede limitar la reproducibilidad completa.
-- Sin datos de sesgos, alucinación o robustez; al ser una política robótica, los fallos se manifiestan como acciones incorrectas o inseguras, no como texto.
-- Uso en producción: requiere validación propia en el entorno real y medidas de seguridad física.
+- Idioma y contexto no aplicables: al ser un modelo de robotica, no se documentan capacidades linguisticas ni ventana de contexto.
+- Riesgo de sobreajuste al dataset DAgger: al entrenarse con 200 episodios de correcciones, el comportamiento puede degradarse fuera de la distribucion de esas demostraciones.
+- Estado del optimizador no incluido: los checkpoints no permiten reanudar el entrenamiento tal cual; solo contienen parametros de politica y normalizacion.
+- Tamano del repositorio muy elevado (aproximadamente 1,3 TB): requiere almacenamiento y ancho de banda considerables para descargar todos los checkpoints.
+- Sesgos: no documentados en la informacion proporcionada; en robotica suelen aparecer sesgos derivados de las condiciones de captura y del entorno de las demostraciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ishitag925/pi05-bee-frame-pickup-yaw7-297-dagger200-from45500-full-20261112
-- Dataset: https://huggingface.co/datasets/ishitag925/bee-frame-pickup-yaw7-297-dagger200-lerobot
-- OpenPI (Physical Intelligence): no disponible en la información proporcionada
-- Paper de Pi0.5: no disponible en la información proporcionada
-- Repositorio o demo: no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/ishitag925/pi05-bee-frame-pickup-yaw7-297-dagger200-from45500-full-20261112
+- Dataset de entrenamiento: https://huggingface.co/datasets/ishitag925/bee-frame-pickup-yaw7-297-dagger200-lerobot
+- OpenPI (Physical Intelligence): no disponible en la informacion proporcionada
+- Paper de Pi0.5: no disponible en la informacion proporcionada
+- Repositorio de codigo: no disponible en la informacion proporcionada

@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-27B-Q4T es una compilación cuantizada del modelo multimodal Qwen3.8-27B de Alibaba Qwen, publicada por mavis-ai para su ejecución en el sistema cognitivo local R.E.V.I.S. sobre Apple Silicon. No se trata de un fine-tune ni de un modelo entrenado de nuevo: es un derivado cuantizado sin datos de calibración (data-free) del checkpoint oficial, redistribuido bajo licencia Apache 2.0. El modelo base es un transformer denso multimodal de 27B nominales con 64 capas que combina 48 capas Gated DeltaNet (atención lineal) con 16 capas de atención completa, tamaño oculto 5120, MLP intermedio 17408 y vocabulario de 248.320 tokens.
+mavis-ai/Qwen3.8-27B-Q4T es una cuantizacion derivada del modelo multimodal denso Qwen3.8-27B, desarrollado originalmente por el equipo Qwen de Alibaba Group. La publica mavis-ai como artefacto listo para su motor de inferencia R.E.V.I.S., un "Cognitive OS" local para IA multiagente en Mac. No es un fine-tune: se trata de una conversion sin datos de calibracion (data-free) del checkpoint oficial, redistribuida bajo licencia Apache 2.0.
 
-La particularidad técnica de esta build es el formato Q4T: las proyecciones MLP de las 64 capas se almacenan como tensores con codificación trellis de 4 bits (estilo EXL3, codebook MCG, receta `v3-gss110`), mientras que las proyecciones de atención y de Gated DeltaNet se guardan en 6 bits afines con grupo 64, y embeddings y LM head en 8 bits. El pack incluye además dos drafters de decodificación especulativa (DFlash 2 y MTP con su ProposalHead) que suman 3,41 GB.
+El modelo base combina 64 capas (48 Gated DeltaNet y 16 de atencion completa), tamano oculto 5120, MLP intermedio de 17408 y un vocabulario de 248320 tokens, con una longitud de contexto declarada de 262144 tokens. Acepta texto, imagenes y video como entrada. La particularidad de esta build es su receta Q4T: las proyecciones MLP de las 64 capas se almacenan como codigos trellis de 4 bits (K4, estilo EXL3 con codebook MCG), mientras que las proyecciones de atencion y Gated DeltaNet van en 6 bits afines.
 
-Su relevancia es doble: por un lado, demuestra una receta de cuantización híbrida trellis+afín que reduce el peso a 18,13 GB manteniendo componentes sensibles en BF16 (torre de visión, proyecciones de selección de DeltaNet, normas); por otro, es un caso de empaquetado con dependencia de motor propietario. Los tensores trellis requieren kernels específicos y el modelo no funciona en `mlx-lm`, `mlx-vlm`, `transformers` ni vLLM, solo en R.E.V.I.S. v1.3.0 o superior.
+La relevancia de esta ficha es doble: por un lado documenta una tecnica de cuantizacion poco habitual (trellis coding con rotacion Hadamard) aplicada a un modelo multimodal grande; por otro, advierte de una restriccion critica de compatibilidad: los tensores trellis requieren kernels especificos y el modelo no funciona en mlx-lm, mlx-vlm, transformers ni vLLM, solo en R.E.V.I.S. v1.3.0 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso híbrido: 64 capas (48 Gated DeltaNet + 16 full attention), hidden 5120, MLP intermedio 17408 |
-| Parametros totales | 14.526.483.696 (según safetensors del repo cuantizado) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens (según model card del base) |
-| Tipos de cuantizacion | Q4T: MLP en trellis 4 bits (K4), proyecciones de atención y DeltaNet en 6 bits afín (grupo 64), embeddings y LM head en 8 bits afín (grupo 64), tensores DeltaNet sensibles y torre de visión en BF16 |
+| Arquitectura | Transformer hibrido denso: 64 capas (48 Gated DeltaNet + 16 full attention), hidden size 5120, MLP intermediate 17408 |
+| Parametros totales | 14.526.483.696 (segun safetensors); el nombre del repo indica 27B, discrepancia no aclarada en la informacion disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262144 tokens (modelo base) |
+| Tipos de cuantizacion | Q4T: MLP en trellis 4 bits (K4, codebook MCG EXL3, receta v3-gss110) + proyecciones 6 bits afines (group size 64) + embeddings y LM head 8 bits afines (g64) + tensores BF16; KV cache en runtime a 8 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (core + 8 ficheros trellis), con drafters en safetensors; requiere motor R.E.V.I.S. |
-| Tamano de pesos | 18,13 GB decimales (16,9 GiB) + 3,41 GB de drafters |
-| Vocabulario | 248.320 tokens |
-| Modalidades de entrada | texto, imagen, vídeo |
-| KV cache | 8 bits en tiempo de ejecución |
-| Libreria | trellis (motor propio R.E.V.I.S.) |
+| Formato de pesos | safetensors (core + 8 ficheros trellis), mas drafters en safetensors bajo `drafts/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura híbrida poco habitual: de sus 64 capas, 48 son Gated DeltaNet (una variante de atención lineal con estado recurrente y compuertas) y solo 16 son atención completa. Esta mezcla busca reducir el coste computacional y de memoria del contexto largo (262.144 tokens) manteniendo capacidad de atención global en puntos estratégicos de la red. El tamaño oculto es 5120 y el MLP intermedio 17408, con un vocabulario de 248.320 entradas. Es un modelo denso, no MoE, con capacidades multimodales (texto, imagen, vídeo) gracias a una torre de visión que en esta build se conserva íntegra en BF16.
+El modelo base es un transformer hibrido denso que alterna 48 capas Gated DeltaNet (una variante de attention lineal con estado recurrente) con 16 capas de atencion completa. Esta mezcla busca reducir el coste de atencion en contextos largos manteniendo capacidad de recuperacion exacta en las capas full attention. El vocabulario es inusualmente grande (248320 tokens) y el modelo es multimodal nativo: procesa texto, imagenes y video mediante un vision tower que en esta build se conserva en BF16.
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible: ni número de tokens, ni composición del dataset, ni si hubo RLHF o DPO. Lo que sí está documentado es el proceso de cuantización de esta build. Se trata de una receta fija y data-free: no hay conjunto de calibración, ni redondeo tipo Hessian, ni matriz de importancia, ni entrenamiento consciente de cuantización. Las MLP se codifican minimizando el MSE sobre pesos rotados (rotación Hadamard de 128 puntos con vectores de signo por canal `suh`/`svh`), y una regla explícita (R1) promociona a 8 bits cualquier tensor cuya tasa de error relativo supere 1,5 veces la mediana de su clase, lo que afecta a `out_proj` de DeltaNet en capas 0 y 1 y a `o_proj` de atención en la capa 3. La conversión se realizó leyendo el checkpoint oficial a través de su conversión BF16 MLX (`mlx-community/Qwen3.8-27B-bf16`), revisión `6f265714824f3c38d4452baa1628aef3d9b9aae9`.
+No se aplico entrenamiento alguno en esta publicacion: es una cuantizacion data-free del checkpoint Qwen3.8-27B (revision `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`), leida a traves de la conversion BF16 MLX (`mlx-community/Qwen3.8-27B-bf16`). La receta Q4T es fija y no depende de datos de evaluacion: asigna un ancho por clase de modulo segun una regla escrita. Los MLP se codifican con trellis de 4 bits, rotacion Hadamard de 128 puntos y vectores de signo por canal (`suh`, `svh`); el encoder minimiza el MSE sobre pesos rotados, sin calibracion, Hessian rounding ni QAT. Las proyecciones se cuantizan con `mx.quantize` (round to nearest) a 6 bits. La regla R1 eleva a 8 bits cualquier tensor cuyo error de encode trellis supere 1,5 veces la mediana de su clase; en este caso afecta a los `out_proj` de Gated DeltaNet de las capas 0 y 1 y a proyecciones de atencion concretas.
 
-El pack incluye decodificación especulativa con dos drafters: DFlash 2 (block drafter de 2,35 GB, 8 bits afín grupo 64) y MTP (0,50 GB) más su ProposalHead (0,56 GB). Los manifiestos del conversor (`quantization_policy.json`, `q4t_manifest.json`) advierten de que sus flags de verificación describen la conversión de bytes, no un forward real del motor; el soporte de inferencia llegó después, con R.E.V.I.S. v1.3.0.
+El paquete incluye dos drafters para decodificacion especulativa: DFlash 2 (`DFlash2-Q8`, 2,35 GB) y un drafter MTP (`Draft-Q8`, 0,50 GB) con su `ProposalHead` (0,56 GB). En total, 3,41 GB adicionales. El peso de los pesos principales es de 18,13 GB decimales (16,9 GiB) y el repositorio completo ocupa 21,6 GB.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventana de contexto de hasta 262.144 tokens.
-- Comprensión de imágenes y vídeo como entrada (pipeline `image-text-to-text`), con torre de visión en BF16.
-- Generación de código y matemáticas (capacidades heredadas del base Qwen3.8-27B; sin benchmarks publicados en esta build).
-- Decodificación especulativa integrada mediante drafters DFlash 2 y MTP, orientada a reducir latencia en Apple Silicon.
-- Soporte multilingüe: no documentado en esta ficha; los idiomas del base no se listan en la información disponible.
-- Tool calling y function calling: no documentado explícitamente en la model card de esta build.
-- Modo de razonamiento extendido: no documentado en la información disponible.
-- Ejecución 100% local en Mac mediante R.E.V.I.S. v1.3.0+, sin dependencia de la nube.
+- Generacion de texto y razonamiento multi-turno con contexto de hasta 262144 tokens en el modelo base.
+- Entrada multimodal: texto, imagenes y video (pipeline image-text-to-text).
+- Procesamiento de imagenes y video mediante vision tower en BF16.
+- Decodificacion especulativa integrada mediante DFlash 2 y MTP, orientada a reducir latencia en Apple silicon.
+- Capacidades de codigo y matematicas heredadas del modelo base (no se detallan evaluaciones en la informacion disponible).
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Modo thinking: la model card no lo menciona para esta build; no disponible.
+- Ejecucion 100% local en Mac a traves de R.E.V.I.S. v1.3.0 o superior.
 
 ## Casos de uso
 
-- Asistente cognitivo local en Mac: el modelo está empaquetado específicamente para R.E.V.I.S., un "Cognitive OS" multi-agente local, por lo que su uso natural es como motor de razonamiento de agentes que operan sobre ficheros, correo y herramientas del sistema sin enviar datos a la nube.
-- Análisis de documentos largos con imágenes: gracias a los 262.144 tokens de contexto y a la entrada multimodal, se puede ingerir un informe con gráficos o un vídeo de reunión y hacer preguntas sobre su contenido en una sola pasada.
-- Procesamiento de vídeo y capturas para soporte técnico: la torre de visión en BF16 permite transcribir y razonar sobre capturas de pantalla o grabaciones de errores, útil en herramientas de diagnóstico local.
-- Generación de código en entornos con requisitos de privacidad: al ejecutarse íntegramente en local, encaja en flujos donde el código no puede salir del portátil; la decodificación especulativa con DFlash 2 y MTP reduce la latencia percibida en autocompletado.
-- Automatización de agentes multi-paso: el contexto largo y la arquitectura híbrida DeltaNet+atención permiten mantener historiales de herramientas y observaciones extensos, adecuado para pipelines de agentes que encadenan decenas de llamadas.
-- Prototipado e investigación sobre cuantización trellis: el pack incluye manifiestos completos (`q4t_manifest.json`, `quantization_policy.json`, `q4t_sources.json`, `q4t-split-lineage.json`) que lo convierten en material de referencia para estudiar recetas data-free con codebooks trellis.
-- Inferencia offline en portátiles Apple Silicon: con 18,13 GB de pesos más 3,41 GB de drafters, es viable en equipos con 32 GB o más de memoria unificada, sin GPU dedicada.
+- Asistente cognitivo local en Mac: el modelo esta empaquetado especificamente para R.E.V.I.S., un sistema multiagente que corre en local; su tamano de 18,13 GB y la decodificacion especulativa con DFlash 2 y MTP encajan en equipos Apple silicon con memoria unificada alta, sin depender de la nube.
+- Analisis de documentos con imagenes: al aceptar image-text-to-text, permite extraer informacion de capturas, diagramas o PDFs renderizados dentro de un flujo de agentes, manteniendo el contexto largo de 262144 tokens para documentos extensos.
+- Procesamiento de video para resumenes: el pipeline admite video como entrada, lo que habilita tareas de descripcion, indexacion o QA sobre clips en entornos locales donde no se pueden enviar datos a un servicio externo.
+- Agentes multi-paso con contexto largo: la ventana de 262144 tokens y la arquitectura hibrida con 48 capas Gated DeltaNet reducen el coste de atencion en conversaciones y cadenas de razonamiento prolongadas, adecuado para orquestacion de agentes en R.E.V.I.S.
+- Desarrollo asistido por codigo en local: el modelo base Qwen3.8-27B es de proposito general; en esta build se puede integrar en el flujo de R.E.V.I.S. para autocompletado, revision y generacion de parches sin salir del equipo, siempre que el pipeline del motor lo exponga.
+- Prototipado de investigacion en cuantizacion: el repositorio incluye manifiestos (`q4t_manifest.json`, `quantization_policy.json`, `q4t_sources.json`, `q4t-split-lineage.json`) que documentan la receta y los hashes, util para reproducir o auditar el proceso de encode trellis.
+- Escenarios con requisitos de privacidad: al ejecutarse integramente en local, es apto para datos sensibles (sanitario, legal, financiero) donde no se permite enviar informacion a APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni métricas multimodales para esta build cuantizada, ni comparaciones numéricas con el checkpoint BF16 original.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 18,13 GB de pesos + 3,41 GB de drafters + KV cache en 8 bits; en la práctica se recomienda un Mac con 32 GB de memoria unificada como mínimo y 48-64 GB para contextos largos.
-- GPU recomendadas: exclusivamente Apple Silicon (M-series). No hay soporte para A100, H100 ni RTX 4090 porque los kernels trellis solo existen en el motor R.E.V.I.S.
-- Cabe en GPU de consumo: sí, en Mac con memoria unificada suficiente; no en GPUs NVIDIA de consumo por falta de kernels.
-- Opciones de despliegue: únicamente R.E.V.I.S. v1.3.0 o superior. No es compatible con `mlx-lm`, `mlx-vlm`, `transformers`, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la decodificación especulativa con DFlash 2 y MTP está pensada para acelerar la generación, pero no se publican cifras de tokens por segundo.
-- Almacenamiento: el repo ocupa 21,6 GB; conviene reservar espacio adicional para el KV cache y los ficheros de configuración.
+- VRAM/memoria unificada estimada: los pesos principales ocupan 18,13 GB (16,9 GiB) y los drafters 3,41 GB adicionales; el total del repositorio es de 21,6 GB. Hay que sumar la KV cache en runtime (8 bits) y el overhead del motor.
+- Plataforma objetivo: Apple silicon (tag `apple-silicon`); requiere memoria unificada suficiente para pesos mas KV cache, lo que en la practica apunta a configuraciones de gama alta de Mac.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas segun la model card; el modelo no funciona en vLLM, transformers ni mlx-lm.
+- Opciones de despliegue: exclusivamente R.E.V.I.S. v1.3.0 o superior, cuyo motor incluye los kernels de decodificacion trellis. llama.cpp, Ollama y TGI no estan soportados.
+- Latencia y throughput: no disponibles; la model card menciona decodificacion especulativa con DFlash 2 y MTP como mecanismo de aceleracion, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| mavis-ai/Qwen3.8-27B-Q4T | 14,5B (safetensors) | 262.144 | Q4T trellis + afín | Apache 2.0 | Solo R.E.V.I.S. |
-| Qwen/Qwen3.8-27B (base) | 27B nominales | 262.144 | BF16 safetensors | Apache 2.0 | transformers, vLLM, etc. |
-| mlx-community/Qwen3.8-27B-bf16 | 27B nominales | 262.144 | BF16 MLX | Apache 2.0 | mlx-lm, mlx-vlm |
-| Otras builds Q4/Q5 de la familia T | variable | 262.144 | trellis + afín | Apache 2.0 | Solo R.E.V.I.S. |
+| mavis-ai/Qwen3.8-27B-Q4T | 14,53B (segun safetensors) | 262144 | Texto, imagen, video | Apache 2.0 | Solo R.E.V.I.S. v1.3.0+ en Apple silicon |
+| Qwen/Qwen3.8-27B (base) | 27B (segun nombre del repo) | 262144 | Texto, imagen, video | Apache 2.0 | Ecosistema estandar (transformers, vLLM, MLX) |
+| mlx-community/Qwen3.8-27B-bf16 | 27B (segun nombre del repo) | 262144 | Texto, imagen, video | Apache 2.0 | mlx-lm / mlx-vlm en Apple silicon |
 
-La comparación directa con alternativas de otros fabricantes no está disponible en la información proporcionada. Frente al base y a la conversión MLX, la build Q4T reduce el peso a 18,13 GB pero pierde portabilidad: solo funciona en el motor propietario del autor, mientras que el BF16 MLX corre en el stack estándar de Apple.
+La comparativa se limita al linaje directo del modelo porque la informacion disponible no incluye alternativas de otros autores con las que contrastar parametros, contexto y rendimiento de forma fiable.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los tensores trellis requieren kernels propios; el modelo no funciona en `mlx-lm`, `mlx-vlm`, `transformers` ni vLLM. Cualquier pipeline que dependa de esos motores queda descartado.
-- Dependencia de un motor propietario: R.E.V.I.S. es un producto de mavis-ai; el modelo no es portable a otros entornos aunque la licencia sea Apache 2.0.
-- Cuantización data-free: sin calibración ni QAT, la pérdida de calidad respecto al BF16 no está medida ni documentada con benchmarks; el riesgo de degradación en tareas sensibles (matemáticas, código) es desconocido.
-- Idiomas no documentados: no se especifica qué lenguas soporta el base ni esta build; el rendimiento en castellano no está verificado.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay evaluaciones publicadas de fidelidad para esta cuantización.
-- Sesgos: no se documentan sesgos conocidos del base ni de la build; la ausencia de información no implica ausencia de sesgos.
-- Verificación de integridad: los flags de los manifiestos (`runtime_forward_verified`, `inference_test_run`) describen la conversión de bytes, no un forward real del motor; conviene validar el comportamiento en el propio R.E.V.I.S. antes de producción.
-- Uso comercial: permitido por Apache 2.0, pero sujeto a los términos del modelo base y a la disponibilidad del motor R.E.V.I.S., que puede tener sus propias condiciones.
-- Reputación del repo: 0 likes y 168 descargas en el momento de la ficha; es una build de nicho, no una distribución mainstream.
+- Compatibilidad restringida: los tensores MLP trellis (`.trellis`, `.suh`, `.svh`) exigen kernels propios; el modelo no arranca en mlx-lm, mlx-vlm, transformers ni vLLM. Solo funciona en R.E.V.I.S. v1.3.0 o superior.
+- Discrepancia de parametros: el nombre del repositorio indica 27B, pero los safetensors declaran 14.526.483.696 parametros. La informacion no aclara si se debe a la codificacion trellis, a un error de nombrado o a otra causa; conviene verificarlo antes de dimensionar hardware.
+- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan evaluaciones de fidelidad en esta build.
+- Sesgos: no disponibles en la informacion proporcionada; se heredan los del modelo base, no evaluados aqui.
+- Idiomas: la model card no declara cobertura linguistica; no se puede asumir soporte de castellano sin verificar.
+- Licencia: Apache 2.0 permite uso comercial, pero mavis-ai declara no tener derechos sobre el modelo subyacente y remite a la licencia del Qwen3.8-27B original. Verificar la cadena de licencias antes de un despliegue comercial.
+- Ausencia de calibracion: la cuantizacion es data-free, sin QAT ni matrices de importancia; la perdida de calidad respecto al BF16 no esta cuantificada en la informacion disponible.
+- Los flags de los manifiestos (`runtime_forward_verified`, `inference_test_run`) describen la verificacion de bytes del paso de conversion, no una pasada forward del motor; el soporte del motor llego despues, con R.E.V.I.S. v1.3.0.
+- Repositorio con 181 descargas y 0 likes en el momento de la consulta: ecosistema muy pequeno, lo que reduce la probabilidad de encontrar soporte comunitario o parches.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mavis-ai/Qwen3.8-27B-Q4T
+- Modelo en Hugging Face: https://huggingface.co/mavis-ai/Qwen3.8-27B-Q4T
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Licencia del base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
-- Conversión BF16 MLX: https://huggingface.co/mlx-community/Qwen3.8-27B-bf16
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
+- Conversion BF16 MLX de referencia: https://huggingface.co/mlx-community/Qwen3.8-27B-bf16
 - Web oficial de R.E.V.I.S.: https://mavis-ai.co.jp/revis/
-- X de mavis-ai: https://x.com/mavis_ai_jp
-- Paper referenciado en tags (arXiv:2602.06036): https://arxiv.org/abs/2602.06036
+- Actualizaciones de mavis-ai en X: https://x.com/mavis_ai_jp
+- Paper referenciado en los tags (arXiv:2602.06036): https://arxiv.org/abs/2602.06036

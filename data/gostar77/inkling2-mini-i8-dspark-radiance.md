@@ -2,103 +2,109 @@
 
 ## Resumen
 
-Inkling 2 Mini int8 + DSpark — Radiance es un contenedor de pesos cuantizados en formato `.rad`, nativo del motor de inferencia Radiance, derivado del modelo base `thinkingmachines/Inkling-2-Mini`. Lo publica el usuario gostar77 en Hugging Face y no es un checkpoint de Transformers, ni un GGUF, ni un safetensors: es un artefacto empaquetado específicamente para servirse con el plugin `arch/inkling2` y los kernels `libr4d` del proyecto Radiance. Su interés radica en que combina cuantización mixta (int8 para el tronco, NVFP4 para los expertos) con un cabezal de decodificación especulativa DSpark y una torre de visión en bf16, todo en un único fichero de 19,14 GB.
+Inkling 2 Mini int8 + DSpark — Radiance es un contenedor de pesos cuantizados en formato `.rad` para el modelo base Inkling 2 Mini (`inkling2_loop`) de Thinking Machines, publicado por el usuario gostar77. No se trata de un checkpoint de Transformers, ni de un GGUF, ni de un safetensors: es un artefacto nativo del motor de inferencia Radiance, pensado para servirse exclusivamente con dicha pila (Radiance 2.3.0 o superior). El paquete incluye el tronco del modelo en int8 con los expertos NVFP4 tal como se almacenan en la release original, un drafter especulativo DSpark de 3 capas y una torre de visión en bf16, todo en un único fichero de 19,14 GB.
 
-El modelo base es un mixture-of-experts con arquitectura de bucle (`inkling2_loop`), según se desprende de la model card. El contenedor conserva 20 capas de expertos en NVFP4 tal como las publica el autor original, convierte 4 capas de expertos MXFP8 y las lineales de atención a int8 rotado con Hadamard, y mantiene en su precisión de almacenamiento el embedding, el router, los controladores de bucle, las convoluciones, las normas y las consultas de AttnRes. La torre de visión son 23 bloques ViT de 1024 dimensiones que se proyectan a un flujo de 2304 mediante una fusión 2x2.
+El modelo base es un transformer de mezcla de expertos (MoE) con atención recurrente por bucles (`inkling2_loop`), aunque el número exacto de parámetros totales y activos no se detalla en la información disponible. La relevancia de esta ficha radica en que muestra una ruta de despliegue cuantizada agresiva (int8 con rotación Hadamard y NVFP4) sobre hardware AMD RDNA4 (Radeon AI PRO R9700), con decodificación especulativa integrada y soporte multimodal texto-imagen.
 
-La relevancia de esta ficha es doble: por un lado, documenta una receta de cuantización agresiva con métricas de calidad publicadas (KL medio de 0,00328 frente al contenedor bf16, con un 96,8 % de acuerdo top-1); por otro, muestra un caso de despliegue orientado a GPUs AMD RDNA4 (Radeon AI PRO R9700), con velocidades de decodificación de 217 tok/s en TP1 para código y 156 tok/s para prosa, gracias al drafter de 7 tokens. Es, por tanto, un ejemplo de optimización de inferencia más que un modelo nuevo.
+El contenedor está pensado para escenarios de producción donde se prioriza el throughput y la huella de VRAM sobre la fidelidad absoluta al modelo en bf16, y donde el hardware de destino son GPUs AMD de la generación RDNA4. La licencia del contenedor es Apache-2.0, heredada del modelo base, sin derechos adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts con bucle (`inkling2_loop`) y torre de visión ViT; drafter DSpark de 3 capas |
+| Arquitectura | Transformer MoE con atención por bucles (`inkling2_loop`), tronco int8 + expertos NVFP4/MXFP8, drafter especulativo DSpark y torre de visión ViT |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (`max-model-len` en la configuración de servicio) |
-| Tipos de cuantizacion | int8 rotado (i8a8h) para lineales de atención y 4 capas de expertos MXFP8; NVFP4 (e2m1 con escala e4m3 por cada 16 de K) para 20 capas de expertos; lm_head en int8 simple; embedding, router, controladores de bucle, convoluciones, normas y AttnRes en precisión original; torre de visión en bf16; caché KV en int8 |
+| Parametros activos | no disponible (MoE, número de expertos no detallado) |
+| Longitud de contexto | 131.072 tokens (`max-model-len: 131072` en la configuración de serving) |
+| Tipos de cuantizacion | int8 con rotación Hadamard (`i8a8h`) en lineales de atención y expertos MXFP8; NVFP4 leído como `nvfp4a8i8` en 20 capas de expertos; lm_head int8 plano; torre de visión bf16; embedding, router, controladores de bucle, convoluciones, normas y queries AttnRes en precisión original |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (modelo base); el contenedor es un derivado cuantizado sin derechos adicionales |
-| Formato de pesos | `.rad` (contenedor nativo de Radiance); no es safetensors, ni GGUF, ni checkpoint de Transformers |
+| Licencia | Apache-2.0 (heredada del modelo base; el contenedor no otorga derechos adicionales) |
+| Formato de pesos | `.rad` (contenedor nativo de Radiance), 19,14 GB / 17,83 GiB |
 
 ## Arquitectura y entrenamiento
 
-El contenedor no entrena nada: es una conversión del checkpoint `thinkingmachines/Inkling-2-Mini`. La arquitectura subyacente es un mixture-of-experts con mecanismo de bucle, según el identificador `inkling2_loop`. El proceso de conversión se documenta en la receta `data/recipes/inkling2-mini-i8.recipe` y aplica tres transformaciones principales. Primero, mantiene las 20 capas de expertos NVFP4 exactamente como las almacena la release original (códigos e2m1, una escala e4m3 por cada 16 elementos de K y el nivel por experto), leídas como `nvfp4a8i8` contra activaciones int8. Segundo, convierte las 4 capas de expertos MXFP8 (20–23) y las lineales de atención (q, k, v, r, la puerta de salida y o) a int8 rotado con Hadamard, con una escala bf16 por fila y por cada 128 de K. Tercero, deja el `lm_head` en int8 simple con escala bf16 por fila y bloque de 128.
+El contenedor parte de Inkling 2 Mini, un modelo MoE con atención por bucles (`inkling2_loop`). La cuantización se aplica de forma selectiva: las 20 capas de expertos NVFP4 (0–19) se conservan exactamente como en la release original (códigos e2m1, escala e4m3 por cada 16 de K, nivel por experto) y se leen como `nvfp4a8i8` contra activaciones int8. Las 4 capas de expertos MXFP8 (20–23) y los lineales de atención (q, k, v, r, la puerta de salida y o) se rotan a int8 (`i8a8h`) con una escala bf16 por (fila, 128 de K) y rotación Hadamard no normalizada. El `lm_head` es int8 plano con escala bf16 por (fila, 128). Embedding, router, controladores de bucle, convoluciones, normas y queries AttnRes mantienen su precisión de almacenamiento.
 
-El componente diferencial es el drafter DSpark, añadido en tiempo de conversión mediante `rad-convert --draft-model` a partir de `mtp.safetensors`. Es un drafter de bloque de 3 capas que propone 7 tokens con un cabezal Markov recurrente; sus parámetros `fuse_alpha` y el cabezal plegado se derivan durante la conversión. La torre de visión se incorpora con `rad-convert --add-vision` y permanece en bf16: 23 bloques ViT de 1024, tabla de posiciones remuestreada bilinealmente a la rejilla de cada imagen y fusión 2x2 hacia el flujo de 2304. Las imágenes no se redimensionan, sino que se rellenan a celdas completas de 40 píxeles. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El drafter DSpark (`mtp.safetensors`) es un block drafter de 3 capas que propone 7 tokens con una cabeza Markov recurrente; sus parámetros `fuse_alpha` y la cabeza plegada se derivan en tiempo de conversión. La torre de visión se mantiene en bf16: 23 bloques ViT de 1024, tabla de posiciones remuestreada bilinealmente a la rejilla de cada imagen y un merge 2×2 hacia el stream de 2304. Las imágenes no se redimensionan; se rellenan a celdas completas de 40 píxeles.
+
+No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto con contexto largo: la configuración de servicio admite hasta 131.072 tokens de longitud de modelo.
-- Procesamiento de imágenes: la torre de visión en bf16 permite entrada multimodal; según la model card, responde correctamente a una imagen roja de 64x64 con «Red» y a una imagen de 300x170 dividida en rojo y azul con «Left: red; right: blue.».
-- Decodificación especulativa: el drafter DSpark propone 7 tokens por paso con una ventana adaptativa, lo que acelera la generación cuando la aceptación es alta.
-- Razonamiento y código: la model card reporta velocidades de decodificación distintas para código y prosa (217 frente a 156 tok/s en TP1), lo que sugiere un uso intensivo en generación de código.
-- Servicio en paralelo de tensor: soporta TP1 y TP2, con una opción `tp-wire: exact` para el modo de dos GPUs.
-- Tool calling, function calling, agentes y modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el campo de idiomas del repositorio no está poblado.
+- Generación de texto en modo decoder-only con contexto largo (hasta 131.072 tokens).
+- Procesamiento de imágenes: la torre ViT de 23 bloques permite responder preguntas sobre imágenes (smoke tests: imagen roja 64×64 respondida como "Red"; imagen 300×170 partida rojo/azul respondida como "Left: red; right: blue.").
+- Decodificación especulativa integrada mediante el drafter DSpark de 3 capas, con 7 tokens propuestos y ventana adaptativa.
+- Razonamiento multi-paso y generación de código (el benchmark de velocidad reporta decodificación en modo código y prosa).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generación de código en producción: el contenedor alcanza 217 tok/s de decodificación en TP1 con el drafter activo sobre una GPU Radeon AI PRO R9700, lo que lo hace adecuado para autocompletado y generación de parches en pipelines de CI/CD donde la latencia por token es crítica.
-- Asistentes conversacionales con contexto largo: con 131.072 tokens de ventana y caché KV en int8, puede mantener conversaciones multi-turno o procesar documentos extensos sin truncar, siempre que se despliegue con Radiance.
-- Análisis de documentos con imágenes: la torre de visión permite responder preguntas sobre capturas, diagramas o formularios escaneados; la opción `vision-tower-placement: ram` mantiene los 0,6 GiB de la torre en memoria host para liberar VRAM cuando solo se necesita texto.
-- Despliegue en hardware AMD: es una de las pocas recetas publicadas orientadas explícitamente a RDNA4 con kernels `libr4d`, útil para equipos que quieren evitar dependencias de CUDA.
-- Servicio de alto rendimiento con dos GPUs: el modo TP2 con `tp-wire: exact` sube la decodificación de prosa a 185 tok/s y el prefill de 32K a unos 6.490 tok/s, adecuado para servidores con dos R9700.
-- Evaluación de recetas de cuantización: sirve como referencia reproducible para estudiar el impacto de mezclar NVFP4, MXFP8 e int8 rotado en un mismo modelo, con métricas KL y de acuerdo top-1 publicadas.
-- Prototipado de decodificación especulativa: permite medir la tasa de aceptación del drafter (84 %/64 % en TP1 para código/prosa) y comparar con la decodificación sin drafter (87 tok/s en TP1).
+- Servicio de chat con contexto largo en hardware AMD RDNA4: el contenedor está optimizado para Radeon AI PRO R9700 y permite servir conversaciones multi-turno de hasta 131.072 tokens con KV cache en int8, reduciendo la huella de VRAM frente a un checkpoint bf16.
+- Asistencia de código en producción: la decodificación a 217 tok/s en modo código (TP1) y 224 tok/s (TP2) con el drafter activo lo hace adecuado para autocompletado y generación de parches en pipelines de CI/CD, siempre que el backend sea Radiance.
+- Análisis de imágenes en flujo texto-imagen: la torre ViT en bf16 permite responder preguntas sobre imágenes sin redimensionarlas, útil para inspección de capturas, diagramas o documentos escaneados en formato nativo.
+- Despliegue en clústeres de 2 GPUs con TP2: la configuración `tp: 2` con `tp-wire: exact` mantiene una KL media de 0,00328 y mejora el throughput de prefill a ~6.490 tok/s, adecuado para cargas de trabajo con prompts largos.
+- Servicio con modo solo texto y ahorro de VRAM: `vision-tower-placement: ram` mantiene la torre de visión (0,6 GiB) en memoria de host, liberando VRAM para el tronco y el KV cache en despliegues con GPUs de 24–32 GB.
+- Evaluación comparativa de cuantización: el contenedor sirve como referencia para medir el impacto de NVFP4 + int8 rotado frente a bf16, con métricas de KL, acuerdo top-1 y perplejidad ya publicadas (PPL 6,361 frente a 6,376 de referencia).
+- Investigación en decodificación especulativa: el drafter DSpark con ventana adaptativa y tasas de aceptación del 84%/64% (TP1) y 59%/49% (TP2) permite estudiar el equilibrio entre velocidad y aceptación en distintos tipos de texto.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al contenedor bf16, evaluada con teacher forcing sobre el corpus KLD de contexto largo (6.028 posiciones) y caché KV en bf16:
+Calidad (teacher-forced sobre el corpus KLD de contexto largo, 6.028 posiciones, KV cache bf16):
 
-| Modo | KL medio | Acuerdo top-1 | PPL | PPL de referencia |
+| Configuración | KL media | Acuerdo top-1 | PPL | PPL de referencia |
 |---|---:|---:|---:|---:|
-| TP1 | 0,00328 | 96,8 % | 6,361 | 6,376 |
-| TP2 (`tp-wire: exact`) | 0,00328 | 97,2 % | 6,363 | 6,376 |
+| TP1 | 0,00328 | 96,8% | 6,361 | 6,376 |
+| TP2 (`tp-wire: exact`) | 0,00328 | 97,2% | 6,363 | 6,376 |
 
-Velocidad en Radeon AI PRO R9700, caché KV int8, 4.096 tokens generados desde un prompt de 32K, drafter de 7 tokens con ventana adaptativa:
+Velocidad (Radeon AI PRO R9700, KV cache i8, 4.096 tokens generados desde prompt de 32K, drafter 7 en ventana adaptativa):
 
-| Modo | Decodificación, código | Decodificación, prosa | Tokens de borrador aceptados |
+| Configuración | Decode código | Decode prosa | Tokens de draft aceptados |
 |---|---:|---:|---:|
-| TP1 | 217 tok/s | 156 tok/s | 84 % / 64 % |
-| TP2 (`tp-wire: exact`) | 224 tok/s | 185 tok/s | 59 % / 49 % |
+| TP1 | 217 tok/s | 156 tok/s | 84% / 64% |
+| TP2 (`tp-wire: exact`) | 224 tok/s | 185 tok/s | 59% / 49% |
 
-Sin drafter (`num-speculative-tokens: 0`): 87 tok/s en TP1 y 112 tok/s en TP2. El prefill de 32K tokens ronda los 4.980 tok/s en TP1 y los 6.490 tok/s en TP2. La torre de visión se validó contra una referencia float32 con un error L2 relativo de 3,9e-2 en una imagen de 630x410. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Sin drafter (`num-speculative-tokens: 0`): 87 tok/s en TP1 y 112 tok/s en TP2. Prefill de 32K tokens: ~4.980 tok/s en TP1 y ~6.490 tok/s en TP2. La aceptación depende del texto, por lo que la velocidad con drafting varía más que estas ejecuciones individuales.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero `.rad` ocupa 19,14 GB (17,83 GiB); a ello hay que sumar la caché KV en int8 para 131.072 tokens y el estado del drafter. La torre de visión añade 0,6 GiB si se mantiene en VRAM, o puede ubicarse en RAM host con `vision-tower-placement: ram`.
-- GPU recomendadas: Radeon AI PRO R9700 (RDNA4) es la plataforma sobre la que se publican las mediciones; el soporte de otras GPU depende de los kernels `libr4d` y del plugin `arch/inkling2`.
-- Cabe en GPU de consumo: no disponible; no se documenta compatibilidad con RTX 4090 u otras GPU de consumo, y el stack Radiance está orientado a RDNA4.
-- Opciones de despliegue: exclusivamente el servidor de Radiance con `kernels: libr4d` y el plugin `arch/inkling2` (PRs #584, #585 y #586 en Codeberg). No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser GGUF ni safetensors.
-- Latencia y throughput: 217 tok/s de decodificación en código y 156 tok/s en prosa con TP1; 224 y 185 tok/s respectivamente con TP2. Prefill de 32K en torno a 4.980 tok/s (TP1) y 6.490 tok/s (TP2). La tasa de aceptación del drafter varía con el texto, por lo que la velocidad real fluctúa más que estas ejecuciones individuales.
+- VRAM estimada: el fichero `.rad` ocupa 17,83 GiB; con KV cache en int8 y contexto de 131.072 tokens, la VRAM necesaria supera ampliamente los 24 GB, por lo que se recomienda TP2 para contextos largos.
+- GPU recomendadas: Radeon AI PRO R9700 (RDNA4) es el hardware de referencia en el que se han medido los benchmarks; TP2 implica dos de estas GPUs.
+- Compatibilidad con consumer GPU: no disponible; el contenedor está orientado a GPUs AMD RDNA4 profesionales y no se documenta soporte en RTX 4090 u otras consumer.
+- Opciones de despliegue: exclusivamente Radiance 2.3.0 o superior (incluye el plugin `arch/inkling2` y los kernels `libr4d`). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.rad` no es estándar.
+- Latencia y throughput: 217 tok/s (código) y 156 tok/s (prosa) en TP1 con drafter; 224 / 185 tok/s en TP2; prefill de ~4.980 / ~6.490 tok/s a 32K tokens.
+- Configuración de serving: `kernels: libr4d`, `kv-cache-dtype: i8`, `max-model-len: 131072`, `num-speculative-tokens: 7`, `draft-window: adaptive`, `tp: 1` o `2`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling 2 Mini int8 + DSpark (este) | no disponible | 131.072 | `.rad` | Apache-2.0 | Radiance con plugin `arch/inkling2` |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Hardware | Rendimiento |
+|---|---|---|---|---|---|---|
+| Inkling 2 Mini int8 + DSpark (este) | no disponible (MoE) | 131.072 | `.rad` | Apache-2.0 | AMD RDNA4 (R9700) | 217 tok/s código, 156 tok/s prosa (TP1) |
+| Inkling 2 Mini (bf16, base) | no disponible (MoE) | no disponible | safetensors (presumible) | Apache-2.0 | GPU genérica | Referencia de calidad (PPL 6,376) |
+| Alternativas cuantizadas int8 en formato estándar (GGUF/AWQ) | variable | variable | GGUF / safetensors | variable | NVIDIA/AMD consumer y datacenter | no disponible para comparación directa |
 
-No se dispone de información sobre modelos comparables de la misma categoría (mismo tamaño o misma tarea) en la documentación proporcionada. La comparación más directa posible es con el checkpoint base `thinkingmachines/Inkling-2-Mini`, del que este contenedor es una conversión cuantizada, pero no se han publicado sus especificaciones en la información disponible.
+No se dispone de datos de benchmarks estándar ni de modelos comparables de la misma categoría en la información proporcionada; la comparación se limita al modelo base bf16 y a alternativas cuantizadas genéricas sin cifras verificables.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un stack no estándar: requiere el plugin `arch/inkling2` y los kernels `libr4d` de Radiance, con PRs aún no fusionados en el momento de la publicación (#584, #585, #586). No funciona con las herramientas habituales de inferencia.
-- Formato propietario: al no ser safetensors ni GGUF, no se puede cargar en Transformers, vLLM, llama.cpp, Ollama ni TGI sin una conversión adicional no documentada.
-- Licencia: el contenedor es un derivado cuantizado del modelo base Apache-2.0 y no concede derechos más allá de los términos upstream; conviene revisar dichos términos antes de un uso comercial.
-- Sesgos y alucinaciones: no se documentan sesgos conocidos ni tasas de alucinación; al ser un derivado cuantizado, hereda los del modelo base, que no se detallan.
-- Idiomas: el repositorio no declara idiomas soportados, por lo que no hay garantías sobre cobertura multilingüe.
-- Calidad de la cuantización: aunque el KL medio es bajo (0,00328) y el acuerdo top-1 alto (96,8 %), la evaluación se limita a 6.028 posiciones de un corpus KLD y no sustituye a una evaluación completa en tareas downstream.
-- Visión: las pruebas de imagen son smoke tests declarados como tales, no un benchmark; la torre se validó con un error L2 relativo de 3,9e-2, que puede ser insuficiente para tareas de percepción fina.
-- Rendimiento variable: la velocidad con drafter depende de la tasa de aceptación, que varía con el texto; las cifras publicadas son ejecuciones únicas y no medias sostenidas.
-- Repositorio con 0 descargas y 2 likes: no hay evidencia de uso en producción ni validación independiente por parte de la comunidad.
+- El contenedor solo funciona con Radiance 2.3.0 o superior; no es un checkpoint de Transformers, GGUF ni safetensors, por lo que no puede cargarse con vLLM, llama.cpp, Ollama, TGI ni la librería `transformers` estándar.
+- La cuantización int8 + NVFP4 introduce una degradación medible: KL media de 0,00328 y acuerdo top-1 del 96,8–97,2% frente al contenedor bf16; en tareas sensibles a la fidelidad numérica puede ser insuficiente.
+- La torre de visión se ha validado solo con smoke tests (imagen roja 64×64 y 300×170 partida rojo/azul) y una comprobación de referencia float32 con L2 relativa 3,9e-2 en una imagen de 630×410; no hay benchmark de imagen publicado.
+- La velocidad con drafter depende del texto: las tasas de aceptación (84%/64% en TP1, 59%/49% en TP2) varían y el throughput real puede ser inferior al de las ejecuciones individuales reportadas.
+- El número de parámetros totales y activos, los idiomas soportados y las capacidades de tool calling o agente no se detallan en la información disponible.
+- La licencia Apache-2.0 se hereda del modelo base; el contenedor es una obra derivada cuantizada y no otorga derechos adicionales. Cualquier uso comercial debe atenerse a los términos upstream.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplicables por herencia del modelo base.
+- El modelo tiene 10 descargas y 5 likes en Hugging Face; es un artefacto de nicho con validación comunitaria limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gostar77/inkling2-mini-i8-dspark-radiance
+- Hugging Face del contenedor: https://huggingface.co/gostar77/inkling2-mini-i8-dspark-radiance
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- PR #584 de Radiance (plugin `arch/inkling2`): https://codeberg.org/StillDeadcode/radiance/pulls/584
-- PR #585 de Radiance (kernels `libr4d`): https://codeberg.org/StillDeadcode/radiance/pulls/585
-- PR #586 de Radiance (rendimiento): https://codeberg.org/StillDeadcode/radiance/pulls/586
+- Pull request de desarrollo del plugin (Radiance #584): https://codeberg.org/StillDeadcode/radiance/pulls/584
+- Pull request de desarrollo del plugin (Radiance #585): https://codeberg.org/StillDeadcode/radiance/pulls/585
+- Pull request de desarrollo del plugin (Radiance #586): https://codeberg.org/StillDeadcode/radiance/pulls/586
+- Repositorio de Radiance: https://codeberg.org/StillDeadcode/radiance

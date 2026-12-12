@@ -39,16 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kycai23 (K Cai) - Hugging Face",
-      "url": "https://huggingface.co/kycai23",
-      "snippet": "Track, rank and evaluate open LLMs and chatbots models 1"
-    },
-    {
-      "title": "Collect - a kycai23 Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/kycai23/collect",
-      "snippet": "Unlock the magic of AI with handpicked models, awesome datasets, papers, and mind-blowing Spaces from kycai23"
-    }
-  ]
+  "sources": []
 }

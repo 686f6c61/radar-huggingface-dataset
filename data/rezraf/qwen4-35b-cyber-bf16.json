@@ -67,6 +67,25 @@
   "removal_pattern": null,
   "renamed_to": "rezraf/Qwen4-35B-A3B-Cyber",
   "renamed_at": "2026-12-10T13:16:57.678Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Cybersecurity Knowledge",
+      "dataset": "SecBench EN (200 Strictly Held-Out MCQs, Native Qwen4 Protocol)",
+      "metric": "Accuracy (Exact Log-Prob)",
+      "value": 80.5
+    },
+    {
+      "task": "Executable Python AppSec & Reverse",
+      "dataset": "Verifiable Python AppSec Suite (12 assert harnesses)",
+      "metric": "Execution pass@1 (Greedy)",
+      "value": 83.3
+    },
+    {
+      "task": "Blue Team YARA Detection",
+      "dataset": "Verifiable YARA Blue Team Suite (4 yara-python TP/FP harnesses)",
+      "metric": "Compile + TP/FP pass@1 (Greedy)",
+      "value": 100
+    }
+  ],
   "sources": []
 }

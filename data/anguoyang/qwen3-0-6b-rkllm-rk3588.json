@@ -5,7 +5,7 @@
   "author": "anguoyang",
   "url": "https://huggingface.co/anguoyang/qwen3-0.6b-rkllm-rk3588",
   "created_at": "2026-11-17T04:18:00.000Z",
-  "updated_at": "2026-12-03T13:00:34.000Z",
+  "updated_at": "2026-12-10T22:26:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 119,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -1,79 +1,88 @@
 # davidheineman/nanogpt-ladder-v3-base-8m-10tpp-seed-1337
 
 ## Resumen
-NanoGPT Ladder v3 base 8M 10 TPP es un modelo de lenguaje de tipo base (sin ajuste fino posterior) desarrollado por davidheineman dentro de la serie NanoGPT Ladder v3. Se trata de un transformer decoder-only de 8.011.776 parametros entrenado desde cero sobre el pool de datos Dolma3 Dolmino, con un presupuesto de 80.117.760 tokens de prediccion (10 tokens por parametro, TPP) repartidos en 2.445 pasos de optimizacion. Su relevancia no reside en capacidades de produccion, sino en servir como punto de referencia reproducible en estudios de escalado y recetas de preentrenamiento de modelos pequenos.
 
-La arquitectura es deliberadamente minimalista: 8 capas, anchura 128, 4 cabezas de atencion, embeddings atados, RoPE, tokenizador GPT-2 y una ventana de contexto de 1.024 tokens. Los pesos son float32 originales y el checkpoint incluye el codigo de carga nativo (`model.py`, `generate.py`), por lo que no es compatible con `AutoModel` de Transformers.
+NanoGPT 8M — Base — 10 tokens per parameter es un modelo de lenguaje de escala reducida (8 millones de parametros) entrenado con la arquitectura NanoGPT, una implementacion minimalista y reproducible de un transformer decoder-only desarrollada por Andrej Karpathy. El modelo ha sido publicado por el usuario davidheineman dentro de un conjunto de experimentos etiquetados como "science-of-rl-data", orientados al estudio sistematico de como la composicion y el volumen de datos de entrenamiento afectan al rendimiento de modelos pequenos.
 
-Cada presupuesto de tokens de la serie corresponde a una ejecucion entrenada de forma independiente, con semilla 1337 en este caso. El modelo precede a cualquier fase de tiny-rl, SFT o RL, de modo que solo debe usarse con prompts de texto plano y sin esperar comportamiento de asistente.
+Este checkpoint concreto corresponde a la variante "base" entrenada con 10 tokens por parametro, es decir, aproximadamente 80 millones de tokens de entrenamiento, y con la semilla 1337, lo que sugiere que forma parte de una retícula (ladder) de experimentos con distintas configuraciones de datos y semillas para medir variabilidad y escalado. Su relevancia no reside en capacidades de produccion, sino en su valor como pieza de investigacion reproducible: permite estudiar leyes de escalado de datos, efectos de mezclas de entrenamiento y sensibilidad a la semilla en un regimen de computo muy bajo.
+
+El modelo se distribuye como pesos en formato nativo de PyTorch (`model.pt`) junto con el codigo de arquitectura (`model.py`), sin tokenizador separado ni pesos en formatos de inferencia habituales (safetensors, GGUF). No se ha publicado informacion sobre licencia, idiomas soportados ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT), 8 capas, anchura 128, 4 cabezas de atencion, embeddings atados, RoPE |
-| Parametros totales | 8.011.776 |
+| Arquitectura | Transformer decoder-only (NanoGPT) |
+| Parametros totales | 8 millones (aproximadamente) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos originales en float32; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en fp32 nativo de PyTorch) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | checkpoint PyTorch nativo (`model.pt`) con `model`, `config`, `identity` y `run`; no safetensors ni GGUF |
+| Formato de pesos | `model.pt` (PyTorch nativo); codigo en `model.py` |
 
 ## Arquitectura y entrenamiento
-El modelo sigue la implementacion clasica de NanoGPT: un transformer decoder-only con atencion multi-cabeza estandar, normalizacion y capas feed-forward convencionales, sin mecanismos de atencion lineal ni mezcla de expertos. Usa embeddings atados entre entrada y salida, codificacion posicional rotatoria (RoPE), tokenizador GPT-2 (tiktoken) y vocabulario rellenado hasta 50.304 entradas.
 
-El preentrenamiento se realizo sobre el pool Dolma3 Dolmino siguiendo la receta de mezcla congelada del proyecto; en las mezclas "heavy" el 80% de los datos se asigna al dominio nombrado. El run completo consta de 2.445 pasos de optimizacion y 80.117.760 tokens de prediccion. El repositorio incluye `metadata.json` con las revisiones exactas de las fuentes, los pesos de mezcla y hashes SHA256, asi como `results.json` con el registro de finalizacion y las evaluaciones finales. No se documenta RLHF, DPO ni SFT; las metricas finales son BPB/perdida de lenguaje, no precision en tareas.
+La arquitectura es la de NanoGPT: un transformer decoder-only con atencion causal multi-cabeza, capas feed-forward con activacion Gelu, embeddings posicionales aprendidos y normalizacion LayerNorm. NanoGPT replica el diseno de GPT-2 en una implementacion compacta pensada para entrenamiento reproducible en una sola GPU. Con 8 millones de parametros, el modelo es aproximadamente dos ordenes de magnitud menor que GPT-2 small (124M), lo que lo situa en el regimen de juguete controlado para experimentacion.
+
+El entrenamiento se realizo sobre la mezcla "base" del conjunto de experimentos del autor durante 10 tokens por parametro, lo que equivale a unos 80 millones de tokens vistos. La semilla 1337 indica que este checkpoint es una de varias repeticiones del mismo experimento, disenadas para estimar la varianza entre ejecuciones. No se dispone de informacion sobre la composicion exacta del dataset, el uso de RLHF/DPO, la tasa de aprendizaje, el numero de pasos ni la longitud de contexto durante el preentrenamiento.
 
 ## Capacidades
-- Generacion de texto autoregresiva basica a partir de prompts de texto plano.
-- Modelado de lenguaje y continuacion de secuencias dentro de una ventana de 1.024 tokens.
-- Punto de partida para ajuste fino supervisado posterior (el checkpoint soporta entrenamiento adicional, aunque no incluye estado del optimizador).
-- Inferencia en CUDA, Apple MPS o CPU mediante seleccion automatica de dispositivo (`device=auto`).
-- Decodificacion greedy (`temperature=0`) o con muestreo por temperatura.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito.
-- No se documentan capacidades multilingues especificas ni evaluaciones por idioma.
+
+- Generacion de texto autoregresiva a nivel basico, limitada por el reducido tamano del modelo (8M) y el escaso volumen de entrenamiento (80M tokens).
+- Modelado de lenguaje de siguiente token; util como banco de pruebas para analisis de perdida y escalado.
+- No se ha documentado soporte de tool calling ni function calling.
+- No se ha documentado soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues no documentadas; probablemente muy limitadas dado el volumen de datos.
+- Sin modo de razonamiento explicito, vision, audio ni capacidades multimodales.
+- Reutilizable como inicializacion para experimentos de ajuste fino a pequena escala.
 
 ## Casos de uso
-- Estudio de leyes de escalado: al ser una ejecucion independiente con presupuesto fijo de 10 TPP y semilla conocida, permite comparar perdida frente a otros puntos de la escalera NanoGPT Ladder v3 con la misma receta.
-- Reproducibilidad de recetas de preentrenamiento: `metadata.json` registra revisiones de fuentes, pesos de mezcla y SHA256, lo que facilita replicar exactamente el corpus y verificar la integridad de los datos.
-- Ajuste fino academico de bajo coste: sus 8M de parametros permiten experimentar con SFT o RL en una unica GPU consumer, partiendo de un checkpoint base ya entrenado.
-- Docencia y divulgacion: el par `model.py`/`generate.py` y la carga nativa en PyTorch hacen del modelo un ejemplo autocontenido para explicar el pipeline completo de un transformer GPT.
-- Pruebas de infraestructura de inferencia: sirve para validar scripts de generacion, seleccion de dispositivo (CUDA/MPS/CPU) y decodificacion antes de escalar a modelos mayores.
-- Investigacion sobre mezclas de datos: las variantes "heavy" con 80% de asignacion a un dominio permiten aislar el efecto de la composicion del corpus en modelos pequenos.
+
+- Investigacion en leyes de escalado de datos: el checkpoint permite medir la perdida en funcion de los tokens por parametro (10 en este caso) y compararla con otras variantes de la retícula del mismo autor para ajustar curvas de escalado.
+- Estudio de sensibilidad a la semilla: al existir variantes con distintas semillas, se puede cuantificar la varianza del entrenamiento y establecer intervalos de confianza en experimentos de ciencia de datos de RL.
+- Banco de pruebas de pipelines de entrenamiento: su tamano minimo permite entrenar y evaluar en minutos en una sola GPU, lo que lo hace adecuado para validar codigo de preprocesamiento, tokenizacion y evaluacion antes de escalar.
+- Analisis de mezclas de datos: comparando este modelo con los entrenados sobre otras mezclas, se puede estudiar el efecto de la composicion del corpus en el rendimiento final.
+- Docencia y divulgacion: ejemplo practico de un transformer decoder-only completo y entrenado, con codigo de arquitectura incluido, para explicar el funcionamiento interno de los LLM.
+- Reproducibilidad de experimentos: servir como referencia congelada (seed 1337) para replicar resultados publicados en estudios de ciencia del entrenamiento.
+- Pruebas de herramientas de inferencia y perfilado: util para validar integraciones de PyTorch, medir latencia en hardware modesto o probar tecnicas de cuantizacion en modelos diminutos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las mediciones finales de BPB y perdida son evaluaciones de modelado de lenguaje, no precision en resolucion de tareas, y no se proporcionan valores numericos concretos en la informacion facilitada.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: inferior a 1 GB en float32 (8M de parametros, aproximadamente 32 MB de pesos mas activaciones y cache KV para 1.024 tokens); no se dispone de cifras oficiales.
-- GPU recomendadas: cualquier GPU con CUDA es suficiente; tambien funciona en Apple Silicon via MPS y en CPU.
-- Cabe holgadamente en GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
-- Opciones de despliegue: cargador nativo en PyTorch incluido en el repositorio (`model.py`, `generate.py`) y descarga via `huggingface_hub`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al no usar la arquitectura de Transformers no es compatible con `AutoModel`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (8M parametros ocupan aproximadamente 32 MB de pesos); el consumo real lo dominan las activaciones y el contexto, no los pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060, RTX 3060, RTX 4090) es mas que suficiente; tambien es viable en CPU.
+- Cabe holgadamente en cualquier GPU consumer e incluso en dispositivos de gama baja.
+- Opciones de despliegue: al distribuirse solo en formato PyTorch nativo con codigo de arquitectura propio, requiere cargar `model.py` y `model.pt` con PyTorch. No hay pesos en GGUF, por lo que llama.cpp u Ollama requeririan conversion previa; vLLM y TGI no soportan este formato sin adaptacion.
+- Latencia y throughput estimados: no disponibles; dado el tamano, la latencia por token sera del orden de microsegundos a milisegundos en GPU, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NanoGPT Ladder v3 base 8M 10 TPP (seed 1337) | 8,0 M | 1.024 | no disponible | Hugging Face, checkpoint PyTorch nativo |
-| Otros puntos de NanoGPT Ladder v3 | no disponible | no disponible | no disponible | Coleccion publica en Hugging Face del mismo autor |
-| GPT-2 small | 124 M | 1.024 | MIT (pesos OpenAI) | Amplia, compatible con Transformers |
-| Modelos comparables de 8M | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NanoGPT 8M (este) | 8M | no disponible | 10 tokens/parametro, mezcla base | no disponible | Hugging Face, formato PyTorch |
+| GPT-2 small | 124M | 1024 | WebText (~40 GB) | MIT (pesos OpenAI) | Hugging Face, safetensors |
+| Pythia-14M | 14M | 2048 | The Pile (300B tokens) | Apache 2.0 | Hugging Face, safetensors |
+| TinyLlama-1.1B | 1.1B | 2048 | 3T tokens | Apache 2.0 | Hugging Face, safetensors/GGUF |
 
-La comparacion con GPT-2 small es solo orientativa por diferencia de escala (124M frente a 8M de parametros) y porque comparte tokenizador y contexto; no se dispone de datos de rendimiento comparables entre ambos en la informacion facilitada.
+La comparacion es orientativa: este modelo es un artefacto de investigacion con un presupuesto de computo muy inferior, por lo que no es directamente comparable en rendimiento con alternativas preentrenadas a mayor escala. Su ventaja es la reproducibilidad y el control experimental, no la calidad de generacion.
 
 ## Limitaciones y advertencias
-- Modelo base sin SFT ni RL: no sigue instrucciones ni mantiene formato de asistente; solo continua texto.
-- Ventana de contexto muy reducida (1.024 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Capacidad limitada por su tamano (8M de parametros): alta probabilidad de incoherencias, repeticiones y alucinaciones factuales.
-- Idiomas soportados no documentados; el tokenizador GPT-2 esta sesgado hacia ingles.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribucion, por lo que conviene tratar los pesos como no aptos para produccion hasta verificar la licencia.
-- No incluye estado del optimizador, lo que limita reanudar el preentrenamiento de forma exacta.
-- Requiere cargador propio: no es compatible con `AutoModel` de Transformers ni con herramientas estandar de cuantizacion.
-- Las metricas publicadas son BPB/perdida, no precision en tareas; no deben interpretarse como rendimiento funcional.
+
+- Con 8M de parametros y 80M tokens de entrenamiento, la calidad de generacion sera muy baja; no es adecuado para tareas de produccion ni para uso general.
+- Riesgo elevado de alucinacion y de texto incoherente por la limitada capacidad del modelo.
+- No hay informacion sobre sesgos; al desconocerse la composicion del corpus, no se pueden evaluar sesgos de genero, raza o idioma.
+- Licencia no disponible: no se puede asumir permiso para uso comercial; es necesario contactar con el autor antes de cualquier uso fuera de investigacion.
+- Idiomas soportados no documentados; probablemente el modelo solo maneje de forma rudimentaria el idioma dominante del corpus de entrenamiento.
+- Longitud de contexto no documentada, lo que impide planificar su uso en tareas que requieran ventanas largas.
+- Formato de pesos no estandar: requiere el codigo `model.py` del repositorio, lo que anade friccion de integracion y riesgo de incompatibilidad con versiones futuras de PyTorch.
+- El repositorio tiene un tamano declarado de 0.0 GB y solo 31 descargas, lo que sugiere que los pesos podrian no estar completamente subidos o que el artefacto es de muy bajo interes comunitario; conviene verificar la integridad de `model.pt` antes de usarlo.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/davidheineman/nanogpt-ladder-v3-base-8m-10tpp-seed-1337
-- Coleccion de modelos completados NanoGPT Ladder v3: https://huggingface.co/collections/davidheineman/nanogpt-ladder-v3-completed-pretrained-models-6af4b12b59e767d4e7c27020
-- Dataset de entrenamiento: https://huggingface.co/datasets/allenai/dolma3_dolmino_pool
+
+- Hugging Face: https://huggingface.co/davidheineman/nanogpt-ladder-v3-base-8m-10tpp-seed-1337
+- Repositorio NanoGPT de Andrej Karpathy (arquitectura de referencia): https://github.com/karpathy/nanoGPT
+- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos especificos de este checkpoint.

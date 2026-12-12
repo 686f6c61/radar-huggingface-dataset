@@ -2,98 +2,96 @@
 
 ## Resumen
 
-El modelo `assiles05/tourisme-maroc-2030-lora` es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario assiles05 sobre el modelo base Qwen2.5-3B-Instruct de Alibaba Cloud. Se trata de un proyecto de fin de master (IGOV-TAM, FSR Rabat) que da forma a un asistente turistico multilingue en frances, ingles y espanol orientado al Mundial de futbol de 2030 en Marrakech, Casablanca y Rabat. No es un modelo completo: el repositorio contiene unicamente los pesos del adaptador (0,1 GB), no los del modelo base.
+El modelo `assiles05/tourisme-maroc-2030-lora` es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base Qwen/Qwen2.5-3B-Instruct. Lo desarrolla el usuario assiles05 en el marco de un proyecto de master (IGOV-TAM, FSR Rabat) cuyo objetivo es construir un asistente turistico multilingue (frances, ingles y espanol) orientado al Mundial de Futbol 2030 en Marruecos (Rabat, Casablanca y Marrakech). El repositorio contiene unicamente los pesos del adaptador, no los del modelo base, y su tamano es de aproximadamente 0,1 GB.
 
-El adaptador no memoriza hechos: aprende la *forma* de la respuesta, es decir, contestar a partir de pasajes de contexto recuperados, citar la fuente y rechazar la respuesta cuando la informacion no aparece en los pasajes. Los hechos provienen de un sistema RAG externo (ChromaDB con embeddings `paraphrase-multilingual-MiniLM-L12-v2`). Por tanto, sin pasajes en el prompt el modelo puede alucinar, y su uso previsto es siempre acompanado de un pipeline de recuperacion.
+La propuesta tecnica no consiste en ensenar hechos al modelo, sino en ensenarle la *forma* de la respuesta: responder a partir de pasajes recuperados por un sistema RAG (ChromaDB con el modelo de embeddings paraphrase-multilingual-MiniLM-L12-v2), citar la fuente y rechazar la respuesta cuando la informacion no aparece en los pasajes. Es, por tanto, un adaptador de alineamiento de comportamiento para un pipeline RAG, no un modelo de conocimiento factual autonomo.
 
-La relevancia de esta ficha es acotada: se trata de un experimento academico con 179 ejemplos de entrenamiento, evaluacion unica y sin benchmarks estandar publicados. Su interes tecnico esta en el enfoque (QLoRA sobre un 3B para una tarea de citacion y abstenccion), no en el rendimiento absoluto del modelo.
+El modelo es relevante como ejemplo de adaptacion ligera y de bajo coste: se entreno con QLoRA sobre una GPU T4 de Colab, con 179 ejemplos y 3 epocas, y se evaluo de forma comparativa contra el modelo base. Su licencia es la Qwen Research License, lo que restringe el uso a fines no comerciales, y su publico natural son desarrolladores e investigadores que quieran reproducir o evaluar tecnicas de fine-tuning para asistentes turisticos con RAG.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only (Qwen2.5-3B-Instruct) |
-| Parametros totales | Adaptador LoRA de rango 16; modelo base Qwen2.5-3B-Instruct (3B) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-3B-Instruct |
+| Parametros totales | No disponible (solo se publica el adaptador, aprox. 0,1 GB); el modelo base tiene 3B |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | Entrenado con QLoRA (cuantizacion del base durante el entrenamiento); pesos del adaptador en safetensors; el base admite cuantizaciones GGUF (Q4_K_M, Q8_0 mencionadas en la evaluacion) |
-| Idiomas soportados | Frances, ingles, espanol (la darija no esta soportada) |
-| Licencia | Qwen Research License (`qwen-research`), uso no comercial |
-| Formato de pesos | Safetensors (adaptador PEFT); requiere el modelo base Qwen2.5-3B-Instruct |
+| Longitud de contexto | No disponible en la model card (heredada del modelo base Qwen2.5-3B-Instruct) |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors; existe una version fusionada en GGUF Q8_0 en el repo del proyecto |
+| Idiomas soportados | Frances, ingles y espanol (la darija no esta soportada) |
+| Licencia | Qwen Research License (uso no comercial, investigacion y evaluacion) |
+| Formato de pesos | Safetensors (adaptador LoRA); GGUF Q8_0 en la version fusionada |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante QLoRA sobre el modelo base Qwen2.5-3B-Instruct, un transformer decoder-only de 3.000 millones de parametros de la familia Qwen2.5. La configuracion de LoRA es rango r = 16, alpha = 32, 3 epocas y tasa de aprendizaje 2e-4, ejecutada en una GPU T4 de Google Colab. Los modulos objetivo son todos los lineales principales de la atencion y del MLP: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`.
+El adaptador se entrena con QLoRA sobre Qwen2.5-3B-Instruct, un transformer decoder-only de 3.000 millones de parametros. La configuracion de LoRA es r = 16, alpha = 32, learning rate 2e-4 y 3 epocas, con modulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj, es decir, atencion completa y capas MLP del bloque transformer. El entrenamiento se ejecuto en una GPU T4 de Colab.
 
-El conjunto de datos es muy reducido: 179 ejemplos (160 de entrenamiento y 19 de validacion) en frances, ingles y espanol, con los pasajes RAG insertados en el prompt y ejemplos explicitos de rechazo. La perdida de validacion reportada es 0,467. No se menciona RLHF, DPO ni decodificacion especulativa. La innovacion tecnica del trabajo no esta en el entrenamiento sino en el objetivo de comportamiento: ensenar al modelo a citar la fuente y a abstenerse cuando la informacion no esta en el contexto, delegando los hechos al RAG.
+El dataset consta de 179 ejemplos (160 de entrenamiento y 19 de validacion) en frances, ingles y espanol. Cada ejemplo incluye en el prompt los pasajes recuperados por el RAG y ejemplos de rechazo explicito, de modo que el adaptador aprende el formato de respuesta con cita de fuente y la politica de abstenerse cuando falta informacion. La perdida de validacion final fue de 0,467. No se menciona el uso de RLHF ni DPO; el ajuste es puramente supervisado sobre el formato de respuesta. La darija no formo parte del entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en frances, ingles y espanol.
-- Generacion aumentada por recuperacion: responde a partir de pasajes proporcionados en el prompt.
-- Citacion de la fuente dentro de la respuesta.
-- Abstenccion o rechazo cuando la informacion no esta en los pasajes recuperados.
-- Soporte de conversaciones multi-turno (heredado del modelo base Instruct).
-- Capacidad de tool calling y function calling heredada de Qwen2.5-3B-Instruct (no validada especificamente para este adaptador).
-- No soporta darija ni otras variedades del arabe marroqui.
-- No dispone de vision, audio ni modo de razonamiento explicito.
+- Generacion de texto conversacional multilingue en frances, ingles y espanol.
+- Respuesta fundamentada en pasajes RAG: el adaptador aprende a responder citando la fuente proporcionada en el prompt.
+- Abstenerse o rechazar la respuesta cuando la informacion no aparece en los pasajes recuperados.
+- Formato de respuesta orientado a asistencia turistica (atractivos, ciudades, recomendaciones) siempre que los hechos provengan del contexto recuperado.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No dispone de modo de razonamiento explicito ni de vision o audio.
+- No cubre la darija; ante entradas en ese idioma responde en frances.
 
 ## Casos de uso
 
-- Asistente turistico con RAG para el Mundial 2030: el adaptador recibe pasajes recuperados de una base ChromaDB y responde citando la fuente, lo que permite ofrecer informacion verificable sobre sedes, transporte o alojamiento en Rabat, Casablanca y Marrakech.
-- Atencion al visitante multilingue: gestiona consultas en frances, ingles y espanol dentro de un mismo flujo conversacional, adecuado para turistas internacionales que alternan idiomas.
-- Demo academica de abstenccion controlada: sirve para ilustrar tecnicas de grounding y rechazo en un TFM, comparando el comportamiento del adaptador frente al modelo base con el mismo RAG.
-- Prototipo de chatbot de bajo coste: al ser un adaptador sobre un 3B, puede desplegarse en una GPU de consumo o incluso en CPU con cuantizacion GGUF, lo que facilita pruebas de concepto sin infraestructura dedicada.
-- Evaluacion de pipelines RAG: permite medir el impacto de la calidad de recuperacion en la fiabilidad de las respuestas, ya que el autor identifica la recuperacion como el principal factor limitante.
-- Filtro de respuestas con trazabilidad: en un portal de informacion turistica, el requisito de citar la fuente y rechazar cuando no hay evidencia encaja con flujos donde la exactitud factual es critica y el coste de una alucinacion es alto.
-- Base para experimentos de fine-tuning con QLoRA: la configuracion (r = 16, alpha = 32, modulos completos) sirve como referencia reproducible en entornos Colab con T4.
+- Asistente turistico para el Mundial 2030: integrado en un pipeline RAG que recupere informacion sobre Rabat, Casablanca y Marrakech, el adaptador genera respuestas en frances, ingles o espanol citando la fuente, lo que resulta adecuado para atender a visitantes internacionales.
+- Chatbot de atencion al visitante en portales oficiales: el adaptador puede gestionar conversaciones multi-turno sobre alojamiento, transporte o puntos de interes, siempre que los hechos se inyecten desde la base documental y no se confie en la memoria del modelo.
+- Demostracion academica de fine-tuning con QLoRA: sirve como caso reproducible de adaptacion de un modelo de 3B en una GPU T4, util para cursos y proyectos de master que quieran mostrar el ciclo completo de datos, entrenamiento y evaluacion.
+- Evaluacion de politicas de abnegacion en RAG: dado que el adaptador incorpora ejemplos de rechazo, puede emplearse para estudiar como un modelo pequeno aprende a decir "no lo se" cuando la recuperacion falla, un problema central en asistentes de dominio.
+- Prototipo de asistente sectorial con presupuesto reducido: al requerir solo un adaptador de 0,1 GB sobre un modelo de 3B, es viable desplegarlo en infraestructura modesta para pruebas de concepto de turismo, cultura o servicios locales.
+- Base para experimentos de recuperacion multilingue: combinado con ChromaDB y paraphrase-multilingual-MiniLM-L12-v2, permite medir el impacto de la calidad de la recuperacion en la fidelidad de las respuestas, ya que el propio autor senala que la recuperacion es el principal factor limitante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor reporta una evaluacion propia con 30 preguntas y notas de 0 a 2 en tres criterios (exactitud, fuente citada, idioma), con un maximo de 6 puntos por pregunta:
+La model card reporta una evaluacion propia sobre 30 preguntas con notas de 0 a 2 en tres criterios (exactitud, cita de fuente y lengua), con un total maximo de 6 por pregunta y 180 en el conjunto.
 
-| Metrica | Adaptador LoRA | Qwen2.5-3B-Instruct base |
+| Metrica | Modelo fine-tuned | Qwen2.5:3b base |
 |---|---|---|
-| Puntuacion total (30 preguntas, max. 180) | 105 | 103 |
+| Puntuacion total (sobre 180) | 105 | 103 |
 | Errores afirmados | 4 | 8 |
-| Rechazos a destiempo | 11 | 8 |
+| Rechazos a torto | 11 | 8 |
 
-El autor advierte de reservas metodologicas: una sola ejecucion, un unico evaluador y comparacion entre el base en Q4_K_M y el adaptador en Q8_0. La conclusion declarada es que el adaptador mejora la fiabilidad (menos errores afirmados) pero no la exactitud, que depende del RAG.
+Reservas declaradas por el autor: una sola ejecucion, un unico evaluador y comparacion entre el modelo base en Q4_K_M y el modelo fine-tuned en Q8_0, lo que introduce un sesgo de cuantizacion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador anade un coste marginal sobre el base; Qwen2.5-3B-Instruct en FP16 requiere aproximadamente 6-7 GB, en 8 bits unos 3,5 GB y en 4 bits unos 2-2,5 GB.
-- GPU recomendadas: T4 (16 GB), RTX 3060/4060 (8-12 GB), RTX 4090 (24 GB), A100 o H100 para despliegues concurrentes.
-- Cabe en GPU de consumo: si, en RTX 3060 de 12 GB o superior con cuantizacion, y en GPUs de 8 GB con GGUF Q4.
-- Opciones de despliegue: transformers + PEFT (metodo indicado en la model card), llama.cpp u Ollama con el base cuantizado mas el adaptador, vLLM y TGI para servir el base con el adaptador fusionado.
+- El adaptador LoRA ocupa aproximadamente 0,1 GB, pero requiere cargar el modelo base Qwen2.5-3B-Instruct para inferencia.
+- VRAM estimada para el modelo base en FP16: en torno a 6-7 GB; en cuantizacion de 8 bits, aproximadamente 3,5-4 GB; en 4 bits, alrededor de 2-2,5 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070); A100 o H100 sobredimensionadas para este tamano.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en FP16 y en tarjetas de 6 GB con cuantizacion de 4 u 8 bits.
+- Opciones de despliegue: transformers con PEFT para el adaptador; la version fusionada en GGUF Q8_0 esta pensada para Ollama y llama.cpp; tambien es viable vLLM o TGI con el modelo fusionado.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tourisme-maroc-2030-lora | Adaptador sobre 3B | No disponible | LoRA + RAG, citacion y abstenccion | Qwen Research (no comercial) | Hugging Face, 0 descargas |
-| Qwen2.5-3B-Instruct | 3B | No disponible | Instruct generalista | Qwen Research / Apache 2.0 segun variante | Amplia |
-| Llama 3.2 3B Instruct | 3B | 128k | Instruct generalista | Llama Community License | Amplia |
-| Phi-3.5-mini | 3,8B | 128k | Instruct generalista | MIT | Amplia |
+| tourisme-maroc-2030-lora | Adaptador sobre 3B | No disponible | LoRA + RAG para turismo Marruecos 2030 | Qwen Research (no comercial) | Hugging Face, adaptador y GGUF Q8_0 |
+| Qwen2.5-3B-Instruct | 3B | No disponible en esta ficha | Modelo instructivo generalista | Qwen Research / Apache 2.0 segun variante | Hugging Face |
+| Adaptadores LoRA de dominio genericos | Variable | Depende del base | Fine-tuning ligero para un dominio concreto | Depende del base | Hugging Face |
 
-El adaptador no compite en rendimiento general con los modelos base de su categoria: su valor esta en el comportamiento especifico de grounding y citacion para un dominio turistico concreto, no en capacidades generales.
+La comparacion con alternativas de la misma categoria no puede completarse con datos de rendimiento porque la model card solo ofrece la evaluacion propia frente a Qwen2.5:3b. Cualquier otro adaptador LoRA de dominio requeriria una evaluacion homogenea que no esta disponible.
 
 ## Limitaciones y advertencias
 
-- La darija no esta soportada; el modelo responde en frances ante entradas en ese idioma.
-- Rechaza en ocasiones informacion que si existe (11 rechazos a destiempo frente a 8 del base en la evaluacion del autor).
-- Los horarios de tren no son fiables segun la propia model card.
-- Sin pasajes RAG en el prompt el modelo puede inventar: debe usarse siempre con recuperacion.
-- Entrenado con solo 179 ejemplos, lo que limita la generalizacion a dominios y estilos no vistos.
-- Evaluacion con una sola ejecucion y un unico evaluador, con modelos base en cuantizaciones distintas (Q4_K_M frente a Q8_0), lo que introduce sesgo en la comparacion.
-- Licencia Qwen Research: uso no comercial unicamente (investigacion y evaluacion); no apto para produccion comercial sin licencia adicional.
-- El repositorio contiene solo el adaptador; es imprescindible descargar el modelo base Qwen2.5-3B-Instruct.
-- Sin descargas ni likes en el momento de la consulta; no hay validacion externa de la comunidad.
+- El adaptador no contiene conocimiento factual: sin pasajes RAG en el prompt, el modelo puede inventar respuestas.
+- La darija no esta soportada; el modelo tiende a responder en frances ante entradas en ese idioma.
+- Se producen rechazos a torto: en la evaluacion, 11 frente a 8 del modelo base, es decir, el adaptador se abstiene en ocasiones aunque la informacion exista.
+- Los horarios de tren no son fiables segun el propio autor.
+- La evaluacion es debil: una sola ejecucion, un unico evaluador y modelos comparados con cuantizaciones distintas (Q4_K_M frente a Q8_0).
+- Licencia Qwen Research: uso no comercial unicamente, limitado a investigacion y evaluacion; no apta para produccion comercial sin autorizacion.
+- El entrenamiento se hizo con solo 179 ejemplos, lo que limita la generalizacion del formato aprendido.
+- No se documentan sesgos especificos, pero al ser un modelo pequeno y ajustado a un dominio concreto puede presentar sesgos derivados del corpus del modelo base y de los datos RAG utilizados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/assiles05/tourisme-maroc-2030-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
-- Detalle de evaluacion: `eval/bilan_tour27.md` del repositorio del proyecto (referenciado en la model card, sin URL publica disponible)
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/assiles05/tourisme-maroc-2030-lora
+- Version fusionada GGUF Q8_0: https://huggingface.co/tourisme-maroc-2030/tourisme-maroc-2030-q8-gguf
+- Modelo base Qwen2.5-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE

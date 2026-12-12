@@ -2,84 +2,84 @@
 
 ## Resumen
 
-FIND (Frequency Invariance Disentanglement) es un método de adaptación en tiempo de prueba (test-time adaptation, TTA) para detección de objetos 3D sobre nubes de puntos LiDAR, presentado en NeurIPS 2026 y publicado por el autor llldx03. El repositorio de Hugging Face no contiene un modelo generativo ni un modelo de lenguaje, sino un conjunto de checkpoints preentrenados en el dominio fuente que sirven como punto de partida para el proceso de adaptación descrito en el artículo arXiv:2611.09170.
+FIND (Frequency Invariance Disentanglement) es un método de adaptación en tiempo de prueba (test-time adaptation, TTA) para detección de objetos 3D sobre nubes de puntos LiDAR, presentado en NeurIPS 2026. El repositorio `llldx03/FIND` no contiene un modelo de lenguaje ni un modelo generativo, sino los checkpoints preentrenados en el dominio fuente de un detector SECOND-IoU que sirven como punto de partida para el proceso de adaptación descrito en el artículo arXiv:2611.09170.
 
-Los pesos publicados son checkpoints de un detector SECOND-IoU entrenados en tres conjuntos de datos fuente distintos: nuScenes, Waymo y KITTI. Cada checkpoint está asociado a una tarea de adaptación concreta: nuScenes→KITTI (n2k.pth), Waymo→KITTI (w2k.pth) y KITTI→KITTI-C (k2c.pth), donde KITTI-C es la variante con corrupciones. El objetivo es que estos pesos se coloquen en el directorio `checkpoints/` del repositorio de código en GitHub y se utilicen junto con las estadísticas espectrales de la fuente y el procedimiento de adaptación en línea.
+El problema que aborda es el desajuste de dominio (domain shift) que degrada a los detectores LiDAR cuando se despliegan en sensores, ciudades o condiciones meteorológicas distintas de las del entrenamiento. FIND propone desacoplar componentes invariantes y específicos de frecuencia para adaptar el detector en línea, sin etiquetas del dominio objetivo. Los checkpoints publicados cubren tres escenarios de adaptación: nuScenes a KITTI, Waymo a KITTI y KITTI a KITTI-C (variante con corrupciones).
 
-La relevancia del artefacto es acotada y muy específica: no es un modelo de propósito general, sino material reproducible para investigación en robustez de detectores LiDAR ante cambios de dominio (sensores, condiciones meteorológicas, corrupciones). El tamaño del repositorio es de 0,4 GB y no se declaran licencia, idiomas ni pipeline de Hugging Face.
+Es relevante para investigadores en percepción 3D y conducción autónoma que quieran reproducir o comparar métodos de TTA, ya que proporciona los pesos fuente exactos usados en el artículo. El repositorio pesa 0,4 GB y la información pública disponible se limita a la model card y al código del proyecto; no se detallan hiperparámetros de entrenamiento ni resultados numéricos en la información proporcionada.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Detector 3D LiDAR SECOND-IoU (backbone convolucional disperso, no disponible el detalle exacto) |
+| Arquitectura | Detector LiDAR 3D SECOND-IoU (checkpoints fuente para adaptación) |
 | Parámetros totales | no disponible |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión 3D, no de lenguaje) |
+| Longitud de contexto | no aplica (modelo de percepción 3D, no de lenguaje) |
 | Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Idiomas soportados | no aplica (entrada: nubes de puntos LiDAR) |
 | Licencia | no disponible |
 | Formato de pesos | `.pth` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un conjunto de checkpoints de SECOND-IoU, un detector de objetos 3D para nubes de puntos LiDAR basado en convoluciones dispersas (sparse convolutions) sobre un backbone tipo SECOND. Los tres checkpoints publicados corresponden a entrenamiento supervisado en dominio fuente: nuScenes (n2k.pth), Waymo (w2k.pth) y KITTI (k2c.pth). No se especifican en la información disponible el número de parámetros, la composición exacta del dataset de entrenamiento ni el número de tokens o muestras procesadas.
+Los checkpoints corresponden a un detector SECOND-IoU, una arquitectura de detección 3D sobre nubes de puntos basada en voxelización dispersa y redes convolucionales 3D con cabecera de anclas, ampliamente usada como baseline en KITTI y nuScenes. El repositorio publica tres pesos preentrenados en el dominio fuente: `n2k.pth` (entrenado en nuScenes), `w2k.pth` (entrenado en Waymo) y `k2c.pth` (entrenado en KITTI). Cada uno se emplea como inicialización para la tarea de adaptación indicada en la model card.
 
-La innovación del método FIND, según el título y las etiquetas del repositorio, es la "descomposición de invariancia frecuencial" (Frequency Invariance Disentanglement) aplicada a la adaptación en tiempo de prueba. El flujo de uso requiere estadísticas espectrales del dominio fuente y un procedimiento de adaptación en línea descritos en el README del repositorio de GitHub. No se dispone de detalles sobre si hubo fases de RLHF/DPO (no aplicable a este tipo de modelo) ni sobre técnicas de decodificación especulativa.
+El método FIND, descrito en el artículo, se basa en desacoplar invarianza y especificidad de frecuencia para la adaptación en tiempo de prueba. La model card menciona que el flujo de trabajo requiere calcular estadísticas espectrales del dominio fuente y ejecutar adaptación en línea, pero no se especifican el número de tokens, la composición del dataset, ni si hubo etapas de RLHF/DPO (no aplicables en este dominio). Tampoco se detallan innovaciones de decodificación o atención, al no tratarse de un transformer de lenguaje.
 
 ## Capacidades
 
-- Detección de objetos 3D en nubes de puntos LiDAR (coches, peatones, ciclistas y clases del dataset correspondiente).
-- Punto de partida para adaptación en tiempo de prueba (TTA) sin etiquetas del dominio objetivo.
-- Transferencia entre dominios: nuScenes→KITTI, Waymo→KITTI y KITTI→KITTI-C (robustez ante corrupciones).
-- Integración con el código de FIND para calcular estadísticas espectrales de la fuente y ejecutar adaptación en línea.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo de pensamiento (thinking mode), visión 2D, audio ni generación de texto.
+- Detección de objetos 3D (coches, peatones, ciclistas y otras clases) sobre nubes de puntos LiDAR.
+- Adaptación en tiempo de prueba sin etiquetas del dominio objetivo (online TTA).
+- Transferencia entre dominios: nuScenes a KITTI, Waymo a KITTI y KITTI a KITTI-C.
+- Robustez frente a corrupciones del sensor modeladas en KITTI-C.
+- Integración con el código de FIND para reproducir los experimentos del artículo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en robustez de detección LiDAR: usar los checkpoints como línea base fuente para reproducir los experimentos de adaptación del artículo arXiv:2611.09170 y comparar con otros métodos TTA.
-- Evaluación de transferencia entre sensores: emplear n2k.pth para estudiar cómo se degrada un detector entrenado en nuScenes al desplegarse sobre KITTI, y medir la mejora tras la adaptación en línea.
-- Benchmarking de corrupciones: usar k2c.pth para evaluar la resistencia del detector ante las corrupciones de KITTI-C y cuantificar la ganancia de FIND frente a no adaptar.
-- Desarrollo de pipelines de conducción autónoma: integrar el detector adaptado en un sistema de percepción que deba operar con sensores o condiciones distintas a las del entrenamiento original.
-- Reproducibilidad académica: servir como material de partida para replicar resultados de NeurIPS 2026 y como referencia para nuevas propuestas de TTA en detección 3D.
-- Estudio de métodos basados en frecuencia: analizar las estadísticas espectrales de la fuente y su relación con la invariancia de dominio en detectores LiDAR.
+- Reproducción de experimentos de TTA: cargar `n2k.pth` en el codebase de FIND para replicar la adaptación nuScenes a KITTI y comparar con los resultados del artículo.
+- Evaluación de robustez ante corrupciones: usar `k2c.pth` para estudiar la degradación y recuperación del detector en KITTI-C con distintos tipos de corrupción LiDAR.
+- Benchmarking de métodos de adaptación: emplear los checkpoints fuente como baseline fijo al comparar nuevas técnicas de TTA en detección 3D.
+- Transferencia entre sensores y ciudades: adaptar un detector entrenado en Waymo (`w2k.pth`) a datos de KITTI para analizar el impacto del cambio de sensor y geografía.
+- Investigación en percepción para conducción autónoma: validar pipelines de detección 3D en dominios no vistos sin coste de reetiquetado.
+- Docencia y formación: usar los tres checkpoints como material práctico para explicar domain shift y adaptación en línea en cursos de visión 3D.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al artículo arXiv:2611.09170 y al README de GitHub para los resultados experimentales, pero no incluye tablas numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño del backbone SECOND-IoU y del número de puntos por muestra.
-- GPU recomendadas: no disponible. Los detectores LiDAR 3D de la familia SECOND suelen ejecutarse en GPUs con al menos 8-16 GB de VRAM, pero no se confirma en la documentación.
-- ¿Cabe en GPU de consumo? No confirmado; el repositorio no especifica requisitos.
-- Opciones de despliegue: el código de referencia está en GitHub (https://github.com/llldx03/FIND); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,4 GB) sugiere que los pesos caben holgadamente en GPU de consumo, pero no se especifica el consumo en ejecución.
+- GPU recomendadas: no disponible en la información proporcionada; SECOND-IoU se ha ejecutado históricamente en GPUs tipo RTX 2080 Ti, RTX 3090, A100.
+- Compatibilidad con GPU de consumo: probable por el tamaño de los pesos, aunque no confirmado.
+- Opciones de despliegue: el codebase propio de FIND en GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dominio fuente | Tarea de adaptación | Licencia | Disponibilidad |
+| Modelo | Tipo | Dominio | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FIND (este artefacto) | SECOND-IoU + TTA | nuScenes, Waymo, KITTI | n2k, w2k, k2c | no disponible | Hugging Face + GitHub |
-| Alternativas TTA para detección 3D LiDAR | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FIND (este repo) | SECOND-IoU + TTA | LiDAR 3D | no aplica | no disponible | Hugging Face + GitHub |
+| SECOND-IoU original | Detector 3D | LiDAR 3D | no aplica | según implementación (OpenPCDet) | Código abierto |
+| Otros métodos TTA LiDAR | no disponible | LiDAR 3D | no aplica | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada.
+No se dispone de datos comparativos de rendimiento en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo generativo: no debe evaluarse con métricas de NLP ni usarse para tareas de texto.
-- La licencia no está declarada, lo que impide confirmar si se permite uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue en producción.
-- Solo se publican checkpoints fuente; el proceso de adaptación requiere código adicional del repositorio de GitHub y estadísticas espectrales de la fuente.
-- Riesgo de sobreajuste al dominio objetivo durante la adaptación en línea si no se controla el procedimiento; el artículo debe consultarse para los detalles.
-- No se documentan sesgos, pero los datasets de entrenamiento (nuScenes, Waymo, KITTI) tienen sesgos geográficos y de sensores que pueden propagarse.
-- Riesgo de fallo en dominios muy alejados de los tres datasets cubiertos; no hay evidencia de generalización a otros sensores o entornos.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validación comunitaria es mínima.
-- No se especifican requisitos de hardware, lo que dificulta planificar el despliegue.
+- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni generación.
+- La licencia no está especificada; debe consultarse el repositorio de GitHub antes de cualquier uso comercial.
+- Los checkpoints están pensados exclusivamente como punto de partida para la adaptación con FIND; su uso directo fuera de ese pipeline puede dar resultados subóptimos.
+- Solo cubre tres pares de dominios (nuScenes→KITTI, Waymo→KITTI, KITTI→KITTI-C); no se garantiza generalización a otros sensores o datasets.
+- No se documentan sesgos, tasas de alucinación ni métricas de error en la información disponible.
+- El repositorio tiene 0 descargas y 1 like, lo que indica una validación comunitaria muy limitada.
+- Requiere seguir el README de GitHub para instalación, preparación de datos y estadísticas espectrales; la model card por sí sola no es suficiente para reproducir los resultados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/llldx03/FIND
-- Paper: https://arxiv.org/abs/2611.09170
+- Artículo: https://arxiv.org/abs/2611.09170
 - Código: https://github.com/llldx03/FIND
 - README del código: https://github.com/llldx03/FIND#readme

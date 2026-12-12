@@ -36,28 +36,23 @@
   "sources": [
     {
       "title": "Japan - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Japan",
-      "snippet": "According to legend, Emperor Jimmu (descendant of Amaterasu) founded a kingdom in central Japan in 660 BC, beginning a …"
-    },
-    {
-      "title": "Travel Japan - Office national du tourisme japonais（Official Site)",
-      "url": "https://www.japan.travel/fr/fr/",
-      "snippet": "“Days on the Slopes. Nights with Sumo.” Tickets for “The Sumo Show HIRAKUZA in HAKUBA” Go on Sale, Monday, November 2! …"
+      "url": "https://en.m.wikipedia.org/wiki/Japan",
+      "snippet": "According to legend, Emperor Jimmu (descendant of Amaterasu) founded a kingdom in central Japan in 660 BC, beginning a …Read more"
     },
     {
       "title": "Japon — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Japon",
-      "snippet": "Il y a de plus des projets de dédoublement des grands axes routiers à travers les montagnes (projet nommé Japan corridor). Le …"
-    },
-    {
-      "title": "L'agence de voyage experte du Japon depuis 40 ans - Japan Experience",
-      "url": "https://www.japan-experience.com/fr",
-      "snippet": "Depuis plus de 40 ans, Japan Experience vous propose des voyages au Japon inoubliables, alliant liberté d’organisation et …"
+      "url": "https://fr.m.wikipedia.org/wiki/Japon",
+      "snippet": "Il y a de plus des projets de dédoublement des grands axes routiers à travers les montagnes (projet nommé Japan corridor). Le …Read more"
     },
     {
       "title": "Travel Japan - Japan National Tourism Organization (Official Site)",
       "url": "https://www.japan.travel/en/",
-      "snippet": "The official site of Japan National Tourism Organization is your ultimate Japan guide with tourist information for Tokyo, Kyoto, Osaka, …"
+      "snippet": "The official site of Japan National Tourism Organization is your ultimate Japan guide with tourist information for Tokyo, Kyoto, Osaka, …Read more"
+    },
+    {
+      "title": "Travel Japan - Office national du tourisme japonais（Official Site)",
+      "url": "https://www.japan.travel/fr/fr/",
+      "snippet": "Calligraphy Experience for Foreign Visitors to Japan Surpasses 1,000 Cumulative Participants in Just 5 Months Since Launch!"
     }
   ]
 }

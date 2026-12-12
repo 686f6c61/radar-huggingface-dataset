@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Aleph-Alpha/Bienenelfe-Mini-SFT",
+  "slug": "aleph-alpha-bienenelfe-mini-sft",
+  "author": "Aleph-Alpha",
+  "url": "https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-SFT",
+  "created_at": "2026-11-27T13:51:34.000Z",
+  "updated_at": "2026-12-12T09:09:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "vllm",
+  "languages": [
+    "de",
+    "en"
+  ],
+  "tags": [
+    "vllm",
+    "safetensors",
+    "bienenelfe1",
+    "moe",
+    "text-generation",
+    "conversational",
+    "de",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": 11924513024,
+  "parameters_human": "11.92B",
+  "storage_bytes": 23856280344,
+  "storage_human": "23.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

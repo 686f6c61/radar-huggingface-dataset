@@ -2,92 +2,88 @@
 
 ## Resumen
 
-`jxzhen/aec-2027-editx-lora` es un adaptador LoRA de edicion de audio, no un modelo completo. Lo desarrolla Jianxi Zheng como artefacto de participacion en la ICASSP 2027 Audio Editing Challenge (Agent Track, grupo GC-4). El adaptador se entrena sobre la base `stepfun-ai/Step-Audio-EditX` mediante un proceso de autodestilacion: el propio modelo base sintetiza en linea la salida de audio "editada" para cada par (audio fuente, instruccion de edicion) y el LoRA se ajusta contra esas muestras. El objetivo concreto es modificar la emocion de voz hablada en ingles (fear, happy, sad, angry).
+El modelo `jxzhen/aec-2027-editx-lora` es un adaptador LoRA para edición de audio, desarrollado por Jianxi Zheng para la pista de agentes (Agent Track) del ICASSP 2027 Audio Editing Challenge. No se trata de un modelo de lenguaje completo, sino de un conjunto de pesos de bajo rango que se monta sobre la base `stepfun-ai/Step-Audio-EditX`, un modelo multimodal de audio de StepFun. El adaptador aprende a transformar la representación acústica discreta de un audio de entrada según una instrucción de edición, en este caso restringida a cuatro emociones: miedo, alegría, tristeza e ira.
 
-El repositorio solo distribuye el adaptador (pesos propios), sin redistribuir la base ni el vocoder. El entrenamiento es extremadamente reducido: 12 pares de edicion, 24 pasos, LoRA con rango 16 y alpha 32. El proposito declarado es servir como evidencia de publicacion de pesos antes del 1 de octubre de 2026, requisito de elegibilidad de la competicion.
+El problema que aborda es la edición controlada de voz: dado un fragmento de habla y una orden textual, producir una versión editada coherente con esa orden. El autor emplea una estrategia de autodestilación: el propio modelo base sintetiza en línea los objetivos de entrenamiento a partir de pares (audio fuente, instrucción), y sobre esas muestras se ajusta el LoRA. El conjunto de datos efectivo es muy reducido: 12 pares de edición derivados de 60 audios de LibriSpeech dev-clean, con 24 pasos de entrenamiento y rango r=16.
 
-No se declara ningun resultado de evaluacion, ni comparativa con baselines oficiales, ni se ha realizado escucha humana. La relevancia actual es, por tanto, acotada al ambito del challenge y a la investigacion sobre adaptacion de bajo rango en modelos de audio generativo.
+La relevancia del artefacto es fundamentalmente procedimental y de competición: documenta de forma explícita la fecha de publicación (28 de septiembre de 2026), los checksums SHA-256 y la cadena de custodia de los pesos, requisitos impuestos por la organización para validar que todos los componentes de un agente estaban disponibles públicamente antes del 1 de octubre de 2026. No hay resultados de evaluación ni garantías de calidad más allá de su idoneidad como entrega de concurso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre modelo de lenguaje causal con tokenizer de audio y vocoder (base `stepfun-ai/Step-Audio-EditX`); no es un transformer completo propio |
-| Parametros totales | no disponible (adaptador LoRA con r=16, alpha=32, dropout=0.05; el numero de parametros del adaptador y del modelo base no se publica) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (longitud maxima de secuencia durante el entrenamiento del adaptador: 1280) |
-| Tipos de cuantizacion | no disponible (se distribuye en safetensors sin cuantizar) |
-| Idiomas soportados | en, zh (segun tags del repositorio); el entrenamiento del adaptador se limita a voz leida en ingles |
-| Licencia | Apache-2.0 (con NOTICE de atribucion a la base; no se redistribuyen pesos de terceros) |
-| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`), libreria pytorch, tamano del repo 0.1 GB |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base `stepfun-ai/Step-Audio-EditX`; el modelo base es un transformer multimodal de audio |
+| Parametros totales | no disponible (el adaptador ocupa 0,1 GB; el número de parámetros del LoRA no se declara) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (la configuración de entrenamiento usa max_seq=1280) |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; el modelo base se carga en bfloat16) |
+| Idiomas soportados | inglés (en) y chino (zh) según los metadatos; el entrenamiento efectivo se realizó sobre habla inglesa de LibriSpeech |
+| Licencia | Apache 2.0, con NOTICE de atribución y las restricciones de uso del modelo base aplicables al derivado |
+| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json` en `weights/files/`), con manifiesto `MANIFEST.json` y `SHA256SUMS.txt` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un modelo completo. Se monta sobre `stepfun-ai/Step-Audio-EditX`, que a su vez es un modelo de lenguaje causal con un tokenizer de audio y un vocoder (CosyVoice-300M-25Hz) para la sintesis final. El adaptador se carga con `transformers` y `peft` (`PeftModel.from_pretrained` sobre el subdirectorio `weights/files`), en tipo `bfloat16`. La inferencia de edicion de audio de extremo a extremo exige ademas el tokenizer de audio y el vocoder de la base, que este repositorio no incluye.
+El artefacto es un adaptador LoRA de rango 16, alpha 32 y dropout 0,05, entrenado con tasa de aprendizaje 1e-4 durante 8 épocas de 3 pasos cada una (24 pasos en total) y una longitud máxima de secuencia de 1280. El adaptador se aplica sobre `stepfun-ai/Step-Audio-EditX`, que aporta el tokenizador de audio, el codificador acústico discreto y el vocoder CosyVoice-300M-25Hz necesarios para la inferencia de extremo a extremo. La tarea aprendida es predecir la codificación acústica discreta del audio editado.
 
-El metodo de entrenamiento es una autodestilacion: para cada par (audio fuente, instruccion de edicion), el propio modelo base genera en linea el objetivo (la codificacion acustica discreta del audio "editado"), y el LoRA se ajusta contra esas muestras. El conjunto de fuente se compone de 68 audios, de los cuales 60 provienen de LibriSpeech `dev-clean` (16 kHz, 1.5-15 s, CC BY 4.0) y el resto son ejemplos propios del repositorio base. Del total, solo se usaron 12 pares de edicion de tipo emocional (fear, happy, sad, angry). La configuracion fue: LoRA r=16, alpha=32, dropout=0.05, lr=1e-4, 8 epocas x 3 pasos (24 pasos), max_seq=1280, semilla fija 20260928. El codigo de entrenamiento no se publica en este repositorio; se anuncia un paquete de reproduccion (imagen Docker + scripts + semilla) que se enviara a los organizadores en la verificacion del 7 de diciembre de 2026.
+El entrenamiento sigue un esquema de autodestilación: el profesor es el propio modelo base, que genera en línea el audio objetivo para cada par (fuente, instrucción). El pool de fuentes consta de 68 audios, 60 de ellos del subconjunto dev-clean de LibriSpeech (16 kHz, 1,5 a 15 s, licencia CC BY 4.0) y el resto ejemplos incluidos en el repositorio del modelo base. De ese pool, el LoRA se ajustó realmente con 12 pares de edición de tipo emocional (fear, happy, sad, angry). El código de entrenamiento no se publica en el repositorio; el autor prevé entregar a la organización un paquete reproducible en Docker con semilla fija 20260928 para la comprobación de reproducibilidad del 7 de diciembre de 2026.
 
 ## Capacidades
 
-- Edicion de audio guiada por instrucciones, restringida a edicion de emocion sobre voz hablada en ingles (fear, happy, sad, angry).
-- Adaptacion de bajo rango (LoRA) sobre un modelo base de edicion de audio; no funciona de forma autonoma sin `stepfun-ai/Step-Audio-EditX`, su tokenizer de audio y su vocoder.
-- Carga estandar mediante `transformers` + `peft`.
-- No se declara soporte de tool calling ni de function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso. La etiqueta `agent-track` se refiere a la categoria de competicion, no a capacidades de agente del adaptador.
-- Capacidades multilingues: los tags declaran en y zh, pero el entrenamiento se realizo exclusivamente sobre voz leida en ingles, por lo que no se garantiza comportamiento en otros idiomas.
-- No se declaran capacidades de vision, audio de entrada generico mas alla del pipeline de edicion, ni modo "thinking".
+- Edición de audio orientada a instrucciones: modifica la emoción de un fragmento de habla hacia miedo, alegría, tristeza o ira.
+- Generación de audio condicionada por el modelo base, a través de la representación acústica discreta que produce el adaptador.
+- Integración con el pipeline de `Step-Audio-EditX`: tokenizador de audio, modelo base y vocoder CosyVoice-300M-25Hz.
+- Soporte multilingüe declarado (inglés y chino) por herencia del modelo base, aunque el ajuste se hizo solo con habla inglesa.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, visión ni modo de pensamiento.
+- No se declaran capacidades de agente más allá de su uso como componente dentro de un agente de la competición.
 
 ## Casos de uso
 
-- Participacion en la ICASSP 2027 Audio Editing Challenge (Agent Track, GC-4): el adaptador se usa como componente de edicion de emociones dentro del sistema presentado al challenge, cumpliendo el requisito de publicacion de pesos previa al 1 de octubre de 2026.
-- Investigacion academica en edicion de emocion de voz: permite estudiar como un LoRA de rango 16 modifica la emocion de una locucion fuente sin reentrenar la base.
-- Reproduccion de pipelines de autodestilacion: sirve como caso de estudio para evaluar si un objetivo sintetizado por el propio modelo base basta para ajustar un adaptador util.
-- Prototipado rapido sobre voces LibriSpeech `dev-clean`: dado que los datos de origen son publicos y de 16 kHz, el adaptador es util para experimentar con edicion emocional sobre ese corpus concreto.
-- Generacion de material de prueba controlado para evaluar sistemas TTS o ASR: producir variantes emocionales de una misma locucion permite construir conjuntos de evaluacion con etiqueta conocida.
-- Analisis de robustez en adaptacion de bajo rango: con solo 12 pares y 24 pasos, es un caso extremo para medir hasta que punto un LoRA puede inducir un cambio de comportamiento perceptible.
+- Participación en el Agent Track del ICASSP 2027 Audio Editing Challenge: el adaptador se integra como componente de edición de emoción dentro de un agente que recibe instrucciones y audios y produce la edición solicitada, cumpliendo el requisito de publicación previa al 1 de octubre de 2026.
+- Investigación en autodestilación para edición de audio: sirve como referencia reproducible de un LoRA entrenado con objetivos sintetizados por el propio modelo base, útil para estudiar la viabilidad de esta técnica con muy pocos datos.
+- Prototipado de edición emocional de locuciones: dado un clip corto de habla leída en inglés, se puede probar la conversión de neutral a miedo, alegría, tristeza o ira para experimentos de percepción.
+- Evaluación de cadenas de custodia y reproducibilidad: el manifiesto de pesos y los checksums permiten auditar la integridad de los artefactos en flujos de revisión académica.
+- Docencia y demostraciones sobre adaptadores PEFT: el ejemplo mínimo de carga con `transformers` y `peft` sirve para ilustrar cómo montar un adaptador sobre un modelo base multimodal sin redistribuir sus pesos.
+- Base para futuros ajustes: el adaptador puede servir como punto de partida para ampliar el conjunto de instrucciones de edición (ritmo, timbre, estilo) en trabajos posteriores, siempre que se respeten las restricciones de uso del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que en esta fase no se ha realizado escucha humana, no se declara ninguna puntuacion de evaluacion y no se afirma comparabilidad con ninguna linea base oficial.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se realizaron pruebas de escucha humana ni se declaran métricas de evaluación, y que no se establece comparación con ninguna línea base oficial.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0.1 GB (safetensors), por lo que su almacenamiento es trivial.
-- La VRAM de inferencia depende del modelo base `stepfun-ai/Step-Audio-EditX` y de sus componentes auxiliares (tokenizer de audio y vocoder CosyVoice-300M-25Hz), cuyo consumo no se especifica en la informacion disponible.
-- No se dispone de datos sobre GPU recomendadas para este adaptador en concreto.
-- No se dispone de datos sobre si el pipeline completo cabe en GPU de consumo; dado que se carga en `bfloat16` con `transformers` y `peft`, la viabilidad dependera del peso total de la base, no del adaptador.
-- Opciones de despliegue: el ejemplo oficial usa `transformers` + `peft` cargando la base con `trust_remote_code=True`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- No se publican cifras de latencia ni de throughput.
+- VRAM estimada para el adaptador: inferior a 1 GB en safetensors (el repositorio completo ocupa 0,1 GB); el consumo real lo determina el modelo base `Step-Audio-EditX` y el vocoder CosyVoice-300M-25Hz.
+- VRAM para el conjunto completo: no disponible; depende de la carga del modelo base en bfloat16 y de sus componentes de audio, no cuantificada en la documentación.
+- GPU recomendadas: no disponible; no se especifican modelos concretos (A100, H100, RTX 4090 u otros).
+- Viabilidad en GPU de consumo: no disponible; el adaptador por sí solo es trivial, pero el modelo base y el vocoder condicionan el requisito real.
+- Opciones de despliegue: carga mediante `transformers` + `peft` con `trust_remote_code=True`, tal como muestra la model card; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de alternativas comparables en la informacion proporcionada. El unico punto de referencia es el propio modelo base:
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `jxzhen/aec-2027-editx-lora` | LoRA sobre Step-Audio-EditX | no disponible (adaptador de 0,1 GB) | no disponible | Apache 2.0 | Hugging Face y GitHub Release v1.0 |
+| `stepfun-ai/Step-Audio-EditX` (modelo base) | Modelo multimodal de audio | no disponible en la información proporcionada | no disponible | Apache 2.0 para el código; campo de licencia del modelo vacío | Hugging Face |
+| Alternativas de edición de audio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Tipo | Relacion |
-|---|---|---|
-| `jxzhen/aec-2027-editx-lora` | Adaptador LoRA de edicion de emocion | Objeto de esta ficha; licencia Apache-2.0 |
-| `stepfun-ai/Step-Audio-EditX` | Modelo base de edicion de audio | Base sobre la que se entrena el adaptador; su model card no declara campo de licencia y el repositorio no incluye fichero LICENSE independiente |
-
-No se han encontrado otros modelos comparables en los resultados de busqueda web, que no contenian informacion tecnica relevante.
+No se dispone de información sobre otros adaptadores o modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento con solo 12 pares de edicion y 24 pasos: la cobertura es muy estrecha y no se garantiza generalizacion.
-- Ambito limitado a edicion emocional (fear, happy, sad, angry) sobre voz leida en ingles; no se garantiza funcionamiento en otros idiomas, con ruido ni con multiples hablantes.
-- No se ha realizado escucha humana ni evaluacion objetiva; cualquier afirmacion de calidad carece de respaldo en los datos disponibles.
-- Riesgo de alucinacion acustica y de artefactos: al ser un adaptador de bajo rango sobre un objetivo autodestilado, no hay control explicito de fidelidad de contenido.
-- Sesgos potenciales derivados del corpus de origen (LibriSpeech `dev-clean`: dominio de lectura, hablantes acotados, ingles).
-- Uso restringido: la model card prohibe el uso para clonacion de voz no autorizada, suplantacion de identidad, fraude o cualquier fin enganoso, y extiende a este derivado el aviso de uso de la base.
-- Licencia: Apache-2.0, pero al ser una obra derivada su distribucion puede estar sujeta a la licencia del modelo base; la model card reconoce que el campo `license` de la base esta vacio y que no existe fichero `LICENSE` independiente en ese repositorio, por lo que la situacion de licencia de la base no esta completamente documentada.
-- Operativo: el adaptador no es autonomo; sin la base, el tokenizer de audio y el vocoder no produce audio.
-- Versionado: la model card contiene marcadores de posicion sin rellenar (fecha UTC de primera publicacion y commit ID de 40 caracteres), lo que puede complicar la verificacion de la evidencia de publicacion.
-- Integridad: cualquier resave o conversion de formato altera los checksums SHA-256; la model card exige conservar los ficheros originales y comunicar previamente cualquier conversion.
+- Entrenamiento con solo 12 pares de edición y 24 pasos: la cobertura es mínima y no garantiza generalización a otras emociones, hablantes o condiciones acústicas.
+- Restringido a habla inglesa de LibriSpeech dev-clean; no se garantiza su funcionamiento en chino, en audio con ruido ni en escenarios multihablante, pese a que los metadatos declaren en y zh.
+- Sin evaluación: no hay pruebas de escucha humana ni métricas objetivas, por lo que no puede afirmarse ninguna calidad de edición.
+- Riesgo de alucinación acústica: al ser un modelo generativo, puede producir artefactos o alteraciones no solicitadas en el audio editado.
+- Sesgos: la fuente es habla leída de dominio público, con posibles sesgos de acento, género y estilo propios de LibriSpeech.
+- Restricciones de uso: prohibido el clonado de voz no autorizado, la suplantación de identidad, el fraude y cualquier uso engañoso; las limitaciones del modelo base se aplican también al derivado.
+- Licencia: Apache 2.0 para el adaptador, con la advertencia de que los productos de destilación o ajuste son obras derivadas y su distribución puede quedar sujeta a la licencia del modelo base, cuyo campo de licencia está vacío y cuyo archivo LICENSE no existe en el repositorio.
+- Integridad: cualquier conversión de formato altera los checksums; la organización exige conservar los pesos originales y notificar previamente cualquier conversión.
+- Uso previsto limitado a la competición y a la investigación académica.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jxzhen/aec-2027-editx-lora
-- Modelo base: https://huggingface.co/stepfun-ai/Step-Audio-EditX
-- Corpus de origen (LibriSpeech, OpenSLR SLR12): https://www.openslr.org/12
-- Release de GitHub anunciado en la model card (placeholder, sin confirmar): https://github.com/jxzhen/aec-2027-editx-lora/releases/tag/v1.0
-- Contacto del autor: hunan08182026@126.com
-- Resultados de busqueda web: no contenian informacion tecnica relevante sobre el modelo.
+- Modelo en Hugging Face: https://huggingface.co/jxzhen/aec-2027-editx-lora
+- Commit de publicación (evidencia temporal): https://huggingface.co/jxzhen/aec-2027-editx-lora/commit/b6d1621d583e6109ccc09f3e2dbe67b8d1820494
+- GitHub Release v1.0: https://github.com/jxzhen/aec-2027-editx-lora/releases/tag/v1.0
+- Modelo base Step-Audio-EditX: https://huggingface.co/stepfun-ai/Step-Audio-EditX
+- Corpus LibriSpeech (OpenSLR SLR12): https://www.openslr.org/12

@@ -2,50 +2,48 @@
 
 ## Resumen
 
-PLM es un modelo publicado en Hugging Face por el usuario justuswill bajo licencia Apache 2.0. En el momento de redactar esta ficha, la model card del repositorio contiene unicamente el texto "Coming Soon...", sin ninguna descripcion tecnica, arquitectura, tamano ni datos de entrenamiento. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes), lo que sugiere que se trata de un artefacto recien creado o de un placeholder a la espera de publicacion definitiva.
+PLM es un modelo publicado en Hugging Face por el usuario justuswill bajo licencia Apache 2.0. El repositorio, creado el 10 de noviembre de 2026 y actualizado dos días después, contiene unicamente pesos en formato safetensors y una model card cuyo unico contenido es la cadena "Coming Soon...". No se ha publicado ninguna descripcion del modelo, arquitectura, datos de entrenamiento ni capacidades.
 
-No es posible determinar que problema resuelve, que arquitectura emplea ni en que categoria encaja (lenguaje, vision, multimodal u otra). La unica informacion fiable disponible es el identificador del repositorio, el autor, la licencia declarada y las marcas temporales de creacion y actualizacion (10 de noviembre de 2026, con apenas un minuto de diferencia entre ambas).
+El unico dato cuantitativo disponible es el tamano del repositorio, 43,4 GB, que sugiere un modelo de gran tamano (compatible con un rango aproximado de 20 a 40 mil millones de parametros en precision de 16 bits, aunque esta estimacion no puede confirmarse sin acceso a los archivos de pesos). No hay informacion sobre el pipeline declarado, los idiomas soportados ni resultados de evaluacion.
 
-Dado que no hay pesos documentados, pipeline declarado ni idiomas soportados, esta ficha debe interpretarse como un registro del estado actual del repositorio y no como una evaluacion tecnica del modelo. Cualquier dato distinto de los explicitados a continuacion debe considerarse no disponible.
+Dado que la model card esta vacia y no existen descargas ni interacciones registradas, PLM debe considerarse un modelo en estado embrionario o no documentado. Cualquier evaluacion de sus capacidades requeriria inspeccionar directamente los tensores del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Parametros totales | no disponible (el repo de 43,4 GB sugiere un orden de magnitud de decenas de miles de millones, sin confirmar) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM), un modelo hibrido ni ninguna otra variante. Tampoco se indica el numero de parametros, la longitud de contexto nativa ni la tokenizacion empleada.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composicion del corpus, el uso de tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, destilacion, etc.). El unico indicio del estado del proyecto es el texto "Coming Soon..." de la model card, que apunta a una publicacion incompleta.
+El unico indicio estructural es la presencia de pesos en formato safetensors en un repositorio de 43,4 GB, lo que es coherente con un modelo de gran tamano distribuido en varios shards, pero no permite inferir nada sobre su diseno interno.
 
 ## Capacidades
 
-- No se han documentado capacidades de generacion de texto, razonamiento, codigo, matematicas, vision o audio.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre comportamiento agentico o razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se declara ningun modo especial (thinking mode, vision, audio, decodificacion extendida).
-- El pipeline de Hugging Face no esta definido, por lo que no se puede confirmar la tarea para la que el modelo esta pensado.
+- No se ha documentado ninguna capacidad en la informacion disponible.
+- No hay evidencia de soporte de tool calling ni function calling.
+- No hay evidencia de capacidades de agente o razonamiento multi-paso.
+- No hay informacion sobre capacidades multilingues.
+- No hay informacion sobre modos especiales (thinking, vision, audio).
+- No se ha publicado informacion sobre generacion de codigo, matematicas o razonamiento.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre arquitectura, tamano, contexto y capacidades. A modo de orientacion sobre que habria que verificar antes de plantear un uso en produccion:
-
-- Evaluacion previa obligatoria: antes de cualquier integracion, habria que confirmar que el repositorio contiene pesos reales y no solo metadatos; actualmente no hay evidencia de artefactos utilizables.
-- Verificacion de la tarea declarada: al no existir pipeline asignado, no se puede saber si el modelo esta orientado a clasificacion, generacion, embeddings u otra tarea.
-- Analisis de la tokenizacion y del contexto: sin estos datos no se puede disenar un pipeline de inferencia con garantias.
-- Prueba de calidad en el dominio objetivo: cualquier caso de uso (atencion al cliente, generacion de codigo, analisis documental) requeriria una evaluacion empirica previa que hoy no es posible plantear.
-- Auditoria de licencia y procedencia de datos: la licencia Apache 2.0 permite uso comercial, pero la ausencia de informacion sobre el dataset de entrenamiento impide evaluar riesgos de contaminacion o sesgo.
-- Monitorizacion en staging: si en el futuro se publican pesos, el primer paso seria desplegar en un entorno aislado con pruebas de regresion antes de considerar produccion.
+- Evaluacion exploratoria de pesos: un investigador podria descargar los safetensors e inspeccionar las dimensiones de los tensores para determinar la arquitectura real y el numero de parametros antes de plantear cualquier uso.
+- Pruebas de inferencia controladas: dado que no hay model card, cualquier uso requeriria construir manualmente la configuracion de carga (tokenizer, config.json) y validar el comportamiento en tareas simples antes de confiar en el modelo.
+- Fine-tuning experimental: la licencia Apache 2.0 permite modificar y redistribuir el modelo, por lo que podria servir como base para experimentos internos una vez verificada su naturaleza.
+- Investigacion sobre modelos no documentados: el caso resulta util para estudiar practicas de publicacion en Hugging Face y los riesgos de repositorios sin documentacion.
+- No se recomienda su uso en produccion, atencion al cliente, generacion de codigo ni ningun escenario real hasta que el autor publique especificaciones y evaluaciones.
+- No se puede planificar su despliegue en pipelines de CI/CD, agentes o sistemas RAG sin conocer contexto, tokenizer y comportamiento.
 
 ## Benchmarks y rendimiento
 
@@ -53,28 +51,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del numero de parametros, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no confirmadas; no se ha verificado que existan pesos en formatos compatibles (safetensors, GGUF, etc.).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precision. Un repositorio de 43,4 GB en safetensors sugiere que la carga en precision de 16 bits requeriria del orden de 45-50 GB de VRAM, pero esto es una estimacion basada solo en el tamano del repo.
+- GPU recomendadas: no disponible. Por el tamano del repositorio, serian necesarias GPU con 48 GB o mas (A100 80 GB, H100, L40S) si se carga en 16 bits, sin confirmacion del autor.
+- Compatibilidad con GPU de consumo: improbable en configuracion completa; posible solo mediante cuantizacion, que no se distribuye en el repositorio.
+- Opciones de despliegue: no documentadas. Al no existir archivos GGUF ni configuracion publicada, llama.cpp u Ollama no serian utilizables sin conversion manual. vLLM o TGI requeririan una configuracion construida a mano.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la categoria, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables (mismo rango de parametros, mismo tipo de licencia o misma funcion).
+No disponible. No se puede establecer una comparativa fiable sin conocer la arquitectura, el tamano y las capacidades del modelo, y no hay informacion que permita identificar alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card contiene unicamente "Coming Soon...", sin informacion tecnica verificable.
-- No se ha confirmado la existencia de pesos descargables; el repositorio podria ser un placeholder.
-- Se desconoce la composicion del dataset de entrenamiento, por lo que no se pueden evaluar sesgos conocidos ni riesgos de contaminacion.
-- El riesgo de alucinacion no puede caracterizarse sin datos de evaluacion.
-- No hay informacion sobre limitaciones de contexto o cobertura idiomatica.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero la ausencia de documentacion sobre el origen de los datos impide descartar obligaciones adicionales derivadas de las fuentes de entrenamiento.
-- No se debe desplegar en produccion sin una evaluacion empirica previa y sin verificar la integridad de los artefactos publicados.
-- Las marcas temporales del repositorio (creado y actualizado el 10 de noviembre de 2026 con un minuto de diferencia) indican una publicacion inicial sin desarrollo posterior documentado.
+- Ausencia total de documentacion: la model card solo contiene "Coming Soon...", por lo que no hay garantias sobre el comportamiento del modelo.
+- Riesgo elevado de alucinacion y comportamiento impredecible al no existir evaluaciones publicadas.
+- Imposibilidad de verificar sesgos, calidad multilingue o limites de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero la falta de especificaciones hace desaconsejable cualquier despliegue en produccion.
+- El repositorio no registra descargas ni interacciones, lo que sugiere que no ha sido validado por la comunidad.
+- El tamano de 43,4 GB implica costes de almacenamiento y de inferencia significativos sin beneficio demostrado.
+- No se debe asumir que el modelo funciona con tokenizers o configuraciones estandar; habria que verificarlo manualmente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/justuswill/PLM
+- Hugging Face: https://huggingface.co/justuswill/PLM
 - No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.

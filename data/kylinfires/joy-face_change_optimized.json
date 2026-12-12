@@ -47,11 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "kylinfires (Joy) - Hugging Face",
-      "url": "https://huggingface.co/kylinfires",
-      "snippet": "Explore a 13‑view 3DGS model gallery interactively. kylinfires. about 9 hours ago. models 0. None public yet. datasets 0"
-    }
-  ]
+  "sources": []
 }

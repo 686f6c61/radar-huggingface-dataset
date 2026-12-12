@@ -2,75 +2,78 @@
 
 ## Resumen
 
-RiT_ckpts es el repositorio de checkpoints oficiales en PyTorch del trabajo "What kills v-prediction? A Patch-wise PCA Perspective on Pixel-Space Flow Matching", aceptado como Spotlight en NeurIPS 2026. Lo firman Tianze Luo, Haofeng Huang y Yuan Yao, de la Universidad de Tsinghua. No se trata de un modelo de lenguaje, sino de un conjunto de pesos para modelos generativos de imagen que operan en espacio de píxeles mediante flow matching, un paradigma alternativo a los modelos de difusión latente tipo Stable Diffusion.
+RiT_ckpts es el repositorio de checkpoints oficiales en PyTorch del trabajo "What kills v-prediction? A Patch-wise PCA Perspective on Pixel-Space Flow Matching", aceptado como Spotlight en NeurIPS 2026. Lo desarrollan Tianze Luo, Haofeng Huang y Yuan Yao, del grupo THUMAI-Lab de la Universidad de Tsinghua. No se trata de un modelo de lenguaje conversacional, sino de un conjunto de pesos para modelos generativos de imagen que operan en espacio de píxeles mediante flow matching.
 
-El trabajo aborda un problema técnico concreto: la parametrización v-prediction, ampliamente usada en modelos de difusión y flow matching, presenta patologías de entrenamiento cuya causa no estaba bien caracterizada. Los autores la analizan desde una perspectiva de PCA por parches y proponen el método RiT (nombre que da título al repositorio). El repositorio contiene únicamente los checkpoints y el `config.yaml` asociado a cada uno; el código de entrenamiento, inferencia y evaluación vive en el repositorio de GitHub del proyecto.
+El trabajo investiga por qué la parametrización v-prediction (predicción de velocidad) rinde peor que otras alternativas en modelos de difusión y flow matching en espacio de píxeles, y propone un análisis basado en PCA por parches para explicar el fenómeno. Los checkpoints publicados permiten reproducir los experimentos y evaluaciones descritos en el artículo.
 
-El tamaño del repositorio, 396,3 GB, indica que se trata de pesos de modelos de imagen de gran escala, no de un modelo único. No hay información pública sobre número de parámetros, arquitectura exacta, datos de entrenamiento ni resultados numéricos en la model card proporcionada. La licencia es MIT.
+El repositorio ocupa 396,3 GB y contiene múltiples modelos con sus respectivos directorios `ckpts/` y ficheros `config.yaml`. La licencia es MIT. No hay información pública sobre el número de parámetros, la longitud de contexto (no aplica a un modelo generativo de imagen en el sentido habitual) ni los idiomas soportados, ya que no es un modelo lingüístico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo generativo de imagen en espacio de píxeles basado en flow matching; detalles en el paper) |
+| Arquitectura | Modelo generativo de imagen basado en flow matching en espacio de píxeles, con análisis PCA por parches (detalles exactos no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a generación de imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | checkpoints de PyTorch (`.ckpt`/`.pt`), acompañados de `config.yaml` por modelo |
+| Formato de pesos | Checkpoints PyTorch (`.ckpt`/`.pt`), acompañados de `config.yaml` por modelo |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna de los modelos. Por el título y el contexto del paper, se trata de modelos de flow matching que operan directamente en espacio de píxeles (pixel-space flow matching), en contraposición a los enfoques de difusión latente. El análisis central del trabajo es un estudio de PCA por parches sobre la parametrización v-prediction, que identifica por qué esta parametrización degrada el entrenamiento en dicho espacio. El método RiT es la propuesta derivada de ese análisis.
+La información disponible indica que se trata de modelos de flow matching en espacio de píxeles, una familia de modelos generativos que aprenden un campo de velocidades que transforma ruido en imágenes directamente en el espacio de píxeles, sin autoencoder latente intermedio. El artículo propone un análisis mediante PCA aplicado por parches para estudiar el comportamiento de la parametrización v-prediction y explicar sus deficiencias frente a alternativas como x-prediction o predicción de ruido.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO (poco habituales en generación de imagen). Tampoco se documentan innovaciones de inferencia como decodificación especulativa. Para cualquier detalle de entrenamiento, composición del dataset o hiperparámetros, es necesario consultar el paper en OpenReview y el repositorio de GitHub.
+No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO (no aplicables habitualmente a modelos generativos de imagen). Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. El repositorio incluye varios checkpoints, cada uno con su `config.yaml`, lo que sugiere configuraciones experimentales distintas que el usuario debe conservar junto a los pesos al descargarlos.
 
 ## Capacidades
 
-- Generación de imágenes en espacio de píxeles mediante flow matching (los checkpoints están pensados para inferencia con el código de RiT).
-- Análisis y reproducción de los experimentos del paper sobre v-prediction y PCA por parches.
-- Servir como pesos de referencia para comparativas frente a parametrizaciones alternativas (x-prediction, epsilon-prediction) en flow matching.
-- No se documentan capacidades de texto, código, matemáticas, visión por comprensión, tool calling, agentes ni multilingüismo: es un modelo generativo de imagen.
-- No se indica soporte de thinking mode, audio ni otras modalidades.
+- Generación de imágenes en espacio de píxeles mediante flow matching.
+- Reproducción de los experimentos del artículo sobre parametrizaciones de predicción (v-prediction frente a alternativas).
+- Análisis de componentes principales por parches para estudiar la dinámica de entrenamiento.
+- Evaluación comparativa de distintos checkpoints según su `config.yaml` asociado.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, multilingüismo ni modos de pensamiento, al no ser un modelo de lenguaje.
+- No se documentan capacidades de visión por comprensión (el modelo genera imágenes, no las interpreta).
 
 ## Casos de uso
 
-- Reproducción de resultados académicos: cargar los checkpoints con el `config.yaml` correspondiente y ejecutar los scripts de evaluación del repositorio de GitHub para verificar las conclusiones del paper sobre v-prediction.
-- Investigación en flow matching en espacio de píxeles: usar los pesos como línea base para estudiar parametrizaciones alternativas y su estabilidad de entrenamiento.
-- Análisis de PCA por parches: emplear los checkpoints para inspeccionar la estructura espectral de las representaciones internas y validar la hipótesis del paper.
-- Generación de imágenes sin VAE: al operar en espacio de píxeles, permite estudiar pipelines que evitan el codificador latente y sus artefactos de reconstrucción.
-- Experimentos de ablation: comparar los distintos checkpoints del repositorio (cada uno con su `config.yaml`) para aislar el efecto de la parametrización y de los componentes del método RiT.
-- Docencia y formación: material de referencia para cursos de generación generativa avanzada que quieran ilustrar las diferencias entre difusión latente y flow matching en píxeles.
+- Investigación académica sobre flow matching: el repositorio permite reproducir los experimentos del artículo y validar el análisis PCA por parches en espacio de píxeles.
+- Estudio de parametrizaciones de difusión: comparar v-prediction con x-prediction u otras variantes usando los checkpoints publicados y sus configuraciones.
+- Generación de imágenes sin autoencoder latente: útil para pipelines que requieren salida directa en píxeles y quieren evitar artefactos de decodificación VAE.
+- Baseline para nuevos métodos generativos: sirve como referencia reproducible (licencia MIT) en trabajos que propongan mejoras sobre flow matching en píxeles.
+- Docencia y formación: material práctico para cursos sobre modelos generativos, con pesos y configuración listos para cargar en PyTorch.
+- Análisis de dinámica de entrenamiento: el enfoque PCA por parches puede reutilizarse para diagnosticar el comportamiento de otros modelos generativos.
+- Evaluación de robustez de checkpoints: al incluir varios modelos, permite estudiar la estabilidad de distintas configuraciones de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite al paper de OpenReview y al repositorio de GitHub para las métricas (FID, etc.) y las comparativas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 396,3 GB, lo que sugiere múltiples checkpoints de modelos de imagen de gran tamaño; la VRAM necesaria para cargar uno solo de ellos no está documentada.
-- GPU recomendadas: no disponible. Por el volumen de pesos, es previsible que requiera GPUs de datacenter (A100, H100) para entrenamiento y evaluación, pero no se confirma en la información proporcionada.
-- ¿Cabe en GPU de consumo? No disponible. Sin conocer el número de parámetros por checkpoint, no puede determinarse.
-- Opciones de despliegue: el autor indica que se use el repositorio de GitHub (https://github.com/luotianze666/RiT) para entorno, entrenamiento, inferencia y evaluación. No se mencionan vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no aplicables aquí).
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (396,3 GB) sugiere múltiples checkpoints de gran tamaño; cada checkpoint individual podría requerir decenas de GB de VRAM, pero no se especifica.
+- GPU recomendadas: no disponible. Por el volumen de los checkpoints, es probable que se requieran GPUs de datacenter (A100, H100) para cargar los modelos completos, pero no se confirma.
+- Compatibilidad con GPU de consumo: no disponible; depende del tamaño de cada checkpoint individual, que no se detalla.
+- Opciones de despliegue: PyTorch (según el repositorio oficial en GitHub). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparativas con otros modelos de flow matching en espacio de píxeles ni con modelos de difusión latente, y no se dispone de datos de parámetros o rendimiento para establecer una tabla rigurosa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (flow matching en espacio de píxeles con análisis PCA por parches), ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Es un repositorio de checkpoints de investigación, no un modelo listo para producción: no incluye pipeline de inferencia ni model card con instrucciones de uso más allá de remitir al repositorio de GitHub.
-- No hay información sobre sesgos, calidad de generación ni comportamiento en dominios concretos; no puede evaluarse el riesgo de alucinación visual o de contenido inapropiado sin ejecutar el modelo.
-- El repositorio pesa 396,3 GB, lo que exige almacenamiento considerable y descargas largas; conviene descargar solo el checkpoint y el `config.yaml` necesarios.
-- Es imprescindible mantener cada `config.yaml` junto a su directorio `ckpts/`, tal como advierte el autor; de lo contrario la carga puede fallar.
-- La licencia MIT permite uso comercial, pero al ser un trabajo académico de NeurIPS conviene citar el paper y verificar las licencias de los datasets subyacentes (no documentadas aquí).
-- No se especifican los idiomas ni el dominio de las imágenes de entrenamiento, por lo que el rendimiento fuera de la distribución del dataset es incierto.
+- No es un modelo de lenguaje: no debe evaluarse ni desplegarse como tal; las expectativas de contexto, idiomas o tool calling no aplican.
+- Información técnica incompleta: no se publican número de parámetros, dataset de entrenamiento ni métricas de rendimiento en la información disponible.
+- Tamaño del repositorio elevado (396,3 GB): requiere almacenamiento considerable y posiblemente descarga selectiva de checkpoints.
+- Dependencia de la configuración: cada checkpoint necesita su `config.yaml` correspondiente; una carga incorrecta puede producir resultados inválidos.
+- Licencia MIT: permite uso comercial y modificación, pero conviene revisar el repositorio de código para dependencias de terceros con licencias distintas.
+- Riesgo de sesgos y alucinación: no aplica en el sentido lingüístico, pero los modelos generativos de imagen pueden reproducir sesgos presentes en sus datos de entrenamiento, no documentados aquí.
+- Sin garantías de producción: al ser checkpoints de investigación (Spotlight NeurIPS), no se documenta soporte, mantenimiento ni estabilidad de API.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/luotianze666/RiT_ckpts
-- Paper (OpenReview): https://openreview.net/forum?id=FwWaPhPb2O
-- Repositorio de código: https://github.com/luotianze666/RiT
+- Artículo (arXiv): https://arxiv.org/abs/2611.12852
+- Repositorio de código: https://github.com/THUMAI-Lab/RiT

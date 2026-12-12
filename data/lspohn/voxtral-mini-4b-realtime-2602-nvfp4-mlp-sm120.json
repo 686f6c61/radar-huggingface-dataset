@@ -48,16 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "tryambientai/Voxtral-Mini-4B-Realtime-2602-gguf · Hugging Face",
-      "url": "https://huggingface.co/tryambientai/Voxtral-Mini-4B-Realtime-2602-gguf",
-      "snippet": "Voxtral Mini 4B Realtime 2602 Voxtral Mini 4B Realtime 2602 is a multilingual, realtime speech-transcription model and among the first open-source solutions to achieve accuracy comparable to offline systems with a delay of <500ms. It supports 13 languages and outperforms existing open-source baselines across a range of tasks, making it ideal for applications like voice assistants and live ..."
-    },
-    {
-      "title": "mistralai/Voxtral-Mini-4B-Realtime-2602 · Hugging Face",
-      "url": "https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602",
-      "snippet": "Voxtral Mini 4B Realtime 2602 is a multilingual, realtime speech-transcription model and among the first open-source solutions to achieve accuracy comparable to offline systems with a delay of <500ms. It supports 13 languages and outperforms existing open-source baselines across a range of tasks ..."
-    }
-  ]
+  "sources": []
 }

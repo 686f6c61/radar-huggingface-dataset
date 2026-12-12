@@ -2,124 +2,105 @@
 
 ## Resumen
 
-`changh95/gemma4-31b-it-dflash` es un paquete de despliegue, no un modelo entrenado desde cero. Empaqueta los pesos de `google/gemma-4-31B-it` (revision `842da37`) junto con un modelo borrador de decodificacion especulativa, `RedHatAI/gemma-4-31B-it-speculator.dflash2` (revision `b0cd01b`), para servirlos sobre hardware Tenstorrent: una QuietBox 2 con un mesh de cuatro chips Blackhole (P300x2). El autor del paquete es el usuario de Hugging Face `changh95`, y la distribucion se realiza mediante `tt-model-manager` 0.1.0 con esquema de manifiesto 5.1.
+`changh95/gemma4-31b-it-dflash` es un paquete de despliegue, no un modelo entrenado desde cero. Empaqueta los pesos de `google/gemma-4-31B-it` (commit `842da37`) junto con un modelo borrador de decodificación especulativa, `RedHatAI/gemma-4-31B-it-speculator.dflash2` (commit `b0cd01b`), para servirlos con vLLM sobre hardware Tenstorrent. El autor, changh95, lo publica mediante `tt-model-manager` 0.1.0 con esquema de manifiesto 5.1, y el repositorio ocupa 10,8 GB.
 
-El objetivo es ofrecer una via de inferencia OpenAI-compatible sobre aceleradores Tenstorrent, con dos perfiles de servicio: `single-user`, que ejecuta un motor de decodificacion residente (un programa persistente por chip y paso de decodificacion) con decodificacion especulativa DFlash2 y hasta 262.144 tokens de contexto, y `batch`, que atiende hasta 32 usuarios concurrentes sobre la ruta de decodificacion estandar de ttnn. El paquete incluye la configuracion de cuantizacion en dispositivo: proyecciones en BF4 (`bfloat4_b`), cabeza LM y cache KV en BF8.
+El objetivo es ofrecer un endpoint compatible con la API de OpenAI sobre una QuietBox 2 (P300x2, malla de 4 chips Blackhole con paralelismo tensorial), con dos perfiles de servicio: `single-user` (un usuario sobre un motor de decodificación residente con decodificación especulativa DFlash2) y `batch` (hasta 32 usuarios sobre un motor de lote residente, sin especulación). Ambos perfiles soportan una ventana de contexto de 262.144 tokens y usan prefill por buckets paginados, de modo que la memoria del dispositivo no crece con el número de longitudes de prompt distintas.
 
-La relevancia es acotada pero concreta: demuestra el despliegue de un modelo de 31B con contexto de 262K sobre silicio no-GPU (Blackhole de Tenstorrent) con un servidor compatible con la API de OpenAI, e incluye mediciones de latencia y throughput por perfil. No obstante, el propio autor documenta una perdida medible de calidad en generacion de codigo atribuida a los pesos BF4, y el repositorio no declara licencia, idiomas ni pipeline.
+La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue para una plataforma concreta (Tenstorrent Blackhole), no de un modelo nuevo con benchmarks propios. Las capacidades reales son las del modelo base Gemma 4 31B, sobre el que esta model card no aporta especificaciones de entrenamiento, licencia ni idiomas. Todo lo que sigue distingue entre lo que la información proporcionada afirma y lo que no está disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base `google/gemma-4-31B-it`); paquete de despliegue con decodificacion especulativa DFlash2 sobre 4 chips Blackhole en tensor-parallel |
-| Parametros totales | 31B (segun el nombre del modelo base; no se detalla en la informacion disponible) |
+| Arquitectura | Modelo base transformer (Gemma 4 31B, según nomenclatura del autor); despliegue con decodificación especulativa DFlash2 sobre vLLM |
+| Parametros totales | 31B (según el identificador del modelo base; no confirmado en la información disponible) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens en ambos perfiles (`single-user` y `batch`) |
-| Tipos de cuantizacion | BF4 (`bfloat4_b`) en proyecciones; BF8 en cabeza LM y cache KV |
+| Longitud de contexto | 262.144 tokens en todos los perfiles |
+| Tipos de cuantizacion | Pesos en dispositivo: BF4 (bfloat4_b) en proyecciones, BF8 en LM head y caché KV; no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (el paquete no declara licencia; la del modelo base `google/gemma-4-31B-it` no se detalla en la informacion proporcionada) |
-| Formato de pesos | Pesos originales de `google/gemma-4-31B-it` descargados aparte; conversion interna a pesos en dispositivo (22 GB convertidos a partir de un checkpoint de 59 GB). No se indica safetensors ni GGUF |
+| Licencia | no disponible |
+| Formato de pesos | Pesos de `google/gemma-4-31B-it` descargados aparte al caché de Hugging Face; imagen Docker con manifiesto de `tt-model-manager` (esquema 5.1) |
+| Hardware objetivo | P300x2 (QuietBox 2), malla (1, 4) Blackhole, tensor-parallel sobre 4 chips |
+| Perfiles de servicio | `single-user` (por defecto) y `batch` (hasta 32 usuarios) |
+| Servidor | Compatible con OpenAI, puerto 20000 (o el siguiente libre) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ningun modelo: distribuye el checkpoint `google/gemma-4-31B-it` y un borrador especulativo `RedHatAI/gemma-4-31B-it-speculator.dflash2`. La inferencia se ejecuta en un mesh `(1, 4)` de chips Blackhole con tensor-parallel sobre cuatro chips. En el perfil `single-user` se emplea un motor de decodificacion residente: un programa persistente por chip por cada paso de decodificacion, combinado con decodificacion especulativa DFlash2. La especulacion se aplica tanto a peticiones greedy como a peticiones con muestreo (temperature, top_p, top_k).
+La información disponible no describe el entrenamiento del modelo base: no hay número de tokens, composición del dataset ni detalles de RLHF o DPO. Lo que sí se documenta es la capa de despliegue. El perfil `single-user` ejecuta un motor de decodificación residente con un programa persistente por chip y paso de decodificación, y aplica decodificación especulativa DFlash2, un método que emplea un modelo de difusión por bloques ligero para proponer varios tokens candidatos de golpe (según la descripción del modelo `z-lab/gemma-4-31B-it-DFlash`). El perfil `batch` mantiene un motor de lote residente que elige su anchura de decodificación según el número de usuarios vivos (R = 1, 8 o 32) y no especula.
 
-La conversion de pesos en el primer arranque reduce el checkpoint de 59 GB a 22 GB de pesos convertidos, con proyecciones en BF4 y cabeza LM y cache KV en BF8. La compilacion de kernels se realiza una sola vez por host (unos 9,5 minutos) y la conversion de pesos del motor residente tarda unos 70 segundos. El paquete ocupa unos 31 GB en disco (`~/.cache/tt-model/gemma4-31b-it-dflash`: 22 GB de pesos convertidos y 9 GB de kernels compilados). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+Las innovaciones de ingeniería documentadas son tres. Primero, el prefill por buckets paginados: un conjunto fijo de programas de prefill construidos al arrancar, de modo que la memoria del dispositivo deja de crecer con el número de longitudes de prompt distintas servidas. Segundo, el almacenamiento en anillo por usuario de las capas de ventana deslizante en el perfil `batch`, que permite admitir más usuarios a contexto largo. Tercero, el caché de prefijos (actualización 5): un punto de guardado cada 8.192 tokens en un pool fijo del dispositivo, con 4 puntos en `batch` (máximo 2 por petición) y 2 en `single-user`; un acierto reanuda desde el punto guardado y recalcula al menos 2.080 tokens.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (thinking) activado por defecto; se desactiva por peticion con `"chat_template_kwargs": {"enable_thinking": false}`.
-- Generacion de codigo, con calidad reducida en esta build BF4 respecto a una build BF8 del mismo modelo (ver limitaciones).
-- Tool calling en el perfil `single-user`: el parser `gemma4` de vLLM procesa llamadas a herramientas con `tool_choice: "auto"`. El perfil `batch` no soporta tool calling.
-- Decodificacion especulativa en `single-user` sobre peticiones greedy y muestreadas (temperature, top_p, top_k); las penalizaciones y top_k superior a 32 se sirven sin especulacion.
-- Servidor compatible con la API de OpenAI en el puerto 20000 (o el siguiente libre), con endpoint `/v1/chat/completions`.
-- Contexto largo de hasta 262.144 tokens en ambos perfiles.
-- Muestreo por defecto segun la configuracion de generacion del modelo (temperature 1.0, top_p 0.95) con top_k 20; `"temperature": 0` para greedy.
-- Soporte de logprobs en el perfil `batch` (no en `single-user`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision o audio: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento: el modo de pensamiento está activado por defecto y se desactiva por petición con `"chat_template_kwargs": {"enable_thinking": false}`.
+- Decodificación especulativa en `single-user` tanto en modo greedy como en muestreo (temperature, top_p, top_k); las penalizaciones y top_k superior a 32 se sirven sin especulación.
+- Tool calling en `single-user` mediante el parser `gemma4` de vLLM con `tool_choice: "auto"`; el perfil `batch` no tiene tool calling.
+- Caché de prefijos en ambos perfiles: una petición que repite el inicio de un prompt anterior (siguiente turno de chat, system prompt compartido) reanuda desde un punto guardado si cumple las condiciones (al menos 8.192 tokens compartidos, longitud mínima de 10.272 tokens).
+- Servicio multiusuario: `batch` admite hasta 32 usuarios con anchura de decodificación adaptativa.
+- Capacidades multimodales, de audio o multilingües: no disponible en la información proporcionada.
+- Logprobs: solo en `batch`, sobre el paso muestreado en host.
 
 ## Casos de uso
 
-- Asistente conversacional de un solo usuario con contexto muy largo: el perfil `single-user` mantiene un motor de decodificacion residente y admite hasta 262.144 tokens, adecuado para sesiones de analisis de documentos extensos o conversaciones prolongadas con un unico usuario interactivo.
-- Procesamiento de documentos largos en una pasada: con 262K de contexto y TTFT medido de 13,6 s para 65.536 tokens de entrada, permite resumir o extraer informacion de contratos, informes o expedientes sin trocear el texto.
-- Servicio multiusuario de baja concurrencia: el perfil `batch` atiende de 2 a 32 usuarios concurrentes sobre la ruta ttnn estandar, apropiado para equipos pequenos o entornos de evaluacion interna.
-- Agentes con llamada a herramientas: en `single-user`, el parser `gemma4` de vLLM con `tool_choice: "auto"` permite integrar el modelo en flujos de agente que consultan APIs o ejecutan funciones, con el modo thinking activado por defecto para razonamiento multi-paso.
-- Generacion de codigo en pipelines internos: el modelo produce codigo (HumanEval 0,835 en esta build), aunque la calidad en MBPP cae frente a la build BF8; es adecuado para asistencia de codigo con revision humana, no para sustitucion automatica sin supervision.
-- Despliegue sobre aceleradores Tenstorrent en lugar de GPU: organizaciones con hardware Blackhole/P300x2 pueden servir un modelo de 31B con API OpenAI sin depender de A100/H100, usando `tt-model pull` y `tt-model serve`.
-- Evaluacion y prototipado de decodificacion especulativa: el paquete permite comparar el rendimiento del motor residente con DFlash2 frente a la ruta estandar de `batch` en el mismo hardware.
+- Chat multi-turno con historial largo: el caché de prefijos reanuda el siguiente turno desde un punto guardado en lugar de reprocesar todo el historial. La prueba del autor con un prompt de 32.797 tokens (32.768 de historial más 29 de turno nuevo) bajó el tiempo hasta el primer token de 5,72 s en frío a 1,79 s con acierto en `batch`.
+- Asistentes con system prompt compartido: varias peticiones que comparten un prefijo de al menos 8.192 tokens se benefician del mismo mecanismo, lo que reduce coste de prefill en despliegues con instrucciones de sistema extensas.
+- Atención al cliente automatizada: el perfil `batch` sirve hasta 32 conversaciones concurrentes manteniendo decodificación rápida por usuario a contexto largo, adecuado para colas de tickets con contexto de conversación acumulado.
+- Agentes con tool calling: el perfil `single-user` parsea llamadas a herramientas con `tool_choice: "auto"`, lo que permite integrar el endpoint en flujos de agente de un solo usuario o de baja concurrencia.
+- Generación de código asistida en un endpoint compatible con OpenAI: el servidor expone la API estándar en el puerto 20000, de modo que clientes existentes pueden apuntar a él sin cambios de código.
+- Evaluación y prototipado sobre hardware Tenstorrent: el paquete permite levantar Gemma 4 31B en una QuietBox 2 con un solo comando (`tt-model pull` y `tt-model serve`) para validar cargas sobre Blackhole.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto, se pueden ingerir contratos o informes extensos en una sola petición, aunque el rendimiento dependerá de si hay puntos de caché disponibles.
 
 ## Benchmarks y rendimiento
 
-Resultados del workflow `benchmarks` de `tt-inference-server`, perfil `single-user` (concurrencia 1):
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta mediciones de latencia del propio paquete:
 
-| ISL | OSL | Peticiones | TTFT (ms) | TPOT (ms) | Throughput por usuario (t/s/u) | Throughput de salida (t/s) |
-|---|---|---|---|---|---|---|
-| 128 | 128 | 8 | 58,6 | 5,2 | 194,0 | 179,4 |
-| 128 | 1024 | 4 | 58,4 | 3,0 | 333,5 | 327,6 |
-| 1024 | 128 | 4 | 136,2 | 9,0 | 110,8 | 99,8 |
-| 2048 | 128 | 4 | 280,6 | 8,2 | 121,4 | 96,4 |
-| 4096 | 128 | 4 | 564,2 | 8,0 | 125,7 | 81,3 |
-| 8192 | 128 | 2 | 1168,3 | 10,8 | 92,3 | 50,3 |
-| 8192 | 1024 | 2 | 1171,9 | 8,6 | 116,3 | 102,7 |
-| 10000 | 1024 | 2 | 1507,7 | 4,3 | 232,8 | 173,5 |
-| 16384 | 128 | 2 | 2494,7 | 8,2 | 122,1 | 36,2 |
-| 32768 | 128 | 1 | 5620,7 | 9,5 | 104,8 | 18,7 |
-| 65536 | 128 | 1 | 13633,1 | 10,7 | 93,5 | no disponible (truncado en la informacion) |
+| Medición | `batch` | `single-user` |
+|---|---|---|
+| Tiempo hasta el primer token, acierto de caché (prompt de 32.797 tokens) | 1,79 s | 1,81 s |
+| Tiempo hasta el primer token, en frío (mismo prompt) | 5,72 s | 5,74 s |
+| Aceleración en esa forma | 3,19x | 3,17x |
 
-Evaluacion de calidad (ruta de decodificacion ttnn, la misma que usa `batch`), comparando esta build BF4 con una build BF8 del mismo modelo:
-
-| Benchmark | Esta build (BF4) | Build BF8 | Observacion |
-|---|---|---|---|
-| MBPP | 0,566 | 0,658 | Diferencia significativa (McNemar emparejado, p ajustada de Holm ≈ 1e-6) |
-| HumanEval | 0,835 | 0,884 | No significativa |
-| GSM8K | dentro del ruido | dentro del ruido | Sin diferencia apreciable |
-| IFEval | dentro del ruido | dentro del ruido | Sin diferencia apreciable |
-| MMLU-Pro | dentro del ruido | dentro del ruido | Sin diferencia apreciable |
-| MATH-500 | dentro del ruido | dentro del ruido | Sin diferencia apreciable |
-| RULER (8K) | dentro del ruido | dentro del ruido | Sin diferencia apreciable |
-
-En `batch`, con 32 usuarios, un paso de decodificacion pasa de unos 29 ms a unos 274 ms con `OMP_NUM_THREADS=8` (unos 605 ms sin esa variable) cuando una peticion requiere muestreo en CPU.
+El acierto reanudó a 24.576 tokens y recalculó 8.221. Las medianas se tomaron sobre 5 conversaciones reales con anchura de decodificación R = 1. No hay datos de throughput, MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: P300x2 (QuietBox 2) con un mesh `(1, 4)` de cuatro chips Blackhole y tensor-parallel sobre los cuatro chips. No es un paquete para GPU convencional.
-- VRAM estimada: no aplica en el sentido habitual; los pesos en dispositivo ocupan 22 GB convertidos (proyecciones BF4, cabeza LM y cache KV BF8) a partir de un checkpoint de 59 GB.
-- GPU recomendadas: no disponible; el paquete esta disenado para Blackhole de Tenstorrent, no para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no disponible; el despliegue documentado es exclusivamente sobre P300x2.
-- Opciones de despliegue: `tt-model pull` y `tt-model serve` (tt-model-manager 0.1.0), servidor compatible con OpenAI en el puerto 20000; internamente usa vLLM con el plugin TT y ttnn. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Tiempos de arranque: primer arranque en un host, unos 12,5 minutos hasta estar listo (conversion de pesos ≈70 s y compilacion de kernels ≈9,5 min); arranques posteriores, unos 2,5 minutos, incluida la comprobacion sha256 de los pesos convertidos; `batch` arranca despues en unos 2 minutos.
-- Disco: unos 31 GB en `~/.cache/tt-model/gemma4-31b-it-dflash`.
-- Latencia y throughput: ver tabla de benchmarks (TTFT de 58,6 ms con ISL 128 y hasta 13.633 ms con ISL 65.536; TPOT entre 3,0 y 10,8 ms en `single-user`).
+- Hardware obligatorio: P300x2 (QuietBox 2) con 4 chips Blackhole en malla (1, 4); no se documenta soporte para GPU convencionales.
+- VRAM estimada: no disponible; los pesos se sirven en BF4 en proyecciones y BF8 en LM head y caché KV, sobre memoria del dispositivo Tenstorrent.
+- GPU recomendadas: no aplica según la información disponible; el paquete está atado a la plataforma Blackhole.
+- Despliegue: `tt-model pull changh95/gemma4-31b-it-dflash --with-weights` y `tt-model serve changh95/gemma4-31b-it-dflash`, con servidor compatible con OpenAI en el puerto 20000.
+- Arranque: la primera ejecución compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
+- Latencia: ver la tabla de benchmarks; el tiempo hasta el primer token depende de la longitud recalculada tras un acierto de caché.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `changh95/gemma4-31b-it-dflash` (este paquete) | 31B | 262.144 | no disponible | P300x2, 4 chips Blackhole | BF4 en proyecciones, BF8 en cabeza LM y KV; especulacion DFlash2 en `single-user` |
-| `google/gemma-4-31B-it` (modelo base) | 31B | no disponible en la informacion | no disponible en la informacion | GPU convencional (no detallado) | Pesos originales; el paquete descarga esta revision (`842da37`) |
-| `RedHatAI/gemma-4-31B-it-speculator.dflash2` | no disponible | no disponible | no disponible | no disponible | Borrador especulativo usado por el perfil `single-user` (revision `b0cd01b`) |
+| `changh95/gemma4-31b-it-dflash` | 31B (base) | 262.144 | Paquete de despliegue Tenstorrent con DFlash2 | no disponible | Hugging Face, 0 descargas |
+| `z-lab/gemma-4-31B-it-DFlash` | 31B (base) | no disponible | DFlash sobre vLLM en una GPU NVIDIA B300 | no disponible | Hugging Face |
+| `RedHatAI/gemma-4-31B-it-speculator.dflash2` | Borrador especulativo | no disponible | Modelo borrador para decodificación especulativa | no disponible | Hugging Face |
+| `google/gemma-4-31B-it` | 31B | no disponible | Modelo base | no disponible | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de rendimiento de los modelos comparables ni de alternativas de otros fabricantes con los que contrastar parametros, contexto o throughput.
+La comparación relevante es de plataforma: `z-lab` sirve DFlash sobre una B300, mientras que este paquete lo hace sobre 4 chips Blackhole. No hay datos de rendimiento comparables entre ambos.
 
 ## Limitaciones y advertencias
 
-- Calidad de generacion de codigo reducida por los pesos BF4: MBPP 0,566 frente a 0,658 en la build BF8 (diferencia significativa, p ajustada de Holm ≈ 1e-6). Aproximadamente la mitad de la brecha en MBPP corresponde a respuestas que nunca cierran el bloque de codigo, en su mayoria porque se alargan o repiten hasta el limite de 512 tokens.
-- Trazas de pensamiento largas mas repetitivas: 12,8 % degeneradas frente a 8,8 % en la build BF8.
-- La decodificacion especulativa puede producir salidas distintas a la decodificacion plana en casos de casi empate.
-- El perfil `single-user` rechaza con HTTP 400 peticiones que su ruta especulativa no puede aplicar: `logprobs`, salidas estructuradas (`response_format`, guided decoding), `bad_words`, `allowed_token_ids`, `min_tokens`, `logit_bias` y `min_p`.
-- El perfil `batch` no soporta tool calling.
-- En `batch`, una peticion que requiere muestreo en CPU (penalizaciones de repeticion, presencia o frecuencia, logprobs o top_k superior a 32) desplaza el muestreo de todas las peticiones concurrentes a la CPU mientras esta activa; con 32 usuarios, el paso de decodificacion pasa de unos 29 ms a unos 274 ms con `OMP_NUM_THREADS=8`. El autor indica que la correccion completa corresponde al plugin TT de vLLM.
-- Licencia no declarada en el repositorio: no se puede confirmar el uso comercial sin verificar la licencia del modelo base `google/gemma-4-31B-it`.
-- Idiomas soportados no disponibles; no se puede garantizar calidad multilingue.
-- Dependencia de hardware especifico (P300x2, cuatro chips Blackhole) y de la herramienta `tt-model-manager`; no hay ruta documentada para GPU convencional.
-- Primer arranque lento (unos 12,5 minutos) por conversion de pesos y compilacion de kernels; una actualizacion del paquete que cambie el motor obliga a reconvertir.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; aplican los del modelo base, no evaluados aqui.
+- El perfil `single-user` rechaza con HTTP 400 las peticiones que su ruta especulativa no puede aplicar: logprobs, salidas estructuradas (`response_format`, decodificación guiada), `bad_words`, `allowed_token_ids`, `min_tokens`, `logit_bias` y `min_p`.
+- La salida especulativa puede diferir de la decodificación simple en desempates cercanos.
+- El perfil `batch` no soporta tool calling y solo ofrece logprobs sobre el paso muestreado en host.
+- El caché de prefijos es limitado: 4 puntos en `batch` (máximo 2 por petición) y 2 en `single-user`; un prompt de 32K consume dos de los cuatro slots de `batch`, y el punto menos usado se reemplaza primero.
+- Un acierto de caché recalcula al menos 2.080 tokens; si el prefijo compartido es más corto o el punto fue expulsado, se recalcula más, y el tiempo hasta el primer token sigue la longitud recalculada.
+- La exactitud token a token del acierto frente al prefill desde cero solo se garantiza cuando los prefills no comparten paso con otro prompt.
+- El paquete está atado a hardware Tenstorrent Blackhole y a `tt-model-manager` 0.1.0; no hay indicios de portabilidad a GPU convencionales.
+- Licencia no disponible: no se puede confirmar el uso comercial.
+- Sesgos, riesgo de alucinación e idiomas: no disponible en la información proporcionada.
+- El repositorio tiene 0 descargas y 0 likes, y no se ha validado de forma independiente según los datos disponibles.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/changh95/gemma4-31b-it-dflash
+- Paquete en Hugging Face: https://huggingface.co/changh95/gemma4-31b-it-dflash
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Borrador especulativo: https://huggingface.co/RedHatAI/gemma-4-31B-it-speculator.dflash2
+- Modelo borrador especulativo: https://huggingface.co/RedHatAI/gemma-4-31B-it-speculator.dflash2
+- DFlash de z-lab: https://huggingface.co/z-lab/gemma-4-31B-it-DFlash
+- Estadísticas en OpenModelStats: https://openmodelstats.com/models/z-lab/gemma-4-31b-it-dflash
+- Ficha en Hugging Peers: https://huggingpeers.co/models/z-lab/gemma-4-31b-it-dflash
 - Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager

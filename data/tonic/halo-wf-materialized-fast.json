@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "Tonic/halo-wf-materialized-fast",
+  "slug": "tonic-halo-wf-materialized-fast",
+  "author": "Tonic",
+  "url": "https://huggingface.co/Tonic/halo-wf-materialized-fast",
+  "created_at": "2026-12-12T09:41:44.000Z",
+  "updated_at": "2026-12-12T09:57:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "halo-competition",
+    "whitecircle-halo-competition",
+    "weight-space",
+    "conversational",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8056404730,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tonic App - France",
+      "url": "https://tonicapp.fr/",
+      "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …Read more"
+    },
+    {
+      "title": "Eau tonique — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Eau_tonique",
+      "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …Read more"
+    },
+    {
+      "title": "Tonic Web",
+      "url": "https://web.tonicapp.com/fr",
+      "snippet": "Tonic Web is the desktop version of Tonic App, offering clinical tools, news, games, and a virtual assistant for healthcare professionals."
+    },
+    {
+      "title": "Tonic water - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tonic_water",
+      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …Read more"
+    },
+    {
+      "title": "Tonic : origine, bienfaits et idées pour le savourer autrement",
+      "url": "https://www.hysope.co/blog/tonic-origine-bienfaits-et-cocktails/",
+      "snippet": "Jul 29, 2025 · Découvrez les origines du tonic, ses bienfaits naturels et comment le déguster en Gin Tonic ou autrement. Un mixer …Read more"
+    }
+  ]
+}

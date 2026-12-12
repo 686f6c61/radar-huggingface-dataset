@@ -1,0 +1,99 @@
+{
+  "schema": 2,
+  "id": "flache/Qwen3-ForcedAligner-0.6B-ONNX-INT8",
+  "slug": "flache-qwen3-forcedaligner-0-6b-onnx-int8",
+  "author": "flache",
+  "url": "https://huggingface.co/flache/Qwen3-ForcedAligner-0.6B-ONNX-INT8",
+  "created_at": "2026-12-12T11:18:41.000Z",
+  "updated_at": "2026-12-12T11:19:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "zh",
+    "yue",
+    "en",
+    "de",
+    "es",
+    "fr",
+    "it",
+    "pt",
+    "ru",
+    "ko",
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "qwen3_asr",
+    "int8",
+    "forced-alignment",
+    "timestamp-prediction",
+    "speech",
+    "qwen3-asr",
+    "automatic-speech-recognition",
+    "zh",
+    "yue",
+    "en",
+    "de",
+    "es",
+    "fr",
+    "it",
+    "pt",
+    "ru",
+    "ko",
+    "ja",
+    "base_model:Qwen/Qwen3-ForcedAligner-0.6B",
+    "base_model:quantized:Qwen/Qwen3-ForcedAligner-0.6B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 957684158,
+  "storage_human": "958 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-ForcedAligner-0.6B",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "flache - Définitions, significations, synonymes | Le Robert",
+      "url": "https://dictionnaire.lerobert.com/definition/flache",
+      "snippet": "flache : définition, synonymes, orthographe et exemples. Dépression, creux à l'arête d'une poutre, à la surface d'un bois, d'une pierre…Read more"
+    },
+    {
+      "title": "flache — Wiktionnaire, le dictionnaire libre",
+      "url": "https://fr.wiktionary.org/wiki/flache",
+      "snippet": "Il se forme alors une flache qui s’accompagne le plus souvent d’un faïençage, de remontées de fines et pouvant évoluer très …Read more"
+    },
+    {
+      "title": "Définitions : flache - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/flache/33933",
+      "snippet": "Endroit d'un tronc d'arbre où le bois est mis à... Se dit d'un bois de charpente qui n'est pas complètement... Faire une flache à un …Read more"
+    },
+    {
+      "title": "Flache — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Flache",
+      "snippet": "Flache peut désigner : flache, type de déformation d'une chaussée qui est caractérisé par une dépression superficielle de forme …Read more"
+    },
+    {
+      "title": "Définition de FLACHE | Portail lexical",
+      "url": "https://www.cnrtl.fr/definition/flache/nom",
+      "snippet": "Sur une chaussée flexible, chaque roue se trouve continuellement placée dans la partie concave d'une flache dont le rayon de …Read more"
+    }
+  ]
+}

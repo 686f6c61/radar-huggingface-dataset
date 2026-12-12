@@ -2,105 +2,92 @@
 
 ## Resumen
 
-Streaming Turn es un modelo de deteccion de fin de turno (end-of-turn detection) para agentes de voz construidos con Pipecat. Lo desarrolla jptaylor y se publica bajo licencia BSD-3-Clause. El modelo resuelve un problema concreto en conversaciones de voz con LLM: decidir en tiempo real si el usuario ha terminado de hablar o si simplemente ha hecho una pausa, de forma que el agente no interrumpa ni espere en exceso. A diferencia de los detectores basados en transcripcion, opera exclusivamente sobre audio crudo y nunca ve el texto de la conversacion.
+Streaming Turn es un modelo ONNX de detección de turno (turn-taking) para agentes de voz construidos sobre Pipecat, desarrollado por jptaylor. No es un modelo generativo: es un clasificador de audio en streaming que, cada 40 ms de audio del usuario, estima la probabilidad de que su turno haya terminado, además de clasificar la intención del habla (continuación, evaluación, negación, toma de palabra, no habla). Su función es resolver el problema clásico de los agentes de voz: decidir cuándo el usuario ha acabado de hablar para que el bot responda sin cortar ni esperar de más.
 
-Tecnicamente es un modelo pequeno y especializado: 4,0 millones de parametros con un encoder convolucional causal sobre log-mel y una GRU, que consume audio mono a 16 kHz y emite una prediccion cada 40 ms (25 frames por segundo). Su relevancia actual radica en que permite turn-taking de baja latencia en el propio dispositivo: 0,37 ms por fragmento de 40 ms en un nucleo Apple M-series con ONNX Runtime, lo que lo hace viable en entornos de produccion con recursos limitados.
+Técnicamente es muy pequeño: 4,0 M de parámetros (4,2 M en v0.6 y v0.7), con entrada log-mel, un encoder convolucional causal y una GRU. Consume audio mono a 16 kHz y produce 25 frames por segundo, con un coste de 0,37 ms por chunk de 40 ms en un núcleo Apple M-series con ONNX Runtime. Nunca ve transcripción: opera únicamente sobre audio.
 
-La version mas reciente, `streaming-turn-v0.4`, anade una segunda salida de fin de turno (`eot_late`) pensada para usuarios que se quedan en silencio tras una pausa. El modelo es experimental, solo para ingles y con poca validacion en vivo segun el propio autor.
+La relevancia actual está en que las versiones v0.6 y v0.7 añaden señales predictivas: `eot_soon` (probabilidad de que el turno termine en 240 o 480 ms, mientras el usuario aún habla) y `bc_cue` (probabilidad de que un oyente emita un backchannel como "mm-hmm" en medio segundo). El autor lo marca explícitamente como experimental, con poca validación en vivo. Licencia BSD-3-Clause, solo inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder convolucional causal sobre log-mel + GRU, streaming |
-| Parametros totales | 4,0 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa en flujo continuo por fragmentos de 40 ms; estado recurrente) |
-| Tipos de cuantizacion | no disponible (se distribuye en fp32) |
-| Idiomas soportados | ingles |
+| Arquitectura | Encoder convolucional causal + GRU (log-mel de entrada) |
+| Parametros totales | 4,0 M (v0.5); 4,2 M (v0.6 y v0.7) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (streaming por chunks de 40 ms; estado recurrente) |
+| Tipos de cuantizacion | No disponible (solo se distribuye `streaming-turn-fp32.onnx`) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX (`streaming-turn-fp32.onnx`) y PyTorch (`.pt`) |
+| Formato de pesos | ONNX (`streaming-turn-fp32.onnx`), `model.json` y `.pt` (config y pesos PyTorch) |
+| Entrada de audio | 16 kHz mono, chunks de 640 muestras float32 |
+| Salida | 25 frames/s (uno por chunk de 40 ms) |
+| Tamano del repo | 0,2 GB |
+| Latencia | 0,37 ms por chunk de 40 ms en un núcleo Apple M-series (ONNX Runtime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector de turnos puramente acustico y causal. La entrada es audio mono a 16 kHz en fragmentos de 640 muestras (40 ms); cada fragmento se convierte en caracteristicas log-mel y pasa por un encoder convolucional causal seguido de una GRU que mantiene el estado de streaming. La salida se emite a 25 frames por segundo e incluye la probabilidad de fin de turno (`eot`), una segunda probabilidad para usuarios que se han quedado callados (`eot_late`, solo en v0.4), una clasificacion de intencion (`intent`: continuer, assessment, negative, floor_take, non_speech), una etiqueta de lead-in (`leadin`), y salidas auxiliares de actividad de voz (`vad`) y prediccion de actividad de ambos hablantes en los siguientes 2 s (`vap`). Ademas recibe una entrada `bot_state` que indica si el bot esta hablando y desde hace cuanto tiempo.
+El modelo procesa audio crudo mediante características log-mel, un encoder convolucional causal y una GRU que mantiene el estado entre chunks, lo que permite inferencia estrictamente en streaming sin ventana futura. La entrada es `chunk` (640 muestras float32) más `bot_state` (si el bot está hablando y desde cuándo), y las versiones v0.6 y v0.7 añaden un tensor de estado adicional `cue_state`. En v0.7, la salida `bc_cue` se obtiene reutilizando la misma cabeza que `eot_soon` sin entrenamiento nuevo.
 
-El entrenamiento combina datos de Open Yap 1K v1.0, otoSpeech-full-duplex-280h (CC BY 4.0), la parte en ingles de los datos de entrenamiento de Smart Turn v3.2 (CC BY 4.0) y 600 negativos duros sinteticos. Se uso un encoder congelado de Whisper base.en como objetivo de destilacion y Smart Turn v3.2 proporciono etiquetas suaves de fin de turno. No se especifica el numero total de tokens ni horas de audio exactas. Cada version corresponde a una unica ejecucion de entrenamiento.
+El entrenamiento no está detallado en la información disponible (número de tokens, composición exacta del dataset, uso de RLHF/DPO: no disponible). La model card indica que v0.5 es v0.4 entrenado el doble de tiempo, con sesiones sintéticas de una persona hablando con un agente (pausas al dictar, respuestas de una palabra, "mm-hmm" sobre el bot) en una décima parte de cada batch. La cabeza de `eot_soon` en v0.6 se entrenó sobre la red congelada de v0.5, de modo que el resto de salidas son idénticas bit a bit a las de v0.5.
 
 ## Capacidades
 
-- Deteccion de fin de turno en tiempo real sobre audio en streaming, con una prediccion cada 40 ms.
-- Deteccion de backchannel (continuers y assessments) frente a toma de turno (floor-take), permitiendo al agente distinguir un "si, claro" de una interrupcion real.
-- Segunda salida `eot_late` (v0.4) para gestionar usuarios que se quedan en silencio tras una pausa.
-- Clasificacion de intencion del habla del usuario en cinco categorias.
-- Etiquetado de lead-in (acknowledgement, hesitation, marker, reaction), aunque el propio autor indica que apenas supera el azar.
-- Prediccion auxiliar de actividad de voz (`vad`) y de actividad de ambos hablantes en los proximos 2 s (`vap`).
-- Integracion nativa con Pipecat mediante `TurnAnalyzerUserTurnStopStrategy`.
-- No soporta tool calling, agentes multi-paso, vision ni audio generativo: es un componente especializado de turn-taking.
+- Detección de fin de turno en streaming: salida `eot` con probabilidad de que el turno del usuario haya terminado.
+- Detección de fin de turno para usuario en silencio: salida `eot_late` (desde v0.4).
+- Clasificación de intención (`intent`): continuer, assessment, negative, floor_take, non_speech; permite distinguir backchannel (continuer + assessment) de toma de palabra (negative + floor_take).
+- Predicción de fin de turno inminente (`eot_soon`, v0.6+): probabilidad de que el turno termine en 240 ms y en 480 ms mientras el usuario aún habla.
+- Cue de backchannel (`bc_cue`, v0.7): probabilidad de que un oyente emita un backchannel en medio segundo.
+- Salidas auxiliares de actividad de voz (`vad`) y actividad de ambos hablantes en los próximos 2 s (`vap`); el tercer valor de `vap` (usuario hablando entre 0,6 y 1,2 s después) sirve como comprobación de mitad de turno para v0.7.
+- Clasificación de `leadin` (none, acknowledgement, hesitation, marker, reaction), aunque el autor advierte que apenas supera el azar.
+- Integración nativa con Pipecat mediante `TurnAnalyzerUserTurnStopStrategy` y `StreamingTurnAnalyzer`.
+- No soporta tool calling, generación de texto, visión ni audio de salida: es exclusivamente un clasificador de audio.
 
 ## Casos de uso
 
-- Agentes de voz en atencion al cliente: el modelo decide en cada pausa si el cliente ha terminado de hablar, reduciendo interrupciones y esperas innecesarias en conversaciones multi-turno.
-- Asistentes telefonicos con latencia estricta: con 0,37 ms por fragmento de 40 ms, el coste computacional del turn-taking es despreciable frente al del ASR o el LLM, lo que permite respuestas rapidas.
-- Deteccion de interrupciones (barge-in) en asistentes conversacionales: la clasificacion `floor_take` permite al agente distinguir cuando el usuario quiere tomar la palabra de cuando solo emite un backchannel.
-- Gestion de usuarios que dudan o se quedan en silencio: la salida `eot_late` de v0.4 permite cerrar el turno tras una pausa larga sin esperar al timeout de 3 s.
-- Pipelines de voz embebidos o en el borde: el tamano de 4 M parametros y el formato ONNX permiten ejecutarlo en dispositivos con recursos limitados junto al resto del pipeline de Pipecat.
-- Investigacion en interaccion conversacional: las salidas auxiliares de `vad` y `vap` permiten analizar la dinamica de turnos y la actividad de ambos hablantes en corpus de dialogo.
-- Prototipado rapido de agentes de voz en ingles: la integracion con Pipecat y el snapshot de Hugging Face simplifican la puesta en marcha de un agente funcional.
+- Agentes de voz en atención al cliente: el modelo decide cuándo el usuario ha terminado de hablar, evitando que el bot interrumpa o espere en exceso, gracias a `eot` y `eot_late` con umbrales configurables (0,6 y 0,4 en v0.5).
+- Reducción de latencia percibida en asistentes telefónicos: con `eot_soon` (v0.6+) la aplicación puede empezar a preparar la respuesta o emitir un lead-in ("ok, so...") antes de que el usuario termine, recortando la pausa percibida.
+- Bots conversacionales con backchannels naturales: `bc_cue` (v0.7) indica cuándo el bot podría emitir un "mm-hmm" o "right" mientras el usuario mantiene el turno, con un presupuesto de unos pocos por minuto.
+- Diferenciación entre backchannel y toma de palabra: la salida `intent` permite distinguir si el habla del usuario sobre el bot es una confirmación ("mm-hmm") o una interrupción real, evitando que el bot ceda el turno indebidamente.
+- Pipelines de voz en producción con Pipecat: se integra como estrategia de parada de turno junto a Silero VAD, con un coste de 0,37 ms por chunk que permite ejecutarlo en CPU sin GPU.
+- Despliegue en dispositivos de borde: el tamaño de 4-4,2 M de parámetros y el formato ONNX permiten ejecutarlo en portátiles y hardware modesto, sin necesidad de aceleradores.
+- Evaluación de sistemas de diálogo: las salidas `vad` y `vap` permiten analizar patrones de actividad de ambos hablantes en los próximos 2 s para instrumentar y depurar agentes de voz.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre conversaciones retenidas de Open Yap 1K (1.259 fines de turno, 8.191 pausas), reproducidas a traves del VAD Silero de Pipecat sin que nadie responda:
-
-| Version | Corta en una pausa | Responde en 500 ms | Responde en 1 s | Espera al timeout de 3 s |
-|---|---|---|---|---|
-| v0.4 | 4,9 % | 56,4 % | 79,7 % | 2,9 % |
-| v0.2 | 4,6 % | 51,4 % | 82,2 % | 15,5 % |
-
-Sobre los clips de test en ingles de Smart Turn v3.2 (7.820 clips, leidos 200 ms despues del fin del habla):
-
-| Modelo | Precision |
-|---|---|
-| Streaming Turn v0.4 | 93,3 % |
-| Streaming Turn v0.2 | 93,8 % |
-| Smart Turn v3.2 | 93,5 % |
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica de rendimiento indicada es la latencia de inferencia: 0,37 ms por chunk de 40 ms en un núcleo Apple M-series con ONNX Runtime. El autor señala que v0.5 no se ha comparado aún con v0.4 en vivo y que nadie ha escuchado todavía un bot actuando sobre las salidas de v0.6 y v0.7.
 
 ## Requisitos de hardware
 
-- VRAM estimada: minima; con 4,0 M parametros en fp32 el modelo ocupa del orden de decenas de MB, por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En un nucleo Apple M-series con ONNX Runtime registra 0,37 ms por fragmento de 40 ms.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en dispositivos embebidos.
-- Opciones de despliegue: ONNX Runtime (formato principal) e integracion con Pipecat; los pesos PyTorch (`.pt`) permiten exportacion o ajuste adicional.
-- Latencia: 0,37 ms por fragmento de 40 ms en un nucleo Apple M-series; el throughput no se detalla mas alla de esta cifra.
+- VRAM estimada: no aplica; el modelo corre en CPU. El repo ocupa 0,2 GB y el modelo tiene 4-4,2 M de parámetros en fp32.
+- GPU recomendadas: no necesarias; el autor reporta 0,37 ms por chunk en un núcleo Apple M-series.
+- Cabe en cualquier GPU de consumo y en CPU sin problema; también es viable en dispositivos de borde.
+- Opciones de despliegue: ONNX Runtime (formato distribuido) e integración con Pipecat mediante `agent.turn_analyzers`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia: 0,37 ms por chunk de 40 ms (ONNX Runtime, Apple M-series). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision (clips Smart Turn v3.2) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Streaming Turn v0.4 | 4,0 M | streaming continuo | 93,3 % | BSD-3-Clause | Hugging Face (ONNX, PyTorch) |
-| Streaming Turn v0.2 | 4,0 M | streaming continuo | 93,8 % | BSD-3-Clause | Hugging Face (ONNX, PyTorch) |
-| Smart Turn v3.2 | no disponible | no disponible | 93,5 % | no disponible | Hugging Face (pipecat-ai) |
+No se dispone de datos de benchmarks ni de comparaciones publicadas con otros detectores de turno (por ejemplo, clasificadores de end-of-turn basados en VAD o modelos específicos de turn detection). La información proporcionada no incluye alternativas comparables con parámetros, contexto o rendimiento verificables.
 
-No se dispone de datos de otros detectores de fin de turno comparables en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Streaming Turn (v0.7) | 4,2 M | No aplica (streaming) | BSD-3-Clause | Hugging Face (jptaylor/streaming-turn) |
+| Alternativas | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: una unica ejecucion de entrenamiento por version y poca validacion en vivo, segun el autor.
-- Solo ingles; no soporta otros idiomas.
-- Las conversaciones retenidas proceden de un corpus sobre el que el modelo entreno (aunque sean conversaciones distintas), lo que puede inflar las metricas.
-- Es imprescindible mantener actualizada la entrada `bot_state`; v0.4 se contiene hasta que el bot ha hablado en la sesion.
-- Si el modelo confunde una frase terminada con una inacabada, la respuesta espera al timeout de 3 s.
-- La mitad de los objetivos de fin de turno en los clips de Smart Turn son predicciones del propio Smart Turn v3.2, por lo que la evaluacion no es independiente de ese modelo.
-- Entrenado con conversacion humano-humano y clips de un solo hablante, con eco simulado; los codecs telefonicos no estan probados.
-- La salida `leadin` apenas supera el azar, por lo que no deberia usarse como senal fiable en produccion.
-- Licencia BSD-3-Clause: permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento (Open Yap 1K, otoSpeech, Smart Turn) para usos derivados.
+- Solo inglés: no soporta otros idiomas.
+- Modelo experimental: el autor indica poca validación en vivo, que v0.5 no se ha comparado con v0.4 en vivo y que nadie ha escuchado aún un bot actuando sobre las salidas de v0.6 y v0.7.
+- La salida `leadin` apenas supera el azar según el propio autor; no debe usarse como señal fiable.
+- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento; cualquier expectativa en ese sentido es incorrecta.
+- Dependencia de integración: el uso previsto es con Pipecat y requiere alimentar `bot_state` y los tensores de estado correctamente; un uso incorrecto degrada la detección.
+- Umbrales sensibles: los valores por defecto (0,6 para `eot`, 0,4 para `eot_late` en v0.5) condicionan el comportamiento y pueden requerir ajuste según el dominio.
+- Riesgo de falsos positivos/negativos en la detección de fin de turno no cuantificado en la información disponible.
+- Licencia BSD-3-Clause: permisiva para uso comercial, pero conviene revisar las condiciones de atribución.
+- Sin datos publicados de sesgos, robustez ante ruido o acentos distintos del inglés.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jptaylor/streaming-turn
-- Repositorio de codigo (Pipecat turn analyzers): https://github.com/jptaylor/streaming-turn
+- Hugging Face: https://huggingface.co/jptaylor/streaming-turn
+- Repositorio del código (integrantes de Pipecat): https://github.com/jptaylor/streaming-turn
 - Pipecat: https://github.com/pipecat-ai/pipecat
-- Open Yap 1K: https://theagenticdatacompany.com/open-yap-1k
-- Dataset otoSpeech-full-duplex-280h: https://huggingface.co/datasets/otoearth/otoSpeech-full-duplex-280h
-- Dataset Smart Turn v3.2: https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-train
-- Whisper base.en: https://huggingface.co/openai/whisper-base.en

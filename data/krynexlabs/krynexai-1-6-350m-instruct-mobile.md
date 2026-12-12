@@ -1,111 +1,109 @@
 # KrynexLabs/KrynexAI-1.6-350M-Instruct-Mobile
 
 ## Resumen
+KrynexAI 1.6 Instruct Mobile es un modelo de lenguaje causal compacto de 350M parámetros (361.821.120 reales según los pesos en safetensors) desarrollado por KrynexLabs. Se trata de un ajuste fino supervisado y posterior DPO sobre HuggingFaceTB/SmolLM2-360M-Instruct, orientado a inferencia en dispositivo (on-device) y entornos edge donde el presupuesto de cómputo y memoria es muy limitado. Su interés radica en ofrecer instrucciones, generación de texto y function calling en un tamaño que cabe en cualquier dispositivo moderno, incluyendo navegadores vía Transformers.js y móviles.
 
-KrynexAI-1.6-350M-Instruct-Mobile es un modelo de lenguaje causal compacto de 361,8 millones de parámetros publicado por KrynexLabs, derivado mediante ajuste fino supervisado (SFT) y optimización de preferencias directa (DPO) a partir de HuggingFaceTB/SmolLM2-360M-Instruct. Su propósito es ofrecer generación de texto conversacional e instrucciones en dispositivos de recursos limitados: móviles, navegadores y hardware de borde, de ahí el sufijo "Mobile" y la distribución en múltiples formatos (safetensors, ONNX, GGUF y Transformers.js).
+El modelo se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y en múltiples formatos (safetensors, ONNX, GGUF y Transformers.js), lo que facilita su integración en pipelines muy diversos. La model card declara un entrenamiento sobre 4 billones de tokens con una mezcla de FineWeb-Edu, DCLM y The Stack, seguido de SFT y DPO con UltraFeedback. Aunque el tamaño es reducido, el modelo declara soporte de function calling gracias a datasets tipo Synth-APIGen-v0.1.
 
-La arquitectura es un transformer decoder con precisión bfloat16 y un entrenamiento declarado de 4 billones de tokens sobre una mezcla de FineWeb-Edu, DCLM, The Stack y conjuntos filtrados propios. El modelo se posiciona como una alternativa ligera dentro de la familia SmolLM2, con licencia Apache 2.0 y soporte declarado para inglés, francés y chino en las etiquetas del repositorio, aunque la model card solo detalla capacidades en inglés.
-
-Su relevancia actual radica en la combinación de tamaño reducido, licencia permisiva y disponibilidad de pesos en formatos listos para inferencia local (GGUF para llama.cpp, ONNX para runtime multiplataforma, Transformers.js para ejecución en JavaScript). No obstante, el rendimiento medido es modesto: MMLU de 32,8 y GSM8K de 7,43 en la versión instruct, lo que lo sitúa en el rango de modelos pequeños con capacidades de razonamiento limitadas.
+La relevancia actual viene dada por la demanda creciente de SLM (small language models) que puedan ejecutarse localmente sin GPU dedicada, con privacidad por diseño y latencia baja. KrynexAI 1.6 se posiciona en esa categoría, con la advertencia de que su rendimiento absoluto es limitado por el tamaño y que los idiomas declarados (inglés, francés y chino) no incluyen el castellano de forma explícita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder (causal LM) |
-| Parametros totales | 361.821.120 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M, Q5_K_M, Q6_K, Q8_0, F16; ONNX; bfloat16 nativo |
-| Idiomas soportados | en, fr, zh (segun etiquetas del repositorio; la model card solo detalla ingles) |
+| Parametros totales | 361.821.120 (350M nominales) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | safetensors en bfloat16, ONNX, GGUF (variantes no detalladas), Transformers.js |
+| Idiomas soportados | en, fr, zh |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX, GGUF, Transformers.js |
 
 ## Arquitectura y entrenamiento
+KrynexAI 1.6 es un transformer decoder causal estándar, derivado de SmolLM2-360M-Instruct. La model card declara un preentrenamiento sobre 4 billones de tokens con una combinación de FineWeb-Edu, DCLM, The Stack y datasets filtrados propios que el autor afirma que publicará. El entrenamiento se realizó en 64 GPUs H100 con el framework nanotron y precisión bfloat16.
 
-El modelo es un transformer decoder denso de 350M parámetros (361,8M reales en safetensors) en bfloat16, entrenado con el framework nanotron sobre 64 GPUs H100. El preentrenamiento declarado abarca 4 billones de tokens con una composición de FineWeb-Edu, DCLM, The Stack y conjuntos filtrados propios que el autor indica que publicará. El post-entrenamiento consta de dos fases: ajuste fino supervisado (SFT) sobre datasets públicos y propios, seguido de DPO con UltraFeedback. Además, se incorporaron datasets de Argilla como Synth-APIGen-v0.1 para habilitar el function calling.
-
-La model card no detalla innovaciones arquitectónicas específicas (atención lineal, decodificación especulativa, MoE, SSM) más allá de la arquitectura transformer decoder estándar. Tampoco se especifica la longitud de contexto entrenada, dato que no aparece en la información proporcionada. La inclusión de un fichero imatrix en las etiquetas sugiere que las cuantizaciones GGUF se generaron con matrices de importancia para preservar calidad en precisiones reducidas.
+La fase de instrucción combina SFT sobre datasets públicos y propios, seguida de DPO con UltraFeedback. La model card menciona además el uso de datasets de Argilla como Synth-APIGen-v0.1 para habilitar tareas de reescritura, resumen y function calling. No se detalla la composición exacta de la mezcla SFT ni el número de tokens de cada fase, ni se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
-
-- Generación de texto coherente en inglés para temas generales.
-- Seguimiento de instrucciones y conversación multi-turno (MT-Bench 3,66).
-- Conocimiento general y razonamiento de varios pasos (limitado por tamaño).
+- Generación de texto coherente en inglés, con soporte declarado también para francés y chino.
+- Seguimiento de instrucciones y conversación multi-turno (chat template incluida).
+- Conocimiento general y razonamiento de varios pasos, limitado por el tamaño del modelo.
 - Reescritura de texto y resumen.
-- Function calling / tool calling, habilitado mediante datasets Synth-APIGen-v0.1.
-- Ejecución en dispositivo (on-device) por su reducido tamaño.
-- Distribución en Transformers.js para inferencia en navegador.
-- Soporte multilingüe declarado en inglés, francés y chino (sin evaluación publicada por idioma).
-- No se declara soporte de visión, audio ni modo de razonamiento extendido (etiquetas think).
+- Function calling / tool calling (declarado en la model card, apoyado en Synth-APIGen-v0.1).
+- Ejecución on-device: pensado para CPU, móvil y navegador (Transformers.js).
+- No se declaran capacidades de visión, audio ni modo thinking explícito.
 
 ## Casos de uso
-
-- Asistente conversacional embebido en aplicaciones móviles: con 361,8M parámetros en bfloat16 (unos 0,72 GB) o cuantizado en Q4_K_M (del orden de 0,2-0,25 GB), cabe en memoria de un teléfono de gama media y permite respuestas locales sin conexión.
-- Autocompletado y generación de texto en navegador: la distribución ONNX y Transformers.js permite ejecutar el modelo del lado del cliente, útil para borradores, resúmenes o reescritura de campos sin enviar datos a un servidor.
-- Clasificación y extracción ligera en pipelines de borde: para tareas de etiquetado, reformateo de texto o respuestas cortas donde no se requiere razonamiento profundo y prima la latencia baja.
-- Prototipado rápido de agentes con function calling: el soporte de tool calling permite construir demos de agentes sencillos en local antes de escalar a modelos mayores.
-- Generación de respuestas en asistentes de atención al cliente de bajo coste: adecuado para FAQs y respuestas acotadas, con revisión humana por su riesgo de alucinación.
-- Educación y demos de IA en hardware modesto: sirve para talleres, entornos docentes y pruebas de concepto donde el coste de GPU es un factor limitante.
-- Filtrado y preprocesado de datos: generación de resúmenes o reformateos masivos en CPU con llama.cpp, aprovechando la cuantización Q4_K_M para throughput alto por vatio.
+- Asistentes embebidos en aplicaciones móviles: el modelo cabe en memoria de un smartphone moderno en cuantización baja y permite respuestas locales sin conexión, preservando la privacidad del usuario.
+- Autocompletado y reescritura en editores de texto: con 350M parámetros la latencia en CPU es baja, lo que permite sugerencias en tiempo real dentro de un editor o IDE ligero.
+- Clasificación y resumen de documentos cortos en pipelines edge: útil para preprocesar correos, tickets o notas antes de enviarlos a un modelo mayor, reduciendo coste y latencia.
+- Function calling en agentes ligeros: puede invocar APIs sencillas en flujos de automatización doméstica o integraciones de bajo coste, aunque con fiabilidad limitada por el tamaño.
+- Chat de soporte de primer nivel en dispositivos sin GPU: adecuado para responder FAQ y derivar consultas complejas a un modelo mayor en el backend.
+- Prototipado rápido y educación: permite a desarrolladores e investigadores experimentar con SFT/DPO y chat templates en hardware modesto, sin necesidad de infraestructura dedicada.
+- Inferencia en navegador con Transformers.js: demos interactivas y asistentes web que se ejecutan íntegramente en el cliente, sin backend.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (zero-shot salvo indicación, evaluados con lighteval):
+Modelo base (preentrenado), evaluación zero-shot con lighteval:
 
-| Metrica | Base | Instruct |
-|---|---|---|
-| HellaSwag | 54,5 | 52,1 |
-| ARC (media) | 53,0 | 43,7 |
-| PIQA | 71,7 | 70,8 |
-| MMLU (cloze) | 35,8 | 32,8 |
-| CommonsenseQA | 38,0 | no disponible |
-| TriviaQA | 16,9 | no disponible |
-| Winogrande | 52,5 | no disponible |
-| OpenBookQA | 37,4 | no disponible |
-| GSM8K (5-shot) | 3,2 | 7,43 |
-| IFEval (media) | no disponible | 41,0 |
-| MT-Bench | no disponible | 3,66 |
-| BBH (3-shot) | no disponible | 27,3 |
+| Metrica | KrynexAI 1.6 |
+|---|---|
+| HellaSwag | 54.5 |
+| ARC (media) | 53.0 |
+| PIQA | 71.7 |
+| MMLU (cloze) | 35.8 |
+| CommonsenseQA | 38.0 |
+| TriviaQA | 16.9 |
+| Winogrande | 52.5 |
+| OpenBookQA | 37.4 |
+| GSM8K (5-shot) | 3.2 |
 
-No se han publicado comparaciones directas con modelos similares en la información disponible.
+Modelo instruct:
+
+| Metrica | KrynexAI 1.6 |
+|---|---|
+| IFEval (media prompt/inst) | 41.0 |
+| MT-Bench | 3.66 |
+| HellaSwag | 52.1 |
+| ARC (media) | 43.7 |
+| PIQA | 70.8 |
+| MMLU (cloze) | 32.8 |
+| BBH (3-shot) | 27.3 |
+| GSM8K (5-shot) | 7.43 |
+
+No se han publicado comparaciones directas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada en bfloat16: aproximadamente 0,72 GB solo para pesos, más overhead de activaciones y KV cache (del orden de 1-1,5 GB en total para contextos moderados).
-- VRAM estimada en Q4_K_M: del orden de 0,2-0,25 GB de pesos, ejecutable en CPU.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; RTX 3060/4060 o superiores son holgadas. En entornos de servidor, A100/H100 no son necesarias y resultan sobredimensionadas.
-- Cabe en GPU consumer y en iGPU/NPU de móviles y portátiles; también en CPU.
-- Opciones de despliegue: transformers, llama.cpp, Ollama (vía GGUF), ONNX Runtime, Transformers.js, text-generation-inference (etiqueta endpoints_compatible).
-- Latencia y throughput: no disponibles en la información proporcionada; por tamaño, se espera latencia de milisegundos a decenas de milisegundos por token en GPU consumer, sin cifras publicadas.
+- VRAM estimada: en bfloat16, los 361,8M de parámetros ocupan aproximadamente 0,72 GB; en cuantización de 8 bits, unos 0,36 GB; en 4 bits, unos 0,18 GB (sin contar overhead de runtime y KV cache).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 4090, A100, H100 y también en GPUs integradas modestas.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU y móvil.
+- Opciones de despliegue: transformers, TRL (`trl chat`), llama.cpp (GGUF), Transformers.js, ONNX Runtime y text-generation-inference (endpoints compatibles según los tags).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| KrynexAI-1.6-350M-Instruct-Mobile | 361,8M | no disponible | Apache 2.0 | safetensors, ONNX, GGUF, Transformers.js | Derivado de SmolLM2-360M-Instruct con SFT + DPO |
-| SmolLM2-360M-Instruct (modelo base) | 360M | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Referencia directa; el modelo evaluado se construye sobre él |
-| Qwen2.5-0.5B-Instruct | 500M aprox. | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Alternativa de tamaño cercano con soporte multilingüe amplio |
+| KrynexAI 1.6 Instruct Mobile | 361,8M | no disponible | Apache 2.0 | safetensors, ONNX, GGUF, Transformers.js | Derivado de SmolLM2-360M-Instruct |
+| SmolLM2-360M-Instruct (modelo base) | 360M | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Referencia directa del ajuste |
+| Qwen2.5-0.5B-Instruct | ~500M | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Alternativa de tamaño similar con soporte multilingüe amplio |
+| TinyLlama-1.1B-Chat | ~1,1B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Mayor tamaño, mayor coste de inferencia |
 
-La comparación cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada; no se inventan cifras.
+Los datos de contexto y benchmarks de los modelos comparados no se han verificado en la información proporcionada; se indican como referencia cualitativa.
 
 ## Limitaciones y advertencias
-
-- Tamaño muy reducido: MMLU de 32,8 y GSM8K de 7,43 indican conocimiento académico y matemáticas limitados; no es adecuado para tareas de razonamiento complejo.
-- Riesgo elevado de alucinación en preguntas factuales (TriviaQA 16,9 en la base).
-- La model card declara inglés como idioma principal; el soporte de francés y chino aparece solo en etiquetas, sin evaluación publicada.
-- Longitud de contexto no especificada en la documentación disponible; conviene verificarla antes de usos con contextos largos.
-- El modelo es un derivado de SmolLM2-360M-Instruct; hereda sus sesgos y limitaciones, no documentados en detalle por el autor.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la ausencia de evaluación de sesgos y de seguridad recomienda revisión humana en producción.
-- Los benchmarks son declarados por el autor con lighteval; no hay verificación independiente en la información disponible.
-- El repositorio tiene 500 descargas y 1 like, lo que sugiere adopción muy baja y poca validación comunitaria.
+- Tamaño reducido: el rendimiento en conocimiento factual, matemáticas y razonamiento complejo es bajo (GSM8K 7,43 en instruct, MMLU 32,8), por lo que no es adecuado para tareas que exijan precisión alta.
+- Riesgo elevado de alucinación en preguntas factuales, especialmente en TriviaQA (16,9 en base).
+- Idiomas declarados: inglés, francés y chino; no se declara soporte de castellano, por lo que su uso en español puede degradarse.
+- Longitud de contexto no documentada en la información disponible; conviene verificarla antes de usarlo en conversaciones largas.
+- El function calling está declarado pero no se aportan métricas específicas de fiabilidad; en producción conviene validar las llamadas generadas.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), el modelo deriva de SmolLM2-360M-Instruct, cuyos términos conviene revisar adicionalmente.
+- No se documentan sesgos específicos ni evaluaciones de seguridad; se recomienda auditoría propia antes de desplegarlo en aplicaciones sensibles.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/KrynexLabs/KrynexAI-1.6-350M-Instruct-Mobile
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- Dataset de function calling citado: Synth-APIGen-v0.1 (Argilla)
-- Dataset de preferencias citado: UltraFeedback
-- Framework de entrenamiento citado: nanotron
-- Herramienta de evaluación citada: lighteval
-- Runtime GGUF citado: llama.cpp
+- Dataset mencionado (Argilla Synth-APIGen-v0.1): no disponible como enlace en la información proporcionada
+- Paper o blog del autor: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada

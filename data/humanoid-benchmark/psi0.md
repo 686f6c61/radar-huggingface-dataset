@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Psi-Zero (Psi0 action expert) es un conjunto de checkpoints de un modelo de política para robótica humanoide entrenado mediante aprendizaje por imitación con flow matching. Lo publica la organización `humanoid-benchmark` en Hugging Face y está diseñado específicamente para ejecutar tareas manipulativas sobre el benchmark homónimo, con robots Unitree G1 y H2 con manos Sharpa. El repositorio contiene cinco tareas distintas, cada una con dos checkpoints (época 10 y 20), y se distribuye como pesos en formato safetensors junto con el código adaptador de entrenamiento e inferencia.
+Psi-Zero (Psi0) es un conjunto de checkpoints de un "action expert" basado en flow matching, entrenado por el proyecto Humanoid Benchmark para resolver tareas de manipulación robótica con robots humanoides. No se trata de un modelo de lenguaje: es una política visuomotora que, a partir de observaciones de cámara y propriocepción, genera acciones de control para robots Unitree G1 (con manos Inspire) y H2 (con manos Sharpa). El repositorio publicado en Hugging Face agrupa decenas de entrenamientos independientes, uno por tarea del benchmark, con 100 demostraciones por tarea como base de datos de imitación.
 
-El modelo resuelve el problema de generar acciones motoras de alta frecuencia a partir de observaciones proprioceptivas y visuales en robots humanoides, un dominio donde las políticas de imitación necesitan manejar espacios de acción de dimensión alta (44-D para G1, 78-D para H2) y datos de demostración escasos (100 demostraciones por tarea). La relevancia actual radica en que aplica flow matching —una alternativa a las políticas de difusión— a tareas de manipulación realistas y publica checkpoints autocontenidos listos para evaluación y despliegue.
+La relevancia del artefacto es doble. Por un lado, sirve como referencia reproducible de un protocolo de evaluación de políticas robóticas: el autor documenta explícitamente el tamaño de batch global, el esquema de aumento de propriocepción y la versión de la receta de entrenamiento, lo que permite comparar entrenamientos entre sí. Por otro lado, el repositorio incluye reentrenamientos bajo un protocolo "actual" (fechado el 2026-11-12) alineado con la receta GR00T A20, lo que facilita la comparación cruzada con otros métodos del benchmark (GR00T, pi0.5, Delta Flow, ACT, DiT4DiT).
 
-El entrenamiento se realizó en 4 nodos con 8 GPUs cada uno durante 20 épocas, con aumentación de datos online según la especificación v2 del Humanoid Benchmark. No se dispone de información sobre el tamaño del modelo en parámetros, la longitud de contexto ni los idiomas soportados, ya que se trata de un modelo de robótica y no de un modelo de lenguaje.
+El tamaño del repositorio (aproximadamente 1,47 TB) y la ausencia de una model card con especificaciones de arquitectura, parámetros o contexto indican que se trata de un artefacto de investigación orientado a la reproducción de experimentos, no a un despliegue genérico. La información disponible no permite determinar el número de parámetros ni la longitud de contexto del modelo subyacente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Action expert con flow matching (política de imitación para robótica) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de robótica, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Action expert con flow matching (detalles de la red no disponibles) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos en safetensors sin variantes cuantizadas publicadas) |
+| Idiomas soportados | no disponible (modelo de robótica, no lingüístico) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tareas incluidas | 5 (b6-pedal-bin, a3-fridge-open, a7-cabinet-close, a18-pour-water, a10-trolley-push) |
-| Robots | Unitree G1, H2 (con manos Sharpa) |
-| Dimension de estado G1 | 44-D (29 articulaciones del cuerpo + 6 + 6 valores de mano medidos + 3 gravedad proyectada) |
-| Dimension de estado H2 | 78-D (75 ángulos articulares + 3 gravedad proyectada) |
-| Velocidades articulares | no incluidas en la entrada |
-| Epocas de entrenamiento | 20 (checkpoints en época 10 y 20) |
-| Demostraciones por tarea | 100 |
-| Hardware de entrenamiento | 4 nodos x 8 GPUs |
-| Tamano del repositorio | 112.2 GB |
+| Pipeline | robotics |
+| Robots objetivo | Unitree G1 (manos Inspire), H2 (manos Sharpa) |
+| Entradas | Cámaras ego_view/chest/head/wrist + propriocepción |
+| Datos de entrenamiento | 100 demostraciones por tarea (algunas variantes con 115, 125 o 148 episodios) |
+| Tamaño del repositorio | ~1.469,9 GB |
 
 ## Arquitectura y entrenamiento
 
-Psi-Zero es un "action expert" entrenado con flow matching, una técnica generativa que modela la distribución de acciones mediante un campo de flujo continuo en lugar de la difusión iterativa clásica. La política recibe como entrada el estado proprioceptivo del robot (44-D para Unitree G1, 78-D para H2) y produce acciones motoras; no se incluyen velocidades articulares en la entrada, lo que simplifica la observación. El modelo se entrena por imitación a partir de 100 demostraciones por tarea, un régimen de datos reducido que exige aumentación agresiva.
+La model card describe Psi-Zero como un "action expert" entrenado con flow matching, una formulación de modelado generativo de acciones que aprende un campo de velocidades entre una distribución de ruido y las trayectorias de acción demostradas. No se especifica en la información disponible el backbone visual, el número de capas, la dimensión de los embeddings ni el número total de parámetros. Las entradas del modelo son imágenes de cámara (ego_view y chest en el caso de Unitree G1; head, chest y, en algunos reentrenamientos, wrist en el caso de H2) junto con propriocepción del robot.
 
-El entrenamiento se ejecutó en 4 nodos con 8 GPUs durante 20 épocas, con la especificación de aumentación de datos online v2 del Humanoid Benchmark y con la aumentación de imagen propia del modelo desactivada. Los checkpoints publicados (época 10 y 20) son autocontenidos: incluyen pesos, configuración, estadísticas de normalización y `protocol.json` para evaluación y despliegue, además de registros de entrenamiento (plan, logs, métricas) para reproducibilidad. No se incluye el estado de reanudación de optimizador, scheduler, RNG ni DeepSpeed. El repositorio también contiene el código adaptador usado para entrenamiento e inferencia.
+El entrenamiento es de imitación supervisada sobre 100 demostraciones por tarea, con variantes que alcanzan 115, 125 o 148 episodios en algunas tareas. El protocolo documenta dos recetas de aumento de propriocepción: una "anterior" (con delay/drop) y una "alineada" con la receta GR00T A20 (sesgo por trayectoria, sin delay/drop). Los reentrenamientos bajo el protocolo actual usan un batch global de 512 para Psi-Zero (frente a 256 para GR00T, pi0.5, Delta Flow y ACT, y 64 para DiT4DiT), lo que sitúa a Psi-Zero con el mayor batch del conjunto comparado. Los checkpoints publicados son de tipo `epoch-010`/`epoch-020` en la ronda anterior y `step-002000`/`step-004000` en la ronda actual.
 
 ## Capacidades
 
-- Ejecución de políticas de manipulación humanoide en cinco tareas concretas: recoger un barril de chips y depositarlo en un cubo de pedal, abrir una puerta de frigorífico, cerrar una puerta de armario, verter agua de una jarra a un vaso y empujar un carrito.
-- Generación de acciones motoras de dimensión alta (44-D para G1, 78-D para H2) a partir de estado proprioceptivo y gravedad proyectada.
-- Aprendizaje por imitación con flow matching, adecuado para modelar distribuciones multimodales de acciones.
-- Soporte para dos plataformas de robot: Unitree G1 y H2 con manos Sharpa.
-- Checkpoints autocontenidos listos para evaluación y despliegue con estadísticas de normalización y protocolo incluidos.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo, al ser un modelo de robótica.
+- Generación de acciones de control para robots humanoides a partir de observaciones visuales y propriocepción.
+- Ejecución de tareas de manipulación de objetos: abrir nevera, cerrar armario, tirar de una puerta, empujar un carrito, transferir una cesta, verter agua, desenroscar tapones y bombillas, limpiar una mesa, recoger objetos del suelo.
+- Control bimanual con manos Inspire (Unitree G1) y manos Sharpa (H2).
+- Navegación y locomoción básica combinada con manipulación (por ejemplo, caminar hasta un cartón, agacharse y recogerlo).
+- Políticas específicas por tarea: cada checkpoint está especializado en una única tarea del benchmark, no es un modelo generalista multi-tarea.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación para humanoides: el modelo sirve como línea base reproducible para comparar nuevas políticas de flow matching sobre las cinco tareas del Humanoid Benchmark, con checkpoints en dos épocas para estudiar la evolución del entrenamiento.
-- Manipulación de objetos con Unitree G1 en laboratorio: la tarea `b6-pedal-bin` permite evaluar la coordinación entre locomoción, manipulación y accionamiento de un pedal, un escenario representativo de tareas de recogida y depósito.
-- Interacción con entornos domésticos: las tareas `a3-fridge-open` y `a7-cabinet-close` permiten probar políticas de apertura y cierre de puertas, útiles para validar control de contacto y fuerza en robots humanoides.
-- Manipulación diestra con manos Sharpa: la tarea `a18-pour-water` sobre el robot H2 evalúa el vertido de líquidos, un caso exigente de coordinación fina y control de orientación con 75 articulaciones.
-- Navegación y transporte con carrito: la tarea `a10-trolley-push` sirve para estudiar el empuje de objetos móviles con el G1, relevante en logística y asistencia.
-- Despliegue en pipelines de evaluación estandarizados: al incluir `protocol.json` y estadísticas de normalización, los checkpoints pueden integrarse directamente en arneses de evaluación del benchmark sin reentrenamiento.
-- Estudio de la aumentación de datos en robótica: al haberse entrenado con la especificación v2 de aumentación online y con la aumentación de imagen desactivada, el modelo permite analizar el impacto de estas decisiones en el rendimiento final.
+- Evaluación reproducible de políticas de imitación: usar los checkpoints `b512/` como referencia del protocolo actual para comparar nuevos métodos de flow matching contra Psi-Zero en las mismas tareas y con las mismas 100 demostraciones.
+- Investigación en manipulación bimanual: los checkpoints de H2 con manos Sharpa (verter agua, desenroscar tapones, insertar bombillas) permiten estudiar control fino de dedos y coordinación entre manos.
+- Estudio de recetas de aumento de propriocepción: la coexistencia de la receta "anterior" y la "alineada con GR00T A20" en el mismo repositorio permite aislar el efecto del esquema de augmentación sobre el rendimiento final.
+- Benchmarking de hardware humanoide: los checkpoints de Unitree G1 con manos Inspire cubren tareas de locomoción y manipulación (recoger objetos del suelo, empujar sillas, abrir puertas) útiles para validar pilas de control en robots reales.
+- Análisis de sensibilidad al número de demostraciones: las variantes con 115, 125 y 148 episodios frente a las de 100 permiten estudiar curvas de escalado en imitación con pocos datos.
+- Reproducción de experimentos de flow matching en robótica: el repositorio conserva tanto la ronda de entrenamiento anterior como la actual, lo que facilita auditorías de reproducibilidad y comparaciones entre rondas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card enumera tareas, robots, cámaras, batch global y checkpoints, pero no incluye tasas de éxito, métricas de error de seguimiento ni comparaciones numéricas con otros métodos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamaño en parámetros no se especifica; el repositorio completo ocupa 112.2 GB, pero incluye pesos de cinco tareas, dos épocas cada una, código y registros, por lo que no equivale al tamaño de un checkpoint individual).
-- GPU recomendadas: no disponibles de forma explícita; el entrenamiento usó 4 nodos x 8 GPUs, lo que sugiere GPUs de centro de datos (A100/H100), pero no se confirma el modelo concreto.
-- Compatibilidad con GPU de consumo: no disponible; no se puede determinar sin conocer el número de parámetros del action expert.
-- Opciones de despliegue: el repositorio incluye código adaptador de entrenamiento e inferencia; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de robótica).
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa ~1,47 TB, pero ese tamaño agrega decenas de checkpoints independientes; el tamaño de un checkpoint individual no se especifica en la información disponible.
+- GPU recomendadas: no disponible. Al tratarse de un modelo de robótica con entradas visuales y flow matching, es plausible que requiera GPU con memoria moderada, pero no hay datos publicados que lo confirmen.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de robótica). El despliegue típico sería mediante un runtime de robótica que cargue los safetensors y ejecute la política en bucle cerrado.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Psi-Zero (psi0) | Action expert con flow matching | no disponible | no aplica | 5 tareas de manipulación humanoide | no disponible | Hugging Face (humanoid-benchmark/psi0) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+La model card menciona explícitamente los métodos con los que se compara el protocolo del benchmark: GR00T, pi0.5, Delta Flow, ACT y DiT4DiT. Sin embargo, no se proporcionan parámetros, contexto ni métricas de rendimiento de ninguno de ellos en la información disponible.
 
-No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
+| Modelo | Tipo | Batch global (protocolo actual) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Psi-Zero | Action expert, flow matching | 512 | no disponible | Hugging Face (humanoid-benchmark/psi0) |
+| GR00T | Política robótica (referencia del benchmark) | 256 | no disponible | no disponible en esta ficha |
+| pi0.5 | Política robótica (referencia del benchmark) | 256 | no disponible | no disponible en esta ficha |
+| Delta Flow | Política robótica (referencia del benchmark) | 256 | no disponible | no disponible en esta ficha |
+| ACT | Política robótica (referencia del benchmark) | 256 | no disponible | no disponible en esta ficha |
+| DiT4DiT | Política robótica (referencia del benchmark) | 64 | no disponible | no disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: cada checkpoint está entrenado para una única tarea y un robot concreto; no es un modelo generalista ni transferible sin reentrenamiento.
-- Datos de entrenamiento limitados: solo 100 demostraciones por tarea, lo que puede provocar sobreajuste y baja robustez ante variaciones de entorno no cubiertas por la aumentación.
-- Sin información sobre sesgos: no se documentan sesgos conocidos, pero al ser un modelo de robótica los riesgos se refieren a fallos físicos (colisiones, caídas de objetos) más que a sesgos sociales.
-- Riesgo de alucinación no aplicable en el sentido lingüístico, pero sí riesgo de generar acciones no válidas o inseguras fuera de la distribución de entrenamiento.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; se recomienda contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas no aplicables: el modelo no procesa lenguaje natural.
-- Estado de reanudación incompleto: no se incluyen optimizador, scheduler, RNG ni DeepSpeed, lo que limita la reproducibilidad exacta del entrenamiento.
-- Tamaño del repositorio elevado (112.2 GB): requiere espacio de almacenamiento considerable y una gestión cuidadosa de checkpoints por tarea y época.
-- Sin resultados de benchmarks publicados: no es posible comparar su rendimiento con otras políticas de forma cuantitativa a partir de la información disponible.
+- Especialización por tarea: cada checkpoint resuelve una única tarea; no existe un checkpoint multi-tarea ni un modelo base generalista documentado.
+- Volumen y granularidad del repositorio: ~1,47 TB con decenas de carpetas y dos rondas de entrenamiento mezcladas; es fácil cargar por error la ronda anterior en lugar de la actual. La model card indica que los subdirectorios `bNNN/` son los que deben usarse.
+- Ausencia de licencia: no se especifica licencia, lo que impide determinar si el uso comercial está permitido. Cualquier despliegue en producción requiere aclaración previa con el autor.
+- Ausencia de métricas: sin tasas de éxito ni curvas de aprendizaje publicadas, no es posible evaluar la calidad de los checkpoints sin ejecutarlos en simulación o en robot real.
+- Dependencia de hardware específico: los checkpoints están entrenados para Unitree G1 con manos Inspire y H2 con manos Sharpa; no se garantiza transferencia a otras plataformas.
+- Riesgo de sobreajuste a las demostraciones: con 100 episodios por tarea, la generalización a variaciones de iluminación, posiciones de objetos o distractores no está documentada.
+- Sin información sobre sesgos ni alucinación en el sentido lingüístico; el riesgo análogo es la ejecución de acciones fuera de distribución ante observaciones no vistas.
+- Idiomas no aplicables: el modelo no procesa lenguaje, por lo que no hay soporte multilingüe que evaluar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/humanoid-benchmark/psi0
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios de código o demos.

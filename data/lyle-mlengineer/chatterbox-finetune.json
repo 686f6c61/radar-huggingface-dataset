@@ -5,7 +5,7 @@
   "author": "lyle-mlengineer",
   "url": "https://huggingface.co/lyle-mlengineer/chatterbox-finetune",
   "created_at": "2026-07-20T08:39:31.000Z",
-  "updated_at": "2026-12-09T14:53:05.000Z",
+  "updated_at": "2026-12-10T07:52:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -15,7 +15,6 @@
   ],
   "tags": [
     "chatterbox",
-    "tensorboard",
     "safetensors",
     "text-to-speech",
     "tts",

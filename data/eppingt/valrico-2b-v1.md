@@ -2,140 +2,112 @@
 
 ## Resumen
 
-Valrico-2B-v1 es un modelo de decisión calibrada publicado por Timothy Epping (usuario `eppingt` en Hugging Face) y derivado del modelo multimodal `google/gemma-4-E2B-it`. No es un modelo conversacional de propósito general: está especializado en puntuar opciones discretas (etiquetas A-Z, a-z, 0-9, hasta 62 por pasada) en un único forward de prefill y devolver una distribución de probabilidad calibrada sobre ellas. Resuelve el problema de tomar decisiones estructuradas de alta velocidad (enrutado de herramientas, clasificación de intenciones, cumplimiento de políticas, abstención calibrada) con latencias de decenas de milisegundos.
+Valrico-2B-v1 es un modelo de decisión calibrado desarrollado por Timothy Epping (usuario `eppingt`) a partir del checkpoint `google/gemma-4-E2B-it`. Su propósito no es la generación libre de texto, sino la puntuación calibrada de opciones en una sola pasada: dado un contexto y un conjunto de hasta 62 etiquetas de opción de un solo token, el modelo devuelve probabilidades normalizadas sobre esas opciones. Está pensado para decisiones estructuradas de alta throughput en producción, como enrutamiento de intenciones, aprobación/denegación de operaciones o clasificación de documentos.
 
-Técnicamente es un fine-tune parcial: solo se actualizaron los bloques del transformer de texto (1.877.105.920 parámetros), mientras que los pesos de visión (168,5 M), audio (307,2 M), embeddings/PLE (2,75 B) y el `lm_head` atado (402,7 M) permanecen bit-idénticos al modelo base. El resultado conserva la multimodalidad de Gemma 4 E2B con un total de 5.104.297.539 parámetros declarados en safetensors y unos 2,3 B de parámetros de texto efectivos, con contexto de hasta 16.384 tokens.
+El modelo conserva la arquitectura multimodal del base (visión, audio y embeddings/PLE sin modificar), con 5.104.297.539 parámetros totales en safetensors y una ventana de contexto de 16.384 tokens. La model card indica aproximadamente 2.300 millones de parámetros efectivos activos en texto, lo que sugiere una arquitectura con componentes de mezcla de expertos o condicionales, aunque no se detalla su estructura interna.
 
-Su relevancia actual radica en el enfoque: en lugar de generar texto y parsearlo, expone directamente logprobs sobre etiquetas de opción, lo que reduce latencia, elimina errores de formato y permite calibración explícita (ECE15 de 0,0408 en el panel interno). La licencia Apache-2.0 facilita su uso comercial, aunque el modelo base Gemma arrastra sus propias condiciones.
+Es relevante ahora porque ofrece una licencia Apache-2.0 sobre un derivado de Gemma, publica cuantizaciones GGUF calibradas con imatrix (IQ4_XS a Q8_0) y un proyector multimodal F16, y reporta latencias de decenas de milisegundos en una RTX PRO 6000, lo que lo sitúa como candidato para capas de decisión de baja latencia en pipelines agénticos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivado de Gemma 4 E2B (texto + visión + audio), con fine-tune parcial de bloques de texto |
+| Arquitectura | Transformer multimodal derivado de Gemma 4 (visión, audio y texto); estructura interna de expertos no detallada |
 | Parámetros totales | 5.104.297.539 |
-| Parámetros activos | ~2,3 B efectivos en texto (modelo base tipo E2B); 1.877.105.920 parámetros de transformer de texto actualizados |
+| Parámetros activos | ~2.300 millones efectivos en texto (según model card) |
 | Longitud de contexto | 16.384 tokens |
-| Tipos de cuantización | no disponible (la model card solo documenta inferencia en bfloat16) |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Tipos de cuantización | GGUF IQ4_XS a Q8_0 (calibradas con imatrix); bfloat16 en safetensors; proyector multimodal F16 (mmproj) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers); GGUF en el repo `eppingt/Valrico-2B-v1-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E2B-it`, una arquitectura multimodal que combina un transformer de texto con torres de visión y audio y embeddings PLE. El fine-tune de Valrico-2B-v1 congela todo excepto los bloques del transformer de texto, que se actualizan mediante un pipeline de destilación multi-etapa, simetrización del orden de opciones, *margin ranking* y *model souping* WiSE-FT a tres bandas con pesos 0,35 (v5) + 0,55 (v6) + 0,10 (base). Los pesos multimodales y los embeddings se preservan bit-idénticos (SHA256 `1f9a6627366dcc2a...`), de modo que el modelo mantiene la capacidad de procesar imagen y audio del base.
+El modelo parte de `google/gemma-4-E2B-it` y mantiene intactos los pesos de visión, audio, embeddings/PLE y el `lm_head` atado. El ajuste se centra en la capacidad de puntuar opciones de un solo token: la model card menciona 62 etiquetas de opción de un solo token y un entrenamiento orientado a "single-pass calibrated option scoring", es decir, obtener distribuciones de probabilidad bien calibradas sobre un conjunto cerrado de decisiones en una única pasada hacia delante, sin decodificación autoregresiva completa.
 
-La innovación principal es el modo de inferencia: las etiquetas de opción se puntúan en una sola pasada de prefill sobre el turno del asistente, leyendo los logits de los tokens de etiqueta y aplicando softmax. El harness de evaluación Track-3 incorpora técnicas específicas según el número de opciones: simetrización para K≤2, promediado de reversión completa para K=6..9, *fanout* binario comparativo para pares y *tournament zoom-in* para K>10, además de flags deterministas de enrutado de operaciones. La evaluación se realizó con splits estrictamente disjuntos (cero filas de evaluación en entrenamiento), aunque varios benchmarks públicos tuvieron sus propios splits de entrenamiento incluidos, según el manifiesto de licencias.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se detalla la innovación arquitectónica concreta que permite los ~2.300 millones de parámetros efectivos; la model card solo alude a esa cifra sin describir el mecanismo. El resultado es un modelo especializado en clasificación y decisión estructurada más que en generación abierta.
 
 ## Capacidades
 
-- Puntuación calibrada de opciones discretas: hasta 62 etiquetas por pasada única de prefill, con distribución de probabilidad sobre cada opción.
-- Clasificación de intenciones y enrutado de herramientas: resultados destacados en BFCL (90,44), CLINC150+OOS (85,89) y BANKING77 (82,11).
-- Abstención calibrada: capacidad de declarar "información insuficiente" con tasas de falsa abstención nulas en el panel `v9_beam_panel` (false_abstain = 0,0).
-- Verificación de cumplimiento de políticas y guardas deterministas: métricas de falsa ruta entre 0,9287 y 0,9732 en `gates4_v3`, con 0/900 en la variante `g4oj`.
-- Razonamiento de tipo NLI y grounding: precisión de 0,8333 en NLI y 0,6441 en grounding sobre el conjunto `v6long_dev` a 16.384 tokens de contexto.
-- Extracción y verificación de entidades financieras: FinEntity con 83,7 de skill.
-- Detección de phishing y seguridad: PhishNChips 66,8 y BPoMP 66,58.
-- Capacidades multimodales heredadas del base (visión y audio), aunque el fine-tune no las entrena específicamente.
-- Soporte de tool calling y decisiones estructuradas en formato JSON dentro de los conjuntos de evaluación.
-- Multilingüe: limitado a inglés según la model card.
+- Puntuación calibrada de opciones: devuelve probabilidades softmax sobre hasta 62 etiquetas de un solo token en una sola pasada.
+- Toma de decisiones estructuradas: aprobación/denegación, selección de categoría, enrutamiento.
+- Tool calling e intención: evaluado en BFCL (90,44), CLINC150+OOS (85,89) y BANKING77 (82,11).
+- Decisión de invocación de herramientas: métrica When2Call de 73,85 y ToolRet de 57,36.
+- Capacidades multimodales heredadas del base: visión y audio (pesos sin modificar), con proyector mmproj en F16.
+- Recuperación y seguridad: FinEntity (83,70), PhishNChips (66,80), BPoMP (66,58).
+- Razonamiento general heredado: ARC-Easy (90,52), HellaSwag (75,21), ARC-Challenge (74,97).
+- Idiomas: únicamente inglés declarado.
+- No se documenta un modo de razonamiento extendido ni etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Enrutado de herramientas en agentes: el modelo puntúa en una sola pasada qué herramienta de un catálogo (hasta 62 opciones) debe invocarse, con BFCL de 90,44 y latencia mediana de 23,6 ms, lo que permite encadenar decisiones rápidas dentro de un bucle de agente sin coste de generación.
-- Clasificación de tickets de soporte: asignación de categoría entre un conjunto cerrado de intenciones (CLINC150+OOS 85,89, BANKING77 82,11) con distribución calibrada que permite derivar umbrales de confianza y escalar a humano cuando la probabilidad máxima es baja.
-- Cumplimiento de políticas en aprobaciones: evaluar solicitudes contra reglas (importe, aprobador asignado) y devolver Aprobar/Denegar/Información insuficiente con abstención calibrada, como muestra el ejemplo de la model card con REQ-42.
-- Guardas deterministas en pipelines: usar las puertas `g4oj` (0/900 falsas rutas) como filtro previo a acciones sensibles, por ejemplo para bloquear peticiones que no cumplen una política antes de ejecutar una operación.
-- Verificación de respuestas (RAG grounding): comprobar si una respuesta generada está respaldada por el contexto recuperado (RAGTruth 42,17, NLI4CT 42,14) y decidir si se muestra, se reescribe o se rechaza.
-- Detección de phishing y riesgo documental: clasificar correos o URLs sospechosas (PhishNChips 66,8) y verificar cláusulas contractuales (ContractNLI 49,9) como paso de triaje en pipelines de seguridad.
-- Extracción de entidades en documentos financieros: identificar y validar entidades (FinEntity 83,7) antes de pasarlas a un sistema contable o de cumplimiento.
-- Decisión multimodal: al conservar las torres de visión y audio del base, puede puntuar opciones sobre entradas de imagen o audio, aunque el fine-tune no está optimizado para ello y no hay métricas publicadas de esta capacidad.
+- Enrutamiento de intenciones en asistentes conversacionales: clasificar cada turno del usuario en una de decenas de intenciones predefinidas usando la puntuación calibrada sobre etiquetas de un token, con latencias de decenas de milisegundos.
+- Aprobación automática de operaciones financieras: evaluar un registro (importe, aprobador asignado) contra reglas y devolver Aprobar/Denegar/Información insuficiente con probabilidad asociada, como muestra el ejemplo de la model card.
+- Moderación y clasificación de seguridad: usar las métricas de PhishNChips y BPoMP para filtrar contenido sospechoso en pipelines de ingesta.
+- Extracción y validación documental con visión: al conservar los pesos visuales, puede clasificar imágenes o documentos escaneados en categorías cerradas.
+- Decisión de invocación de herramientas en agentes: determinar si un paso requiere llamar a una herramienta y cuál, apoyándose en When2Call y ToolRet.
+- Clasificación de tickets de soporte: mapear consultas a categorías de producto o cola de atención mediante opciones de un token.
+- Verificación de respuestas en RAG: usar RAGTruth (42,17) como señal complementaria de fidelidad, con cautela por el valor moderado.
 
 ## Benchmarks y rendimiento
 
-Resultados del *Decision Index 0.3* completo (140.178 filas, motor Track-3 sobre 1× RTX PRO 6000, 14,57 GB de VRAM pico, 2,64 h de reloj):
+Evaluado sobre el suite público Decision Index 0.3 (140.178 ítems):
 
 | Métrica | Valor |
 |---|---|
-| Decision Index | 39,43 |
-| Raw Index / Breadth Skill | 54,39 / 37,18 |
-| Latencia mediana / p80 / media / p95 | 23,6 ms / 50,5 ms / 66,7 ms / 274,3 ms |
-| Desglose por área (K / L / R / T / A) | 18,64 / 43,18 / 52,39 / 54,36 / 30,26 |
+| Decision Index | 39,43 (Raw 54,39; Breadth Skill 37,18) |
+| Area Skills K / L / R / T / A | 18,64 / 43,18 / 52,39 / 54,36 / 30,26 |
+| Latencia mediana (1× RTX PRO 6000) | 23,6 ms |
+| Latencia p80 | 50,5 ms |
+| Latencia media | 66,7 ms |
 
-Puntuaciones por conjunto (suite 0.3):
-
-| Conjunto | Skill |
+| Benchmark | Resultado |
 |---|---|
 | BFCL | 90,44 |
-| ARC-Easy | 90,52 |
 | CLINC150+OOS | 85,89 |
-| FinEntity | 83,7 |
 | BANKING77 | 82,11 |
+| When2Call | 73,85 |
+| ToolRet | 57,36 |
+| FinEntity | 83,70 |
+| PhishNChips | 66,80 |
+| BPoMP | 66,58 |
+| ContractNLI | 49,90 |
+| RAGTruth | 42,17 |
+| ARC-Easy | 90,52 |
 | HellaSwag | 75,21 |
 | ARC-Challenge | 74,97 |
-| When2Call | 73,85 |
-| PhishNChips | 66,8 |
-| BPoMP | 66,58 |
-| ToolRet | 57,36 |
 | New Yorker Caption | 53,36 |
-| RouterBench | 52,83 |
-| ContractNLI | 49,9 |
 | MMLU | 48,87 |
-| BBH | 42,32 |
-| RAGTruth | 42,17 |
-| NLI4CT | 42,14 |
-| GSM8K | 15,53 |
-| ChessBench | 3,61 |
-| GPQA Diamond | 3,4 |
-| CRUXEval | 1,74 |
 
-Suites internas y holdout:
-
-| Suite | Métrica | Valor |
-|---|---|---|
-| Blind `di03_holdout` (2.948 filas) | Decision Index / Raw / Latencia | 39,91 / 54,23 / 32,3 ms med |
-| `di03_strat2000` (2.000 filas) | Decision Index / Raw / Latencia | 40,89 / 54,83 / 34,3 ms med |
-| `v9_beam_panel` (3.237 filas) | Macro Acc / Micro Acc / ECE15 / Abstención | 0,9122 / 0,9108 / 0,0408 / 0,8606 (false_abstain = 0,0) |
-| `v6long_dev` (2.302 filas, 16.384 ctx) | Overall Acc (NLI / JSON / Ground) | 0,7737 (0,8333 / 0,7852 / 0,6441) |
-| `gates4_v3` | falsas rutas g1 / g4 / g4o / g4oj | 0,9287 / 0,9563 / 0,9732 / 0/900 |
-
-No se han publicado comparaciones directas con modelos similares en la información disponible.
+No se han publicado comparaciones directas con modelos de la misma categoría en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 14,57 GB de pico medidos en el banco oficial con bfloat16 sobre una RTX PRO 6000; el tamaño del repo es de 10,2 GB.
-- GPU recomendadas: RTX PRO 6000 (usada en la evaluación), A100 40/80 GB, H100; con 14,57 GB pico cabe en GPUs de 16 GB o más en bfloat16.
-- GPU de consumo: cabe en RTX 4090 (24 GB) y potencialmente en RTX 4080 (16 GB) en bfloat16, aunque no hay mediciones publicadas en estas tarjetas.
-- Despliegue: `transformers>=5.0` con `AutoModelForMultimodalLM` y `device_map="auto"`, o `vllm serve` con `--max-model-len 16384 --enable-prefix-caching --logprobs-mode processed_logprobs --return-tokens-as-token-ids --max-logprobs 64`.
-- Latencia: mediana de 23,6 ms, p95 de 274,3 ms en el suite oficial; 32,3 ms de mediana en el holdout ciego. El throughput agregado no está publicado.
-- El harness de referencia (`valrico_e2b_release.json`) documenta los ajustes exactos de `adapter_kwargs` y `engine_kwargs`; el servidor/wrapper independiente se publica por separado.
+- VRAM estimada en bfloat16: en torno a 10-11 GB para los 5,10 mil millones de parámetros (el repo pesa 10,2 GB).
+- Cuantizaciones GGUF IQ4_XS a Q8_0: el rango IQ4_XS reduce la huella a aproximadamente 3-4 GB, mientras que Q8_0 se acerca a los 5,5 GB.
+- GPU recomendadas: RTX PRO 6000 (referencia de latencia reportada), A100, H100 para producción; RTX 4090 y GPUs consumer de 12-16 GB o más para bfloat16.
+- Cabe en GPU consumer: sí, con cuantización en GPUs de 8 GB o más; en bfloat16 requiere al menos 12 GB.
+- Despliegue: transformers (`AutoModelForMultimodalLM`), vLLM (comando documentado con `--max-model-len 16384`, prefix caching y logprobs), llama.cpp, LM Studio y Ollama mediante los GGUF del repo compañero.
+- Latencia: 23,6 ms mediana y 66,7 ms media por decisión en una RTX PRO 6000 según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Valrico-2B-v1 | 5,10 B totales / ~2,3 B activos | 16.384 | Decisión calibrada por puntuación de etiquetas | Apache-2.0 | Hugging Face |
-| google/gemma-4-E2B-it (base) | ~5,10 B | no disponible | Modelo multimodal conversacional | Términos Gemma | Hugging Face |
-| Modelos de clasificación dedicados (p. ej. DeBERTa fine-tune) | 0,1-0,4 B típicamente | 512-4.096 | Clasificación supervisada | variable | Hugging Face |
-
-La comparación con modelos de decisión calibrada de propósito similar no está disponible en la información proporcionada. Frente a un clasificador clásico, Valrico-2B-v1 ofrece contexto mucho mayor y multimodalidad heredada, a costa de un tamaño y unos requisitos de VRAM superiores.
+No se dispone de datos comparativos con modelos de decisión calibrada equivalentes en la información proporcionada. Como referencia estructural, el modelo base es `google/gemma-4-E2B-it` (5,10B totales, ~2,3B efectivos, contexto 16.384, licencia Gemma), del que Valrico-2B-v1 hereda arquitectura y pesos multimodales pero cambia la licencia a Apache 2.0 y especializa el comportamiento en puntuación de opciones. No se conocen alternativas de la misma categoría con métricas publicadas en el Decision Index 0.3.
 
 ## Limitaciones y advertencias
 
-- Ámbito restringido: diseñado para decisiones estructuradas, no para razonamiento matemático o simbólico de cadena larga; GSM8K 15,53, GPQA Diamond 3,4, CRUXEval 1,74 y ChessBench 3,61 evidencian un rendimiento muy bajo en esas tareas.
-- Solo inglés: la model card declara únicamente `en`; no hay evidencia de calidad en castellano ni en otros idiomas.
-- Riesgo de alucinación en generación libre: al no estar entrenado para texto largo, no debe usarse como modelo generativo conversacional.
-- Sesgos: no se documentan análisis de sesgo en la información disponible; al heredar el base Gemma, arrastra los sesgos de sus datos de entrenamiento.
-- Licencia: el fine-tune es Apache-2.0, pero el modelo base Gemma tiene sus propios términos de uso que deben respetarse además de la licencia del derivado.
-- Fuga de evaluación: la evaluación es estrictamente disjunta (cero filas de evaluación en entrenamiento), pero varios benchmarks públicos tuvieron sus splits de entrenamiento incluidos en el entrenamiento, según `license_manifest_v6.json`; conviene revisarlo antes de comparar con terceros.
-- Calibración dependiente del harness: las métricas de calibración (ECE15 0,0408) se obtuvieron con ajustes concretos de simetrización y reversión según K; usar el modelo sin esos ajustes puede degradar la calibración.
-- Multimodalidad no evaluada: los pesos de visión y audio son idénticos al base, pero no hay métricas publicadas de decisión sobre imagen o audio con este fine-tune.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; el ecosistema de herramientas (servidor independiente) aún está en publicación.
+- Especializado en decisión cerrada: no está diseñado para generación libre de texto; su uso fuera de la puntuación de opciones puede degradar la calidad.
+- Solo inglés declarado; el rendimiento en otros idiomas no está evaluado.
+- MMLU de 48,87 y RAGTruth de 42,17 indican conocimiento general y fidelidad moderados; riesgo de respuestas incorrectas en tareas de conocimiento amplio.
+- Decision Index global de 39,43 y Area Skill K de 18,64 sugieren debilidad en al menos un área del suite.
+- Riesgo de alucinación y de calibración defectuosa fuera de la distribución de entrenamiento; las probabilidades deben validarse en el dominio de producción.
+- Licencia Apache 2.0 sobre un derivado de Gemma: conviene revisar las obligaciones heredadas del modelo base antes de uso comercial.
+- Los pesos de visión y audio no se han reentrenado; su calidad es la del checkpoint base y no está evaluada específicamente para esta variante.
+- Sin datos públicos de sesgos; no se documentan evaluaciones de equidad.
+- Adopción muy baja (36 descargas, 0 likes) y fecha de creación reciente; madurez en producción no contrastada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eppingt/Valrico-2B-v1
+- Cuantizaciones GGUF: https://huggingface.co/eppingt/Valrico-2B-v1-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Configuración de inferencia de referencia: https://huggingface.co/eppingt/Valrico-2B-v1/blob/main/valrico_e2b_release.json
-- Manifiesto de licencias y splits: https://huggingface.co/eppingt/Valrico-2B-v1/blob/main/license_manifest_v6.json
-- No se han encontrado papers, blogs ni demos adicionales en la información disponible.

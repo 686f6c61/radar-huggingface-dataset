@@ -2,86 +2,88 @@
 
 ## Resumen
 
-MedGemma-XRay-Agent es un ajuste especializado del modelo multimodal de la serie google/medgemma orientado al diagnostico de radiografias de torax. Lo publica el usuario hssling en Hugging Face y su unico artefacto documentado es un adaptador LoRA entrenado sobre el dataset NIH Chest X-ray 10k Control Dataset, segun indica su propia model card. No se trata por tanto de un modelo completo entrenado desde cero, sino de un ajuste de parametros eficiente sobre una base ya existente.
+MedGemma-XRay-Agent es un modelo especializado en diagnostico de radiografias de torax, desarrollado por el usuario hssling mediante ajuste fino con LoRA sobre la serie google/medgemma. El modelo parte de la familia MedGemma de Google, orientada a tareas medicas multimodales, y se ha adaptado especificamente para generar hallazgos diagnosticos a partir de imagenes de radiografia de torax.
 
-La relevancia de la ficha es limitada y debe interpretarse con cautela: el repositorio no declara pipeline, licencia ni idiomas, acumula cero descargas y su tamano reportado es de 0.0 GB, lo que sugiere que solo contiene pesos de adaptador y no los pesos completos del modelo base. Esto implica que para reproducir el sistema hay que descargar por separado el modelo medgemma original, cuya variante concreta no se especifica.
+El entrenamiento se ha realizado sobre el NIH Chest X-ray 10k Control Dataset, un subconjunto de 10.000 imagenes del conocido dataset NIH ChestX-ray14, que incluye etiquetas de multiples patologias toracicas. El uso de Parameter-Efficient Fine-Tuning (LoRA) permite adaptar el modelo base con un coste computacional reducido, manteniendo los pesos originales congelados y anadiendo adaptadores de bajo rango.
 
-No se dispone de informacion sobre arquitectura exacta, numero de parametros, longitud de contexto, proceso de entrenamiento, datos de evaluacion ni resultados de benchmarks. Todo lo que sigue distingue explicitamente entre lo que consta en la informacion proporcionada y lo que no esta disponible.
+La relevancia de este modelo radica en su caracter de agente especializado en un dominio clinico concreto, lo que lo hace potencialmente util para tareas de triaje radiologico y generacion de informes asistidos. No obstante, la informacion publicada es muy limitada: el repositorio tiene 0.0 GB, no se especifican licencia, idiomas ni pipeline, y no se han publicado resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del modelo base de la serie google/medgemma, no especificado) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer multimodal (base: google/medgemma) con adaptadores LoRA |
+| Parametros totales | no disponible (depende del modelo base MedGemma utilizado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (etiqueta del repositorio); presumiblemente pesos de adaptador LoRA, aunque no se confirma en la model card |
-
-Otros datos del repositorio: autor hssling, 0 descargas, 1 like, tamano de repo 0.0 GB, creado el 2026-02-22 y actualizado el 2026-10-10, region us.
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card indica dos cosas concretas: (1) es un agente especialista en diagnostico de radiografias de torax y (2) se ha entrenado mediante Parameter-Efficient Fine-Tuning, concretamente LoRA, adaptando la serie google/medgemma. No se especifica la variante base utilizada (por ejemplo, si es el modelo de 4B o el de 27B de la familia), ni el rango de LoRA, los modulos objetivo, la tasa de aprendizaje, el numero de pasos o el numero de epocas.
+El modelo se construye mediante Parameter-Efficient Fine-Tuning (LoRA) sobre la serie google/medgemma. Esto implica que la arquitectura subyacente es la del modelo base MedGemma, que combina un encoder de vision con un decoder de lenguaje para tareas medicas multimodales. Los adaptadores LoRA se insertan en las capas del transformer y se entrenan sobre el NIH Chest X-ray 10k Control Dataset, mientras los pesos del modelo base permanecen congelados.
 
-El dataset de entrenamiento citado es el NIH Chest X-ray 10k Control Dataset. La model card no detalla la composicion exacta, el preprocesado de imagenes, el esquema de etiquetado, si hubo balanceo de clases ni si se aplicaron tecnicas de alineacion adicionales como RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica propia mas alla del uso de LoRA sobre el modelo base.
+El dataset de entrenamiento, NIH Chest X-ray 10k Control, es un subconjunto de 10.000 imagenes del NIH ChestX-ray14, que contiene radiografias de torax con etiquetas de 14 patologias (atelectasia, cardiomegalia, efusion, infiltracion, masa, nodulo, neumonia, neumotorax, consolidacion, edema, enfisema, fibrosis, hernia y derrame pleural). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla si se empleo decodificacion especulativa u otras innovaciones tecnicas.
 
 ## Capacidades
 
-- Diagnostico de radiografias de torax: es la unica capacidad declarada explicitamente en la model card, orientada a hallazgos diagnosticos en imagenes de torax.
-- Procesamiento de imagen y texto: se deduce del uso de un modelo base de la serie medgemma, que es multimodal, aunque la model card no detalla como se formula la tarea (clasificacion de hallazgos, generacion de informes, respuesta a preguntas).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible. El nombre incluye "Agent", pero la model card no describe ningun bucle agentico, herramientas ni planificacion.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, audio, etc.): no disponible.
+- Generacion de hallazgos diagnosticos a partir de radiografias de torax, incluyendo deteccion de patologias como neumonia, neumotorax, cardiomegalia, efusion pleural, masas y nodulos.
+- Capacidad multimodal vision-lenguaje heredada del modelo base MedGemma.
+- Generacion de texto descriptivo en formato de informe radiologico.
+- No se ha confirmado soporte de tool calling ni function calling en la informacion disponible.
+- No se ha confirmado soporte de agentes multi-paso ni razonamiento encadenado.
+- Capacidades multilingues no disponibles en la informacion proporcionada.
+- No se ha confirmado la presencia de modo thinking ni otras capacidades especiales.
 
 ## Casos de uso
 
-Debe tenerse en cuenta que estos casos son escenarios plausibles derivados de la descripcion del modelo, no aplicaciones validadas en la informacion disponible:
-
-- Triaje radiologico asistido: uso del adaptador para clasificar o etiquetar hallazgos en radiografias de torax y priorizar estudios en un flujo de trabajo clinico, siempre con supervision de un radiologo.
-- Investigacion academica sobre ajuste eficiente: el repositorio sirve como ejemplo de aplicacion de LoRA sobre un modelo medico multimodal y puede reproducirse como linea base en estudios comparativos de PEFT.
-- Generacion de borradores de informes: si el modelo base conserva su capacidad generativa, el adaptador podria emplearse para redactar impresiones diagnosticas preliminares que despues revisa un especialista.
-- Preanotacion de datasets radiologicos: uso del modelo para etiquetar grandes volumenes de imagenes de torax y reducir el coste de anotacion manual, con verificacion posterior.
-- Educacion medica: empleo en entornos simulados para que estudiantes practiquen la interpretacion de radiografias con retroalimentacion generada por el sistema.
-- Control de calidad retrospectivo: analisis de estudios historicos para detectar discrepancias entre el informe radiologico original y la prediccion del modelo.
-- Filtrado y seleccion previa en estudios poblacionales: cribado inicial de imagenes en cohortes grandes antes de la lectura por expertos.
+- Triaje radiologico automatizado: el modelo puede procesar radiografias de torax y generar una descripcion inicial de hallazgos, permitiendo priorizar casos con posibles patologias criticas como neumotorax o derrame pleural en servicios de urgencias.
+- Generacion de borradores de informes radiologicos: a partir de una imagen de torax, el modelo produce un texto estructurado con los hallazgos detectados, que el radiologo puede revisar y completar, reduciendo el tiempo de redaccion.
+- Segunda lectura asistida: integrado en un visor DICOM, el modelo puede ofrecer una interpretacion adicional que el profesional compare con su propia lectura, sirviendo como herramienta de apoyo a la decision.
+- Docencia y formacion en radiologia: el modelo puede generar descripciones de hallazgos en casos de ejemplo, ayudando a residentes a contrastar su interpretacion con la del sistema.
+- Investigacion en vision medica: el modelo sirve como punto de partida para experimentos de fine-tuning adicional sobre subconjuntos especificos de patologias del NIH ChestX-ray14.
+- Procesamiento por lotes de estudios retrospectivos: para proyectos de investigacion que requieran etiquetado automatico preliminar de grandes volumenes de radiografias de torax, el modelo puede generar hallazgos que luego se validan manualmente.
+- Integracion en pipelines de analisis de imagen medica: al estar en formato safetensors, puede cargarse con librerias como transformers o PEFT para integrarse en flujos de procesamiento automatizado.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye metricas de sensibilidad, especificidad, AUC, exactitud por clase, ni evaluacion sobre conjuntos de test. Tampoco hay resultados de benchmarks generales de lenguaje o multimodalidad (MMLU, HumanEval, GSM8K, VQA-RAD, SLAKE u otros).
-
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. Depende por completo del modelo base de la serie medgemma, que no se especifica en la model card.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. El repositorio pesa 0.0 GB, lo que apunta a que contiene unicamente los pesos del adaptador LoRA; el modelo base debe descargarse aparte y determinara los requisitos reales de memoria.
-- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI, Transformers ni ningun otro runtime. El formato safetensors sugiere uso con la libreria Transformers y PEFT, pero no se confirma.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. Depende del tamano del modelo base MedGemma y del metodo de cuantizacion empleado.
+- GPU recomendadas: no disponible. Para modelos multimodales de la familia MedGemma se suelen requerir GPUs con al menos 16-24 GB de VRAM en precision reducida, pero no se confirma en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: al estar en formato safetensors, es compatible con librerias del ecosistema Hugging Face (transformers, PEFT). No se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de parametros, contexto, rendimiento ni licencia del modelo, y tampoco se han aportado modelos comparables con cifras verificables. Cualquier tabla comparativa en este punto implicaria inventar datos.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MedGemma-XRay-Agent | no disponible | no disponible | no disponible | Hugging Face |
+| google/medgemma | no disponible en la informacion | no disponible | no disponible | Hugging Face |
+| Alternativas especializadas en radiografia de torax | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de informacion sobre licencia: no se puede determinar si el uso comercial esta permitido, si hereda la licencia del modelo base o si existe alguna restriccion adicional. No debe usarse en produccion sin aclarar este punto.
-- Riesgo clinico: es un modelo de diagnostico medico. La model card no reporta validacion clinica, ni metricas de sensibilidad y especificidad, ni comparacion con lectura radiologica humana. Un sistema asi no debe emplearse para decisiones diagnosticas sin supervision medica cualificada.
-- Riesgo de alucinacion: no evaluado en la informacion disponible. En modelos generativos aplicados a imagen medica, el riesgo de describir hallazgos inexistentes es una preocupacion central y no hay datos que lo cuantifiquen.
-- Sesgos: el entrenamiento declarado se apoya en un unico dataset (NIH Chest X-ray 10k Control Dataset), lo que puede limitar la generalizacion a otras poblaciones, equipos de imagen o protocolos de adquisicion. No se documenta ningun analisis de sesgo.
-- Tamano real del repositorio: 0.0 GB indica que no se distribuyen los pesos completos. Sin la variante base correcta, el adaptador no es utilizable.
-- Idiomas y contexto: no disponibles, por lo que no se puede garantizar el comportamiento en castellano ni con entradas largas.
-- Madurez del proyecto: cero descargas y una unica actualizacion registrada. No hay evidencia de mantenimiento, soporte ni comunidad.
-- Caveat de interpretacion: el termino "Agent" del nombre no esta respaldado por ninguna descripcion de herramientas, planificacion o ejecucion multi-paso en la model card.
+- El repositorio tiene un tamano de 0.0 GB, lo que sugiere que los pesos pueden no estar disponibles o que el repositorio esta vacio o incompleto.
+- No se especifica licencia, lo que impide determinar las condiciones de uso comercial. Se debe contactar con el autor antes de cualquier uso en produccion.
+- El modelo se entrena sobre un subconjunto de 10.000 imagenes del NIH ChestX-ray14, lo que limita la diversidad de equipos, protocolos y poblaciones representadas.
+- Riesgo de alucinacion: como modelo generativo de lenguaje, puede producir hallazgos inexistentes o descripciones plausibles pero incorrectas.
+- No se han publicado metricas de sensibilidad, especificidad, AUC ni validacion clinica, por lo que su rendimiento diagnostico real es desconocido.
+- No debe utilizarse como sustituto del diagnostico radiologico profesional. Cualquier uso clinico requiere validacion regulatoria y supervision medica.
+- Sesgos conocidos: no documentados en la informacion disponible, pero previsibles por el desbalance de clases del dataset NIH ChestX-ray14 y la composicion demografica del mismo.
+- Limitaciones de idioma: no se especifican los idiomas soportados; el modelo base MedGemma esta orientado principalmente al ingles.
+- El autor es un usuario individual (hssling), no una institucion con gobernanza de modelos medicos; no se documentan procesos de evaluacion clinica ni auditoria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hssling/MedGemma-XRay-Agent
-- Modelo base citado en la model card: google/medgemma (referencia textual; enlace no verificado en la informacion disponible)
-- Dataset citado en la model card: NIH Chest X-ray 10k Control Dataset (referencia textual; enlace no verificado en la informacion disponible)
-- Paper, blog, repositorio o demo del modelo: no disponible
+- [Hugging Face: hssling/MedGemma-XRay-Agent](https://huggingface.co/hssling/MedGemma-XRay-Agent)
+- [Modelo base: google/medgemma](https://huggingface.co/google/medgemma)
+- [NIH ChestX-ray14 dataset](https://nihcc.app.box.com/v/ChestXray-NIHCC)
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion disponible.

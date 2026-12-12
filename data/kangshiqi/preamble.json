@@ -39,6 +39,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Traffic classification",
+      "dataset": "VPN6",
+      "metric": "Test macro-F1",
+      "value": 98.12
+    },
+    {
+      "task": "Traffic classification",
+      "dataset": "USTC Benign",
+      "metric": "Test macro-F1",
+      "value": 99.98
+    },
+    {
+      "task": "Traffic classification",
+      "dataset": "USTC Malware",
+      "metric": "Test macro-F1",
+      "value": 98.64
+    },
+    {
+      "task": "Traffic classification",
+      "dataset": "CTU-13",
+      "metric": "Test macro-F1",
+      "value": 95.1
+    }
+  ],
   "sources": []
 }

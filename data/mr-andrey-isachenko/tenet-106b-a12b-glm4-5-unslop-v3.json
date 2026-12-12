@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-106B-A12B-GLM4.5-Unslop-v3",
   "created_at": "2026-11-28T00:41:47.000Z",
-  "updated_at": "2026-12-09T09:39:27.000Z",
+  "updated_at": "2026-12-11T10:41:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2525,
+  "downloads_30d": 2530,
   "trending_score": 0,
   "parameters": 110468824832,
   "parameters_human": "110.47B",

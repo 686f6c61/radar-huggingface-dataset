@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-FinanceIND es un ajuste fino (fine-tune) del modelo multimodal Muse Glimmer 30B de Meta, especializado en asistencia financiera personal para el mercado indio. Lo desarrolla el usuario Rumiii y cubre dominios concretos como planes de inversión sistemática (SIP), planificación fiscal (regímenes antiguo y nuevo, secciones 80C y 80D, HRA), préstamos y EMIs, fondos de emergencia y planificación de objetivos. El modelo conserva la naturaleza image-text-to-text del modelo base, aunque su entrenamiento se ha centrado en conversación financiera y uso de herramientas.
+Muse-Glimmer-30B-FinanceIND es un ajuste fino (fine-tuning) del modelo multimodal Muse Glimmer 30B de Meta, especializado en asistencia financiera personal para el mercado indio. Lo desarrolla el usuario Rumiii y está publicado en Hugging Face con licencia Apache 2.0. Resuelve un problema concreto: adaptar un modelo generalista de 29.776 millones de parámetros a un dominio vertical muy específico (SIPs, planificación fiscal india, préstamos y EMIs, fondos de emergencia y planificación de objetivos) con capacidad de llamada a herramientas y recuperación ante errores de tool calling.
 
-La arquitectura subyacente es la del modelo base Muse Glimmer 30B, un transformer de aproximadamente 29.780 millones de parámetros (29,78 B), con capacidades de tool calling y razonamiento agéntico que el fine-tune refuerza explícitamente mediante ejemplos de fallo y reintento de herramientas. El ajuste se realizó con QLoRA (r=32, alpha=32) durante una época sobre un dataset sintético filtrado por calidad, y los pesos resultantes se fusionaron en BF16, dando lugar a un repositorio de 59,6 GB.
+El modelo parte de una arquitectura Muse Glimmer con capacidad image-text-to-text (etiqueta del repositorio), aunque el pipeline declarado es text-generation. Se ha entrenado con QLoRA (r=32, alpha=32) durante una época sobre un dataset sintético filtrado por calidad, y los pesos resultantes se han fusionado en BF16. El repositorio ocupa 59,6 GB y el modelo soporta inglés e hindi.
 
-Su relevancia actual radica en que aborda un nicho poco cubierto por los modelos generalistas: la normativa fiscal y financiera india, con soporte bilingüe inglés-hindi y un comportamiento orientado a la seguridad (rechazo de evasión fiscal y de promesas de rentabilidad garantizada). La licencia Apache 2.0 facilita su integración en productos comerciales, siempre que se validen las cifras y la normativa vigente.
+Su relevancia actual radica en que ejemplifica el patrón de especialización vertical sobre modelos abiertos de gran tamaño: un modelo base multimodal de 30B reconvertido en asistente financiero con personalización por perfil de usuario, uso de calculadoras externas mediante herramientas y rechazo explícito de peticiones de evasión fiscal o rentabilidades garantizadas. Es un caso útil para evaluar cómo se comporta un ajuste fino de dominio sobre un modelo abierto en tareas reguladas.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), basada en Muse Glimmer 30B de Meta |
-| Parámetros totales | 29.776.626.688 (29,78 B) |
+| Arquitectura | Muse Glimmer (modelo base de Meta); detalles internos no disponibles |
+| Parámetros totales | 29.776.626.688 (~29,8B) |
 | Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada; el ejemplo de uso emplea `max_seq_length=8192` |
-| Tipos de cuantización | BF16 (pesos fusionados); 4-bit (ejemplo oficial con Unsloth); otras cuantizaciones no disponibles |
-| Idiomas soportados | inglés (en) e hindi (hi) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso configura max_seq_length=8192 |
+| Tipos de cuantización | BF16 (pesos fusionados); 4-bit mediante Unsloth/QLoRA en carga |
+| Idiomas soportados | inglés (en), hindi (hi) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Muse Glimmer 30B, un transformer multimodal de Meta con pipeline image-text-to-text, y hereda su mecánica de atención y su tokenizador. Sobre esa base se aplicó un ajuste supervisado con QLoRA de rango 32 y alpha 32 durante una sola época, sin truncamiento de secuencias, calculando la pérdida únicamente sobre los turnos del asistente. Posteriormente, los adaptadores se fusionaron en pesos BF16, lo que explica el tamaño del repositorio (59,6 GB) frente a los aproximadamente 55 GB que el autor atribuye a los pesos BF16.
+El modelo se construye sobre Muse Glimmer 30B de Meta, un modelo base del que la información disponible no detalla la arquitectura interna (si es transformer denso, MoE o híbrido). El repositorio incluye la etiqueta image-text-to-text, lo que sugiere capacidades multimodales heredadas del modelo base, aunque el pipeline declarado es text-generation. El ajuste fino se realizó con QLoRA de rango 32 y alpha 32, durante una sola época, sin truncamiento de secuencias, y posteriormente los adaptadores se fusionaron en pesos BF16.
 
-Los datos de entrenamiento provienen del dataset sintético `Gandalf1/indian-finance-synthetic-phase2-cleaned`, filtrado por calidad, complementado con ejemplos generados de conversación, identidad y fallo/reintento de herramientas. No se documenta el volumen total de tokens ni si hubo fases de RLHF o DPO. La innovación principal no es arquitectónica sino de comportamiento: el modelo aprende a invocar herramientas de cálculo para obtener cifras exactas y a recuperarse de errores de tool calling, además de gestionar perfiles de usuario inyectados en el system prompt.
+Los datos de entrenamiento provienen del dataset sintético Gandalf1/indian-finance-synthetic-phase2-cleaned, filtrado por calidad, complementado con ejemplos generados de conversación, identidad y fallo/reintento de herramientas. La función de pérdida se calcula únicamente sobre los turnos del asistente, lo que concentra el aprendizaje en las respuestas y no en los turnos del usuario. No se menciona RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés e hindi, con registro de asesor financiero personal.
-- Razonamiento financiero aplicado: SIP, planificación fiscal (régimen antiguo y nuevo, 80C, 80D, HRA), préstamos y EMIs, fondos de emergencia y planificación de objetivos.
-- Tool calling / function calling para cálculos exactos, con reintento cuando una llamada falla.
-- Comportamiento agéntico de varios pasos: pide aclaraciones cuando faltan datos y personaliza la respuesta si recibe un perfil de usuario en el system prompt.
-- Capacidades multimodales heredadas del modelo base (image-text-to-text), aunque no se detalla su rendimiento tras el fine-tune.
-- Salvaguardas explícitas: rechaza solicitudes de evasión fiscal y de rentabilidades garantizadas, y declara cuando no dispone de datos de mercado en vivo.
-- Gestión de identidad y presentación de capacidades al inicio de la conversación.
+- Generación de texto conversacional en inglés e hindi orientada a finanzas personales.
+- Explicación y cálculo de SIPs (inversiones periódicas), planificación fiscal (regímenes antiguo y nuevo, secciones 80C, 80D, HRA), préstamos y EMIs, fondos de emergencia y planificación de objetivos.
+- Llamada a herramientas (tool calling) para cálculos exactos, con recuperación y reintento cuando una llamada falla.
+- Personalización mediante perfil de usuario inyectado en el system prompt; si no existe, solicita los datos necesarios.
+- Formulación de preguntas aclaratorias cuando faltan detalles.
+- Rechazo de peticiones de evasión fiscal y de rentabilidades garantizadas.
+- Declaración explícita de ausencia de datos de mercado en vivo.
+- Capacidad multimodal potencial (etiqueta image-text-to-text del modelo base), no documentada en la model card.
 
 ## Casos de uso
 
-- Asistente de planificación fiscal: el modelo compara el régimen fiscal antiguo y el nuevo, calcula deducciones de 80C y 80D y estima el impacto del HRA, invocando herramientas para las cifras. Es adecuado por su entrenamiento específico en FY 2024-25, aunque exige validación contra la normativa vigente.
-- Calculadora de SIP y proyecciones de inversión: ante una consulta de inversión mensual, el modelo llama a herramientas de cálculo para estimar aportaciones y rentabilidades y explica los supuestos en inglés o hindi.
-- Simulador de préstamos y EMIs: calcula cuotas, intereses totales y plazos a partir de principal, tipo y duración, con reintento automático si la herramienta devuelve error.
-- Atención al cliente de una fintech india: gestiona conversaciones multi-turno bilingües, pide los datos que faltan y mantiene el tono educativo, integrándose en un backend que inyecte el perfil del usuario en el system prompt.
-- Planificación de objetivos y fondo de emergencia: ayuda a definir metas de ahorro y a dimensionar un colchón financiero, desglosando pasos concretos y usando herramientas para los importes.
-- Agente de onboarding financiero: explica al usuario qué puede hacer el asistente, recoge su perfil y deriva a cálculos especializados, con rechazo explícito de peticiones fraudulentas o de rentabilidad garantizada.
-- Despliegue en GPU de consumo: gracias al ejemplo oficial de carga en 4-bit con Unsloth, puede ejecutarse en GPUs de 24-40 GB para prototipos y demos internas.
+- Asistente de planificación de SIPs: el modelo calcula aportaciones periódicas y proyecta escenarios usando herramientas de cálculo, lo que evita errores aritméticos del propio LLM y aprovecha su conocimiento de productos de inversión india.
+- Comparativa de regímenes fiscales: ayuda a un contribuyente indio a decidir entre régimen antiguo y nuevo con deducciones 80C, 80D y HRA, solicitando los datos faltantes antes de responder.
+- Simulador de préstamos y EMIs: calcula cuotas, intereses totales y plazos mediante tool calling, adecuado para atención al cliente de entidades financieras.
+- Planificación de objetivos y fondo de emergencia: guía al usuario en la definición de metas y en el cálculo del colchón financiero recomendado, personalizando según el perfil inyectado.
+- Chatbot de educación financiera en inglés e hindi: responde dudas de usuarios indios en ambos idiomas, con rechazo de solicitudes de evasión fiscal, lo que reduce riesgo de cumplimiento.
+- Integración en aplicaciones de finanzas personales: el soporte de tool calling permite conectar el modelo a calculadoras o APIs internas y gestionar fallos con reintentos, útil en pipelines de producción con servicios externos poco fiables.
+- Evaluación de robustez en dominios regulados: sirve como caso de estudio para medir cómo un ajuste fino de dominio maneja rechazos, límites de conocimiento y ausencia de datos en vivo.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +54,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos BF16: aproximadamente 55 GB según el autor (repositorio de 59,6 GB), lo que requiere GPUs de 80 GB (A100 80GB, H100) para inferencia cómoda.
-- Carga en 4-bit: el autor indica que cabe en GPUs de 24-40 GB (por ejemplo, RTX 4090 de 24 GB, A6000 de 48 GB, L40S de 48 GB), usando Unsloth con `load_in_4bit=True`.
-- GPU de consumo: sí, en 4-bit en una RTX 4090 (24 GB); en BF16 no cabe en GPUs de consumo.
-- Opciones de despliegue: transformers y Unsloth (documentados); vLLM, llama.cpp, Ollama o TGI no se mencionan en la información disponible.
+- Pesos BF16: aproximadamente 55 GB, según la model card (el repositorio completo ocupa 59,6 GB).
+- VRAM estimada en BF16: en torno a 60-70 GB contando caché KV y overhead; requiere GPU de 80 GB (A100, H100) o multi-GPU.
+- VRAM estimada en 4-bit: aproximadamente 16-20 GB, lo que permite ejecución en GPU de 24-40 GB.
+- GPU consumer: viable en 4-bit en RTX 3090, RTX 4090 (24 GB) y modelos con 32-40 GB; en BF16 no cabe en GPU consumer.
+- Despliegue: transformers y Unsloth (documentado en la model card); vLLM, llama.cpp, Ollama y TGI no están confirmados en la información disponible, aunque al ser safetensors compatibles con transformers pueden ser candidatos.
+- Parámetros de muestreo recomendados: temperature 1.0, top_p 0.95, top_k 64.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Muse-Glimmer-30B-FinanceIND | 29,78 B | no disponible | Finanzas personales India, en/hi, tool calling | Apache 2.0 | Hugging Face (99 descargas) |
-| Muse Glimmer 30B (base) | 30 B (aprox.) | no disponible | Multimodal generalista | Apache 2.0 | Hugging Face (meta-models) |
-| Alternativas financieras de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Muse-Glimmer-30B-FinanceIND | ~29,8B | no disponible | en, hi | Apache 2.0 | Finanzas personales india |
+| Muse Glimmer 30B (base) | ~30B | no disponible | no disponible | Apache 2.0 | Generalista multimodal |
+| Alternativas de finanzas verticales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de otros fine-tunes financieros comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+No se dispone de información sobre otros modelos comparables de finanzas personales indias en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las reglas fiscales de los datos de entrenamiento corresponden al ejercicio FY 2024-25; la Income-tax Act de 2025 entra en vigor el 1 de abril de 2026, por lo que las cifras y normas pueden quedar obsoletas y deben verificarse.
+- Las reglas fiscales de los datos de entrenamiento corresponden al ejercicio FY 2024-25; la Income-tax Act de India de 2025 se aplica desde el 1 de abril de 2026, por lo que las cifras y normas pueden estar desactualizadas.
 - Es orientación educativa, no asesoramiento financiero o fiscal regulado.
-- No dispone de datos de mercado en vivo ni recuerda al usuario entre conversaciones salvo que la aplicación inyecte su perfil.
-- El dataset de entrenamiento es sintético y puede contener errores; los números importantes requieren verificación.
-- Riesgo de alucinación en cálculos si el modelo no invoca la herramienta correspondiente o si esta falla de forma no recuperable.
-- Cobertura lingüística limitada a inglés e hindi; el rendimiento en otros idiomas, incluido el castellano, no está documentado.
-- Aunque la licencia Apache 2.0 permite uso comercial, la responsabilidad sobre el cumplimiento normativo y la exactitud de las recomendaciones recae en el integrador.
-- No se documentan evaluaciones de sesgo ni de seguridad más allá de los rechazos mencionados en la model card.
+- No dispone de datos de mercado en vivo.
+- No recuerda al usuario entre conversaciones salvo que la aplicación inyecte su perfil en el system prompt.
+- Los datos de entrenamiento son sintéticos y pueden contener errores; conviene verificar cifras importantes.
+- Riesgo de alucinación inherente a los LLM, especialmente en cálculos sin herramienta y en referencias normativas.
+- Sesgos no documentados en la información disponible; al estar entrenado sobre datos sintéticos del contexto indio, la cobertura fuera de ese ámbito es limitada.
+- Idiomas limitados a inglés e hindi; el castellano no está soportado de forma declarada.
+- Licencia Apache 2.0 permite uso comercial, pero el despliegue en dominios regulados exige revisión humana y avisos legales propios.
+- El modelo base es de Meta; conviene revisar las condiciones del modelo base además de la licencia del ajuste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Rumiii/Muse-Glimmer-30B-FinanceIND
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
 - Dataset de entrenamiento: https://huggingface.co/datasets/Gandalf1/indian-finance-synthetic-phase2-cleaned
-- Imagen de presentación: https://cdn-uploads.huggingface.co/production/uploads/66e00ba55e4fd4bfead4a97c/9Lkn4VPyvle9XGbdRLMjR.png

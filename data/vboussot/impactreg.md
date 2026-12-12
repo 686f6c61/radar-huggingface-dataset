@@ -2,51 +2,51 @@
 
 ## Resumen
 
-IMPACT-Reg es una colección de presets para registro deformable de imágenes médicas multimodales (MR, CT y CBCT), desarrollada por VBoussot y construida sobre el framework KonfAI. A diferencia de un modelo generativo al uso, se trata de una aplicación autocontenida de image-to-image cuyo objetivo es alinear una imagen en movimiento (moving) sobre una imagen fija (fixed), produciendo como única salida un campo de desplazamiento (`Transform.h5`, campo de desplazamiento ITK en milímetros).
+IMPACT-Reg es un conjunto de presets para registro deformable de imágenes médicas multimodales (MR, CT y CBCT), desarrollado por VBoussot y construido sobre el framework KonfAI. A diferencia de un modelo neuronal único, se distribuye como una colección de aplicaciones autocontenidas que combinan tres motores de registro (Elastix, ConvexAdam y FireANTs) con la métrica de similitud semántica IMPACT, basada en características profundas extraídas de modelos de segmentación y fundacionales como MIND, TotalSegmentator y anatomix. El objetivo es alinear pares de exploraciones de la misma o distinta modalidad manteniendo deformaciones suaves y físicamente plausibles.
 
-La innovación central es el uso de la métrica de similitud semántica IMPACT, que sustituye a métricas clásicas de intensidad (información mutua, NCC) por características profundas extraídas de modelos de segmentación y fundacionales preentrenados (MIND, TotalSegmentator, anatomix). Esto permite alinear pares entre modalidades distintas (por ejemplo, MR sobre CT) manteniendo deformaciones suaves y físicamente plausibles.
+El modelo resuelve un problema clásico en imagen médica: el registro entre modalidades distintas, donde las métricas de intensidad tradicionales fallan porque los niveles de gris no son comparables entre CT y MRI. Al emplear características semánticas profundas, IMPACT-Reg logra alinear estructuras anatómicas aunque la apariencia de los vóxeles difiera. La salida es un campo de desplazamiento (`DisplacementField`) sobre la rejilla de la imagen fija, en formato ITK `Transform.h5` y en milímetros.
 
-Es relevante ahora porque aborda uno de los problemas clásicos del registro médico —la disparidad de intensidades entre modalidades— mediante features semánticas, y lo empaqueta en presets reproducibles con tres motores de ejecución (ConvexAdam, Elastix y FireANTs), integrables tanto por CLI como en 3D Slicer. La información disponible no permite determinar el tamaño del modelo ni su arquitectura interna más allá de los componentes que orquesta.
+Es relevante ahora porque ofrece una vía reproducible y empaquetada (vía `pip install impact-reg-konfai` e integración con 3D Slicer) para tareas de registro que tradicionalmente requerían pipelines artesanales. El repositorio acumula 1687 descargas y se publica bajo licencia Apache 2.0, con un artículo asociado (arXiv:2508.09823).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo único: orquesta motores de registro (ConvexAdam/ITK, Elastix, FireANTs) con métrica de similitud profunda IMPACT sobre features de MIND, TotalSegmentator y anatomix |
-| Parametros totales | No disponible (depende de los modelos de features subyacentes; no se declara) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada: volúmenes 3D de imagen médica; no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (procesa imágenes médicas, no texto) |
-| Licencia | Apache 2.0 (los presets FireANTs dependen de FireANTs, bajo FireANTs License v1.0) |
-| Formato de pesos | No disponible; salida en `Transform.h5` (campo de desplazamiento ITK). Modelos de features servidos desde `VBoussot/impact-torchscript-models` (TorchScript) |
+| Arquitectura | Conjunto de presets sobre motores de registro (Elastix, ConvexAdam/itk-impact, FireANTs) con metrica de similitud semantica IMPACT basada en caracteristicas profundas |
+| Parametros totales | no disponible (depende de los modelos de caracteristicas subyacentes: MIND, TotalSegmentator, anatomix) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (entrada de imagenes 3D, no texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de imagen medica) |
+| Licencia | Apache 2.0 (los presets FireANTs dependen de fireants, bajo FireANTs License v1.0) |
+| Formato de pesos | Scripts de aplicacion KonfAI; modelos de caracteristicas desde `VBoussot/impact-torchscript-models`; salida en `Transform.h5` (campo de desplazamiento ITK) |
 
 ## Arquitectura y entrenamiento
 
-IMPACT-Reg no entrena un modelo propio de extremo a extremo en el sentido habitual: es una capa de orquestación sobre motores de registro deformable existentes. Cada preset es una aplicación KonfAI autocontenida que ejecuta uno de tres motores: ConvexAdam (implementación nativa itk-impact con inicialización convexa acoplada y refinamiento Adam), Elastix (registro rígido por información mutua multi-resolución, con refinamiento B-spline opcional) y FireANTs (rígido + afín + SyN o Greedy con Adam riemanniano en GPU).
+IMPACT-Reg no es un transformer ni un modelo generativo, sino un sistema de registro deformable. Cada preset es una aplicacion KonfAI autocontenida que ejecuta un motor de registro con una configuracion concreta. Los motores son Elastix (registro clasico por informacion mutua y B-splines), ConvexAdam (implementacion nativa itk-impact con inicializacion convexa acoplada y refinamiento Adam) y FireANTs (registro SyN o Greedy con Adam riemanniano en GPU). La innovacion central es la metrica IMPACT, que sustituye o complementa las metricas de intensidad por caracteristicas profundas de modelos de segmentacion preentrenados, permitiendo el registro cruzado entre modalidades.
 
-La pieza técnica diferenciadora es la métrica IMPACT, que impulsa la etapa deformable usando características profundas de modelos preentrenados de segmentación y fundacionales: MIND (descriptor de auto-similitud), TotalSegmentator (capa `TS/M730`, con distintas capas del decodificador y cabezas de segmentación según el nivel de coarse/fine) y anatomix. Algunos presets diferencian a través de la red (Jacobian) y otros extraen las features una sola vez (modo Static) y las reducen a sus componentes principales. Los presets pueden combinarse en ensemble promediando sus campos de desplazamiento en una única transformación. No se dispone de información sobre volúmenes de datos de entrenamiento ni sobre el proceso de ajuste de los modelos de features.
+Los presets se agrupan por par de modalidades y motor. Por ejemplo, `Elastix#impact_static` aplica un estadio rigido por informacion mutua seguido de un B-spline sobre caracteristicas MIND y de la capa `TS/M730` de TotalSegmentator; `FireANTs#anatomix` registra caracteristicas de anatomix y MIND como volumenes de caracteristicas reducidos a sus componentes principales. La extraccion de caracteristicas puede ser estatica (una sola vez) o diferenciada a traves de la red (Jacobiano). No se dispone de informacion sobre el numero de tokens, composicion del dataset de entrenamiento ni si hubo RLHF/DPO, ya que no es un modelo de lenguaje.
 
 ## Capacidades
 
-- Registro deformable de imágenes médicas 3D entre modalidades: MR, CT y CBCT.
-- Alineación multimodal guiada por similitud semántica (IMPACT) en lugar de intensidad, lo que permite pares cruzados MR/CT y CT/CBCT.
-- Registro rígido, afín y deformable según el preset (Elastix rígido/B-spline, ConvexAdam coarse/composite, FireANTs SyN/Greedy).
-- Salida de un campo de desplazamiento único en la rejilla fija (`Transform.h5`, ITK, en mm) del que se deriva la imagen movida.
-- Soporte de máscaras opcionales (FixedMask / MovingMask) para restringir la región sobre la que se calcula la métrica.
-- Ensamblado (ensemble) de varios presets promediando sus campos en una sola transformación.
-- Integración interactiva en 3D Slicer mediante la extensión SlicerImpactReg, con panel de evaluación (MAE, Dice, TRE) y mapa de incertidumbre a partir de la dispersión del ensemble.
-- Ejecución en GPU (recomendada para FireANTs; funciona en CPU pero lenta).
+- Registro deformable de imagenes medicas 3D entre pares de la misma o distinta modalidad (MR, CT, CBCT).
+- Alineacion multimodal mediante caracteristicas semanticas profundas (MIND, TotalSegmentator, anatomix).
+- Presets especializados por par de modalidades: CT/CBCT, MR/CT y pares genericos.
+- Ensemble de varios presets promediando sus campos de desplazamiento en una sola transformacion.
+- Soporte de mascaras opcionales (`FixedMask`, `MovingMask`) para restringir la region de la metrica.
+- Salida de un unico campo de desplazamiento (`DisplacementField`) sobre la rejilla fija en milimetros.
+- Integracion con 3D Slicer mediante la extension SlicerImpactReg, con panel de evaluacion (MAE, Dice, TRE) y mapa de incertidumbre a partir de la dispersion del ensemble.
+- Ejecucion en GPU (recomendada) o CPU (mas lenta) para los presets FireANTs.
 
 ## Casos de uso
 
-- Planificación de radioterapia guiada por imagen: alinear un CT de planificación con un CBCT de verificación diaria usando `ConvexAdam#impact_cbct`, que explota la capa `TS/M730` de TotalSegmentator para tolerar las diferencias de intensidad entre las dos modalidades.
-- Fusión PET/CT y MR/CT en diagnóstico: registrar un volumen MR sobre un CT con `FireANTs#impact_mrct` o `Elastix#impact_static`, de modo que las estructuras anatómicas del CT queden superpuestas sobre la RM para lectura conjunta.
-- Seguimiento longitudinal de lesiones: registrar estudios del mismo paciente en distintos momentos con `Elastix#rigid_bspline` para cuantificar cambios de volumen o desplazamientos anatómicos.
-- Segmentación asistida por atlas: propagar segmentaciones de un caso de referencia a un caso nuevo registrando ambos volúmenes y aplicando el campo de desplazamiento a las máscaras, aprovechando la salida `Transform.h5` directamente reutilizable en ITK.
-- Investigación clínica y validación de algoritmos: usar el ensemble de presets y el mapa de incertidumbre de SlicerImpactReg para estimar la robustez del registro y comparar métricas (Dice, TRE, MAE) frente a referencias.
-- Integración en pipelines automatizados: invocar `impact-reg-konfai register` dentro de un flujo por lotes para procesar cohortes de imágenes, con la posibilidad de fijar la versión del repositorio (`KONFAI_IMPACTREG_REPO`) y garantizar reproducibilidad.
-- Docencia y prototipado en 3D Slicer: cargar volúmenes en una escena y ejecutar los presets de forma interactiva para explorar el efecto de distintas estrategias de registro sin escribir código.
+- Registro MR-CT en planificacion radioterapica: alinear una MRI de alta resolucion de tejidos blandos con un CT de planificacion mediante `FireANTs#impact_mrct`, de modo que las dosis se calculen sobre el CT pero las estructuras se delineen sobre la MRI alineada.
+- Correccion de movimiento entre exploraciones seriadas: usar `ConvexAdam#composite` para alinear dos CT de seguimiento y cuantificar cambios de volumen, aprovechando la inicializacion convexa global que evita minimos locales.
+- Registro CBCT-CT en guiado por imagen: el preset `Elastix#impact_jacobian` alinea el CBCT intraoperatorio con el CT preoperatorio usando caracteristicas de TotalSegmentator, adecuado porque el CBCT tiene artefactos que degradan las metricas de intensidad.
+- Evaluacion de deformacion en imagenes cardiacas o pulmonares: el ensemble de varios presets promedia campos de desplazamiento y genera un mapa de incertidumbre util para descartar regiones con registro poco fiable.
+- Integracion en flujos de investigación con 3D Slicer: SlicerImpactReg permite cargar volumenes de una escena, ejecutar varios presets y devolver la imagen desplazada y la transformacion, con evaluacion Dice y TRE sobre segmentaciones y puntos de referencia.
+- Automatizacion en pipelines de investigación: `impact-reg-konfai register` permite encadenar registros por lotes desde linea de comandos, escribiendo solo el campo de desplazamiento para su uso posterior en herramientas ITK.
+- Comparacion de motores de registro: al ofrecer tres motores bajo la misma interfaz, permite evaluar Elastix, ConvexAdam y FireANTs sobre el mismo par de imagenes con la metrica IMPACT como denominador comun.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; depende del tamaño de los volúmenes y del motor. Los presets FireANTs y los basados en IMPACT con features profundas requieren GPU recomendada (el modo CPU funciona pero es lento).
-- GPU recomendadas: no se especifican modelos concretos; los presets FireANTs indican GPU recomendada y los `ConvexAdam` dependen de `itk-impact` compilado contra torch 2.12.
-- ¿Cabe en GPU de consumo? No disponible; no se declara un requisito mínimo de VRAM.
-- Opciones de despliegue: CLI `impact-reg-konfai register`, runner genérico `konfai-apps infer`, y extensión de 3D Slicer (SlicerImpactReg). Dependencias: `itk-impact` (torch 2.12) para ConvexAdam y `fireants` para FireANTs.
+- VRAM estimada: no disponible de forma explicita; depende de los modelos de caracteristicas (TotalSegmentator, anatomix, MIND) y del tamano de los volumenes 3D.
+- GPU recomendadas: no se especifican modelos concretos; los presets FireANTs recomiendan GPU y advierten que la CPU funciona pero es lenta.
+- Cabe en GPU de consumo: no disponible; la viabilidad depende del volumen y de los modelos de caracteristicas cargados.
+- Opciones de despliegue: paquete `impact-reg-konfai` (CLI `impact-reg-konfai register`), runner generico `konfai-apps infer`, y extension SlicerImpactReg para 3D Slicer.
+- Dependencias criticas: los presets ConvexAdam requieren `itk-impact` compilado contra torch 2.12; los presets FireANTs requieren `fireants`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modalidades | Métrica | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| IMPACT-Reg | Orquestación de motores de registro deformable | MR / CT / CBCT | IMPACT (features profundas) + MI | Apache 2.0 (FireANTs bajo su propia licencia) | Hugging Face + 3D Slicer |
-| Elastix | Motor de registro clásico | Multimodal | Información mutua, NCC | BSD-style (proyecto Elastix) | Open source, usado aquí como motor |
-| FireANTs | Motor de registro deformable en GPU | Multimodal | SyN / Greedy | FireANTs License v1.0 | Open source, usado aquí como motor |
-| ConvexAdam (itk-impact) | Motor de registro con inicialización convexa | Multimodal | MIND / features | No disponible | Paquete PyPI, usado aquí como motor |
+| Modelo | Tipo | Modalidades | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| IMPACT-Reg | Presets de registro deformable con metrica semantica | MR, CT, CBCT | Apache 2.0 (FireANTs bajo su propia licencia) | Hugging Face, PyPI, 3D Slicer |
+| Elastix | Motor de registro clasico (informacion mutua, B-splines) | Generico | BSD | Open source, ampliamente usado |
+| FireANTs | Registro SyN/Greedy con Adam riemanniano en GPU | Generico | FireANTs License v1.0 | Open source |
+| ConvexAdam / itk-impact | Registro con inicializacion convexa y refinamiento Adam | Generico | no disponible | PyPI |
 
-No se dispone de datos de rendimiento comparativo entre IMPACT-Reg y alternativas independientes en la información proporcionada.
+IMPACT-Reg se diferencia de estos motores por anadir la metrica semantica IMPACT y empaquetarlos como presets reproducibles; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo ni de lenguaje: no procesa texto, no responde preguntas y no genera imágenes sintéticas; su única salida es un campo de desplazamiento.
-- Dependencia estricta de versiones: los presets `ConvexAdam` requieren `itk-impact` compilado contra torch 2.12; las versiones 1.8.6 y anteriores de impact-reg-konfai no pueden leer `main` y deben fijarse al commit `06efc39`.
-- Los presets `FireANTs` están sujetos a la FireANTs License v1.0, distinta de Apache 2.0; conviene revisar sus términos antes de uso comercial y citar FireANTs.
-- La calidad del registro depende de los modelos de features preentrenados (TotalSegmentator, anatomix, MIND); dominios anatómicos poco representados en esos modelos pueden degradar la alineación.
-- El rendimiento en CPU es lento; el uso en producción requiere GPU.
-- No se declaran sesgos ni métricas de robustez publicadas; el riesgo de alineaciones incorrectas en casos atípicos no está cuantificado en la información disponible.
-- El repositorio tiene 0.0 GB declarados y 0 likes, lo que sugiere que los pesos no se alojan directamente en él sino en repositorios auxiliares (`VBoussot/impact-torchscript-models`).
+- No es un modelo de lenguaje: no genera texto ni codigo; cualquier expectativa en ese sentido es incorrecta.
+- El rendimiento del registro depende de la calidad de los modelos de caracteristicas subyacentes (TotalSegmentator, anatomix, MIND); fallos de segmentacion pueden propagarse al campo de desplazamiento.
+- Los presets FireANTs dependen de `fireants`, distribuido bajo FireANTs License v1.0, con condiciones propias distintas de la Apache 2.0 del repositorio; revisar antes de uso comercial.
+- Los presets ConvexAdam requieren `itk-impact` compilado contra torch 2.12; una version de torch incompatible impide su uso.
+- Las versiones de `impact-reg-konfai` anteriores a 1.8.6 leen `main` y pueden romperse si el repositorio cambia; se recomienda fijar el commit `06efc39` o actualizar.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion (no aplica) ni validacion clinica; el uso en decision clinica requiere validacion independiente.
+- No se especifican limitaciones de tamano de imagen ni de resolucion; volumenes muy grandes pueden exceder la VRAM disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VBoussot/ImpactReg
-- Repositorio KonfAI: https://github.com/vboussot/KonfAI
-- Extensión 3D Slicer: https://github.com/vboussot/SlicerImpactReg
-- Vídeo tutorial de SlicerImpactReg: https://github.com/vboussot/SlicerImpactReg/blob/main/Screenshots/SlicerImpactReg-tutorial.mp4
-- Paquete itk-impact: https://pypi.org/project/itk-impact/
-- Paquete fireants: https://pypi.org/project/fireants/
-- Modelos de features TorchScript: https://huggingface.co/VBoussot/impact-torchscript-models
-- Paper (arXiv): https://arxiv.org/abs/2508.09823
+- KonfAI (framework): https://github.com/vboussot/KonfAI
+- SlicerImpactReg (extension 3D Slicer): https://github.com/vboussot/SlicerImpactReg
+- Video tutorial de SlicerImpactReg: https://github.com/vboussot/SlicerImpactReg/blob/main/Screenshots/SlicerImpactReg-tutorial.mp4
+- Paquete PyPI impact-reg-konfai: https://pypi.org/project/impact-reg-konfai/
+- Paquete PyPI itk-impact: https://pypi.org/project/itk-impact/
+- Paquete PyPI fireants: https://pypi.org/project/fireants/
+- Modelos de caracteristicas TorchScript: https://huggingface.co/VBoussot/impact-torchscript-models
+- Articulo (arXiv): https://arxiv.org/abs/2508.09823

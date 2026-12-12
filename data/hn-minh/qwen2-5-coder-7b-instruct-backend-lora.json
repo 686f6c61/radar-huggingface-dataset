@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "HN Services - Changer les codes",
-      "url": "https://www.hn-services.com/fr/",
-      "snippet": "HN Services (anciennement Groupe HN) est une entreprise de Services du Numérique française. Elle intervient sur l'ensemble de la …"
-    },
-    {
-      "title": "Hacker News",
-      "url": "https://news.ycombinator.com/",
-      "snippet": "Hacker News is a platform for sharing and discussing technology, startups, and programming topics, fostering a community of tech …"
-    },
-    {
-      "title": "Qui sommes-nous ? - HN Services",
-      "url": "https://www.hn-services.com/fr/qui-sommes-nous/",
-      "snippet": "HN Services est présent dans 5 pays et compte 12 implantations qui accueillent ses 2300 collaborateurs. Passionnés et impliqués, ils …"
-    },
-    {
-      "title": "HN Services — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/HN_Services",
-      "snippet": "HN Institut En 1989, l'entreprise lance un centre de formation. Son activité repose sur des formations rémunérées de 3 mois visant …"
-    },
-    {
-      "title": "C’est quoi un Hn ? Une explication claire et droit au but !",
-      "url": "https://alexiapeytoureau.fr/hn-definition/",
-      "snippet": "Apr 2, 2025 · C'est quoi un Hn ? Je vous donne une explication claire ainsi que mes conseils pour bien les utiliser dans vos pages et …"
-    }
-  ]
+  "sources": []
 }

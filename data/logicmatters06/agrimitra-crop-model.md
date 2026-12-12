@@ -2,59 +2,58 @@
 
 ## Resumen
 
-AgriMitra Crop Recommendation es un clasificador tabular basado en `RandomForestClassifier` de scikit-learn, desarrollado por el usuario logicmatters06 dentro del proyecto AgriMitra. El modelo recibe siete variables agronomicas (nitrogeno, fosforo, potasio, temperatura, humedad, pH y precipitacion) y predice una de 51 etiquetas de cultivo. No es un modelo de lenguaje ni una red neuronal: es un ensamblado de arboles de decision entrenado sobre datos tabulares, empaquetado como artefacto joblib y publicado con licencia MIT.
+AgriMitra Crop Recommendation Model es un clasificador tabular basado en `RandomForestClassifier` de scikit-learn, desarrollado por el usuario logicmatters06 en el contexto del proyecto AgriMitra. Su funcion es recomendar uno de 51 cultivos a partir de siete variables agronomicas de entrada: nitrogeno (N), fosforo (P), potasio (K), temperatura, humedad, pH y precipitacion. No es un modelo de lenguaje ni una red neuronal: es un ensamblado de arboles de decision serializado con joblib, orientado a un pipeline de clasificacion tabular.
 
-Su relevancia es practica y acotada: resuelve el problema de recomendacion de cultivo a partir de analisis de suelo y clima, un caso de uso clasico en agricultura de precision. La model card declara una precision del 99,697 % sobre un holdout estratificado de 1.320 muestras, con un F1 macro de 0,99607. Estas cifras deben interpretarse con cautela, ya que proceden del propio autor, no estan verificadas de forma independiente y el conjunto de datos subyacente es pequeno (6.596 filas) y de origen parcialmente publico (Kaggle).
+El modelo resuelve un problema acotado y bien definido dentro de la agricultura de precision: dada una caracterizacion edafoclimatica, estimar que cultivo encaja mejor. Su relevancia practica radica en la simplicidad de despliegue (un unico artefacto `.pkl` de aproximadamente 0,1 GB de repositorio) y en que expone probabilidades por clase, lo que permite ordenar recomendaciones y advertir cuando la cobertura es baja. AgriMitra solo muestra en su interfaz los 22 cultivos que tienen guia completa de 15 secciones en su base de conocimiento, aunque el clasificador predice sobre las 51 clases entrenadas.
 
-El proyecto expone el modelo a traves de un backend que solo muestra al usuario 22 de los 51 cultivos, aquellos para los que existe una guia completa de 15 secciones en la base de conocimiento de AgriMitra; el resto queda accesible mediante el campo `coverage` de la respuesta. El repositorio de Hugging Face ocupa 0,0 GB y no registra descargas ni likes en el momento de redactar esta ficha.
+El conjunto de datos de entrenamiento fusiona 6.596 filas: las primeras 22 clases (100 filas cada una) coinciden con el conocido dataset publico de recomendacion de cultivos de Kaggle, y las 29 clases restantes son registros adicionales de cultivos indios recopilados para el proyecto. La evaluacion declarada sobre un holdout estratificado 80/20 reporta una exactitud de 0,99697, si bien se trata de metricas no verificadas de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | RandomForestClassifier (scikit-learn), ensamblado de arboles de decision |
-| Parametros totales | no disponible (no es un modelo neuronal; el numero de arboles y su profundidad no se declaran) |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros totales | no disponible (no aplica; modelo de arboles, no red neuronal) |
+| Parametros activos | no aplica |
 | Longitud de contexto | no aplica (entrada tabular fija de 7 caracteristicas) |
-| Tipos de cuantizacion | no aplica (artefacto joblib; no se distribuyen pesos en GGUF ni safetensors) |
-| Idiomas soportados | no disponible (las etiquetas de cultivo estan en ingles) |
+| Tipos de cuantizacion | no disponible (no aplica; artefacto joblib) |
+| Idiomas soportados | no disponible (el modelo no procesa texto; las etiquetas de clase son nombres de cultivo) |
 | Licencia | MIT (artefacto y codigo de entrenamiento) |
-| Formato de pesos | joblib (`.pkl`), concretamente `crop_recommendation_model.pkl` |
+| Formato de pesos | joblib (`.pkl`); artefactos auxiliares `metrics.json` y `confusion-matrix.png` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `RandomForestClassifier` de scikit-learn con 51 clases de salida. La entrada es un vector de siete caracteristicas numericas: `N`, `P`, `K`, `temperature`, `humidity`, `ph` y `rainfall`. No hay tokenizador, embeddings ni atencion; la inferencia consiste en recorrer los arboles del bosque y agregar las probabilidades por clase mediante `predict_proba`.
+El modelo es un `RandomForestClassifier` de scikit-learn, es decir, un ensamblado de arboles de decision entrenados sobre caracteristicas tabulares continuas. La entrada es un vector fijo de siete dimensiones (`N`, `P`, `K`, `temperature`, `humidity`, `ph`, `rainfall`) y la salida es una distribucion de probabilidad sobre 51 clases de cultivo. No hay componentes de atención, embeddings ni mecanismos de razonamiento multi-paso; la innovacion tecnica es minima por diseno, lo que facilita la interpretabilidad y la reproducibilidad.
 
-El entrenamiento se realizo sobre un dataset fusionado de 6.596 filas (`crop-ml/merged_crop_dataset.csv`), publicado como `logicmatters06/agrimitra-dataset`. Las primeras 22 clases (100 filas cada una) coinciden con el conocido dataset publico de recomendacion de cultivos de Kaggle; las 29 clases restantes son registros adicionales de cultivos indios recopilados para el proyecto. La evaluacion se hizo sobre un split estratificado 80/20 con `random_state=42`, lo que deja 1.320 muestras de test. El artefacto se entreno con scikit-learn 1.8 y la model card indica que se carga con scikit-learn 1.9.1, lo que provoca un `InconsistentVersionWarning` que el backend registra en lugar de ocultar. No se documenta ningun proceso de validacion cruzada, ajuste de hiperparametros ni calibracion de probabilidades.
+El entrenamiento se realizo sobre un dataset fusionado de 6.596 filas (`crop-ml/merged_crop_dataset.csv`), con un split estratificado 80/20 y `random_state=42`. Las primeras 22 clases (100 filas cada una) provienen del dataset publico de Kaggle de recomendacion de cultivos; las 29 clases restantes son registros adicionales de cultivos indios. No se documenta el numero de arboles, la profundidad maxima ni otros hiperparametros del bosque. El artefacto se entreno y guardo con scikit-learn 1.9.1, version fijada en `requirements.txt`, para evitar `InconsistentVersionWarning` al cargar. No se menciona uso de RLHF, DPO ni tecnicas de aumento de datos.
 
 ## Capacidades
 
 - Clasificacion tabular multiclase: predice una de 51 etiquetas de cultivo a partir de siete variables edafoclimaticas.
-- Salida de probabilidades por clase mediante `predict_proba`, lo que permite ranking de recomendaciones y umbrales de confianza.
-- Exposicion de un campo `coverage` en la respuesta del backend para distinguir los 22 cultivos con guia completa de los 29 restantes.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues en el sentido de NLP; las etiquetas estan en ingles.
-- No procesa texto, imagen, audio ni codigo.
-- No genera recomendaciones de pesticidas ni dosis de fertilizantes (exclusion explicita del autor).
+- Salida de probabilidades por clase mediante `predict_proba`, lo que permite ordenar recomendaciones y calcular un valor de cobertura.
+- Exposicion de la cobertura: el modelo distingue entre las 51 clases entrenadas y las 22 con guia completa en la base de conocimiento de AgriMitra; la interfaz muestra una advertencia ambar cuando la cobertura cae por debajo del 50 %.
+- Integracion con pipeline Python: carga directa con `joblib.load` y prediccion sobre `pandas.DataFrame`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto.
+- No tiene capacidades multilingues en el sentido de procesamiento de lenguaje natural; las etiquetas de clase son nombres de cultivo.
+- No produce dosis de pesticidas ni fertilizantes de forma intencionada.
 
 ## Casos de uso
 
-- Recomendacion de cultivo en aplicaciones agricolas: el modelo recibe los valores de un analisis de suelo y datos climaticos locales y devuelve un ranking de cultivos con probabilidad asociada, util para apps moviles de asesoramiento al agricultor.
-- Sistemas de soporte a la decision agronomica: integrado en un backend que combina la prediccion con una base de conocimiento de guias de cultivo, como hace AgriMitra con sus 22 cultivos documentados.
-- Filtrado previo en pipelines de analisis de suelo: al ser un modelo ligero en joblib, puede ejecutarse en el servidor de forma sincrona para descartar cultivos inviables antes de consultas mas costosas.
-- Prototipado rapido y docencia: el artefacto se carga con `joblib.load` y unas pocas lineas de pandas, lo que lo hace adecuado para talleres de machine learning aplicado a agricultura.
-- Investigacion comparativa de clasificadores tabulares: sirve como linea base de random forest frente a gradient boosting o redes tabulares en el mismo dataset de 51 clases.
-- Herramientas de extension agraria en regiones con datos climaticos limitados: el modelo solo necesita siete variables, muchas de las cuales estan disponibles en estaciones meteorologicas publicas y laboratorios de suelo basicos.
-- Experimentacion con datasets fusionados: el par modelo-dataset permite reproducir el split 80/20 y estudiar el efecto de las clases raras en la matriz de confusion.
+- Recomendacion de cultivo en aplicaciones agricolas: dada una lectura de suelo y clima, el modelo devuelve las cinco clases mas probables ordenadas por probabilidad, lo que permite al agricultor comparar alternativas con un grado de confianza explicito.
+- Sistemas de asesoramiento agronomico digital: integrado en una API o backend Python, el clasificador puede servir recomendaciones en tiempo real a partir de datos de sensores de suelo y estaciones meteorologicas.
+- Filtrado previo en asistentes conversacionales: el modelo actua como componente determinista que aporta una recomendacion base antes de que un LLM redacte la explicacion, reduciendo el riesgo de alucinacion en la parte cuantitativa.
+- Herramientas de planificacion de siembra: combinado con datos historicos de precipitacion y temperatura, el modelo puede sugerir cultivos viables por region y temporada, aunque no modela la estacion de forma explicita.
+- Educacion y divulgacion agronomica: la salida de probabilidades y la matriz de confusion permiten ilustrar como varian las recomendaciones segun el pH, la humedad o el contenido de nutrientes.
+- Monitorizacion de cobertura del catalogo: el valor de `coverage` permite detectar entradas que caen en clases raras o mal representadas y derivarlas a revision humana o a un asesor local.
+- Prototipado rapido en entornos con recursos limitados: al ser un artefacto joblib de ~0,1 GB, se puede desplegar en CPU sin GPU, en contenedores ligeros o incluso en dispositivos edge.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index y en la model card, sobre el holdout estratificado 80/20 (`random_state=42`) del dataset fusionado de 51 clases. No verificados de forma independiente.
 
 | Metrica | Valor |
 |---|---:|
-| Muestras de test (holdout 80/20, `random_state=42`) | 1.320 |
+| Muestras de test | 1.320 |
 | Aciertos | 1.316 |
 | Accuracy | 0,99697 |
 | Precision macro | 0,99635 |
@@ -62,43 +61,43 @@ Resultados declarados por el autor en la model card (no verificados de forma ind
 | F1 macro | 0,99607 |
 | F1 ponderado | 0,99696 |
 
-Confusiones principales declaradas: `jute → rice` (2 casos), `blackgram → maize` (1) y `mothbeans → pigeonpeas` (1). No se han publicado comparaciones con otros modelos en la informacion disponible.
+Confusiones principales: `jute → rice` (2 casos), `blackgram → maize` (1 caso), `mothbeans → pigeonpeas` (1 caso).
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo es un artefacto joblib de random forest que se ejecuta en CPU.
-- GPU recomendadas: ninguna; no se requiere aceleracion por GPU.
-- Cabe en cualquier maquina consumer, incluida una Raspberry Pi o un contenedor con poca memoria, dado el tamano reducido del repositorio (0,0 GB) y del dataset de entrenamiento (6.596 filas).
-- Opciones de despliegue: carga directa con `joblib.load` en Python, servido mediante FastAPI, Flask o cualquier framework HTTP; no es compatible con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles de forma oficial; por la naturaleza del modelo (prediccion sobre un vector de siete caracteristicas) se espera latencia de milisegundos en CPU, aunque no se aportan mediciones.
-- Requisito de version: fijar scikit-learn a la version de `requirements.txt` para evitar el `InconsistentVersionWarning` y garantizar reproducibilidad.
+- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en CPU.
+- GPU recomendadas: no aplica; no se requiere GPU.
+- Cabe en GPU consumer: no aplica, pero el artefacto (~0,1 GB de repositorio) cabe holgadamente en cualquier equipo convencional.
+- Memoria RAM estimada: no disponible de forma explicita; un bosque aleatorio de este tamano suele operar en el orden de decenas a pocos cientos de MB, pero el autor no publica la cifra.
+- Opciones de despliegue: carga directa con `joblib` en Python, servicio REST con FastAPI o Flask, o integracion en un backend existente. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Al tratarse de un bosque aleatorio sobre siete caracteristicas, la inferencia por muestra es de orden sub-milisegundo a pocos milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia cualitativa, el dataset de las 22 primeras clases deriva del publico "Crop Recommendation Dataset" de Kaggle, sobre el que existen multiples clasificadores (random forest, SVM, XGBoost) en la literatura y en repositorios, pero no se aportan resultados de esos modelos en la informacion disponible para establecer una comparacion numerica rigurosa.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia cualitativa, el dataset de origen (Kaggle Crop Recommendation) se ha usado ampliamente con clasificadores como SVM, KNN, arboles de decision y bosques aleatorios, pero no se aportan resultados de esos modelos en la informacion disponible.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AgriMitra Crop Recommendation | no disponible (random forest) | no aplica (7 caracteristicas) | MIT | Hugging Face, 0 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AgriMitra Crop Recommendation RandomForest | no aplica (arboles) | no aplica (7 features) | Accuracy 0,99697 (holdout propio, no verificado) | MIT | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo se entrena con rangos agronomicos tabulares, no con analisis de suelo locales reales; la prediccion puede no reflejar condiciones de campo especificas.
+- El modelo se entrena con rangos agronomicos tabulares, no con analisis de suelo locales reales; la recomendacion puede no reflejar la realidad de una parcela concreta.
 - No tiene en cuenta la estacion, el metodo de riego, el precio de mercado ni la variedad del cultivo.
-- Las clases raras tienen muy pocas muestras; la accuracy agregada esta dominada por las clases mayoritarias, por lo que las metricas por clase pueden ser mucho peores que el 0,99697 global.
-- Riesgo de sobreajuste y de fuga de datos no descartado: el split es unico (80/20, `random_state=42`) y no se documenta validacion cruzada.
-- Las metricas son autodeclaradas y no verificadas (`verified: false` en el model-index).
-- Las recomendaciones son sugerencias, no un sustituto del asesoramiento de extension agraria local.
-- El modelo no produce dosis de pesticidas ni fertilizantes de forma intencionada.
-- Licencia MIT para el artefacto y el codigo, pero los PDFs fuente y el corpus derivado siguen sujetos a los derechos de sus autores originales; verificar las licencias del dataset antes de redistribuir el CSV de entrenamiento.
-- El desajuste de version de scikit-learn (entrenado con 1.8, cargado con 1.9.1) puede alterar resultados si no se fija el entorno.
-- Sin descargas ni likes registrados: no hay evidencia de uso en produccion ni de validacion por terceros.
+- Las clases raras tienen muy pocas muestras; la exactitud agregada del holdout esta dominada por las clases mayoritarias, por lo que el rendimiento en clases con pocos ejemplos puede ser mucho peor que el 0,99697 global.
+- Las recomendaciones son sugerencias y no sustituyen el asesoramiento de un extensionista agricola local.
+- El modelo no genera dosis de pesticidas ni fertilizantes de forma intencionada.
+- Riesgo de sobreajuste y de fuga de datos no descartado: las metricas son declaradas por el autor y no han sido verificadas de forma independiente; ademas, el dataset fusiona fuentes con posibles solapamientos.
+- La licencia MIT cubre el artefacto y el codigo de entrenamiento, pero los PDF de origen y el corpus derivado siguen sujetos a los derechos de sus autores originales; hay que verificar las licencias de los datasets originales antes de redistribuir el CSV de entrenamiento.
+- Dependencia de version: el artefacto se entreno con scikit-learn 1.9.1; cargarlo con otra version puede producir avisos de inconsistencia o comportamientos inesperados.
+- La cobertura efectiva en la interfaz de AgriMitra es de 22 cultivos, no de 51; el resto de etiquetas existen en el clasificador pero no tienen guia asociada.
+- No procesa lenguaje natural ni datos no tabulares; no debe presentarse como un modelo generativo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/logicmatters06/agrimitra-crop-model
 - Dataset en Hugging Face: https://huggingface.co/datasets/logicmatters06/agrimitra-dataset
-- Repositorio AgriMitra (referenciado en la model card como origen de `crop-ml/merged_crop_dataset.csv` y `crop-ml/trainingModel.ipynb`): no disponible como URL directa en la informacion proporcionada
-- Dataset original de Kaggle "Crop Recommendation" (referenciado como fuente de las 22 primeras clases): no disponible como URL directa en la informacion proporcionada
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Documentacion de scikit-learn (RandomForestClassifier): https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html
+- Documentacion de joblib: https://joblib.readthedocs.io/
+- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.

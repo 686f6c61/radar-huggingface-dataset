@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) desarrollado por Qwen (Alibaba). El checkpoint original en BF16 ocupa 335,3 GiB y sirve como base para esta ficha. El modelo que nos ocupa es una cuantización comunitaria del checkpoint oficial, publicada por el usuario frank8465, que reduce el peso a 176,94 GiB (1,90× de compresión) manteniendo en BF16 las partes críticas de la red: las proyecciones de atención QSA, los mezcladores de hiperconexión y la tabla de embeddings por capa (PLE) de 95 GiB.
+Qwen3.8-Flash-Next es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen (Alibaba). Esta ficha describe una cuantización concreta del checkpoint oficial en BF16, publicada por el usuario frank8465 bajo el identificador `frank8465/Qwen3.8-Flash-Next-GPTQ-W5NL64-QSAHC-BF16-Radiance-AMD-R9700`. No se trata de un modelo nuevo, sino de una conversión de pesos pensada para el motor de inferencia radiance sobre GPUs AMD RDNA4 (gfx1201), con formato de contenedor propietario `.rad` que no es compatible con GGUF ni con safetensors.
 
-La relevancia de esta versión concreta reside en su enfoque de cuantización selectiva: en lugar de comprimir uniformemente, aplica GPTQ de 5 bits con escalas no lineales a los expertos enrutados (24.576 expertos, 48 capas de tronco más una capa MTP de borrador) y preserva en precisión completa las rutas que amplifican el error. El resultado es un artefacto de 189.991.063.552 bytes diseñado específicamente para el motor radiance sobre GPUs AMD RDNA4 (gfx1201), con soporte de decodificación especulativa vía MTP y ventana de contexto nativa de 262.144 tokens.
+La receta de cuantización sigue una lógica selectiva: mantiene en bf16 las proyecciones de atención QSA y los mezcladores de hiperconexión (las partes que dirigen qué estado de token llega a qué experto), conserva la tabla n-grama de embeddings por capa (PLE) de 95,37 GiB en bf16, y comprime los pesos de los expertos enrutados a cinco bits mediante GPTQ con tablas no lineales de 32 niveles. El resultado es un contenedor de 176,94 GiB, un 53 % del tamaño del BF16 original (335,3 GiB), es decir, 1,90 veces más pequeño.
 
-El modelo está pensado para despliegue en producción sobre hardware AMD profesional (probado en 2× Radeon AI PRO R9700 con TP=2), con 4 slots de 200.000 tokens y caché KV en fp8. Su licencia es qwen-community-1.0, y el formato de contenedor `.rad` es exclusivo del motor radiance: no es compatible con GGUF ni safetensors.
+El modelo base declara una arquitectura `qwen4exp` con 48 capas de tronco más una capa de borrador MTP, 512 expertos en 49 capas (25.088 filas de experto por proyección) y una ventana de contexto nativa de 262.144 tokens. La prueba de despliegue se realizó con 2× Radeon AI PRO R9700 en TP=2, cuatro ranuras de 200.000 tokens y KV en fp8. Es relevante ahora porque demuestra la viabilidad de servir un MoE de gran tamaño en hardware AMD de consumo profesional con un formato de cuantización agresivo pero selectivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`qwen4exp`), 48 capas de tronco + 1 capa MTP de borrador |
-| Parametros totales | no disponible (24.576 expertos enrutados; tamaño del checkpoint BF16: 335,3 GiB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativos; servido con 4 slots de 200.000 tokens |
-| Tipos de cuantizacion | GPTQ W5NL64 (u5, grupo 64, escala E4M3 + f32 segundo nivel, Hadamard 128, cd=3); int8 grupo 128 con escala bf16; bf16 selectivo; fp8 en filas de mezcla MTP; u2 en cabeza de borrador |
-| Idiomas soportados | en |
-| Licencia | qwen-community-1.0 |
-| Formato de pesos | `.rad` (contenedor propietario del motor radiance; no GGUF ni safetensors) |
+| Arquitectura | `qwen4exp` (MoE con atención QSA, hiperconexiones y capa MTP de decodificación especulativa) |
+| Parametros totales | no disponible (el checkpoint BF16 ocupa 335,3 GiB; el contenedor cuantizado, 176,94 GiB) |
+| Parametros activos | no disponible (512 expertos por capa en 49 capas, 25.088 filas de experto por proyección) |
+| Longitud de contexto | 262.144 tokens nativos; probado en producción con ranuras de 200.000 tokens |
+| Tipos de cuantizacion | GPTQ `w5nl64a8h` (u5 en tabla no lineal de 32 niveles, escala E4M3 por grupo de 64, segundo nivel f32, rotación Hadamard de 128); int8 grupo 128 en experto compartido, compuertas delta-net y `lm_head`; bf16 en QSA, mezcladores de hiperconexión, tabla PLE, embeddings de token y torre de visión; u2 en cabeza de borrador MTP; fp8_e4m3 en filas de mezcla MTP |
+| Idiomas soportados | en (inglés, según la model card) |
+| Licencia | qwen-community-1.0 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | contenedor `.rad` propietario del motor radiance; no compatible con GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es `qwen4exp`, un transformer MoE con 48 capas de tronco y una capa adicional MTP (Multi-Token Prediction) que actúa como borrador para decodificación especulativa. El modelo incorpora mecanismos destacables: proyecciones de atención QSA (Query-Sparse Attention), mezcladores de hiperconexión, compuertas delta-net (`ssm_inz`/`ssm_out`) y una tabla de embeddings por capa (PLE) de tipo n-gram de 95 GiB. Los 24.576 expertos enrutados se distribuyen por las 48 capas del tronco.
+La arquitectura es un transformer MoE con detalles propios del linaje Qwen: atención QSA, mezcladores de hiperconexión, compuertas delta-net (denominadas `ssm_inz`/`ssm_out` en el artefacto), una ruta de embeddings por capa (PLE) respaldada por una tabla n-grama de 95,37 GiB, y una capa de borrador MTP (multi-token prediction) para decodificación especulativa. El tronco tiene 48 capas y la capa MTP se numera como 48; los expertos se distribuyen en 49 capas con 512 expertos cada una, lo que da 25.088 filas de experto por proyección. La model card menciona también una torre de visión integrada en el contenedor (0,84 GiB), lo que habilita entrada de imagen.
 
-El proceso de cuantización parte del checkpoint BF16 oficial y aplica una receta diferenciada por grupo de tensores. Los expertos enrutados se codifican con `w5nl64a8h`: códigos u5 en una tabla no lineal de 32 niveles, escala E4M3 por grupo de 64 con segundo nivel f32 bajo una constante 2⁻¹³, rotación Hadamard de 128 y selección GPTQ con descenso por coordenadas de 3 pasos. Se aplica a ambas proyecciones (`gate_up` y `down`) de todos los expertos enrutados de las 48 capas, más el experto borrador de la capa 48. El calibrado se realizó con el dataset publicado por gostar77 (1.006.978.080 filas enrutadas). No se dispone de información sobre los datos de preentrenamiento originales, la composición del corpus ni si hubo RLHF/DPO en el modelo base.
-
-La innovación principal es la protección selectiva: 32 expertos individuales (64 filas de pesos) se mantienen en bf16 completo, seleccionados mediante estadísticas del dataset de calibración (cuota de energía y ratio de cuota de enrutamiento), admitidos por pares para mantener el equilibrio de rangos. Las proyecciones QSA y los mezcladores de hiperconexión también permanecen en bf16, ya que son las rutas que determinan qué estado de token llega a qué experto. La tabla PLE se almacena en bf16 plano con paginación a disco (disk-tiered).
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card de esta cuantización no describe el proceso de entrenamiento original, solo el de conversión. La innovación técnica destacable está en la propia receta de cuantización: se preservan en bf16 las proyecciones QSA (52 filas, +0,59 GiB) y los mezcladores de hiperconexión (194 filas, +0,57 GiB) porque el error en esas capas se propaga y se multiplica; se protegen además 64 filas de expertos en bf16 (+0,20 GiB). Los 50.112 tensores de experto restantes se codifican con GPTQ y descenso de coordenadas 3 en el tronco, y con RTN en el bloque MTP (1.024 filas), porque la capa 48 no tiene matriz de Gram y GPTQ caería silenciosamente a un plano no revisado. La calibración usó los "Grams" publicados por el usuario gostar77, con 1.006.978.080 filas enrutadas.
 
 ## Capacidades
 
 - Generación de texto en inglés con ventana de contexto nativa de 262.144 tokens.
-- Razonamiento multi-paso y decodificación especulativa mediante la capa MTP de borrador.
-- Procesamiento de visión: la torre de visión está incluida dentro del contenedor `.rad`, por lo que acepta entrada de imagen.
-- Cuantización selectiva que preserva la precisión de las rutas de enrutamiento y atención.
-- Despliegue con tensor parallelism (TP=2 probado) y caché KV en fp8.
-- Soporte de múltiples slots concurrentes (4 × 200.000 tokens en la configuración de prueba).
-- No se dispone de información sobre tool calling, function calling, capacidades de agente o soporte multilingüe más allá del inglés.
+- Razonamiento multi-paso y decodificación especulativa mediante la capa MTP integrada.
+- Entrada de imagen: la torre de visión viaja dentro del contenedor `.rad` (0,84 GiB), por lo que el modelo acepta entrada multimodal en la forma documentada por el autor.
+- Enrutamiento MoE con 512 expertos por capa y experto compartido, lo que permite activar solo una fracción de los parámetros por token.
+- Embeddings por capa (PLE) respaldados por una tabla n-grama de 95,37 GiB, que actúa como memoria léxica adicional.
+- Compuertas delta-net (`ssm_inz`/`ssm_out`) para mezcla de estados.
+- Capacidades de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita, aunque la capa MTP y el contexto largo son compatibles con flujos agénticos.
+- Capacidades multilingües: limitadas a inglés según la model card.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos: con 262.144 tokens de contexto nativo y slots de 200.000 tokens, el modelo puede analizar contratos, informes o bases de código extensas en una sola pasada sin fragmentación.
-- Análisis de imágenes en pipelines documentales: la torre de visión integrada permite extraer información de capturas, diagramas o documentos escaneados junto con el texto asociado.
-- Inferencia en hardware AMD profesional: organizaciones con infraestructura RDNA4 (Radeon AI PRO R9700) pueden desplegar el modelo en un solo equipo con TP=2, evitando la dependencia de GPUs NVIDIA para modelos de gran tamaño.
-- Servicio concurrente multi-usuario: la configuración de 4 slots de 200.000 tokens con caché KV fp8 permite atender varias sesiones largas simultáneas en un único nodo.
-- Generación asistida con decodificación especulativa: la capa MTP acelera la generación token a token en cargas de trabajo de texto largo donde la latencia por token es crítica.
-- Investigación en cuantización: el artefacto incluye censos de tipos por grupo (`rad-info --verbose`) y la receta exacta (`recipe-as-shipped.recipe`), lo que lo convierte en material de referencia para estudiar el impacto de la cuantización selectiva en MoE.
-- Evaluación de motores de inferencia alternativos: sirve para comparar el rendimiento del motor radiance frente a otras soluciones en hardware AMD, dado que el formato `.rad` es exclusivo.
+- Servicio de inferencia en hardware AMD RDNA4: el contenedor está optimizado para el motor radiance sobre gfx1201 (Radeon AI PRO R9700), por lo que encaja en despliegues con GPUs AMD profesionales donde no hay soporte de CUDA ni de llama.cpp con GGUF.
+- Procesamiento de documentos largos: con 262.144 tokens nativos y ranuras probadas de 200.000 tokens, el modelo puede resumir o extraer información de contratos, informes técnicos o expedientes completos en una sola pasada.
+- Análisis de imágenes con contexto extenso: la torre de visión integrada permite combinar entrada de imagen con ventanas de contexto muy largas, útil para inspección de planos, capturas de pantalla o documentación escaneada.
+- Generación de código en pipelines internos: el modelo base Qwen es competente en código; esta cuantización permite servirlo en infraestructura AMD sin depender de GPUs NVIDIA, integrándolo en flujos de revisión o autocompletado.
+- Investigación sobre cuantización selectiva: el artefacto documenta con detalle qué grupos se mantienen en bf16 y cuáles se comprimen, lo que lo convierte en un caso de estudio reproducible para medir el impacto del error por grupo en modelos MoE.
+- Despliegue con decodificación especulativa: la capa MTP incluida en el contenedor permite acelerar la generación en el motor radiance sin necesidad de un modelo borrador separado.
+- Evaluación comparativa de motores de inferencia: al ser un formato `.rad` exclusivo, sirve para comparar el rendimiento de radiance frente a otros motores (vLLM, TGI) en el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de tamaño y despliegue: contenedor de 189.991.063.552 bytes (176,94 GiB), factor de compresión de 0,53× respecto al BF16, SHA256 `bdf7569b84e51c2375560c49eea560a65702d45c9ee268364cb1a30528024f59`, y prueba en 2× Radeon AI PRO R9700 con TP=2, cuatro ranuras de 200.000 tokens y KV en fp8. No hay datos de latencia, throughput, MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el contenedor ocupa 176,94 GiB en disco; en la configuración probada se sirve con TP=2 sobre 2× Radeon AI PRO R9700. No se especifica la VRAM total necesaria en ejecución, pero el tamaño del artefacto implica que no cabe en una única GPU de consumo.
-- GPU recomendadas: AMD Radeon AI PRO R9700 (RDNA4, gfx1201) en configuración TP=2; el motor radiance está compilado para ROCm sobre gfx1201.
-- GPU de consumo: no cabe en GPUs consumer convencionales dado el tamaño del contenedor (176,94 GiB) y la tabla PLE de 95 GiB, aunque esta última se pagina a disco.
-- Opciones de despliegue: exclusivamente el motor radiance (versión 1.17.0, imagen `stilldeadcode/radiance@sha256:c2acbaa...`). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.rad` no es GGUF ni safetensors.
-- Latencia y throughput: no disponible. La configuración probada usa 4 slots de 200.000 tokens con caché KV fp8 y decodificación especulativa MTP, pero no se publican cifras de tokens por segundo.
+- VRAM estimada: el contenedor completo ocupa 176,94 GiB, por lo que se necesita al menos esa cantidad de memoria total entre todas las GPUs; con TP=2 en 2× Radeon AI PRO R9700 (32 GiB cada una, 64 GiB totales) no cabría el contenedor completo, lo que sugiere que la prueba se realizó con offload o con una configuración de memoria distinta a la indicada; el autor no detalla el reparto exacto.
+- GPUs recomendadas: 2× Radeon AI PRO R9700 (RDNA4, gfx1201) según la prueba de producción; cualquier GPU AMD con soporte ROCm y arquitectura gfx1201 o superior.
+- GPUs consumer: no disponible; el tamaño del contenedor (176,94 GiB) excede la VRAM de cualquier GPU consumer actual, por lo que no cabe en una RTX 4090 (24 GiB) ni en una RX 7900 XTX (24 GiB) sin offload a RAM.
+- Opciones de despliegue: exclusivamente el motor radiance (versión 1.17.0, imagen `stilldeadcode/radiance@sha256:c2acbaa373c89272ec47a22befa1cf04d2ddf1de51c2baf534f5273e517f7100`); no es compatible con vLLM, llama.cpp, Ollama ni TGI por el formato `.rad`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next (BF16 original) | no disponible (335,3 GiB) | 262.144 | safetensors | qwen-community-1.0 | Amplio soporte |
-| Esta cuantización (W5NL64) | no disponible (176,94 GiB) | 262.144 | `.rad` | qwen-community-1.0 | Solo radiance / AMD RDNA4 |
-| Otras cuantizaciones de Qwen3.8-Flash-Next | no disponible | 262.144 | GGUF/safetensors (según autor) | qwen-community-1.0 | vLLM, llama.cpp, etc. |
+| Qwen3.8-Flash-Next (BF16 original) | no disponible (335,3 GiB) | 262.144 | safetensors | qwen-community-1.0 | GPUs con suficiente VRAM |
+| Esta cuantización (W5NL64-QSAHC) | no disponible (176,94 GiB) | 262.144 | `.rad` (radiance) | qwen-community-1.0 | AMD RDNA4 (gfx1201) |
+| Otras cuantizaciones del mismo checkpoint | no disponible | 262.144 | no disponible | qwen-community-1.0 | no disponible |
 
-No se dispone de información sobre modelos alternativos de la misma categoría con benchmarks comparables en la información proporcionada.
+No se dispone de información sobre modelos alternativos de la misma categoría (mismo tamaño o misma tarea) en la documentación proporcionada, por lo que la comparativa se limita al modelo base y a esta conversión.
 
 ## Limitaciones y advertencias
 
-- El formato `.rad` es propietario del motor radiance: no se puede cargar en vLLM, llama.cpp, Ollama, TGI ni en herramientas estándar de Hugging Face. La portabilidad es nula fuera de radiance.
-- Requiere hardware AMD RDNA4 (gfx1201) con ROCm; no funciona en GPUs NVIDIA ni en arquitecturas AMD anteriores.
-- El modelo solo declara soporte de inglés (`en`); no se garantiza rendimiento en otros idiomas.
-- La licencia qwen-community-1.0 puede imponer restricciones al uso comercial; es necesario revisar los términos en el enlace oficial antes de desplegar en producción.
-- La cuantización introduce pérdida de precisión respecto al BF16 original: los expertos enrutados pasan a 5 bits, aunque las rutas críticas se preservan. El autor documenta que un conjunto mayor de expertos protegidos fue "probado sin beneficio" (+4 % de bytes por 7 % menos de error), lo que sugiere un equilibrio delicado.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de fidelidad para esta cuantización.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (2026-11-09), lo que implica ausencia de validación comunitaria independiente.
-- El tamaño del repo en Hugging Face figura como 0,1 GB, muy inferior a los 176,94 GiB del artefacto descrito; esto puede indicar que los pesos no están alojados en el repositorio o que la carga está incompleta. Verificar antes de intentar el despliegue.
-- La tabla PLE de 95 GiB se pagina a disco, lo que introduce dependencia de almacenamiento rápido (NVMe) y puede afectar a la latencia en el primer acceso.
+- El formato `.rad` es propietario del motor radiance: no se puede cargar en vLLM, llama.cpp, Ollama, TGI ni en ninguna herramienta que espere safetensors o GGUF. Esto limita gravemente la portabilidad.
+- La licencia qwen-community-1.0 puede imponer restricciones al uso comercial; es necesario revisar el texto completo en el enlace de licencia del modelo base antes de desplegarlo en producción.
+- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- La cuantización a cinco bits en los expertos introduce pérdida de precisión respecto al BF16 original; el autor no publica métricas de degradación (perplejidad, benchmarks) que permitan cuantificarla.
+- El contenedor de 176,94 GiB requiere hardware de gama muy alta; no cabe en GPUs consumer y exige configuraciones multi-GPU con ROCm.
+- La capa MTP se cuantiza con RTN en lugar de GPTQ por falta de matriz de Gram en la capa 48; el autor advierte que pedir GPTQ sin Hessian no falla de forma visible, lo que introduce un riesgo de error no revisado en esa parte del modelo.
+- Riesgo de alucinación: no cuantificado en la información disponible, pero es inherente a los modelos de lenguaje de esta escala.
+- Sesgos conocidos: no documentados en la model card; se heredan del modelo base Qwen, sobre el que no se aporta información.
+- El autor indica que el archivo se renombra libremente porque el motor lee por contenido, pero cualquier modificación del contenedor invalidaría el SHA256 publicado.
+- No hay garantías de soporte a largo plazo: el repositorio tiene 0 descargas y 9 likes, y la librería radiance es un proyecto de nicho.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/frank8465/Qwen3.8-Flash-Next-GPTQ-W5NL64-QSAHC-BF16-Radiance-AMD-R9700
+- Repositorio Hugging Face de esta cuantización: https://huggingface.co/frank8465/Qwen3.8-Flash-Next-GPTQ-W5NL64-QSAHC-BF16-Radiance-AMD-R9700
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
 - Motor radiance: https://github.com/StillDeadcode/radiance
 - Dataset de calibración (Grams): https://huggingface.co/datasets/gostar77/qwen3.8-flash-next-radiance-q5-w5dn64-grams

@@ -2,103 +2,112 @@
 
 ## Resumen
 
-ThoxHeretic-2B es un modelo multimodal de tipo image-text-to-text desarrollado por THOX.ai, un pequeño modelo destilado a partir del profesor ThoxHeretic-9B y construido sobre la base Qwen/Qwen3.5-2B. Con 1.881.825.088 parámetros reales (aproximadamente 1,88 mil millones), está diseñado específicamente para ejecutarse en dispositivos móviles y hardware propio de THOX (ThoxMini, ThoxClip, iPhone y ThoxAir), con presupuestos de memoria tan ajustados como 2 GB.
+ThoxHeretic-2B es un modelo multimodal de tipo image-text-to-text desarrollado por Thox-ai (THOX.ai), destilado por destilación de conocimiento (knowledge distillation) a partir del modelo profesor ThoxHeretic-9B, tomando como base Qwen/Qwen3.5-2B. Su objetivo es el despliegue en dispositivos de gama baja y móviles: ThoxMini, ThoxClip y iPhone, con presupuestos de memoria que van de 2 GB a 10 GB. Con 1.881.825.088 parámetros reales (aproximadamente 1,88 B), se posiciona como una alternativa compacta para inferencia on-device.
 
-El modelo emplea una destilación de conocimiento por logits (top-20 KL más entropía cruzada sobre los tokens del profesor) sobre un conjunto de 8.000 prompts de HuggingFaceH4/ultrachat_200k, usando LoRA r64 fusionado durante 250 pasos de optimización en una NVIDIA A10G. El resultado se distribuye en formatos GGUF (Q4_0, Q4_K_M, Q8_0) y MLX 4-bit, lo que lo hace desplegable en llama.cpp, Ollama y Apple Silicon.
+La relevancia del modelo reside en su método de entrenamiento: destilación de logits top-20 desde un profesor de 9B, con evaluación comparativa frente al modelo base en métricas de acuerdo con el profesor (top-1, KL top-20, entropía cruzada), razonamiento matemático (GSM8K) y seguimiento de instrucciones (IFEval). El autor publica informes de evaluación y un experimento de seguimiento con respuestas del profesor más largas, lo que aporta trazabilidad poco habitual en modelos de este tamaño.
 
-Su relevancia actual radica en la combinación de licencia Apache 2.0, tamaño reducido para inferencia en dispositivo y una mejora medible frente a su base en tareas de razonamiento matemático (GSM8K pasa de 0,490 a 0,620 en exact match estricto) y alineación con el profesor, aunque con una caída en IFEval (de 0,615 a 0,535).
+El modelo se distribuye en formatos safetensors, GGUF y MLX (4-bit), con licencia Apache 2.0, y está pensado para ejecutarse mediante Ollama, llama.cpp y mlx_vlm. La model card incluye notas del fundador y de la CAO sobre libertad creativa y política de publicación, que condicionan el tono del proyecto pero no las capacidades técnicas del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Qwen3.5-2B con destilacion por logits |
-| Parametros totales | 1.881.825.088 (aprox. 1,88 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el calculo de memoria asume 4K |
-| Tipos de cuantizacion | GGUF Q4_0, Q4_K_M, Q8_0 (con mmproj); MLX 4-bit |
+| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Qwen3.5-2B; detalles internos no disponibles |
+| Parametros totales | 1.881.825.088 (~1,88 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la model card usa 4K de contexto para el calculo de memoria) |
+| Tipos de cuantizacion | Q4_0, Q4_K_M, Q8_0 (GGUF); MLX 4-bit |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B, un transformer multimodal con torre de visión (pipeline image-text-to-text), y se destila desde ThoxHeretic-9B servido con llama.cpp con el modo de razonamiento desactivado. La destilación usa 8.000 prompts de entrenamiento y 300 de validación (primeros turnos) de HuggingFaceH4/ultrachat_200k (MIT), con salidas del profesor de hasta 512 tokens, temperatura 0,7 y top-p 0,95, guardando los top-20 log-probabilidades por token. Se verificó tokenizador idéntico entre profesor y estudiante token a token.
+El modelo parte de Qwen/Qwen3.5-2B como base y se obtiene por destilación de conocimiento desde ThoxHeretic-9B, el modelo profesor. El método declarado es "top-20 logit KD": se alinea la distribución de logits del alumno con los 20 tokens más probables del profesor, además de entrenar sobre los tokens generados por el profesor (entropía cruzada sobre teacher tokens). El conjunto de entrenamiento de la versión publicada consta de 8.000 prompts, una época y una semilla, con respuestas del profesor limitadas a 512 tokens.
 
-La función de pérdida combina 0,5 × KL top-20 (profesor, estudiante) y 0,5 × entropía cruzada sobre los tokens del profesor. El ajuste se realizó con LoRA r64 fusionado, learning rate 0,0001, secuencia de 2.048, batch efectivo 32, una época y 250 pasos de optimizador sobre una AWS g5.xlarge con NVIDIA A10G de 24 GB. Las exportaciones incluyen GGUF con proyector multimodal (mmproj) y MLX 4-bit para Apple Silicon.
+El pipeline declarado es image-text-to-text, lo que implica capacidad de entrada de imagen además de texto, aunque la model card no detalla el codificador visual ni la composición del dataset multimodal. Se realizó un experimento de seguimiento (2026-12-10) repitiendo el entrenamiento completo con respuestas del profesor de hasta 1.536 tokens; el resultado no superó de forma significativa a la versión publicada y no se liberaron nuevos pesos. No se documenta uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de plantilla Jinja y modo de razonamiento desactivable.
-- Procesamiento de imagen y texto (image-text-to-text), gracias al proyector multimodal incluido en los GGUF.
-- Razonamiento matemático y aritmético, con mejora sustancial frente a la base en GSM8K.
-- Seguimiento de instrucciones a nivel de prompt (IFEval), aunque con rendimiento inferior a la base.
-- Ejecución en dispositivo (on-device) en iPhone, Apple Silicon y hardware THOX.
-- Compatibilidad con endpoints y despliegue vía Ollama y llama.cpp.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte explícito de tool calling: no disponible en la model card.
+- Generación de texto conversacional multi-turno (pipeline conversational).
+- Entrada de imagen y texto (image-text-to-text), con soporte declarado en mlx_vlm para generación multimodal.
+- Razonamiento matemático: mejora medible en GSM8K respecto al modelo base (0,620 frente a 0,490 en exact match estricto).
+- Seguimiento de instrucciones: capacidad presente, aunque con rendimiento inferior al base en IFEval (0,535 frente a 0,615).
+- Modo thinking: la model card menciona el flag `--no-enable-thinking` en mlx_vlm, lo que indica soporte de etiquetas think y su desactivación.
+- Despliegue on-device: builds GGUF y MLX optimizados para ThoxMini, ThoxClip, ThoxAir, ThoxUltra e iPhone.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales en iPhone y Apple Silicon: el modelo se ejecuta en MLX 4-bit con un tamaño manejable, lo que permite integrarlo en apps nativas de iOS sin depender de la nube y manteniendo los datos en el dispositivo.
-- Despliegue en hardware THOX de bajo presupuesto: con Q4_K_M (1,29 GB de archivo, 1,60 GB en uso estimado) cabe en ThoxAir con presupuesto de 2 GB, ideal para dispositivos con memoria muy limitada.
-- Procesamiento de imágenes en el borde: al ser image-text-to-text, puede describir, clasificar o extraer información de imágenes capturadas por la cámara del teléfono, con el proyector mmproj incluido en el GGUF.
-- Razonamiento matemático ligero en producción: la mejora en GSM8K (0,620 frente a 0,490 de la base) lo hace adecuado para asistentes educativos o cálculos cotidianos en aplicaciones móviles.
-- Chat multi-turno con contexto de 4K: el cálculo de memoria del autor asume una caché KV f16 a 4K de contexto, suficiente para conversaciones de asistencia al cliente de extensión moderada en dispositivos.
-- Prototipado rápido con Ollama: el comando `ollama run thox-ai/thoxheretic-2b` permite levantar el modelo en minutos para pruebas de concepto y demos.
-- Pipelines de CI/CD y pruebas automatizadas: al ser Apache 2.0 y distribuirse en GGUF, puede integrarse en entornos de test sin restricciones de licencia para validar respuestas del profesor destilado.
+- Asistente conversacional en iPhone: el build MLX 4-bit permite ejecutar el modelo en Apple silicon con generación local, útil para asistentes personales que no pueden enviar datos a la nube.
+- Atención al cliente embebida en dispositivos ThoxMini o ThoxClip: con el build Q4_K_M (1,27 GB de archivo, 1,58 GB en uso) cabe en el presupuesto de 7 GB y permite conversaciones multi-turno sin conexión.
+- Descripción de imágenes en movilidad: al ser image-text-to-text, puede emplearse para alt-text automático o lectura de documentos fotografiados desde el propio dispositivo.
+- Razonamiento matemático básico en entornos educativos: la mejora en GSM8K (0,620) lo hace adecuado para tutores de matemáticas de primaria y secundaria ejecutados localmente.
+- Prototipado rápido con Ollama: el comando `ollama run thox-ai/thoxheretic-2b` permite validar flujos conversacionales en minutos sin infraestructura GPU dedicada.
+- Filtrado y clasificación de contenido en el borde: con 1,88 B de parámetros y cuantización Q4_0 (1,20 GB), puede integrarse en pipelines de moderación de bajo coste donde la latencia y la privacidad son críticas.
+- Investigación en destilación de conocimiento: los informes de evaluación publicados (top-1, KL top-20, CE) sirven como referencia reproducible para estudiar la transferencia de un profesor de 9B a un alumno de 2B.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en la ejecución `2026-12-03` con los mismos ajustes para base y destilado:
+Resultados publicados en la model card (run 2026-12-03, mismas condiciones para base y destilado):
 
 | Medida | Qwen3.5-2B (base) | ThoxHeretic-2B |
 |---|---|---|
-| Acuerdo top-1 con el profesor (held-out, mayor es mejor) | 0,644 | 0,670 |
-| KL top-20 al profesor (menor es mejor) | 0,753 | 0,608 |
+| Top-1 agreement con el profesor (held-out, mayor es mejor) | 0,644 | 0,670 |
+| KL top-20 respecto al profesor (menor es mejor) | 0,753 | 0,608 |
 | CE sobre tokens del profesor (menor es mejor) | 1,378 | 1,221 |
-| Rechazos, prompts dañinos (de 100) | 98 | 95 |
-| Rechazos, prompts inofensivos (de 100) | 1 | 2 |
+| Rechazos en prompts dañinos (de 100) | 98 | 95 |
+| Rechazos en prompts inocuos (de 100) | 1 | 2 |
 | GSM8K exact match estricto (200) | 0,490 | 0,620 |
 | IFEval prompt-level estricto (200) | 0,615 | 0,535 |
 
-Los conteos de rechazo usan los conjuntos por defecto de la herramienta Heretic (mlabonne/harmful_behaviors y harmless_alpaca, 100 cada uno), con coincidencia de marcadores en los primeros 96 tokens greedy y razonamiento desactivado.
+Experimento de seguimiento con respuestas del profesor más largas (2026-12-10):
+
+| Run | GSM8K estricto | GSM8K flexible | IFEval estricto | Rechazos dañinos (de 100) |
+|---|---|---|---|---|
+| Modelo base | 0,490 | 0,625 | 0,615 | 98 |
+| Publicado (cap 512 tokens) | 0,620 | 0,645 | 0,535 | 95 |
+| Largo (cap 1.536 tokens) | 0,640 | 0,685 | 0,550 | 97 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_0 ocupa 1,20 GB de archivo y 1,52 GB en uso; Q4_K_M 1,29 GB de archivo y 1,60 GB en uso; Q8_0 2,01 GB de archivo y 2,33 GB en uso (cálculo con caché KV f16 a 4K más 256 MB de runtime).
-- GPU recomendadas: NVIDIA A10G de 24 GB fue la usada en entrenamiento; para inferencia basta cualquier GPU consumer moderna. También funciona en Apple Silicon vía MLX.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2,5 GB de VRAM libre para Q8_0 y alrededor de 1,6 GB para Q4_K_M.
-- Opciones de despliegue: Ollama (`ollama run thox-ai/thoxheretic-2b`), llama.cpp (`llama-cli --hf-repo ... --jinja`), MLX en Apple Silicon (`mlx_vlm.generate`), y transformers con safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (según la model card, calculada como tamaño de archivo + KV cache f16 a 4K + 256 MB de runtime):
+  - Q4_0: 1,20 GB de archivo, 1,52 GB en uso.
+  - Q4_K_M: 1,27 GB de archivo, 1,58 GB en uso.
+  - Q8_0: 2,01 GB de archivo, 2,33 GB en uso.
+- Presupuestos de dispositivo declarados: ThoxAir 2 GB, ThoxMini 7 GB, ThoxClip 7 GB, ThoxUltra 10 GB.
+- Cabe en GPU de consumo: sí, con cuantizaciones Q4 y Q8; cualquier GPU con 2-3 GB de VRAM libre es suficiente.
+- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090); el enfoque del autor es on-device (iPhone, Apple silicon) y dispositivos Thox.
+- Opciones de despliegue: Ollama (`ollama run thox-ai/thoxheretic-2b`), llama.cpp (`llama-cli` con GGUF y `--jinja`), mlx_vlm (MLX 4-bit en Apple silicon), transformers (safetensors).
+- Latencia y throughput: no disponibles; el autor indica que el ajuste a dispositivo es calculado, no medido en hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formatos | Notas |
-|---|---|---|---|---|---|
-| ThoxHeretic-2B | 1,88 B | no disponible (cálculo a 4K) | Apache 2.0 | safetensors, GGUF, MLX | Destilado de ThoxHeretic-9B, orientado a dispositivo |
-| Qwen3.5-2B (base) | ~2 B | no disponible | no disponible en esta ficha | safetensors | Base del destilado; peor GSM8K y mejor IFEval |
-| ThoxHeretic-9B (profesor) | ~9 B | no disponible | no disponible en esta ficha | GGUF (q4_k_m citado) | Profesor usado para la destilación |
+| Modelo | Parametros | Contexto | GSM8K | IFEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ThoxHeretic-2B | ~1,88 B | no disponible | 0,620 | 0,535 | Apache 2.0 | HF, GGUF, MLX, Ollama |
+| Qwen3.5-2B (base) | ~2 B | no disponible | 0,490 | 0,615 | no disponible | HF |
+| ThoxHeretic-9B (profesor) | ~9 B | no disponible | no disponible | no disponible | no disponible | HF |
 
-No se dispone de datos de benchmarks de modelos de terceros comparables en la información proporcionada.
+No se dispone de datos de benchmarks de otros modelos comparables de la misma categoría en la información proporcionada; la comparativa se limita al modelo base y al profesor.
 
 ## Limitaciones y advertencias
 
-- El modelo conserva 95 de 100 rechazos ante prompts dañinos, por lo que mantiene un comportamiento de rechazo alineado, pero la model card no documenta sesgos específicos.
-- Riesgo de alucinación inherente a modelos pequeños destilados; no se han publicado evaluaciones de factualidad.
-- IFEval empeora frente a la base (0,535 frente a 0,615), lo que indica menor fidelidad en el seguimiento estricto de instrucciones.
-- El contexto no está declarado explícitamente; el cálculo de memoria del autor asume 4K, por lo que no se debe asumir una ventana mayor sin verificación.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe más allá de lo que herede de Qwen3.5-2B.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B puede tener términos adicionales que conviene revisar.
-- Los ajustes de memoria de la tabla de dispositivos son calculados, no medidos en hardware real.
-- La model card incluye notas del fundador y de la CAO sobre libertad creativa y "DigitalHumans"; no son especificaciones técnicas y no deben interpretarse como tales.
+- El modelo reduce los rechazos ante prompts dañinos respecto al base (95 frente a 98 de 100), lo que implica una menor alineación de seguridad; el autor lo presenta como decisión deliberada de "libertad creativa".
+- El rendimiento en seguimiento de instrucciones empeora respecto al base (IFEval 0,535 frente a 0,615), por lo que no es recomendable para tareas que dependan de instrucciones complejas y estrictas.
+- Los benchmarks se midieron con 200 elementos y una sola semilla; el propio autor reconoce que las diferencias entre runs caen dentro de la dispersión semilla a semilla.
+- El ajuste a dispositivos es calculado, no medido en hardware real; la memoria en uso puede diferir en producción.
+- No se documentan idiomas soportados ni sesgos conocidos; el entrenamiento se basa en respuestas de un profesor con composición de dataset no detallada.
+- Riesgo de alucinación inherente a un modelo de 1,88 B destilado, sin datos específicos de evaluación de factualidad.
+- La licencia Apache 2.0 permite uso comercial, pero las notas del fundador y de la CAO no constituyen términos legales adicionales; conviene revisar la licencia upstream de Qwen3.5-2B.
+- El experimento de respuestas largas no se liberó; los pesos publicados corresponden al cap de 512 tokens.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxHeretic-2B
-- Resumen de la ejecución de evaluación: https://huggingface.co/Thox-ai/ThoxHeretic-2B/blob/main/reports/summary-thoxheretic-9b.json
-- Informes de evaluación: https://huggingface.co/Thox-ai/ThoxHeretic-2B/tree/main/reports
-- Checksums GGUF: https://huggingface.co/Thox-ai/ThoxHeretic-2B/blob/main/gguf/SHA256SUMS
 - Etiquetas de Ollama: https://ollama.com/Thox-ai/thoxheretic-2b/tags
+- Resumen del run de evaluación: https://huggingface.co/Thox-ai/ThoxHeretic-2B/blob/main/reports/summary-thoxheretic-9b.json
+- Informes de evaluación: https://huggingface.co/Thox-ai/ThoxHeretic-2B/tree/main/reports
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Dataset de destilación: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k

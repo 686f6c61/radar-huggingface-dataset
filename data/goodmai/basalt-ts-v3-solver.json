@@ -5,7 +5,7 @@
   "author": "goodmai",
   "url": "https://huggingface.co/goodmai/basalt-ts-v3-solver",
   "created_at": "2026-12-03T11:30:37.000Z",
-  "updated_at": "2026-12-07T17:40:10.000Z",
+  "updated_at": "2026-12-12T04:23:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,7 +14,7 @@
   "tags": [
     "basalt",
     "safetensors",
-    "basalt-ts-v2-solver",
+    "basalt-ts-v3-solver",
     "ts-lajepa-moe",
     "world-model",
     "pytorch",
@@ -26,8 +26,8 @@
   "trending_score": 0,
   "parameters": 50218284,
   "parameters_human": "50.2M",
-  "storage_bytes": 10095539277,
-  "storage_human": "10.1 GB",
+  "storage_bytes": 12797379136,
+  "storage_human": "12.8 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

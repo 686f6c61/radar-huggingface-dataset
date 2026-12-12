@@ -2,95 +2,100 @@
 
 ## Resumen
 
-hCAWN-FC7 es un modelo de lenguaje extremadamente pequeno (5,7 millones de parametros) desarrollado por datatab (CAWN AI) especializado en una unica tarea: convertir una frase en ingles en una llamada a herramienta (tool call) en formato JSON para una de siete acciones de telefono movil. No es un modelo de chat general ni un LLM conversacional: es un clasificador generativo de intenciones con salida estructurada, disenado para ejecutarse en CPU sin GPU, sin conexion de red y sin coste por API.
+hCAWN-FC7 es un modelo de lenguaje extremadamente pequeno (5,74 millones de parametros) desarrollado por datatab, disenado especificamente para una unica tarea: convertir una frase en lenguaje natural en una llamada a herramienta (tool call) JSON para una de siete acciones de telefono movil. No es un modelo de proposito general, sino un componente especializado de function calling que prioriza ejecucion local, offline y sin GPU.
 
-El modelo resuelve un problema muy concreto de la IA en dispositivos: la mayoria de asistentes moviles que interpretan lenguaje natural requieren un LLM grande en la nube, con la latencia, el coste y la exposicion de datos que ello implica. hCAWN-FC7 demuestra que un conjunto fijo y pequeno de herramientas puede resolverse con un modelo de menos de 6 MB (int8) que cabe en cualquier telefono y se ejecuta en milisegundos sobre un solo nucleo de CPU.
+El modelo emplea una arquitectura hibrida denominada hCAWN, con seis capas que combinan memoria asociativa recurrente y atencion local, y una ventana de atencion de 4096 bytes. Su vocabulario es byte-level puro (258 simbolos: los 256 bytes UTF-8 mas marcadores de inicio y fin), lo que elimina la necesidad de tokenizador. Con pesos en int8 (6,0 MB) o int4 (3,9 MB) en un formato binario propietario, esta pensado para ejecutarse en una CPU convencional con requisitos de memoria minimos.
 
-Es relevante ahora porque ejemplifica una tendencia de especializacion extrema: en lugar de escalar parametros, se restringe el dominio (7 acciones, un idioma) y se combina el modelo con capas deterministas (decodificacion restringida por gramatica, anclaje de valores en la consulta, reglas de fecha y hora, disparadores por palabras clave y una puerta de confianza). El modelo usa pesos en un formato binario propietario del motor hCAWN, no cargable con `transformers`.
+Su relevancia reside en el nicho: frente a modelos de miles de millones de parametros que requieren GPU o APIs de pago, hCAWN-FC7 ofrece function calling con un conjunto fijo de herramientas a un coste computacional practicamente nulo y sin enviar datos fuera del dispositivo. La model card reporta un 90,4% de exact match estricto en su conjunto de evaluacion Mobile Actions, aunque con matices importantes sobre que incluye esa cifra.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo byte-level; pesos en formato binario propietario del motor hCAWN) |
-| Parametros totales | 5,7 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (6,0 MB, recomendado) e int4 empaquetado (3,9 MB) |
-| Idiomas soportados | ingles unicamente |
-| Licencia | CC BY 4.0 (pesos); Apache-2.0 (paquete `hcawn-fc`) |
-| Formato de pesos | binario propietario `int8.bin` / `int4.bin` (no compatible con `transformers`) |
+| Arquitectura | hCAWN hybrid: 6 capas (4 recurrentes de memoria asociativa + 2 de atencion local), hidden size 128, 4 cabezas, expansion feed-forward x4, ventana de atencion local de 4096 bytes |
+| Parametros totales | 5.742.720 (5,74 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Pretraining con secuencias de 1024 bytes; fine-tuning con prompts y respuestas de hasta 2048 bytes; limite practico de 300 caracteres por peticion en el paquete y la demo |
+| Tipos de cuantizacion | int8 (6,0 MB) e int4 (3,9 MB), formato binario propietario del motor hCAWN |
+| Idiomas soportados | Ingles |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | Binario custom (`int8.bin`, `int4.bin`); no cargable con `transformers` |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna mas alla de describir el modelo como "byte-level" y "small-language-model". Los pesos se distribuyen en un formato binario propio del motor hCAWN, lo que impide inspeccionarlos o cargarlos con las herramientas habituales del ecosistema Hugging Face. El modelo opera junto a un pipeline determinista que incluye decodificacion restringida por gramatica (garantiza JSON valido y solo herramientas conocidas), anclaje de valores extraidos de la consulta, reglas de resolucion de fechas y horas relativas, disparadores por palabras clave y una puerta de confianza que suprime llamadas dudosas.
+La arquitectura hCAWN es un hibrido de seis capas que combina cuatro capas recurrentes de memoria asociativa con dos capas de atencion local de ventana 4096 bytes. El tamano oculto es de 128 con 4 cabezas y expansion feed-forward de factor 4. La tabla de embeddings ocupa 33.024 parametros (0,6% del total), de modo que casi toda la capacidad reside en las capas. El vocabulario es byte-level: 256 bytes UTF-8 mas marcadores de inicio y fin, sin tokenizador, y la salida se decodifica byte a byte.
 
-El entrenamiento parte del dataset **Mobile Actions** de Google (licencia CC BY 4.0), con consultas y tool calls filtrados, aumentados con variantes de forma de consulta y ampliados con parafrasis. Las parafrasis de entrenamiento se generaron con Gemini 2.5 Flash Lite y se filtraron automaticamente. El conjunto de evaluacion con parafrasis se genero con GPT-4o-mini, deliberadamente distinto del modelo usado para aumentar los datos. No se emplearon datos privados ni de usuarios. No se especifica el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
+El preentrenamiento consistio en prediccion del siguiente byte sobre una mezcla de texto web en ingles (FinePDFs-Edu, DCLM y FineWeb-Edu), sin datos de function calling. Se uso AdamW con learning rate pico de 5e-4, warmup y decaimiento coseno, con 64 secuencias de 1024 bytes por paso (65.536 bytes). El checkpoint utilizado es el mejor por perdida de validacion, en el paso 241.000 de 300.000 previstos (unos 15.800 millones de bytes vistos), con perdida de validacion en WikiText-103 de 1,068 nats por byte (1,54 bits por byte). El ajuste fino fue supervisado en varias etapas sobre el conjunto Mobile Actions y parafrasis de sus peticiones, con alteraciones aleatorias de la forma de las solicitudes; la ultima etapa ejecuto 6096 pasos (2 epocas sobre 8693 peticiones originales y 16.000 parafraseadas, batch de 8).
 
 ## Capacidades
 
-- Conversion de una frase en ingles a una llamada JSON para exactamente 7 acciones: `send_email`, `create_calendar_event`, `create_contact`, `show_map`, `open_wifi_settings`, `turn_on_flashlight`, `turn_off_flashlight`.
-- Extraccion de argumentos estructurados: destinatario, asunto y cuerpo de correo; titulo y fecha-hora de evento; nombre, apellidos, telefono y email de contacto; consulta de mapa.
-- Salida JSON siempre valida gracias a la decodificacion restringida por gramatica (solo nombres de herramienta conocidos).
-- Resolucion de fechas y horas relativas ("tomorrow at 2pm") mediante reglas deterministas con el reloj del llamante, no por el modelo.
-- Supresion de llamadas fuera de dominio mediante disparadores por palabras clave y puerta de confianza.
-- Ejecucion local en CPU, sin red, con inferencia en el dispositivo.
-- No soporta tool calling arbitrario, agentes multi-paso, razonamiento general, codigo, matematicas ni vision.
+- Generacion de llamadas a herramienta en JSON para un conjunto fijo de siete acciones de telefono: `send_email`, `create_calendar_event`, `create_contact`, `show_map`, `open_wifi_settings`, `turn_on_flashlight` y `turn_off_flashlight`.
+- Function calling con argumentos estructurados: extrae valores como destinatario, asunto, cuerpo, titulo, fecha y hora, nombre, telefono o consulta de mapa a partir de la frase del usuario.
+- Decodificacion restringida por gramatica: produce siempre JSON valido y solo con herramientas conocidas.
+- Anclaje de valores en la consulta (grounding), reglas de fecha y hora, disparadores por palabras clave y una puerta de confianza que puede retener la respuesta.
+- Comprension de reformulaciones y parafrasis de peticiones, incluidas variaciones de forma (por ejemplo, eliminacion de comillas).
+- Ejecucion offline en CPU, sin red y sin GPU.
+- No dispone de modo thinking, vision, audio, razonamiento general ni generacion de texto libre; su alcance es exclusivamente el function calling del conjunto de acciones definido.
 
 ## Casos de uso
 
-- **Asistente de voz movil offline**: el modelo interpreta ordenes como "turn on the flashlight" o "show the Eiffel Tower on the map" y emite la llamada JSON que la app ejecuta contra las APIs del sistema, sin enviar audio ni texto a la nube. Adecuado por su tamano (6 MB) y su ejecucion en CPU.
-- **Automatizacion de acciones rapidas en Android**: integrado como capa de intencion en un launcher o widget, traduce frases del usuario a acciones del sistema (wifi, linterna) con latencia de milisegundos y sin coste por peticion.
-- **Creacion de eventos y contactos por dictado**: a partir de "Add a calendar event Team Sync tomorrow at 2pm" genera `create_calendar_event(title='Team Sync', datetime='...')`, con la fecha resuelta por reglas contra el reloj del dispositivo.
-- **Redaccion asistida de correos desde el movil**: convierte "Send an email to bob@example.com with subject Meeting and body See you at 3pm" en una llamada `send_email` con los campos separados, util para clientes de correo con entrada por voz.
-- **Prototipado de asistentes con conjunto fijo de herramientas**: sirve como referencia de como combinar un modelo diminuto con gramatica restringida y puerta de confianza para producir salidas estructuradas fiables sin un LLM grande.
-- **Despliegue en entornos con privacidad estricta o sin conectividad**: al ejecutarse en CPU y sin red (build Linux x86-64), encaja en dispositivos embebidos, quioscos o terminales de campo donde no se permite enviar datos a servicios externos.
-- **Base para modelos a medida por encargo**: CAWN AI ofrece construir modelos equivalentes para el conjunto de herramientas y la fraseologia del cliente, desplegables en dispositivo o en servidores propios.
+- Automatizacion de acciones en asistentes moviles: el modelo traduce "It's too dark in here, switch the light on" en `turn_on_flashlight`, lo que permite integrar comandos de voz o texto en una app sin depender de la nube.
+- Creacion de eventos de calendario en aplicaciones de productividad: convierte "Add a calendar event Team Sync for next Monday at 2pm" en una llamada `create_calendar_event` con titulo y datetime resueltos, adecuado para apps que necesitan parsing local de lenguaje natural.
+- Gestion de contactos y correo en clientes moviles: extrae nombre, telefono y email de una frase y genera `create_contact` o `send_email`, manteniendo los datos del usuario en el dispositivo.
+- Busqueda en mapas por lenguaje natural: transforma "Show the Eiffel Tower on the map" en `show_map` con la consulta extraida, util para integrar en apps de navegacion con requisitos de privacidad.
+- Despliegue en dispositivos con recursos limitados: con 6,0 MB en int8 y ejecucion en CPU, encaja en entornos embebidos, navegadores o terminales sin acelerador hardware.
+- Prototipado y evaluacion de pipelines de function calling: el paquete `hcawn-fc` y el script `verify_fc7.py` permiten reproducir las metricas y comparar capas de gramatica, grounding y puerta de confianza antes de adoptar un modelo mayor.
+- Filtrado o enrutamiento previo de intenciones: como clasificador ligero de intencion hacia un conjunto fijo de acciones, puede actuar como primera etapa antes de invocar un modelo mayor, reduciendo coste y latencia.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el conjunto Mobile Actions (961 filas, ruido aproximado de ±2 puntos). Metrica de coincidencia exacta estricta: nombre de herramienta y todos los valores de argumentos correctos.
+| Metrica | Resultado | Notas |
+|---|---|---|
+| Exact match estricto (int8) | 90,4% | Conjunto Mobile Actions, 961 filas, redaccion original del benchmark, ±2 puntos de ruido; incluye capas de gramatica, grounding, reglas de fecha/hora, palabras clave y puerta de confianza |
+| Exact match estricto (int4) | 90,3% | Mismas condiciones que int8 |
+| Exact match en peticiones reescritas por GPT-4o-mini | 82,8% | 905 peticiones reescritas; prueba mas natural y dificil |
+| Exact match solo modelo + gramatica | 86,5% | Evaluador propio, sin las demas capas |
+| Perdida de validacion (WikiText-103) | 1,068 nats/byte (1,54 bits/byte) | Checkpoint de preentrenamiento |
 
-| Condicion | Precision exacta |
-|---|---|
-| Fraseologia original del benchmark (con capas del pipeline) | 90,9% |
-| 905 peticiones reescritas por GPT-4o-mini (con capas del pipeline) | 83,2% |
-| Solo modelo y gramatica, sin el resto de capas | 86,5% |
-
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+La metrica de exact match exige que el nombre de la herramienta y todos los valores de los argumentos sean correctos. Las cifras del 90,4% y 90,3% se midieron con el paquete publico `hcawn-fc` y son reproducibles mediante `verify_fc7.py`.
 
 ## Requisitos de hardware
 
 - VRAM: no requiere GPU; inferencia en CPU.
-- Memoria en disco: 6,0 MB (`int8.bin`, recomendado) o 3,9 MB (`int4.bin`).
+- Memoria: los pesos ocupan 6,0 MB (int8) o 3,9 MB (int4); el consumo total de RAM del motor es muy bajo, aunque no se especifica una cifra exacta.
 - GPU recomendadas: ninguna; el modelo esta disenado para CPU.
-- Cabe en cualquier GPU consumer y en cualquier telefono o dispositivo embebido por tamano, pero no se aprovecha la GPU.
-- Opciones de despliegue: paquete `hcawn-fc` (PyPI) con motor local para Linux x86-64; en Windows y macOS el paquete actua como cliente de la demo alojada. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma numerica; la model card indica ejecucion "rapida" en CPU. El modelo int4 es mas pequeno pero mas lento en CPU y con mayor frecuencia retenido por la puerta de confianza.
+- Compatibilidad con GPU de consumo: no aplica, no necesita GPU.
+- Plataformas: el motor local se distribuye para Linux x86-64; en Windows y macOS el paquete funciona como cliente de la demo alojada.
+- Despliegue: paquete Python `hcawn-fc` (`pip install hcawn-fc`), CLI `hcawn-fc`, API Python `from hcawn_fc import Local`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que usa un formato binario propio.
+- Latencia y throughput: no se publican cifras concretas; la model card indica que int4 es mas lento en CPU que int8 y que la puerta de confianza lo retiene con mas frecuencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (modelos byte-level de menos de 10 M de parametros para tool calling con conjunto fijo de herramientas). Por tamano y funcion, se situa en una categoria distinta a los LLM generales pequenos (p. ej., modelos de 0,5 a 3 B de parametros), que requieren mas recursos y no garantizan JSON valido sin capas adicionales. No se dispone de datos de rendimiento de terceros para establecer una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Ejecucion |
+|---|---|---|---|---|---|
+| hCAWN-FC7 | 5,74 M | 1024-2048 bytes | Function calling fijo (7 acciones), byte-level | CC-BY-4.0 | CPU, offline |
+| Modelos de function calling de proposito general (p. ej. familias de 1-8B) | Miles de millones | Miles de tokens | Function calling abierto y generacion general | Variable | GPU o CPU con cuantizacion |
+| Clasificadores de intencion ligeros (BERT-small y similares) | Decenas de millones | Cientos de tokens | Clasificacion de intencion | Variable | CPU |
+
+No se dispone de datos publicados de benchmarks comparativos directos con alternativas en la informacion proporcionada; la comparativa anterior es cualitativa. Los modelos de proposito general ofrecen mayor flexibilidad y cobertura de herramientas, mientras que hCAWN-FC7 prioriza tamano, coste y privacidad para un conjunto fijo de acciones.
 
 ## Limitaciones y advertencias
 
-- Solo reconoce las 7 herramientas listadas; no es un modelo de chat general y no puede llamar a nada fuera de ese conjunto.
-- Unicamente procesa consultas en ingles.
-- Las fechas y horas relativas las resuelve una regla con el reloj del llamante, no el modelo; un reloj mal configurado produce resultados incorrectos.
-- Rendimiento mas debil con fraseologia inusual ("tell him that...", "... saying X").
-- La puerta de confianza reduce pero no elimina las llamadas erroneas; no es una garantia.
-- Los disparadores por palabras clave pueden descartar una formulacion poco habitual de una accion valida, devolviendo ninguna llamada.
-- Las cifras de precision corresponden a consultas del estilo Mobile Actions; se espera menor exactitud con otra fraseologia o definiciones de herramientas distintas.
-- Los pesos estan en formato binario propietario: no se pueden cargar con `transformers` ni auditar facilmente.
-- El motor local solo se distribuye para Linux x86-64; en Windows y macOS el paquete depende de la demo alojada, lo que implica envio de datos a un servicio externo.
-- Licencia de pesos CC BY 4.0: permite uso comercial con atribucion obligatoria ("CAWN AI, hCAWN-FC7 (https://cawnai.com)") y manteniendo la atribucion del dataset Mobile Actions. El codigo del paquete es Apache-2.0.
-- Riesgo de alucinacion acotado por la gramatica (solo herramientas conocidas), pero los valores de argumentos pueden ser incorrectos aunque el JSON sea valido.
-- Sesgos: no documentados en la informacion disponible; al entrenarse sobre un dataset de acciones moviles en ingles, puede fallar ante variantes dialectales o culturales de las expresiones.
+- Alcance muy restringido: solo cubre siete acciones de telefono predefinidas; no puede anadir herramientas nuevas sin reentrenamiento.
+- Solo ingles: no soporta otros idiomas.
+- Las cifras del 90,4% y 90,3% incluyen capas externas al modelo (gramatica, grounding, reglas de fecha/hora, palabras clave y puerta de confianza); el modelo y la gramatica solos alcanzan el 86,5%.
+- El rendimiento cae al 82,8% con peticiones reescritas por otro LLM, lo que indica sensibilidad a la redaccion de entrada.
+- Limite practico de 300 caracteres por peticion en la demo y el paquete, impuesto como medida de seguridad y no como limite del modelo.
+- Pesos en formato binario propietario, no cargables con `transformers`; dependencia del motor hCAWN y de su paquete Python.
+- El motor local solo se distribuye para Linux x86-64; en Windows y macOS se depende de la demo alojada.
+- int4 es mas lento en CPU y la puerta de confianza lo retiene con mas frecuencia que int8.
+- Riesgo de alucinacion en los valores de argumentos, mitigado parcialmente por el grounding en la consulta y la decodificacion restringida; no se documentan sesgos especificos.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; conviene revisar los terminos exactos antes de produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano reportado es 0.0 GB, por lo que la adopcion y el mantenimiento a largo plazo no estan contrastados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/datatab/hcawn-fc7
-- Demo en vivo: https://cawnai.com
-- Paquete PyPI: https://pypi.org/project/hcawn-fc/
-- Repositorio GitHub: https://github.com/hCAWNfc/hcawnfc
-- Dataset Mobile Actions (Google, CC BY 4.0): no disponible el enlace directo en la informacion proporcionada
+- Hugging Face: https://huggingface.co/datatab/hcawn-fc7
+- Demo: https://cawnai.com
+- PyPI: https://pypi.org/project/hcawn-fc/
+- GitHub: https://github.com/hCAWNfc/hcawnfc

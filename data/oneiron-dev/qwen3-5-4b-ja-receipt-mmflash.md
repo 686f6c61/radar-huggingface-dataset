@@ -2,107 +2,99 @@
 
 ## Resumen
 
-Qwen3.5-4B-ja-receipt-MMFlash es un modelo borrador (*drafter*) de decodificación especulativa, no un modelo generativo autónomo. Lo desarrolla Oneiron (`oneiron-dev`) y está diseñado para acelerar la inferencia del modelo objetivo `oneiron-dev/Qwen3.5-4B-ja-receipt`, un modelo de extracción de información de recibos japoneses. El borrador propone bloques de 7 tokens en paralelo que el modelo de 4B verifica en una sola pasada forward, manteniendo la salida idéntica a la del modelo objetivo bajo decodificación con esquema JSON estricto.
+Qwen3.5-4B-ja-receipt-MMFlash es un modelo drafter de decodificacion especulativa (speculative decoding) publicado por oneiron-dev, construido sobre la familia Qwen3.5 y adaptado especificamente para acelerar la inferencia del modelo oneiron-dev/Qwen3.5-4B-ja-receipt en vLLM. No es un modelo generativo autonomo, sino un componente de servicio: un DFlasDraftModel de cinco capas que propone tokens candidatos para que el modelo objetivo (target) los verifique, reduciendo el coste por token generado en tareas de OCR de recibos japoneses.
 
-Técnicamente es un `DFlashDraftModel` de 5 capas y 58 tensores canónicos en BF16, con 537.427.200 parámetros reales según los safetensors publicados (el nombre "4B" del repositorio hace referencia al modelo objetivo, no al borrador). Se ha adaptado mediante LoRA residual de inicialización cero sobre las 36 proyecciones lineales del borrador, partiendo de `FSCCS/Qwen3.5-4B-MMFlash`.
+El modelo resuelve un problema de eficiencia en produccion: la extraccion estructurada de campos de recibos (fecha, total, impuestos, emisor) bajo esquema JSON estricto es lenta con decodificacion autoregresiva convencional. Con este drafter, el autor reporta un incremento de velocidad de 3.37x en decodificacion de un solo recibo sobre una RTX 4090, manteniendo la precision del modelo objetivo (49.4% frente a 48.6% de control, diferencia no significativa con McNemar p = 0.125).
 
-Su relevancia es práctica: en una RTX 4090, acelera la decodificación de un recibo individual de 0,55 a 1,62 rec/s (2,96x) en BF16, y hasta 2,19 rec/s (4,00x) combinado con pesos FP8 del objetivo y planificación asíncrona, sin degradar la precisión crítica en el conjunto de test retenido.
+La relevancia actual radica en que demuestra que la decodificacion especulativa con drafters especializados por dominio puede dar ganancias sustanciales de throughput en cargas de trabajo de extraccion documental, sin sacrificar exactitud y manteniendo paridad de campos del 97.4%. El repo ocupa 1.1 GB y el checkpoint safetensors declara 537.427.200 parametros, coherente con un drafter de cinco capas y no con un modelo de 4B completo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DFlashDraftModel (borrador de decodificación especulativa, 5 capas, transformer) |
-| Parámetros totales | 537.427.200 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el servicio de referencia usa `--max-model-len 4608`) |
-| Tipos de cuantización | BF16 (pesos publicados); el objetivo admite FP8 |
+| Arquitectura | DFlashDraftModel de cinco capas (drafter de decodificacion especulativa sobre target Qwen3.5) |
+| Parametros totales | 537.427.200 (segun safetensors del repo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (pesos publicados); variante D-PACE v2 para target FP8; FP8 en el target |
 | Idiomas soportados | ja, en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (58 tensores canónicos BF16) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El borrador es un `DFlashDraftModel` de 5 capas que emite bloques de `k = 7` tokens especulativos por paso, verificados por el modelo objetivo de 4B en una única pasada forward. Está emparejado con el objetivo mediante *hidden-state taps* en las capas [1, 8, 15, 22, 29] del modelo de referencia. La adaptación se realizó con Zero-Init Residual LoRA (`r = 32`, `alpha = 32`) sobre las 36 proyecciones lineales del borrador, entrenada con doble bloque (`B = 16` y `B = 8`) con ponderación KL visual y regularización KL de anclaje, y fusionada limpiamente de vuelta en los 58 tensores BF16 canónicos.
+El modelo es un drafter de cinco capas del tipo DFlashDraftModel, disenado para emparejarse con el target oneiron-dev/Qwen3.5-4B-ja-receipt en vLLM. La decodificacion especulativa funciona proponiendo k tokens candidatos por paso que el modelo objetivo verifica en paralelo; el autor reporta longitudes medias aceptadas de 7.74 tokens por paso con concurrencia 1 y 8.14 con concurrencia 16, lo que explica la mayor parte de la ganancia. El drafter se sirve con k = 15 y --async-scheduling, ajustes que segun la model card elevan el rendimiento de 1.62 rec/s a 2.20 rec/s sin cambiar los pesos BF16 publicados (sha256 con prefijo f18c0e50358802f9).
 
-Los datos de entrenamiento consisten en rollouts greedy on-policy del modelo objetivo sobre `llm-jp/jawildtext` (split `receipt_kie` TRAIN, Apache-2.0) y `raihan-js/invoice-check-jp` (CC BY 4.0), con solapamiento cero con DEV, TEST y BizDocVQA. El borrador base es `FSCCS/Qwen3.5-4B-MMFlash` (Apache-2.0). No se documenta el número total de tokens de entrenamiento ni la composición exacta del dataset más allá de las fuentes citadas.
+Los datos de entrenamiento citados en la model card incluyen los datasets llm-jp/jawildtext y raihan-js/invoice-check-jp, orientados a texto japones y a verificacion de facturas. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO. Existe una variante separada del drafter, D-PACE v2 (sha256 con prefijo 6a5ceb6209eb004a), pensada para emparejarse con pesos target en FP8 y que alcanza 2.600 rec/s a concurrencia 1. El modelo base declarado es FSCCS/Qwen3.5-4B-MMFlash, con ajuste fino posterior sobre oneiron-dev/Qwen3.5-4B-ja-receipt.
 
 ## Capacidades
 
-- Generación de tokens especulativos para acelerar la decodificación del objetivo `Qwen3.5-4B-ja-receipt`.
-- Decodificación especulativa con bloques de 7 tokens (`num_speculative_tokens: 7`) y verificación en una sola pasada.
-- Compatible con decodificación estructurada JSON estricta (esquema `xgrammar`) sin pérdida de precisión.
-- Funciona con los backends de atención `FLASH_ATTN` (BF16) y `TRITON_ATTN` (FP8 + async scheduling).
-- Integración con vLLM >= 0.31 mediante `--speculative-config` con método `dflash`.
-- Soporte de calibración de confianza por campo y documento (AUROC 0,9264 a nivel de campo y 0,7513 a nivel de documento en TEST).
-- No es un modelo autónomo: no genera texto, no razona ni responde prompts por sí mismo; requiere el modelo objetivo.
+- Aceleracion de decodificacion especulativa para el target Qwen3.5-4B-ja-receipt en vLLM, con ganancias de hasta 3.37x en BF16 y 3.99x en FP8 a concurrencia 1.
+- Extraccion estructurada de campos de recibos japoneses (fecha, total, impuestos, emisor) bajo esquema JSON estricto validado con xgrammar.
+- Generacion compatible con decodificacion greedy (temperature = 0) y con calibracion top_logprobs = 5 en la misma pasada.
+- Soporte de serving asincrono (--async-scheduling) y de atencion FLASH_ATTN en BF16 o TRITON_ATTN en FP8.
+- Capacidades multilingues limitadas a japones e ingles segun los metadatos del modelo.
+- No es un modelo de proposito general: no se documentan tool calling, agentes, vision ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Procesamiento por lotes de recibos japoneses: con `c = 16` alcanza 4,57 rec/s en BF16 y 5,28 rec/s en FP8, adecuado para pipelines de digitalización masiva de facturas y tickets.
-- Extracción en tiempo real de un recibo individual: 1,62 rec/s en BF16 y 2,19 rec/s en FP8 sobre una sola RTX 4090, útil para aplicaciones interactivas de captura de gastos.
-- Servicio de KIE (key information extraction) con decodificación JSON estricta: mantiene el parseo correcto en 499/500 casos del test retenido.
-- Despliegue con presupuesto de VRAM ajustado: el borrador añade solo ~1,05 GiB sobre el objetivo (20,89 GiB frente a 19,84 GiB en BF16), permitiendo servir en una única GPU consumer de 24 GB.
-- Calibración de confianza para revisión humana: los valores AUROC y las puertas LTT (34,3 % de cobertura al 1 %, 86,7 % al 5 %, 89,7 % al 10 %) permiten enrutar automáticamente los campos de baja confianza a revisión manual.
-- Aceleración de pipelines existentes basados en `Qwen3.5-4B-ja-receipt`: se integra como configuración de vLLM sin cambiar el prompt ni el esquema de salida, con paridad de precisión crítica del 94,0 % frente al control BF16.
-- Evaluación de decodificación especulativa en producción: sirve como referencia reproducible de ganancias de throughput con `k = 7` y distintos backends de atención.
+- Digitalizacion masiva de recibos japoneses: el drafter acelera la extraccion de los cuatro campos estructurados (fecha, total, impuestos, emisor) en pipelines de contabilidad, manteniendo paridad exacta del 97.4% con el target.
+- Procesamiento por lotes en servidores con una sola GPU: con concurrencia 16 alcanza 4.586 rec/s en BF16 y 5.118 rec/s en FP8, adecuado para ingesta nocturna de lotes documentales.
+- Servicio de baja latencia por documento: a concurrencia 1 logra 2.20 rec/s (unos 455 ms por recibo) en BF16, util para APIs interactivas de validacion de gastos.
+- Verificacion de facturas y control de gastos: el modelo base se entreno con datos de invoice-check-jp, por lo que el drafter acelera flujos de auditoria y conciliacion.
+- Despliegue en infraestructura FP8: la variante D-PACE v2 permite servir con pesos target FP8 y reducir latencia mediana a concurrencia 16 hasta 2.82x respecto al batching sin drafter.
+- Calibracion de confianza en produccion: la integracion con top_logprobs = 5 permite obtener AUROC de campo de 0.9279 en la misma pasada de decodificacion, util para enrutar documentos dudosos a revision humana.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split TEST retenido de `JaWildText receipt_kie` (`n = 500`), una RTX 4090, decodificación greedy (`temperature = 0`) y esquema JSON estricto:
+Resultados del run JO-149c-q4b-mmflash-v2-frontier-heldout sobre una RTX 4090, split de test JaWildText receipt_kie con 500 recibos, esquema JSON estricto y decodificacion greedy:
 
-| Configuración de servicio | Parse OK | `c = 16` rec/s | `c = 24` rec/s | `c = 1` rec/s | tau (`c = 16` / `c = 1`) | ACR TEST | Paridad crítica vs BF16 | VRAM pico |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Objetivo BF16 sin borrador | 499/500 | 3,11 | — | 0,55 | 1,00 / 1,00 | 48,8 % | control | 19,84 GiB |
-| Objetivo BF16 + este borrador (`k = 7`) | 499/500 | 4,57 (1,47x) | 4,70 | 1,62 (2,96x) | 5,73 / 5,59 | 48,8 % | 94,0 % | 20,89 GiB |
-| Objetivo FP8 + este borrador (`k = 7`, async) | 499/500 | 5,28 (1,70x) | 5,46 | 2,19 (4,00x) | 5,71 / 5,58 | 48,6 % | 84,8 % | 21,54 GiB |
+| Configuracion de serving | Parse OK | rec/s a c=1 (mediana) | Aceleracion vs BF16 | rec/s a c=16 | ACR en TEST | Paridad exacta de cuatro campos | VRAM pico (MiB) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Qwen3.5-4B-ja-receipt BF16 sin drafter | 499/500 | 0.652 | 1.00x | 3.234 | 48.6% | control | 20514 |
+| BF16 + este drafter (k=15, async) | 499/500 | 2.200 | 3.37x | 4.586 | 49.4% | 97.4% | 21980 |
+| FP8 + drafter D-PACE v2 (k=15, async) | 497/500 | 2.600 | 3.99x | 5.118 | 48.8% | 84.6% | 22864 |
+| FP8 control async batch (c=48) | 499/500 | no aplica | no aplica | 5.085 | 48.8% | 84.4% | 22760 |
 
-Comparación de borradores sobre el objetivo BF16 (`k = 7`), split DEV (`n = 100`):
-
-| Borrador | DEV `c = 16` | DEV `c = 1` | tau (`c = 16` / `c = 1`) |
-|---|---:|---:|---:|
-| `FSCCS/Qwen3.5-4B-MMFlash` sin adaptar | 2,77 rec/s | 0,80 rec/s | 3,76 / 4,15 |
-| Este borrador adaptado | 4,14 rec/s | 1,48 rec/s | 5,54 / 5,65 |
-
-Calibración de confianza en TEST (`n = 500`, calibrador congelado `receipt_calibrator_v1.json`): AUROC de campo 0,9264, AUROC de documento 0,7513, cobertura de campo del 34,3 % al umbral LTT del 1 % (0,6 % de error empírico), 86,7 % al 5 % (6,3 % de error) y 89,7 % al 10 % (7,4 % de error).
+Datos adicionales reportados: longitud media aceptada de 7.74 tokens por paso a c=1 y 8.14 a c=16; AUROC de campo de 0.9279 con el calibrador congelado receipt_calibrator_v1.json; latencia p50 end-to-end de 2755.6 ms a c=16 con FP8 + D-PACE v2. La comparacion de exactitud entre control y drafter no es estadisticamente significativa (McNemar bilateral p = 0.125). No se publican resultados en benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM pico medida: 20,89 GiB (BF16 + borrador) y 21,54 GiB (FP8 + borrador + async) sobre una RTX 4090.
-- GPU recomendadas: RTX 4090 (validada en los benchmarks); A100 y H100 no están documentadas en la información disponible.
-- Cabe en GPU consumer de 24 GB (RTX 4090, y presumiblemente RTX 3090/4090 con 24 GB); no cabe en GPUs de 16 GB o menos con esta configuración de servicio.
-- Despliegue mediante vLLM >= 0.31 con `--speculative-config '{"method":"dflash",...}'` y `--trust-remote-code`; requiere `--limit-mm-per-prompt '{"image":1}'`.
-- Backends de atención soportados: `FLASH_ATTN` (BF16, sin async scheduling) y `TRITON_ATTN` (FP8 con async scheduling).
-- Throughput: 0,55–2,19 rec/s en modo individual y 3,11–5,46 rec/s en lotes de 16–24 según configuración. Latencia por recibo no documentada de forma explícita.
-- Configuración de referencia: `--max-model-len 4608`, `--gpu-memory-utilization 0.90`, `--max-num-seqs 24` (BF16) o 32 (FP8).
+- VRAM pico medida: 21980 MiB en BF16 con drafter, 22864 MiB en FP8 con D-PACE v2 y 20514 MiB en BF16 sin drafter, es decir, en torno a 21-23 GB.
+- GPU recomendadas: RTX 4090 (unica GPU usada en los benchmarks publicados); se desconoce el comportamiento en A100 o H100.
+- No cabe en GPUs de consumo con menos de 24 GB de VRAM (por ejemplo, RTX 4080 o 4070) segun los picos medidos.
+- Opciones de despliegue: vLLM con decodificacion especulativa, k = 15, --async-scheduling y --no-enable-prefix-caching; backend de atencion FLASH_ATTN en BF16 o TRITON_ATTN en FP8.
+- Throughput estimado: 2.20 rec/s a c=1 y 4.586 rec/s a c=16 en BF16; 2.600 rec/s a c=1 y 5.118 rec/s a c=16 en FP8 con D-PACE v2.
+- No se dispone de datos de latencia para llama.cpp, Ollama o TGI; el modelo esta pensado para vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `oneiron-dev/Qwen3.5-4B-ja-receipt-MMFlash` (este) | Borrador especulativo adaptado | 537 M | no disponible | Acelerar `Qwen3.5-4B-ja-receipt` | Apache-2.0 | Hugging Face |
-| `FSCCS/Qwen3.5-4B-MMFlash` | Borrador especulativo genérico | no disponible | no disponible | Aceleración genérica del objetivo | Apache-2.0 | Hugging Face |
-| `oneiron-dev/Qwen3.5-4B-ja-receipt` | Modelo objetivo KIE | ~4B (no confirmado) | no disponible | Extracción de recibos japoneses | Apache-2.0 | Hugging Face |
+| Qwen3.5-4B-ja-receipt-MMFlash (este) | 537.427.200 | Drafter especulativo de 5 capas | no disponible | 2.20 rec/s a c=1 en BF16 | apache-2.0 | Hugging Face, 37 descargas |
+| Qwen3.5-4B-ja-receipt (target) | no disponible | Modelo generativo de OCR de recibos | no disponible | 0.652 rec/s a c=1 en BF16 | no disponible | Hugging Face |
+| Qwen3.5-4B-MMFlash (base) | no disponible | Modelo base de la familia Qwen3.5 | no disponible | no disponible | no disponible | Hugging Face |
+| Drafter D-PACE v2 (variante del autor) | no disponible | Drafter para target FP8 | no disponible | 2.600 rec/s a c=1 en FP8 | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de otros borradores comparables fuera del `FSCCS/Qwen3.5-4B-MMFlash` sin adaptar, ya incluido en la tabla de rendimiento.
+No se dispone de datos publicados de otros drafters especializados en OCR japones con los que comparar directamente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: solo funciona emparejado con `oneiron-dev/Qwen3.5-4B-ja-receipt`; los *hidden-state taps* en las capas [1, 8, 15, 22, 29] están acoplados a ese objetivo concreto.
-- El nombre del repositorio ("4B") puede inducir a error: el borrador tiene 537 M de parámetros, no 4B.
-- Dominio restringido a OCR de recibos y facturas japonesas; no está validado para otros dominios ni para texto general.
-- Idiomas limitados a japonés e inglés; no hay evidencia de rendimiento en castellano ni en otros idiomas.
-- La paridad de precisión crítica cae al 84,8 % al combinar FP8 con planificación asíncrona, frente al 94,0 % en BF16; evaluar el impacto antes de adoptar FP8 en producción.
-- El ACR en TEST es del 48,8 % (BF16) y 48,6 % (FP8), por lo que la extracción exacta de los cuatro campos críticos falla en aproximadamente la mitad de los documentos; requiere revisión humana o calibración de confianza.
-- Dependencia de vLLM >= 0.31 y de `--trust-remote-code`; no se documenta soporte en llama.cpp, Ollama, TGI u otros motores.
-- No se documentan sesgos conocidos ni tasas de alucinación específicas en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero las fuentes de datos (`llm-jp/jawildtext` Apache-2.0, `raihan-js/invoice-check-jp` CC BY 4.0) imponen sus propias condiciones de atribución.
+- El modelo no es autonomo: requiere el target oneiron-dev/Qwen3.5-4B-ja-receipt y vLLM con decodificacion especulativa; no funciona como modelo de chat o generacion por si solo.
+- Las ganancias de velocidad dependen de la configuracion de serving (k = 15, --async-scheduling); con otros ajustes el rendimiento cae, como muestra la diferencia entre 1.62 rec/s y 2.20 rec/s con los mismos pesos.
+- La exactitud del pipeline completo es del 49.4% en ACR sobre el split de test, por lo que se requiere validacion y revision humana en produccion.
+- La variante FP8 con D-PACE v2 reduce la paridad exacta de cuatro campos al 84.6% frente al 97.4% en BF16, un compromiso relevante para flujos con requisitos estrictos de exactitud.
+- El ambito linguistico se limita a japones e ingles; no se documenta soporte para castellano ni otros idiomas.
+- Existen riesgos de alucinacion inherentes al target en la extraccion de campos, aunque el esquema JSON estricto y la calibracion con top_logprobs mitigan parte del problema.
+- La licencia apache-2.0 permite uso comercial, pero el modelo base y el target tienen condiciones propias que deben verificarse por separado.
+- Un recibo del conjunto de test fallo el parseo en la mayoria de configuraciones (499/500 en BF16, 497/500 en FP8), lo que indica fragilidad ante entradas atipicas.
+- El rendimiento publicado se midio en una unica RTX 4090 con carga de host variable; la reproducibilidad en otros entornos no esta garantizada.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/oneiron-dev/Qwen3.5-4B-ja-receipt-MMFlash
-- Modelo objetivo: https://huggingface.co/oneiron-dev/Qwen3.5-4B-ja-receipt
-- Borrador base: https://huggingface.co/FSCCS/Qwen3.5-4B-MMFlash
+- Modelo en Hugging Face: https://huggingface.co/oneiron-dev/Qwen3.5-4B-ja-receipt-MMFlash
+- Modelo target: https://huggingface.co/oneiron-dev/Qwen3.5-4B-ja-receipt
+- Modelo base: https://huggingface.co/FSCCS/Qwen3.5-4B-MMFlash
 - Sitio del autor: https://oneiron.dev
-- Dataset de entrenamiento: https://huggingface.co/datasets/llm-jp/jawildtext
-- Dataset de entrenamiento: https://huggingface.co/datasets/raihan-js/invoice-check-jp
+- Dataset JaWildText: https://huggingface.co/datasets/llm-jp/jawildtext
+- Dataset invoice-check-jp: https://huggingface.co/datasets/raihan-js/invoice-check-jp

@@ -2,83 +2,87 @@
 
 ## Resumen
 
-El modelo `gmxch/alc` es un checkpoint publicado en Hugging Face por el usuario gmxch bajo licencia MIT. Se trata de un modelo de 93.391.183 parámetros (aproximadamente 93,4 millones) almacenado en formato safetensors, con un tamaño de repositorio de 0,4 GB. La model card asociada es prácticamente vacía: solo declara la licencia MIT, sin descripción, sin arquitectura declarada, sin datos de entrenamiento ni información sobre idiomas o pipeline.
+El modelo identificado como `gmxch/alc` es un modelo de 93,4 millones de parámetros publicado en Hugging Face por el usuario gmxch bajo licencia MIT. Se distribuye en dos formatos de pesos: safetensors (formato nativo de la librería Transformers) y ONNX (formato de intercambio abierto orientado a inferencia multiplataforma). El tamaño total del repositorio es de 0,7 GB, coherente con un modelo de esta magnitud en precisión completa o semi-precisa.
 
-Por el número de parámetros y el tamaño del repositorio, el modelo encaja en la categoría de modelos pequeños (sub-100M), un rango habitualmente empleado para experimentación, fine-tuning ligero o tareas acotadas de generación de texto. Sin embargo, no hay información pública que confirme la arquitectura, el tokenizador, la longitud de contexto ni el propósito real del checkpoint.
+La model card publicada por el autor es prácticamente vacía: únicamente declara la licencia MIT y no aporta información sobre arquitectura, datos de entrenamiento, idiomas, contexto ni capacidades. Tampoco se ha especificado un pipeline (`pipeline_tag`) que permita deducir la tarea para la que fue entrenado. El modelo no registra descargas ni interacciones en el momento de la consulta, lo que sugiere una publicación reciente o de baja difusión.
 
-Su relevancia actual es limitada desde el punto de vista de producción: con cero descargas y cero likes en el momento de la consulta, y sin documentación técnica, no es posible evaluar su calidad ni su idoneidad para casos de uso concretos. Esta ficha recoge lo que se puede verificar y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado.
+Por la escala de parámetros (93,4 M) y la ausencia de documentación, se trata de un modelo pequeño que encaja en el rango de los modelos tipo BERT-base, RoBERTa-base o GPT-2 small, adecuado para experimentación en hardware de consumo. No obstante, cualquier afirmación sobre su comportamiento específico debe considerarse no verificada hasta que el autor publique documentación técnica o resultados de evaluación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 93.391.183 |
-| Parametros activos | no aplica (no hay indicios de MoE) |
+| Parámetros totales | 93.391.183 |
+| Parámetros activos | no disponible (no se ha confirmado que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible (se distribuyen safetensors y ONNX; no se documentan variantes cuantizadas) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. El único dato verificable es el recuento de parámetros obtenido de los pesos en safetensors: 93.391.183 parámetros. No hay indicios en la model card de que se trate de un modelo Mixture of Experts, por lo que se asume una arquitectura densa, aunque esto no puede confirmarse sin acceso a la configuración del modelo.
+No se ha publicado información sobre la arquitectura del modelo. La model card no describe si se trata de un transformer encoder-only, decoder-only, encoder-decoder o de una arquitectura alternativa (SSM, híbrida), ni detalla el número de capas, dimensión oculta, cabezas de atención o vocabulario. El recuento de 93,4 millones de parámetros sitúa al modelo en la misma escala que BERT-base (110 M) o GPT-2 small (124 M), pero no hay datos que permitan confirmar similitudes estructurales.
 
-Tampoco se dispone de información sobre el corpus de entrenamiento (número de tokens, composición del dataset, idiomas), ni sobre si se aplicaron técnicas de alineación como RLHF, DPO o SFT. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido. Cualquier afirmación al respecto sería especulativa y, por tanto, se omite.
+Tampoco se documentan los datos de entrenamiento: número de tokens, composición del corpus, idiomas de origen, ni si se aplicaron técnicas de ajuste fino supervisado, RLHF o DPO. La presencia de pesos en formato ONNX sugiere que el autor ha preparado el modelo para despliegue en entornos de inferencia que no dependen de PyTorch, pero no aporta información sobre el proceso de entrenamiento. Cualquier innovación técnica (atención lineal, decodificación especulativa, etc.) es desconocida.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable por el formato de pesos, pero no documentada por el autor.
-- Razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas no está declarado).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- No se dispone de información verificada sobre las capacidades del modelo.
+- No se ha confirmado soporte de generación de texto, razonamiento, código o matemáticas.
+- No se ha confirmado soporte de tool calling o function calling.
+- No se ha confirmado capacidad para agentes o razonamiento multi-paso.
+- No se ha confirmado soporte multilingüe ni idiomas concretos.
+- No se ha confirmado la existencia de modo de razonamiento (thinking), visión o audio.
+- La ausencia de `pipeline_tag` impide clasificar la tarea principal (text-generation, fill-mask, feature-extraction, etc.).
 
 ## Casos de uso
 
-- Evaluación comparativa de checkpoints pequeños: el modelo puede servir como punto de referencia en experimentos internos que comparen modelos sub-100M, siempre que se valide primero su comportamiento real mediante pruebas controladas.
-- Fine-tuning experimental: con 93,4 millones de parámetros y 0,4 GB de pesos, es viable ajustarlo en una única GPU consumer para tareas específicas de clasificación o generación acotada, una vez verificado que la arquitectura y el tokenizador son compatibles con el pipeline previsto.
-- Prototipado rápido de pipelines de inferencia: su tamaño reducido permite desplegarlo en entornos de desarrollo para probar integraciones con vLLM, TGI o llama.cpp, aunque la ausencia de documentación obliga a inspeccionar la configuración antes de usarlo.
-- Investigación sobre modelos sin documentar: útil como caso de estudio sobre la importancia de la trazabilidad en la publicación de modelos (model cards vacías, ausencia de benchmarks).
-- Pruebas de cuantización: al ser un modelo pequeño, puede emplearse para validar flujos de conversión a GGUF u otros formatos y medir degradación de calidad, siempre que exista una referencia de evaluación propia.
-- Docencia y experimentación académica: adecuado para prácticas de carga de safetensors, inspección de pesos y análisis de arquitecturas, dado su reducido coste computacional.
+- Evaluación exploratoria de modelos pequeños: el tamaño de 93,4 M permite cargarlo en memoria de una GPU de consumo para probar su comportamiento en tareas de NLP básicas, aunque sin garantías de calidad al no existir benchmarks publicados.
+- Extracción de características (si el modelo resulta ser un encoder): podría emplearse para generar embeddings de frases o documentos en pipelines de búsqueda semántica, previa validación empírica de la calidad de los vectores.
+- Clasificación de texto experimental: con ajuste fino supervisado sobre un dataset propio, un modelo de esta escala puede servir como línea base en tareas de análisis de sentimiento o categorización, siempre que se verifique su arquitectura.
+- Despliegue en entornos con restricciones de recursos: los pesos ONNX permiten ejecutar el modelo en CPUs o dispositivos edge mediante ONNX Runtime, útil para prototipos de bajo coste.
+- Investigación sobre modelos no documentados: el modelo puede utilizarse como caso de estudio en trabajos de reproducibilidad y auditoría de publicaciones en Hugging Face con documentación mínima.
+- Integración en pruebas de infraestructura: sirve para validar pipelines de carga de safetensors y ONNX en herramientas como Transformers, Optimum o ONNX Runtime antes de migrar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,19 GB solo para pesos (93,4M × 2 bytes), más overhead de activaciones y KV cache; en la práctica, menos de 1 GB en la mayoría de configuraciones.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,09 GB para pesos; en 4 bits, aproximadamente 0,05 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; también cabe en GPUs de gama baja e incluso en CPU para inferencia por lotes pequeños.
-- Cabe en GPU consumer: sí, con margen amplio, en cualquier GPU con al menos 2 GB de VRAM.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama son viables en teoría, pero requieren confirmar la arquitectura y el tokenizador, que no están documentados. La conversión a GGUF no está verificada por el autor.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,37 GB solo para pesos (93,4 M × 4 bytes), más memoria para activaciones y overhead del runtime.
+- VRAM estimada en fp16: aproximadamente 0,19 GB para pesos.
+- VRAM estimada en int8: aproximadamente 0,09 GB para pesos.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente para inferencia en fp32; tarjetas como GTX 1650, RTX 3060 o superiores no presentan limitación por memoria.
+- Cabe holgadamente en GPU de consumo (RTX 4090, RTX 3080, RTX 2060, etc.) e incluso en iGPU con memoria compartida para los formatos ONNX.
+- Opciones de despliegue: Transformers (safetensors), ONNX Runtime (ONNX), Optimum para conversión y ejecución, llama.cpp u Ollama solo si se generan pesos GGUF a partir de los safetensors (no se distribuyen en el repo).
+- Latencia y throughput estimados: no disponibles; al no conocerse la arquitectura ni la tarea, no es posible estimar métricas de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Documentación | Disponibilidad |
 |---|---|---|---|---|---|
-| gmxch/alc | 93,4M | no disponible | MIT | practicamente nula | repo publico, 0 descargas |
-| SmolLM-135M (HuggingFaceTB) | 135M | 2.048 tokens | Apache 2.0 | model card completa y benchmarks | ampliamente usado |
-| Qwen2.5-0.5B | 494M | 32.768 tokens | Apache 2.0 | model card completa y benchmarks | ampliamente usado |
-| TinyLlama-1.1B | 1,1B | 2.048 tokens | Apache 2.0 | model card completa y benchmarks | ampliamente usado |
+| gmxch/alc | 93,4 M | no disponible | MIT | Prácticamente nula (solo licencia) | Hugging Face, safetensors + ONNX |
+| BERT-base (referencia de escala) | 110 M | 512 tokens | Apache 2.0 | Model card completa, benchmarks publicados | Hugging Face, amplia adopción |
+| GPT-2 small (referencia de escala) | 124 M | 1.024 tokens | MIT | Model card completa, benchmarks publicados | Hugging Face, amplia adopción |
+| RoBERTa-base (referencia de escala) | 125 M | 512 tokens | MIT | Model card completa, benchmarks publicados | Hugging Face, amplia adopción |
 
-La comparativa se ofrece a título orientativo por rango de tamaño; no se dispone de datos de rendimiento de `gmxch/alc` que permitan una comparación cuantitativa. Los tres modelos alternativos citados cuentan con documentación técnica y evaluaciones publicadas, a diferencia de este checkpoint.
+La comparativa se limita a modelos de escala similar porque no se dispone de información sobre la arquitectura ni la tarea de `gmxch/alc`. Los tres modelos de referencia cuentan con documentación técnica detallada y resultados de evaluación públicos, a diferencia del modelo analizado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, datos de entrenamiento, tokenizador ni propósito, lo que impide evaluar su idoneidad para cualquier tarea.
-- Riesgo elevado de alucinación y comportamiento impredecible: sin información sobre alineación (RLHF/DPO) ni evaluaciones, no hay garantías sobre la calidad de las salidas.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible identificar sesgos de género, idioma, cultura o dominio.
-- Idiomas no declarados: se desconoce si el modelo soporta castellano u otros idiomas; no debe asumirse capacidad multilingüe.
-- Licencia MIT: permite uso comercial y modificación, pero la licencia no exime de validar técnicamente el modelo antes de usarlo en producción.
-- Sin mantenimiento verificable: creado y actualizado el mismo día (2026-11-04), con cero descargas y cero likes; no hay señal de soporte por parte del autor.
-- No apto para producción sin auditoría previa: se recomienda inspeccionar `config.json`, el tokenizador y los pesos antes de cualquier despliegue, y realizar evaluaciones propias.
+- Ausencia total de documentación técnica: no se puede verificar la arquitectura, el proceso de entrenamiento ni las capacidades reales del modelo.
+- Riesgo elevado de comportamiento impredecible en producción: sin benchmarks ni evaluación independiente, no hay garantías de calidad en ninguna tarea.
+- Sesgos desconocidos: al no documentarse la composición del dataset de entrenamiento, no es posible evaluar sesgos de género, raza, idioma o dominio.
+- Riesgo de alucinación no cuantificado: si el modelo es generativo, no existen métricas publicadas que permitan estimar su tasa de alucinación.
+- Idiomas y contexto desconocidos: no se puede confirmar qué idiomas soporta ni cuál es su ventana de contexto máxima.
+- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantía; no obstante, la falta de documentación dificulta evaluar riesgos legales derivados de posibles sesgos o usos indebidos.
+- Repositorio sin descargas ni interacciones: no hay evidencia de validación por parte de la comunidad.
+- No se distribuyen pesos cuantizados (GGUF, GPTQ, AWQ): cualquier despliegue en formatos optimizados requiere conversión manual por parte del usuario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gmxch/alc
+- Modelo en Hugging Face: https://huggingface.co/gmxch/alc
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

@@ -2,100 +2,105 @@
 
 ## Resumen
 
-EmoFI-TTS es un sistema de sintesis de voz expresiva condicionada por rostro, desarrollado por Yejin Jeon, Luel H. Beyene, Marie Maltais, Hyounghun Kim y David I. Adelani, y publicado en arXiv (2610.30477). El modelo genera audio a partir de tres entradas: una imagen facial que determina la emocion y su intensidad, una locucion de referencia que fija la identidad del hablante y un texto que define el contenido. Se distribuye como pesos preentrenados en Hugging Face bajo licencia MIT, con el codigo y las recetas de entrenamiento en el repositorio de GitHub del autor.
+EmoFI-TTS es un sistema de síntesis de voz expresiva controlado por rostro, presentado en el artículo arXiv:2610.30477 (Jeon, Beyene, Maltais, Kim y Adelani, 2026). El modelo combina tres señales de entrada: una imagen facial que determina la emoción y su intensidad, una locución de referencia que fija la identidad del hablante y un texto que define el contenido lingüístico. El resultado es una voz sintética que reproduce la emoción expresada en la cara de entrada con un nivel de intensidad graduable.
 
-La arquitectura combina un backbone FastSpeech2 / Meta-StyleSpeech con un vector de estilo proyectado linealmente, un modulo de refinamiento condicionado por intensidad y un vocoder HiFi-GAN universal. El sistema se entrena exclusivamente sobre el corpus MEAD, que cubre seis emociones (neutral, ira, alegria, tristeza, sorpresa y miedo) en tres niveles de intensidad, en ingles y con 46 hablantes en entorno de estudio.
+La arquitectura parte de un backbone FastSpeech2 / Meta-StyleSpeech al que se añade un vector de estilo proyectado linealmente, un módulo de refinamiento condicionado por intensidad y un vocoder HiFi-GAN universal. El sistema completo se distribuye en el checkpoint `refinement_15000.pth.tar`, mientras que el backbone entrenado con emparejamiento entre hablantes (`backbone_30000.pth.tar`) sirve como punto de partida para reentrenar el módulo de refinamiento.
 
-Su relevancia radica en que aborda una modalidad poco explorada: el control de la expresividad emocional a partir de una cara en lugar de etiquetas explicitas, lo que abre la puerta a interfaces donde el estado afectivo se comunica visualmente. Es, sin embargo, un modelo de investigacion con alcance limitado al dominio de MEAD y sin evaluacion fuera de el.
+Es relevante porque aborda una carencia habitual en TTS emocional: el control fino y desacoplado de la emoción y su intensidad sin depender de etiquetas manuales en inferencia. El modelo está entrenado únicamente sobre el corpus MEAD (inglés, seis emociones, tres niveles de intensidad, grabaciones de estudio) y se publica con licencia MIT, lo que facilita su uso en investigación y prototipado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FastSpeech2 / Meta-StyleSpeech con modulo de refinamiento condicionado por intensidad y vocoder HiFi-GAN |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no autoregresivo de texto) |
-| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch, sin versiones GGUF/ONNX publicadas) |
-| Idiomas soportados | ingles (en) |
-| Licencia | MIT (codigo y checkpoints TTS); dataset MEAD bajo licencia de investigacion |
-| Formato de pesos | `.pth.tar` y `.pt` (PyTorch) |
+| Arquitectura | FastSpeech2 / Meta-StyleSpeech con vector de estilo proyectado linealmente, módulo de refinamiento condicionado por intensidad y vocoder HiFi-GAN |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS no autorregresivo basado en texto fonetizado) |
+| Tipos de cuantización | no disponible (checkpoints en punto flotante, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | inglés (en) |
+| Licencia | MIT |
+| Formato de pesos | PyTorch (`.pth.tar`, `.pt`) |
+| Entrada | Imagen facial (encoder ResNet-50, 768-d) + locución de referencia + texto |
+| Vocoder | HiFi-GAN universal (`generator_universal.pth.tar`) |
+| Tamaño del repositorio | 2,0 GB |
+| Dataset de entrenamiento | luel/emofi-mead (derivado de MEAD) |
 
 ## Arquitectura y entrenamiento
 
-El sistema sigue un diseno en dos etapas sobre un backbone FastSpeech2 con componentes de Meta-StyleSpeech. La identidad del hablante se inyecta mediante un unico vector de estilo proyectado linealmente a partir de la locucion de referencia, mientras que la emocion y su intensidad se codifican a partir de la imagen facial mediante un encoder ResNet50 + MLP que produce un embedding de 768 dimensiones. Sobre el backbone se anade un modulo de refinamiento condicionado por intensidad, que ajusta la prosodia al nivel emocional objetivo. La salida acustica se sintetiza con el vocoder HiFi-GAN universal.
+El modelo emplea un backbone de síntesis acústica no autorregresivo de la familia FastSpeech2, inspirado en Meta-StyleSpeech, en el que la identidad del hablante y el estilo emocional se inyectan mediante un único vector de estilo proyectado linealmente. Sobre esta base se añade un módulo de refinamiento condicionado por intensidad que ajusta la prosodia y la expresividad según el nivel emocional predicho a partir de la imagen facial. La señal acústica se convierte en audio con un vocoder HiFi-GAN universal preentrenado.
 
-El entrenamiento se realiza en dos fases: una etapa cross-speaker sobre el backbone (`backbone_30000.pth.tar`) y una etapa posterior de refinamiento (`refinement_15000.pth.tar`). Los datos provienen exclusivamente de MEAD, un corpus de estudio con 46 hablantes, seis emociones y tres niveles de intensidad en ingles, con particion de test disjunta por hablante. No se documenta en la informacion disponible el numero de horas, la composicion exacta del dataset ni el uso de RLHF o DPO. La evaluacion emocional se apoya en un juez SER basado en Wav2Vec2 (`best_model.pt`) entrenado por Yejin Jeon.
+El entrenamiento se realizó sobre el corpus MEAD, que cubre seis emociones (neutral, enfado, alegría, tristeza, sorpresa y miedo) en tres niveles de intensidad, en inglés y con grabaciones de estudio. El backbone se entrenó con emparejamiento entre hablantes (cross-speaker pairing), y el checkpoint `backbone_30000.pth.tar` se ofrece como punto de partida para el reentrenamiento del módulo de refinamiento. La model card no detalla el número de tokens de audio ni la composición exacta del dataset, por lo que esos datos figuran como no disponibles.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (text-to-speech) en ingles.
-- Control de emocion mediante imagen facial: seis emociones (neutral, ira, alegria, tristeza, sorpresa, miedo).
-- Control de intensidad emocional en tres niveles (L1, L2, L3) a partir de la imagen.
-- Transferencia de identidad de hablante mediante locucion de referencia (zero-shot dentro del dominio MEAD).
-- Embedding facial de 768 dimensiones mediante encoder ResNet50 + MLP incluido en el repo.
-- Evaluacion integrada de emocion e intensidad mediante juez SER Wav2Vec2.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente generativo de audio.
-- Capacidad multilingue limitada al ingles.
+- Síntesis de voz a partir de texto con identidad de hablante transferida desde una locución de referencia.
+- Control de emoción a partir de una imagen facial, con seis categorías: neutral, enfado, alegría, tristeza, sorpresa y miedo.
+- Modulación de la intensidad emocional en tres niveles, predicha desde el rostro de entrada.
+- Generación de audio mediante vocoder HiFi-GAN universal.
+- Extracción de embeddings faciales con un encoder ResNet-50 de 768 dimensiones para procesar caras nuevas.
+- Evaluación integrada de emoción e intensidad mediante un reconocedor de emoción en habla (Wav2Vec2 afinado sobre MEAD, `best_model.pt`).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no aplica.
+- Capacidades multilingües: no, solo inglés.
+- Modo de razonamiento (thinking mode), visión generativa o audio de entrada: no disponible.
 
 ## Casos de uso
 
-- Investigacion en TTS expresivo: el modelo sirve como linea base reproducible para experimentos de control emocional condicionado por imagen, con checkpoints intermedios y scripts de evaluacion publicados.
-- Avisos y asistentes con estado afectivo visual: en un prototipo de interfaz donde la camara captura la expresion del usuario, el modelo puede generar respuestas habladas con emocion e intensidad coherentes con esa expresion, siempre en ingles y en dominio controlado.
-- Doctores y simulacion de personajes: permite generar locuciones con emocion e intensidad parametrizadas a partir de una cara de referencia, util en prototipos de videojuegos o narrativa interactiva.
-- Evaluacion de jueces SER: el juez Wav2Vec2 incluido (`best_model.pt`) puede reutilizarse para medir emocion e intensidad en otros sistemas TTS dentro de protocolos de investigacion.
-- Estudio de prosodia emocional: el modulo de refinamiento condicionado por intensidad permite analizar como varia la prosodia entre L1, L2 y L3 sobre un mismo texto y hablante.
-- Generacion de datasets sinteticos controlados: en investigacion se pueden producir muestras con emocion e intensidad conocidas para aumentar corpus de entrenamiento, respetando las restricciones de licencia y consentimiento.
-- Demostraciones de transferencia de estilo: con una locucion de referencia y una cara, se puede ilustrar la transferencia de identidad y emocion en entornos academicos.
+- Investigación en TTS emocional: el modelo sirve como línea base reproducible para estudiar el control desacoplado de emoción e intensidad, con código, recetas de entrenamiento y scripts de evaluación publicados.
+- Aviatares conversacionales con expresión facial coherente: dado un fotograma o retrato del usuario o del personaje, el sistema genera una locución cuya emoción e intensidad coinciden con la cara mostrada, útil en prototipos de asistentes virtuales.
+- Doblaje expresivo de contenido: a partir de una locución de referencia del actor y una imagen con la emoción deseada, se puede generar una versión emocional alternativa de una misma frase para pruebas de montaje.
+- Generación de datasets sintéticos de voz emocional: el modelo puede aumentar corpus de entrenamiento para reconocedores de emoción en habla, con control explícito de la etiqueta de emoción e intensidad.
+- Pruebas de accesibilidad y audiolibros experimentales: permite explorar narraciones con carga emocional variable manteniendo la identidad de un narrador de referencia.
+- Evaluación de modelos SER (speech emotion recognition): el reconocedor `best_model.pt` incluido permite medir de forma objetiva la emoción y la intensidad de audios generados, útil en pipelines de validación.
+- Demostraciones académicas de transferencia de estilo: al separar identidad (referencia de audio), emoción (rostro) y contenido (texto), facilita experimentos controlados sobre cada factor por separado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de test de MEAD en condicion solo imagen:
+Resultados objetivos sobre el conjunto de test de MEAD disjunto por hablante, con nivel de intensidad predicho a partir del rostro (tablas 1 y 2 del artículo):
 
-| Sistema | UTMOS | WER | Emotion WA | Intensity WA | L1 / L2 / L3 recall |
-|---|---|---|---|---|---|
-| EmoFI-TTS | 3.14 | 0.069 | 0.717 | 0.654 | 0.764 / 0.428 / 0.741 |
-| Grabaciones reales | 2.86 | 0.066 | 0.730 | 0.622 | 0.697 / 0.346 / 0.803 |
+| Sistema | WER (%) | UTMOS | L1 | L2 | L3 | Precisión de intensidad |
+|---|---|---|---|---|---|---|
+| EmoFI-TTS | 6,9 | 3,14 | 76,4 | 42,8 | 74,1 | 64,4 |
+| Grabaciones reales | 6,6 | 2,86 | 69,7 | 34,6 | 80,3 | 61,5 |
 
-La emocion y la intensidad se puntuan con el juez SER publicado. No se han publicado en la informacion disponible comparaciones con otros sistemas TTS en esta tabla; el paper de arXiv debe consultarse para la linea base completa.
+L1 a L3 son el recall por nivel de intensidad medido con el reconocedor de emoción en habla publicado. La model card remite al artículo para la evaluación humana y las líneas base comparativas, que no se incluyen en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repo pesa 2,0 GB e incluye backbone, modulo de refinamiento, vocoder HiFi-GAN, encoder facial y juez SER. La inferencia del sistema completo requiere cargar varios de estos componentes en memoria.
-- GPU recomendadas: no se especifican en la informacion disponible. Por el tamano del repo, una GPU consumer con 8-12 GB de VRAM deberia ser suficiente para inferencia en precision completa, aunque no se confirma.
-- Cabe en GPU consumer: probablemente si, dado el tamano del checkpoint, pero no hay confirmacion oficial.
-- Opciones de despliegue: PyTorch nativo; no se publican integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS no autoregresivo de este tipo). El codigo de entrenamiento e inferencia esta en github.com/luelhagos/Emofi.
+- VRAM estimada para inferencia: no disponible en la model card; el repositorio ocupa 2,0 GB e incluye varios checkpoints, por lo que el conjunto completo requiere al menos esa cantidad de almacenamiento.
+- GPU recomendadas: no especificadas por el autor. Al tratarse de un modelo no autorregresivo de tamaño moderado con vocoder HiFi-GAN, es previsible que quepa en GPU de consumo, pero no hay cifras oficiales.
+- ¿Cabe en GPU de consumo? No confirmado por el autor; no disponible.
+- Opciones de despliegue: el código de referencia está en github.com/luelhagos/Emofi y se ejecuta con PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente a este TTS).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| EmoFI-TTS | TTS condicionado por rostro | no disponible | no aplica | en | MIT | Entrenado solo en MEAD; control de emocion e intensidad por imagen |
-| StyleSpeech / Meta-StyleSpeech | TTS con estilo | no disponible | no aplica | en | variable | Base arquitectonica del modelo; sin condicionamiento facial |
-| FastSpeech2 | TTS no autoregresivo | no disponible | no aplica | multi | MIT (implementaciones) | Backbone del sistema; sin control emocional por imagen |
-| Modelos TTS comerciales (p. ej. ElevenLabs) | TTS con control de estilo | no disponible | no aplica | multi | propietaria | Mayor cobertura de idiomas y dominio, sin condicionamiento facial documentado |
+No se han publicado comparativas con otros modelos en la información disponible. El artículo referencia líneas base en su evaluación, pero sus cifras no se incluyen en la model card. Como referencia cualitativa de la categoría:
 
-No se dispone de comparaciones cuantitativas con alternativas en la informacion proporcionada; la comparativa es cualitativa.
+| Modelo | Enfoque | Idiomas | Licencia | Control emocional |
+|---|---|---|---|---|
+| EmoFI-TTS | FastSpeech2 + StyleSpeech con refinamiento por intensidad y HiFi-GAN | inglés | MIT | por rostro, 6 emociones × 3 intensidades |
+| Meta-StyleSpeech | TTS multi-hablante con estilo | inglés | investigación | no |
+| FastSpeech2 | TTS no autorregresivo | multiidioma | MIT (implementación) | no nativo |
+| Modelos TTS comerciales | propietarios | múltiples | propietaria | variable |
+
+Los datos de los modelos alternativos no provienen de la información proporcionada y deben verificarse en sus respectivas fichas.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con MEAD: seis emociones, tres intensidades, 46 hablantes, ingles y entorno de estudio. La generalizacion a otros hablantes, acentos o condiciones de grabacion no se ha evaluado y no debe asumirse.
-- La transferencia de voz a hablantes fuera de MEAD no esta evaluada.
-- El recall de intensidad L2 es bajo (0.428), lo que indica dificultad para distinguir el nivel intermedio de intensidad.
-- Riesgo de alucinacion prosodica y artefactos en emociones o intensidades poco representadas en el corpus.
-- Sesgos derivados del corpus: hablantes de estudio, posible desbalance de genero y emociones limitadas a seis categorias discretas.
-- Uso previsto exclusivamente de investigacion; no se documenta validacion en produccion.
-- Prohibido imitar la voz de una persona sin su consentimiento; el modelo puede transferir identidad a partir de una locucion de referencia.
-- La licencia MIT cubre codigo y checkpoints TTS, pero el dataset MEAD se distribuye bajo licencia de investigacion y acceso restringido (gated).
-- El encoder facial y el juez SER fueron desarrollados por Yejin Jeon y se incluyen con permiso; conviene revisar sus condiciones de uso.
-- No soporta otros idiomas distintos del ingles ni tareas de texto, codigo o razonamiento.
+- Entrenado exclusivamente sobre MEAD: seis emociones, tres niveles de intensidad, inglés y grabaciones de estudio. El comportamiento fuera de esa distribución no está evaluado.
+- La transferencia de voz a hablantes y condiciones de grabación ajenos a MEAD no se ha evaluado y no debe asumirse.
+- Solo admite inglés; no hay soporte multilingüe documentado.
+- Uso previsto de investigación; la model card no garantiza calidad en producción.
+- Riesgo de uso indebido para suplantar voces: el autor advierte explícitamente de no imitar la voz de una persona sin consentimiento.
+- No se documentan sesgos específicos, tasas de alucinación (no aplica del mismo modo a un TTS) ni métricas de robustez ante texto fuera de dominio.
+- Licencia MIT para código y checkpoints TTS; el generador HiFi-GAN universal procede de los autores de HiFi-GAN, también bajo MIT.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validación por parte de la comunidad es aún muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/luel/emofi-tts
-- Paper: https://arxiv.org/abs/2610.30477
-- Codigo y recetas: https://github.com/luelhagos/Emofi
-- Dataset MEAD preprocesado: https://huggingface.co/datasets/luel/emofi-mead
-- HiFi-GAN (vocoder): https://github.com/jik876/hifi-gan
-- Web del autor/organizacion: https://www.luel.ai/
+- Artículo: https://arxiv.org/abs/2610.30477
+- Repositorio de código: https://github.com/luelhagos/Emofi
+- Dataset: https://huggingface.co/datasets/luel/emofi-mead
+- HiFi-GAN: https://github.com/jik876/hifi-gan

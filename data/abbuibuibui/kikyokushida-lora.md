@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Kikyo Kushida LoRA es un adaptador de bajo rango (LoRA) para generación de imágenes anime, entrenado por el usuario abbuibuibui para representar al personaje Kikyo Kushida de la serie *Classroom of the Elite*. El repositorio contiene en realidad dos linajes distintos de adaptadores: en la raíz, un LoRA para la arquitectura SDXL pensado para el modelo base waiIllustriousSDXL v17 (familia Illustrious), y en el subdirectorio `moss/`, un LoRA entrenado sobre MOSS-Image Base, una arquitectura distinta que no es SDXL. Ambos comparten el mismo dataset de 99 imágenes etiquetadas manualmente.
+Kikyo Kushida LoRA es un adaptador de bajo rango (LoRA) para generación de imágenes con arquitectura SDXL, entrenado específicamente para reproducir al personaje Kikyo Kushida de la serie *Classroom of the Elite*. Lo desarrolla el usuario abbuibuibui y se publica bajo licencia CreativeML OpenRAIL-M. El repositorio es en realidad un contenedor de tres linajes independientes de pesos: un LoRA principal sobre la base waiIllustriousSDXL v17 (raíz del repo), un segundo conjunto entrenado sobre AutismMix Pony (carpeta `autism_pony/`) y un tercero sobre MOSS-Image (carpeta `moss/`), cada uno con su propia base, prompts y negativos, que no deben mezclarse.
 
-El modelo resuelve el problema de consistencia de personaje en pipelines de difusión: permite generar de forma fiable a un personaje concreto con hasta cinco variantes de vestuario (uniforme escolar, ropa de gimnasia, ropa casual, chándal y variantes MOSS). El autor publica siete pesos para el linaje SDXL (E1–E7) y diez para el linaje MOSS (E1–E10), con recomendaciones explícitas basadas en evaluaciones comparativas propias: E3 al 0,8 para SDXL y E9 al 1,0 para MOSS.
+El modelo resuelve el problema de consistencia de personaje en pipelines de difusión: permite fijar rasgos concretos (bob rubio corto, cinta en el pelo, ojos rosa-violeta) y cinco variantes de vestuario mediante tokens de activación dedicados. No es un modelo de lenguaje ni un transformer de texto: es un adaptador de difusión de 6,3 GB de repo que se carga con la librería diffusers sobre un checkpoint SDXL compatible, y su relevancia práctica está en la reproducibilidad del personaje en ilustración anime con un conjunto pequeño y curado de datos (99 imágenes finales frente a 293 candidatas).
 
-Es relevante ahora porque ejemplifica una práctica creciente en la comunidad: publicación de múltiples checkpoints intermedios con evaluación comparativa documentada (semillas fijas, manifiestos con SHA-256), en lugar de entregar únicamente el último epoch. El repositorio ocupa 3,1 GB y acumula 130 descargas en el momento de la consulta.
+El linaje principal ofrece siete pesos completos (E1–E7) y recomienda E3 como predeterminado por su equilibrio entre uniforme escolar y ropa de gimnasia; el linaje Pony recomienda E6 a escala 1.0 y el linaje MOSS recomienda E9 a escala 1.0. El contexto, en el sentido de ventana de tokens, no aplica: aquí el parámetro análogo es la resolución de generación (768×1152 en el linaje principal) y el tamaño del dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre UNet + doble codificador de texto (linaje SDXL); LoRA dim 32 / alpha 1 solo sobre DiT con codificador de texto congelado (linaje MOSS) |
-| Parametros totales | no disponible (adaptador LoRA; rank 32 / alpha 16 en linaje SDXL) |
+| Arquitectura | LoRA sobre SDXL (UNet + doble text encoder); linajes secundarios sobre AutismMix Pony y MOSS-Image |
+| Parametros totales | no disponible (el repo pesa 6,3 GB; los ficheros individuales publicados incluyen 456.584.204 bytes para el E6 de Pony y 148.825.840 bytes para el E9 de MOSS) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en bf16/fp32 según entrenamiento) |
-| Idiomas soportados | en, zh |
+| Longitud de contexto | no aplica; resolución de referencia 768×1152 (linaje principal) y 832×1216 (linaje Pony) |
+| Tipos de cuantizacion | no disponible; pesos en safetensors de precisión de entrenamiento (bf16) |
+| Idiomas soportados | en, zh (prompts y documentación) |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (carga vía diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El linaje principal es un LoRA de rango 32 y alpha 16 aplicado sobre UNet y ambos codificadores de texto de un modelo SDXL de la familia Illustrious (base waiIllustriousSDXL v17). Se entrenó con AdamW8bit, learning rate de 1e-4 para el UNet y 5e-5 para el text encoder, scheduler cosine, precisión bf16, buckets de 1024 y batch size 1. El dataset consta de 99 imágenes seleccionadas y revisadas manualmente (64 de uniforme escolar, 14 de ropa de gimnasia, 9 de ropa casual, 12 de chándal) a partir de 293 candidatas originales; las 194 restantes no se incluyeron ni en el entrenamiento ni en el repositorio de datos.
+El linaje principal es un LoRA de rango 32 y alpha 16 aplicado sobre UNet y ambos text encoders, entrenado con AdamW8bit, scheduler cosine y precisión bf16 sobre buckets de 1024, con batch size 1. La tasa de aprendizaje fue de 1e-4 para el UNet y 5e-5 para el text encoder. El dataset consta de 99 imágenes seleccionadas y revisadas manualmente con caption (64 de uniforme escolar, 14 de ropa de gimnasia, 9 de ropa casual y 12 de chándal), procedentes de un conjunto mayor de 293 candidatas que no entró en el entrenamiento ni se publicó en el repositorio de datos. El fichero de pesos publicado tiene SHA-256 `59EE56E97CA57D19E6A19F082E6EF082E1E182F7BE2C307807F8889D3B4BF7F9`.
 
-El linaje MOSS-Image es independiente: LoRA de dimensión 32 y alpha 1 que entrena únicamente el DiT, con el codificador de texto congelado, sobre MOSS-Image Base en bf16. Se usaron 99 imágenes con repeats 3, 10 epochs, aproximadamente 743 pasos, AdamW con learning rate constante de 1e-4, VAE en fp32, batch 4 y gradient checkpointing. Las captions de este linaje son frases en lenguaje natural, no las cadenas de etiquetas del dataset SDXL. Las imágenes de muestra se renderizaron con MOSS Cat Tower v2 en bf16 usando Euler, 50 pasos, CFG 3, shift 5, SLG con saltos incondicionales en 22/24/26 y lienzo de 1088×1456.
+El linaje AutismMix Pony se entrenó con los mismos 99 datos, repeats 2, 7 épocas, rango 64 y alpha 32, en torno a 347 pasos; su E6 tiene SHA-256 `AF28031F3823C63B84271903D9B3D621A1374993F318AFD56327690E283A28A4`. El linaje MOSS-Image se entrenó sobre MOSS-Image Base y se recomienda E9 (SHA-256 `412d82b59e58efe2a86690500fd1528dab475c94ee3469977e398a0c021e2657`), con E10 también publicado pero no recomendado. No se documentan innovaciones de decodificación especulativa, atención lineal ni mecanismos híbridos: es un adaptador de difusión convencional y su innovación está en la curaduría del dataset y en la evaluación por épocas con semillas fijas.
 
 ## Capacidades
 
-- Generación de imágenes anime de un personaje concreto (Kikyo Kushida) con identidad estable: pelo rubio corto tipo bob, flequillo, cinta para el pelo y ojos violeta.
-- Control de vestuario mediante palabras de activación específicas: `kikyo_kushida_school_uniform`, `kikyo_kushida_gym_uniform`, `kikyo_kushida_casual` y `kikyo_kushida_tracksuit`.
-- Composición de escenas en interiores y exteriores, planos de medio cuerpo y cuerpo entero, poses dinámicas (carrera) y escenas nocturnas.
-- Integración con pipelines SDXL/Illustrious/NoobAI mediante etiquetas de estilo tipo Danbooru y prompt negativo convencional.
-- Integración con pipelines MOSS-Image mediante prompts en lenguaje natural que comienzan por `kikyo_kushida.`
-- Compatibilidad con herramientas de posprocesado como ADetailer para el retocado de rostros.
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalities de audio o vídeo: es un adaptador de difusión de imagen.
+- Generación de ilustración anime del personaje Kikyo Kushida con identidad estable mediante el token `kikyo_kushida`.
+- Control de cinco variantes de vestuario mediante tokens dedicados: `kikyo_kushida_school_uniform`, `kikyo_kushida_gym_uniform`, `kikyo_kushida_casual` y `kikyo_kushida_tracksuit` (el conjunto de cuatro tokens de vestuario más el de identidad).
+- Composición de escenas con prompts de entorno, plano y luz (interior de aula, exterior, plano medio, cuerpo entero en carrera).
+- Compatibilidad con técnicas estándar de SDXL: CLIP skip 2, CFG, samplers Euler a, Hires y ADetailer (con precauciones de deriva de identidad en el retoque facial).
+- Soporte de tres bases distintas con prompts incompatibles entre sí: waiIllustriousSDXL v17, AutismMix Pony y MOSS-Image.
+- Prompts bilingües (inglés y chino) según los idiomas declarados.
+- No dispone de tool calling, razonamiento multi-paso, agentes, visión, audio ni modo thinking: es un modelo de imagen, no de texto.
 
 ## Casos de uso
 
-- Ilustración de fan art con consistencia de personaje: el LoRA permite generar variaciones de Kikyo Kushida en distintos escenarios manteniendo rasgos faciales y peinado, usando E3 al 0,8 sobre waiIllustriousSDXL v17 con Euler a, 28 pasos, CFG 4,5 y CLIP skip 2.
-- Creación de hojas de personaje y referencias de vestuario: combinando las cuatro palabras de activación de ropa se pueden producir paneles comparativos del mismo personaje en uniforme, gimnasia, casual y chándal para documentación de proyectos.
-- Generación de key visuals para proyectos de doujin o fan comics: el control de vestuario y la estabilidad de identidad reducen el número de iteraciones necesarias para obtener una ilustración usable en portada o promoción.
-- Prototipado rápido de escenas narrativas: con ventanas de 768×1152 y CFG moderado se generan borradores de viñetas o ilustraciones de escena que luego se retocan externamente.
-- Pruebas de pipelines de difusión en investigación: el repositorio sirve como caso de estudio de evaluación por epochs con semillas fijas y manifiestos SHA-256, útil para comparar metodologías de selección de checkpoints.
-- Integración en flujos de trabajo con MOSS-Image: para usuarios de esa arquitectura, el LoRA E9 al 1,0 permite generar al personaje con prompts en lenguaje natural, útil en pipelines que no usan etiquetas Danbooru.
-- Retoque asistido con ADetailer: incluyendo la identidad y los rasgos físicos en el prompt facial se evita la deriva hacia otros personajes durante el refinado de rostros.
+- Ilustración de fan art consistente: usar E3 a escala 0.8 con el token de identidad y el de uniforme escolar para generar retratos de personaje reproducibles entre sesiones, gracias a la semilla fija y a los parámetros documentados.
+- Creación de hojas de personaje y referencias de vestuario: generar el mismo personaje en uniforme, gimnasia, casual y chándal con los cuatro tokens de ropa para construir una guía visual coherente de un proyecto.
+- Prototipado de escenas para cómic o novela ligera: componer planos medios y cuerpo entero con prompts de entorno (aula, exterior) y resolución 768×1152, adecuada para maquetación vertical.
+- Integración en pipelines de difusión con diffusers: cargar el safetensors como adaptador LoRA sobre un checkpoint SDXL Illustrious y automatizar lotes de imágenes por personaje en un script de generación.
+- Evaluación comparativa de bases: reutilizar los tres linajes (Illustrious, Pony y MOSS) para medir cómo cambia la fidelidad del personaje según la base subyacente, con los SHA-256 publicados como referencia de integridad.
+- Reproducción de resultados de investigación: los manifiestos de evaluación incluyen parámetros y SHA-256 por imagen, lo que permite replicar las comparativas E1–E7 con las semillas `20260912` y `20260913`.
+- Generación de material para comunidades de fans: producir variantes de vestuario del personaje para foros o redes, respetando las restricciones de la licencia OpenRAIL-M y los derechos del titular original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, similitud de personaje) en la información disponible. El autor documenta una evaluación comparativa cualitativa entre epochs:
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye evaluaciones cualitativas por épocas con semillas fijas, no métricas cuantitativas:
 
-| Ronda | Condiciones | Resultado |
+| Evaluación | Configuración | Resultado descrito |
 |---|---|---|
-| Ronda 1: uniforme escolar, medio cuerpo, E1–E7 | seed 20260912, mismo sampler, resolución, CFG y LoRA 0,8 | E1–E2 no estabilizan el uniforme objetivo; desde E3 aparecen correctamente la chaqueta roja y el lazo azul |
-| Ronda 2: ropa de gimnasia, cuerpo entero en carrera, E3–E7 | seed 20260913, nueva semilla fija | E3 mantiene mejor la camiseta blanca con ribete rojo y pantalón corto rojo; E4–E5 sobretiñen de rojo la parte superior; E6–E7 recuperan el blanco pero exageran el contorno del pecho |
-
-Los parámetros de evaluación y los hashes SHA-256 de cada imagen están en `evaluation/round1_epoch_compare/manifest.json` y `evaluation/round2_gym_compare/manifest.json`. Para el linaje MOSS solo se publican seis imágenes de muestra seleccionadas de E9, no una matriz completa de evaluación.
+| Ronda 1: uniforme escolar, plano medio | E1–E7, seed 20260912, LoRA 0.8 | E1–E2 no fijan el uniforme; desde E3 aparecen chaqueta roja y corbata azul correctas |
+| Ronda 2: ropa de gimnasia, cuerpo entero en carrera | E3–E7, seed 20260913, LoRA 0.8 | E3 mantiene mejor camiseta blanca, ribete rojo y pantalón corto rojo; E4–E5 sobretiñen de rojo la camiseta; E6–E7 exageran el contorno del pecho |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al ser un LoRA sobre SDXL, los requisitos son los del modelo base (típicamente 8–12 GB en fp16 para 1024×1024, según implementación).
-- GPU recomendadas: no especificadas por el autor; cualquier GPU capaz de ejecutar SDXL o MOSS-Image en bf16.
-- GPU de consumo: el linaje SDXL es ejecutable en GPUs de consumo con suficiente VRAM para el modelo base; no se confirma compatibilidad con modelos concretos.
-- Opciones de despliegue: no se documentan explícitamente; el repositorio usa la librería `diffusers`, y el formato safetensors es compatible con los cargadores habituales de LoRA.
-- Latencia y throughput: no disponibles.
-- Tamaño del repositorio: 3,1 GB; el checkpoint E9 del linaje MOSS ocupa 148.825.840 bytes.
+- VRAM estimada: no disponible de forma explícita; al ser un LoRA sobre SDXL, la inferencia requiere cargar el checkpoint base SDXL completo más el adaptador, lo que sitúa el consumo en el rango típico de SDXL (no confirmado en la información).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada en la documentación; depende del checkpoint base SDXL que se utilice.
+- Opciones de despliegue: librería diffusers (declarada como `library_name`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión.
+- Latencia y throughput: no disponibles; la model card solo fija parámetros de muestreo (Euler a, 28 pasos, CFG 4.5, CLIP skip 2 en el linaje principal; Euler a, 24 pasos, CFG 6 en Pony).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros LoRA de personaje comparables ni datos de rendimiento que permitan una comparación rigurosa con alternativas de la misma categoría.
+| Modelo | Base | Tipo | Dataset | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kikyo Kushida LoRA (este) | waiIllustriousSDXL v17 / AutismMix Pony / MOSS-Image | LoRA de personaje, 3 linajes | 99 imágenes curadas | creativeml-openrail-m | Hugging Face, 259 descargas |
+| LoRA de personaje SDXL genérico | SDXL / Illustrious | LoRA de personaje | variable | variable según autor | no disponible |
+| Checkpoint de personaje completo | SDXL | checkpoint completo | variable | variable | no disponible |
+
+No se dispone de datos de benchmarks ni de modelos comparables concretos en la información proporcionada; la comparativa se limita a la categoría y no a métricas.
 
 ## Limitaciones y advertencias
 
-- Los dos linajes del repositorio no son intercambiables: el LoRA de la raíz solo funciona con modelos SDXL de la familia Illustrious; el de `moss/` solo con MOSS-Image. Mezclar pesos, prompts o negativos entre ambos produce resultados incorrectos.
-- El linaje SDXL es incompatible con SD 1.5 y SD 2.x.
-- El linaje MOSS no debe usarse con waiIllustriousSDXL ni con las cadenas de etiquetas de ese linaje; requiere prompts en lenguaje natural y no admite apilar LoRA de estilo.
-- Riesgo de deriva de identidad: al usar ADetailer para retocar rostros, si no se incluyen la identidad y los rasgos físicos en el prompt facial, el personaje puede transformarse en otro.
-- Los epochs E4 y E5 del linaje SDXL sobretiñen de rojo la ropa de gimnasia; E6 y E7 exageran el contorno del pecho. El autor recomienda E3 por evaluación, no por número de epoch.
-- En el linaje MOSS, el archivo sin numerar `moss/kikyo_kushida.safetensors` corresponde a E10 y no es el recomendado; el peso sugerido es E9.
-- La licencia creativeml-openrail-m impone restricciones de uso comercial; deben revisarse sus términos antes de explotación comercial.
-- El modelo es una obra derivada no oficial de un personaje con derechos de autor de terceros; la responsabilidad sobre el uso y la legalidad del material de entrenamiento recae en el usuario.
-- El autor prohíbe explícitamente usos ilegales, fraudulentos, de acoso o de explotación.
-- No se han publicado métricas cuantitativas de calidad ni evaluaciones independientes; las recomendaciones de epoch se basan en pruebas cualitativas del propio autor.
-- El dataset de entrenamiento es reducido (99 imágenes), lo que puede limitar la generalización a poses, ángulos y estilos muy alejados de los vistos en entrenamiento.
+- Los tres linajes son incompatibles entre sí: prompts, negativos y bases no se pueden mezclar; cargar un peso de Pony o MOSS sobre Illustrious produce resultados incorrectos.
+- El linaje principal no es compatible con SD 1.5 ni SD 2.x; solo funciona con bases SDXL de la familia Illustrious o NoobAI.
+- Riesgo de deriva de identidad al usar ADetailer: si no se repiten en el prompt facial los rasgos (pelo rubio corto, cinta, ojos rosa-violeta), el rostro puede convertirse en otro personaje.
+- El LoRA no incluye tokens de vestuario en el linaje Pony: allí la ropa se describe en lenguaje natural y no hay disparadores dedicados.
+- Sesgos conocidos: no documentados en la información disponible; al ser un modelo de ilustración anime, puede reproducir estilos y proporciones del dataset de origen.
+- Riesgo de alucinación visual: no aplica en el sentido de texto, pero sí de artefactos anatómicos (manos, dedos) que la model card mitiga con negativos explícitos.
+- Restricciones de licencia: CreativeML OpenRAIL-M impone restricciones de uso (prohibición de usos ilícitos, fraudulentos, de acoso o explotación) y obliga a verificar la legislación local sobre los materiales de entrenamiento.
+- El personaje y la obra original pertenecen a sus titulares; este es un derivado no oficial de fan art y su uso comercial requiere revisión legal adicional.
+- La información no detalla requisitos de hardware ni latencias, por lo que la planificación de producción debe hacerse por prueba directa sobre el checkpoint base elegido.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/abbuibuibui/kikyokushida-Lora
+- Modelo en Hugging Face: https://huggingface.co/abbuibuibui/kikyokushida-Lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/abbuibuibui/kikyokushida-Dataset
 - README en inglés: https://huggingface.co/abbuibuibui/kikyokushida-Lora/blob/main/README_EN.md
 - Comparativa ronda 1 (uniforme escolar): https://huggingface.co/abbuibuibui/kikyokushida-Lora/blob/main/evaluation/round1_epoch_compare/round1_epoch_compare.jpg

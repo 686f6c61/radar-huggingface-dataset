@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ddemaio (Douglas DeMaio) - Hugging Face",
-      "url": "https://huggingface.co/ddemaio",
-      "snippet": "Images, graphics, books, general questions Images, graphics, books, general questions"
-    }
-  ]
+  "sources": []
 }

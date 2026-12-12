@@ -51,15 +51,21 @@
   "benchmarks": [
     {
       "task": "Musical key detection",
-      "dataset": "GiantSteps (held-out, 604 tracks)",
-      "metric": "MIREX (weighted)",
-      "value": 73.58
+      "dataset": "GiantSteps Key with GiantSteps+ expert labels, single-key tracks (457)",
+      "metric": "Exact accuracy",
+      "value": 87.96
     },
     {
       "task": "Musical key detection",
-      "dataset": "GiantSteps (held-out, 604 tracks)",
-      "metric": "exact",
-      "value": 66.8
+      "dataset": "GiantSteps Key, original labels (604)",
+      "metric": "Exact accuracy",
+      "value": 69.87
+    },
+    {
+      "task": "Musical key detection",
+      "dataset": "GiantSteps Key, original labels (604)",
+      "metric": "MIREX weighted score",
+      "value": 75.45
     }
   ],
   "sources": []

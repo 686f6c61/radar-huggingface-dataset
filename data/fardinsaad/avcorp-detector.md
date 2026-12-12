@@ -2,97 +2,100 @@
 
 ## Resumen
 
-AVCORP-detector es una coleccion de adaptadores LoRA publicados por el usuario fardinsaad sobre el modelo base Qwen/Qwen3-8B. No se trata de un modelo entrenado desde cero, sino de un ajuste fino orientado a una tarea muy concreta: actuar como "detector" (rol de Investigator) en el juego social de deduccion *Avalon*. El adaptador lee el historial de una ronda, genera una traza de razonamiento basada en teoria de la mente (Theory of Mind) y nombra a los jugadores que considera del bando Evil.
+AVCORP-detector es un conjunto de adaptadores LoRA publicados por Fardin Saad (junto con Zhe Zhang, Sanjana Cheerla, Amanul Haque y Munindar P. Singh) que convierten el modelo base Qwen3-8B en un detector de engaño especializado para el juego de mesa Avalon. El adaptador actúa como el rol de "Investigator": lee el historial y la discusión de una ronda, genera una traza de razonamiento basada en teoría de la mente (theory of mind) y nombra a los jugadores que considera "Evil". Forma parte del trabajo de investigación AVCORP, que aborda la detección y resistencia al engaño combinando teoría de la comunicación y teoría de la mente.
 
-El modelo forma parte del trabajo AVCORP (Identifying and Resisting Deception via Communication Theory and Theory of Mind), que estudia la deteccion y resistencia a la decepcion combinando teoria de la comunicacion y teoria de la mente. El repositorio incluye varias configuraciones de adaptadores (SFT y SFT+GRPO) con distintas variantes de etiquetas y funciones de recompensa.
+Técnicamente no es un modelo entrenado desde cero, sino un adaptador PEFT (LoRA de rango 32, alpha 64) sobre Qwen3-8B, un transformer denso de 8 mil millones de parámetros. El entrenamiento combina SFT seguido de GRPO con la librería TRL, ejecutado en una única GPU NVIDIA H100. El repositorio incluye varias configuraciones de adaptadores (con etiquetas de traza o de táctica, y con recompensas "revised" u "original"), cada una con su versión tras SFT y tras SFT+GRPO.
 
-Es relevante por su enfoque metodologico: demuestra como un modelo de 8B parametros puede mejorar sustancialmente en una tarea de razonamiento social mediante SFT seguido de GRPO (aprendizaje por refuerzo con TRL), pasando de un 48% a un 72% de exact match en la configuracion principal. Su ambito es acotado: investigacion en deteccion de engaño y razonamiento multiagente, no uso generalista.
+Su relevancia es acotada pero específica: es un artefacto de investigación para estudiar la detección de engaño en entornos multiagente con información incompleta, no un modelo de propósito general. La mejor configuración (`tactic-revised`, run 7) alcanza un 72% de exact match en 25 partidas de Avalon reservadas para evaluación, frente al 48% del modelo sin entrenar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-8B) con adaptadores LoRA |
-| Parametros totales | 8B (modelo base); adaptadores LoRA de rango 32 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen3-8B) |
-| Tipos de cuantizacion | no disponible (los adaptadores se publican en safetensors; la cuantizacion depende del base) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Arquitectura | Transformer denso (Qwen3-8B) con adaptadores LoRA (PEFT) |
+| Parámetros totales | 8 mil millones (modelo base); los adaptadores LoRA son un subconjunto adicional |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-8B; no especificada en la información) |
+| Tipos de cuantización | no disponible (los pesos se publican como adaptadores safetensors en bfloat16 para el base) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptadores LoRA PEFT); el base se carga aparte en bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-8B, un transformer decoder-only. Sobre el se aplican adaptadores LoRA de rango 32, alpha 64 y dropout 0.05, aplicados a todas las capas lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). El entrenamiento se realizo en una unica NVIDIA H100.
+El modelo base es Qwen3-8B, un transformer denso de 8B parámetros. Sobre él se aplican adaptadores LoRA con rango 32, alpha 64, dropout 0.05 y aplicación a todas las capas lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). El entrenamiento se realizó en dos fases: primero SFT y después GRPO mediante TRL, todo en una sola NVIDIA H100. El dataset es AVCORP (`fardinsaad/AVCORP`), un corpus de partidas de Avalon con trazas de razonamiento y etiquetas de táctica de engaño.
 
-El proceso de entrenamiento consta de dos fases: primero SFT (supervised fine-tuning) y despues GRPO mediante TRL. El dataset es fardinsaad/AVCORP. Se publican varias configuraciones que combinan dos variantes de salida (solo traza de razonamiento, o traza mas etiquetas de tactica) y dos funciones de recompensa (original y revisada). La innovacion tecnica destacable es el uso de GRPO sobre una tarea de razonamiento social con recompensa basada en el acierto de la deduccion final, lo que mejora de forma notable el exact match en las variantes con recompensa revisada.
+La innovación principal no está en la arquitectura sino en el objetivo de entrenamiento: el adaptador produce una traza de teoría de la mente (razonamiento sobre las creencias e intenciones de los demás jugadores) antes de emitir su deducción final, y GRPO optimiza la recompensa de la deducción correcta. Se publican variantes con etiquetas de traza frente a etiquetas de táctica, y con función de recompensa "revised" frente a "original", lo que permite comparar el efecto de cada diseño. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del corpus.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento estructurado en el dominio del juego Avalon.
-- Generacion de trazas de razonamiento basadas en teoria de la mente (Theory of Mind) sobre el historial de una ronda.
-- Deteccion de decepcion: identifica jugadores del bando Evil a partir de la discusion e historial.
-- Etiquetado de tacticas de comunicacion (en las variantes `tactic-*`).
-- Razonamiento multi-paso dentro de una partida, con prompts que incluyen las trazas previas del propio detector.
+- Generación de texto y razonamiento multi-paso orientado a la deducción en juegos de información incompleta.
+- Producción de trazas de razonamiento de teoría de la mente (atribución de creencias e intenciones a otros jugadores).
+- Clasificación/identificación de jugadores sospechosos ("Evil") a partir del historial de una ronda.
+- Etiquetado de tácticas de engaño (en las variantes `tactic-*`).
+- Entrenamiento con SFT y GRPO (TRL), con recompensas verificables sobre la deducción final.
+- Capacidades multilingües: limitadas al inglés según la model card.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes generales: no disponible (el uso agentico se limita al rol de Investigator en Avalon).
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales: no se documentan modos de pensamiento, vision ni audio especificos mas alla del razonamiento textual.
+- Soporte de agentes genéricos: no disponible; el uso previsto es el rol de Investigator en Avalon.
+- Modo thinking: no se documenta explícitamente; el adaptador genera trazas de razonamiento propias del dominio, no etiquetas think genéricas.
 
 ## Casos de uso
 
-- Investigacion en deteccion de engaño: usar el adaptador como linea base reproducible para experimentos sobre decepcion en juegos sociales, comparando SFT frente a SFT+GRPO con las recompensas original y revisada.
-- Evaluacion de teoria de la mente en LLM: emplear las trazas generadas para analizar como el modelo infiere intenciones de otros agentes a partir de la comunicacion.
-- Agente Investigator en partidas de Avalon simuladas: integrar el adaptador en un entorno de juego para que actue como jugador que deduce y acusa a los Evil.
-- Estudio de aprendizaje por refuerzo con GRPO: reutilizar la configuracion (TRL, recompensa por exact match) como plantilla para otras tareas de razonamiento con verificacion automatica.
-- Analisis de tacticas de comunicacion: en las variantes `tactic-*`, extraer etiquetas de tactica para estudiar patrones de persuasion y engaño en las discusiones.
-- Reproduccion de experimentos academicos: cargar los adaptadores con PEFT sobre Qwen3-8B y ejecutar el script de evaluacion del repositorio para replicar los resultados publicados.
+- Investigación en detección de engaño: usar el adaptador como baseline reproducible para medir la capacidad de un LLM de identificar mentirosos en Avalon, comparando SFT frente a SFT+GRPO con las configuraciones publicadas.
+- Estudio de teoría de la mente en LLM: analizar las trazas generadas para evaluar si el modelo atribuye creencias e intenciones coherentes a otros agentes, y cómo varían entre las variantes `trace-*` y `tactic-*`.
+- Evaluación de recompensas con GRPO: replicar el pipeline de TRL con las funciones de recompensa "revised" y "original" para estudiar el impacto del diseño de recompensa en el exact match (72% frente a 48% en el run 7).
+- Agentes multiagente en entornos de información incompleta: integrar el adaptador como módulo de "investigador" dentro de una simulación de Avalon para generar hipótesis sobre aliados y enemigos ronda a ronda.
+- Análisis de robustez frente al engaño: enfrentar el detector a jugadores adversarios (humanos o LLM) y medir la degradación del exact match, útil para estudiar defensas ante manipulación.
+- Docencia y divulgación: demostrar en un entorno controlado cómo un LLM de 8B con LoRA puede especializarse en una tarea de razonamiento social con un presupuesto de entrenamiento de una sola H100.
 
 ## Benchmarks y rendimiento
 
-Metrica: exact match, entendido como la proporcion de las 25 partidas de AVCORP reservadas (held-out) en las que la deduccion final nombra correctamente a ambos jugadores Evil.
+Los resultados publicados miden exact match sobre 25 partidas de Avalon reservadas: proporción de partidas en las que la deducción final nombra correctamente a ambos jugadores Evil. En evaluación, cada prompt de ronda incluye las trazas anteriores del propio detector.
 
-| Configuracion | Sin entrenar | SFT | SFT + GRPO |
+| Configuración | Sin entrenar | SFT | SFT + GRPO |
 |---|---|---|---|
-| Run 7: `tactic-revised` (mejor) | 48% | 48% | 72% |
+| Run 7: `tactic-revised` | 48% | 48% | 72% |
 | Run 6: `tactic-original` | 48% | 52% | 48% |
 | Run 5: `trace-revised` (media de 3 semillas) | 24% | 38,7% | 64,0% |
 | Run 4: `trace-original` (media de 3 semillas) | 24% | 36,0% | 33,3% |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen3-8B en bfloat16 requiere aproximadamente 16 GB de VRAM; los adaptadores LoRA anaden una cantidad marginal. Con cuantizacion de 4 bits el base puede reducirse a unos 5-6 GB, aunque la cuantizacion no se documenta en la ficha.
-- GPU recomendadas: el entrenamiento se realizo en una NVIDIA H100. Para inferencia, una A100 o H100 ofrecen margen amplio; una RTX 4090 (24 GB) es suficiente para el base en bfloat16.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 16 GB de VRAM en bfloat16 (por ejemplo RTX 4090) o menos con cuantizacion del base.
-- Opciones de despliegue: transformers + PEFT (metodo documentado en la model card). No se documentan vLLM, llama.cpp, Ollama ni TGI para estos adaptadores.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El modelo base Qwen3-8B en bfloat16 requiere aproximadamente 16 GB de VRAM solo para los pesos, más memoria para el contexto y el KV cache; en la práctica, entre 20 y 24 GB para inferencia cómoda.
+- Los adaptadores LoRA añaden una sobrecarga mínima de memoria respecto al base.
+- GPU recomendadas: NVIDIA H100 o A100 para entrenamiento e inferencia a gran escala; una RTX 4090 (24 GB) puede alojar el base en bfloat16 o cuantizado para inferencia.
+- Cabe en GPU consumer: sí, en RTX 4090 (24 GB) o RTX 3090 (24 GB); en GPUs de 16 GB sería necesario cuantizar el base.
+- Opciones de despliegue: transformers + peft (el método documentado), y potencialmente vLLM, TGI o llama.cpp con el base cuantizado, aunque la información no detalla recetas para estas herramientas.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia estructural, el adaptador se apoya en Qwen3-8B y podria compararse con otros ajustes LoRA sobre el mismo base, pero no se aportan cifras de terceros.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia, el propio modelo sin entrenar (Qwen3-8B) sirve de baseline interno, con un 48% de exact match en el run 7 frente al 72% del adaptador tras SFT+GRPO.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AVCORP-detector (Qwen3-8B + LoRA) | 8B | no disponible | 72% exact match (mejor config.) | apache-2.0 | Hugging Face (adaptadores) |
-| Qwen3-8B (base, sin adaptar) | 8B | no disponible | 48% exact match en la tarea | apache-2.0 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Exact match (run 7) | Licencia |
+|---|---|---|---|---|
+| AVCORP-detector (`tactic-revised/grpo`) | 8B + LoRA | no disponible | 72% | Apache 2.0 |
+| Qwen3-8B sin entrenar | 8B | no disponible | 48% | Apache 2.0 |
+| Alternativas de detección de engaño | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el adaptador esta entrenado exclusivamente para el rol de Investigator en Avalon; no es un modelo de proposito general.
-- Solo ingles: no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Riesgo de alucinacion: al generar trazas de razonamiento y acusaciones, puede producir deducciones plausibles pero incorrectas; el exact match del mejor modelo es del 72%, lo que implica un 28% de fallo.
-- Evaluacion sobre solo 25 partidas held-out, lo que limita la robustez estadistica de las cifras; las variantes con semillas muestran alta varianza (por ejemplo, `trace-original` cae a 33,3% con GRPO).
-- Dependencia del prompt y del historial: la evaluacion incluye las trazas previas del propio detector, por lo que el rendimiento puede degradarse fuera de ese formato.
-- Licencia apache-2.0 en los adaptadores, pero el uso comercial debe verificar tambien la licencia del modelo base Qwen3-8B.
-- No se documentan sesgos especificos, pero al operar sobre texto de discusion de jugadores puede heredar sesgos del corpus AVCORP y del base.
-- No hay informacion sobre cuantizacion oficial ni soporte en motores de inferencia de alto rendimiento.
+- Dominio muy restringido: el adaptador está especializado en Avalon y en el rol de Investigator; no es un modelo de propósito general.
+- Resultados sobre una muestra pequeña: 25 partidas reservadas, lo que limita la significación estadística de las diferencias (por ejemplo, entre 48% y 52%).
+- Alta varianza entre configuraciones: el run 6 no mejora con GRPO (52% a 48%) y el run 4 empeora (36,0% a 33,3%), lo que sugiere sensibilidad al diseño de recompensa y a la semilla.
+- Solo inglés: la model card declara únicamente `en`.
+- Riesgo de alucinación en las trazas de razonamiento: el modelo puede generar atribuciones de intención plausibles pero incorrectas, algo especialmente problemático en un detector de engaño.
+- Sesgos: no documentados en la información disponible; al entrenarse sobre un corpus de partidas sintéticas o semi-sintéticas, puede heredar sesgos de ese corpus.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero el modelo está pensado para investigación; no se documentan garantías de robustez en producción.
+- Dependencia del formato de prompt: la evaluación y el uso requieren el formato exacto del repositorio `Detector/`; desviarse de él puede degradar el rendimiento.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema mínimo, sin validación independiente conocida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fardinsaad/AVCORP-detector
+- Hugging Face: https://huggingface.co/fardinsaad/AVCORP-detector
+- Dataset AVCORP: https://huggingface.co/datasets/fardinsaad/AVCORP
+- Paper (arXiv): https://arxiv.org/abs/2611.10176
+- Código y prompts: https://github.com/fardinsaad/_AVCORP_
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Dataset: https://huggingface.co/datasets/fardinsaad/AVCORP
-- Codigo, corpus y prompts: https://github.com/fardinsaad/_AVCORP_

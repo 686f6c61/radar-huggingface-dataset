@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube",
-      "url": "https://www.youtube.com/",
-      "snippet": "Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube."
-    },
-    {
-      "title": "Yandex — fast Internet search",
-      "url": "https://yandex.com/",
-      "snippet": "Yandex finds anything: webpages, images, music, good. Solve any problem — from everyday to a scientific one. Search by text, …"
-    },
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com.ng/",
-      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …"
-    },
-    {
-      "title": "Naughty Boy, Sam Smith - La la la (Lyrics) - YouTube",
-      "url": "https://www.youtube.com/watch?v=2WmBa1CviYE",
-      "snippet": "Sep 2, 2019 · 🎵 Naughty Boy, Sam Smith - La la la (Lyrics)⏬ Download / Stream: http://po.st/HCiTunes 🔔 Turn on notifications to stay …"
-    },
-    {
-      "title": "Translate Yoruba to English | Translate.com",
-      "url": "https://www.translate.com/yoruba-english",
-      "snippet": "Explore Yoruba to English Language Pair Information Yoruba Niger–Congo language family Primary country - Nigeria Is spoken in 3 …"
-    }
-  ]
+  "sources": []
 }

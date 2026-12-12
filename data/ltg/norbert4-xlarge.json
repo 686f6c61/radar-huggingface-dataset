@@ -5,7 +5,7 @@
   "author": "ltg",
   "url": "https://huggingface.co/ltg/norbert4-xlarge",
   "created_at": "2025-04-14T15:31:21.000Z",
-  "updated_at": "2026-12-10T15:54:16.000Z",
+  "updated_at": "2026-12-11T11:41:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 54,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 987454176,
   "parameters_human": "987.5M",

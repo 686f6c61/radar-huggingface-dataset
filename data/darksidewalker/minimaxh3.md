@@ -2,90 +2,87 @@
 
 ## Resumen
 
-MiniMaxH3 es un modelo de generación de vídeo con audio (text-to-video y audio-vídeo) publicado en Hugging Face por el usuario darksidewalker bajo el identificador `darksidewalker/MiniMaxH3`. Se distribuye como un merge de pesos orientado a ComfyUI, apoyado en una arquitectura de tipo diffusion transformer (DiT) y empaquetado con herramientas del ecosistema "comfy-kitchen" y "graviton". El repositorio ocupa 160,2 GB y está sujeto a acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los ficheros.
+MiniMaxH3 es un modelo de generación de vídeo con audio (text-to-video con audio sincronizado) publicado en Hugging Face por el usuario darksidewalker. Se distribuye como un merge de pesos orientado a ComfyUI, con pesos cuantizados en formato w6a8 y referencias a la familia de modelos MiniMax H3. El repositorio ocupa 172,2 GB y está sujeto a acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-El modelo se etiqueta explícitamente como `model-merge` y `w6a8`, lo que sugiere una fusión de pesos con cuantización de 6 bits en pesos y 8 bits en activaciones, pensada para reducir el coste de inferencia manteniendo la fidelidad del modelo original. La licencia es una combinación triple: GPL-3.0, CC-BY-SA-4.0 y el MiniMax H3 Community License Agreement, lo que condiciona seriamente su uso comercial.
+El modelo se apoya en una arquitectura de diffusion transformer (DiT) para la generación de vídeo, con un componente adicional de audio que permite producir pistas sonoras alineadas con el vídeo generado. La model card lo etiqueta como text-to-video y audio-video, e incluye referencias a técnicas de merging de modelos y a las herramientas del ecosistema ComfyUI (comfy-kitchen, graviton).
 
-La relevancia de esta ficha es acotada: no hay información pública sobre parámetros, contexto, datos de entrenamiento ni benchmarks. La model card accesible desde la búsqueda web es mínima y el repositorio no expone especificaciones técnicas. Todo lo que sigue se limita a lo verificable en los metadatos y a las implicaciones técnicas de las etiquetas declaradas.
+Su relevancia radica en que combina generación de vídeo y audio en un único pipeline integrable en ComfyUI, con cuantización agresiva (w6a8) que reduce los requisitos de memoria frente a los pesos originales. No obstante, la información pública disponible es muy limitada: no se detallan parámetros totales, longitud de contexto, composición del dataset ni resultados de benchmarks.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) para generación de vídeo y audio; etiquetado como `diffusion-transformer` y `dit` |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | no disponible (modelo de difusión, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | w6a8 declarado en tags; no se detallan otros formatos |
+| Arquitectura | Diffusion transformer (DiT) para vídeo, con componente de audio |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | w6a8 (pesos a 6 bits, activaciones a 8 bits); merge de pesos |
 | Idiomas soportados | no disponible |
-| Licencia | GPL-3.0 AND CC-BY-SA-4.0 AND MiniMax H3 Community License Agreement |
-| Formato de pesos | no disponible (repositorio de 160,2 GB; presumiblemente safetensors, sin confirmar) |
-| Pipeline | text-to-video |
-| Libreria | comfyui |
-| Tamano del repositorio | 160,2 GB |
-| Acceso | Restringido (gated) |
+| Licencia | GPL-3.0 AND CC-BY-SA-4.0 AND MiniMax-H3 Community License Agreement |
+| Formato de pesos | no disponible (repo de 172,2 GB orientado a ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es un diffusion transformer (DiT), el paradigma dominante en generación de vídeo desde 2023: un transformer que opera sobre parches latentes de vídeo y aprende a invertir un proceso de difusión. El tag `audio-video` indica que el modelo genera pista de audio junto con el vídeo, probablemente mediante un cabezal o módulo acoplado, aunque no se especifica el mecanismo de sincronización.
+La información disponible indica que se trata de un diffusion transformer (DiT) aplicado a la generación de vídeo, con capacidad de generar audio de forma conjunta (audio-video). El repositorio se describe como un model-merge, es decir, una combinación de pesos derivada de los modelos MiniMax H3 originales, cuantizada en formato w6a8 y empaquetada para su uso en ComfyUI mediante las herramientas etiquetadas como comfy-kitchen y graviton.
 
-El repositorio es un merge de pesos, no un entrenamiento original. Los tags `model-merge`, `graviton`, `comfy-kitchen` y `w6a8` apuntan a un pipeline de fusión y cuantización orientado a inferencia en ComfyUI. No hay información sobre número de tokens de entrenamiento, composición del dataset, ni si se aplicó RLHF o DPO. Las referencias arXiv incluidas en los tags (1305.5870, 0909.4061, 2311.03099, 2306.01708, 2405.17461, 2403.13257, 2212.09849) son citas genéricas de técnicas de difusión, merging y cuantización, no documentación del modelo.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas más allá de la cuantización w6a8 y el proceso de merge. Las referencias arXiv incluidas en las etiquetas (1305.5870, 0909.4061, 2311.03099, 2306.01708, 2405.17461, 2403.13257, 2212.09849) apuntan a técnicas de merging, destilación y difusión, pero no se detalla su aplicación concreta en este repositorio.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (pipeline `text-to-video`).
-- Generación conjunta de audio y vídeo (tag `audio-video`).
-- Integración nativa con ComfyUI mediante nodos del ecosistema comfy-kitchen.
-- Ejecución con pesos fusionados y cuantizados en w6a8, orientada a reducir VRAM.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking: no es un modelo de lenguaje.
-- Capacidades multilingües: no disponible (los prompts de texto dependen del codificador de texto subyacente, no especificado).
+- Generación de vídeo a partir de texto (text-to-video).
+- Generación conjunta de audio sincronizado con el vídeo (audio-video).
+- Integración con ComfyUI mediante nodos y flujos de trabajo del ecosistema comfy-kitchen.
+- Ejecución con pesos cuantizados w6a8, lo que reduce los requisitos de memoria frente a los pesos en precisión completa.
+- Soporte de merging de modelos, orientado a combinar estilos o capacidades de distintos checkpoints.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Prototipado de vídeo generativo en ComfyUI: el modelo se carga como checkpoint dentro de un grafo de nodos, lo que permite iterar sobre prompts y semillas sin escribir código de inferencia.
-- Generación de clips con audio sincronizado para pruebas de concepto audiovisuales: útil en preproducción de vídeo publicitario o musical donde se necesita una referencia rápida con pista sonora.
-- Investigación sobre merging y cuantización de DiT: el repositorio sirve como artefacto para estudiar el efecto de un merge w6a8 sobre la calidad de generación frente al modelo base.
-- Creación de contenido para redes sociales a baja escala: clips cortos generados localmente, sin depender de APIs de vídeo comerciales.
-- Docencia y demostraciones de difusión para vídeo: el formato ComfyUI facilita explicar el pipeline paso a paso en un aula o taller.
-- Benchmarking interno de hardware: al ser un repo de 160 GB con cuantización agresiva, es un caso de prueba realista para medir VRAM y throughput en GPUs de gama alta.
+- Prototipado de vídeo generativo en ComfyUI: el modelo se carga como checkpoint dentro de un flujo de ComfyUI y permite generar clips de vídeo con audio a partir de prompts de texto, lo que facilita iterar sobre guiones y estilos sin salir del entorno de nodos.
+- Generación de vídeo con audio para redes sociales: útil para producir clips cortos con banda sonora alineada, reduciendo el trabajo de postproducción de audio.
+- Previsualización de storyboards: equipos de producción pueden generar versiones preliminares de escenas con sonido para validar ritmo y atmósfera antes del rodaje.
+- Creación de contenido para publicidad y marketing: generación de piezas de vídeo con audio para campañas que requieren iteración rápida sobre múltiples variantes creativas.
+- Investigación en modelos de difusión audiovisual: el repositorio sirve como base para experimentar con merges de pesos y cuantización w6a8 en pipelines de difusión para vídeo.
+- Docencia y demostraciones técnicas: permite ilustrar el funcionamiento de un DiT de vídeo con audio en entornos controlados con ComfyUI, sin necesidad de infraestructura de gran escala.
+- Integración en herramientas de autoría: al estar orientado a ComfyUI, puede incorporarse en flujos de trabajo de estudio que ya utilicen este ecosistema para otras tareas de generación de imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión. Un repo de 160,2 GB implica que los pesos completos en precisión alta no caben en ninguna GPU consumer; la variante w6a8 reduce el peso teórico a aproximadamente 0,75 bytes por parámetro, pero se desconoce el número de parámetros.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio, se requiere al menos una GPU de datacenter (A100 80 GB, H100 80 GB) o un conjunto multi-GPU para los pesos completos.
-- GPU consumer: no confirmado. Solo tendría cabida en RTX 4090 (24 GB) si la variante w6a8 y el pipeline de ComfyUI permiten carga por etapas o descarga parcial a RAM/CPU; no hay datos que lo verifiquen.
-- Despliegue: ComfyUI es el entorno declarado. No se documenta soporte para vLLM, TGI, llama.cpp ni Ollama (no aplican a un modelo de difusión de vídeo).
+- VRAM estimada: no disponible con precisión. El repositorio ocupa 172,2 GB, lo que sugiere que la inferencia requiere múltiples GPU o una GPU con memoria muy alta incluso con cuantización w6a8.
+- GPU recomendadas: no disponible. Por el tamaño del repositorio, se anticipan configuraciones con A100/H100 de 80 GB o multi-GPU; no se confirma compatibilidad con GPU de consumo.
+- GPU de consumo: no disponible. No se confirma que quepa en RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: ComfyUI (principal, según las etiquetas); no se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| darksidewalker/MiniMaxH3 | DiT vídeo+audio (merge w6a8) | no disponible | no aplica | GPL-3.0 + CC-BY-SA-4.0 + MiniMax H3 Community License | Hugging Face, gated |
-| Modelo base MiniMax H3 | DiT vídeo+audio | no disponible | no aplica | MiniMax H3 Community License Agreement | no disponible en la informacion proporcionada |
-| Alternativas de vídeo open source (p. ej. familias tipo CogVideoX, HunyuanVideo, Wan) | DiT vídeo | no disponible en esta busqueda | no aplica | variables | no verificado en esta busqueda |
-
-No se dispone de datos de rendimiento comparativo; la comparativa se limita a licencia y disponibilidad.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoría (generación de vídeo con audio) que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: sin parámetros, sin dataset, sin evaluación. No es apto para producción sin una validación propia previa.
-- Licencia triple y restrictiva: GPL-3.0 impone copyleft sobre el código distribuido; CC-BY-SA-4.0 impone compartir igual sobre la obra derivada; el MiniMax H3 Community License Agreement añade condiciones específicas. El uso comercial requiere revisión legal caso por caso.
-- Acceso gated: la descarga exige aceptar términos en Hugging Face, lo que puede bloquear automatizaciones y pipelines de CI.
-- Es un merge, no un modelo oficial: los pesos fusionados pueden degradar la coherencia temporal o la sincronización audio-vídeo respecto al original. No hay métricas que lo cuantifiquen.
-- Riesgo de alucinación visual y artefactos: inherente a los modelos de difusión de vídeo (parpadeos, deformaciones anatómicas, incoherencia entre fotogramas), agravado por la cuantización w6a8.
-- Sesgos: no documentados. Los sesgos del dataset original se heredan sin mitigación conocida.
-- Idiomas: no disponible; la cobertura lingüística de los prompts depende del codificador de texto, no especificado.
-- Tamaño de 160,2 GB: coste de almacenamiento y de transferencia significativo; inviable en entornos con cuotas de disco ajustadas.
-- Sin garantías de mantenimiento: 0 descargas y 11 likes en el momento de la consulta; proyecto de autor único sin historial de soporte.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Licencia compleja: la combinación GPL-3.0, CC-BY-SA-4.0 y MiniMax-H3 Community License Agreement impone obligaciones de copyleft y condiciones adicionales; es imprescindible revisar la licencia comunitaria antes de cualquier uso comercial.
+- Ausencia de documentación técnica: no se publican parámetros, contexto, dataset ni benchmarks, lo que dificulta evaluar su calidad y reproducibilidad.
+- Riesgo de alucinación visual y artefactos: como todo modelo generativo de vídeo, puede producir inconsistencias temporales, deformaciones y desalineación entre audio y vídeo.
+- Sesgos: no se documentan sesgos conocidos; al no haber información sobre el dataset, no es posible evaluar sesgos de representación.
+- Idiomas: no se especifican los idiomas soportados en prompts ni en audio generado.
+- Uso en producción: la falta de datos de latencia, throughput y estabilidad desaconseja su despliegue en producción sin una evaluación previa propia.
+- Origen del merge: al tratarse de un merge de pesos de terceros, la trazabilidad y la calidad respecto a los modelos originales no están garantizadas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/darksidewalker/MiniMaxH3
-- Árbol de ficheros: https://huggingface.co/darksidewalker/MiniMaxH3/tree/main
-- Referencias arXiv citadas en los tags (no documentación del modelo): https://arxiv.org/abs/1305.5870, https://arxiv.org/abs/0909.4061, https://arxiv.org/abs/2311.03099, https://arxiv.org/abs/2306.01708, https://arxiv.org/abs/2405.17461, https://arxiv.org/abs/2403.13257, https://arxiv.org/abs/2212.09849
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI
+- Hugging Face: https://huggingface.co/darksidewalker/MiniMaxH3
+- Referencias arXiv incluidas en las etiquetas:
+  - https://arxiv.org/abs/1305.5870
+  - https://arxiv.org/abs/0909.4061
+  - https://arxiv.org/abs/2311.03099
+  - https://arxiv.org/abs/2306.01708
+  - https://arxiv.org/abs/2405.17461
+  - https://arxiv.org/abs/2403.13257
+  - https://arxiv.org/abs/2212.09849

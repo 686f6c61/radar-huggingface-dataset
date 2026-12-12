@@ -2,109 +2,99 @@
 
 ## Resumen
 
-Indic ITN Small es un modelo seq2seq de 300 millones de parámetros desarrollado por altslate que resuelve un problema muy concreto en pipelines de reconocimiento automático del habla (ASR): convertir texto en forma hablada, tal y como lo transcribe un ASR, a forma escrita con dígitos. Por ejemplo, transforma "बिल एक हज़ार दो सौ पचास रुपये और पचास पैसे है" en "बिल ₹1,250.50 है". Es el inverso exacto de altslate/indic-tts-normalizer-small, del que deriva como modelo base.
+Indic ITN small es un modelo de normalización inversa de texto (inverse text normalization, ITN) desarrollado por altslate. Su función es transformar texto en forma hablada —tal y como lo produce un sistema de reconocimiento automático del habla (ASR)— en su forma escrita con dígitos: números, importes en rupias, horas, fechas, años, porcentajes, decimales, números de teléfono, rangos y marcadores de críquet. Es, por tanto, el modelo inverso de altslate/indic-tts-normalizer-small, del que deriva como modelo base.
 
-El modelo cubre diez lenguas de la India (hindi, bengalí, tamil, telugu, marathi, gujarati, kannada, malayalam, panyabí y urdu) y está pensado para colocarse como post-procesador de sistemas como IndicConformer, Whisper o MMS, donde la salida del ASR contiene números escritos con palabras y el usuario final espera cifras, importes en rupias, horas, fechas y porcentajes legibles.
+El modelo cubre diez lenguas de la India (hindi, bengalí, tamil, telugu, marati, guyaratí, canarés, malayalam, panyabí y urdu) y emplea una arquitectura de tipo T5 con aproximadamente 300 millones de parámetros (299.637.760 según los pesos en safetensors). Se distribuye bajo licencia Apache 2.0 en formatos safetensors y ONNX, lo que facilita su integración tanto en pipelines de transformers como en despliegues ligeros en el navegador mediante transformers.js.
 
-La revisión v3 (23 de noviembre de 2026) corrigió un problema de normalización Unicode en telugu: la revisión anterior se entrenó con la vocal ై descompuesta en dos puntos de código (U+0C46 U+0C56), mientras que el texto tecleado usa la forma NFC estándar (U+0C48), lo que hacía caer la precisión en telugu tecleado al 38 %. La v3 se reentrenó brevemente sobre los mismos datos en forma NFC y alcanza un 0,926 de coincidencia de dígitos en el test de frases de Wikipedia.
+Su relevancia práctica radica en que resuelve un problema concreto de posprocesado en sistemas de voz: convertir transcripciones como "बिल एक हज़ार दो सौ पचास रुपये और पचास पैसे है" en "बिल ₹1,250.50 है". La revisión v4 (diciembre de 2026) mejora el rendimiento en mensajes coloquiales mediante destilación on-policy, manteniendo resultados altos en frases de estilo enciclopédico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder tipo T5 (text2text), linaje ByT5 según los tags del repo |
-| Parámetros totales | 299.637.760 (aproximadamente 300 M) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible en la model card; el repo incluye pesos ONNX y safetensors, lo que permite cuantización posterior con herramientas estándar |
-| Idiomas soportados | hi, bn, ta, te, mr, gu, kn, ml, pa, ur (10 lenguas de la India) |
+| Arquitectura | T5 (text2text-generation), con variante de tipo ByT5 en las etiquetas del repo |
+| Parametros totales | 299.637.760 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuyen safetensors y ONNX) |
+| Idiomas soportados | hi, bn, ta, te, mr, gu, kn, ml, pa, ur |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-decoder de la familia T5, con 300 millones de parámetros y etiquetado en el repositorio como derivado de ByT5, lo que sugiere un tokenizador a nivel de byte o de carácter, adecuado para escrituras índicas con gran variedad de grafemas y combinaciones. La tarea es de normalización inversa de texto (ITN): recibe una frase en forma hablada y devuelve la misma frase con los números, horas, fechas, importes y porcentajes convertidos a dígitos ASCII, manteniendo el resto del texto intacto.
+El modelo es un transformer encoder-decoder de la familia T5, con unos 300 millones de parámetros, especializado en una tarea de seq2seq acotada: reescribir formas habladas en formas escritas con dígitos. Deriva del modelo altslate/indic-tts-normalizer-small (normalizador TTS, la dirección opuesta) y se etiqueta también con la familia ByT5, lo que sugiere un tratamiento a nivel de bytes o caracteres adecuado para escrituras índicas con gran variedad de code points Unicode.
 
-El entrenamiento se apoya en datos programáticos generados por reglas (frases con un solo número) y en el split de validación de Dakshina para las frases de Wikipedia, con las formas habladas producidas por reglas. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; el modelo base es altslate/indic-tts-normalizer-small, del que hereda la mayor parte del conocimiento lingüístico. La revisión v3 se obtuvo mediante un ajuste fino breve sobre datos en forma Unicode NFC, corrigiendo el desajuste que afectaba al telugu.
+La revisión v4 se obtuvo combinando la v3 con una variante afinada para mensajes mediante destilación on-policy: el modelo genera sus propias salidas y se le empuja hacia la v3 en entradas de estilo Wikipedia y hacia la variante de mensajes en entradas de estilo conversacional. La v3 (noviembre de 2026) corrigió un problema en telugu relacionado con la representación Unicode de la vocal ై (dos code points U+0C46 U+0C56 frente al estándar NFC U+0C48), que hacía que en texto tecleado solo acertara los dígitos en el 38 % de las frases del test A. Todas las entradas de evaluación están en NFC. No se usó ninguna frase de test para entrenamiento ni para elegir ajustes.
 
 ## Capacidades
 
-- Conversión de números escritos con palabras a dígitos ASCII, sin agrupación de millares (por ejemplo, 12951).
-- Conversión de importes en rupias con símbolo ₹ y agrupación india (₹1,23,456); los paise se convierten en decimales (₹1,250.50).
-- Conversión de porcentajes y decimales (दो पूर्णांक पाच a 2.5, दो दशमलव पाँच प्रतिशत a 2.5%).
-- Normalización de horas (चार बजकर तीस मिनट a 4:30) conservando marcadores como सुबह o दोपहर.
-- Normalización de fechas y años (19 एप्रिल 2003, 1971), manteniendo el nombre del mes como palabra.
-- Unión de secuencias de dígitos sueltos en un único número, útil para números de teléfono y de tren.
-- Conservación de unidades y frases de críquet alrededor de los dígitos (145 किलोमीटर, 6 विकेट पर 245 रन).
-- Conservación deliberada de ordinales como palabras (రెండవ, ஒன்றாம்).
-- Procesamiento de entradas con o sin puntuación, pensado para salidas de ASR que no incluyen signos.
-- Soporte multilingüe en diez lenguas índicas mediante prefijo de idioma en la entrada (`<código>-itn: <texto>`).
-- No se documentan capacidades de tool calling, agentes, visión ni audio; el modelo es exclusivamente de normalización de texto.
+- Normalización inversa de números cardinales y ordinales (los ordinales se mantienen como palabras por diseño, p. ej. రెండవ, ஒன்றாம்).
+- Conversión de importes en rupias con agrupación india y símbolo ₹ (p. ej. ₹1,23,456) y de paise a decimales (₹1,250.50).
+- Normalización de horas y minutos a formato 4:30, fechas, años, porcentajes (37 %), decimales (2.5) y números de teléfono dígito a dígito.
+- Manejo de rangos, marcadores de críquet y cantidades con ceros internos.
+- Soporte multilingüe para diez lenguas índicas en una sola pasada.
+- Integración como posprocesador de ASR (IndicConformer, Whisper, MMS, etc.).
+- Ejecución en navegador mediante transformers.js (demo en Spaces).
+- No dispone de tool calling, capacidades de agente, visión ni audio; es un modelo puramente texto-a-texto.
 
 ## Casos de uso
 
-- Post-procesado de ASR en atención al cliente: tras un motor como IndicConformer o Whisper, el modelo convierte "दो हज़ार पाँच सौ रुपये" en "₹2,500" en la transcripción, de modo que el agente o el sistema de tickets recibe cifras utilizables directamente.
-- Subtitulado y transcripción de reuniones: las actas generadas a partir de audio en hindi, tamil o bengalí quedan con horas, fechas y cantidades legibles, sin necesidad de revisión manual de cada número.
-- Extracción de entidades numéricas en pipelines de datos: al normalizar previamente los números, los extractores posteriores (regex, NER, parsers de importes) funcionan sobre texto con dígitos y reducen errores.
-- Dominio financiero y banca por voz: los importes en rupias y los decimales de paise se convierten con el formato indio correcto (₹1,23,456), lo que facilita el registro contable y la validación automática.
-- Accesibilidad y lectura de documentos: transcripciones de audiolibros, noticias o avisos leídos en voz alta se transforman en texto escrito con cifras, más fácil de recorrer visualmente.
-- Localización de contenidos de críquet y deportes: frases como "6 विकेट पर 245 रन" conservan la estructura y solo convierten las cifras, lo que permite publicar marcadores y estadísticas sin retoques manuales.
-- Preprocesado para TTS: al ser el inverso del normalizador TTS del mismo autor, permite ida y vuelta entre forma hablada y escrita para pruebas, evaluación o generación de datasets alineados.
+- Posprocesado de transcripciones ASR: tras un modelo como IndicConformer o Whisper, se aplica este ITN para que la salida muestre "₹1,250" y "4:30" en lugar de las palabras, mejorando la legibilidad de actas, subtítulos y notas de reuniones.
+- Atención al cliente por voz: convierte importes, fechas de entrega y números de pedido dictados por el usuario en formato digital, lo que permite extraer entidades numéricas de forma fiable antes de pasarlas a un CRM o a un sistema de tickets.
+- Dominio financiero y banca: normaliza cantidades habladas en rupias y paise (incluida la agrupación india lakh/crore) para registros de transacciones, conciliación o formularios asistidos por voz.
+- Accesibilidad y dictado: permite que usuarios que dictan en lenguas índicas obtengan texto con cifras correctas en correos, mensajes y documentos, sin tener que teclear los números manualmente.
+- Subtitulado y transcripción de medios: aplica el ITN a transcripciones de noticias, retransmisiones deportivas (marcadores de críquet) y programas de radio para publicar subtítulos con cifras estándar.
+- Logística y transporte: normaliza horarios y números de plataforma dictados ("सुबह आठ बजकर पंद्रह मिनट", "प्लेटफॉर्म तीन") en sistemas de información al viajero o asistentes de voz en estaciones.
+- Despliegue ligero en el navegador: al estar disponible en ONNX y con demo en transformers.js, puede integrarse en aplicaciones web que normalicen texto localmente sin enviar datos a un servidor.
 
 ## Benchmarks y rendimiento
 
-La métrica empleada es la coincidencia de dígitos: los dígitos de la salida, en orden, deben coincidir con los de la referencia (se ignoran separadores, de modo que ₹1,250 y Rs 1250 cuentan como iguales). Es una métrica estricta: un número de más o de menos invalida la frase.
+La métrica empleada es la coincidencia de dígitos: los dígitos de la salida, en orden, deben coincidir con los de la referencia (separadores ignorados, de modo que ₹1,250 y Rs 1250 cuentan como iguales). Es una métrica estricta: un número de más o de menos invalida la frase.
 
-| Test | Este modelo (v3) | indic-punct ITN (reglas, 2022) | Entrada sin cambios |
-|---|---|---|---|
-| A: frases de Wikipedia (568, split de validación de Dakshina) | 0,926 | 0,389 | 0 |
-| B: mensajes (263, forma hablada generada por LLM y validada por juez) | 0,468 | 0,281 | 0 |
-| Frases programáticas reservadas, un número (2.194) | 0,987 | 0,554 | 0,076 |
-| Frases programáticas reservadas, números con ceros internos (300) | 0,993 | no disponible | no disponible |
+| Test | Este modelo (v4) | v3 | indic-punct ITN (reglas, 2022) | Entrada sin cambios |
+|---|---|---|---|---|
+| A: frases de Wikipedia (568, split de validación Dakshina) | 0.923 | 0.926 | 0.389 | 0 |
+| B: mensajes (263, forma hablada generada por LLM y validada por juez) | 0.513 | 0.468 | 0.281 | 0 |
+| B, 189 filas con referencia confirmada por chequeo estricto | 0.646 | 0.598 | 0.381 | 0 |
+| Frases programáticas reservadas, un número (2.194) | 0.985 | 0.987 | 0.554 | 0.076 |
+| Frases programáticas reservadas, números con ceros internos (300) | 0.990 | 0.993 | – | – |
+| Frases programáticas reservadas, varios números (1.000) | 0.969 | 0.965 | – | – |
 
-Resultados por idioma (este modelo / indic-punct):
-
-| Test | hi | bn | ta | te | mr | gu | kn | ml | pa | ur |
-|---|---|---|---|---|---|---|---|---|---|---|
-| A | 0,93/0,82 | 0,95/0,63 | 0,86/0,23 | 0,91/0,43 | 0,91/0,54 | 0,91/0,18 | 0,96/0,23 | 0,97/0,19 | 0,96/0,65 | 0,90/0 |
-| B | 0,50/0,50 | 0,61/0,50 | 0,61/0,43 | 0,35/0,15 | 0,40/0,35 | 0,57/0,25 | 0,21/0,11 | 0,30/0,20 | 0,35/0,20 | 0,57/0 |
-
-El autor advierte que el test B debe leerse con cautela: el 56 % de las formas habladas generadas por LLM se descartaron por leer mal el número y algunas aceptadas siguen siendo incorrectas, de modo que parte de la distancia hasta 1,0 está en las referencias. Excluyendo los ordinales, que el modelo conserva como palabras por diseño, la puntuación en B sube a 0,520. Los fallos reales en B son lecturas coloquiales o dígito a dígito (bengalí "ত্রিশ দুই" para 32), cadenas largas leídas una a una (un número de tren "एक दो तीन चार पाँच" salió como 123445) y algunos importes en lakh en telugu. El test A usa el propio estilo de lectura del modelo, por lo que mide frases reales pero no otras formas de decir un número.
+Resultados por lengua en el test A (este modelo / indic-punct): hi .95/.82, bn .91/.63, ta .84/.23, te .89/.43, mr .93/.54, gu .93/.18, kn .94/.23, ml .97/.19, pa .96/.65, ur .90/0. En el test B: hi .59/.50, bn .61/.50, ta .65/.43, te .38/.15, mr .45/.35, gu .57/.25, kn .21/.11, ml .40/.20, pa .40/.20, ur .63/0. indic-punct no cubre urdu.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 0,6 GB de pesos, más overhead de activaciones y del runtime; en la práctica cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- En cuantización de 8 bits o 4 bits, el modelo ocupa del orden de 300 MB o 150 MB respectivamente, apto para CPU y dispositivos de borde.
-- GPU recomendadas: cualquier GPU moderna sirve; para lotes grandes en producción, una A100 o H100 permiten alto throughput, aunque el modelo es lo bastante pequeño para no necesitarlas. Una RTX 4090 o una RTX 3060 son suficientes para servicio interactivo.
-- Cabe en GPU consumer: sí, en todas las gamas actuales, e incluso en CPU con latencias aceptables para post-procesado por frase.
-- Opciones de despliegue: transformers (librería nativa), ONNX Runtime (el repo incluye pesos ONNX), text-generation-inference (el tag endpoints_compatible lo indica), y exportación a llama.cpp u Ollama si se convierte a GGUF. También se puede ejecutar en el navegador con transformers.js, como hace la demo del autor.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (300 M) se espera un coste por frase bajo, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: con 300 millones de parámetros, en fp32 ocupa aproximadamente 1,2 GB de pesos; en fp16 unos 0,6 GB; en cuantizaciones de 8 bits alrededor de 0,3-0,4 GB. El repositorio completo ocupa 10,5 GB por incluir múltiples artefactos (safetensors y ONNX).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior permite inferencia en fp16 con holgura. Para lotes grandes o servicio de alta concurrencia, A100 o H100 aportan mayor throughput, aunque el modelo es pequeño y no las requiere.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 2 GB o más de VRAM, e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers (pipeline text2text-generation), ONNX Runtime, transformers.js en navegador, Text Generation Inference (el repo está marcado como compatible con endpoints), y servidores de inferencia genéricos capaces de cargar modelos T5.
+- Latencia y throughput: no se publican cifras concretas en la información disponible; por el tamaño del modelo se espera latencia de decenas de milisegundos por frase en GPU consumer, pero no hay datos oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Idiomas |
 |---|---|---|---|---|---|
-| Indic ITN Small (este) | 300 M | no disponible | Seq2seq neuronal, 10 lenguas índicas | Apache 2.0 | Hugging Face, ONNX, transformers.js |
-| indic-punct ITN | Basado en reglas | no aplica | Reglas deterministas, 2022 | no disponible | Paquete de PyPI |
-| Indic TTS Normalizer Small (modelo base) | 300 M | no disponible | Seq2seq inverso (texto a forma hablada) | Apache 2.0 | Hugging Face |
+| altslate/indic-itn-small (este) | ~300 M | No disponible | Neuronal (T5), 10 lenguas índicas | Apache 2.0 | hi, bn, ta, te, mr, gu, kn, ml, pa, ur |
+| altslate/indic-tts-normalizer-small | ~300 M | No disponible | Neuronal (T5), dirección inversa (texto a forma hablada) | Apache 2.0 | Lenguas índicas |
+| indic-punct (ITN basado en reglas, 2022) | No aplica (reglas) | No aplica | Basado en reglas | No disponible | Sin urdu |
 
-Frente a indic-punct, el modelo neuronal obtiene una coincidencia de dígitos claramente superior en todos los tests (0,926 frente a 0,389 en el test A; 0,468 frente a 0,281 en el B) y cubre urdu, que la herramienta de reglas no soporta. Frente a su modelo base, la diferencia es de dirección: uno normaliza de escrito a hablado y este de hablado a escrito.
+Frente a indic-punct, el modelo neuronal obtiene una coincidencia de dígitos notablemente superior en todos los tests publicados (0.923 frente a 0.389 en el test A; 0.513 frente a 0.281 en el test B) y cubre urdu, que la herramienta de reglas no soporta. No se dispone de datos de benchmarks frente a otros normalizadores neuronales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación numérica: el modelo puede producir dígitos incorrectos en cadenas largas leídas dígito a dígito; el autor documenta un caso en el que "एक दो तीन चार पाँच" se convirtió en 123445.
-- Los ordinales se conservan como palabras por diseño; si el pipeline necesita ordinales en dígitos, habrá que post-procesarlos aparte.
-- El rendimiento en mensajes informales (test B) es sensiblemente inferior al de frases de Wikipedia (0,468 frente a 0,926), con especial debilidad en canarés (0,21) y malayalo (0,30).
-- El test B tiene referencias parcialmente erróneas por construcción, pero eso no elimina el riesgo real de fallos en registros coloquiales.
-- Dependencia de la forma Unicode: la revisión anterior fallaba en telugu tecleado en NFC; aunque la v3 lo corrige, conviene verificar la normalización Unicode del texto de entrada en producción.
-- Cobertura limitada a diez lenguas índicas; no soporta otras lenguas ni escrituras fuera de ese conjunto.
-- No se documentan sesgos específicos, pero al derivar de un modelo base entrenado con datos índicos puede heredar sesgos de representación entre lenguas y registros.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre exactitud en dominios críticos; en contextos financieros o médicos conviene validar la salida.
-- No se dispone de información sobre longitud máxima de contexto, por lo que frases muy largas podrían truncarse sin aviso.
+- Los ordinales se mantienen como palabras por diseño (రెండవ, ஒன்றாம்); si se necesitan cifras ordinales, el modelo no las produce.
+- El rendimiento en mensajes coloquiales es moderadamente bajo (0.513 en el test B); parte de esa brecha se debe a referencias imperfectas generadas por LLM, pero los fallos en lecturas coloquiales y dígito a dígito (p. ej. bengalí "ত্রিশ দুই" para 32) y en algunos importes lakh en telugu son reales.
+- El test A usa formas habladas generadas con el propio estilo de lectura del modelo, por lo que mide frases reales pero no otras maneras de decir un número.
+- Riesgo de alucinación: al ser un modelo generativo seq2seq, puede introducir o alterar dígitos en entradas ambiguas o fuera de distribución; conviene validar la salida en contextos críticos (finanzas, salud).
+- Cobertura limitada a diez lenguas índicas; no soporta otras lenguas ni escrituras.
+- La longitud de contexto no está documentada; entradas muy largas pueden truncarse o degradar la calidad.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda conservar los avisos de atribución y verificar las condiciones de los modelos base y de los datos de entrenamiento.
+- En producción, aplicar normalización Unicode NFC a la entrada, dado el problema documentado en telugu con code points no compuestos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/indic-itn-small
 - Modelo base (normalizador TTS): https://huggingface.co/altslate/indic-tts-normalizer-small
-- Demo en el navegador (modo "Spoken → text"): https://huggingface.co/spaces/altslate/indic-tts-normalizer
-- indic-punct en PyPI: https://pypi.org/project/indic-punct/
+- Demo en Spaces (modo "Spoken → text"): https://huggingface.co/spaces/altslate/indic-tts-normalizer
+- indic-punct (herramienta de reglas comparada): https://pypi.org/project/indic-punct/

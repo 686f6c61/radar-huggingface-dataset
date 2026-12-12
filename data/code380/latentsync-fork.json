@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "code380/LatentSync-fork",
+  "slug": "code380-latentsync-fork",
+  "author": "code380",
+  "url": "https://huggingface.co/code380/LatentSync-fork",
+  "created_at": "2026-12-12T04:28:34.000Z",
+  "updated_at": "2026-12-12T04:28:34.000Z",
+  "license": "openrail++",
+  "license_family": "oss",
+  "pipeline_tag": "video-to-video",
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "video-to-video",
+    "arxiv:2412.09262",
+    "license:openrail++",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8032491812,
+  "storage_human": "8.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

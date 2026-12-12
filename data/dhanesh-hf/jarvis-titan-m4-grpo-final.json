@@ -53,11 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Astrophysics Mar 2025 - arXiv",
-      "url": "http://arxiv.org/list/astro-ph/2025-03?skip=375&show=2000",
-      "snippet": "Title: Dark Energy Survey: implications for cosmological expansion models from the final DES Baryon Acoustic Oscillation and Supernova data. DES ..."
-    }
-  ]
+  "sources": []
 }

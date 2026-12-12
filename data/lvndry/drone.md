@@ -2,94 +2,111 @@
 
 ## Resumen
 
-drone-v1 es un clasificador de tonalidad musical (key detection) desarrollado por el usuario lvndry. Con solo 109.128 parámetros, resuelve la tarea de identificar la tónica y el modo (mayor o menor) de una pista de audio a partir de un espectrograma constant-Q. El modelo produce 24 clases (12 tónicas por 2 modos) y se distribuye con pesos en PyTorch y ONNX bajo licencia MIT.
+drone-v2 es un modelo de detección de tonalidad musical (key detection) desarrollado por lvndry, pensado específicamente para software de DJ. Dada una pista de audio, el modelo identifica una de las 24 tonalidades posibles (12 tónicas en modo mayor o menor) junto con una puntuación softmax para cada una. Su relevancia radica en que consigue una precisión competitiva con un coste computacional mínimo: apenas 109.128 parámetros y 0,44 MB de pesos en float32.
 
-El modelo sigue la arquitectura K10 descrita por el autor como referencia para MIREX 2026 y se ha reentrenado sobre 1.363 pistas de música electrónica de baile (EDM) del catálogo Beatport. Su relevancia radica en que, según el autor, es el modelo más pequeño en superar la referencia nativa de libkeyfinder (69,35 % MIREX) sobre el conjunto de evaluación GiantSteps de 604 pistas, con un 73,58 % MIREX ponderado.
+La arquitectura es una red convolucional (CNN) que opera sobre un espectrograma de transformada Q constante (constant-Q transform) de la pista completa, promediando a lo largo del tiempo. Esto le permite procesar pistas de duración completa sin necesidad de segmentación manual, y ejecutarse en unos 60 ms por núcleo de CPU para una pista de dos minutos (57 ms corresponden a la red).
 
-No se trata de un modelo de lenguaje: es un clasificador de audio especializado, sin capacidades de generación de texto, razonamiento, código ni tool calling. Su ámbito es exclusivamente el análisis tonal de audio musical.
+El modelo se distribuye con licencia MIT, en formatos PyTorch y ONNX, e incluye una versión anterior (drone-v1) en el mismo repositorio. Está integrado en Euphoria, una aplicación de DJ de código abierto, y está diseñado para funcionar en cualquier entorno donde se pueda ejecutar PyTorch, ONNX Runtime o unas pocas líneas de código nativo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN sobre espectrograma constant-Q (arquitectura K10) |
-| Parámetros totales | 109.128 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (ventana de 320 frames en entrenamiento; en inferencia, cualquier longitud >= 1 frame) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (modelo de audio) |
+| Arquitectura | CNN sobre espectrograma de transformada Q constante |
+| Parametros totales | 109.128 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa la pista completa promediando en el tiempo) |
+| Tipos de cuantizacion | float32 (0,44 MB de pesos); ONNX disponible |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt) y ONNX (opset 18) |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal convolucional (CNN) que opera sobre un espectrograma constant-Q de 192 bins (24 bins por octava, ventana central de las filas 8 a 199 de un CQT de 208 bins). La entrada es `(batch, 192, frames)` y la cabeza del modelo agrega la dimensión temporal mediante pooling, por lo que admite secuencias de cualquier longitud mayor o igual a un frame. La salida son 24 logits correspondientes a 12 tónicas por 2 modos (0 = mayor, 1 = menor).
+drone-v2 es una red neuronal convolucional que recibe como entrada un espectrograma de transformada Q constante de la pista completa y produce 24 logits, uno por cada tonalidad posible. La red promedia la información a lo largo del tiempo, lo que le permite manejar pistas de duración arbitraria sin segmentación explícita. Con 109.128 parámetros, el modelo está optimizado para inferencia en CPU: la red tarda unos 57 ms en una pista de dos minutos en un núcleo de Apple M5.
 
-El entrenamiento se realizó con el protocolo K10: recortes de 320 frames, desplazamiento de ±4 semitones implementado como un re-slice exacto con etiqueta transpuesta, optimizador AdamW con tasa de aprendizaje 1e-3, scheduler coseno durante 120 épocas, batch de 32 y entropía cruzada estándar. El conjunto de datos son 1.363 previews de 2 minutos del Beatport EDM Key Dataset (933 en modo menor, 430 en mayor), con anotaciones bajo CC BY-SA 4.0 y audio propiedad de Beatport. No se menciona uso de RLHF, DPO ni técnicas de decodificación especulativa.
+Los datos de entrenamiento no se detallan en la información disponible más allá de que la mayor parte del audio de entrenamiento consiste en clips de 30 segundos o previews, y que los 604 previews de GiantSteps no comparten ninguna pista con el conjunto de entrenamiento. No se especifica el número total de tokens ni la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO (no aplicables a este tipo de modelo). La innovación técnica destacable es el uso de la transformada Q constante combinada con una CNN extremadamente compacta, que logra resultados comparables a modelos mucho mayores (como KeyMyna, de 22M de parámetros) en el dominio de la música electrónica de baile.
 
 ## Capacidades
 
-- Clasificación de tonalidad musical en 24 clases (12 tónicas × mayor/menor) a partir de audio mono a 22.050 Hz.
-- Extracción de características mediante `librosa.cqt` con 24 bins por octava, `fmin` ≈ 25,957 Hz, hop 4096 y amplitud `log1p`.
-- Inferencia sobre secuencias de longitud variable gracias al pooling temporal de la cabeza.
-- Exportación ONNX con batch dinámico y paridad verificada en CPU.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio general ni capacidades multilingües.
-- No es un modelo generativo: no produce texto ni explicaciones, solo logits de clasificación.
+- Detección de tonalidad musical: identifica una de 24 tonalidades (12 tónicas mayores o menores) con puntuación softmax por clase.
+- Procesamiento de pistas completas: promedia la información a lo largo del tiempo, por lo que funciona con pistas de duración arbitraria.
+- Inferencia en CPU: unos 60 ms por núcleo para una pista de dos minutos (57 ms de red).
+- Despliegue multiplataforma: disponible en PyTorch, ONNX Runtime y código nativo.
+- Integración con software de DJ: pensado para Euphoria y flujos de trabajo de mezcla armónica.
+- Confianza por pista: genera una puntuación que permite filtrar detecciones de alta confianza (usada en Euphoria para marcar dos de cada tres pistas como alta confianza).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de audio, no un modelo generativo.
 
 ## Casos de uso
 
-- Organización automática de bibliotecas musicales: etiquetar cada pista con su tonalidad para permitir filtros y listas inteligentes en reproductores o servicios de streaming, aprovechando el bajo coste computacional del modelo (109.128 parámetros).
-- Mezcla armónica para DJ: detectar la tonalidad de cada tema en un set y sugerir transiciones compatibles (por ejemplo, tónica relativa o quinta), integrándolo en herramientas de planificación de sesiones.
-- Análisis de catálogo en sellos discográficos: procesar lotes de previews de EDM para generar metadatos tonales de forma masiva, dado que el modelo se entrenó específicamente sobre ese género.
-- Recomendación musical basada en compatibilidad tonal: enriquecer sistemas de recomendación con la tonalidad como señal adicional para agrupar temas que suenan bien juntos.
-- Preprocesado para herramientas de producción musical: alimentar DAWs o plugins que necesiten una estimación rápida de la tonalidad antes de aplicar correcciones o armonizaciones.
-- Investigación en MIR (Music Information Retrieval): servir como línea base ligera y reproducible (MIT, ONNX, CPU) para comparar nuevos métodos de detección de tonalidad en el benchmark GiantSteps.
-- Despliegue en dispositivos con recursos limitados: al ser un modelo de 109.128 parámetros exportable a ONNX, puede ejecutarse en CPU o en entornos embebidos sin GPU dedicada.
+- Mezcla armónica en software de DJ: el modelo detecta la tonalidad de cada pista de la biblioteca para sugerir mezclas compatibles según la rueda Camelot, con una precisión del 90,6% en tonalidades usables (exacta o a una quinta) sobre pistas de referencia.
+- Etiquetado automático de bibliotecas musicales: procesar colecciones completas de pistas en CPU para añadir metadatos de tonalidad, gracias a su velocidad de 0,3 s por pista de dos minutos en un núcleo de Apple M5.
+- Integración en aplicaciones de DJ de código abierto: Euphoria ya lo utiliza para mostrar la tonalidad y la confianza de cada pista, lo que permite al DJ decidir sobre la marcha.
+- Herramientas de análisis musical para producción: detectar la tonalidad de samples o loops para facilitar la composición y la armonización.
+- Sistemas de recomendación musical: usar la tonalidad como característica para sugerir transiciones o listas de reproducción coherentes armónicamente.
+- Análisis de catálogos en servidores sin GPU: al ejecutarse en ONNX Runtime o código nativo, puede desplegarse en entornos con recursos limitados sin necesidad de aceleradores hardware.
+- Verificación cruzada de detecciones: comparar la salida del modelo con otros detectores (rekordbox, Mixed In Key) para identificar pistas ambiguas o con cambios de tonalidad.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre GiantSteps (held-out, 604 pistas), una evaluación por semilla:
+Resultados declarados por el autor (no verificados):
 
-| Semilla | Exact | MIREX (ponderado) |
-|---|---|---|
-| 13 | 68,5 % | 74,8 % |
-| 37 | 66,1 % | 73,0 % |
-| 73 | 65,7 % | 72,9 % |
-| Media | 66,8 % | 73,58 % |
+| Detector | Etiquetas originales GiantSteps (604) | Etiquetas expertas (571) | Etiquetas expertas, pistas de tonalidad única (457) |
+|---|---:|---:|---:|
+| libkeyfinder 2.2.8 | 60,4% | 69,9% | 76,2% |
+| madmom KEY_CNN | 67,9% | 77,4% | 83,4% |
+| drone-v1 | 68,5% | 77,4% | 83,4% |
+| drone-v2 | 69,9% | 80,7% | 88,0% |
 
-El checkpoint distribuido (`drone-v1.pt`) corresponde a la semilla 13. Según el autor, supera la referencia nativa de libkeyfinder (69,35 % MIREX) sobre el mismo conjunto. Estos resultados no están verificados de forma independiente (`verified: false` en el model-index).
+Métricas adicionales declaradas para drone-v2:
+
+| Métrica | Valor |
+|---|---|
+| Exactitud en GiantSteps+ (pistas de tonalidad única, 457) | 87,96% |
+| Exactitud en GiantSteps original (604) | 69,87% |
+| Puntuación ponderada MIREX en GiantSteps original | 75,45 |
+| Exactitud en FMAKv2 (500 pistas de géneros mixtos) | 75,0% |
+| Tonalidad usable (exacta o a una quinta) en GiantSteps+ single-key | 90,6% |
+| Tonalidad usable en GiantSteps original | 75,8% |
+
+En FMAKv2, drone-v2 obtiene 75,0% de exactitud frente al 65,4% de drone-v1 (72,4% y 77,6% en los dos paneles de 250 pistas). En las pistas de tonalidad única con etiquetas expertas, drone-v2 supera a libkeyfinder en 11,8 puntos (intervalo de confianza del 95%: 8,1 a 15,5) y a drone-v1 en 4,6 puntos (2,0 a 7,4). En la mitad de esas pistas nunca usada para decisiones de desarrollo, las diferencias son de 12,4 y 6,2 puntos respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 109.128 parámetros, los pesos ocupan aproximadamente 0,4 MB en FP32.
-- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. Funciona en GPU convencionales (RTX 4090, A100, H100) pero no las aprovecha de forma significativa.
-- Cabe en cualquier GPU de consumo e incluso en entornos embebidos sin acelerador.
-- Opciones de despliegue: PyTorch nativo, ONNX Runtime (opset 18, batch dinámico, paridad CPU verificada) y el wrapper `Predictor` del paquete `drone`.
-- Latencia y throughput: no disponibles en la información proporcionada. El coste dominante en producción será probablemente la decodificación de audio y el cálculo del CQT con `librosa`, no la inferencia del modelo.
+- VRAM estimada: no aplica; el modelo está diseñado para CPU. Los pesos float32 ocupan 0,44 MB.
+- GPU recomendadas: no necesarias; cualquier CPU moderna es suficiente. No se han publicado requisitos de GPU.
+- Cabe en cualquier GPU consumer y en cualquier CPU: el modelo es extremadamente ligero.
+- Opciones de despliegue: PyTorch, ONNX Runtime, código nativo, paquete Python `drone-key` (requiere ffmpeg para decodificar audio).
+- Latencia y throughput: unos 0,3 s por pista de dos minutos en un núcleo de Apple M5, de los cuales 57 ms corresponden a la red; el resto es decodificación de audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Enfoque | MIREX (GiantSteps 604) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| drone-v1 | 109.128 | CNN sobre CQT | 73,58 % (media, no verificado) | MIT | Hugging Face, PyTorch y ONNX |
-| libkeyfinder (referencia nativa) | no disponible | Algoritmo clásico | 69,35 % (según el autor) | no disponible en la información | Biblioteca de código abierto |
-| Otros modelos de key detection | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Enfoque | Exactitud (GiantSteps+ single-key) | Licencia |
+|---|---|---:|---:|---|
+| drone-v2 | 109.128 | CNN + CQT | 88,0% | MIT |
+| drone-v1 | no disponible | CNN + CQT | 83,4% | MIT |
+| madmom KEY_CNN | no disponible | CNN | 83,4% | no disponible |
+| libkeyfinder 2.2.8 | no disponible | Algoritmo clásico | 76,2% | no disponible |
+| KeyMyna | 22M | no disponible | no disponible (72,0% en GiantSteps original) | no disponible |
 
-La única comparación disponible en la información proporcionada es con libkeyfinder; no se aportan datos de otros modelos neuronales de detección de tonalidad.
+En las etiquetas originales de GiantSteps, KeyMyna (22M de parámetros) reporta un 72,0% de exactitud, por encima del 69,9% de drone-v2, según los datos declarados por el autor. No se dispone de comparación con Mixed In Key: los resultados publicados de este (85-89% exacto) proceden de otras pistas, etiquetas y criterios de puntuación, por lo que no son comparables.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente sobre previews de 2 minutos de música EDM de Beatport; se espera una precisión menor en grabaciones largas y de géneros diversos, tal como advierte el propio autor.
-- Los valores de softmax no están calibrados, por lo que no deben interpretarse como probabilidades fiables sin un post-procesado de calibración.
 - Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente.
-- El modelo solo devuelve tonalidad y modo; no detecta tempo, estructura, instrumentos ni otras propiedades musicales.
-- No es un modelo de lenguaje ni generativo: no admite prompts, texto, tool calling ni razonamiento.
-- El audio de entrenamiento es propiedad de Beatport; las anotaciones son CC BY-SA 4.0. La licencia MIT del modelo no exime de posibles restricciones sobre los datos de entrenamiento en usos derivados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación comunitaria.
-- No se dispone de información sobre sesgos, robustez ante ruido, recodificaciones o fragmentos muy cortos.
+- GiantSteps no es un test ciego para esta familia de modelos: se usó durante el desarrollo de Drone, aunque nunca para entrenar.
+- Las puntuaciones softmax no son probabilidades: un valor de 0,8 no significa que la tonalidad sea correcta el 80% de las veces.
+- Una pista que cambia de tonalidad recibe la tonalidad que la red escucha con mayor frecuencia; no se modelan modulaciones.
+- La exactitud en pistas completas de 6 a 10 minutos no se ha medido por separado; la mayoría del audio de entrenamiento son clips de 30 segundos o previews.
+- El modelo está optimizado para música electrónica de baile; en géneros mixtos (FMAKv2) la exactitud baja al 75,0%.
+- No se dispone de información sobre sesgos por género musical, artista o región geográfica.
+- Licencia MIT: permite uso comercial sin restricciones adicionales conocidas, pero se recomienda revisar el repositorio para condiciones de atribución.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lvndry/drone
-- Repositorio fuente y documentación de entrenamiento: https://github.com/lvndry/drone/blob/main/docs/training.md
-- Repositorio GitHub del proyecto: https://github.com/lvndry/drone
+- Hugging Face: https://huggingface.co/lvndry/drone
+- Repositorio GitHub: https://github.com/lvndry/drone
+- Aplicación Euphoria: https://github.com/lvndry/euphoria
+- GiantSteps+ expert re-annotation: https://zenodo.org/records/4153506
+- FMAKv2: https://zenodo.org/records/12759100
+- Documentación de uv: https://docs.astral.sh/uv/

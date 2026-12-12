@@ -5,7 +5,7 @@
   "author": "SC117",
   "url": "https://huggingface.co/SC117/Spark-X2.5-4B-abliterated-FIT-GGUF",
   "created_at": "2026-09-06T05:45:35.000Z",
-  "updated_at": "2026-10-03T10:26:46.000Z",
+  "updated_at": "2026-12-11T14:40:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 34,
-  "downloads_30d": 1929,
+  "downloads_30d": 1944,
   "trending_score": 10,
   "parameters": 4112079360,
   "parameters_human": "4.11B",

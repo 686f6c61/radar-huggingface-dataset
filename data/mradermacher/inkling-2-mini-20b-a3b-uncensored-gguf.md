@@ -2,94 +2,103 @@
 
 ## Resumen
 
-Inkling-2-Mini-20B-A3B-Uncensored-GGUF es una distribucion en formato GGUF del modelo Inkling-2-Mini-20B-A3B-Uncensored, publicado por el usuario mradermacher a partir de los pesos originales de Nitral-AI. Se trata de una variante "uncensored" (sin los filtros de rechazo habituales) de un modelo de lenguaje conversacional con arquitectura de mezcla de expertos (MoE), con aproximadamente 19.950 millones de parametros totales y, segun el sufijo "A3B" del nombre, unos 3.000 millones de parametros activos por token.
+Inkling-2-Mini-20B-A3B-Uncensored-GGUF es una distribución de pesos en formato GGUF del modelo Nitral-AI/Inkling-2-Mini-20B-A3B-Uncensored, publicada por mradermacher, un conocido mantenedor de cuantizaciones estáticas para llama.cpp. El modelo subyacente es un transformer de mezcla de expertos (MoE) con aproximadamente 19.950 millones de parámetros totales y una arquitectura que, por el sufijo "A3B", declara unos 3.000 millones de parámetros activos por token. La variante "Uncensored" indica que el modelo base ha sido desalineado o desprovisto de los filtros de rechazo habituales, y la etiqueta "vision" sugiere capacidades multimodales a través de los ficheros mmproj incluidos.
 
-El interes de esta publicacion es practico: mradermacher ofrece una bateria de cuantizaciones estaticas (desde Q2_K hasta F16, incluyendo IQ4_XS y Q4_K_M) que permiten ejecutar un modelo de ~20B parametros MoE en hardware de consumo, algo inviable con los pesos originales en precision completa. El repositorio ocupa 13,3 GB y fue creado el 9 de diciembre de 2026.
+El repositorio ofrece un conjunto completo de cuantizaciones estáticas (desde Q2_K hasta Q8_0, más IQ4_XS) junto con dos versiones del proyector multimodal (mmproj-f16 y mmproj-Q8_0), lo que permite desplegar el modelo en hardware de consumo con llama.cpp u Ollama. La licencia declarada es Apache 2.0, lo que facilita su uso comercial, aunque la naturaleza "uncensored" del modelo exige una revisión de seguridad propia en producción.
 
-La informacion disponible es limitada: no se especifican licencia, idiomas soportados, pipeline ni resultados de benchmarks, por lo que muchos campos de esta ficha se marcan como "no disponible". El modelo esta etiquetado como conversacional y compatible con endpoints, lo que sugiere uso en despliegues de chat via APIs tipo llama.cpp.
+La relevancia de esta ficha radica en que concentra en un único repositorio los artefactos necesarios para ejecutar un MoE de ~20B con visión en equipos locales, algo poco habitual en modelos de este tamaño. No obstante, la información pública disponible es escasa: no se detallan la longitud de contexto, la composición del dataset de entrenamiento ni resultados de benchmarks, por lo que muchos campos de esta ficha se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, inferida del sufijo A3B y del nombre; detalles no disponibles |
-| Parametros totales | 19.953.319.680 (~20B) |
-| Parametros activos | ~3B (inferido del sufijo "A3B"; no confirmado en la informacion) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), con módulo de visión (mmproj) |
+| Parametros totales | 19.953.319.680 (~19,95 B) |
+| Parametros activos | ~3 B (según el sufijo "A3B"; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con convert_type hf) |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en f16 y Q8_0 |
+| Idiomas soportados | en (inglés) según la model card; resto no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas) y safetensors (modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Inkling-2-Mini-20B-A3B-Uncensored de Nitral-AI. El nombre indica una arquitectura de mezcla de expertos con aproximadamente 20.000 millones de parametros totales y unos 3.000 millones activos por token, un patron habitual en modelos MoE eficientes en inferencia (similar en espiritu a disenos como Qwen MoE o Mixtral, aunque no se confirma la familia). Los metadatos de cuantizacion indican que la conversion se realizo desde pesos en formato Hugging Face (convert_type: hf) con quantize_version 2 y cuantizacion de tensores de salida activada.
+El modelo base es un transformer de mezcla de expertos con enrutamiento disperso, tal como indican las etiquetas "mixture-of-experts", "expert-pruning" y "reap" (Reap the Experts, una técnica de poda de expertos). El sufijo "A3B" sugiere que, aunque el modelo contiene cerca de 20.000 millones de parámetros, solo se activan alrededor de 3.000 millones por token, lo que reduce el coste computacional en inferencia. La etiqueta "inkling2_loop" apunta a una arquitectura propietaria o derivada denominada Inkling 2, de la que no hay documentación pública en la información proporcionada.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de alineacion (RLHF, DPO o similar) ni innovaciones tecnicas especificas del modelo original. El calificativo "Uncensored" sugiere que el autor original aplico un proceso de fine-tuning o ablacion para reducir los comportamientos de rechazo, pero los detalles de ese procedimiento no estan disponibles en la informacion proporcionada.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. La calificación "Uncensored" implica que el ajuste de alineación fue revertido o eliminado respecto al modelo original, pero se desconoce el método exacto empleado (abliteration, fine-tuning con datos sin censura, etc.). La presencia de un proyector multimodal (mmproj) confirma que el modelo incorpora un codificador visual, aunque no se especifica qué encoder se utiliza ni la resolución de imagen soportada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (etiqueta "conversational" en el repositorio).
-- Razonamiento y generacion de codigo: capacidades esperables en un modelo de ~20B MoE, aunque no confirmadas con benchmarks.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que puede servirse mediante infraestructura de inferencia estandar (llama.cpp, servidores compatibles con GGUF).
-- Comportamiento "uncensored": menor tendencia a rechazar peticiones, orientado a usos sin filtros de contenido.
-- Soporte de tool calling / function calling: no disponible.
+- Generación de texto conversacional en inglés, orientada a diálogo multi-turno.
+- Capacidades de visión: los ficheros mmproj permiten procesar imágenes junto con texto (descripción, VQA, OCR básico), aunque no se detalla el alcance.
+- Razonamiento y matemáticas: no hay evidencia documentada de modos de razonamiento extendido ni de etiquetas think en la model card.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Multilingüismo: limitado al inglés según la model card; no se declaran otros idiomas.
+- Modo "uncensored": ausencia de filtros de rechazo, lo que permite generar contenido que otros modelos bloquearían.
 
 ## Casos de uso
 
-- Despliegue de chat local en hardware de consumo: gracias a las cuantizaciones Q4_K_M e IQ4_XS, el modelo puede ejecutarse en GPU con 12-16 GB de VRAM o en CPU con llama.cpp, permitiendo un asistente conversacional privado sin conexion.
-- Prototipado de aplicaciones conversacionales: al ser compatible con endpoints, se puede integrar en un backend tipo llama.cpp server y consumir via API OpenAI-compatible para pruebas de producto.
-- Investigacion sobre alineacion y filtros de contenido: la variante "uncensored" permite estudiar el comportamiento del modelo ante peticiones que los modelos alineados rechazan, util en estudios de seguridad y evaluacion de sesgos.
-- Generacion de texto creativo sin restricciones: escritura de ficcion, guiones o narrativa que requiera tono libre, aprovechando la ausencia de filtros de rechazo.
-- Fine-tuning posterior sobre dominio especifico: los pesos GGUF no son ideales para entrenamiento, pero el modelo original de Nitral-AI puede servir de base para adaptaciones con LoRA en formato HF.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes, lo que permite medir la degradacion de calidad entre Q2_K y F16 en tareas concretas.
-- Experimentacion con arquitecturas MoE eficientes: con ~3B parametros activos, sirve para estudiar el equilibrio calidad/latencia en entornos con recursos limitados.
+- Asistente conversacional local con visión: el modelo puede mantener diálogos multi-turno e incorporar imágenes gracias a los ficheros mmproj, lo que permite construir asistentes de escritorio que describan capturas de pantalla o fotografías sin enviar datos a la nube.
+- Procesamiento de documentos con OCR asistido: combinando el módulo visual con el LLM, se pueden extraer y resumir textos de imágenes o PDFs escaneados en entornos con requisitos de privacidad.
+- Generación creativa sin restricciones: la variante uncensored es adecuada para escritura de ficción, guiones o contenido para adultos donde los modelos alineados rechazarían la petición; requiere revisión legal y de políticas internas.
+- Investigación sobre alineación y seguridad: sirve como modelo de referencia para estudiar comportamientos no filtrados, sesgos y riesgos de modelos "uncensored" en comparación con sus versiones alineadas.
+- Despliegue en hardware de consumo: con cuantizaciones Q4_K_M (13,5 GB) o IQ4_XS (11,4 GB), el modelo cabe en GPUs de 16-24 GB (RTX 4080/4090) y permite inferencia local con llama.cpp u Ollama.
+- Prototipado rápido de aplicaciones multimodales: al estar en GGUF, se integra fácilmente en scripts de Python con llama-cpp-python para validar ideas de producto antes de invertir en infraestructura GPU.
+- Fine-tuning ligero o experimentación con LoRA: el modelo base en safetensors (Apache 2.0) permite ajustes posteriores sobre el MoE, aunque el coste de entrenamiento de un MoE de 20B es elevado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y ~20B parametros totales):
-  - Q2_K: ~7-8 GB.
-  - Q3_K_M: ~9-10 GB.
-  - Q4_K_M: ~12-13 GB.
-  - Q5_K_M: ~14-15 GB.
-  - Q6_K: ~16-17 GB.
-  - Q8_0: ~21-22 GB.
-  - F16: ~40 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4-Q6 con holgura; RTX 3060/4060 Ti (12-16 GB) para Q4_K_M o IQ4_XS; A100/H100 para F16 o servicio concurrente.
-- Cabe en GPU de consumo: si, en modelos con 12 GB o mas usando cuantizaciones Q2-Q4; en 8 GB solo con Q2_K y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), servidores compatibles con endpoints (llama.cpp server, LM Studio), y potencialmente vLLM si se convierte a otro formato.
-- Latencia y throughput: no disponibles; al tener ~3B parametros activos, se espera una velocidad de decodificacion notablemente superior a un modelo denso de 20B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (solo pesos, sin caché KV):
+  - Q2_K: ~8,5 GB
+  - IQ4_XS: ~11,4 GB
+  - Q4_K_M: ~13,5 GB
+  - Q5_K_M: ~15,3 GB
+  - Q6_K: ~18,1 GB
+  - Q8_0: ~21,4 GB
+  - F16: ~40 GB (estimado a partir de 19,95 B parámetros)
+- Proyector multimodal: añadir 0,4 GB (Q8_0) o 0,7 GB (f16).
+- GPU recomendadas:
+  - Consumer: RTX 4090 (24 GB) para Q6_K/Q8_0; RTX 4080 (16 GB) para Q4_K_M/IQ4_XS; RTX 4060 Ti 16 GB para Q4_K_S.
+  - Profesional: A100 40/80 GB, H100 80 GB para F16 o Q8_0 con contexto largo.
+- ¿Cabe en consumer GPU? Sí, en GPUs de 12-24 GB con cuantizaciones Q4 y Q5; las versiones Q2/Q3 caben en 8-10 GB pero con pérdida de calidad notable.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; también es posible usar vLLM o TGI con el modelo base en safetensors (no con GGUF).
+- Latencia y throughput: no disponibles. Al ser un MoE con ~3 B activos, se espera un throughput superior al de un modelo denso de 20B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales.
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-20B-A3B-Uncensored (esta ficha) | ~20B | ~3B (inferido) | no disponible | no disponible | GGUF |
-| Mixtral 8x7B | ~46,7B | ~12,9B | 32k | Apache 2.0 | safetensors, GGUF |
-| Qwen1.5-MoE-A2.7B | ~14,3B | ~2,7B | 32k | Apache 2.0 | safetensors, GGUF |
+| Inkling-2-Mini-20B-A3B-Uncensored (este) | ~19,95 B / ~3 B | no disponible | Apache 2.0 | GGUF, safetensors | MoE con visión y variante uncensored |
+| Qwen3-30B-A3B (referencia de mradermacher) | 30 B / 3 B | 32k (típico en Qwen3) | Apache 2.0 | GGUF, safetensors | MoE sin visión, alineado; existe variante abliterated |
+| Mixtral 8x7B | 46,7 B / 12,9 B | 32k | Apache 2.0 | GGUF, safetensors | MoE denso en activaciones, sin visión |
+| Llama 3.1 8B | 8 B / 8 B | 128k | Llama 3.1 Community | GGUF, safetensors | Denso, sin visión, muy extendido |
 
-La comparativa con estos modelos es orientativa: no hay benchmarks que permitan situar a Inkling-2-Mini frente a ellos en calidad.
+La comparación directa con Qwen3-30B-A3B es la más pertinente por tratarse de otro MoE con ~3 B activos y cuantizaciones del mismo autor, aunque Inkling-2-Mini añade visión y elimina la alineación. Frente a Mixtral, este modelo activa muchos menos parámetros por token, lo que reduce el coste de inferencia. No hay datos de rendimiento que permitan comparar calidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor original (Nitral-AI) antes de usarlo en produccion.
-- Modelo "uncensored": puede generar contenido ofensivo, ilegal o danino; requiere moderacion externa si se expone a usuarios finales.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin benchmarks no se puede acotar su fiabilidad.
-- Idiomas y contexto desconocidos: no se puede garantizar un rendimiento multilingue ni planificar aplicaciones con ventanas largas.
-- Procedencia del fine-tuning no documentada: se desconoce que datos se usaron para eliminar los filtros, lo que complica la evaluacion de sesgos.
-- Repositorio con 0 descargas y 0 likes: sin validacion de la comunidad; usar con cautela y verificar la integridad de los archivos.
-- Las cuantizaciones bajas (Q2_K, Q3_K_S) degradan la calidad de forma notable; para produccion se recomienda Q4_K_M o superior.
+- Modelo "uncensored": no aplica filtros de rechazo, por lo que puede generar contenido ofensivo, ilegal o peligroso; es imprescindible implementar moderación propia en producción.
+- Riesgo de alucinación: al no haber benchmarks ni documentación del entrenamiento, no se puede estimar su fiabilidad factual; se recomienda validación humana en dominios sensibles.
+- Idiomas: solo se declara inglés; el rendimiento en castellano es desconocido y probablemente deficiente.
+- Contexto: se desconoce la longitud máxima de contexto; no se debe asumir ventanas largas sin pruebas.
+- Visión: el proyector multimodal está presente, pero no se documenta la resolución, el encoder ni la calidad; requiere validación empírica.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad legal sobre el contenido generado y sobre posibles infracciones de derechos de terceros en los datos de entrenamiento (no documentados).
+- Procedencia del modelo base: Nitral-AI no es un laboratorio ampliamente documentado; la arquitectura "inkling2_loop" carece de paper o documentación pública en la información disponible.
+- Sin garantías de mantenimiento: el repositorio tiene 0 likes y fue creado en diciembre de 2026; no hay evidencia de soporte a largo plazo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Inkling-2-Mini-20B-A3B-Uncensored-GGUF
-- Modelo original: https://huggingface.co/Nitral-AI/Inkling-2-Mini-20B-A3B-Uncensored
+- Modelo base: https://huggingface.co/Nitral-AI/Inkling-2-Mini-20B-A3B-Uncensored
+- Cuantizaciones imatrix (i1): https://huggingface.co/mradermacher/Inkling-2-Mini-20B-A3B-Uncensored-i1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Inkling-2-Mini-20B-A3B-Uncensored-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- GitHub del autor: https://github.com/mradermacher
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de perplejidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

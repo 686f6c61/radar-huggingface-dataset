@@ -2,97 +2,106 @@
 
 ## Resumen
 
-Puffermoba-dyna es un artefacto de investigación publicado por Jordy Kieto que contiene las políticas y los modelos del mundo resultantes de un experimento de aprendizaje por refuerzo basado en modelos (model-based RL) sobre el entorno MOBA de PufferLib, un juego con diez héroes y 206 unidades que actúan en cada tick. El trabajo aplica el paradigma Dyna de forma continua: un modelo del mundo estructurado (TokenWM) genera experiencias sintéticas sobre las que se entrenan las políticas, que después se evalúan exclusivamente en el juego real contra la política que PufferLib distribuye por defecto.
+Puffermoba-dyna es un artefacto de investigacion publicado por Jordy Kieto que contiene las politicas y los modelos de mundo entrenados para un bucle Dyna continuo sobre el entorno MOBA de PufferLib, un juego con 206 unidades y diez heroes que actuan en cada tick. No es un modelo de lenguaje: es un conjunto de checkpoints de aprendizaje por refuerzo (RL) y de un modelo de mundo estructurado denominado TokenWM, acompanado del codigo necesario para reproducir los experimentos. El objetivo del trabajo es demostrar que una politica puede entrenarse exclusivamente dentro de un modelo de mundo aprendido (el "sueno") y transferir despues al juego real.
 
-La relevancia del repositorio no está en un modelo de lenguaje, sino en demostrar que un bucle Dyna continuo, con anclaje KL y un mundo aprendido de 0,66 M de parámetros, puede producir una política que gana el 70,2 % de 600 partidas reales como bando radiant, frente al 33,7 % de la misma tubería antes del bucle y el 0 % del entrenamiento solo en el sueño. El autor advierte explícitamente que el resultado es de eficiencia de muestra limitada: el bucle consumió cerca de 46.000 partidas reales para entrenar el modelo y seleccionar checkpoints.
+La relevancia del artefacto esta en la metodologia: el bucle Dyna alterna la recoleccion de partidas reales con el entrenamiento dentro del modelo de mundo, y la politica estrella (`policies/ppol4_u69.pt`) alcanza un 70,2% de victorias como Radiant sobre 600 partidas reales con semillas no vistas, frente al 33,7% de la misma tuberia antes del bucle Dyna y el 0% del entrenamiento solo en el sueno. El modelo de mundo TokenWM es muy pequeno (0,66 M de parametros), lo que subraya que la contribucion es el procedimiento de entrenamiento y no la escala del modelo.
 
-El repositorio incluye ocho políticas (encoder más MinGRU de 6 capas, una red para los cinco héroes de un bando) y cuatro versiones del modelo del mundo, con ficheros idénticos a los evaluados y sus sumas md5. Está publicado bajo licencia MIT y depende del código del repositorio GitHub del autor y del entorno MOBA de PufferLib para poder ejecutarse.
+El repositorio es de tamano practicamente nulo (0,0 GB en Hugging Face), con licencia MIT y libreria PyTorch. Esta pensado para investigadores que quieran reproducir o extender el bucle Dyna en entornos de RL, no para inferencia de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Políticas: encoder + MinGRU de 6 capas (una red para los cinco héroes de un bando). Modelo del mundo: TokenWM |
-| Parametros totales | Modelo del mundo: 0,66 M. Políticas: no disponible |
+| Arquitectura | Politica: encoder + 6 capas MinGRU (una red para los cinco heroes de un bando). Modelo de mundo: TokenWM, modelo de mundo estructurado por tokens |
+| Parametros totales | TokenWM: 0,66 M. Politicas: no disponible |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch state dict (`.pt`); `stats.pt` con estadísticas de normalización y configuración |
+| Formato de pesos | Checkpoints PyTorch (`.pt`); `model.pt` como state dict y `stats.pt` con estadisticas de normalizacion y configuracion para el modelo de mundo |
 
 ## Arquitectura y entrenamiento
 
-Las políticas siguen la arquitectura de PufferLib para su entorno MOBA: un encoder seguido de una MinGRU de 6 capas, con una única red que controla los cinco héroes de un mismo bando. El modelo del mundo, denominado TokenWM, es un modelo estructurado de 0,66 M de parámetros que predice la dinámica del juego sobre 206 unidades con diez héroes actuando en cada tick. El repositorio distribuye cuatro versiones del modelo: el sueño pre-Dyna (que nunca vio una partida de política), la primera ronda Dyna (con 270 partidas de política adicionales), el primer bucle Dyna continuo y el bucle continuo con una flota saludable de 7 pods.
+La politica sigue la arquitectura del entorno MOBA de PufferLib: un encoder seguido de seis capas MinGRU que producen acciones para los cinco heroes de un mismo bando con una unica red. El modelo de mundo TokenWM opera sobre representaciones estructuradas por tokens del estado del juego (206 unidades, diez heroes actuando cada tick) y se entrena con partidas generadas por las politicas. Se publican cuatro versiones del modelo de mundo: el sueno pre-Dyna (que nunca vio una partida de politica), la primera ronda Dyna (+270 partidas de politica), el Dyna continuo con la primera flota y el Dyna continuo con una flota sana de siete pods.
 
-El entrenamiento combina el bucle Dyna continuo con un anclaje KL y se organiza en una escalera de etapas documentada en el repositorio: PPO en el sueño con recompensa del juego y episodios cortos, episodios largos con recompensa de victoria, una flota PPO de 5 pods, recompensa modelada y, finalmente, el bucle Dyna con anclaje KL. El autor indica que el bucle completo consumió aproximadamente 46.000 partidas reales para entrenar el modelo y elegir checkpoints, por lo que no se trata de un resultado de eficiencia de muestra. La evaluación se realizó únicamente en el juego real, con semillas no tocadas y 600 partidas para la política principal.
+El entrenamiento sigue un bucle Dyna continuo: se generan partidas reales con una flota de pods PPO, se actualiza el modelo de mundo con esas partidas y se entrena la politica dentro del modelo de mundo, anclando la actualizacion con una restriccion KL. La model card describe una escalera de etapas previas (recompensa moldeada, flota PPO de cinco pods, episodios largos con recompensa de victoria, PPO en el sueno con recompensa del juego) que sirve de linea base. El bucle completo consumio aproximadamente 46.000 partidas reales para entrenar el modelo y seleccionar checkpoints, por lo que el autor aclara explicitamente que no se trata de un resultado de eficiencia de muestras.
 
 ## Capacidades
 
-- Control de un equipo de cinco héroes en el entorno MOBA de PufferLib mediante una única red compartida.
-- Entrenamiento y evaluación en un bucle Dyna continuo con modelo del mundo aprendido.
-- Predicción de la dinámica del juego con TokenWM sobre 206 unidades y diez héroes por tick.
-- Evaluación reproducible en el juego real con protocolo de semillas y comparación contra la política por defecto del entorno.
-- Depuración del modelo del mundo mediante la herramienta incluida en el repositorio.
-- No soporta tool calling, agentes de propósito general, visión, audio ni capacidades multilingües: es un artefacto de RL, no un modelo de lenguaje.
+- Jugar al entorno MOBA de PufferLib controlando los cinco heroes de un bando con una sola red.
+- Entrenamiento de politicas exclusivamente dentro de un modelo de mundo aprendido y transferencia al entorno real.
+- Modelado de mundo estructurado por tokens sobre estados con 206 unidades y diez heroes por tick.
+- Bucle Dyna continuo con actualizacion iterativa del modelo de mundo a partir de partidas de politica.
+- Anclaje KL para estabilizar el entrenamiento de la politica dentro del modelo de mundo.
+- Evaluacion en arena contra la politica que el propio juego incluye (`--opponents net`).
+- No soporta tool calling, function calling, agentes de proposito general, vision, audio ni capacidades multilingues: es un artefacto de RL para un entorno concreto.
 
 ## Casos de uso
 
-- Investigación en model-based RL: reproducir el bucle Dyna continuo sobre el entorno MOBA de PufferLib para estudiar la interacción entre fidelidad del modelo del mundo y rendimiento de la política.
-- Estudio de eficiencia de muestra: analizar el coste de 46.000 partidas reales del bucle y comparar con alternativas de RL sin modelo.
-- Depuración de modelos del mundo: usar el debugger incluido para inspeccionar predicciones de TokenWM sobre estados del juego y detectar divergencias.
-- Evaluación comparativa de políticas: ejecutar el protocolo de arena con semillas fijas (`--seed-base 70000000`) para comparar checkpoints contra la red por defecto.
-- Docencia y divulgación de RL basado en modelos: emplear los cuatro modelos del mundo y las ocho políticas como material didáctico con resultados medidos.
-- Reproducción de resultados: verificar las sumas md5 de políticas y modelos y repetir las tablas de fidelidad del paper con los checkpoints distribuidos.
-- Línea base para nuevos entornos multiagente: adaptar la tubería Dyna a otros entornos de PufferLib con estructura similar.
+- Reproduccion del experimento principal: clonar el repositorio, descargar los checkpoints y ejecutar `python -m mobawm.rl.arena --policy artifacts/moba/policies/ppol4_u69.pt --games 60 --teams ppo --opponents net --seed-base 70000000` para verificar el rendimiento de la politica estrella en partidas reales.
+- Investigacion en model-based RL: usar los cuatro modelos de mundo publicados para estudiar la fidelidad del sueno y como mejora al incorporar partidas de politica, comparando `pre_dyna_fleet20e_at500` con las versiones Dyna.
+- Estudio de eficiencia de muestras: el autor documenta unas 46.000 partidas reales consumidas, de modo que el artefacto sirve para analizar el coste real del bucle Dyna frente a alternativas model-free.
+- Analisis de curricula y escaleras de entrenamiento: los checkpoints de las etapas 1 a 4 (`e14_armC.pt`, `e36_J_envs128_4x_s2.pt`, `e37_pf1_u7.pt`, `e38_u0017.pt`) permiten estudiar como evoluciona el rendimiento con recompensas moldeadas y flotas PPO.
+- Extension a otros entornos de PufferLib: el codigo `mobawm` y el bucle Dyna pueden adaptarse a otros juegos del ecosistema para probar la transferibilidad del metodo.
+- Docencia y divulgacion: el contraste entre 0% (solo sueno), 33,7% (sin bucle Dyna) y 70,2% (bucle Dyna completo) es un ejemplo didactico claro de model-based RL con modelo de mundo imperfecto.
 
 ## Benchmarks y rendimiento
 
-| Política | Victorias radiant (holdout) | Notas |
-|---|---|---|
-| `ppol4_u69.pt` (principal) | 421/600 (70,2 %, IC 95 % 66,4–73,7) | Bucle Dyna + anclaje KL, update 69; 213/300 y 208/300 en dos holdouts |
-| `ppol4_u49.pt` | 203/300 | Bucle Dyna + anclaje KL, update 49 |
-| `ppol4_u10.pt` | 167/300 | Bucle Dyna + anclaje KL, update 10 |
-| `ppol_u71.pt` | 159/300 | Primera ejecución Dyna continua |
-| `e38_u0017.pt` | 101/300 | Escalón 4: recompensa modelada; inicio del bucle |
-| `e37_pf1_u7.pt` | 17/300 | Escalón 3: flota PPO de 5 pods |
-| `e36_J_envs128_4x_s2.pt` | 4/300 | Escalón 2: episodios largos + recompensa de victoria |
-| `e14_armC.pt` | 0/300 | Escalón 1: PPO en el sueño, recompensa del juego, episodios cortos |
+Resultados de victorias como Radiant sobre partidas reales con semillas no vistas, segun la model card:
 
-Comparativa interna del paper: la misma tubería antes del bucle Dyna alcanzó un 33,7 % de victorias radiant, y el entrenamiento solo en el sueño, un 0 %. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, por tratarse de un artefacto de RL.
+| Configuracion | Victorias Radiant |
+|---|---|
+| Politica estrella, solo entrenada en el sueno (`ppol4_u69.pt`) | 70,2% (421/600, IC 95% 66,4-73,7) |
+| Misma tuberia antes del bucle Dyna | 33,7% |
+| Entrenamiento solo en el sueno | 0% |
+
+Resultados de holdout por checkpoint:
+
+| Checkpoint | Victorias en holdout |
+|---|---|
+| `ppol4_u69.pt` | 213/300 (holdout) y 208/300 (holdout2) |
+| `ppol4_u49.pt` | 203/300 |
+| `ppol4_u10.pt` | 167/300 |
+| `ppol_u71.pt` | 159/300 |
+| `e38_u0017.pt` | 101/300 |
+| `e37_pf1_u7.pt` | 17/300 |
+| `e36_J_envs128_4x_s2.pt` | 4/300 |
+| `e14_armC.pt` | 0/300 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo del mundo tiene 0,66 M de parámetros y las políticas son redes pequeñas (encoder + MinGRU de 6 capas), por lo que la inferencia cabe holgadamente en cualquier GPU consumer; no se especifican cifras.
-- GPU recomendadas: no disponibles en la información proporcionada. El entrenamiento del paper empleó flotas de pods (5 y 7 pods) para PPO y para el bucle Dyna, lo que sugiere despliegues multinodo.
-- Cabe en GPU consumer: sí, por el tamaño de los checkpoints, aunque no se documentan requisitos concretos.
-- Opciones de despliegue: el repositorio GitHub del autor con el entorno MOBA de PufferLib y el paquete `mobawm`; el comando de ejemplo usa `python -m mobawm.rl.arena`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este artefacto.
+- No se especifican requisitos de VRAM en la informacion disponible; el modelo de mundo tiene solo 0,66 M de parametros y las politicas son redes MinGRU pequenas, por lo que la inferencia cabe con holgura en cualquier GPU consumer.
+- GPU recomendadas: no disponible. Por el tamano de los modelos, una GPU consumer moderna (por ejemplo, RTX 4090 o similar) es mas que suficiente para inferencia; el entrenamiento con flotas de pods PPO puede requerir mas recursos, no detallados.
+- Cabe en GPU consumer: si, dado el tamano de los checkpoints.
+- Opciones de despliegue: el artefacto requiere el codigo del repositorio GitHub (entorno MOBA de PufferLib y el paquete `mobawm`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| puffermoba-dyna | Políticas RL + modelo del mundo para MOBA de PufferLib | 0,66 M (modelo del mundo); políticas no disponible | no disponible | MIT | Hugging Face + GitHub |
-| Política por defecto de PufferLib MOBA | Política RL de referencia del entorno | no disponible | no disponible | no disponible | Incluida en PufferLib |
-| Otros artefactos Dyna sobre PufferLib | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada; la única comparación publicada es interna, contra la política por defecto del entorno y contra las etapas previas de la propia tubería.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (modelos de mundo para MOBA o politicas RL sobre PufferLib) con los que establecer una comparacion de parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- El propio autor acota el alcance: la red distribuida gana todas sus partidas radiant en menos de la mitad del tiempo, por lo que la afirmación es que una política entrenada solo en el sueño gana la mayoría de partidas radiant, no que sea mejor jugadora.
-- Ninguna política gana como bando dire; el resultado está limitado al bando radiant.
-- No es un resultado de eficiencia de muestra: el bucle consumió unas 46.000 partidas reales para entrenar el modelo y seleccionar checkpoints.
-- Los checkpoints requieren el código del repositorio GitHub y el entorno MOBA de PufferLib; no son autónomos.
-- Es un artefacto de investigación sobre un entorno concreto, no un modelo de propósito general: no soporta lenguaje, visión, tool calling ni agentes fuera del juego.
-- Riesgo de sobreajuste al protocolo de evaluación: los resultados se midieron con semillas no tocadas y holdouts separados, pero sobre un único entorno.
-- Licencia MIT: permite uso comercial y modificación, pero no se documentan garantías ni soporte.
-- No se documentan sesgos, limitaciones de idioma ni riesgos de alucinación aplicables, al no ser un modelo generativo de texto.
+- El autor aclara que la red incluida en el juego gana todas sus partidas como Radiant y en menos de la mitad de tiempo, por lo que la afirmacion es que una politica entrenada solo en el sueno gana la mayoria de partidas como Radiant, no que sea mejor jugadora.
+- Ninguna politica gana como Dire: el rendimiento esta limitado a un bando.
+- No es un resultado de eficiencia de muestras: el bucle consumio unas 46.000 partidas reales para entrenar el modelo y seleccionar checkpoints.
+- Dependencia fuerte del codigo externo: los checkpoints necesitan el repositorio GitHub con el entorno MOBA de PufferLib y `mobawm`; no son utilizables de forma autonoma.
+- Ambito restringido a un unico entorno (MOBA de PufferLib); no hay evidencia de generalizacion a otros juegos o tareas.
+- No aplica a tareas de lenguaje, vision, audio ni agentes de proposito general.
+- Licencia MIT: permite uso comercial y modificacion, pero el artefacto es de investigacion y no se documentan garantias de robustez en produccion.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma porque el modelo no opera en esos dominios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jordykieto/puffermoba-dyna
-- Paper (arXiv): https://arxiv.org/abs/2610.08033
-- Repositorio GitHub (código, protocolo de evaluación, registro de experimentos, debugger del modelo del mundo): https://github.com/JordyKieto/puffermoba-dyna
-- Banner del paper: https://raw.githubusercontent.com/JordyKieto/puffermoba-dyna/main/docs/moba/paper/media/banner.gif
+- Modelo en Hugging Face: https://huggingface.co/jordykieto/puffermoba-dyna
+- Dataset de partidas: https://huggingface.co/datasets/jordykieto/puffermoba-dyna-games
+- Paper (arXiv 2610.08033): https://arxiv.org/abs/2610.08033
+- Codigo en GitHub: https://github.com/JordyKieto/puffermoba-dyna
+- Demo en YouTube: https://youtu.be/Uy0OsZlnd5Y
+- Investigacion relacionada (PPO Hyrule): https://github.com/JordyKieto/ppo-hyrule
+- Investigacion relacionada (Neural Simulators): https://github.com/JordyKieto/neural-simulators
+- Investigacion relacionada (CARLA imitation learning): https://github.com/JordyKieto/carla-imitation-learning
+- Pagina de investigacion del autor: https://jordykieto.tech/research

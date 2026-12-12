@@ -2,80 +2,81 @@
 
 ## Resumen
 
-`khiembk/block_flows_ver2` es un repositorio alojado en Hugging Face por el usuario `khiembk` bajo licencia MIT. Su model card es practicamente vacia: unicamente declara la licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni uso previsto. El repositorio ocupa 2,8 GB, un tamano compatible con pesos en precision completa o semi-precision de un modelo de escala pequena o media, aunque no es posible confirmar parametros ni formato sin inspeccionar los ficheros.
+El repositorio `khiembk/block_flows_ver2`, publicado por el usuario khiembk en Hugging Face bajo licencia MIT, es un artefacto de 4,0 GB sin model card descriptiva más allá de la línea de licencia. No se declara pipeline, idiomas soportados, arquitectura ni propósito, por lo que no es posible confirmar que se trate de un modelo de lenguaje generativo en el sentido habitual. El nombre sugiere un trabajo relacionado con "block flows", término asociado a métodos de flujo por bloques en generación (por ejemplo, variantes de flow matching o transporte por bloques), pero esta interpretación no está confirmada por la documentación disponible.
 
-El nombre sugiere un modelo relacionado con "block flows", posiblemente un modelo generativo basado en flujos por bloques o una variante de normalizing flow, pero esta interpretacion es una hipotesis no verificada. No hay pipeline declarado en Hugging Face, no consta ninguna descarga ni interaccion, y no se han publicado resultados de benchmarks.
+La relevancia actual del artefacto es limitada desde el punto de vista de evaluación técnica: cuenta con 0 descargas y 0 likes en el momento de la consulta, carece de README sustantivo, de ejemplos de uso y de resultados de benchmarks. Un tamaño de repositorio de 4,0 GB es compatible con pesos en precisión media de un modelo de varios cientos de millones de parámetros, o con pesos cuantizados de un modelo mayor, pero sin información de formato ni de número de parámetros no puede determinarse.
 
-Dada la ausencia de documentacion, esta ficha se limita a recoger los metadatos disponibles y a marcar explicitamente como "no disponible" cualquier dato tecnico no confirmado. No se recomienda su uso en produccion sin una evaluacion directa del repositorio y de los pesos.
+En consecuencia, esta ficha se limita a documentar lo que el autor ha publicado explícitamente y marca como "no disponible" todo aquello que no consta. Cualquier uso en producción requeriría inspección directa de los archivos del repositorio y contacto con el autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 2,8 GB) |
+| Formato de pesos | no disponible |
+
+Datos adicionales publicados: identificador `khiembk/block_flows_ver2`, tamaño del repositorio 4,0 GB, región `us`, creado el 2026-11-13 y actualizado el 2026-11-14.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El nombre del repositorio ("block_flows") sugiere una posible relacion con modelos de flujos (normalizing flows) organizados por bloques, pero no existe confirmacion en la model card ni en los metadatos de Hugging Face. Tampoco se indica si se trata de un transformer, un modelo hibrido, un modelo de difusion o un flujo generativo.
+No se ha publicado información sobre la arquitectura en la model card ni en los metadatos del repositorio. El nombre "block_flows" podría aludir a métodos de generación por flujos organizados en bloques, pero no hay confirmación documental de que el artefacto sea un transformer, un modelo de difusión, un modelo de flow matching o un componente auxiliar (por ejemplo, un checkpoint intermedio o un conjunto de pesos para un pipeline mayor).
 
-No hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. Cualquier afirmacion al respecto seria especulativa.
+Tampoco constan datos de entrenamiento: número de tokens, composición del corpus, uso de RLHF/DPO, técnicas de alineación ni innovaciones de decodificación. El tamaño de 4,0 GB es el único indicio cuantitativo y, por sí solo, no permite inferir la arquitectura ni el régimen de entrenamiento.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
+- No se han documentado capacidades específicas en la información disponible.
+- No consta soporte de generación de texto, razonamiento, código, matemáticas ni visión.
 - No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta modo de razonamiento extendido (thinking mode), vision ni audio.
-- El pipeline de Hugging Face no esta definido, por lo que no se puede confirmar la tarea para la que fue disenado.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta información sobre capacidades multilingües.
+- No consta la existencia de modo de razonamiento (etiquetas think), visión, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Evaluacion exploratoria en investigacion: el repositorio podria inspeccionarse para determinar su naturaleza (flujos generativos, generacion de texto u otra tarea), pero requiere descargar los 2,8 GB y analizar los ficheros de pesos.
-- Prototipado interno con licencia permisiva: al estar bajo MIT, podria integrarse en experimentos internos siempre que se valide previamente su comportamiento.
-- Estudio de arquitecturas alternativas: si efectivamente implementa flujos por bloques, podria servir como referencia educativa para comparar con transformers.
-- Reproduccion de experimentos academicos: util si el autor publica en el futuro un paper o documentacion asociada.
-- Base para fine-tuning experimental: solo tras confirmar el formato de pesos y la arquitectura.
-- Analisis de seguridad y sesgos: dado que no hay documentacion, un equipo podria auditar el modelo antes de cualquier uso real.
+- Evaluación experimental de métodos de flujo por bloques: el artefacto podría emplearse como checkpoint de referencia en investigación sobre generación por bloques, siempre que se verifique previamente su contenido y formato; la idoneidad no está confirmada por el autor.
+- Reproducción de resultados de un trabajo académico: si el autor publica un paper asociado, el repositorio serviría para replicar experimentos; actualmente no consta dicha publicación.
+- Estudio comparativo de checkpoints de investigación: útil como muestra de artefactos de 4,0 GB sin documentación para analizar prácticas de publicación en Hugging Face.
+- Integración en pipelines de investigación internos: solo tras inspeccionar los archivos y confirmar que los pesos cargan correctamente en el framework esperado.
+- Docencia sobre empaquetado de modelos: ejemplo de repositorio con licencia permisiva pero sin model card, útil para ilustrar buenas prácticas de documentación.
+- Pruebas de carga y almacenamiento: el tamaño de 4,0 GB permite ensayar flujos de descarga, cacheo y versionado en infraestructura de MLOps.
 
-En todos los casos, la ausencia de documentacion obliga a una validacion manual previa; no se recomienda ningun uso en produccion sin esa evaluacion.
+No se recomienda ningún caso de uso en producción sin verificación previa de los pesos, del formato y del comportamiento del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de parametros y precision, desconocidos.
+- VRAM estimada para inferencia: no disponible; depende de la arquitectura y del formato de pesos, que no constan.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no confirmadas (vLLM, llama.cpp, Ollama o TGI requeririan conocer arquitectura y formato).
-- Latencia y throughput: no disponibles.
-
-El unico dato objetivo es el tamano del repositorio (2,8 GB), que sugiere que los pesos podrian caber en GPUs de consumo con 8-12 GB de VRAM en funcion del formato y de si se cuantizan, pero esto es una estimacion no verificada.
+- Viabilidad en GPU de consumo: no determinable sin conocer parámetros y cuantización; el tamaño del repositorio (4,0 GB) es compatible con tarjetas de 8 GB o más si los pesos son de precisión reducida, pero es una estimación no confirmada.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que el artefacto sea compatible con estos motores.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la tarea, el tamano ni la arquitectura, no es posible identificar modelos comparables de forma rigurosa.
+No disponible. No se conocen modelos comparables porque no se ha identificado la categoría, el tamaño ni la tarea del artefacto.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay descripcion, uso previsto ni limitaciones declaradas por el autor.
-- Riesgo elevado de comportamiento impredecible al no existir evaluacion publica.
-- Sin datos sobre sesgos, alucinacion o calidad linguistica.
-- Sin informacion sobre idiomas soportados ni cobertura multilingue.
-- La licencia MIT permite uso comercial, pero la falta de documentacion traslada al usuario toda la responsabilidad legal y tecnica.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni validacion externa.
-- No se recomienda su despliegue en produccion sin una auditoria previa del repositorio y de los pesos.
+- Ausencia total de model card sustantiva: no hay descripción de arquitectura, entrenamiento, datos ni uso previsto.
+- Sin benchmarks ni evaluaciones publicadas: no es posible estimar calidad, sesgos ni robustez.
+- Riesgo de alucinación: no evaluable sin conocer el modelo y su entrenamiento.
+- Idiomas y cobertura lingüística: no documentados.
+- Licencia MIT: permite uso comercial y modificación, pero la licencia no sustituye la verificación técnica ni exime de responsabilidad sobre los pesos.
+- Procedencia de los datos de entrenamiento desconocida: posible riesgo legal si el corpus incluyera material con restricciones, extremo que no puede descartarse.
+- Repositorio sin descargas ni validación comunitaria: no hay evidencia de que los pesos carguen o funcionen correctamente.
+- Fecha de creación futura respecto al momento habitual de consulta (2026-11-13): conviene verificar la integridad y autenticidad del repositorio antes de cualquier uso.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/khiembk/block_flows_ver2
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.

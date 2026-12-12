@@ -2,97 +2,86 @@
 
 ## Resumen
 
-Latvian DeBERTa PII native v3 FP32 es un modelo de clasificación de tokens (token classification) derivado de la familia DeBERTa, ajustado por el desarrollador mgraz para la detección y el redactado de información personal identificable (PII) en letón. El repositorio no solo incluye los pesos en FP32, sino también el tokenizador, un adaptador en Python (`pii_redactor`) y 47 ejemplos ejecutables con resultados registrados, lo que lo convierte en un paquete autocontenido de redacción offline.
+Latvian PII redactor es un modelo de deteccion y redaccion de datos personales (PII) para leton, desarrollado por el usuario mgraz sobre el encoder AiLab-IMCS-UL/lv-deberta-base. Su funcion es identificar entidades sensibles en texto leton y sustituirlas por etiquetas de tipo, de modo que el texto resultante pueda compartirse o procesarse sin exponer informacion personal. El modelo se distribuye como un repositorio completo que incluye un adaptador de inferencia (`LatvianPIIRedactor`), una CLI y los pesos en formato FP32.
 
-El modelo resuelve un problema concreto: enmascarar entidades sensibles en textos en letón preservando el resto del contenido de forma exacta. Soporta siete etiquetas: `PERSON`, `ADDRESS`, `EMAIL`, `PERSONAL_CODE`, `PHONE`, `ID_CARD` y `PASSPORT`, todas enmascaradas por defecto. Está pensado para ejecutarse en CPU en float32, sin dependencia de red una vez cargado, lo que encaja en flujos de cumplimiento y preprocesado de datos que no pueden enviar texto a servicios externos.
+La relevancia practica del modelo esta en su enfoque offline: una vez instaladas las dependencias, la carga de pesos y la inferencia funcionan sin conexion, lo que lo hace adecuado para entornos con requisitos de privacidad estrictos (sanidad, banca, administracion publica). El modelo cubre siete etiquetas: `PERSON`, `ADDRESS`, `EMAIL`, `PERSONAL_CODE`, `PHONE`, `ID_CARD` y `PASSPORT`.
 
-La relevancia actual del modelo es acotada pero clara: cubre una lengua con poca cobertura en herramientas de PII (el letón) y ofrece un artefacto reproducible con evaluación documentada. El contexto está limitado a 512 tokens y el proyecto advierte explícitamente de que la redacción no garantiza el anonimato.
+El repositorio ocupa 0,9 GB y esta pensado para ejecucion en CPU en FP32 como configuracion por defecto y probada. No se dispone de informacion sobre el numero de parametros, la longitud de contexto nativa ni los detalles del conjunto de entrenamiento en la informacion proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa (encoder transformer para token classification); variante exacta no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens; textos más largos se procesan con ventanas solapadas de stride 64 |
-| Tipos de cuantización | FP32 (única versión publicada en este repo) |
-| Idiomas soportados | Letón (principal); los ejemplos incluyen entradas en inglés |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (tamaño del repo: 0,4 GB) |
+| Arquitectura | Transformer encoder (DeBERTa), fine-tuning sobre AiLab-IMCS-UL/lv-deberta-base |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible como valor nativo; la inferencia usa ventanas solapadas de 512 tokens para textos largos |
+| Tipos de cuantizacion | no disponible; el checkpoint publicado es FP32 |
+| Idiomas soportados | leton (`lv`) |
+| Licencia | no disponible (el repositorio incluye textos de licencia en `notices/`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder tipo DeBERTa adaptado a clasificación de tokens, con una cabeza de etiquetado sobre las representaciones contextuales para asignar una etiqueta PII (o ninguna) a cada token. El adaptador reconstruye las entidades a partir de las etiquetas y devuelve los offsets en índices de caracteres Unicode de Python (con `end` exclusivo). Para textos que exceden los 512 tokens, el pipeline aplica ventanas solapadas con stride 64 y rechaza por defecto entradas de más de 100.000 caracteres Unicode.
+El modelo es un encoder DeBERTa afinado para etiquetado de tokens (token classification) orientado a la deteccion de PII. Parte del checkpoint AiLab-IMCS-UL/lv-deberta-base, un modelo base en leton, y anade una cabeza de clasificacion sobre las siete etiquetas de PII definidas. El adaptador de inferencia aplica ventanas solapadas de 512 tokens para procesar textos largos y devuelve los offsets en caracteres Unicode originales, con el limite `end` exclusivo.
 
-No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste fino con RLHF o DPO (no aplicable habitualmente en token classification). La evaluación se realizó sobre un conjunto de 1.000 mensajes sintéticos en letón redactados por el autor del proyecto y revisados por él mismo; los resultados están en `evaluation_results.json` y `cpu_benchmark_verification.json`. El autor advierte que los 47 ejemplos incluidos son demostraciones y no una estimación independiente de precisión.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales mas alla del pipeline de ventanas y del filtrado de predicciones `EMAIL` dentro de nombres de host HTTP(S) o `www.`. El checkpoint citado en los ejemplos de la model card es el 208.
 
 ## Capacidades
 
-- Detección de siete categorías de PII en texto: `PERSON`, `ADDRESS`, `EMAIL`, `PERSONAL_CODE`, `PHONE`, `ID_CARD` y `PASSPORT`.
-- Redacción por sustitución de etiquetas (`[PERSON]`, `[PASSPORT]`, etc.) preservando exactamente el texto no sensible.
-- Devolución de spans con etiqueta y offsets de caracteres, con opción de incluir el texto original de la entidad (`include_span_text=True`).
-- Procesamiento de documentos largos mediante ventanas solapadas (stride 64) sobre el límite de 512 tokens.
-- Filtrado de etiquetas: se puede limitar el enmascarado a un subconjunto de categorías.
-- Ejecución offline tras la carga del modelo; inferencia en CPU float32 como configuración probada.
-- Adaptador Python con control de hilos (`num_threads`), CLI (`cli.py`) y servidor HTTP local opcional.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de pensamiento: es un modelo exclusivamente extractivo de etiquetado.
+- Deteccion y redaccion de PII en texto leton con siete etiquetas: `PERSON`, `ADDRESS`, `EMAIL`, `PERSONAL_CODE`, `PHONE`, `ID_CARD`, `PASSPORT`.
+- Salida estructurada con `redacted_text` y lista de `spans` con offsets en caracteres Unicode.
+- Procesamiento de textos largos mediante ventanas solapadas de 512 tokens; rechaza entradas de mas de 100.000 caracteres por defecto.
+- Ejecucion offline tras la instalacion de dependencias.
+- Soporte de CLI para ficheros UTF-8 (`--input`, `--output`) y de API Python (`LatvianPIIRedactor`).
+- Filtrado de predicciones `EMAIL` dentro de hostnames de sitios web, para preservar URLs.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Redacción de PII en expedientes internos: el adaptador procesa lotes de mensajes en letón y sustituye nombres, códigos personales y direcciones por etiquetas antes de almacenar o compartir los textos, manteniendo el resto del contenido intacto.
-- Cumplimiento normativo en pipelines de datos: al ejecutarse offline en CPU, encaja en entornos donde el texto no puede salir de la infraestructura; el filtrado de etiquetas permite aplicar políticas distintas por tipo de dato.
-- Preprocesado para entrenamiento de modelos: se puede aplicar como paso previo para eliminar PII de corpus en letón antes de usarlos en ajuste fino, con la cautela de validar la cobertura sobre el dominio concreto.
-- Atención al cliente y registros de conversaciones: redacción de transcripciones o tickets antes de su análisis o archivado, aprovechando el procesamiento por ventanas para hilos de varios turnos.
-- Anonimización de datos para investigación: preparación de muestras de mensajes en letón para estudios o demos, con revisión manual posterior dado que el autor no garantiza el anonimato.
-- Integración en herramientas de edición o formularios: el servidor HTTP local opcional permite exponer el redactor a una aplicación interna que envíe texto y reciba el resultado con offsets para resaltar entidades en la interfaz.
-- Auditoría de fugas de datos: ejecutar el modelo sobre exportaciones de texto para localizar patrones de PII (códigos personales, pasaportes) y revisar los spans detectados.
+- Desidentificacion de conversaciones de atencion al cliente: el modelo redacta nombres y direcciones en dialogos multi-turno manteniendo legibles numeros de pedido y horarios, como muestra el ejemplo de la model card.
+- Preprocesado de datos para entrenamiento de modelos: eliminar PII de corpus letones antes de compartirlos o reutilizarlos en pipelines de ML.
+- Cumplimiento del RGPD en entornos sanitarios o financieros: redaccion local y offline de notas y formularios antes de su almacenamiento o envio a terceros.
+- Anonimizacion de registros de soporte tecnico: procesar tickets en leton con la CLI sobre ficheros UTF-8 y generar JSON con spans para auditoria.
+- Enmascarado previo a la publicacion de documentos: detectar codigos personales, telefonos y numeros de pasaporte en textos destinados a portales publicos.
+- Integracion en pipelines de datos con Python: usar `LatvianPIIRedactor` con `num_threads` configurable para procesar lotes en CPU dentro de un servicio interno.
+- Filtrado de correos y mensajes entrantes: redactar direcciones de email y telefonos antes de reenviar contenido a sistemas externos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible corresponden a la etiqueta `PASSPORT` sobre el conjunto sintético de 1.000 mensajes:
-
-| Métrica | Valor |
-|---|---|
-| Recall de `PASSPORT` (almacenado) | 75 % (120/160) |
-| F1 de `PASSPORT` | 85,41 % |
-| Conjunto de evaluación | 1.000 mensajes sintéticos en letón, revisados por el autor |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con modelos similares. El autor indica que los 47 ejemplos incluidos son demostraciones y no una estimación separada de precisión.
+La model card remite a resultados externos en https://benchmark.lv/personas-dati?metric=span_f1. No se incluyen cifras de benchmark en la informacion proporcionada, por lo que no se presentan numeros concretos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión al no publicarse el número de parámetros; el repo ocupa 0,4 GB en FP32, lo que sugiere un modelo de tamaño moderado que cabe holgadamente en GPU de consumo.
-- Configuración probada: CPU en float32, que es el valor por defecto y el único validado.
-- CUDA: aceptado por el adaptador pero no probado según el autor. MPS (Apple Silicon) no está expuesto por el adaptador.
-- GPU recomendadas: no disponibles; cualquier GPU con suficiente memoria para los pesos en FP32 debería servir, pero no hay validación publicada.
-- Despliegue: adaptador Python propio (`pii_redactor`), CLI (`cli.py`) y servidor HTTP local opcional. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; los ejemplos incluyen tiempos registrados en `examples/results.jsonl` y en `cpu_benchmark_verification.json`, pero no se recogen cifras en la información proporcionada.
-- Requisitos de entorno: Python 3.11–3.13; la instalación de dependencias necesita internet, la inferencia posterior es offline.
+- Inferencia en CPU en FP32 como configuracion probada y por defecto.
+- CUDA aceptado por el adaptador pero no probado; MPS no expuesto.
+- VRAM estimada: no disponible; el checkpoint es FP32 y el repositorio ocupa 0,9 GB, por lo que la inferencia en CPU es viable sin GPU.
+- GPU recomendadas: no disponible; no se documenta un perfil de GPU objetivo.
+- Despliegue: adaptador propio (`pii_redactor.LatvianPIIRedactor`) y CLI incluidos en el repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el adaptador permite configurar `num_threads` para paralelizar en CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de detección de PII ni con alternativas multilingües, y no se dispone de datos de parámetros, contexto o rendimiento de competidores en esta ficha.
+No se dispone de informacion sobre modelos comparables de deteccion de PII en leton en la documentacion proporcionada. Como referencia estructural, el modelo se apoya en el encoder AiLab-IMCS-UL/lv-deberta-base, pero no se han publicado comparativas de rendimiento frente a alternativas.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| mgraz/latvian-deberta-pii-finetune-fp32 | no disponible | ventanas de 512 tokens | no disponible | Hugging Face |
+| AiLab-IMCS-UL/lv-deberta-base | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
 
 ## Limitaciones y advertencias
 
-- Confusión entre `PASSPORT` e `ID_CARD`: el ejemplo `My passport number is LV7292723.` se etiqueta como `[ID_CARD]`. Si se filtra para enmascarar solo `PASSPORT`, los números mal clasificados pueden quedar visibles.
-- Recall de `PASSPORT` del 75 % (120/160): una de cada cuatro entidades de ese tipo no se detecta en el conjunto de evaluación.
-- Contexto limitado a 512 tokens; los textos largos dependen del troceado con solapamiento, lo que puede partir entidades en los bordes de ventana.
-- Límite por defecto de 100.000 caracteres Unicode por entrada; las entradas mayores se rechazan.
-- Evaluación sobre datos sintéticos redactados y revisados por el propio autor: no hay validación independiente ni sobre datos reales de producción.
-- La redacción no garantiza el anonimato; el autor recomienda validar sobre los datos de la aplicación.
-- Idiomas: el modelo está orientado al letón; los ejemplos en inglés existen, pero no se documenta cobertura multilingüe.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar `ATTRIBUTION.md` y `notices/`.
-- CUDA no probado y MPS no soportado por el adaptador; el rendimiento en GPU es desconocido.
-- Sin datos de sesgos conocidos en la información disponible.
+- El propio autor advierte de que las predicciones pueden omitir o clasificar mal PII; es necesario validar sobre datos propios antes de usarlo en produccion.
+- La preservacion de URLs no garantiza el anonimato de todos los enlaces.
+- El filtrado de `EMAIL` en hostnames solo se aplica a traves del adaptador; cargar los pesos directamente con Transformers omite ese filtro.
+- Las entradas de mas de 100.000 caracteres se rechazan por defecto.
+- Solo se documenta soporte para leton; el rendimiento en otros idiomas no esta garantizado.
+- CUDA no esta probado y MPS no esta expuesto.
+- La licencia no esta indicada en la informacion disponible; antes de un uso comercial debe revisarse el contenido de `notices/` en el repositorio.
+- No se documentan sesgos especificos ni evaluaciones de robustez mas alla del benchmark externo enlazado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mgraz/latvian-deberta-pii-finetune-fp32
-- Resultados de evaluación: `evaluation_results.json` (en el repositorio)
-- Verificación del benchmark en CPU: `cpu_benchmark_verification.json` (en el repositorio)
-- Ejemplos de entrada: `examples/inputs.jsonl` (en el repositorio)
-- Resultados registrados de los ejemplos: `examples/results.jsonl` (en el repositorio)
-- Guía de configuración: `SETUP.md` (en el repositorio)
-- Atribución y términos: `ATTRIBUTION.md` y `notices/` (en el repositorio)
+- Modelo base: https://huggingface.co/AiLab-IMCS-UL/lv-deberta-base
+- Benchmark de referencia: https://benchmark.lv/personas-dati?metric=span_f1

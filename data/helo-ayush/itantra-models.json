@@ -63,31 +63,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Connexion à votre espace en ligne - Agglo La Rochelle",
-      "url": "https://helo.agglo-larochelle.fr/Portail/fr/Connexion/Login",
-      "snippet": "This site uses cookies necessary for its proper functioning which cannot be deactivated."
-    },
-    {
-      "title": "ACCUEIL",
-      "url": "https://helo.agglo-larochelle.fr/",
-      "snippet": "Mon agence en ligne Pratique, simple et sécurisée, l'agence en ligne Hélo est réservée aux abonnés du service de l'eau de la …"
-    },
-    {
-      "title": "Hellowork | Offres Emploi, Alerte mail, CV et Recrutement en France",
-      "url": "https://www.hellowork.com/fr-fr/",
-      "snippet": "Trouvez rapidement un Emploi avec Hellowork, Premier site Emploi en France : 885 636 Offres d'Emploi, 11 870 Entreprises qui …"
-    },
-    {
-      "title": "L'eau Publique Rochelaise - Site officiel de la ville de Puilboreau",
-      "url": "https://www.ville-puilboreau.fr/actualite/helo-leau-publique-rochelaise/",
-      "snippet": "Mar 30, 2023 · Sur le site : helo.agglo-larochelle.fr Vous disposez néanmoins de plusieurs moyens de paiement : par Internet: …"
-    },
-    {
-      "title": "Espace client | Hello bank!",
-      "url": "https://www.hellobank.fr/faq/rubrique/espace-client",
-      "snippet": "Espace client : Parce que nous ne laissons pas vos questions sans réponses"
-    }
-  ]
+  "sources": []
 }

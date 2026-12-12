@@ -2,101 +2,99 @@
 
 ## Resumen
 
-J.A.R.V.I.S. Titan 14.8B MoE-M4 (GRPO-Final) es un modelo de razonamiento autorregresivo desarrollado por el usuario dhanesh-hf. Combina un transformer disperso de tipo Mixture-of-Experts (MoE) con una arquitectura de memoria neuronal recurrente siempre activa, inspirada en el paradigma Titans. El modelo parte del checkpoint `dhanesh-hf/Jarvis-Titan-M4-Activated` y se ha ajustado posteriormente mediante Critic-Free Group Relative Policy Optimization (GRPO) con aprendizaje por refuerzo a partir de recompensas verificables (RLVR), sobre hardware Google Cloud TPU v5e-8.
+J.A.R.V.I.S. Titan 14.8B MoE-M4 (GRPO-Final) es un modelo de lenguaje autoregresivo orientado a razonamiento, desarrollado por el usuario `dhanesh-hf`. Combina una arquitectura transformer con mezcla de expertos (MoE) dispersa con un mecanismo de memoria neuronal recurrente siempre activo, inspirado en el paradigma Titans. Parte del checkpoint base `dhanesh-hf/Jarvis-Titan-M4-Activated` y se ha ajustado mediante Group Relative Policy Optimization (GRPO) sin crítico, con recompensas verificables (RLVR), sobre hardware Google Cloud TPU v5e-8.
 
-El modelo tiene 14.800 millones de parametros totales y activa aproximadamente 3.800 millones por token, gracias a un esquema de 1 experto compartido mas Top-2 de 8 expertos enrutados por bloque MoE. El backbone consta de 28 capas de transformer con puentes de memoria recurrente intercalados en 7 puntos estrategicos. La longitud de contexto nativa es de 32.768 tokens, gestionada mediante atencion de ventana deslizante local complementada con persistencia de estado neuronal recurrente y una cache de elementos salientes.
+El modelo declara 14.800 millones de parámetros totales con aproximadamente 3.800 millones activos por token, gracias a un experto compartido dedicado más top-2 de 8 expertos enrutados por bloque MoE. Su contexto nativo es de 32.768 tokens, complementado con persistencia de estado neuronal recurrente a través de siete puntos de control de memoria intercalados en la red. Incluye una cabeza auxiliar de predicción multi-token (MTP, k=2) para decodificación especulativa.
 
-Su relevancia radica en la combinacion de tres ideas poco frecuentes en un mismo modelo: memoria neuronal recurrente de estado persistente, enrutamiento adaptativo a la longitud (MAG-3 Adaptive Gate) y decodificacion especulativa mediante una cabeza auxiliar de prediccion multi-token (MTP, k=2). El entrenamiento se encuentra al 53,5% del curriculum planificado (paso 2.275 de 4.250), por lo que se trata de un checkpoint en estado intermedio de desarrollo. La licencia es propietaria de investigacion (JTRL-v1.0) y el unico idioma declarado es el ingles.
+Es relevante ahora porque representa un intento de aplicar el paradigma de memoria recurrente de Titans a un transformer MoE de escala media y de publicar el resultado de un ciclo completo de RL con recompensas verificables (curriculum RLVR, pass@8 del 93,57 % en descubrimiento de soluciones verificadas). No obstante, el entrenamiento está declarado como incompleto (53,5 % del curriculum, paso 2.275 de 4.250), la licencia es propietaria de investigación y el repositorio ocupa 1.364 GB, lo que limita seriamente su uso práctico fuera de entornos de investigación con infraestructura dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso de 28 capas con puentes de memoria neuronal recurrente (paradigma Titans) |
+| Arquitectura | Transformer MoE disperso con memoria neuronal recurrente (Titans), 28 capas, puentes de memoria en 7 puntos, gate adaptativo MAG-3 |
 | Parametros totales | 14,8 mil millones |
-| Parametros activos | ~3,8 mil millones por token (1 experto compartido + Top-2 de 8 expertos enrutados) |
-| Longitud de contexto | 32.768 tokens |
+| Parametros activos | ~3,8 mil millones por token (1 experto compartido + top-2 de 8 expertos enrutados por bloque MoE) |
+| Longitud de contexto | 32.768 tokens nativos |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | JTRL-v1.0 (propietaria, uso de investigacion; `license: other`) |
-| Formato de pesos | no disponible (libreria declarada: transformers; tamano del repositorio: 970 GB) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | jtrl-v1.0 (propietaria, solo investigacion; licencia "other" en Hugging Face) |
+| Formato de pesos | no disponible (repositorio de 1.364,1 GB; libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de un backbone transformer de 28 capas con bloques MoE dispersos. Cada bloque MoE emplea 1 experto compartido mas los 2 mejores de 8 expertos enrutados, lo que fija la computa activa en torno a 3.800 millones de parametros por token frente a los 14.800 millones totales. Sobre este backbone se intercalan 7 puentes de memoria recurrente que combinan tres mecanismos: atencion de ventana deslizante local, una cache de elementos salientes (salient cache) y memoria neuronal persistente. El enrutamiento se gestiona mediante MAG-3 Adaptive Gate, una puerta adaptativa a la longitud que transiciona desde el procesamiento de sintaxis local hacia la memoria recurrente a medida que crece el contexto.
+El backbone es un transformer de 28 capas con enrutamiento MoE disperso: cada bloque MoE activa un experto compartido dedicado y los dos mejores de ocho expertos enrutados, lo que da lugar a los ~3,8B parámetros activos por token sobre un total de 14,8B. La innovación principal es la integración de capas de "puente de memoria" en siete puntos estratégicos que combinan atención de ventana deslizante local, una caché de tokens salientes y memoria neuronal recurrente persistente. El gate MAG-3 adapta el enrutamiento según la longitud de la secuencia, transitando de forma gradual desde el procesamiento sintáctico local hacia el estado recurrente de largo alcance. Además, incorpora una cabeza de predicción multi-token (MTP, k=2) para decodificación especulativa.
 
-El ajuste posterior se realizo con Critic-Free GRPO, en el que se generan K = 8 rollouts paralelos por prompt y se puntuan mediante sandboxes deterministas y aislados (no hay modelo critico separado). Las recompensas son verificables (RLVR), con metricas declaradas de pass@1, pass@8, equivalencia SymPy para matematicas y pytest en sandbox para codigo. El entrenamiento se ejecuto en Google Cloud TPU v5e-8 y se encuentra al 53,5% del curriculum (paso 2.275 de 4.250). Se declara una divergencia KL de politica de 0,0086 (objetivo < 0,0200), un pass@8 de exploracion del 93,57% en descubrimiento de soluciones verificadas y un throughput de 240-450 tokens por segundo en las 8 nucleos de TPU v5e. El modelo incorpora ademas una cabeza auxiliar de prediccion multi-token (MTP, k=2) para decodificacion especulativa, y se apoya en JAX/TPU.
+El post-entrenamiento se realizó con GRPO sin crítico y RLVR: K=8 rollouts paralelos por prompt, puntuados por sandboxes deterministas aislados (métricas declaradas: pass@1, pass@8, equivalencia SymPy y pytest en sandbox). El entrenamiento se ejecutó en Google Cloud TPU v5e-8 y el curriculum RLVR se completó hasta el 53,5 % (paso 2.275 de 4.250). La estabilidad de política medida por divergencia KL se declara en 0,0086, por debajo del objetivo de 0,02. El dataset de entrenamiento es el curriculum personalizado `custom/jarvis-titan-m4-rlvr-curriculum`. No se especifican en la información disponible el número total de tokens de preentrenamiento ni la composición del corpus base.
 
 ## Capacidades
 
-- Generacion de texto autorregresiva en ingles.
-- Razonamiento de multiples pasos con soporte de test-time training y memoria neuronal persistente.
-- Razonamiento matematico con verificacion por equivalencia simbolica (SymPy).
-- Generacion de codigo con verificacion mediante ejecucion en sandbox (pytest).
-- Decodificacion especulativa mediante cabeza MTP (k=2) para acelerar la generacion.
-- Exploracion de soluciones: pass@8 de 93,57% en descubrimiento de soluciones verificadas segun la model card.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte explicito de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles declarado.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto autoregresiva en inglés.
+- Razonamiento multi-paso orientado a matemáticas y código, reforzado mediante RLVR con verificación simbólica (SymPy) y ejecución de tests (pytest en sandbox).
+- Exploración de soluciones: el autor reporta pass@8 del 93,57 % en descubrimiento de soluciones verificadas durante el entrenamiento.
+- Memoria de largo alcance mediante estado neuronal recurrente, pensada para derivaciones matemáticas y de código extensas.
+- Decodificación especulativa mediante cabeza MTP (k=2) para acelerar la generación.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente más allá del razonamiento verificado en sandbox.
+- Capacidades multilingües: solo inglés declarado.
+- Capacidades especiales: memoria neuronal recurrente, test-time training (etiqueta), etiquetas think (según los tags de razonamiento del modelo).
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Razonamiento matematico verificable: el modelo puede generar derivaciones paso a paso y validar el resultado mediante equivalencia SymPy, lo que lo hace adecuado para pipelines de resolucion de problemas donde la correccion debe comprobarse de forma automatica.
-- Generacion de codigo con validacion en sandbox: dado que el ajuste RLVR usa recompensas de pytest, el modelo encaja en flujos que generan codigo y lo validan ejecutandolo en entornos aislados antes de aceptarlo.
-- Analisis de documentos largos en ingles: con 32.768 tokens de contexto y memoria recurrente, es util para resumir o razonar sobre informes, papers o registros extensos sin truncar.
-- Asistentes de razonamiento multi-paso: la combinacion de memoria persistente y test-time training permite mantener cadenas de razonamiento largas en tareas tipo problema-respuesta.
-- Prototipado de investigacion en memorias neuronales: por su arquitectura Titans y sus puentes de memoria, sirve como banco de pruebas para estudiar memoria recurrente en transformers.
-- Servicio de inferencia con decodificacion especulativa: la cabeza MTP (k=2) permite desplegar generacion acelerada en entornos donde la latencia importa.
-- Evaluacion de tecnicas RLVR: el checkpoint, con su curriculum parcial y sus metricas de KL y pass@8, es un caso de estudio para investigar GRPO sin critico.
+- Investigación en arquitecturas de memoria recurrente: el modelo sirve como referencia reproducible para estudiar cómo interactúan las capas de memoria neuronal con la atención de ventana deslizante en tareas de razonamiento largo; su contexto de 32.768 tokens y sus siete puentes de memoria permiten analizar la degradación de dependencias a larga distancia.
+- Generación y verificación de código en entornos de investigación: el ajuste con RLVR y pytest en sandbox lo hace adecuado para experimentos de síntesis de código con validación automática, integrado en pipelines de evaluación con ejecución aislada.
+- Razonamiento matemático con verificación simbólica: útil en experimentos de resolución de problemas donde la recompensa se calcula por equivalencia SymPy, por ejemplo en la evaluación de técnicas de RL con recompensas verificables.
+- Estudio de decodificación especulativa: la cabeza MTP (k=2) permite medir el impacto de la predicción multi-token en latencia y throughput frente a decodificación autoregresiva estándar.
+- Evaluación de estabilidad de políticas RL: con una KL declarada de 0,0086, el checkpoint es un caso de estudio para analizar la convergencia de GRPO sin crítico en modelos MoE.
+- Reproducción de curriculums RLVR: el dataset `custom/jarvis-titan-m4-rlvr-curriculum` y las métricas declaradas permiten reproducir o extender experimentos de entrenamiento por etapas, aunque el curriculum está incompleto al 53,5 %.
+- Benchmarking de arquitecturas híbridas: comparación de un transformer MoE con memoria recurrente frente a transformers densos en tareas de razonamiento de contexto largo, siempre en el ámbito de investigación.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar como MMLU, HumanEval o GSM8K. Los unicos datos de rendimiento disponibles son los siguientes:
-
-| Metrica | Valor | Nota |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| Pass@8 de exploracion | 93,57% | Descubrimiento de soluciones verificadas |
-| Divergencia KL de politica | 0,0086 | Objetivo < 0,0200 (convergido) |
-| Cobertura del curriculum | 53,5% | Paso 2.275 de 4.250 en TPU v5e-8 |
-| Throughput | 240-450 tokens/s | Sobre 8 nucleos de TPU v5e |
+| Pass@8 (exploración, soluciones verificadas) | 93,57 % | Durante el entrenamiento RLVR |
+| Divergencia KL de política | 0,0086 | Objetivo < 0,0200; convergido |
+| Cobertura del curriculum | 53,5 % | Paso 2.275 de 4.250 en TPU v5e-8 |
+| Throughput de entrenamiento | 240–450 tokens/s | Agregado en 8 núcleos TPU v5e-8 |
 
-No se han publicado resultados comparables de MMLU, HumanEval, GSM8K u otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores corresponden al proceso de entrenamiento y no a evaluaciones independientes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, 14,8B parametros en FP16/BF16 ocuparian en torno a 30 GB de pesos, y en cuantizacion de 4 bits alrededor de 8 GB, aunque la model card no confirma cuantizaciones soportadas.
-- GPU recomendadas: no disponibles. El entrenamiento declarado se realizo en Google Cloud TPU v5e-8, no en GPU.
-- Compatibilidad con GPU de consumo: no confirmada. El repositorio ocupa 970 GB, lo que sugiere multiples checkpoints o pesos en alta precision y complica su uso directo en hardware de consumo sin conversion previa.
-- Opciones de despliegue: la libreria declarada es transformers; el stack de entrenamiento es JAX/TPU. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 240-450 tokens por segundo sobre 8 nucleos de TPU v5e, segun la model card. No hay datos de latencia en GPU.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 14,8B parámetros totales, en precisión de 16 bits los pesos ocuparían aproximadamente 29,6 GB, y en 8 bits unos 14,8 GB; estas estimaciones son cálculos derivados del tamaño, no datos publicados.
+- El repositorio completo ocupa 1.364,1 GB, lo que sugiere la presencia de múltiples checkpoints o estados de entrenamiento además de los pesos finales.
+- GPU recomendadas: no disponible. El autor documenta entrenamiento en Google Cloud TPU v5e-8; no se especifican GPU para inferencia.
+- Compatibilidad con GPU de consumo: no confirmada. Si existieran pesos en cuantización de 8 o 4 bits, un modelo de 14,8B podría caber en GPUs de consumo con 16–24 GB de VRAM, pero no hay artefactos de cuantización publicados en la información disponible.
+- Opciones de despliegue: la model card indica compatibilidad con endpoints y la librería transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput de inferencia: no disponibles. Solo se declara throughput de entrenamiento de 240–450 tokens/s en 8 núcleos TPU v5e-8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Jarvis-Titan-M4-GRPO-Final | 14,8B | ~3,8B | 32.768 | JTRL-v1.0 (propietaria) | Hugging Face (0 descargas) |
-| DeepSeek-V2-Lite | ~15,7B | ~2,4B | 32.768 | DeepSeek (personalizada) | Abierta |
-| Qwen3-30B-A3B | ~30B | ~3B | 32.768 nativo (extensible) | Apache 2.0 | Abierta |
-| Mixtral 8x7B | ~46,7B | ~12,9B | 32.768 | Apache 2.0 | Abierta |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| J.A.R.V.I.S. Titan 14.8B MoE-M4 (GRPO-Final) | 14,8B / ~3,8B | 32.768 tokens | jtrl-v1.0 (propietaria, solo investigación) | Hugging Face, repo de 1.364,1 GB |
+| Modelos MoE de escala similar (p. ej. familia Mixtral o Qwen MoE) | no disponible en la información | no disponible | no disponible | no disponible |
+| Transformers densos de ~14B (p. ej. familia Qwen o Llama de 13–14B) | no disponible en la información | no disponible | no disponible | no disponible |
 
-No es posible comparar rendimiento numerico porque Jarvis-Titan-M4 no publica benchmarks estandar ni los modelos de referencia se han evaluado en las mismas condiciones en la informacion disponible. La comparativa se limita a parametros, contexto y licencia.
+No se dispone de datos verificados de modelos comparables en la información proporcionada; la comparación cuantitativa de rendimiento, contexto y licencia queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Checkpoint en estado intermedio: el entrenamiento esta al 53,5% del curriculum, por lo que el comportamiento puede ser inestable o incompleto respecto a la version final.
-- Idiomas: unico idioma declarado el ingles; no hay soporte multilingue confirmado.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; como modelo generativo es susceptible de producir contenido incorrecto, especialmente fuera de dominios verificables.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia propietaria: JTRL-v1.0 se declara como uso de investigacion (proprietary research); el uso comercial no esta permitido sin consultar el archivo LICENSE del repositorio.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la ficha, sin comunidad que valide su comportamiento.
-- Ausencia de benchmarks estandar: no hay datos de MMLU, HumanEval ni GSM8K, lo que dificulta situar su rendimiento frente a alternativas.
-- Requisitos de hardware no confirmados: no se detallan cuantizaciones ni soporte de motores de inferencia habituales (vLLM, llama.cpp, Ollama, TGI), y el tamano del repositorio (970 GB) complica el despliegue directo.
-- Capacidades de tool calling, agentes, vision y audio no confirmadas en la informacion disponible.
+- Entrenamiento incompleto: el curriculum RLVR solo alcanzó el 53,5 % (paso 2.275 de 4.250), por lo que el modelo no representa el estado final previsto por el autor.
+- Licencia propietaria jtrl-v1.0 orientada a investigación: restringe el uso comercial y exige revisar el archivo LICENSE antes de cualquier despliegue.
+- Solo inglés declarado; no hay soporte multilingüe documentado.
+- Riesgo de alucinación no cuantificado: no se han publicado evaluaciones independientes de factualidad ni benchmarks estándar.
+- Contexto limitado a 32.768 tokens; el estado neuronal recurrente mitiga pero no elimina la pérdida de dependencias en secuencias muy largas.
+- Tamaño del repositorio (1.364,1 GB) y ausencia de cuantizaciones publicadas: difícil de desplegar en infraestructura convencional.
+- Sin datos de sesgos conocidos, seguridad o robustez publicados por el autor.
+- Métricas de entrenamiento (pass@8, KL) autodeclaradas y no verificadas de forma independiente.
+- Uso en producción desaconsejado sin evaluación propia: licencia restrictiva, entrenamiento parcial y falta de documentación de tool calling o agentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dhanesh-hf/Jarvis-Titan-M4-GRPO-Final
 - Modelo base: https://huggingface.co/dhanesh-hf/Jarvis-Titan-M4-Activated
-- Google Cloud TPU (hardware de entrenamiento): https://cloud.google.com/tpu
-- Paper, repositorio, demo o blog adicionales: no disponibles en la informacion proporcionada. La busqueda web unicamente devolvio un listado de arXiv de astrofisica (marzo de 2025) sin relacion con el modelo.
+- Licencia (archivo LICENSE del repositorio): https://huggingface.co/dhanesh-hf/Jarvis-Titan-M4-GRPO-Final/blob/main/LICENSE
+- Google Cloud TPU: https://cloud.google.com/tpu

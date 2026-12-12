@@ -2,91 +2,100 @@
 
 ## Resumen
 
-`ffw_sh5_n17_260820_left_eef_h50_abs_vis` es una política robótica de imitación publicada por el usuario `learner1119` en Hugging Face, obtenida mediante fine-tuning de GR00T N1.7 (cuyo backbone es Cosmos-Reason2-2B) sobre el dataset propio `learner1119/260820_eef` (tag v2.1). El modelo resuelve una tarea concreta de pick and place con el brazo izquierdo de un robot FFW-SH5, emitiendo poses absolutas del efector final (representación `left_eef_9d` con rot6d) más un escalar de apertura de pinza, en lugar de ángulos articulares.
+Este repositorio contiene una política robótica de manipulación entrenada mediante fine-tuning de GR00T N1.7, el modelo fundacional de NVIDIA para robótica, sobre un conjunto de datos propio de pick and place. El autor, identificado como learner1119, ha adaptado el backbone Cosmos-Reason2-2B de GR00T para controlar el brazo izquierdo de un robot FFW-SH5 en espacio de tarea (end-effector) con acciones absolutas y un horizonte de 50 pasos. El resultado es un modelo de inferencia autocontenido que, dada una imagen de cámara y el estado del efector final, predice trayectorias de pose 9D más el cierre del gripper.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso real de adaptación de un modelo fundacional de robótica (familia GR00T) a un embodiment nuevo mediante la etiqueta `NEW_EMBODIMENT`; por otro, expone el contrato de entrada/salida (frames, convenciones de rotación, normalización) que suele ser la principal fuente de errores al desplegar políticas de imitación. El checkpoint subido (`checkpoint-1000`) es explícitamente temprano y el autor advierte que no debe usarse para juzgar el rendimiento de la tarea.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso real de fine-tuning de un modelo fundacional robótico sobre hardware concreto (FFW-SH5, pinza SH5), con una especificación de entrada/salida muy detallada que permite reproducir la integración. Por otro lado, expone un problema habitual en robótica: el modelo aún está en entrenamiento y los checkpoints publicados no son la versión final, con métricas de hold-out que se estabilizan en torno a 32-35 mm de error de posición.
 
-El repositorio ocupa 6,9 GB, usa la librería LeRobot y licencia Apache 2.0. No se han publicado resultados de benchmarks ni métricas de éxito en la información disponible.
+El modelo no es un LLM conversacional ni un modelo multimodal de propósito general, sino una política de control (policy) que consume visión, estado propioceptivo y una instrucción de lenguaje ("pick and place") para producir acciones motoras. Su formato es safetensors dentro de la librería LeRobot, con un tamaño de repositorio de 76 GB que incluye múltiples checkpoints.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GR00T N1.7 (fine-tuned); backbone Cosmos-Reason2-2B con cabeza de acción de difusión |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (entrada: 1 frame de vídeo 480×640 + estado de 10 dimensiones + instrucción de lenguaje) |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors, sin variantes cuantizadas documentadas) |
-| Idiomas soportados | no disponible (instrucción de ejemplo: `pick and place`, en inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería LeRobot; carpetas `checkpoint-N/` autocontenidas con pesos, processor y estadísticas) |
+| Arquitectura | GR00T N1.7 fine-tuned; backbone Cosmos-Reason2-2B (vision encoder + projector + diffusion action head) |
+| Parametros totales | no disponible (backbone Cosmos-Reason2-2B; el resto de componentes no se detalla) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (horizonte de acción de 50 pasos = 2,5 s a 20 fps) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (instrucción de lenguaje fija: "pick and place") |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de GR00T N1.7, una política fundacional para robótica cuyo backbone es Cosmos-Reason2-2B, y añade una cabeza de acción de difusión que predice un chunk de 50 pasos de acción. En este fine-tuning se ajustan el codificador visual, el proyector, la cabeza de acción de difusión y las capas de normalización VL-LN (`tune_visual=True`), mientras que el LLM permanece congelado. La representación de acción es `left_eef_9d` en modo ABSOLUTE / EEF / XYZ_ROT6D y `left_gripper` en ABSOLUTE / NON_EEF, con horizonte de acción 50 (2,5 s a 20 fps).
+La política parte de GR00T N1.7, cuyo backbone es Cosmos-Reason2-2B. El fine-tuning congela el LLM y entrena el encoder de visión, el projector, la cabeza de acción de difusión y la capa de normalización VL-LN (`tune_visual=True`). La representación de acción es `left_eef_9d` (posición xyz más rot6d) más `left_gripper` (escalar 0-1), ambas absolutas en el frame `arm_base_link`. El horizonte de acción es de 50 pasos, equivalentes a 2,5 s a 20 fps. La entrada de estado tiene 10 dimensiones (9 del efector final más el gripper) y la entrada visual es un único frame de `agentview` a 480×640.
 
-El entrenamiento usa el dataset `learner1119/260820_eef` v2.1, con 95 episodios de entrenamiento (41.857 frames) y 5 episodios de hold-out (índices de origen 5, 6, 16, 65 y 68, elegidos para cubrir las posiciones iniciales de los objetos). Se emplea la etiqueta de embodiment `NEW_EMBODIMENT`, batch global de 64 (4 × A100 80GB, 16 por GPU), 50.000 pasos con guardado cada 1.000 (conservando múltiplos de 5.000), LR 1e-4 con schedule coseno, warmup 0,05, weight decay 1e-5 y state dropout 0,2.
-
-La convención geométrica es parte crítica del modelo: la pose se expresa en el frame `arm_base_link` (ejes del mundo, origen en (0,0055, 0, 1,4316 + lift), metros), el punto EEF es el site MuJoCo `lpalm` (centro de la palma, 8 cm a lo largo de −z de `arm_l_link7`, ejes de link7) y la rotación se codifica como rot6d tomando las dos primeras filas de la matriz de rotación. La acción es el objetivo comandado (FK del objetivo articular comandado), absoluta, no un delta; el estado debe ser la FK de las articulaciones medidas del brazo izquierdo en el mismo frame y layout.
+El entrenamiento se realizó sobre `learner1119/260820_eef` v2.1, con 95 episodios de entrenamiento (41.857 frames) y 5 episodios de hold-out (índices 5, 6, 16, 65, 68). Se usó batch global de 64 en 4×A100 80GB (16 por GPU), 50.000 pasos, learning rate 1e-4 con schedule coseno, warmup 0.05, weight decay 1e-5 y state dropout 0.2. El embodiment tag es `NEW_EMBODIMENT`. No se menciona RLHF ni DPO; el proceso es aprendizaje por imitación sobre demostraciones.
 
 ## Capacidades
 
-- Generación de acciones robóticas de manipulación: predice chunks de 50 × 10 (pose EEF de 9 dimensiones + pinza) a partir de una imagen y el estado actual.
-- Condicionamiento por lenguaje: acepta instrucciones textuales (el ejemplo documentado es `pick and place`).
-- Control en espacio de tarea (pose del efector final) en lugar de espacio articular, lo que facilita el uso de IK externa.
-- Salida absoluta y desnormalizada en unidades físicas (metros, rot6d, escalar 0–1 para la pinza).
-- Entrada visual única: un frame de `observation.images.agentview` a 480×640.
-- Soporte de un embodiment nuevo mediante la etiqueta `NEW_EMBODIMENT` de GR00T.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Generación de trayectorias de pose del efector final izquierdo (xyz + rot6d) en espacio absoluto.
+- Predicción del cierre del gripper SH5 como escalar 0-1 absoluto.
+- Condicionamiento por instrucción de lenguaje (etiqueta "pick and place").
+- Consumo de un frame de vídeo de cámara `agentview` (480×640) como entrada visual.
+- Consumo de estado propioceptivo de 10 dimensiones (pose 9D + gripper).
+- Salida de chunks de 50 acciones (2,5 s a 20 fps) para control en bucle abierto por chunk.
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de agentes LLM; es una política de control.
 
 ## Casos de uso
 
-- Pick and place con brazo izquierdo en robot FFW-SH5: es el caso para el que se entrenó; se usaría alimentando el frame de `agentview` y el estado FK del brazo, y ejecutando el chunk de 50 acciones resultante a 20 fps.
-- Desarrollo de código de inferencia contra un contrato de E/S estable: el checkpoint temprano se subió precisamente para que terceros escriban el pipeline de inferencia con el formato final de entrada/salida.
-- Reconstrucción de la matriz de rotación e IK en cadena: el modelo entrega rot6d no ortonormal, por lo que encaja en un pipeline que reortogonalice (`r1`, `r2`, `r3 = r1 × r2`) y resuelva IK contra el controlador del robot.
-- Investigación en adaptación de modelos fundacionales a nuevos embodiments: sirve como referencia de configuración (modality config, action horizon, congelación del LLM) para replicar el proceso con otros brazos o tareas.
-- Evaluación comparada espacio de tarea frente a espacio articular: el autor publica un contrapunto en espacio articular (`ffw_sh5_n17_260820_left_h50_abs_vis`) con los mismos datos e hiperparámetros, lo que permite aislar el efecto de la representación de acción.
-- Prototipado de políticas de imitación en laboratorio con presupuesto de 4 × A100 80GB: la configuración de entrenamiento documentada (batch 64, 50.000 pasos) sirve de plantilla de coste para fine-tunings similares.
-- Docencia y reproducción de experimentos: el repositorio incluye `modality.json` y el fichero de configuración de modalidad necesario para relanzar la inferencia o el entrenamiento.
+- Pick and place en laboratorio con brazo FFW-SH5: el modelo recibe la imagen de `agentview` y el estado del efector, y devuelve un chunk de 50 poses objetivo para que el controlador de bajo nivel ejecute la trayectoria. Es adecuado porque la representación absoluta en `arm_base_link` evita derivas acumuladas.
+- Desarrollo de código de inferencia contra un formato I/O estable: `checkpoint-1000` se publicó explícitamente para escribir el código de integración antes de que exista el modelo final. Útil para equipos que necesitan paralelizar ingeniería y entrenamiento.
+- Evaluación comparativa de checkpoints en bucle cerrado: el autor sugiere probar `checkpoint-19000`, `checkpoint-11000` y `checkpoint-27000`, lo que permite montar un banco de pruebas de robustez frente a sobreajuste.
+- Investigación en representaciones de acción: al existir una contraparte en espacio de articulaciones (`ffw_sh5_n17_260820_left_h50_abs_vis`) con los mismos datos e hiperparámetros, se puede comparar EEF frente a joints de forma controlada.
+- Reentrenamiento sobre nuevo hardware: el `modality.json` y el fichero de configuración de modalidad permiten reutilizar el pipeline con otro embodiment tag.
+- Docencia y reproducción de fine-tuning de modelos fundacionales robóticos: la model card documenta hiperparámetros, dataset y métricas de hold-out con suficiente detalle para replicar el experimento en 4×A100.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que `checkpoint-1000` es un checkpoint temprano subido para desarrollar el código de inferencia y que no debe usarse para juzgar el rendimiento de la tarea. Tampoco se proporcionan tasas de éxito en el hold-out (5 episodios).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a una política de control. Las métricas disponibles son errores de hold-out sobre 5 episodios (1.000 muestras):
+
+| Checkpoint | Error de posición | Error de rotación | Error absoluto de gripper | Nota |
+|---|---|---|---|---|
+| checkpoint-5000 | 39,3 mm | 6,24° | 0,088 | intermedio |
+| checkpoint-7000 | 32,5 mm | 5,89° | 0,105 | mejor al subirse |
+| checkpoint-11000 | 31,5 mm | 6,27° | 0,105 | menor error de posición |
+| checkpoint-13000 | 32,8 mm | 5,77° | 0,095 | — |
+| checkpoint-14000 | 32,5 mm | 5,66° | 0,102 | — |
+| checkpoint-17000 | 33,6 mm | 5,46° | 0,100 | — |
+| checkpoint-19000 | 32,7 mm | 5,41° | 0,092 | menor error de rotación |
+| checkpoint-27000 | 33,6 mm | 5,41° | 0,097 | — |
+| checkpoint-18000 | 32,6 mm | 5,93° | 0,102 | menor MSE xyz (541 mm² por eje) |
+| checkpoint-50000 | 34,4 mm | 5,83° | 0,096 | error de train 4,7 mm |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio pesa 6,9 GB, lo que da una cota inferior del tamaño de los pesos en safetensors, pero no se documenta el consumo en ejecución.
-- GPU recomendadas: no disponible para inferencia. Para entrenamiento, el autor documenta 4 × A100 80GB con 16 muestras por GPU.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: LeRobot (librería declarada del modelo); el resto de stacks (vLLM, llama.cpp, Ollama, TGI) no están documentados para este modelo.
-- Latencia y throughput: no disponibles. Como referencia de diseño, el chunk de 50 acciones equivale a 2,5 s de ejecución a 20 fps.
+- VRAM estimada para inferencia: no disponible de forma explícita. El entrenamiento usó 4×A100 80GB con 16 muestras por GPU, lo que sugiere que la inferencia de un solo paso cabe holgadamente en una GPU de 24 GB, pero no se confirma en la información.
+- GPU recomendadas: A100 80GB para entrenamiento; para inferencia se puede intentar en RTX 4090 (24 GB) o superiores, sin dato confirmado.
+- Cabe en GPU de consumo: probablemente sí en RTX 4090 y RTX 3090, pero no verificado.
+- Opciones de despliegue: LeRobot (librería nativa del repo); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a una política de control.
+- Latencia y throughput: no disponibles. El chunk de 50 pasos a 20 fps implica que cada inferencia cubre 2,5 s de ejecución, pero no se da el tiempo de cómputo por inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / horizonte | Representación de acción | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `learner1119/ffw_sh5_n17_260820_left_eef_h50_abs_vis` | no disponible | chunk 50 (2,5 s a 20 fps) | EEF absoluta, rot6d | Apache 2.0 | Hugging Face, LeRobot |
-| `learner1119/ffw_sh5_n17_260820_left_h50_abs_vis` | no disponible | chunk 50 | Articulaciones del brazo izquierdo | no disponible en la información | Hugging Face |
-| GR00T N1.7 (base, Cosmos-Reason2-2B) | no disponible | no disponible | según configuración de embodiment | no disponible en la información | modelo base del que deriva este fine-tuning |
+| Este modelo (GR00T N1.7 fine-tuned EEF) | backbone 2B | horizonte 50 pasos | 31,5-34,4 mm error posición hold-out | apache-2.0 | Hugging Face |
+| `learner1119/ffw_sh5_n17_260820_left_h50_abs_vis` (contraparte joints) | backbone 2B | horizonte 50 pasos | no disponible en la información | apache-2.0 | Hugging Face |
+| GR00T N1.7 base (NVIDIA) | backbone 2B | no disponible | no disponible | no disponible en la información | no disponible en la información |
 
-La comparación con alternativas de otros autores no está disponible en la información proporcionada.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint publicado (`checkpoint-1000`) es temprano: no representa el rendimiento final de la política y el autor desaconseja evaluarlo por su desempeño en la tarea.
-- Entrenamiento en curso en el momento de la publicación; el contenido del repositorio puede cambiar.
-- Sesgos conocidos: no documentados. El dataset es pequeño (95 episodios, 41.857 frames) y de un único entorno, por lo que se espera un ajuste estrecho a las posiciones iniciales de objeto cubiertas en el hold-out.
-- Riesgo de alucinación: no aplica en el sentido de texto, pero sí existe riesgo de predicciones de acción fuera de distribución ante cambios de iluminación, cámara, posición de objetos o del robot.
-- La salida de rotación no es exactamente ortonormal; es obligatorio reortogonalizar antes de la IK, y un tratamiento incorrecto produce poses inválidas.
-- Dependencia estricta de convenciones: frame `arm_base_link`, origen con término `lift`, site `lpalm` y layout de estado deben coincidir exactamente con los del entrenamiento.
-- Solo brazo izquierdo y una única instrucción de lenguaje documentada (`pick and place`); no se documenta soporte multilingüe ni generalización a otras tareas.
-- Requiere un paso de IK externo, ya que la política no emite ángulos articulares.
-- Licencia Apache 2.0: permite uso comercial, pero no se documentan garantías de seguridad para operación en robots reales; falta evaluación de riesgos físicos.
+- Modelo en entrenamiento: el autor indica explícitamente que ningún checkpoint publicado es la elección final.
+- Métricas de hold-out planas (32-35 mm) desde el paso 11k mientras el error de train sigue bajando (4,7 mm en el paso 50k), lo que indica sobreajuste y hace que las métricas offline no discriminen entre checkpoints.
+- El error de posición de 31-34 mm es considerable para tareas de precisión; puede ser insuficiente para pick and place fino.
+- El modelo está especializado en una única instrucción ("pick and place") y un único embodiment (brazo izquierdo FFW-SH5); no generaliza a otras tareas sin reentrenamiento.
+- La salida de rotación no es exactamente ortonormal, por lo que es obligatorio reortogonalizar antes de resolver cinemática inversa.
+- El estado de entrada debe ser la cinemática directa de las articulaciones medidas en el mismo frame y layout; un error de frame invalida las predicciones.
+- No hay información sobre sesgos, alucinación en el sentido lingüístico, ni comportamiento fuera de distribución.
+- Licencia apache-2.0 permite uso comercial, pero el modelo base GR00T N1.7 puede tener condiciones adicionales no detalladas en esta información.
+- El repositorio ocupa 76 GB por incluir múltiples checkpoints; conviene descargar solo el checkpoint deseado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/learner1119/ffw_sh5_n17_260820_left_eef_h50_abs_vis
-- Dataset de entrenamiento: https://huggingface.co/datasets/learner1119/260820_eef
-- Contraparte en espacio articular: https://huggingface.co/learner1119/ffw_sh5_n17_260820_left_h50_abs_vis
-- LeRobot (librería): https://github.com/huggingface/lerobot
-- Proyecto GR00T (NVIDIA): https://github.com/NVIDIA/Isaac-GR00T
+- Hugging Face: https://huggingface.co/learner1119/ffw_sh5_n17_260820_left_eef_h50_abs_vis
+- Contraparte en espacio de articulaciones: https://huggingface.co/learner1119/ffw_sh5_n17_260820_left_h50_abs_vis
+- Dataset: https://huggingface.co/datasets/learner1119/260820_eef
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código o demos adicionales.

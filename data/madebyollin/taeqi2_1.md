@@ -2,120 +2,91 @@
 
 ## Resumen
 
-TAEQI2.1 (Tiny AutoEncoder for Qwen Image 2.1) es un autoencoder minúsculo desarrollado por el usuario madebyollin, autor de la familia TAESD de autoencoders destilados para modelos de difusión. No es un modelo de lenguaje ni un generador de imágenes: es el componente de codificación y decodificación latente que se acopla a un pipeline de difusión. Concretamente, expone la misma "API latente" que el VAE de Qwen Image 2.1, de modo que puede sustituir al VAE original dentro del pipeline `QwenImage21Pipeline` de Diffusers.
+TAEQI2.1 (Tiny AutoEncoder for Qwen Image 2.1) es un autoencoder de muy reducido tamano desarrollado por madebyollin que replica la "latent API" del VAE de Qwen Image 2.1. No es un modelo de lenguaje ni un modelo generativo completo: es un componente auxiliar que sustituye al VAE oficial de un pipeline de difusion para codificar y decodificar latentes de forma mucho mas rapida y con muchos menos parametros. Su proposito principal es la previsualizacion en tiempo real del proceso de generacion de Qwen Image 2.1, ademas de servir en escenarios con recursos limitados.
 
-El modelo replica las características del VAE de Qwen Image 2.1: compresión espacial de 16x, 64 canales latentes e imágenes en formato RGBA (4 canales). El codificador se entrenó para imitar las salidas del codificador del VAE de Qwen-Image-2.1, según indica el propio autor ("Built with Qwen"). A diferencia del VAE completo, TAEQI2.1 es extremadamente pequeño, lo que lo hace apto para previsualización en tiempo real durante el proceso de generación y para codificación/decodificación en entornos con recursos limitados.
+El modelo mantiene las mismas convenciones espaciales que el VAE de Qwen Image 2.1: compresion espacial de 16x, 64 canales latentes e imagenes en formato RGBA. El repositorio incluye los pesos en `.safetensors` tanto de la variante estandar TAEQI2.1 como de una variante "Tinier" con menos parametros, algo mas rapida y con calidad ligeramente inferior, pensada para entornos con restricciones de parametros.
 
-Su relevancia actual es práctica: permite ver el resultado aproximado de una generación mientras el sampler todavía está trabajando, y reduce el coste de memoria y de cómputo del decodificado final. El repositorio de Hugging Face contiene únicamente los pesos en formato `.safetensors` bajo licencia MIT, con 12 "likes" y 0 descargas registradas en el momento de redactar esta ficha. La arquitectura aún no está integrada formalmente en Diffusers, por lo que el uso requiere código envoltorio proporcionado por el autor.
+Es relevante ahora porque permite acelerar el bucle de muestreo de los pipelines de Qwen Image 2.1 sin necesidad de ejecutar el VAE completo en cada paso, algo especialmente util para interfaces interactivas, depuracion de prompts y despliegues en hardware modesto. La integracion en Diffusers aun no es nativa y requiere codigo envoltorio, tal como se documenta en la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder convolucional destilado, variante "f16" de la familia TAESD (clase `TAESD` con `latent_channels=64`, `arch_variant="f16"`, `image_channels=4`) |
-| Parametros totales | no disponible (el autor lo describe como "very tiny"; el repositorio ocupa 0,0 GB redondeados) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Autoencoder convolucional (TAESD) con compresion espacial 16x, 64 canales latentes, variante de arquitectura "f16" con 4 canales de imagen (RGBA) |
+| Parametros totales | no disponible (la model card indica "muy pocos parametros" y una variante "Tinier" con aun menos, sin cifras) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en safetensors y el ejemplo oficial carga en `bfloat16` |
-| Idiomas soportados | no aplica / no disponible (modelo de visión: compresión latente de imágenes) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el wrapper de ejemplo usa bfloat16) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`taeqi2_1.safetensors`); existe también `taeqi2_1_decoder.pth` en el repositorio `taesd` de GitHub |
-| Compresion espacial | 16x (latentes de dimensión H/16 x W/16) |
-| Canales latentes | 64 |
-| Canales de imagen | 4 (RGBA) |
-| Normalizacion latente | latentes normalizados directamente (`latents_mean` = 0,0 en los 64 canales; `latents_std` = 1,0), por lo que el escalado y desplazamiento del pipeline son no-op |
-| Rango de entrada/salida | imágenes en [-1, 1]; latentes (B, 64, 1, H/16, W/16) |
-| DTipo soportado | `bfloat16` en el código de ejemplo del autor |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-TAEQI2.1 pertenece a la familia TAESD ("Tiny AutoEncoder for Stable Diffusion"), un linaje de autoencoders destilados que ofrecen codificación y decodificación más rápidas a costa de una calidad ligeramente reducida, según la descripción del propio perfil del autor. La variante aquí publicada emplea la arquitectura `f16` de la clase `TAESD` configurada con 64 canales latentes y 4 canales de imagen, de forma que su interfaz coincide exactamente con la del VAE de Qwen Image 2.1: misma compresión espacial de 16x, mismo número de canales latentes y mismo formato RGBA.
+TAEQI2.1 sigue la familia de autoencoders Tiny AutoEncoder (TAESD) de madebyollin: una arquitectura convolucional compacta con un encoder y un decoder simetricos que operan sobre imagenes y latentes. En este caso, el encoder fue entrenado para imitar las salidas del encoder del VAE oficial de Qwen Image 2.1, de modo que el modelo produce latentes compatibles con el pipeline sin necesidad de reentrenar el modelo de difusion. La variante "f16" de la arquitectura TAESD se configura con 64 canales latentes y 4 canales de imagen para soportar RGBA.
 
-El entrenamiento del codificador se realizó por destilación: el codificador de TAEQI2.1 se entrenó para imitar las salidas del codificador del VAE de Qwen-Image-2.1, de ahí la etiqueta "Built with Qwen" de la model card. No se especifican en la información disponible el número de tokens o de imágenes de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO (no aplicables, por otra parte, a un autoencoder).
-
-Una innovación relevante de esta variante es que consume y produce latentes ya normalizados: el envoltorio de Diffusers define `latents_mean = [0.0] * 64` y `latents_std = [1.0] * 64`, de manera que el pipeline no necesita aplicar escalado ni desplazamiento latente. El modelo se ejecuta en `bfloat16` y opera como sustituto directo del VAE (`pipe.vae = taeqi2_1_diffusers`). La arquitectura todavía no está integrada correctamente en la librería Diffusers, según enlaza el propio autor, por lo que es necesario emplear el código envoltorio incluido en la model card y el archivo `taesd.py` del repositorio de GitHub.
+El modelo consume y produce latentes ya normalizados directamente: el wrapper de ejemplo define `latents_mean` a cero y `latents_std` a uno para 64 canales, de forma que la escala y el desplazamiento del pipeline son una operacion nula. La compresion espacial es de 16x, por lo que una imagen de 1024x1024 se codifica en un latente de 64x64 con 64 canales. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un autoencoder).
 
 ## Capacidades
 
-- Codificación de imágenes RGBA a latentes comprimidos 16x con 64 canales.
-- Decodificación de latentes de 64 canales a imágenes RGBA en el rango [-1, 1].
-- Compatibilidad de API latente con el VAE de Qwen Image 2.1, lo que permite sustituirlo sin modificar el pipeline.
-- Previsualización en tiempo real del proceso de generación de Qwen Image 2.1, mostrando aproximaciones de la imagen mientras el sampler avanza.
-- Codificación y decodificación en entornos con recursos limitados por el tamaño reducido del modelo.
-- Integración como `pipe.vae` en `QwenImage21Pipeline` de Diffusers mediante un envoltorio (`DiffusersTAEQI21Wrapper`).
-- Ejecución en `bfloat16` y compatibilidad con `enable_model_cpu_offload()`.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de generación de texto.
-- No es un modelo de difusión: no genera imágenes por sí mismo, solo codifica y decodifica latentes.
+- Codificacion de imagenes RGBA a latentes con compresion espacial 16x y 64 canales.
+- Decodificacion de latentes a imagenes RGBA en el rango [-1, 1].
+- Sustitucion del VAE de Qwen Image 2.1 dentro de `QwenImage21Pipeline` de Diffusers mediante un wrapper personalizado.
+- Previsualizacion en tiempo real del proceso de generacion de imagenes de Qwen Image 2.1.
+- Codificacion y decodificacion en entornos con recursos limitados.
+- Variante "Tinier" con menos parametros, algo mas rapida y con calidad ligeramente reducida.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Previsualización en vivo durante la generación: al sustituir el VAE del pipeline por TAEQI2.1, el decodificado de cada paso intermedio es tan barato que permite mostrar una versión aproximada de la imagen mientras el sampler sigue trabajando, algo inviable con el VAE completo.
-- Generación de imágenes en GPU de gama baja: el modelo reduce el coste de memoria y de cómputo del decodificado, lo que facilita ejecutar Qwen Image 2.1 en tarjetas con VRAM ajustada, combinado con `enable_model_cpu_offload()`.
-- Servicios de inferencia con alta concurrencia: en un servidor que atiende muchas peticiones simultáneas, un decodificador minúsculo libera recursos del acelerador para el modelo de difusión, mejorando el número de peticiones por segundo del servicio.
-- Prototipado y barrido de prompts: al reducir el tiempo por imagen, permite iterar rápidamente sobre prompts, semillas y parámetros de muestreo antes de lanzar la generación final con el VAE completo.
-- Edición de imagen (img2img) e inpainting: la codificación rápida de la imagen de entrada acelera los pipelines que requieren codificar y volver a decodificar en cada iteración.
-- Caché y almacenamiento de latentes: su compresión 16x con 64 canales permite guardar representaciones latentes de un dataset de imágenes para reutilizarlas en experimentos posteriores, siempre asumiendo la pérdida de calidad de la destilación.
-- Ejecución en CPU o entornos sin GPU: por su tamaño reducido, es viable codificar y decodificar en CPU para tareas de preprocesado por lotes o validación de pipelines.
-- Investigación sobre destilación de autoencoders: sirve como referencia reproducible para estudiar cómo un TAE imita a un VAE de 64 canales, y como base para entrenar variantes para otros modelos de imagen.
+- Previsualizacion interactiva de generacion: durante el muestreo de Qwen Image 2.1, decodificar latentes intermedios con TAEQI2.1 permite mostrar una imagen aproximada en cada paso sin pagar el coste del VAE completo, lo que mejora la experiencia en interfaces tipo Gradio o ComfyUI.
+- Depuracion de prompts y seeds: al decodificar rapidamente los latentes intermedios se puede inspeccionar como evoluciona la imagen paso a paso y ajustar el prompt o la semilla sin esperar al VAE completo.
+- Despliegue en hardware modesto: en GPUs con poca VRAM, sustituir el VAE por este autoencoder reduce la memoria y el tiempo de decodificacion, permitiendo ejecutar el pipeline en equipos de gama consumer.
+- Generacion de miniaturas y previews en servidores: para servicios que muestran una vista previa antes de la imagen final, el coste computacional de decodificar con TAEQI2.1 es menor que con el VAE oficial.
+- Investigacion sobre latentes: al compartir la latent API de Qwen Image 2.1, permite experimentar con manipulacion de latentes, interpolaciones y analisis del espacio latente sin cargar el VAE completo.
+- Entornos con restricciones de parametros: la variante "Tinier" encaja en despliegues donde el presupuesto de parametros es muy ajustado y se acepta una ligera perdida de calidad.
+- Pipelines de CI/CD para pruebas de imagen: usar el autoencoder ligero en tests automatizados que verifican que el pipeline genera imagenes coherentes sin incurrir en el coste del VAE completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos en la información disponible. La model card únicamente remite a comparativas de calidad visual publicadas en dos hilos del repositorio `taesd` de GitHub, sin métricas numéricas (FID, PSNR, SSIM u otras):
-
-| Aspecto | Resultado |
-|---|---|
-| Benchmarks numéricos (MMLU, FID, PSNR, SSIM, etc.) | no disponible |
-| Comparativas de calidad | imágenes de comparación enlazadas en los hilos del repositorio `taesd` (issue 38, comentario 5824669672) |
-| Latencia / throughput | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye comparaciones cualitativas de calidad mediante imagenes y enlaces a hilos de GitHub, pero no cifras de metricas como FID, PSNR o SSIM.
 
 ## Requisitos de hardware
 
-- No se publican cifras oficiales de VRAM en la información disponible.
-- El repositorio ocupa 0,0 GB redondeados y el autor describe el modelo como "very tiny", por lo que los pesos son de tamaño muy reducido en comparación con un VAE completo; el objetivo declarado es la previsualización en tiempo real y la codificación/decodificación con recursos limitados.
-- El ejemplo oficial emplea `torch_dtype=bfloat16` y `enable_model_cpu_offload()`, lo que sugiere despliegues con memoria limitada, aunque también admite `pipe.to(device)`.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible de forma explícita; el diseño "tiny" apunta a que la carga del autoencoder es marginal frente a la del modelo de difusión.
-- Opciones de despliegue: Diffusers con código envoltorio propio (soporte nativo pendiente), sobre `QwenImage21Pipeline`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un autoencoder de difusión.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con cifras; al ser un autoencoder "muy pequeno", el consumo es muy inferior al del VAE de Qwen Image 2.1, pero no se publican numeros.
+- GPU recomendadas: cualquier GPU con soporte para bfloat16; el wrapper de ejemplo usa `torch.bfloat16` y `device = "cuda"`.
+- Cabe en GPU consumer: si, por su reducido tamano; la model card no especifica modelos concretos.
+- Opciones de despliegue: Diffusers con codigo envoltorio (requiere instalar Diffusers desde el repositorio de GitHub para soporte de Qwen Image 2.1), mas `taesd.py` y los pesos safetensors descargados aparte. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles con cifras; la model card indica que la variante "Tinier" es "ligeramente mas rapida" que la estandar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Compresion espacial | Canales latentes | Canales de imagen | Licencia | Integracion en Diffusers |
-|---|---|---|---|---|---|---|
-| TAEQI2.1 | Autoencoder destilado para Qwen Image 2.1 | 16x | 64 | 4 (RGBA) | MIT | no integrada; requiere envoltorio |
-| VAE de Qwen Image 2.1 | VAE original del modelo de difusión | 16x (misma API latente) | 64 | 4 (RGBA) | no disponible en la información proporcionada | integrado en `QwenImage21Pipeline` |
-| TAEF2 | Autoencoder destilado para Flux | no disponible | no disponible | no disponible | no disponible | no integrada, segun la model card |
-| TAESD genérico | Autoencoder destilado para Stable Diffusion | no disponible | no disponible | no disponible | no disponible en la información proporcionada | sí, mediante `AutoencoderTiny` |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TAEQI2.1 | Autoencoder ligero para Qwen Image 2.1 | no disponible (muy pocos) | no aplica | MIT | Hugging Face (madebyollin/taeqi2_1) |
+| TAEQI2.1-Tinier | Variante con menos parametros del anterior | aun menos que TAEQI2.1 (sin cifra) | no aplica | MIT | Incluida en el mismo repositorio |
+| VAE oficial de Qwen Image 2.1 | VAE completo del pipeline | no disponible | no aplica | la del modelo Qwen Image 2.1 | Hugging Face (Qwen/Qwen-Image-2.1) |
+| TAEF2 (familia TAESD) | Autoencoder ligero para Flux | no disponible | no aplica | MIT | Hugging Face (madebyollin) |
 
-La diferencia funcional principal frente al VAE original es el compromiso entre velocidad y calidad: el linaje TAESD ofrece codificación y decodificación más rápidas con una calidad ligeramente reducida. Frente a TAEF2, la diferencia es el modelo de destino (Flux en lugar de Qwen Image 2.1); en ambos casos la integración en Diffusers está pendiente según la documentación del autor.
+La comparativa con modelos de lenguaje no aplica: TAEQI2.1 es un componente de un pipeline de difusion, no un modelo generativo de texto.
 
 ## Limitaciones y advertencias
 
-- La calidad de reconstrucción es inferior a la del VAE completo de Qwen Image 2.1: es un modelo destilado pensado para previsualización, no para la salida final de máxima fidelidad.
-- La arquitectura no está integrada correctamente en Diffusers todavía; el uso en producción exige mantener el código envoltorio `DiffusersTAEQI21Wrapper` y `taesd.py`, lo que introduce deuda técnica y riesgo de rotura ante cambios en la librería.
-- El modelo consume y produce latentes normalizados (media 0, desviación 1), de forma que el escalado y desplazamiento del pipeline deben ser no-op; configurarlo mal degrada la salida.
-- Es específico del espacio latente de Qwen Image 2.1 (16x, 64 canales, RGBA) y no es intercambiable con VAEs de otros modelos con distinta compresión o número de canales.
-- No es un modelo generativo ni de lenguaje: no admite prompts, tool calling, agentes ni razonamiento multi-paso.
-- Sesgos conocidos: no disponible en la información proporcionada; al ser un autoencoder, puede heredar sesgos de reconstrucción del VAE y del dataset con el que se entrenó su destilación, sin que se documenten análisis al respecto.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto; en imágenes se traduce en artefactos o pérdida de detalle en la reconstrucción.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución y conservación del aviso de copyright; conviene verificar la licencia del modelo de difusión asociado (Qwen Image 2.1) de forma independiente.
-- El repositorio registra 0 descargas y 12 "likes", y un tamaño redondeado de 0,0 GB: se trata de un artefacto reciente y poco adoptado, sin validación externa extensa.
-- Las fechas del repositorio (creado el 25 de septiembre de 2026, actualizado el 29 de septiembre de 2026) proceden de los metadatos de Hugging Face y no han podido contrastarse con otra fuente.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- La integracion en Diffusers no es nativa; requiere codigo envoltorio y una version de Diffusers instalada desde el repositorio de GitHub para soporte de Qwen Image 2.1.
+- La calidad de reconstruccion es inferior a la del VAE oficial de Qwen Image 2.1; la variante "Tinier" reduce aun mas la calidad.
+- El encoder fue entrenado para imitar al VAE de Qwen Image 2.1, por lo que no es directamente sustituible en otros pipelines sin verificar la compatibilidad de la latent API.
+- El wrapper de ejemplo asume latentes normalizados con media cero y desviacion uno; un uso incorrecto de la escala o el desplazamiento del pipeline puede degradar los resultados.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque el modelo no procesa texto.
+- La licencia MIT permite uso comercial, pero conviene revisar las condiciones del modelo Qwen Image 2.1 con el que se combina.
+- El repositorio muestra 0 descargas y 26 likes en el momento de la consulta; es un proyecto reciente y con adopcion limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/madebyollin/taeqi2_1
-- Perfil del autor en Hugging Face: https://huggingface.co/madebyollin
-- Repositorio del proyecto TAESD: https://github.com/madebyollin/taesd
-- Código auxiliar `taesd.py`: https://raw.githubusercontent.com/madebyollin/taesd/refs/heads/main/taesd.py
-- Pesos en formato PyTorch: https://github.com/madebyollin/taesd/blob/main/taeqi2_1_decoder.pth
-- Hilo sobre la integración en Diffusers: https://github.com/madebyollin/taesd/issues/35#issuecomment-3765620926
-- Hilo con comparativas de calidad: https://github.com/madebyollin/taesd/issues/38#issuecomment-5824669672
-- Página del modelo TAESD en aimodels.fyi: https://www.aimodels.fyi/models/huggingFace/taesd-madebyollin
-- Librería Diffusers: https://www.github.com/huggingface/diffusers
-- Modelo base asociado: https://huggingface.co/Qwen/Qwen-Image-2.1 (referenciado en el código de ejemplo de la model card)
-- Imagen de ejemplo generada con el pipeline: https://cdn-uploads.huggingface.co/production/uploads/630447d40547362a22a969a2/kdGwyqaeiLLBXfSnAd3xQ.png
-- Comparativa de calidad 1: https://cdn-uploads.huggingface.co/production/uploads/630447d40547362a22a969a2/q1iqDSGnCVShnUFvqnJRS.png
-- Comparativa de calidad 2: https://cdn-uploads.huggingface.co/production/uploads/630447d40547362a22a969a2/Jzkzvrx3sSFD_IQbR6lOB.png
+- Repositorio TAESD: https://github.com/madebyollin/taesd
+- Hilo sobre integracion en Diffusers: https://github.com/madebyollin/taesd/issues/35#issuecomment-3765620926
+- Hilo de comparaciones de calidad: https://github.com/madebyollin/taesd/issues/38#issuecomment-5824669672
+- Script taesd.py: https://raw.githubusercontent.com/madebyollin/taesd/refs/heads/main/taesd.py
+- Pesos safetensors: https://huggingface.co/madebyollin/taeqi2_1/resolve/main/taeqi2_1.safetensors
+- Modelo Qwen Image 2.1: https://huggingface.co/Qwen/Qwen-Image-2.1

@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Marigold V2 depth es un modelo de estimación de profundidad monocular derivado de la familia Marigold, desarrollada originalmente por Huawei Technologies y el grupo de investigación de Sabine Süsstrunk en EPFL. Esta variante concreta, publicada por el usuario `fastforks`, empaqueta el checkpoint `depth/Log-stage2` de `huawei-bayerlab/marigold-v2` aplicado sobre el transformer de `Qwen/Qwen-Image-Edit-2509` (20 000 millones de parámetros, 60 bloques) y lo convierte en un único fichero safetensors autocontenido que se carga sin `diffusers`, `bitsandbytes` ni `peft` en tiempo de inferencia.
+Marigold V2 depth es un modelo de estimacion de profundidad monoculo (monocular depth estimation) derivado de la familia Marigold V2, desarrollada por el grupo de investigacion de Huawei Technologies (Bayer Lab) y presentada en el paper *Marigold V2: Revisiting Diffusion Transformers for Monocular Depth Estimation* (SIGGRAPH Asia 2026, arXiv:2609.08084). El modelo reutiliza el transformer de Qwen-Image-Edit-2509 (Alibaba Cloud / Qwen team) como backbone de difusion y le aplica un LoRA de profundidad especifico, siguiendo el paradigma de adaptar modelos generativos de imagen para tareas de vision densa.
 
-El modelo resuelve un problema clásico de la visión por computador: obtener un mapa de profundidad denso a partir de una sola imagen RGB. La innovación de Marigold V2 es aplicar un diffusion transformer (en lugar de un UNet) al paradigma de difusión latente para profundidad, con un paso de rectified flow. Esta conversión concreta cuantiza el transformer a NF4 (4 bits, bloques de 64), conserva el LoRA de profundidad de rango 128 en bf16 y pliega el timestep fijo (t = 499/1000), el prompt fijo y el encoder de texto Qwen2.5-VL en vectores almacenados, eliminando la necesidad del encoder textual en inferencia.
+Esta version concreta, publicada por el usuario `fastforks`, es una conversion empaquetada del checkpoint `depth/Log-stage2` de `huawei-bayerlab/marigold-v2` en un unico fichero safetensors de 9,0 GB. El transformer de 20 B de parametros se cuantiza a NF4 (4 bits) y el LoRA de profundidad de rango 128 se mantiene en bf16 como factores separados, de modo que el modelo pueda cargarse sin `diffusers`, `bitsandbytes` ni `peft` en tiempo de inferencia, solo a traves de la libreria `fastforks`.
 
-Es relevante por su empaquetado: un único fichero de 9 GB que cabe en GPUs de consumo con cuantización de 4 bits y que elimina dependencias pesadas del ecosistema diffusers. La licencia Apache 2.0 y el paper asociado (ACM TOG, SIGGRAPH Asia 2026, arXiv:2609.08084) lo sitúan como referencia académica reciente para depth estimation con difusión.
+La relevancia practica es doble: por un lado, permite ejecutar un modelo de profundidad basado en un diffusion transformer de 20 B en hardware mucho mas modesto que el checkpoint original en bf16; por otro, elimina la dependencia del codificador de texto (Qwen2.5-VL) al plegar los estados de texto del prompt fijo (338 tokens) en vectores almacenados, reduciendo el coste de carga y de inferencia. La salida es profundidad logaritmica afin-invariante en el rango [-1, 1], obtenida en un solo paso de rectified flow.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (rectified flow) sobre Qwen-Image-Edit-2509 + VAE Qwen-Image ajustado + LoRA de profundidad |
-| Parametros totales | 20 000 millones (transformer Qwen-Image-Edit-2509); cifra total del fichero no disponible |
+| Arquitectura | Diffusion transformer (backbone Qwen-Image-Edit-2509, 60 bloques) con LoRA de profundidad; VAE Qwen-Image afinado por Marigold V2, adaptado a 2-D |
+| Parametros totales | 20 B (transformer) + LoRA de profundidad rango 128 (parametros exactos del LoRA: no disponible) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa una imagen y un prompt fijo de 338 tokens) |
-| Tipos de cuantizacion | NF4 (4 bits, bloques de 64, escala bf16 por bloque, 16 valores de código bitsandbytes); LoRA en bf16; VAE en bf16 |
-| Idiomas soportados | no disponible (el encoder de texto está plegado; prompt fijo) |
+| Longitud de contexto | 338 tokens de texto plegados en vectores fijos (no hay codificador de texto en tiempo de inferencia) |
+| Tipos de cuantizacion | NF4 (4 bits, bloques de 64, una escala bf16 por bloque, 16 valores de codigo estilo bitsandbytes); LoRA, normas, sesgos y VAE en bf16; vectores plegados en float32 |
+| Idiomas soportados | no disponible (la tarea es vision; el prompt de texto es fijo y esta plegado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fichero único, 9 GB) |
+| Formato de pesos | safetensors (fichero unico, ~9,0 GB), no compatible con diffusers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina tres piezas: un transformer de difusión de 60 bloques y 20 000 millones de parámetros (heredado de Qwen-Image-Edit-2509), un VAE ajustado específicamente para Marigold V2 (encoder y decoder) y un LoRA de rango 128 que adapta el transformer a la tarea de profundidad. En esta conversión, el transformer se cuantiza a NF4 con el mismo esquema que usa el código de Marigold V2 en cada carga, de modo que los bytes empaquetados y las escalas coinciden con la salida de bitsandbytes. El LoRA se mantiene como factores separados (`lora_A`/`lora_B` en bf16) porque fusionarlo en pesos de 4 bits destruiría la actualización.
+El modelo es una adaptacion de Qwen-Image-Edit-2509, un diffusion transformer de 60 bloques y 20 B de parametros, al que Marigold V2 anade un LoRA de rango 128 entrenado especificamente para estimacion de profundidad monoculo. La innovacion central de Marigold V2, segun el paper, es revisitar el uso de diffusion transformers (en lugar de UNets) para profundidad, aprovechando el conocimiento visual de un modelo generativo de imagen de gran escala. El entrenamiento del LoRA se realiza sobre el checkpoint base y los datos de entrenamiento se describen en el paper de Marigold V2 (no se detallan en la model card de esta conversion).
 
-La conversión pliega todo lo constante en inferencia: el timestep fijo (t = 499/1000), el prompt fijo y los estados de texto de Qwen2.5-VL tras la capa de entrada de texto (338 tokens) se almacenan como vectores, eliminando el encoder de texto. El VAE se reduce a una red 2-D de un solo fotograma: de cada convolución causal 3-D se conserva únicamente el último tap temporal y se eliminan las capas `time_conv` (identidad con un solo fotograma). También se descarta la rama de texto del último bloque, que nunca se lee. El entrenamiento original de Marigold V2 se describe en el paper (Pavlovic et al., ACM TOG / SIGGRAPH Asia 2026); los detalles de composición del dataset no se reproducen en la model card.
+La conversion de `fastforks` introduce varias transformaciones tecnicas relevantes. Primero, cuantiza el transformer a NF4 replicando exactamente la cuantizacion que el codigo de Marigold V2 aplica en cada carga (bytes y escalas identicos a la salida de bitsandbytes). Segundo, mantiene el LoRA de profundidad como factores `lora_A`/`lora_B` en bf16 junto a cada capa lineal cuantizada, ya que fusionarlo en pesos de 4 bits destruiria la actualizacion. Tercero, pliega todo lo constante en el timestep fijo (t = 499/1000) y en el prompt fijo: vectores de modulacion por bloque, modulacion de la norma de salida y estados de texto del prompt (338 tokens), eliminando la necesidad del codificador de texto. Cuarto, convierte el VAE causal 3-D de Qwen-Image en una red 2-D de un solo fotograma, conservando solo la ultima derivacion temporal de cada convolucion causal y descartando las capas `time_conv`. Finalmente, elimina la rama de texto del ultimo bloque, que nunca se lee en inferencia.
 
 ## Capacidades
 
-- Estimación de profundidad monocular densa a partir de una imagen RGB.
-- Salida de profundidad logarítmica afín-invariante en el rango [-1, 1] (log metros = a·depth + b).
-- Inferencia en un único paso de rectified flow (sin bucle de muestreo multi-paso).
-- Carga autocontenida sin `diffusers`, `bitsandbytes` ni `peft` en tiempo de ejecución.
-- Integración mediante la API `fastforks.depth.load("marigold-v2-depth")`.
-- No soporta tool calling, agentes ni multi-step reasoning: es un modelo de visión puro.
-- Capacidades multilingües no aplicables (el encoder de texto está plegado).
-- No dispone de modo thinking, visión más allá de la profundidad, audio ni otras modalidades.
+- Estimacion de profundidad monoculo a partir de una imagen RGB, con salida de profundidad logaritmica afin-invariante en [-1, 1] (log metros = a * depth + b).
+- Inferencia en un solo paso de rectified flow (no requiere muestreo iterativo multi-paso).
+- Aprovecha el conocimiento visual de un diffusion transformer de 20 B preentrenado en imagenes, lo que aporta robustez en escenas complejas.
+- No soporta tool calling ni function calling: es un modelo de vision puro, no un LLM conversacional.
+- No soporta agentes ni razonamiento multi-paso en el sentido de un LLM; el "paso" unico es el de difusion.
+- Capacidades multilingues no aplicables: el prompt de texto esta plegado y es fijo.
+- No dispone de modo thinking, vision multimodal de entrada multiple, audio ni otras modalidades.
+- Carga sin `diffusers`, `bitsandbytes` ni `peft` en tiempo de inferencia, solo mediante `fastforks.depth.load("marigold-v2-depth")`.
 
 ## Casos de uso
 
-- Reconstrucción 3-D y fotogrametría: el mapa de profundidad logarítmica afín-invariante sirve como entrada para pipelines de estructura-desde-movimiento o para densificar nubes de puntos a partir de imágenes individuales, gracias a la escala métrica recuperable mediante los parámetros a y b.
-- Realidad aumentada y mixta: inserción de objetos virtuales con oclusión correcta, usando la profundidad por píxel para determinar qué elementos de la escena tapan al objeto sintético.
-- Generación de mapas de disparidad para estéreo sintético: el modelo produce profundidad densa desde una sola vista, útil para generar pares estéreo o datos de entrenamiento en pipelines de visión.
-- Edición de imagen con control de profundidad: la salida puede alimentar modelos de difusión condicionados por profundidad (ControlNet y similares) para composición o reiluminación coherente con la geometría de la escena.
-- Robótica y navegación: percepción de profundidad en un solo fotograma para planificación de trayectorias o evitación de obstáculos en plataformas con una única cámara RGB.
-- Preprocesado en pipelines de vídeo: al requerir un solo paso de rectified flow y caber en GPUs de consumo con NF4, permite procesar fotogramas de vídeo a mayor throughput que modelos de difusión multi-paso.
-- Investigación en depth estimation: referencia reproducible del estado del arte en difusión para profundidad, con pesos en un único fichero y sin dependencias del ecosistema diffusers.
+- Reconstruccion 3-D y fotogrametria: la profundidad afin-invariante en escala logaritmica permite alimentar pipelines de estructura-a-movimiento o de sintesis de vistas; el modelo es adecuado porque produce un mapa denso en un solo paso, sin muestreo iterativo costoso.
+- Realidad aumentada y virtual: insercion de objetos virtuales con oclusion correcta en tiempo real; el modelo aporta profundidad densa por fotograma y su cuantizacion NF4 reduce el coste de inferencia frente al checkpoint bf16.
+- Robotica y navegacion: percepcion de profundidad para planificacion de trayectorias o evitacion de obstaculos en plataformas con GPU de gama media, gracias a la reduccion de memoria del transformer cuantizado.
+- Edicion de imagen y video con control de profundidad: generacion de mapas de profundidad como condicionamiento para modelos de difusion de edicion (por ejemplo, para desenfocar fondos o aplicar efectos de bokeh sintetico).
+- Automocion y ADAS: estimacion de distancia relativa a peatones y vehiculos en imagenes monoculares, donde la invariancia afina de la salida simplifica la calibracion posterior.
+- Postproduccion cinematografica: generacion de mates de profundidad para composicion y gradacion, aprovechando la capacidad del backbone de 20 B para manejar escenas con iluminacion y texturas complejas.
+- Investigacion en vision por computador: punto de partida para fine-tuning con LoRA sobre dominios especificos (medico, satelital, industrial), ya que el LoRA de profundidad esta separado y es reemplazable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta conversion no incluye tablas de metricas (AbsRel, RMSE, delta1, etc.) ni comparaciones numericas con otros modelos de profundidad; el paper de Marigold V2 (arXiv:2609.08084) es la referencia para los resultados del modelo original, pero sus cifras no se reproducen aqui.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 9 GB solo para los pesos en NF4; con activaciones y VAE en bf16, se estima un rango de 10 a 14 GB, aunque la cifra exacta no está disponible.
-- GPU recomendadas: A100 (40/80 GB), H100, RTX 4090 (24 GB), RTX 3090 (24 GB). Con 9 GB de pesos, también debería caber en GPUs de 16 GB como RTX 4080 o A4000.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 y previsiblemente en RTX 4070 Ti Super (16 GB), sujeto a la VRAM real de activaciones.
-- Opciones de despliegue: la librería propietaria `fastforks` (API `fastforks.depth.load`). No es un checkpoint diffusers, por lo que no se carga directamente con `from_pretrained` de diffusers, vLLM, TGI ni llama.cpp.
-- Latencia y throughput: no disponibles. Al usar un único paso de rectified flow, se espera menor latencia que los modelos de difusión multi-paso, pero no se han publicado mediciones.
+- VRAM estimada para inferencia: el fichero pesa 9,0 GB; se necesita ademas memoria para activaciones y para el VAE en bf16, por lo que un presupuesto realista de 12-16 GB de VRAM es el minimo practico.
+- GPU recomendadas: A100 (40/80 GB) o H100 para maxima comodidad y throughput; RTX 4090 (24 GB) como opcion consumer de gama alta; RTX 3090 (24 GB) tambien viable.
+- Cabe en GPU consumer: si, en tarjetas con 16 GB o mas (RTX 4080, 4090, 3090, 4060 Ti de 16 GB con margen ajustado).
+- Opciones de despliegue: la unica via documentada es la libreria `fastforks` (`fastforks.depth.load("marigold-v2-depth")`); no es un checkpoint diffusers y no se indica soporte para vLLM, llama.cpp, Ollama ni TGI (estas herramientas no estan orientadas a diffusion transformers de profundidad).
+- Latencia y throughput estimados: no disponible; al ser un unico paso de rectified flow sobre un transformer de 20 B cuantizado a NF4, se espera una latencia por imagen del orden de decenas o cientos de milisegundos en A100/H100, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Marigold V2 depth (esta conversión) | 20 000 M (transformer) | Imagen RGB, prompt fijo de 338 tokens | Diffusion transformer, 1 paso de rectified flow, NF4 | Apache 2.0 | Hugging Face (`fastforks/marigold-v2-depth`) |
-| Marigold V2 original (`huawei-bayerlab/marigold-v2`) | 20 000 M (transformer) | Imagen RGB + texto | Diffusion transformer, requiere diffusers/bitsandbytes/peft | Apache 2.0 | Hugging Face |
-| Depth Anything V2 | no disponible en la información | Imagen RGB | Modelo discriminativo de profundidad | no disponible en la información | Hugging Face |
-| MiDaS | no disponible en la información | Imagen RGB | Modelo discriminativo de profundidad | no disponible en la información | Hugging Face |
+| fastforks/marigold-v2-depth (este) | 20 B (NF4) + LoRA | Imagen RGB, prompt fijo plegado | Diffusion transformer cuantizado | Apache 2.0 | Hugging Face, via `fastforks` |
+| huawei-bayerlab/marigold-v2 | 20 B (bf16) | Imagen RGB + texto | Diffusion transformer original | Apache 2.0 | Hugging Face, via diffusers |
+| Depth Anything V2 | no disponible en la informacion | Imagen RGB | Modelo discriminativo de profundidad | no disponible en la informacion | Hugging Face |
+| MiDaS / DPT | no disponible en la informacion | Imagen RGB | Modelo discriminativo de profundidad | no disponible en la informacion | Hugging Face |
 
-La comparación con alternativas discriminativas (Depth Anything V2, MiDaS) no puede cuantificarse porque no se han proporcionado sus especificaciones ni resultados en la información disponible.
+La comparacion cuantitativa de rendimiento entre estos modelos no esta disponible en la informacion proporcionada. La diferencia principal de esta conversion frente al Marigold V2 original es el empaquetado en un unico safetensors, la cuantizacion NF4 y la eliminacion del codificador de texto, lo que reduce requisitos de memoria y dependencias a costa de fijar el prompt y el timestep.
 
 ## Limitaciones y advertencias
 
-- El fichero no es un checkpoint diffusers: no se puede cargar con `from_pretrained` de diffusers ni con las herramientas estándar del ecosistema; requiere la librería `fastforks`.
-- El prompt y el timestep están fijos (t = 499/1000) y plegados en vectores: no es posible condicionar la generación con texto variable ni ajustar el número de pasos de muestreo.
-- El encoder de texto Qwen2.5-VL se ha eliminado; cualquier intento de usar el modelo con prompts dinámicos fallará.
-- La salida es profundidad logarítmica afín-invariante: para obtener metros absolutos hay que recuperar los parámetros a y b, que no se proporcionan en la model card.
-- El VAE se ha reducido a 2-D de un solo fotograma; no procesa vídeo de forma nativa ni secuencias temporales.
-- La cuantización NF4 introduce pérdida de precisión frente a los pesos originales en bf16; el impacto en la calidad del mapa de profundidad no está cuantificado en la información disponible.
-- Los términos de la licencia del dataset de entrenamiento original no se han verificado (la model card lo indica explícitamente); aunque los pesos son Apache 2.0, el uso comercial debería revisar las condiciones del dataset de Marigold V2.
-- Riesgo de alucinación geométrica en escenas con superficies reflectantes, transparentes o texturas repetitivas, habitual en modelos de profundidad monocular; no se han publicado evaluaciones específicas de sesgo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria de la conversión.
+- La salida es profundidad afin-invariante: no es profundidad metrica absoluta; para obtener metros reales hay que estimar los coeficientes a y b con datos de calibracion.
+- El prompt de texto y el timestep estan plegados y fijos (t = 499/1000, 338 tokens); no se puede cambiar el texto de condicionamiento ni el numero de pasos sin volver al checkpoint original.
+- El fichero no es un checkpoint diffusers: no se puede cargar con `from_pretrained` de diffusers ni con herramientas estandar de difusion.
+- Riesgo de alucinacion geometrica: al ser un modelo generativo adaptado, puede producir profundidades plausibles pero incorrectas en regiones ambiguas (superficies reflectantes, cielos, texturas repetitivas).
+- Sesgos heredados del backbone Qwen-Image-Edit-2509 y de los datos de entrenamiento de Marigold V2, cuyo terminos no se verifican en esta conversion segun la propia model card.
+- Idiomas soportados no disponibles; al no haber codificador de texto en inferencia, la cuestion linguistica no aplica pero tampoco hay adaptacion cultural o regional alguna.
+- Licencia Apache 2.0 permite uso comercial, pero se debe consultar el fichero `NOTICE` para las atribuciones a Huawei Technologies y a Alibaba Cloud / Qwen team.
+- Solo 15 descargas y 0 likes en el momento de la consulta: ecosistema pequeno, poca validacion comunitaria y riesgo de bugs no detectados en la conversion.
+- La libreria `fastforks` es el unico camino de carga documentado; su madurez y mantenimiento no se detallan en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fastforks/marigold-v2-depth
 - Modelo base Marigold V2: https://huggingface.co/huawei-bayerlab/marigold-v2
 - Modelo base Qwen-Image-Edit-2509: https://huggingface.co/Qwen/Qwen-Image-Edit-2509
-- Repositorio de la librería fastforks: https://github.com/fastforks/fastforks
-- Paper: Pavlovic, Wandel, Obukhov, Bartolomei, Davydov, Tosi, Poggi, Süsstrunk, Dai, *Marigold V2: Revisiting Diffusion Transformers for Monocular Depth Estimation*, ACM TOG (SIGGRAPH Asia 2026), arXiv:2609.08084 — https://arxiv.org/abs/2609.08084
+- Repositorio fastforks: https://github.com/fastforks/fastforks
+- Paper Marigold V2 (arXiv): https://arxiv.org/abs/2609.08084
+- Script de conversion: `tools/convert_marigold_v2.py` en el repositorio fastforks (y `convert_marigold_v2.py` en el propio repo del modelo)

@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Lean Proof Search Checkpoints es un repositorio de checkpoints y artefactos de despliegue para demostración automática de teoremas en Lean, desarrollado por iCogLabs-Dev. No se trata de un modelo de lenguaje generativo al uso, sino de un sistema de búsqueda de pruebas basado en una política de red neuronal sobre grafos (graph neural network, GNN) sensible a la fuente, combinada con un crítico dentro de un pipeline de aprendizaje por refuerzo actor-critic. El sistema emplea búsqueda en árbol Monte Carlo con PUCT y búsqueda best-first, con guía opcional mediante redes lógicas probabilísticas (PLN).
+Lean Proof Search es un conjunto de checkpoints y artefactos de despliegue para demostración automática de teoremas en Lean, desarrollado por iCogLabs-Dev. No se trata de un modelo de lenguaje generativo al uso, sino de una política basada en una red neuronal de grafos (GNN) que opera sobre estados de prueba normalizados de Lean, combinada con un crítico entrenado mediante aprendizaje por refuerzo actor-crítico. El sistema se integra en una aplicación propia de búsqueda que soporta PUCT Monte Carlo tree search y best-first search, con guiado opcional mediante redes lógicas probabilísticas (PLN).
 
-El problema que aborda es la búsqueda de pruebas formales en el entorno Lean/Mathlib: dado un estado de prueba normalizado, la política propone tácticas y argumentos, selecciona premisas locales o de bibliotecas externas recuperadas mediante un índice FAISS, y el crítico estima el valor del estado para guiar la búsqueda. Las pruebas candidatas solo se reportan como exitosas tras pasar por el proceso de replay y certificación del kernel de Lean.
+El modelo resuelve el problema de seleccionar tácticas y argumentos (términos locales o lemas de Mathlib) para avanzar en la demostración de teoremas formales. La política incorpora un codificador de grafos, una cabeza de predicción de tácticas, una cabeza de recuento de argumentos, un decodificador GRU de argumentos y una cabeza de selección de fuente que distingue entre contexto local y librería externa. Los candidatos generados deben superar la verificación del kernel de Lean antes de considerarse éxitos certificados.
 
-Es relevante porque empaqueta de forma versionada y verificable (con manifiestos SHA-256 y bindings entre política y recuperación) todos los artefactos necesarios para desplegar un probador de teoremas neuronal: checkpoint, vocabularios de grafos, codificador de consultas, índice de lemas, inventario de declaraciones y configuración de servicio. No es un modelo standalone de Transformers y requiere el código de inferencia y búsqueda propio del proyecto.
+Es relevante porque ejemplifica un enfoque híbrido de razonamiento formal: recuperación de premisas externas mediante índice FAISS, política neuronal sobre grafos y búsqueda guiada con verificación formal. Sin embargo, no es un modelo autónomo: requiere el runtime específico de la aplicación, el entorno Lean/Mathlib compilado y un REPL personalizado, y no funciona como un modelo de Transformers estándar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal sobre grafos (GNN) sensible a la fuente con cabeza de predicción de tácticas, cabeza de conteo de argumentos, decodificador GRU de argumentos, cabeza de selección de fuente, selección de declaraciones locales, scoring de candidatos de biblioteca recuperados y crítico de valor de estado; búsqueda con PUCT MCTS y best-first |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint en formato .pt; no se documentan cuantizaciones) |
+| Arquitectura | Red neuronal de grafos (GNN) con cabeza de política de tácticas, cabeza de recuento de argumentos, decodificador GRU de argumentos, cabeza de selección de fuente y crítico de valor |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre estados de prueba de Lean, no sobre ventana de tokens) |
+| Tipos de cuantización | no disponible (checkpoint en formato PyTorch `.pt`) |
 | Idiomas soportados | en |
 | Licencia | no disponible |
-| Formato de pesos | checkpoint.pt (PyTorch); artefactos auxiliares en prepared/, query/, index/ (FAISS), lemmas.jsonl y declarations.json |
+| Formato de pesos | checkpoint PyTorch (`checkpoint.pt`), artefactos auxiliares (vocabularios, índice FAISS, JSONL, JSON) |
 
 ## Arquitectura y entrenamiento
 
-La política combina un codificador de grafos para expresiones normalizadas de estados de prueba Lean, una cabeza de predicción de tácticas, una cabeza explícita de conteo de argumentos, un decodificador GRU para argumentos, una cabeza de selección de fuente que elige entre contexto local y argumentos de bibliotecas externas, selección de declaraciones locales y scoring de candidatos de biblioteca recuperados. Un crítico estima el valor del estado de prueba para el aprendizaje por refuerzo. Las premisas externas se recuperan mediante un codificador de texto emparejado y un índice de lemas (FAISS).
+La arquitectura combina un codificador de grafos para expresiones normalizadas de estados de prueba de Lean con varias cabezas especializadas: predicción de táctica, recuento explícito de argumentos, decodificación de argumentos mediante GRU y selección de fuente (contexto local frente a librería externa). Un crítico estima el valor del estado de prueba para el bucle de aprendizaje por refuerzo. Las premisas externas se recuperan mediante un codificador de texto emparejado y un índice de lemas (FAISS), y la selección de declaraciones locales y la puntuación de candidatos recuperados forman parte del pipeline de inferencia.
 
-El entrenamiento parte de una inicialización supervisada con una política conjunta sensible a la fuente, seguida de refinamiento en selección local; los artefactos de recuperación emparejados provienen del retriever e índice de la época 5. Las releases de RL publicadas pueden diferir en checkpoint inicial y final, algoritmo de búsqueda (PUCT o best-first), uso de guía PLN, rondas de entrenamiento, presupuestos de búsqueda y criterio de selección de checkpoint (mejor por evaluación periódica o último guardado). El algoritmo de búsqueda es configuración de runtime, no una arquitectura distinta: un checkpoint entrenado con PUCT puede buscarse con best-first si las interfaces son compatibles.
+El entrenamiento parte de una inicialización supervisada con política conjunta source-aware, seguida de un refinamiento de selección local, y después un bucle actor-crítico de RL. Los artefactos de recuperación emparejados provienen del retriever e índice de la época 5. Las distintas releases publicadas pueden diferir en checkpoint inicial y final, algoritmo de búsqueda (PUCT o best-first), uso de guiado PLN, rondas de entrenamiento, presupuestos de búsqueda y criterio de selección del checkpoint (mejor por evaluación periódica o último guardado). El algoritmo de búsqueda es configuración de runtime, no una arquitectura distinta: un checkpoint entrenado con PUCT puede buscarse con best-first si las interfaces son compatibles.
 
 ## Capacidades
 
-- Búsqueda de pruebas en Lean/Mathlib: propone tácticas y argumentos dado un estado de prueba normalizado.
-- Selección de premisas: elige entre declaraciones locales y lemas externos recuperados mediante índice FAISS.
-- Estimación de valor de estado mediante crítico para guiar la búsqueda por refuerzo.
-- Búsqueda PUCT Monte Carlo y búsqueda best-first configurables en runtime.
-- Guía opcional con Probabilistic Logic Networks (PLN) para orientar la búsqueda (requiere runtime PeTTa/SWI-Prolog).
-- Certificación de pruebas: las pruebas candidatas deben pasar replay y verificación del kernel de Lean antes de reportarse como exitosas.
-- Servicio FastAPI con demostración de un solo objetivo, trabajos de evaluación sobre datasets y comprobaciones de salud/readiness.
-- Generación de propuestas en modo greedy o muestreado según configuración.
-- No soporta tool calling, agentes generales, visión, audio ni generación de texto libre: es un sistema especializado de búsqueda de pruebas.
+- Predicción de tácticas de Lean para avanzar en estados de prueba formales.
+- Predicción del número de argumentos de cada táctica y decodificación de los mismos mediante GRU.
+- Selección de fuente de argumentos: declaraciones locales del contexto frente a lemas recuperados de Mathlib.
+- Recuperación de premisas externas mediante índice FAISS y corpus de lemas emparejado.
+- Estimación de valor de estado de prueba (crítico) para guiar la búsqueda.
+- Búsqueda con PUCT Monte Carlo tree search y best-first search.
+- Guiado opcional de búsqueda mediante redes lógicas probabilísticas (PLN) con runtime PeTTa/SWI-Prolog.
+- Generación de propuestas en modo greedy o muestreado, según configuración.
+- Verificación formal de candidatos mediante replay y certificación del kernel de Lean.
+- Servicio FastAPI con prueba de un solo objetivo, evaluación por lotes y comprobaciones de salud y disponibilidad.
 
 ## Casos de uso
 
-- Automatización de demostraciones en Lean 4/Mathlib: el sistema recibe un objetivo formalizado y ejecuta búsqueda PUCT o best-first guiada por la política y el crítico para producir una prueba certificada por el kernel.
-- Evaluación de cohorts de teoremas: el servicio FastAPI expone trabajos de evaluación sobre datasets, permitiendo medir tasas de prueba sobre un conjunto fijo de teoremas con configuraciones de búsqueda reproducibles.
-- Investigación en aprendizaje por refuerzo para razonamiento formal: los checkpoints actor-critic y los manifiestos de release permiten reproducir experimentos y comparar rondas de RL, presupuestos de búsqueda y algoritmos.
-- Asistencia a matemáticos en entornos interactivos: integrado en el runtime de la aplicación, puede proponer tácticas y argumentos para estados de prueba concretos, con verificación formal antes de aceptar resultados.
-- Recuperación de premisas para formalización: el índice de lemas y el codificador de consultas pueden emplearse para localizar lemas relevantes de Mathlib dado un estado de prueba.
-- Despliegue reproducible en contenedores: los bundles versionados con checksums SHA-256 y bindings entre política y recuperación permiten montar artefactos en `/artifacts` y configuración en `/config` para servir el probador en producción.
-- Comparación de estrategias de búsqueda: al ser la búsqueda configuración de runtime, se puede evaluar el mismo checkpoint con PUCT, best-first y guía PLN activada o desactivada sobre el mismo cohort de teoremas.
+- Demostración automática de teoremas en Lean: el sistema recibe un objetivo (goal) y ejecuta búsqueda PUCT o best-first guiada por la política para construir una prueba que el kernel certifica. Adecuado porque cada candidato se valida formalmente antes de reportarse como éxito.
+- Evaluación comparativa de estrategias de búsqueda: permite lanzar trabajos de evaluación por lotes sobre un cohorte de teoremas con perfiles de búsqueda distintos (PUCT frente a best-first, con o sin PLN) para medir tasas de prueba de forma reproducible.
+- Investigación en aprendizaje por refuerzo para razonamiento formal: los checkpoints actor-crítico y los manifiestos de release permiten reproducir experimentos y comparar rondas de entrenamiento con presupuestos de búsqueda controlados.
+- Integración en pipelines de verificación continua: el servicio FastAPI expone comprobaciones de salud y disponibilidad, lo que facilita desplegarlo como microservicio en un contenedor Docker con los directorios `artifacts/` y `config/` montados.
+- Asistencia a desarrolladores de Mathlib: la recuperación de lemas y la selección de declaraciones locales pueden ayudar a identificar premisas relevantes al formalizar demostraciones nuevas.
+- Estudio de recuperación de premisas: el bundle incluye índice FAISS, vectores de lemas y corpus emparejado, lo que permite analizar la calidad del retriever de forma aislada respecto a la política.
+- Despliegue reproducible en infraestructura propia: el downloader verifica hashes SHA-256 y bindings entre modelo y recuperación, y la aplicación comprueba la compatibilidad del entorno Lean al arrancar, lo que es útil en entornos con requisitos de auditoría.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se afirma ninguna mejora agregada de tasa de prueba y que las comparaciones significativas deben reportar el dataset de evaluación, el cohort exacto de teoremas y la configuración base y de RL.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se afirma ninguna mejora agregada en la tasa de prueba y que las comparaciones significativas deben reportar el dataset de evaluación, el cohorte exacto de teoremas y la configuración base y de RL.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,4 GB, pero no se desglosa el tamaño del checkpoint ni de los artefactos de recuperación.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,6 GB, pero el consumo real depende del checkpoint, del índice FAISS y del runtime de búsqueda.
 - GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: servicio FastAPI propio del proyecto y despliegue en Docker con montaje de `artifacts/` en `/artifacts` y `config/` en `/config`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de Transformers de generación de texto.
-- Dependencias de runtime: Lean/Mathlib compilado, REPL personalizado, dependencias Python y, para perfiles con PLN, runtime PeTTa/SWI-Prolog.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; no se especifica.
+- Opciones de despliegue: contenedor Docker propio de la aplicación, con `artifacts/` montado en `/artifacts` y `config/` en `/config`; servicio FastAPI integrado. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de Transformers.
+- Dependencias adicionales: entorno Lean/Mathlib compilado, REPL personalizado, dependencias Python y, para perfiles con PLN, runtime PeTTa/SWI-Prolog.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Lean Proof Search Checkpoints (iCogLabs-Dev) | GNN actor-critic + MCTS para Lean | no disponible | no disponible | no disponible | Hugging Face, requiere código de inferencia propio |
-| Otros probadores neuronales para Lean | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Lean Proof Search (iCogLabs-Dev) | GNN + actor-crítico + MCTS | no aplica (estados de prueba) | no disponible | Hugging Face, requiere runtime propio | Verificación formal con kernel de Lean |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de otros sistemas en la información disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada que permitan una comparación cuantitativa fiable.
+No se dispone de información sobre modelos comparables en la documentación facilitada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de generación de texto standalone: requiere el código de inferencia y búsqueda del proyecto `Mathematics-ai-atp` (rama `MCTS-AC-branch`) y un entorno Lean/Mathlib compatible.
-- Los artefactos deben usarse como conjunto de despliegue emparejado: checkpoint, vocabularios de grafos, codificador de consultas, vectores de lemas e inventario de declaraciones no son intercambiables entre releases.
-- La licencia no está disponible, lo que impide confirmar si se permite uso comercial; debe verificarse antes de cualquier despliegue en producción.
-- Idioma limitado al inglés en los metadatos; el dominio efectivo es Lean/Mathlib, no lenguaje natural general.
-- Riesgo de alucinación mitigado parcialmente: las pruebas candidatas solo se reportan como certificadas tras replay y verificación del kernel de Lean, pero las propuestas de tácticas y lemas pueden ser inválidas y consumir presupuesto de búsqueda.
-- La model card no afirma mejoras agregadas de tasa de prueba; cualquier comparación debe especificar cohort de teoremas y configuración de búsqueda.
-- Los perfiles con PLN requieren runtime PeTTa/SWI-Prolog adicional; PLN guía la búsqueda pero no sustituye la verificación de Lean.
-- El directorio descargado es un symlink a un directorio de respaldo persistente; eliminar el respaldo rompe el despliegue.
-- El repositorio es privado potencialmente: requiere autenticación de Hugging Face con acceso de lectura.
-- Fecha de creación del repositorio (2026-11-07) y actualización (2026-11-11) según los metadatos; verificar la vigencia de los artefactos antes de fijar un commit inmutable.
+- No es un modelo de generación de texto estándar: requiere el código de inferencia y búsqueda del proyecto, además del runtime Lean/Mathlib compilado y el REPL personalizado.
+- Los checkpoints, vocabularios de grafo, codificador de consultas, vectores de lemas e inventario de declaraciones deben usarse como un conjunto de despliegue compatible; mezclar artefactos de releases distintas puede romper el sistema.
+- El algoritmo de búsqueda y el uso de PLN son configuración de runtime, no propiedades del checkpoint; comparar releases sin fijar estos parámetros no es válido.
+- La licencia no está disponible, lo que impide confirmar si el uso comercial está permitido; debe consultarse con el autor antes de cualquier despliegue en producción.
+- Idioma soportado únicamente inglés (`en`), aunque el dominio real son expresiones formales de Lean.
+- Riesgo de alucinación mitigado parcialmente por la verificación del kernel: un candidato no certificado no debe reportarse como prueba válida, pero el sistema puede consumir presupuesto de búsqueda sin éxito.
+- El guiado PLN requiere un runtime PeTTa/SWI-Prolog provisionado aparte y no sustituye la comprobación formal de Lean.
+- La descarga genera un symlink a un directorio de respaldo persistente; eliminar ese directorio rompe el despliegue.
+- El repositorio es privado en algunos casos y requiere autenticación de Hugging Face con permiso de lectura.
+- No se han publicado métricas de rendimiento ni comparativas agregadas, por lo que no es posible evaluar su calidad relativa sin ejecutar evaluaciones propias.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/iCogLabs-Dev/Lean-Proof-Search-Checkpoints
-- Código de la aplicación: https://github.com/iCog-Labs-Dev/Mathematics-ai-atp/tree/MCTS-AC-branch
-- Guía de despliegue en Hugging Face: https://github.com/iCog-Labs-Dev/Mathematics-ai-atp/blob/MCTS-AC-branch/docker/HUGGING_FACE_DEPLOYMENT.md
-- Documentación de despliegue MCTS: https://github.com/iCog-Labs-Dev/Mathematics-ai-atp/blob/MCTS-AC-branch/maths_ai/gnn_inference/docs/mcts_hugging_face_deployment.md
+- Hugging Face: https://huggingface.co/iCogLabs-Dev/Lean-Proof-Search-Checkpoints
+- Código fuente de la aplicación: https://github.com/iCog-Labs-Dev/Mathematics-ai-atp/tree/MCTS-AC-branch
+- Guía de despliegue en Hugging Face (Docker): https://github.com/iCog-Labs-Dev/Mathematics-ai-atp/blob/MCTS-AC-branch/docker/HUGGING_FACE_DEPLOYMENT.md
+- Documentación de despliegue MCTS en Hugging Face: https://github.com/iCog-Labs-Dev/Mathematics-ai-atp/blob/MCTS-AC-branch/maths_ai/gnn_inference/docs/mcts_hugging_face_deployment.md

@@ -2,116 +2,121 @@
 
 ## Resumen
 
-DETR (Detection Transformer) es un modelo de detección de objetos end-to-end presentado por Carion et al. en 2020 (Facebook AI Research) que sustituye los componentes clásicos de los detectores basados en CNN (anchors, propuestas de región y supresión no máxima) por un transformer encoder-decoder que predice directamente el conjunto de cajas y etiquetas. Este repositorio, `fastforks/detr`, no contiene pesos propios: es una model card que documenta la integración de los pesos originales de los autores en la librería `fastforks`, con verificación SHA-256 y dos backends de ejecución (`portable` en PyTorch y `kernels` con CUDA propio).
+DETR (Detection Transformer) es un modelo de detección de objetos end-to-end presentado por Carion et al. en 2020 desde Facebook AI Research. Sustituye los componentes clásicos de detección (anchors, NMS) por un transformer encoder-decoder de 6+6 capas que opera sobre 100 object queries y un backbone ResNet-50 o ResNet-101, produciendo cajas, etiquetas y puntuaciones directamente en una sola pasada. Este repositorio, publicado por el usuario `fastforks`, no aloja pesos propios: es una model card que referencia los pesos originales de los autores y los verifica mediante SHA-256.
 
-El modelo está disponible en dos variantes, `detr-r50-coco` y `detr-r101-coco`, ambas entrenadas sobre COCO 2017 con backbone ResNet-50 o ResNet-101 inicializado desde ImageNet-1k. La arquitectura combina un backbone convolucional con un transformer de 6 capas de encoder y 6 de decoder sobre 100 object queries, y produce cajas normalizadas, puntuaciones y etiquetas de clase en una sola pasada.
+La relevancia actual de esta ficha reside en el envoltorio `fastforks`, una implementación portable del modelo con kernels optimizados para CUDA que reporta aceleraciones de hasta 5,8x frente al código original en fp32 y reducciones de memoria de aproximadamente el 40 %. El modelo mantiene la precisión del original (mAP de caja 43,59 en COCO val2017 para ResNet-50, 44,04 para ResNet-101) y añade modos de ejecución portable y kernels, además de soporte para `torch.compile` y TensorRT.
 
-La relevancia actual de esta ficha reside en la infraestructura de despliegue que documenta: la librería `fastforks` ofrece kernels CUDA que aceleran la inferencia entre 1,2x y 5,8x respecto al código original, con paridad numérica verificada (max |diff| <= 0,002 en CPU fp32) y consumo de memoria reducido, lo que facilita ejecutar DETR en GPUs de consumo con imágenes de hasta 12 MP.
+El modelo está pensado para detección de objetos e instancias sobre imágenes RGB de resolución arbitraria (múltiplo de 32, mínimo 32x32), con licencia Apache-2.0 y uso comercial permitido según la evidencia recogida en la model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN backbone (ResNet-50 o ResNet-101) + transformer encoder-decoder (6+6 capas) con 100 object queries |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen de cualquier H x W >= 32, con padding a múltiplo de 32) |
-| Tipos de cuantizacion | fp32 (original) y fp16 (por defecto en `portable` y `kernels`) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | `.pth` (PyTorch, pesos originales de los autores, no alojados en el repo) |
+| Arquitectura | Transformer encoder-decoder (6+6 capas) con backbone ResNet-50 o ResNet-101, 100 object queries, sin NMS |
+| Parámetros totales | no disponible (no se especifica en la información proporcionada) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión); entrada de cualquier H x W >= 32, múltiplo de 32 |
+| Tipos de cuantización | fp32, fp16 (portable y kernels); TensorRT fp16 |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | Apache-2.0 (código y pesos, uso comercial permitido) |
+| Formato de pesos | `.pth` (PyTorch); los pesos no se alojan en el repo, se descargan desde los enlaces de los autores |
+| Backends | `portable`, `kernels` |
+| Salidas | `boxes`, `scores`, `labels` (e máscaras de instancia según la card) |
+| Pipeline | object-detection |
+| Variantes | `detr-r50-coco@1`, `detr-r101-coco@1` |
 
 ## Arquitectura y entrenamiento
 
-DETR sigue un diseño encoder-decoder de transformer aplicado a detección: un backbone ResNet extrae un mapa de características que se aplana y se pasa por un encoder de 6 capas; un decoder de 6 capas, con 100 object queries aprendidas, produce predicciones en paralelo de cajas normalizadas y logits de clase. El entrenamiento usa matching bipartito húngaro entre predicciones y anotaciones ground truth, lo que elimina la necesidad de NMS y de anchors. La variante `r50` usa ResNet-50 y la `r101` usa ResNet-101 como backbone.
+DETR combina un backbone convolucional ResNet-50 o ResNet-101 (inicializado desde torchvision con pesos de ImageNet-1k) con un transformer encoder-decoder de 6+6 capas. El decoder procesa 100 object queries aprendidas y produce directamente un conjunto fijo de predicciones (clase y caja normalizada), eliminando la necesidad de anchors y de supresión de no máximos (NMS). La función de pérdida es un matching bipartito húngaro entre predicciones y anotaciones reales. La salida del módulo portable incluye logits de clase y cajas normalizadas.
 
-Los pesos se entrenaron sobre COCO 2017 train (anotaciones de instancia) durante 500 epochs, con el backbone inicializado desde el modelo ImageNet-1k de torchvision. La model card no documenta uso de RLHF ni DPO (no aplica a un detector). La innovación destacable de esta integración es el backend `kernels`, que implementa kernels CUDA propios (`cudnn_hacc`) y requiere un kernel precompilado para la arquitectura de GPU del usuario, descargado desde `fastforks/kernels` en el primer uso; si no hay kernel disponible lanza `BackendUnavailableError` sin fallback silencioso.
+El entrenamiento se realizó sobre COCO 2017 (split de train, anotaciones de instancia) durante 500 épocas, con el backbone inicializado desde un modelo ImageNet-1k (ILSVRC 2012). No se menciona en la información disponible el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de visión de 2020. La innovación técnica principal es la eliminación de componentes heurísticos (anchors, NMS) en favor de un pipeline end-to-end diferenciable, junto con la implementación `fastforks` que añade kernels CUDA optimizados y verificación de integridad de pesos por SHA-256.
 
 ## Capacidades
 
-- Detección de objetos end-to-end: devuelve `boxes` ([N,4]), `scores` ([N]) y `labels` ([N]) en una sola pasada, sin NMS.
-- Segmentación de instancias: la model card indica que la salida incluye máscaras de instancia, aunque el ejemplo de uso solo expone cajas, puntuaciones y etiquetas.
-- Clasificación sobre las 80 clases de COCO.
-- Entrada de imagen RGB de cualquier resolución H x W >= 32 (con padding a múltiplo de 32); probado hasta 3000x4000 en fp16.
-- Ejecución en dos backends: `portable` (PyTorch puro, GPU o CPU) y `kernels` (CUDA propio con aceleración).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
-- No tiene capacidades multilingües ni de texto: es exclusivamente un modelo de visión.
-- No dispone de thinking mode, visión-lenguaje, audio ni otras modalidades.
+- Detección de objetos: produce cajas delimitadoras, etiquetas de clase COCO y puntuaciones para hasta 100 objetos por imagen.
+- Segmentación de instancias: la card indica salida de máscaras de instancia, aunque el pipeline principal es object-detection.
+- Procesamiento de imágenes RGB de resolución variable: cualquier H x W >= 32, con padding a múltiplo de 32; probado hasta 3000x4000 (12 MP).
+- Ejecución en fp32 y fp16, con paridad numérica frente al código original (diferencia máxima <= 0,002 en CPU fp32).
+- Backends `portable` y `kernels`, con aceleración de hasta 5,8x frente al original fp32.
+- Compatibilidad con `torch.compile` y TensorRT (fp16), con tiempos de compilación y construcción de engine documentados.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes ni capacidades multilingües: es un modelo puramente visual de detección.
 
 ## Casos de uso
 
-- Detección en pipelines de visión por computador: cargar `detection.load("detr-r50-coco")` y procesar imágenes con `model("photo.jpg")` para obtener cajas y etiquetas COCO; adecuado por su API mínima y su naturaleza end-to-end sin NMS.
-- Procesamiento de imágenes de alta resolución: con el backend `kernels`, el modelo procesa una imagen de 12 MP (4000x3000) en 16,7 ms con 600 MiB de memoria pico en `detr-r50-coco`, lo que permite analizar fotografías aéreas o de vigilancia sin trocear.
-- Inferencia en GPUs de consumo: el consumo pico de 191-240 MiB en 640x480 con `kernels` permite desplegar el modelo en tarjetas con poca VRAM (probado en RTX 5060 Ti 16 GB).
-- Sistemas de conteo y localización de objetos en tiempo real: con latencias de 7,7-9,8 ms por imagen en resoluciones de 640x480 a 1920x1080, es viable en aplicaciones interactivas o de vídeo a baja frecuencia.
-- Prototipado e investigación en detección: al mantener paridad numérica con el código original (max |diff| <= 0,002 en CPU fp32), sirve como referencia reproducible para comparar variantes o reproducir resultados de Carion et al. 2020.
-- Despliegue con verificación de integridad: el repo documenta SHA-256 de los pesos originales, útil en entornos que requieren trazabilidad de artefactos y licencias Apache-2.0 para uso comercial.
+- Detección de objetos en imágenes de alta resolución: el modelo procesa entradas de hasta 12 MP (3000x4000) con un pico de memoria de 636 MiB en modo portable, adecuado para inspección de imágenes satelitales o fotografías de gran formato.
+- Análisis de vídeo en tiempo casi real: con tiempos de 7,7-9,8 ms por frame a 480x640-1080x1920 en modo kernels sobre RTX 5060 Ti, puede integrarse en pipelines de vídeo a decenas de FPS.
+- Sistemas de visión embebidos en producción: el modo portable reduce el pico de memoria a 218-280 MiB en 800x1344, lo que permite desplegarlo en GPUs de gama media junto con otros modelos.
+- Preprocesado para pipelines de OCR o análisis documental: la detección de regiones de interés (objetos COCO) sirve como etapa previa para recortar y enviar zonas a modelos de texto.
+- Automatización de inventario y logística: detección de productos o cajas en imágenes de almacén, con etiquetas COCO cuando las categorías coinciden o mediante fine-tuning sobre el checkpoint.
+- Investigación y reproducción de resultados: el repositorio verifica pesos por SHA-256 y ofrece paridad numérica con el código original, útil para experimentos reproducibles de detección end-to-end.
+- Despliegue con TensorRT en entornos de baja latencia: el modo TensorRT fp16 alcanza 4,40 ms para ResNet-50 y 6,60 ms para ResNet-101 a 800x1344, adecuado para aplicaciones de inspección industrial en tiempo real.
 
 ## Benchmarks y rendimiento
 
-Detección sintética a 800x1344 (RTX 5060 Ti 16 GB, sm_120):
+Precisión en COCO val2017 (cada 10ª imagen, mAP de caja, top 100 detecciones por imagen, pycocotools COCOeval):
 
-| Modelo | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico original (MiB) | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
-|---|---|---|---|---|---|---|---|---|
-| `detr-r101-coco` | 78,9 | 80,8 | 18,69 | 13,69 | 5,8x | 531 / 650 | 316 / 368 | 254 / 328 |
-| `detr-r50-coco` | 55,5 | 62,0 | 12,36 | 9,93 | 5,6x | 459 / 558 | 280 / 332 | 218 / 272 |
-
-Tiempo y memoria pico por resolución fija (tiempo ms / memoria asignada / reservada en MiB):
-
-| Modelo | Modo | 640x480 | 1280x720 | 1920x1080 | 12 MP (4000x3000) |
+| Variante | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|
-| `detr-r101-coco` | portable | 14,4 / 278 / 332 | 17,6 / 307 / 356 | 18,3 / 320 / 416 | 23,8 / 636 / 676 |
-| `detr-r101-coco` | kernels | 10,5 / 228 / 278 | 13,0 / 248 / 294 | 13,3 / 262 / 354 | 19,8 / 637 / 678 |
-| `detr-r50-coco` | portable | 9,5 / 241 / 296 | 11,6 / 270 / 320 | 12,2 / 283 / 380 | 18,7 / 599 / 640 |
-| `detr-r50-coco` | kernels | 7,7 / 191 / 240 | 8,9 / 211 / 256 | 9,8 / 225 / 316 | 16,7 / 600 / 640 |
+| `detr-r50-coco` | 43,59 | 43,53 | 43,59 | 43,56 | 43,62 |
+| `detr-r101-coco` | 44,04 | 44,00 | 44,11 | 44,05 | 44,05 |
 
-Carga y primera llamada:
+Velocidad y memoria a 800x1344 (RTX 5060 Ti 16 GB, sm_120):
 
-| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
-|---|---|---|---|---|---|---|
-| `detr-r101-coco` | 0,95 | 0,81 | 0,22 | 0,06 | 0,02 | 0,01 |
-| `detr-r50-coco` | 2,55 | 0,70 | 0,28 | 0,83 | 0,44 | 0,03 |
+| Modelo | Original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Pico memoria kernels (MiB) |
+|---|---|---|---|---|---|
+| `detr-r101-coco` | 78,9 | 18,7 | 13,7 | 5,8x | 254 / 328 |
+| `detr-r50-coco` | 55,5 | 12,4 | 9,93 | 5,6x | 218 / 272 |
 
-No se han publicado resultados de benchmarks de precisión (mAP, AP50, etc.) en la información disponible; la model card solo reporta paridad numérica con el código original.
+Velocidad a resoluciones fijas (modo kernels, tiempo / memoria asignada / reservada en MiB):
+
+| Modelo | 480x640 | 720x1280 | 1080x1920 | 3000x4000 (12 MP) |
+|---|---|---|---|---|
+| `detr-r101-coco` | 10,5 ms / 228 / 278 | 13,0 ms / 248 / 294 | 13,3 ms / 262 / 354 | 19,8 ms / 637 / 678 |
+| `detr-r50-coco` | 7,7 ms / 191 / 240 | 8,9 ms / 211 / 256 | 9,8 ms / 225 / 316 | 16,7 ms / 600 / 640 |
+
+`torch.compile` y TensorRT (800x1344):
+
+| Modelo | Portable | Compile | TensorRT fp16 | Kernels |
+|---|---|---|---|---|
+| `detr-r101-coco` | 18,7 ms | 14,7 ms | 6,60 ms | 13,7 ms |
+| `detr-r50-coco` | 12,4 ms | 9,27 ms | 4,40 ms | 9,93 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 191-240 MiB pico en 640x480 con `kernels` (`detr-r50-coco`), hasta 600-678 MiB en imágenes de 12 MP; en `portable`, 241-296 MiB y 599-676 MiB respectivamente.
-- GPU recomendadas: cualquier GPU NVIDIA compatible con el kernel precompilado de `fastforks/kernels` y driver reciente; las pruebas se realizaron en RTX 5060 Ti 16 GB (sm_120).
-- Cabe en GPU de consumo: sí, con consumo pico por debajo de 1 GiB incluso a 12 MP según las mediciones del autor.
-- Opciones de despliegue: librería `fastforks` (`pip install fastforks`) con backend `portable` (PyTorch, GPU o CPU) o `kernels` (CUDA propio); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de visión).
-- Latencia y throughput: 7,7 ms por imagen a 640x480 y 16,7 ms a 12 MP con `kernels` en `detr-r50-coco`; 10,5 ms y 19,8 ms respectivamente en `detr-r101-coco`. El throughput no se documenta explícitamente.
+- VRAM estimada para inferencia: el pico de memoria asignada en modo kernels va de 191 MiB (480x640, ResNet-50) a 637 MiB (12 MP, ResNet-101); en modo portable, de 241 a 636 MiB.
+- GPU recomendadas: los benchmarks se realizaron en una RTX 5060 Ti 16 GB (sm_120); el modelo cabe holgadamente en GPUs consumer de 8 GB o menos, dado el bajo consumo de memoria.
+- Cabe en GPU consumer: sí, en cualquier GPU NVIDIA con al menos 1-2 GB de VRAM libre; también se documenta ejecución en CPU en fp32 con paridad numérica.
+- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels` (kernels CUDA propios), `torch.compile` y TensorRT fp16; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión de este tipo.
+- Latencia y throughput: 7,7-19,8 ms por imagen en modo kernels según resolución; TensorRT fp16 alcanza 4,40 ms (ResNet-50) y 6,60 ms (ResNet-101) a 800x1344. El tiempo de carga es de 0,22-0,28 s en modo kernels y la primera llamada de 0,01-0,03 s.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de precisión ni de comparativas con otros detectores en la información proporcionada. A continuación se comparan las dos variantes incluidas en el repositorio:
+| Modelo | Parámetros | Contexto/entrada | mAP COCO val2017 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DETR ResNet-50 (este repo) | no disponible | H x W >= 32, múltiplo de 32 | 43,59 | Apache-2.0 | Pesos en dl.fbaipublicfiles.com |
+| DETR ResNet-101 (este repo) | no disponible | H x W >= 32, múltiplo de 32 | 44,04 | Apache-2.0 | Pesos en dl.fbaipublicfiles.com |
+| Alternativas (DETR original, Deformable DETR, YOLO) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Backbone | Contexto de entrada | Latencia 640x480 (kernels) | Memoria pico 640x480 (kernels) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `detr-r50-coco` | ResNet-50 | H x W >= 32 | 7,7 ms | 191 MiB | Apache-2.0 | pesos originales vía enlace del autor |
-| `detr-r101-coco` | ResNet-101 | H x W >= 32 | 10,5 ms | 228 MiB | Apache-2.0 | pesos originales vía enlace del autor |
-
-Comparativa con alternativas externas (Faster R-CNN, YOLO, etc.): no disponible.
+No se dispone en la información proporcionada de datos de otros modelos comparables (Deformable DETR, YOLOv8, RT-DETR) para establecer una comparativa cuantitativa fiable; los únicos datos verificables son los del propio repositorio frente al código original de Facebook.
 
 ## Limitaciones y advertencias
 
-- El repositorio no aloja pesos: solo contiene la model card; la descarga de pesos depende de los enlaces del autor y de la verificación SHA-256.
-- El backend `kernels` requiere un kernel precompilado para la arquitectura de GPU del usuario; si no existe, lanza `BackendUnavailableError` sin fallback automático a `portable`.
-- DETR es conocido por un entrenamiento lento y un rendimiento inferior en objetos pequeños respecto a detectores modernos; la model card no reporta métricas de precisión que permitan cuantificar esta limitación.
-- No procesa texto ni lenguaje: no es adecuado para tareas de NLP, tool calling ni agentes.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y etiquetas erróneas en detección, no cuantificado en la información disponible.
-- Sesgos: no documentados en la model card; al entrenarse sobre COCO 2017, hereda los sesgos de composición y anotación de ese dataset.
-- Licencia Apache-2.0 permite uso comercial según la tabla de variantes; la model card advierte que las cadenas de licencia del código original se registran tal cual y deben revisarse antes de otros usos.
-- La fecha de creación del repositorio (2026-11-04) y la ausencia de descargas y likes indican que se trata de una integración reciente y sin validación comunitaria.
+- El repositorio no contiene pesos: es solo una model card; la descarga y verificación de pesos depende de enlaces externos de los autores y de la integridad SHA-256.
+- Modelo de 2020: no incorpora mejoras posteriores como Deformable DETR o RT-DETR, por lo que su precisión y velocidad quedan por debajo de detectores más modernos.
+- Sin capacidades lingüísticas, de razonamiento, tool calling ni agentes; no debe evaluarse como modelo de lenguaje.
+- Las etiquetas se limitan a las 80 clases de COCO; para otras categorías requiere fine-tuning.
+- Riesgo de alucinación en el sentido de detecciones falsas positivas en escenas ambiguas, inherente a cualquier detector; la card no reporta análisis específico de sesgos.
+- La card indica que las cadenas de licencia del código original se registran tal cual y que se trata de un paquete de uso de investigación; conviene revisar la licencia antes de usos distintos, aunque la evidencia apunta a Apache-2.0 con uso comercial permitido.
+- Los benchmarks se realizaron en una única GPU (RTX 5060 Ti, sm_120) y con versiones concretas de torch y fastforks; el rendimiento puede variar en otro hardware.
+- No se documentan sesgos demográficos ni de otro tipo en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fastforks/detr
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Repositorio de la librería: https://github.com/kleinicke/fastforks
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/detection/models/detr/card.toml
-- Pesos `detr-r101-coco`: https://dl.fbaipublicfiles.com/detr/detr-r101-2c7b67e5.pth
-- Pesos `detr-r50-coco`: https://dl.fbaipublicfiles.com/detr/detr-r50-e632da11.pth
-- Código original de Facebook Research: https://github.com/facebookresearch/detr (commit `29901c51d7fe`)
-- Licencia del código original: https://github.com/facebookresearch/detr/blob/29901c51d7fe8712168b8d0d64351170bc0f83e0/README.md
+- Código fastforks: https://github.com/kleinicke/fastforks
+- Kernels: https://huggingface.co/fastforks/kernels
+- Código original DETR: https://github.com/facebookresearch/detr (commit `29901c51d7fe`)
+- Pesos ResNet-101: https://dl.fbaipublicfiles.com/detr/detr-r101-2c7b67e5.pth
+- Pesos ResNet-50: https://dl.fbaipublicfiles.com/detr/detr-r50-e632da11.pth
+- Benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Evidencia de licencia: https://github.com/facebookresearch/detr/blob/29901c51d7fe8712168b8d0d64351170bc0f83e0/README.md

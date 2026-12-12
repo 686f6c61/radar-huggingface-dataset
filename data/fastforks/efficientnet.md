@@ -2,117 +2,121 @@
 
 ## Resumen
 
-EfficientNet es una familia de redes neuronales convolucionales para clasificación de imágenes presentada por Mingxing Tan y Quoc V. Le en 2019. Su aportación principal es el escalado compuesto: en lugar de aumentar solo la profundidad, la anchura o la resolución de la red, EfficientNet escala las tres dimensiones de forma conjunta mediante un coeficiente fijo, lo que produce modelos con mejor relación precisión/coste computacional. La arquitectura base son bloques MBConv (Mobile Inverted Bottleneck Convolution) con conexiones squeeze-and-excitation.
+EfficientNet es una familia de redes neuronales convolucionales para clasificación de imágenes publicada originalmente por Mingxing Tan y Quoc V. Le (Google Research) en 2019. El repositorio `fastforks/efficientnet` no contiene pesos propios: es una model card que documenta la integración de los checkpoints oficiales de EfficientNet (variantes B0 y B4 entrenadas en ImageNet-1k, originalmente publicadas por Ross Wightman en `pytorch/vision`) dentro del framework `fastforks`, una librería de inferencia alternativa que verifica la integridad de los pesos mediante SHA-256 y ofrece backends optimizados.
 
-El repositorio `fastforks/efficientnet` no contiene pesos propios: es una model card que describe cómo el paquete `fastforks` descarga los pesos originales de PyTorch Vision y los verifica mediante SHA-256. Incluye dos variantes preentrenadas en ImageNet-1k: `efficientnet_b0.tv_in1k@1` (entrada 224x224) y `efficientnet_b4.tv_in1k@1` (entrada 380x380). El paquete ofrece dos backends de ejecución: `portable` (PyTorch estándar) y `kernels` (kernels CUDA propios), con el objetivo de acelerar la inferencia.
+El modelo resuelve el problema de clasificación de imágenes en 1000 categorías de ImageNet-1k. Su relevancia actual radica en la implementación de referencia que acompaña: `fastforks` proporciona backends `portable` y `kernels` que aceleran la inferencia entre 4,9x y 7,3x respecto al código original, con una paridad numérica verificada (error absoluto máximo de 0,002 en CPU float32 y p99 de 0,08 en GPU float16). Esto lo convierte en una opción interesante para pipelines de clasificación de imágenes en producción donde el rendimiento y la reproducibilidad son críticos.
 
-La relevancia de esta ficha radica en que documenta una infraestructura de despliegue optimizada para un modelo clásico de visión, con mediciones concretas de latencia y memoria en una GPU consumer (RTX 5060 Ti 16 GB). No obstante, el modelo es exclusivamente de clasificación de imágenes en ImageNet-1k: no es un modelo de lenguaje ni soporta generación de texto, tool calling ni razonamiento multi-paso.
+La arquitectura es una CNN con bloques MBConv (Mobile Inverted Bottleneck Convolution) y conexiones squeeze-excite, escalada de forma compuesta (profundidad, anchura y resolución). El contexto no aplica: es un modelo de visión con entrada de imagen fija (224x224 para B0, 380x380 para B4) y salida de logits sobre 1000 clases.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con bloques MBConv y squeeze-excitation (EfficientNet, Tan y Le 2019) |
-| Parametros totales | no disponible |
+| Arquitectura | CNN con bloques MBConv y squeeze-excite (EfficientNet, Tan y Le 2019) |
+| Parametros totales | no disponible en la informacion proporcionada |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); no se documentan otros formatos |
-| Idiomas soportados | no disponible (la salida son logits de clases ImageNet-1k, no texto) |
-| Licencia | Código: BSD-3-Clause; pesos: no declarada por los autores (la model card asume BSD-3-Clause) |
-| Formato de pesos | `.pth` (PyTorch); descargados desde download.pytorch.org, verificados por SHA-256 |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen fija) |
+| Tipos de cuantizacion | fp32, fp16 (soportados en los backends); no se documentan otras cuantizaciones |
+| Idiomas soportados | no aplica (clasificacion de imagenes; etiquetas de ImageNet-1k en ingles) |
+| Licencia | Codigo BSD-3-Clause; pesos sin licencia separada declarada por los autores (la model card asume BSD-3-Clause) |
+| Formato de pesos | `.pth` (PyTorch); los pesos no se alojan en el repo, se descargan desde `download.pytorch.org` |
+
+Variantes documentadas:
+
+| Variante | Entrada | Pesos | SHA-256 (prefijo) | Uso comercial |
+|---|---|---|---|---|
+| `efficientnet_b0.tv_in1k@1` | 224x224 | `efficientnet_b0_rwightman-7f5810bc.pth` | `7f5810bc96de` | si |
+| `efficientnet_b4.tv_in1k@1` | 380x380 | `efficientnet_b4_rwightman-23ab8bcd.pth` | `23ab8bcd5bdb` | si |
 
 ## Arquitectura y entrenamiento
 
-EfficientNet emplea bloques MBConv con convoluciones depthwise separables y módulos de squeeze-and-excitation. El escalado compuesto ajusta simultáneamente profundidad, anchura y resolución mediante coeficientes derivados de una búsqueda en rejilla sobre el modelo base B0. Las dos variantes incluidas corresponden a B0 (224x224) y B4 (380x380), esta última con mayor profundidad, anchura y resolución de entrada.
+EfficientNet emplea escalado compuesto: en lugar de escalar solo la profundidad o la anchura de la red, ajusta simultaneamente profundidad, anchura y resolucion de entrada mediante un coeficiente compuesto. Los bloques principales son MBConv (convoluciones invertidas con expansion y proyeccion) con modulos squeeze-excite que recalibran los canales. La variante B0 es la base (224x224 de entrada); B4 escala la red y la resolucion a 380x380.
 
-Los pesos son los publicados por Ross Wightman en PyTorch Vision (`efficientnet_b0_rwightman-7f5810bc.pth` y `efficientnet_b4_rwightman-23ab8bcd.pth`), entrenados sobre ImageNet-1k (ILSVRC 2012). No se documentan en la información proporcionada detalles sobre el número de tokens, composición del dataset más allá de ImageNet-1k, ni sobre técnicas de ajuste como RLHF o DPO (no aplicables a un clasificador de imágenes). La innovación del repositorio `fastforks` es de despliegue: kernels CUDA propios (`cudnn_hacc`, `fvm_conv`, `fvm_extra`, `fvm_mb`, `fvm_r3`) que aceleran la inferencia entre 4,6x y 6,5x frente a la implementación original, con verificación de paridad numérica frente a los outputs dorados del código original.
+El entrenamiento se realizo sobre ImageNet-1k (ILSVRC 2012), con 1000 clases. No se documenta en la informacion proporcionada el numero de tokens (no aplica), la composicion exacta del dataset mas alla de ImageNet-1k, ni si hubo RLHF/DPO (no aplica a un modelo de vision supervisado). La innovacion tecnica destacable en este repositorio no es la arquitectura en si, sino la integracion en `fastforks`: verificacion de integridad por SHA-256, backends `portable` (fp16 por defecto) y `kernels` (kernels optimizados), y paridad numerica verificada contra el codigo original en un commit fijado (`1f1a920d685d`).
 
 ## Capacidades
 
-- Clasificación de imágenes en las 1.000 clases de ImageNet-1k, con salida de logits.
-- Procesamiento de una única imagen RGB por inferencia.
-- Entrada de tamaño fijo: 224x224 para B0 (redimensionado con lado corto 256 y recorte central) y 380x380 para B4 (lado corto 384 y recorte central).
-- Dos backends de ejecución: `portable` (PyTorch, GPU o CPU) y `kernels` (kernels CUDA propios, requiere arquitectura de GPU precompilada).
-- Selección automática de backend con `mode="auto"`, que elige `kernels` cuando puede ejecutarse.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso, visión general (detección, segmentación, VQA) ni capacidades multilingües.
+- Clasificacion de imagenes en 1000 clases de ImageNet-1k; salida de logits y metodo `top(k)` para obtener las k clases mas probables.
+- Entrada de una unica imagen RGB con redimensionado y recorte central fijos (224x224 en B0, 380x380 en B4).
+- Inferencia en fp32 y fp16; backend `portable` y backend `kernels` con aceleracion.
+- Verificacion de integridad de pesos mediante SHA-256.
+- Compatibilidad con `torch.compile` y TensorRT (documentada en las tablas de rendimiento).
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni modo thinking: es exclusivamente un clasificador de imagenes.
 
 ## Casos de uso
 
-- Moderación de contenido visual: clasificar imágenes subidas por usuarios en categorías ImageNet para filtrar contenido no deseado en pipelines de ingestión, aprovechando la latencia de 0,9 ms por imagen con el backend `kernels` en B0.
-- Etiquetado automático de catálogos de productos: preclasificar imágenes de inventario en categorías amplias antes de un paso de revisión humana, usando B4 (380x380) cuando se requiere mayor resolución de detalle.
-- Preprocesamiento en sistemas de búsqueda visual: generar etiquetas de clase como metadatos para indexar y filtrar imágenes antes de aplicar embeddings más costosos.
-- Clasificación en dispositivos con GPU consumer: B0 en fp16 ocupa 48 MiB asignados (84 MiB reservados) en modo `portable`, lo que permite ejecutarlo junto a otros modelos en una RTX 5060 Ti de 16 GB.
-- Procesamiento por lotes de imágenes a gran escala: con 0,9 ms por imagen en B0 y backend `kernels`, un solo dispositivo puede procesar del orden de un millar de imágenes por segundo en condiciones ideales, adecuado para tareas de etiquetado masivo offline.
-- Validación de pipelines de visión: servir como modelo de referencia para comprobar la paridad numérica de implementaciones propias, ya que la model card documenta tolerancias concretas (max |diff| <= 0,002 en CPU fp32; mean |diff| <= 0,02 px y p99 <= 0,08 px en GPU fp16).
-- Prototipado rápido de clasificadores: la API `classification.load(...)` y `result.top(5)` permite integrar un clasificador funcional en pocas líneas para demos y pruebas de concepto.
+- Moderacion de contenido visual: clasificar imagenes subidas por usuarios en categorias de ImageNet para filtrar contenido no deseado; el backend `kernels` procesa una imagen en 0,769 ms en B0, lo que permite alto throughput en servidores de moderacion.
+- Etiquetado automatico de catalogos de productos: usar B4 (84,02 % top-1) para asignar categorias a imagenes de e-commerce donde la precision es prioritaria sobre la latencia.
+- Preprocesamiento en pipelines de vision: generar caracteristicas o etiquetas previas para sistemas de recomendacion visual, aprovechando la paridad numerica con el codigo original para reproducibilidad.
+- Clasificacion en dispositivos con GPU consumer: B0 cabe en una RTX 5060 Ti con 48 MiB de memoria pico asignada en backend `portable`, lo que permite desplegarlo en estaciones de trabajo modestas.
+- Benchmarking de infraestructura de inferencia: el repositorio incluye tablas comparativas de latencia y memoria entre backends, util para evaluar GPUs o configuraciones de despliegue.
+- Investigacion en vision por computador: servir como baseline reproducible con pesos verificados por hash y paridad documentada frente a `pytorch/vision`, evitando discrepancias por versiones.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de precisión (top-1/top-5) sobre ImageNet-1k. Sí documenta latencia, memoria y paridad numérica.
+Precision en ImageNet-1k val (5000 imagenes aleatorias, top-1 / top-5 %):
 
-Rendimiento en clasificación sintética 224x224 (RTX 5060 Ti 16 GB, sm_120):
+| Variante | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
+|---|---|---|---|---|---|
+| `efficientnet_b0.tv_in1k` | 78,62 / 93,86 | 78,62 / 93,86 | 78,60 / 93,86 | 78,56 / 93,86 | 78,56 / 93,88 |
+| `efficientnet_b4.tv_in1k` | 84,04 / 96,82 | 84,02 / 96,86 | 84,02 / 96,86 | 84,00 / 96,84 | 84,02 / 96,86 |
 
-| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico asignada/reservada original (MiB) | Portable (MiB) | Kernels (MiB) |
-|---|---|---|---|---|---|---|---|---|
-| `efficientnet_b0.tv_in1k` | 5,64 | 7,91 | 4,98 | 0,87 | 6,5x | 64 / 84 | 48 / 96 | 78 / 162 |
-| `efficientnet_b4.tv_in1k` | 11,09 | 15,66 | 10,0 | 2,19 | 5,1x | 147 / 174 | 89 / 114 | 109 / 178 |
+Latencia y memoria (RTX 5060 Ti 16 GB, sm_120; entrada 224x224 en ambos casos para la comparativa de velocidad):
 
-Arranque y primera llamada:
-
-| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+| Modelo | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Memoria pico portable (MiB) |
 |---|---|---|---|---|---|---|
-| `efficientnet_b0.tv_in1k` | 1,25 | 0,17 | 0,24 | 2,86 | 0,38 | 0,01 |
-| `efficientnet_b4.tv_in1k` | 0,41 | 0,37 | 0,53 | 1,72 | 0,06 | 0,01 |
+| `efficientnet_b0.tv_in1k` | 5,64 | 7,91 | 4,98 | 0,769 | 7,3x | 48 / 96 |
+| `efficientnet_b4.tv_in1k` | 11,1 | 15,7 | 9,93 | 2,02 | 5,5x | 89 / 114 |
 
-Tamaño fijo 224x224 (tiempo ms / memoria pico asignada / reservada en MiB):
+`torch.compile` y TensorRT (entrada 224x224):
 
-| Modelo | Modo | 224x224 |
-|---|---|---|
-| `efficientnet_b0.tv_in1k` | portable | 5,0 ms / 48 / 84 |
-| `efficientnet_b0.tv_in1k` | kernels | 0,9 ms / 81 / 164 |
-| `efficientnet_b4.tv_in1k` | portable | 9,9 ms / 92 / 120 |
-| `efficientnet_b4.tv_in1k` | kernels | 2,2 ms / 125 / 200 |
+| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) |
+|---|---|---|---|---|
+| `efficientnet_b0.tv_in1k` | 4,98 | 2,88 | 0,536 | 0,769 |
+| `efficientnet_b4.tv_in1k` | 9,93 | 5,39 | 1,63 | 2,02 |
 
-Paridad numérica frente al código original: en CPU float32, max |diff| <= 0,002; en GPU float16 (por defecto), mean |diff| <= 0,02 px y p99 <= 0,08 px.
+Paridad con el codigo original: en CPU float32, diferencia absoluta maxima <= 0,002; en GPU float16, error absoluto medio <= 0,02 y p99 <= 0,08 sobre los logits.
 
 ## Requisitos de hardware
 
-- VRAM estimada: B0 en fp16 con backend `portable` requiere 48 MiB asignados (84 MiB reservados) en 224x224; B4 requiere 89 MiB asignados (114 MiB reservados). Con backend `kernels`, B0 requiere 78 MiB asignados (162 MiB reservados) y B4 109 MiB asignados (178 MiB reservados).
-- GPU recomendadas: las mediciones se realizaron en una RTX 5060 Ti 16 GB (sm_120). El backend `portable` funciona en cualquier GPU compatible con PyTorch; el backend `kernels` requiere una arquitectura con kernel precompilado disponible en `fastforks/kernels` y un driver NVIDIA reciente.
-- Cabe en cualquier GPU consumer moderna: el consumo de memoria es inferior a 200 MiB en todos los casos medidos, por lo que también puede convivir con otros modelos en la misma GPU.
-- Opciones de despliegue: paquete `fastforks` (`pip install fastforks`) con API `classification.load(...)`; backends `portable` (PyTorch, GPU o CPU) y `kernels` (CUDA). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un clasificador de imágenes.
-- Latencia y throughput: 0,87 ms por imagen en B0 con `kernels` y 2,19 ms en B4; 4,98 ms y 10,0 ms respectivamente con `portable`. La primera llamada con `kernels` es de 0,01 s, frente a 2,86 s (original) y 0,38 s (portable) en B0.
+- VRAM estimada: B0 requiere 48 MiB pico asignados (96 MiB reservados) en backend `portable`; B4 requiere 89 MiB (114 MiB reservados). Con TensorRT, B0 llega a 81 MiB y B4 a 157 MiB.
+- GPU recomendadas: cualquier GPU CUDA con al menos 1 GB de VRAM; los benchmarks se realizaron en una RTX 5060 Ti 16 GB (sm_120). Tambien funciona en CPU (paridad float32 documentada).
+- Cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 5060, etc.) con margen amplio.
+- Opciones de despliegue: libreria `fastforks` (backends `portable` y `kernels`), `torch.compile`, TensorRT (via ONNX + engine build). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de vision).
+- Latencia: 0,769 ms por imagen en B0 con backend `kernels`; 2,02 ms en B4. Throughput estimado aproximado de 1300 imagenes/s en B0 y 495 imagenes/s en B4 en una RTX 5060 Ti (calculo derivado de la latencia, no publicado como tal).
+- Tiempo de carga: 0,17 s (B0 portable) a 2,11 s (B4 kernels); primera llamada entre 0,06 s y 0,95 s segun backend.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de precisión ni de especificaciones de modelos alternativos (ResNet, MobileNet, ViT, ConvNeXt) que permitan una comparación rigurosa. La model card solo compara el rendimiento del propio EfficientNet entre sus backends (`original`, `portable`, `kernels`), no frente a otros modelos.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Top-1 ImageNet-1k | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EfficientNet B0 (fastforks) | no disponible | no aplica | 0,87 ms/imagen (kernels, 224x224) | BSD-3-Clause (código); pesos no declarados | Hugging Face (model card) + PyTorch Vision |
-| EfficientNet B4 (fastforks) | no disponible | no aplica | 2,19 ms/imagen (kernels, 380x380) | BSD-3-Clause (código); pesos no declarados | Hugging Face (model card) + PyTorch Vision |
-| Alternativas (ResNet, MobileNet, ViT) | no disponible | no aplica | no disponible | no disponible | no disponible |
+| EfficientNet-B0 (este repo) | no disponible | 224x224 | 78,62 % | BSD-3-Clause (codigo) | Hugging Face (card) + pesos en pytorch.org |
+| EfficientNet-B4 (este repo) | no disponible | 380x380 | 84,04 % | BSD-3-Clause (codigo) | Hugging Face (card) + pesos en pytorch.org |
+| ResNet-50 | no disponible en la informacion | 224x224 | no disponible en la informacion | BSD-3-Clause | ampliamente disponible |
+| MobileNetV3 | no disponible en la informacion | 224x224 | no disponible en la informacion | BSD-3-Clause | ampliamente disponible |
+
+No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada; la comparativa se limita a la categoria (clasificadores CNN de ImageNet-1k) y a la licencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es únicamente una model card. Los pesos se descargan de servidores de PyTorch y se verifican por SHA-256, lo que introduce una dependencia de disponibilidad de esos servidores.
-- Modelo exclusivamente de clasificación de imágenes en ImageNet-1k: no genera texto, no razona, no soporta tool calling ni agentes. No debe presentarse como un modelo de lenguaje.
-- Entrada de tamaño fijo (224x224 o 380x380) con redimensionado y recorte central: objetos pequeños o con relación de aspecto muy distinta pueden perder información.
-- Solo una imagen por inferencia; no se documenta soporte de lotes en la API mostrada.
-- Riesgo de sesgo y alucinación: las clases de ImageNet-1k heredan los sesgos y desequilibrios del dataset ILSVRC 2012; las predicciones pueden ser incorrectas o estereotipadas en categorías poco representadas.
-- Licencia de pesos no declarada explícitamente por los autores: la model card asume BSD-3-Clause a partir de la licencia del código, pero indica que debe comprobarse antes de cualquier uso. La licencia del paquete se etiqueta como `other` con nombre `bsd-3-clause-code-weights-unstated`.
-- El backend `kernels` requiere una GPU con arquitectura soportada y driver NVIDIA reciente; si no hay kernel precompilado, lanza `BackendUnavailableError` sin fallback silencioso. Esto puede romper despliegues en hardware no previsto.
-- Las mediciones de rendimiento corresponden a una única GPU (RTX 5060 Ti 16 GB, sm_120) y a entradas sintéticas; el rendimiento en producción puede variar con el preprocesado y el hardware.
-- No se documentan métricas de precisión top-1/top-5, por lo que no es posible evaluar la calidad del clasificador a partir de esta ficha.
+- El repositorio no contiene pesos: es solo una model card. La descarga de pesos depende de `download.pytorch.org` y de la verificacion SHA-256; si el autor original retira los ficheros, la integracion deja de funcionar.
+- La licencia de los pesos no esta declarada de forma explicita por los autores; la model card asume BSD-3-Clause a partir del codigo. Conviene verificar antes de uso comercial.
+- Solo clasifica en las 1000 clases de ImageNet-1k; no detecta objetos, no segmenta y no genera descripciones. Las etiquetas estan en ingles.
+- Riesgo de alucinacion en el sentido de clasificaciones erroneas con alta confianza en imagenes fuera de la distribucion de ImageNet (dominios medicos, industriales, satelitales, etc.).
+- Sesgos heredados de ImageNet-1k: desequilibrios de clase, sesgos geograficos y culturales en las imagenes de entrenamiento.
+- Entrada de tamano fijo: no admite imagenes de resolucion arbitraria sin redimensionado y recorte, lo que puede perder informacion en imagenes muy alargadas o de alta resolucion.
+- El backend `kernels` esta atado a arquitecturas sm_120 (RTX 5060 Ti); en otras GPUs el rendimiento puede diferir y no esta documentado.
+- No soporta texto, audio, video ni tareas multimodales; no es adecuado para pipelines de agentes ni de razonamiento.
+- El paquete se declara como de uso en investigacion; conviene revisar las cadenas de licencia originales antes de cualquier otro uso.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/efficientnet
-- Repositorio del paquete fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Definición de variantes (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/efficientnet/card.toml
-- Código original (PyTorch Vision, commit 1f1a920d685d): https://github.com/pytorch/vision
-- Licencia de PyTorch Vision: https://github.com/pytorch/vision/blob/1f1a920d685d46dfbe187934b785b7ecb7a182f2/LICENSE
+- Hugging Face: https://huggingface.co/fastforks/efficientnet
+- Codigo de fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Codigo original (pytorch/vision, commit fijado): https://github.com/pytorch/vision
+- Licencia del codigo original: https://github.com/pytorch/vision/blob/1f1a920d685d46dfbe187934b785b7ecb7a182f2/LICENSE
+- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/efficientnet/card.toml
+- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
 - Pesos B0: https://download.pytorch.org/models/efficientnet_b0_rwightman-7f5810bc.pth
 - Pesos B4: https://download.pytorch.org/models/efficientnet_b4_rwightman-23ab8bcd.pth

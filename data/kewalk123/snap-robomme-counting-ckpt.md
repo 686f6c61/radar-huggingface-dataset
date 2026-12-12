@@ -2,85 +2,81 @@
 
 ## Resumen
 
-SNaP RoboMME Counting checkpoints es un repositorio de pesos de un modelo de política robótica (visión-lenguaje-acción) entrenado para tareas de conteo y manipulación dentro del benchmark RoboMME. Lo publica el usuario `kewalk123` bajo una licencia etiquetada como `other` y sin documentación pública sobre arquitectura, datos de entrenamiento o rendimiento más allá de la propia model card. El repositorio no es un modelo listo para usar en inferencia directa: contiene checkpoints en formato Orbax (`params/` y `assets/`, sin estado del optimizador) dispuestos como la raíz del proyecto SNaP, en la rama `counting-gcp-20261117`.
+Este repositorio no contiene un modelo de lenguaje, sino un conjunto de checkpoints de entrenamiento del proyecto SNaP aplicados a tareas de robótica del benchmark RoboMME, concretamente a variantes de conteo (counting). Lo publica el usuario kewalk123 y su contenido son pesos en formato Orbax (propio del ecosistema JAX/Flax) junto con assets, sin estado del optimizador, organizados con la misma estructura de directorios que la raíz del proyecto SNaP en la rama `counting-gcp-20261117`.
 
-La model card describe cuatro artefactos: una base delta para la subtarea BinFill (`subprompt_delta_b32/7500`, con 45 de 50 aciertos usando la subtarea real como prompt), dos bases delta para SwingXtimes (`subprompt_delta_b64/5000`) y PickXtimes (`subprompt_delta_b64/3750`), y una fila LoRA con actor congelado para SwingXtimes (`..._blind_lora/..._B/400`, con 22 de 50 en narración propia). El tamaño del repositorio es de 16,3 GB, coherente con varios checkpoints de pesos completos en precisión mixta.
+El material incluye cuatro rutas de checkpoints: una base de la tarea BinFill con prompting por sub-tarea (45/50 con la sub-tarea correcta), las bases de SwingXtimes y PickXtimes, y una fila LoRA con actor congelado para SwingXtimes que pasa de A200 a B400 con 22/50 en su propia narración. El tamaño del repositorio es de 43,2 GB, coherente con varios checkpoints de un modelo de política robótica con backbone de visión y lenguaje.
 
-Su relevancia es acotada: sirve como material de reproducción para quien ya tenga el código de SNaP y quiera inspeccionar o continuar el entrenamiento de estas políticas concretas. No hay pipeline declarado, no hay idiomas declarados y no se ha publicado información sobre benchmarks estándar de NLP ni sobre requisitos de despliegue.
+Es relevante para quienes reproducen experimentos de manipulación robótica con SNaP y RoboMME, ya que permite reanudar evaluaciones o afinar sobre políticas ya entrenadas sin partir de cero. No obstante, la información pública es mínima: no hay model card descriptiva de arquitectura, parámetros ni datos de entrenamiento, y la licencia figura como "other" sin texto de términos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (política visión-lenguaje-acción del proyecto SNaP; detalles no publicados) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (política robótica del proyecto SNaP; pesos en formato Orbax) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | Orbax (`params/` + `assets/`, sin estado del optimizador) |
+| Licencia | other (sin texto de términos publicado) |
+| Formato de pesos | Orbax (`params/`) + `assets/`, sin estado del optimizador |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna (transformer, MoE, híbrido u otra), el número de parámetros, la composición del dataset ni el número de tokens de entrenamiento. La model card únicamente indica que los checkpoints pertenecen al proyecto SNaP, en la rama `counting-gcp-20261117`, y que se organizan como la raíz del proyecto para poder restaurarlos con las herramientas del propio SNaP.
+No se dispone de detalles arquitectónicos en la información proporcionada. Por el nombre de las rutas y el formato Orbax, se trata de checkpoints de una política de imitación o aprendizaje por refuerzo del proyecto SNaP, entrenada sobre tareas del benchmark RoboMME (BinFill, SwingXtimes, PickXtimes) con un esquema de "sub-task as prompt" y una variante LoRA con actor congelado. Las rutas indican pasos de entrenamiento concretos (7500, 5000, 3750 y 400) y tamaños de batch (b32, b64).
 
-Los nombres de los artefactos aportan alguna pista sobre el procedimiento de entrenamiento: se emplean variantes "delta" con tamaños de batch 32 y 64 (`subprompt_delta_b32`, `subprompt_delta_b64`), un esquema de "subtarea como prompt" (`sub-task-as-prompt`) y una fila LoRA con actor congelado (`blind_lora`) para SwingXtimes. Los números finales de cada ruta (7500, 5000, 3750, 400) parecen corresponder a pasos de entrenamiento. No hay información sobre RLHF, DPO ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+Los únicos datos de rendimiento publicados en la model card son dos cifras de éxito: 45/50 en BinFill con la sub-tarea verdadera y 22/50 en la fila LoRA de SwingXtimes con su propia narración. No se indica número de tokens, composición del dataset, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Ejecución de políticas robóticas para tareas de manipulación y conteo en el benchmark RoboMME (BinFill, SwingXtimes, PickXtimes).
-- Condicionamiento por subtarea expresada como prompt (`sub-task-as-prompt`), según la nomenclatura de los checkpoints.
-- Variante LoRA con actor congelado para adaptación de bajo rango sobre SwingXtimes.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe.
-- No se documenta modo "thinking", visión general, audio ni otras capacidades fuera del entorno robótico del benchmark.
+- Ejecución de políticas de manipulación robótica en las tareas BinFill, SwingXtimes y PickXtimes del benchmark RoboMME.
+- Condicionamiento por sub-tarea como prompt ("sub-task as prompt"), lo que permite dirigir la política a un paso concreto de la tarea.
+- Adaptación mediante LoRA con actor congelado (fila SwingXtimes A200 a B400).
+- Reanudación de entrenamiento o evaluación desde checkpoints intermedios.
+- No se documentan capacidades de generación de texto, visión general, tool calling ni agentes conversacionales.
 
 ## Casos de uso
 
-- Reproducción de resultados del benchmark RoboMME: restaurar los checkpoints en la raíz de SNaP y evaluar las políticas BinFill, SwingXtimes y PickXtimes con el harness del proyecto para verificar las cifras reportadas en la model card.
-- Investigación en aprendizaje por imitación robótica: usar la base delta de BinFill (`subprompt_delta_b32/7500`) como punto de partida para estudiar el efecto del condicionamiento por subtarea en tareas de conteo.
-- Estudio de adaptación LoRA en políticas robóticas: comparar la fila `blind_lora` de SwingXtimes (22/50 en narración propia) con la base correspondiente para analizar la degradación o transferencia al pasar de narración a ejecución.
-- Fine-tuning posterior sobre nuevos entornos de manipulación: partir de los pesos base y continuar el entrenamiento con el código de SNaP, aprovechando que los checkpoints están en formato Orbax compatible con el proyecto.
-- Análisis de robustez ante prompts de subtarea: evaluar cómo varía el rendimiento de BinFill cuando la subtarea proporcionada no es la verdadera, dado que la cifra 45/50 se reporta explícitamente "with the true sub-task".
-- Auditoría de artefactos de investigación: inspeccionar la estructura de pesos y assets para documentar prácticas de publicación en robótica (tamaño, organización, ausencia de estado del optimizador).
+- Reproducción de experimentos de RoboMME: cargar los checkpoints en la raíz de SNaP y evaluar las políticas BinFill, SwingXtimes y PickXtimes con las mismas condiciones del autor.
+- Afinamiento con LoRA: partir del checkpoint de SwingXtimes y entrenar adaptadores con actor congelado para nuevas variantes de la tarea sin reentrenar el backbone.
+- Estudio del condicionamiento por sub-tarea: comparar el rendimiento con la sub-tarea verdadera frente a otras formulaciones de prompt.
+- Análisis de curvas de entrenamiento: los distintos pasos (3750, 5000, 7500) permiten estudiar la evolución del rendimiento a lo largo del entrenamiento.
+- Baseline para investigación en manipulación: usar estas políticas como referencia al probar nuevos algoritmos sobre las mismas tareas.
+- Despliegue en simulación: integrar los pesos en un pipeline de evaluación de RoboMME para medir tasas de éxito de forma automatizada.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible son los de la propia model card, expresados como aciertos sobre 50 episodios:
+| Tarea / configuración | Métrica | Resultado |
+|---|---|---|
+| BinFill, sub-task as prompt (paso 7500) | Éxito con sub-tarea verdadera | 45/50 |
+| SwingXtimes, LoRA actor congelado (paso 400) | Éxito con narración propia | 22/50 |
+| SwingXtimes base (paso 5000) | no disponible | no disponible |
+| PickXtimes base (paso 3750) | no disponible | no disponible |
 
-| Checkpoint | Metrica reportada |
-|---|---|
-| `snap_robomme_BinFill_base_subprompt/subprompt_delta_b32/7500` | 45/50 con la subtarea verdadera |
-| `snap_robomme_SwingXtimes_base_subprompt/subprompt_delta_b64/5000` | no disponible |
-| `snap_robomme_PickXtimes_base_subprompt/subprompt_delta_b64/3750` | no disponible |
-| `snap_robomme_SwingXtimes_delta_lead10_..._blind_lora/..._B/400` | 22/50 en narración propia |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados adicionales de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 16,3 GB, pero ese tamaño incluye varios checkpoints y no equivale a la huella de un único modelo en memoria.
+- VRAM estimada: no disponible; el repositorio ocupa 43,2 GB, pero el consumo en inferencia depende de la arquitectura, que no se documenta.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documenta vLLM, llama.cpp, Ollama ni TGI. El único procedimiento indicado es descargar el repositorio con `huggingface-cli download kewalk123/snap-robomme-counting-ckpt --local-dir <SNaP root>` y restaurar los checkpoints con el código del proyecto SNaP.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no determinable con los datos publicados.
+- Despliegue: los pesos en Orbax requieren el stack JAX/Flax del proyecto SNaP; no hay conversión a GGUF, safetensors ni integración con vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas robóticas para RoboMME) ni datos suficientes para establecer una comparación rigurosa de parámetros, contexto, rendimiento o licencia.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría con datos verificables de parámetros, contexto o licencia.
 
 ## Limitaciones y advertencias
 
-- La licencia es `other` y no se detallan sus términos; no hay confirmación de permiso para uso comercial. Es necesario contactar con el autor o consultar el proyecto SNaP antes de cualquier uso en producción.
-- El repositorio se describe como "private" en la model card, lo que sugiere que su publicación puede ser circunstancial o temporal; conviene verificar su disponibilidad antes de depender de él.
-- No se incluye estado del optimizador, por lo que no es posible reanudar el entrenamiento exactamente desde el punto en que se guardó.
-- Los checkpoints están en formato Orbax y dependen del código de SNaP; no son cargables directamente con transformers, vLLM ni llama.cpp.
-- Solo se reporta una métrica de rendimiento completa (BinFill, 45/50) y una parcial (LoRA de SwingXtimes, 22/50); para PickXtimes y la base de SwingXtimes no hay cifras.
-- No hay información sobre sesgos, riesgo de alucinación en el sentido de NLP, ni limitaciones idiomáticas, porque el modelo no se presenta como un modelo de lenguaje general.
-- El autor es un usuario individual sin historial de descargas ni likes en el momento de la consulta; no hay validación externa de los resultados.
+- Repositorio sin model card técnica: no hay información sobre arquitectura, parámetros, datos de entrenamiento ni sesgos.
+- Licencia "other" sin texto de términos: no se puede confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue en producción.
+- Pesos en formato Orbax sin estado del optimizador: no sirven para reanudar el entrenamiento tal cual, solo para inferencia o inicialización.
+- Rendimiento limitado en la fila LoRA (22/50) y dependiente de la formulación de la sub-tarea (45/50 solo con la sub-tarea verdadera).
+- Sin datos de idiomas ni de robustez fuera de las tareas de RoboMME.
+- Riesgo de sobreajuste a las condiciones de simulación del benchmark; la transferencia a robots reales no está documentada.
 
 ## Enlaces
 
-- [Hugging Face: kewalk123/snap-robomme-counting-ckpt](https://huggingface.co/kewalk123/snap-robomme-counting-ckpt)
+- Modelo en Hugging Face: https://huggingface.co/kewalk123/snap-robomme-counting-ckpt
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código o demos del proyecto SNaP o del benchmark RoboMME.

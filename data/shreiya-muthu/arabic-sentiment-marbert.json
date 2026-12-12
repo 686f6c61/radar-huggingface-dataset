@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "shreiya-muthu/arabic-sentiment-marbert",
+  "slug": "shreiya-muthu-arabic-sentiment-marbert",
+  "author": "shreiya-muthu",
+  "url": "https://huggingface.co/shreiya-muthu/arabic-sentiment-marbert",
+  "created_at": "2026-08-11T07:30:16.000Z",
+  "updated_at": "2026-12-12T07:50:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 8,
+  "trending_score": 0,
+  "parameters": 162844420,
+  "parameters_human": "162.8M",
+  "storage_bytes": 651406425,
+  "storage_human": "651 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

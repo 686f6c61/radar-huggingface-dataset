@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "cordutie/SCAPES-models · Hugging Face",
-      "url": "https://huggingface.co/cordutie/SCAPES-models",
-      "snippet": "cordutie / SCAPES-models like 0 License:mit Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "SCAPES/SCAPES/models at main · cordutie/SCAPES · GitHub",
-      "url": "https://github.com/cordutie/SCAPES/tree/main/SCAPES/models",
-      "snippet": "Semantically Conditioned Autoregressive Prior for Environmental Sounds - SCAPES/SCAPES/models at main · cordutie/SCAPES"
-    }
-  ]
+  "sources": []
 }

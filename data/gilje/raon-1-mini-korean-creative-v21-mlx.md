@@ -2,100 +2,106 @@
 
 ## Resumen
 
-Raon V21 es un adaptador LoRA experimental de tipo «output-layer tuning» sobre el modelo coreano Raon-1-mini-preview de KRAFTON, publicado por el usuario independiente gilje. No se trata de un modelo completo: modifica únicamente la capa `lm_head` del decoder original, manteniendo intactos el resto de pesos y la cuantización MXFP8 del modelo base. El adaptador tiene 8.396.800 parámetros entrenables en float32 y un fichero `adapters.safetensors` de 33.587.396 bytes, con rango LoRA 32 y escala 8.
+Raon V21 es un adaptador LoRA experimental para generación de texto creativo en coreano, publicado por el usuario gilje sobre el modelo base KRAFTON/Raon-1-mini-preview-mlx. Se trata de un ajuste fino muy acotado: solo se entrena la capa de salida (`lm_head`) del modelo, manteniendo intactas las 25 capas del decodificador Hybrid MoE. El adaptador añade 8,40 millones de parámetros en float32 (33,6 MB) mediante un LoRA de rango 32, con el objetivo de mejorar la selección léxica y el ritmo de las frases en tareas de escritura creativa en coreano.
 
-El modelo base es un transformer MoE de 30B parámetros totales con 4B activos (30B-A4B), desarrollado desde cero por KRAFTON AI para conversación en coreano y tareas agénticas. Raon V21 hereda esa arquitectura y añade un ajuste fino orientado a escritura creativa y roleplay en coreano, entrenado sobre 192 preguntas sintéticas (64 previas más 128 generadas con Codex) y validado con 30 preguntas.
+El modelo base es un Hybrid MoE de 28,8 mil millones de parámetros totales con 4,3 mil millones activos, compuesto por 25 capas (18 RDA y 7 Gated MLA), dimensión oculta de 2.560 y un vocabulario de 259.840 tokens. El adaptador se distribuye exclusivamente para Apple Silicon mediante la librería MLX, y su ejecución requiere un script propio (`generate.py`) porque el LoRA se aplica de forma no fusionada sobre una capa de salida cuantizada en MXFP8.
 
-La relevancia de esta ficha es acotada y debe entenderse como tal: el autor declara explícitamente que se trata de un experimento de investigación, no de un modelo validado para producción. Los únicos indicios de mejora son dos preguntas de desarrollo evaluadas por dos contextos de LLM, con incrementos medios de +0,30 y +0,10 puntos sobre 5, y una reducción del 2,73% en NLL sobre 30 preguntas. No hay benchmarks públicos, no hay evaluación humana a escala y el propio autor advierte que no debe presentarse como modelo «uncensored» ni como mejora general de calidad creativa.
+La relevancia de esta ficha es doble: por un lado, documenta una técnica poco habitual (fine-tuning únicamente de la cabeza de salida para controlar estilo sin degradar el razonamiento del modelo base); por otro, advierte de que se trata de un artefacto experimental con cero descargas, entrenado con solo 192 ejemplos sintéticos y sin benchmarks estándar publicados. No es un modelo listo para producción, sino una prueba de concepto reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Raon-1-mini-preview, 30B-A4B); adaptador LoRA sobre `lm_head` |
-| Parametros totales | 30B en el modelo base (no confirmado en la informacion del adaptador); 8.396.800 parametros entrenables en el adaptador |
-| Parametros activos | 4B (modelo base, segun GitHub de KRAFTON) |
-| Longitud de contexto | 1M tokens mencionado en la model card del adaptador, aunque el autor indica que no se ha verificado para V21 |
-| Tipos de cuantizacion | Modelo base en MXFP8 (capa de salida cuantizada); adaptador en float32 |
-| Idiomas soportados | Coreano (ko); el modelo base soporta coreano e ingles segun la web de KRAFTON |
+| Arquitectura | LoRA sobre `lm_head` de un transformer Hybrid MoE (25 capas: 18 RDA + 7 Gated MLA) |
+| Parametros totales | 8.396.800 (solo el adaptador); modelo base: 28,8B |
+| Parametros activos | 4,3B en el modelo base (MoE); no aplica al adaptador |
+| Longitud de contexto | no disponible (no especificada en la model card) |
+| Tipos de cuantizacion | Base en MXFP8 (`group_size=32`) para `lm_head`; adaptador en float32; ejecución no fusionada |
+| Idiomas soportados | Coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `adapters.safetensors` (adaptador sin fusionar); modelo base en formato MLX |
+| Formato de pesos | safetensors (`adapters.safetensors`, 33,6 MB); requiere el modelo base en formato MLX |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre el decoder de Raon-1-mini-preview, un transformer con mezcla de expertos (MoE) de 30B parámetros totales y 4B activos, disenado y entrenado desde cero por KRAFTON AI. La intervencion de gilje se limita a la capa de salida: se congela el decoder original, se preserva la capa `lm_head` cuantizada en MXFP8 y se anade un residuo LoRA sobre ella con rango 32, escala 8 y dropout 0. El entrenamiento optimiza unicamente la prediccion del ultimo turno del asistente y el token de fin, excluyendo el proceso de razonamiento (thinking) de las etiquetas de entrenamiento.
+El adaptador no modifica la arquitectura del modelo base. Raon-1-mini-preview-mlx es un transformer híbrido con 25 capas de decodificador que combina 18 capas RDA (atención lineal recurrente) y 7 capas Gated MLA (atención multi-cabeza latente con compuertas), con dimensión oculta de 2.560 y vocabulario de 259.840 tokens. Sobre esta base, el adaptador introduce un LoRA de rango 32 (`lora_a: [2560, 32]`, `lora_b: [32, 259840]`) con escala 8,0 y dropout 0,0, aplicado exclusivamente a la proyección `lm_head` (2.560 → 259.840), que está separada (untied) de la matriz de embeddings.
 
-El conjunto de entrenamiento consta de 192 preguntas sinteticas (64 de una fase previa y 128 generadas con Codex) y 30 de validacion. Se compararon tasas de aprendizaje de 1e-5, 3e-5 y 1e-4 durante 600 pasos cada una, con validacion cada 100 pasos y batch de 64 tokens de respuesta. Se selecciono la configuracion con menor perdida de validacion: learning rate 3e-5 en el paso 400, con semilla 20261106. El autor advierte que los datos son sinteticos, no revisados por expertos humanos, y que los registros de generacion de las 64 preguntas originales no estan completamente documentados. El proyecto se cerro en la version V25 tras pasar por ajuste inicial de la capa de salida, expansion de proyecciones internas, comparativas de precision, politicas de generacion y diagnostico numerico.
+El entrenamiento se realizó con 192 ejemplos sintéticos de escritura creativa en coreano (prosa y roleplay), con 30 ejemplos reservados para validación. Solo se optimizaron los tokens de la respuesta final, excluyendo el razonamiento interno (etiquetas think). Hiperparámetros: learning rate 3e-5, batch de 64 tokens, 400 pasos, semilla 20261106. La innovación técnica destacable es la ejecución no fusionada: en lugar de fusionar y recuantizar el LoRA sobre la capa MXFP8, el script suma en tiempo de inferencia el resultado de la capa cuantizada con el residuo float32 del adaptador, evitando pérdida de precisión por recuantización. El adaptador permanece activo durante toda la generación, incluyendo la fase de razonamiento previa a la respuesta.
 
 ## Capacidades
 
-- Generacion de texto en coreano, con enfasis en prosa creativa y roleplay.
-- Razonamiento con modo «thinking» activado por defecto, que separa el proceso interno de la respuesta final.
-- Generacion de respuestas finales tras el bloque de razonamiento, con limite conjunto de 32.768 tokens por defecto.
-- Soporte de conversacion multi-turno heredado del modelo base.
-- Capacidades agenticas y de conversacion en coreano e ingles heredadas del modelo base Raon-1-mini (no verificadas especificamente para el adaptador).
-- No se ha verificado soporte de tool calling, function calling ni vision en la informacion disponible para este adaptador.
-- No se ha verificado el aprovechamiento de contexto largo ni del millon de tokens en la version V21.
+- Generación de texto creativo en coreano: prosa, relato breve y roleplay con control de estilo y ritmo de frase.
+- Cumplimiento de restricciones complejas de prompt: persona gramatical, tiempo verbal, número de párrafos, objetos obligatorios y prohibición de describir emociones de forma directa.
+- Razonamiento previo a la respuesta mediante etiquetas think, con el adaptador activo también en esa fase.
+- Generación de hasta 32.768 tokens combinando razonamiento y respuesta (límite configurable en el script de ejecución).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso más allá del modo think.
+- Capacidad monolingüe: solo coreano; no se declara soporte multilingüe.
+- Sin capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Prototipado de escritura creativa en coreano: el adaptador puede emplearse para generar prosa y dialogos en coreano en entornos de investigacion, comparando su salida con la del modelo base en las mismas condiciones de generacion (seed 42, temperature 1.0, top_p 0.95, top_k 20).
-- Experimentacion academica sobre ajuste de la capa de salida: sirve como caso reproducible de LoRA sobre `lm_head` con decoder congelado, util para estudiar el efecto de tocar solo la capa de salida en modelos MoE coreanos.
-- Roleplay y ficcion conversacional en coreano: el autor reporta una mejora marginal en una pregunta de roleplay (+0,10 sobre 5), por lo que puede usarse en demos controladas de personajes y dialogos, siempre con revision humana.
-- Evaluacion comparativa de tecnicas de adaptacion: al publicar `evaluation.json`, `EXAMPLES.md` y `examples.jsonl`, permite reproducir la comparacion original frente al modelo base en las dos preguntas de desarrollo.
-- Investigacion sobre calibracion y NLL: la reduccion de NLL del 2,73% sobre 30 preguntas y 4.094 tokens de respuesta puede servir como punto de partida para estudiar la relacion entre perdida de prediccion y calidad creativa percibida.
-- Despliegue local en Apple Silicon para pruebas: el ejecutor `generate.py` permite lanzar el adaptador en un Mac con Python 3.12, MLX 0.32.4 y MLX-LM 0.32.2, con un pico de memoria observado de aproximadamente 18,44 GB.
+- Generación de relato breve en coreano con restricciones formales: el adaptador permite fijar número de párrafos, tiempo verbal y objetos obligatorios en el prompt, y el modelo los respeta con mayor fiabilidad que el base (4/4 restricciones cumplidas frente a 2/4).
+- Prototipado de escritura creativa asistida en Mac: con unos 18,4 GB de memoria pico en Apple Silicon, se puede ejecutar localmente sin GPU dedicada para experimentar con estilos narrativos.
+- Roleplay y ficción interactiva en coreano: útil para generar diálogos de personajes con control de tono, aunque la calidad medida es modesta (2,40 sobre 5).
+- Investigación sobre fine-tuning de la cabeza de salida: sirve como referencia reproducible para estudiar cuánto estilo se puede modificar entrenando solo `lm_head` sin tocar el decodificador.
+- Evaluación comparativa de técnicas LoRA no fusionadas sobre capas cuantizadas: el repositorio incluye `RESEARCH.md` y `evaluation.json` con el registro experimental.
+- Generación de borradores de contenido editorial en coreano para revisión humana posterior, dado el bajo coste de despliegue del adaptador (33,6 MB adicionales).
+- Docencia y demostraciones de MLX en Apple Silicon: el script `generate.py` ilustra un pipeline completo de descarga, verificación SHA-256 e inferencia con adaptador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente reporta una evaluacion cualitativa sobre dos preguntas de desarrollo, puntuadas de 1 a 5 en cinco dimensiones por dos contextos de LLM independientes:
+Los únicos datos publicados son métricas internas del autor sobre 30 preguntas de validación (4.094 tokens), no benchmarks estándar:
 
-| Metrica | Modelo base | V21 | Diferencia |
-|---|---:|---:|---:|
-| Prosa, 1 pregunta (media) | 2,40 | 2,70 | +0,30 |
-| Roleplay, 1 pregunta (media) | 2,30 | 2,40 | +0,10 |
-| Media de las dos preguntas | 2,35 | 2,55 | +0,20 |
-| Cumplimiento de condiciones obligatorias | 2/4 | 4/4 | +2 |
-| NLL en las mismas 30 preguntas | 3,0909777913 | 3,0065105737 | -2,73% |
+| Metrica | Modelo base | V21 | Variacion |
+|---|---:|---:|---|
+| NLL en validacion (30 preguntas, 4.094 tokens) | 3,0910 | 3,0065 | −2,73% |
+| Calidad de prosa (escala 1-5) | 2,40 | 2,70 | +0,30 |
+| Calidad de roleplay (escala 1-5) | 2,30 | 2,40 | +0,10 |
+| Puntuacion media de calidad | 2,35 | 2,55 | +0,20 |
+| Restricciones obligatorias cumplidas | 2/4 | 4/4 | +2 |
 
-El NLL se midio sobre 30 preguntas y 4.094 tokens de respuesta, con los mismos pesos que V15; no se repitio con la politica de generacion de V21. El umbral predefinido del 5% de reduccion no se alcanzo. Un candidato alternativo (v14) con menor NLL obtuvo 0 victorias, 14 empates y 22 derrotas frente al modelo base en 36 preguntas creativas, lo que motivo descartarlo.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: el modelo base ocupa aproximadamente 17,6 GB; el autor observo un pico de memoria de unos 18,44 GB en MLX durante la comprobacion de compatibilidad, dependiendo de la longitud del prompt.
-- GPU recomendadas: el adaptador esta disenado exclusivamente para Apple Silicon con MLX; no se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) ni CUDA.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos 24-32 GB de memoria unificada, aunque el pico observado de 18,44 GB deja poco margen en configuraciones de 24 GB.
-- Opciones de despliegue: ejecutor propio `generate.py` sobre MLX 0.32.4 y MLX-LM 0.32.2, con Python 3.12. No se ha verificado compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor no publica mediciones de velocidad de generacion.
+- VRAM/memoria unificada estimada: aproximadamente 18,4 GB de pico en inferencia, según el autor (incluye modelo base de unos 17,6 GB más el adaptador y overhead).
+- Plataforma: exclusivamente Apple Silicon con MLX 0.32.4 y MLX-LM 0.32.2 sobre Python 3.12. No hay soporte documentado para CUDA, ROCm ni CPU x86.
+- GPU recomendadas: no aplica en el sentido habitual; se requiere un Mac con memoria unificada suficiente (orientativamente 24 GB o más para margen de seguridad).
+- No cabe en GPUs de consumo tipo RTX 4090 mediante este repositorio, al no existir pesos en GGUF ni compatibilidad con llama.cpp u Ollama.
+- Opciones de despliegue: únicamente el script `generate.py` incluido en el repositorio; no se documenta compatibilidad con vLLM, TGI ni servidores OpenAI-compatible.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Configuración de generación por defecto: seed 42, temperature 1,0, top_p 0,95, top_k 20, repetition_penalty 1,0, presence_penalty 1,5, thinking activado, max_tokens 32.768.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Raon V21 (este adaptador) | 30B-A4B (base) + 8,4M entrenables | 1M (no verificado en V21) | Apache 2.0 | MLX + safetensors | Adaptador experimental, solo Apple Silicon |
-| Raon-1-mini-preview (base) | 30B-A4B | 1M | Apache 2.0 | MLX | Modelo oficial de KRAFTON, sin ajuste creativo |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+| gilje/raon-1-mini-korean-creative-v21-mlx | 8,4M (adaptador) sobre 28,8B (4,3B activos) | no disponible | LoRA de `lm_head` para creatividad en coreano | Apache 2.0 | Solo MLX, Apple Silicon |
+| KRAFTON/Raon-1-mini-preview-mlx (base) | 28,8B (4,3B activos) | no disponible | Hybrid MoE generalista en coreano | Apache 2.0 | MLX |
+| Otros adaptadores LoRA creativos en coreano | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre alternativas comparables de la misma categoría (adaptadores LoRA creativos en coreano sobre modelos MoE) en la búsqueda realizada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el autor declara explicitamente que no es un modelo validado para produccion ni una mejora general de calidad creativa.
-- Evaluacion muy limitada: solo dos preguntas de desarrollo, dos contextos de evaluacion por LLM, sin evaluacion humana a escala ni benchmarks publicos.
-- Defectos observados: repeticion de acciones en el ejemplo de roleplay (un vaso de papel repetido) y descripciones poco naturales en el ejemplo de prosa (manejo de una cinta metrica).
-- Sesgos y alucinacion: no se han evaluado sesgos ni tasas de alucinacion; los datos de entrenamiento son sinteticos y generados en parte por Codex.
-- Contexto largo no verificado: el autor no ha comprobado el uso de contextos largos ni del millon de tokens en V21.
-- Compatibilidad restringida: no debe asumirse compatibilidad con PEFT estandar ni con cargadores LoRA genericos; requiere el ejecutor `generate.py` y el modelo base en una revision concreta.
-- Dependencia de hardware: solo funciona en Apple Silicon con MLX; no hay soporte documentado para CUDA.
-- Restricciones de licencia: el adaptador y el codigo se publican bajo Apache 2.0, pero el autor no garantiza la idoneidad contractual de los textos sinteticos generados con Codex ni de los servicios usados para las 64 preguntas originales.
-- No es un modelo «uncensored»: el autor rechaza explicitamente esa etiqueta y no ha verificado efectos de reduccion de rechazos.
-- Reproducibilidad: la coincidencia de tokens en un entorno concreto no garantiza reproducibilidad bit a bit en otras versiones de MLX, sistemas operativos o hardware.
+- Artefacto experimental con 0 descargas y 0 likes en el momento de la ficha; no hay validación externa de su calidad.
+- Entrenado con solo 192 ejemplos sintéticos, lo que limita la generalización a estilos y géneros no cubiertos.
+- Calidad absoluta modesta: 2,55 sobre 5 en la evaluación interna del autor, insuficiente para publicación sin revisión humana.
+- Tendencia documentada a repetir ciertos objetos (papel de vaso, cinta métrica) y a descripciones de acciones poco naturales.
+- Riesgo de alucinación no cuantificado; el ajuste solo toca la cabeza de salida, por lo que los errores factuales del modelo base persisten.
+- Monolingüe en coreano; no apto para castellano ni otros idiomas.
+- Longitud de contexto del modelo base no especificada en la información disponible.
+- Dependencia estricta de Apple Silicon y MLX; no hay pesos GGUF, safetensors estándar para transformers ni compatibilidad con vLLM.
+- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de atribución (NOTICE) y verificar la licencia del modelo base.
+- El script de ejecución descarga automáticamente unos 17,6 GB del modelo base en el primer uso, lo que condiciona el despliegue en entornos con ancho de banda limitado.
+- No se documenta soporte de tool calling, agentes ni integración en pipelines de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gilje/raon-1-mini-korean-creative-v21-mlx
+- Repositorio Hugging Face: https://huggingface.co/gilje/raon-1-mini-korean-creative-v21-mlx
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-mini-preview-mlx
-- Repositorio GitHub del modelo base: https://github.com/krafton-ai/Raon-1-mini-preview
-- Web oficial de Raon: https://raon-mini.krafton.ai/en
-- Historial de experimentos: RESEARCH.md (incluido en el repositorio del adaptador)
-- Datos de evaluacion: evaluation.json (incluido en el repositorio del adaptador)
-- Ejemplos: EXAMPLES.md y examples.jsonl (incluidos en el repositorio del adaptador)
-- Licencia del modelo base: https://huggingface.co/KRAFTON/Raon-1-mini-preview-mlx#license
+- Ejemplos comparativos (EXAMPLES.md): https://huggingface.co/gilje/raon-1-mini-korean-creative-v21-mlx/blob/main/EXAMPLES.md
+- Registro de investigación (RESEARCH.md): https://huggingface.co/gilje/raon-1-mini-korean-creative-v21-mlx/blob/main/RESEARCH.md
+- Datos de evaluación (evaluation.json): https://huggingface.co/gilje/raon-1-mini-korean-creative-v21-mlx/blob/main/evaluation.json
+- Licencia: https://huggingface.co/gilje/raon-1-mini-korean-creative-v21-mlx/blob/main/LICENSE
+- Aviso de atribución: https://huggingface.co/gilje/raon-1-mini-korean-creative-v21-mlx/blob/main/NOTICE

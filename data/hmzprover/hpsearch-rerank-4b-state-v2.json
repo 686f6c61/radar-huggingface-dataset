@@ -21,14 +21,14 @@
     "retrieval",
     "premise-selection",
     "text-ranking",
-    "base_model:hmzprover/hpsearch-rerank-4b-state",
-    "base_model:finetune:hmzprover/hpsearch-rerank-4b-state",
+    "base_model:humanize-prover/hpsearch-rerank-4b-state",
+    "base_model:finetune:humanize-prover/hpsearch-rerank-4b-state",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 46,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": 4021784576,
   "parameters_human": "4.02B",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "humanize-prover/hpsearch-rerank-4b-state-v2",
+  "renamed_at": "2026-12-12T09:28:21.661Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,92 +2,98 @@
 
 ## Resumen
 
-Srida v2 Qwen4-35B-TH-Uncensored-NVFP4 es una cuantización en formato NVFP4 (8 bits, según los tags del repositorio) del modelo Qwen4-35B-A3B-Uncensored, un modelo de arquitectura MoE (mixture of experts) de la familia Qwen4 afinado para tailandés y liberado de restricciones de contenido. Lo publica el usuario botnick como parte de una serie de variantes (FP8, NVFP4 y GGUF) bajo el paraguas "Srida v2", que toma como base el modelo OpenUncensored/Qwen4-35B-A3B-Uncensored y el trabajo de cuantización en GGUF de centillex.
+Srida v2 NVFP4 es una cuantización de 4 bits en formato NVFP4 del modelo Srida v2, un ajuste fino no censurado del Qwen4-35B-A3B orientado al idioma tailandés. Lo desarrolla el usuario independiente botnick bajo el paraguas del proyecto srida.ai, y su propósito principal es corregir la contaminación con caracteres chinos que aparecía en las respuestas en tailandés del modelo base, además de eliminar los mecanismos de rechazo. Esta variante concreta está pensada para ejecutarse en GPUs NVIDIA Blackwell (RTX 50xx, RTX PRO 6000, DGX Spark), donde el formato NVFP4 se computa directamente en hardware.
 
-El modelo resuelve el problema de desplegar un MoE de gran tamaño con pesos de precisión reducida en infraestructura moderna que soporte NVFP4 (formato de coma flotante de 4 bits con escalado por bloques, orientado a GPUs Blackwell de NVIDIA). Con 56.823.261.843 parámetros totales y el esquema A3B (aproximadamente 3 mil millones de parámetros activos por token, según la nomenclatura del modelo base), busca un equilibrio entre capacidad del modelo completo y coste computacional por token.
+El modelo parte de Qwen4-35B-A3B, una arquitectura Mixture of Experts con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, con capacidad de entrada de imagen y texto. La cuantización NVFP4 afecta únicamente a los expertos (la parte que más se lee durante la inferencia), mientras que la atención, el router, el shared expert, los embeddings por capa (PLE) y las cabezas se mantienen en BF16 para preservar la calidad. El resultado es un repositorio de 159,6 GB con pesos en safetensors y un artefacto Basalt de 46 GB que ejecuta decodificación especulativa de forma autónoma.
 
-Es relevante ahora porque demuestra la cadena de publicación típica en el ecosistema open source: un modelo base comunitario, una cuantización GGUF intermedia y una cuantización NVFP4 para inferencia de bajo coste. No obstante, en el momento de la consulta el repositorio está en estado de carga incompleta ("SOON — Uploading") y no incluye model card sustantiva, benchmarks ni instrucciones de uso.
+La relevancia actual del modelo reside en su doble vertiente: por un lado, demuestra una receta práctica de cuantización selectiva MoE para hardware Blackwell; por otro, ofrece una alternativa Apache-2.0 sin censura para tailandés con soporte multimodal, algo poco habitual en el ecosistema. El modelo se publicó el 9 de diciembre de 2026 y acumula 184 descargas y 2 likes en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (tag `qwen4_moe`, familia Qwen4) |
-| Parámetros totales | 56.823.261.843 |
-| Parámetros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmación oficial en la información disponible) |
+| Arquitectura | Transformer MoE (qwen4_moe) con capacidad image-text-to-text |
+| Parametros totales | 56.823.261.843 (según safetensors; la model card declara base Qwen4-35B-A3B con ~35B) |
+| Parametros activos | Aproximadamente 3B por token (según model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | NVFP4 (8 bits según tags, formato modelopt); variantes FP8 y GGUF publicadas en repos separados |
-| Idiomas soportados | tailandés (th), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cuantización NVFP4, toolchain modelopt) |
+| Tipos de cuantizacion | NVFP4 (expertos) + BF16 (atención, router, shared expert, PLE, cabezas); la familia incluye FP8 y GGUF Q4_K_M/Q5_K_M/Q6_K/Q8_0 |
+| Idiomas soportados | Tailandés (th), inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (transformers) y artefacto Basalt (.basalt) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de los tags, que identifican el modelo como `qwen4_moe` y `moe`, es decir, un transformer con mezcla de expertos de la familia Qwen4. El sufijo A3B del modelo base indica un esquema de expertos con aproximadamente 3 mil millones de parámetros activos por token sobre un total de 56,8 mil millones, lo que reduce el coste de cómputo por token frente a un modelo denso del mismo tamaño.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 35.000 millones de parámetros totales con unos 3.000 millones activos por token, lo que permite un coste de inferencia relativamente bajo para su tamaño. Incorpora capacidad multimodal de entrada (image-text-to-text) y un mecanismo de embeddings por capa (PLE) que la model card menciona explícitamente entre los componentes que se mantienen en BF16 tras la cuantización. La variante NVFP4 cuantiza solo los expertos a 4 bits usando el formato NVFP4, que Blackwell computa en hardware; el resto de componentes permanece en BF16, de ahí que el archivo resulte mayor que la versión FP8 (67 GB).
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, el proceso de alineación (RLHF, DPO u otros) ni las innovaciones técnicas del modelo base. El modelo ha sido afinado para tailandés por el autor del modelo base (OpenUncensored) y posteriormente cuantizado por botnick mediante modelopt a NVFP4; centillex aporta la variante GGUF intermedia. Tampoco se documentan en la información disponible detalles sobre el proceso de cuantización, la calibración ni la pérdida de calidad asociada.
+El linaje de entrenamiento es acumulativo. Srida v1 se construyó sobre Qwen4-35B-A3B-Uncensored de OpenUncensored (pesos con el rechazo eliminado), con un LoRA propio de botnick y un cabezal de lectura para tailandés procedente de Qwen4-35B-A3B-TH-GGUF v3.3 de centillex-labs, generado con la herramienta Wisp. Srida v2 no añade entrenamiento: reutiliza los pesos BF16 de v1 y solo cambia el formato de despliegue (FP8, NVFP4, GGUF, Basalt). La model card indica que todas las variantes se midieron emparejadas contra v1 con el mismo conjunto de preguntas y semilla. No se detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en tailandés e inglés, con especialización declarada en tailandés.
-- Razonamiento y generación de código: capacidades heredadas del modelo base Qwen4, sin verificación independiente en la información disponible.
-- Modelo "uncensored": el autor declara la ausencia de restricciones de contenido, lo que implica que puede generar material que otros modelos rechazan.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generación de texto en tailandés e inglés, con corrección específica de la contaminación con caracteres chinos que afectaba a v1 en respuestas en tailandés.
+- Razonamiento con modo de pensamiento separado: el servidor SGLang admite `--reasoning-parser qwen4` para separar el bloque de razonamiento de la respuesta final (etiquetas think).
+- Entrada multimodal image-text-to-text: acepta imágenes junto con texto según el pipeline declarado.
+- Generación de código y matemáticas: capacidades heredadas del modelo base Qwen4, aunque no se documentan métricas específicas.
+- Comportamiento no censurado: pesos con el rechazo eliminado, orientados a respuestas sin filtros de contenido.
+- Soporte multilingüe limitado a tailandés e inglés según la model card.
+- Ejecución con decodificación especulativa autónoma mediante el artefacto Basalt.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con la librería transformers.
 
 ## Casos de uso
 
-- Procesamiento de lenguaje natural en tailandés: el modelo está afinado específicamente para este idioma, por lo que resulta adecuado para resumen, traducción y generación de contenido en tailandés con un modelo de mayor calidad lingüística que los genéricos multilingües.
-- Despliegue en GPUs Blackwell con NVFP4: la cuantización NVFP4 está orientada a hardware NVIDIA de última generación, lo que permite servir el modelo con menor huella de memoria y mayor throughput que las variantes FP16.
-- Investigación sobre cuantización: al existir variantes FP8, NVFP4 y GGUF del mismo modelo, permite comparar la degradación de calidad entre formatos en un mismo pipeline de evaluación.
-- Generación de contenido creativo sin filtros: el carácter "uncensored" lo hace útil para experimentación con narrativa, guiones y contenido editorial que otros modelos rechazan por políticas de seguridad.
-- Fine-tuning posterior: al estar bajo licencia Apache 2.0 y en safetensors, puede servir como punto de partida para ajustes específicos de dominio en tailandés.
-- Evaluación comparativa de MoE: con 56,8 mil millones de parámetros totales y ~3 mil millones activos, es un candidato para estudiar el equilibrio entre capacidad y coste de inferencia en arquitecturas MoE.
-- Experimentación con toolchains de cuantización: útil para validar flujos modelopt → NVFP4 en producción.
+- Asistentes conversacionales en tailandés: el ajuste corrige la mezcla de caracteres chinos, lo que lo hace adecuado para atención al cliente y chatbots de soporte dirigidos a usuarios tailandeses que requieren respuestas limpias en su idioma.
+- Procesamiento de documentos con imágenes: al aceptar entrada image-text-to-text, puede extraer y resumir información de capturas, formularios escaneados o infografías combinando OCR implícito con generación en tailandés.
+- Investigación sobre alineación y censura: al ser una variante sin rechazo y con licencia Apache-2.0, sirve para estudiar el comportamiento de modelos no censurados y comparar respuestas frente a versiones alineadas.
+- Despliegue en estaciones de trabajo Blackwell: con el artefacto Basalt (46 GB, ~19 GB de VRAM más ~20 GB de RAM) puede ejecutarse en una RTX 5090 o RTX PRO 6000 para prototipado local sin infraestructura de servidor.
+- Servicio de inferencia con SGLang: el comando documentado con `--reasoning-parser qwen4` permite montar un endpoint compatible con OpenAI para aplicaciones que necesitan separar razonamiento y respuesta.
+- Generación de contenido creativo y marketing en tailandés: la ausencia de censura y el soporte de imágenes permiten crear material promocional o narrativo sin restricciones de filtrado, con la advertencia legal correspondiente.
+- Evaluación comparativa de cuantizaciones: la familia Srida v2 (FP8, NVFP4, GGUF) permite medir el impacto de cada formato sobre la calidad con el mismo conjunto de preguntas y semilla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las tablas de resultados se publicarán más adelante ("benchmark tables and usage coming soon").
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mediciones emparejadas de todas las variantes contra Srida v1 con el mismo conjunto de preguntas y semilla, y una tabla de velocidad por tamaño de tarjeta gráfica, pero no se incluyen cifras concretas (MMLU, HumanEval, GSM8K u otras) en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 67,4 GB, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos NVFP4 completos, más overhead de activaciones y KV cache.
-- GPU recomendadas: GPUs NVIDIA con soporte nativo de NVFP4 (arquitectura Blackwell, p. ej. B200); el formato no es compatible con generaciones anteriores sin conversión.
-- ¿Cabe en GPU consumer? No de forma directa con los pesos NVFP4 completos; sería necesario recurrir a la variante GGUF cuantizada a 4 bits o inferior para GPUs de 24 GB como la RTX 4090.
-- Opciones de despliegue: no disponible en la información proporcionada; para la variante GGUF se puede usar llama.cpp u Ollama, y para NVFP4 se requiere un runtime compatible con modelopt (p. ej. TensorRT-LLM o vLLM con soporte NVFP4).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el artefacto Basalt requiere aproximadamente 19 GB de VRAM más unos 20 GB de RAM libre; el repositorio completo ocupa 159,6 GB en disco.
+- GPU compatibles: exclusivamente NVIDIA Blackwell, es decir, RTX 50xx (incluida RTX 5090), RTX PRO 6000 y DGX Spark. El formato NVFP4 no se computa en hardware en generaciones anteriores.
+- GPU de consumo: sí cabe en tarjetas Blackwell de consumo como la RTX 5090 mediante el archivo Basalt; las variantes GGUF de la familia permiten ejecución en GPUs de 6 a 32 GB.
+- Software: Linux posterior a Ubuntu 22.04 (por ejemplo Ubuntu 24.04), controlador CUDA 13 y Python 3.12 para el artefacto Basalt; SGLang para el servidor de inferencia con `--reasoning-parser qwen4`; transformers para los pesos safetensors.
+- Despliegue: SGLang es la vía documentada; la familia incluye GGUF para llama.cpp/Ollama y FP8 para servidores con GPU Hopper o Blackwell.
+- Latencia y throughput: no disponible; la model card anuncia una tabla de velocidad por tarjeta pero no se incluyen valores en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Srida v2 Qwen4-35B-TH-Uncensored-NVFP4 | 56,8B totales (MoE) | no disponible | Apache 2.0 | Repo en carga, 0 descargas |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored (base) | 56,8B totales (MoE) | no disponible | Apache 2.0 | Disponible en HF |
-| centillex/Qwen4-35B-A3B-TH-GGUF | 56,8B totales (MoE) | no disponible | Apache 2.0 | Disponible en HF |
-| botnick/Srida-v2-Qwen4-35B-TH-Uncensored-FP8 | 56,8B totales (MoE) | no disponible | Apache 2.0 | Disponible en HF |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Srida v2 NVFP4 (este) | ~56,8B totales / ~3B activos | no disponible | th, en | Apache-2.0 | safetensors NVFP4 + Basalt | No censurado, multimodal, solo Blackwell |
+| Srida v2 FP8 | mismos pesos base | no disponible | th, en | Apache-2.0 | FP8 | Mismo modelo en FP8, 67 GB, para servidores |
+| Srida v2 GGUF | mismos pesos base | no disponible | th, en | Apache-2.0 | GGUF Q4_K_M a Q8_0 + mmproj | Para GPUs de 6 a 32 GB |
+| Qwen4-35B-A3B (base) | ~35B totales / ~3B activos | no disponible | multilingüe | Apache-2.0 | safetensors, FP8 | Modelo original alineado, sin ajuste tailandés |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks que permitan comparar rendimiento numérico entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio está en estado de carga incompleta: el autor pide explícitamente no descargarlo todavía ("Not finished yet — files are still uploading").
-- La model card no incluye documentación de uso, benchmarks ni instrucciones de despliegue; la información técnica es mínima.
-- El modelo es "uncensored": puede generar contenido dañino, ofensivo o ilegal según el contexto de uso, sin las salvaguardas habituales de los modelos alineados.
-- El sesgo y la calidad en idiomas distintos del tailandés y el inglés no están documentados.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- La cuantización NVFP4 puede degradar la calidad respecto a los pesos originales en FP16/BF16; no se documenta la pérdida.
-- La licencia Apache 2.0 permite uso comercial, pero el carácter "uncensored" traslada al desplegador la responsabilidad legal y ética del contenido generado.
-- El formato NVFP4 limita el hardware compatible a GPUs NVIDIA Blackwell o runtimes con soporte específico.
-- Longitud de contexto no documentada: no se puede garantizar el rendimiento en conversaciones de contexto largo.
+- Requiere hardware Blackwell: el formato NVFP4 no funciona en GPUs Ampere, Ada u Hopper sin conversión previa; la model card lo restringe explícitamente a RTX 50xx, RTX PRO 6000 y DGX Spark.
+- Modelo no censurado: los pesos tienen el rechazo eliminado, por lo que puede generar contenido dañino, ofensivo o ilegal; su uso en producción exige filtros externos y revisión legal.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad factual; al ser un ajuste fino sin entrenamiento adicional en v2, hereda los sesgos y errores del modelo base y de las capas de ajuste de v1.
+- Cobertura lingüística limitada: solo tailandés e inglés declarados; el rendimiento en castellano u otros idiomas no está evaluado.
+- Longitud de contexto no documentada: no se indica la ventana máxima, lo que impide planificar cargas con documentos largos sin pruebas previas.
+- Discrepancia en el recuento de parámetros: los safetensors declaran 56,8B frente a los ~35B de la model card del base; conviene verificar el tamaño real antes de dimensionar infraestructura.
+- Licencia Apache-2.0 permite uso comercial, pero el carácter no censurado traslada al desplegador la responsabilidad sobre el contenido generado y el cumplimiento normativo.
+- El artefacto Basalt exige Linux reciente, CUDA 13 y Python 3.12, lo que limita su uso en entornos con versiones anteriores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/botnick/Srida-v2-Qwen4-35B-TH-Uncensored-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/botnick/Srida-v2-Qwen4-35B-TH-Uncensored-NVFP4
 - Variante FP8: https://huggingface.co/botnick/Srida-v2-Qwen4-35B-TH-Uncensored-FP8
 - Variante GGUF: https://huggingface.co/botnick/Srida-v2-Qwen4-35B-TH-Uncensored-GGUF
-- Versión v1: https://huggingface.co/botnick/Srida-v1-Qwen4-35B-TH-Uncensored
-- Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- GGUF intermedio: https://huggingface.co/centillex/Qwen4-35B-A3B-TH-GGUF
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Srida Mini (GGUF): https://huggingface.co/botnick/Srida-Mini-Qwen4-35B-TH-Uncensored-GGUF
+- Srida v1: https://huggingface.co/botnick/Srida-v1-Qwen4-35B-TH-Uncensored
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Qwen4-35B-A3B-FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Qwen4-35B-A3B-Uncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Qwen4-35B-A3B-TH-GGUF v3.3: https://huggingface.co/centillex/Qwen4-35B-A3B-TH-GGUF
+- Herramienta Wisp: https://github.com/centillex-labs/wisp
+- Sitio del proyecto: https://srida.ai
+- Licencia Apache-2.0: https://huggingface.co/botnick/Srida-v2-Qwen4-35B-TH-Uncensored-NVFP4/blob/main/LICENSE

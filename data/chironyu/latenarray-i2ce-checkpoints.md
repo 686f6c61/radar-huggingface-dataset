@@ -2,79 +2,92 @@
 
 ## Resumen
 
-`latenarray-i2ce-checkpoints` es una coleccion de 110 checkpoints de modelos de representacion (no un modelo generativo) publicada por el usuario chironYu en Hugging Face. Contiene los pesos entrenados que respaldan los resultados de recuperacion y etiquetado del manuscrito I-CE, un trabajo de investigacion sobre representaciones de videojuegos de Steam derivadas de resenas de usuarios. Los checkpoints corresponden a 105 ejecuciones del plan experimental `contrast_experiment/w9/eval/rank_ckpt_plan.json` y a cinco folds del par I + SimCLR definido en `i2bce_sel_pool.json`, cada uno seleccionado en la epoca que determino la regla de validacion por ranking.
+I-CE checkpoints es una coleccion de 299 checkpoints de los codificadores de conjuntos ("torres") entrenados para el articulo *Invariant Game Representation Learning from Steam Reviews* (AICCC 2026), publicada por el autor chironYu. No se trata de un modelo generativo ni de un LLM al uso: cada torre es una red pequena de atencion con pooling de aproximadamente 0,36 M de parametros que aprende representaciones vectoriales de videojuegos a partir de resenas de Steam. Su proposito es producir un unico vector L2-normalizado de 128 dimensiones por juego, invariante a la vista concreta de resenas que se le presente.
 
-El modelo subyacente es un set-encoder (`SetPoolN(4)` definido en `Pod/w9_cv_worker.py`) que aprende representaciones de conjuntos de resenas de videojuegos, presumiblemente para tareas de recuperacion y asignacion de etiquetas. No se trata de un modelo de lenguaje: no genera texto, no soporta tool calling ni dispone de ventana de contexto en el sentido habitual. Su relevancia es acotada al ambito de la investigacion en representacion de datos tabulares o textuales agregados mediante arquitecturas tipo set-encoder con objetivos contrastivos.
+El modelo resuelve un problema de aprendizaje de representaciones: dado un conjunto variable de resenas de un juego (codificadas previamente con Qwen3-Embedding-0.6B en vectores de 1.024 dimensiones), la torre agrega esa informacion mediante un mecanismo de cross-attention con queries latentes y la proyecta a un espacio de 128 dimensiones. La innovacion central es el objetivo I-CE (Invariant Cross-Entropy), que combina aprendizaje contrastivo con invariancia entre vistas (documento reescrito por LLM, subconjuntos de resenas, etc.).
 
-El repositorio ocupa 0,2 GB y se publico el 6 de noviembre de 2026. La licencia es MIT. No se dispone de informacion sobre idiomas soportados, pipeline ni parametros totales mas alla de lo que se deduce de los nombres de fichero y la estructura de pesos descrita.
+Es relevante ahora porque el repositorio incluye no solo los pesos finales sino todo el material experimental reproducible: los checkpoints de los cinco folds, los controles DINO-style y SimCLR, los barridos de hiperparametros (numero de vistas, tamano de vista, temperatura aprendible) y los checkpoints de trayectoria a lo largo del entrenamiento. El repositorio ocupa 0,7 GB y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Set-encoder (`SetPoolN(4)`), con atencion (`attn.*`) y cabeza de proyeccion (`head.*`); variantes con expander VICReg |
-| Parametros totales | no disponible |
+| Arquitectura | Set encoder con cross-attention (queries latentes sobre embeddings de frases) + MLP de proyeccion |
+| Parametros totales | ~0,36 M por torre |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de representacion sobre conjuntos de resenas, no generativo) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch state dict, sin versiones GGUF ni cuantizadas publicadas) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (opera sobre conjuntos de hasta 2.048 frases de resenas) |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch en coma flotante) |
+| Idiomas soportados | no disponible (las resenas de Steam son mayoritariamente en ingles; el encoder subyacente Qwen3-Embedding-0.6B es multilingue) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch state dict (`.pt`), cargable con `torch.load(path, weights_only=True)` |
+| Formato de pesos | `.pt` (PyTorch) |
+| Dimension de entrada | 1.024 (embeddings de Qwen3-Embedding-0.6B) |
+| Dimension de salida | 128 (L2-normalizada) |
+| Tamano del repo | ~0,7 GB (626 MiB de checkpoints) |
+| Numero de checkpoints | 299 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un set-encoder denominado `SetPoolN(4)` en el codigo del autor (`Pod/w9_cv_worker.py`). Los checkpoints contienen claves `q0`, `attn.*` y `head.*`, lo que sugiere un mecanismo de atencion sobre elementos del conjunto (probablemente resenas) seguido de una cabeza de proyeccion. Las ejecuciones de VICReg almacenan ademas un modulo `expander`, consistente con el esquema habitual de VICReg (representacion + expander para el termino de varianza-covarianza). El modelo aprende representaciones de conjuntos de resenas de Steam, no secuencias de texto en el sentido de un transformer causal.
+Cada torre es una red de pooling por atencion: un conjunto de queries latentes hace cross-attention sobre los embeddings de frases en cache de las resenas de un juego (Qwen3-Embedding-0.6B, 1.024-d) y un MLP mapea el resultado agregado a un vector L2-normalizado de 128 dimensiones. El entrenamiento emplea el objetivo I-CE, una variante de entropia cruzada contrastiva con invariancia entre vistas, y se compara contra lineas base SimCLR-style, CE, BYOL y un control DINO-style.
 
-El entrenamiento se organiza en cinco folds (validacion cruzada de 5 particiones) sobre un conjunto de datos de resenas de Steam referenciado como `chironYu/latenarray-i2ce-data`. Cada checkpoint se selecciona en la epoca determinada por una regla de ranking sobre validacion. Los brazos experimentales incluyen al menos I + SimCLR y variantes con presupuesto de anclas (por defecto 512, indicado por la ausencia del sufijo `_g<cap>`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a este tipo de modelo). La innovacion tecnica destacable es el uso de objetivos contrastivos (SimCLR, VICReg) sobre representaciones de conjuntos agregados de resenas para tareas de recuperacion y etiquetado.
+Los checkpoints cubren multiples regimenes experimentales: los cinco folds del articulo principal, un split fijo, barridos de numero de vistas (V = 3, 5, 6, 7) y de tamano minimo de vista (8, 16, 32, 64, 128 frases), packs de anclaje de 512, 1.024, 2.048 y pool completo (mediana de 2.068 frases), runs inicializados desde una torre BYOL, documentos reescritos por LLM como vista y runs sin vista de documento. Los runs guardaban checkpoint cada 50 epocas y la regla de seleccion por rango de validacion (Seccion 5 del articulo) eligio entre ellos; los checkpoints de trayectoria permiten leer la evolucion a lo largo del entrenamiento.
 
 ## Capacidades
 
-- Aprendizaje de representaciones de conjuntos de resenas de videojuegos de Steam.
-- Recuperacion (retrieval) de elementos similares en el espacio de representacion aprendido.
-- Asignacion de etiquetas (tagging) a partir de las representaciones agregadas.
-- Evaluacion mediante el pipeline `k10_eval.py` del repositorio del autor (celdas, codificacion, puntuacion y tabla).
-- Soporte de objetivos contrastivos tipo SimCLR y VICReg segun el brazo experimental.
-- No soporta generacion de texto, tool calling, agentes, vision, audio ni razonamiento multi-paso.
-- Capacidades multilingues: no disponible (no se documenta el tratamiento linguistico de las resenas).
+- Generacion de representaciones vectoriales de 128 dimensiones para videojuegos a partir de conjuntos de resenas.
+- Agregacion de conjuntos de tamano variable (desde 8 hasta mas de 2.000 frases) mediante attention pooling.
+- Invariancia entre vistas: la representacion es estable frente a la vista concreta de resenas presentada (documento reescrito, subconjuntos, distinto numero de frases).
+- Aprendizaje contrastivo con temperatura aprendible.
+- No es un modelo generativo: no produce texto, no razona, no ejecuta codigo ni soporta tool calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles de forma directa; dependen del encoder Qwen3-Embedding-0.6B usado para precomputar los embeddings.
 
 ## Casos de uso
 
-- Investigacion en representacion de resenas: reproducir los numeros de recuperacion y etiquetado del manuscrito I-CE cargando los checkpoints y ejecutando `k10_eval.py` con las diez extracciones de 4.096 frases ancla.
-- Recuperacion de videojuegos similares: usar las representaciones del set-encoder para calcular similitud entre conjuntos de resenas y devolver vecinos cercanos en el espacio latente.
-- Etiquetado automatico de videojuegos: entrenar o evaluar una cabeza de clasificacion sobre las representaciones congeladas para predecir etiquetas a partir de resenas agregadas.
-- Analisis comparativo de objetivos de aprendizaje: comparar los brazos SimCLR, VICReg e I + SimCLR bajo el mismo protocolo de validacion cruzada de cinco folds.
-- Estudio de seleccion de epoca por ranking: analizar como la regla de validacion por ranking afecta al rendimiento final en recuperacion y etiquetado.
-- Reproducibilidad de resultados academicos: servir como artefacto verificable para revisores o investigadores que quieran reejecutar los experimentos del manuscrito.
-- Base para transferencia a otros dominios de resenas: reutilizar el set-encoder preentrenado en resenas de Steam como inicializacion para conjuntos de resenas de otras plataformas (requiere validacion adicional).
+- Sistemas de recomendacion de videojuegos: la representacion de 128 dimensiones por juego permite calcular similitud coseno entre titulos y alimentar un motor de recomendacion basado en contenido, usando las resenas como senal.
+- Clasificacion y agrupamiento de catalogo: agrupar juegos por genero implicito, tono o comunidad a partir de sus resenas, sin necesidad de metadatos etiquetados.
+- Busqueda semantica de juegos: indexar los vectores de 128 dimensiones en una base vectorial para responder consultas del tipo "juegos parecidos a X" con bajo coste de almacenamiento.
+- Deteccion de resenas atipicas o campanas coordinadas: comparar la representacion de un juego calculada con distintos subconjuntos de resenas y medir la deriva; la invariancia entre vistas del modelo hace que desviaciones fuertes sean senal de inconsistencia.
+- Investigacion en aprendizaje de representaciones: los 299 checkpoints permiten reproducir los experimentos del articulo, estudiar la evolucion del entrenamiento por epocas y comparar objetivos (I-CE, SimCLR, CE, BYOL, DINO-style).
+- Analisis de comunidad y sentimiento agregado: la torre condensa la opinion colectiva de un juego en un vector que puede correlacionarse con ventas, retencion o resenas posteriores.
+- Prototipado rapido en pipelines de datos de Steam: al ser un modelo de 0,36 M de parametros, se puede ejecutar en CPU sobre embeddings precomputados sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que estos checkpoints respaldan los numeros de recuperacion y etiquetado del manuscrito I-CE, pero no incluye las cifras concretas ni tablas comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las tablas del articulo (Tables 2, A1-A19, S1-S4) y a los ficheros de planificacion de checkpoints, pero no incluye cifras numericas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 0,2 GB, por lo que el conjunto de 110 checkpoints es ligero, pero no se especifica el tamano individual de cada uno.
-- GPU recomendadas: no disponible. Dado el tamano reducido del repositorio, es probable que cualquier GPU consumer moderna sea suficiente, pero no se confirma en la informacion proporcionada.
-- Compatibilidad con GPU consumer: no confirmada; por el volumen de pesos (0,2 GB en total para 110 checkpoints) es plausible que quepa en GPU consumer, pero no se dispone de datos oficiales.
-- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI (no es un modelo generativo). El uso previsto es mediante PyTorch y los scripts `k10_eval.py` del repositorio del autor.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: practicamente nula; con 0,36 M de parametros, el modelo ocupa unos pocos MB en coma flotante de 32 bits.
+- GPU recomendadas: cualquier GPU, incluso integrada; el cuello de botella real es el encoder Qwen3-Embedding-0.6B usado para precomputar embeddings, que requiere GPU para uso interactivo.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en CPU.
+- Opciones de despliegue: PyTorch nativo (los checkpoints son `.pt`); no hay versiones GGUF ni soporte directo en vLLM, llama.cpp u Ollama, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al operar sobre embeddings en cache, la inferencia de la torre es del orden de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma categoria (set-encoders para representacion de resenas de videojuegos con objetivos contrastivos) ni se aportan metricas que permitan una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| I-CE checkpoints | ~0,36 M | conjunto de hasta 2.048 frases | vector 128-d | MIT | Hugging Face |
+| SimCLR-style (incluido como linea base) | ~0,36 M | idem | vector 128-d | MIT | incluido en este repo |
+| BYOL tower (incluido como init) | ~0,36 M | idem | vector 128-d | MIT | incluido en este repo |
+| Qwen3-Embedding-0.6B | 0,6 B | 32 K tokens (tipico) | embedding de 1.024-d | Apache 2.0 | Hugging Face |
+
+No se dispone de otros modelos comparables de representacion de juegos a partir de resenas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde a prompts y no soporta tool calling ni agentes.
-- Sesgos conocidos: no documentados; al entrenarse sobre resenas de Steam, puede heredar sesgos de la comunidad de usuarios de la plataforma.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero las representaciones pueden producir recuperaciones o etiquetas incorrectas en dominios alejados de los datos de entrenamiento.
-- Limitaciones de contexto o idioma: no se documenta que idiomas cubren las resenas ni como se tratan resenas multilingues.
-- Restricciones de licencia: licencia MIT, que permite uso comercial con atribucion; sin embargo, el uso previsto es de investigacion y no se documentan garantias de rendimiento en produccion.
-- Caveat para produccion: los checkpoints dependen del dataset `chironYu/latenarray-i2ce-data` y de la variable de entorno `W9_DATA_DIR`; sin ese dataset no pueden evaluarse. Ademas, cada checkpoint esta atado a un fold y una epoca concretos, por lo que la seleccion del modelo adecuado requiere conocer el protocolo experimental.
-- El repositorio no incluye codigo (solo tensores); el codigo debe obtenerse del repositorio de GitHub del autor.
+- No es un modelo generativo: no debe esperarse generacion de texto, razonamiento, codigo ni tool calling.
+- Depende de embeddings precomputados con Qwen3-Embedding-0.6B; el rendimiento esta acotado por la calidad de ese encoder y por el formato exacto de los datos de `chironYu/latenarray-i2ce-data`.
+- Entrenado exclusivamente sobre resenas de Steam; puede no generalizar a otras plataformas, idiomas o dominios.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de resenas de usuarios de Steam, puede heredar sesgos de la comunidad (idioma, genero, popularidad).
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero las representaciones pueden ser poco fiables para juegos con pocas resenas o resenas muy heterogeneas.
+- Restricciones de licencia: MIT permite uso comercial, pero conviene verificar la licencia de los datos de entrada y del encoder subyacente.
+- Caveat de produccion: los checkpoints estan pensados para reproducir el articulo; la seleccion de checkpoint por regla de rango de validacion implica que no todos los ficheros son intercambiables sin conocer el fold y el pack de anclaje.
+- El repositorio no incluye pipeline de inferencia empaquetado; hay que usar el codigo del repositorio de GitHub.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/chironYu/latenarray-i2ce-checkpoints
-- Dataset asociado: https://huggingface.co/datasets/chironYu/latenarray-i2ce-data
-- Codigo (GitHub): https://github.com/Nice9Tian/I2CE-GameRepresention-by-SteamReviews
+- Dataset de tensores de entrada: https://huggingface.co/datasets/chironYu/latenarray-i2ce-data
+- Codigo, apendices y suplemento: https://github.com/Nice9Tian/I2CE-GameRepresention-by-SteamReviews
+- Paper: *Invariant Game Representation Learning from Steam Reviews* (AICCC 2026), referencia citada en la model card; no se proporciona enlace directo.

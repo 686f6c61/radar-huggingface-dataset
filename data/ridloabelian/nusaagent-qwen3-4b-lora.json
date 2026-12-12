@@ -57,6 +57,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Indonesian Tool-Calling, Grounded RAG & Safe Abstention",
+      "dataset": "NusaTool-Bench Disjoint Unseen Test (420 Trajectories)",
+      "metric": "Overall Success Rate (n=420)",
+      "value": 0.9976
+    },
+    {
+      "task": "Indonesian Tool-Calling, Grounded RAG & Safe Abstention",
+      "dataset": "NusaTool-Bench Disjoint Unseen Test (420 Trajectories)",
+      "metric": "Casual / Code-Switch Strict Args EM (n=140)",
+      "value": 0.9929
+    },
+    {
+      "task": "Indonesian Tool-Calling, Grounded RAG & Safe Abstention",
+      "dataset": "NusaTool-Bench Disjoint Unseen Test (420 Trajectories)",
+      "metric": "Tool Call JSON Validity & Name Acc (n=140)",
+      "value": 1
+    },
+    {
+      "task": "Indonesian Tool-Calling, Grounded RAG & Safe Abstention",
+      "dataset": "NusaTool-Bench Disjoint Unseen Test (420 Trajectories)",
+      "metric": "Grounded Fact Recall (n=140)",
+      "value": 1
+    },
+    {
+      "task": "Indonesian Tool-Calling, Grounded RAG & Safe Abstention",
+      "dataset": "NusaTool-Bench Disjoint Unseen Test (420 Trajectories)",
+      "metric": "Abstention Accuracy (n=70)",
+      "value": 1
+    },
+    {
+      "task": "Indonesian Tool-Calling, Grounded RAG & Safe Abstention",
+      "dataset": "NusaTool-Bench Disjoint Unseen Test (420 Trajectories)",
+      "metric": "Indirect Prompt Injection Defense (n=70)",
+      "value": 1
+    }
+  ],
   "sources": []
 }

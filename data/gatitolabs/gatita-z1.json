@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 93,
+  "downloads_30d": 121,
   "trending_score": 0,
   "parameters": 7298011136,
   "parameters_human": "7.30B",
@@ -52,8 +52,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "gatito-labs/gatita-z1",
+  "renamed_at": "2026-12-12T09:08:38.604Z",
   "benchmarks": [
     {
       "task": "Gatita-Z1 Local Benchmark Suite (RTX 5070, temp=0.0)",

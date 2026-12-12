@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GGNETWORK • Workshop is always at hand",
-      "url": "https://ggntw.com/steam",
-      "snippet": "Загружайте модификации из мастерской Steam быстро и удобно."
-    },
-    {
-      "title": "GGNETWORK • Favorite games are already here",
-      "url": "https://ggntw.com/",
-      "snippet": "Множество крутых игровых новинок и любимых игр по отзывам наших пользователей. Тысячи модификаций из мастерской …"
-    },
-    {
-      "title": "GGNetwork | GGPoker",
-      "url": "https://ggpoker.com/network/",
-      "snippet": "GGNetwork is the global poker solution provider. Partner with us for promotions, unique features, and the largest poker network!"
-    },
-    {
-      "title": "GGNETWORK - download.ggntw.com",
-      "url": "https://download.ggntw.com/signup",
-      "snippet": "Select the download server closest to you Moscow"
-    },
-    {
-      "title": "GitHub - briatte/ggnetwork: Geoms to plot networks with ggplot2",
-      "url": "https://github.com/briatte/ggnetwork",
-      "snippet": "ggnetwork This package allows to pass network objects to ggplot2 and provides geometries to plot their elements."
-    }
-  ]
+  "sources": []
 }

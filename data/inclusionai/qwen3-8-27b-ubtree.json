@@ -5,7 +5,7 @@
   "author": "inclusionAI",
   "url": "https://huggingface.co/inclusionAI/Qwen3.8-27B-UBTree",
   "created_at": "2026-12-01T11:35:57.000Z",
-  "updated_at": "2026-12-07T14:17:24.000Z",
+  "updated_at": "2026-12-12T08:32:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,12 +28,12 @@
     "zh",
     "en",
     "base_model:Qwen/Qwen3.8-27B",
-    "base_model:finetune:Qwen/Qwen3.8-27B",
+    "base_model:adapter:Qwen/Qwen3.8-27B",
     "license:mit",
     "region:us"
   ],
   "likes": 88,
-  "downloads_30d": 2741,
+  "downloads_30d": 2825,
   "trending_score": 14,
   "parameters": 1841887774,
   "parameters_human": "1.84B",
@@ -53,5 +53,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "INCLUSION AI",
+      "url": "https://www.inclusion-ai.org/",
+      "snippet": "About the Team inclusionAI (IAI) is founded by Ant Group with an earnest yet small wish to bring small and usable intelligence to the …"
+    },
+    {
+      "title": "inclusionAI - GitHub",
+      "url": "https://github.com/inclusionAI",
+      "snippet": "This organization contains the series of open-source projects from Ant Group with dedicated efforts to work towards Artificial General …"
+    },
+    {
+      "title": "Home | inclusionAI.org",
+      "url": "https://www.inclusionai.org/",
+      "snippet": "Happiness in Cities Festival Behavioural Data Science Repository for Urban Applications"
+    },
+    {
+      "title": "inclusionAI (inclusionAI) - Hugging Face",
+      "url": "https://huggingface.co/inclusionAI",
+      "snippet": "Org profile for inclusionAI on Hugging Face, the AI community building the future."
+    },
+    {
+      "title": "InclusionAI - AI Wiki",
+      "url": "https://aiwiki.ai/wiki/inclusionai",
+      "snippet": "3 days ago · inclusionAI is an open-source artificial general intelligence (AGI) research initiative established by Ant Group, the …"
+    }
+  ]
 }

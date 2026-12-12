@@ -2,102 +2,103 @@
 
 ## Resumen
 
-eu-policy-embedder es un modelo de embeddings de frases (sentence-similarity) desarrollado por el usuario NetworkIsLife. Se trata de un encoder BERT pequeno, de 6 capas, 384 dimensiones y 23,18 millones de parametros, entrenado desde cero (sin pesos preentrenados) sobre texto legal y de politicas publicas de la Union Europea en ingles. Su proposito es generar embeddings de pasajes para modelado de topicos al estilo BERTopic y para medir similitud tematica entre fragmentos normativos.
+eu-policy-embedder es un modelo de embeddings de frases (sentence-transformers) desarrollado por NetworkIsLife, un encoder BERT pequeno de 6 capas, 384 dimensiones y 23,18 millones de parametros, entrenado **desde cero** sobre texto legal y de politicas publicas de la Union Europea en ingles. Su proposito es generar embeddings de pasajes (no de documentos completos) orientados a modelado de topicos estilo BERTopic y a la similitud tematica entre fragmentos normativos.
 
-El modelo aborda un problema concreto: los embeddings genericos no capturan bien la terminologia juridica europea ni la relacion entre propuestas de la Comision y actos adoptados sobre la misma materia. Para ello, el autor entrena en dos etapas (masked language modelling y ajuste contrastivo con InfoNCE) sobre aproximadamente 66.000 documentos de EUR-Lex y procedimientos del Parlamento Europeo, generando unos 2,4 millones de pasajes de entrenamiento.
+El modelo resuelve un problema concreto: los embeddings genericos no capturan bien la terminologia juridica de la UE ni la relacion tematica entre propuestas de la Comision y actos adoptados. Para ello se entrena con un objetivo contrastivo que empareja pasajes del mismo documento y, en la mitad de los casos, pasajes de propuestas y actos legislativos vinculados por procedimiento parlamentario.
 
-Es relevante ahora porque ofrece una alternativa ligera y especializada (0,2 GB de repo) para pipelines de analisis normativo, recuperacion tematica y agrupacion de documentos legales, con una licencia aun sin decidir y un estado declarado de "research preview" privado, con evaluacion en curso. No es un modelo generativo: solo produce vectores.
+Es relevante ahora porque demuestra que un encoder diminuto (0,2 GB de repo, 23M de parametros) entrenado de forma especifica supera a una linea base TF-IDF + SVD en tareas de similitud tematica legal, con un coste computacional minimo. Su estado es de vista previa de investigacion y la licencia aun no esta decidida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (encoder), 6 capas, 384 dimensiones |
+| Arquitectura | Transformer encoder tipo BERT (6 capas, 384 dimensiones) |
 | Parametros totales | 23.182.080 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (pasajes de hasta ~130 palabras; el texto mas largo se trunca) |
-| Tipos de cuantizacion | no disponible (repo en safetensors; compatible con text-embeddings-inference) |
-| Idiomas soportados | ingles (en) |
-| Licencia | other (sin decidir; pendiente de verificar la licencia de los corpus del Parlamento Europeo) |
+| Longitud de contexto | 256 tokens (truncado; equivale a ~130 palabras) |
+| Tipos de cuantizacion | no disponible (compatible con text-embeddings-inference y safetensors) |
+| Idiomas soportados | en (ingles) |
+| Licencia | other (no decidida; pendiente de verificar licencias de corpus del Parlamento Europeo) |
 | Formato de pesos | safetensors |
-| Pooling | mean pooling estandar de sentence-transformers (incluye [CLS]/[SEP]) + normalizacion L2 |
-| Tokenizer | BPE a nivel de byte, vocabulario de 32k, entrenado sobre el split de train |
-| Tamano del repo | 0,2 GB |
+| Pooling | mean pooling (incluye [CLS]/[SEP]) + normalizacion L2 |
+| Tokenizer | BPE a nivel de byte, vocabulario de 32k |
+| Libreria | sentence-transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de 6 capas y 384 dimensiones de representacion, con un tokenizer BPE a nivel de byte de 32.000 tokens entrenado especificamente sobre el split de entrenamiento. No parte de pesos preentrenados: se inicializa aleatoriamente y se entrena en dos etapas. La etapa A consiste en masked language modelling durante 3 epocas (111.000 pasos, batch de 64). La etapa B aplica un ajuste contrastivo con perdida InfoNCE, temperatura 0,05, batch de 128 y 5.000 pasos.
+La arquitectura es un encoder transformer de tipo BERT con 6 capas, dimension oculta de 384 y 23M de parametros, entrenado integramente desde inicializacion aleatoria (sin pesos preentrenados). El tokenizer es BPE a nivel de byte con vocabulario de 32k, entrenado sobre el split de entrenamiento.
 
-La innovacion principal esta en la construccion de pares positivos: para cada pasaje, el positivo es otro pasaje del mismo documento o, con probabilidad 0,5, un pasaje del acto adoptado o propuesta de la Comision vinculada al mismo procedimiento, de modo que propuestas y actos sobre la misma materia quedan proximos en el espacio de embeddings. Los pasajes de documentos relacionados no se usan como negativos. Los documentos que son copias o versiones entre si se mantienen en el mismo split (train/dev/test) para evitar fuga de informacion. Los pesos exportados corresponden al paso 5.000 de la etapa B.
+El entrenamiento se realizo en dos etapas. La etapa A consistio en modelado de lenguaje enmascarado (MLM) durante 3 epocas (111k pasos, batch 64). La etapa B aplico ajuste fino contrastivo con perdida InfoNCE, temperatura 0,05, batch 128 y 5k pasos. Como positivo para cada pasaje se uso otro pasaje del mismo documento o, con probabilidad 0,5, un pasaje de la propuesta de la Comision o acto adoptado vinculado, de modo que propuestas y actos sobre la misma materia quedan proximos en el espacio. Los pasajes de documentos relacionados no se usaron como negativos. El corpus comprende actos juridicos de EUR-Lex en vigor, actos adoptados y propuestas de la Comision vinculadas a procedimientos del Parlamento Europeo: aproximadamente 66.000 documentos y 2,4 millones de pasajes de entrenamiento. Los documentos que son copias o versiones entre si se mantuvieron en el mismo split train/dev/test para evitar fuga de datos.
 
 ## Capacidades
 
-- Generacion de embeddings de pasajes de hasta 256 tokens para tareas de similitud semantica y recuperacion tematica.
-- Modelado de topicos con BERTopic, con guia del autor sobre stopwords y configuracion de topic words para evitar que numeros de actos y referencias al Diario Oficial dominen los topicos.
-- Similitud de materia entre pasajes y entre documentos mediante vecinos mas cercanos.
-- Recuperacion titulo a pasajes (MRR de 0,716 en dev).
-- Vinculacion propuesta a acto adoptado (MRR de 0,928 en dev, aunque el propio autor advierte que no es una prueba justa por el uso de esos pares en entrenamiento).
-- Capacidades multilingues: no disponibles; solo ingles.
-- Tool calling, agentes, razonamiento multi-paso, vision, audio o modo thinking: no disponibles (no es un modelo generativo).
+- Generacion de embeddings de pasajes de hasta ~130 palabras (256 tokens) para similitud semantica y clustering.
+- Modelado de topicos (BERTopic) sobre corpus legales y de politicas publicas de la UE.
+- Recuperacion tematica: encontrar pasajes de otros documentos que tratan la misma materia (evaluado con solapamiento de descriptores EuroVoc).
+- Alineacion titulo → pasajes (MRR 0,716 en dev).
+- Alineacion propuesta → acto adoptado (MRR 0,928 en dev, aunque con caveat de fuga de datos).
+- Normalizacion L2 integrada y pooling estandar de sentence-transformers, lo que facilita su uso en pipelines existentes.
+- Compatible con text-embeddings-inference y endpoints de Hugging Face.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento; es exclusivamente un encoder de embeddings.
 
 ## Casos de uso
 
-- Modelado de topicos de corpus normativo: agrupar decenas de miles de pasajes de EUR-Lex con BERTopic usando los embeddings como entrada, aplicando la configuracion de stopwords legales que recomienda el autor para obtener topicos centrados en materia y no en formula juridica.
-- Analisis de produccion legislativa: medir la similitud tematica entre propuestas de la Comision y actos finalmente adoptados para estudiar continuidad o cambios de enfoque, aprovechando que el entrenamiento acerca propuestas y actos vinculados.
-- Busqueda tematica de pasajes: dado un pasaje de referencia, recuperar fragmentos de otros documentos que traten la misma materia (Jaccard@10 de EuroVoc de 0,378 frente a 0,330 de TF-IDF + SVD).
-- Enrutado y clasificacion interna de documentos: generar embeddings de pasajes y usarlos como caracteristicas en clasificadores ligeros para asignar descriptores EuroVoc o areas de politica, dado el bajo coste computacional del modelo.
-- Deduplicacion y deteccion de solapamiento normativo: comparar pasajes entre actos para detectar contenidos repetidos o versiones equivalentes, aunque el autor advierte que el modelo captura materia mejor que redaccion literal.
-- Prototipado de asistentes de consulta juridica: usar los embeddings como capa de recuperacion en un pipeline RAG sobre normativa europea en ingles, con un modelo generativo separado para la respuesta.
-- Indexacion ligera en produccion: desplegar el encoder con text-embeddings-inference o sentence-transformers para generar indices de similitud sobre corpus de tamano medio con recursos modestos.
+- Modelado de topicos de normativa europea: usar BERTopic con este encoder para agrupar miles de pasajes de EUR-Lex por materia, aplicando el vectorizador con stopwords juridicas que recomienda la model card para evitar que numeros de actos y referencias al Diario Oficial dominen los topicos.
+- Busqueda tematica en repositorios legales: indexar pasajes de actos en vigor y recuperar fragmentos que tratan la misma materia que una consulta, gracias a que el modelo codifica el sujeto y no la formulacion literal.
+- Seguimiento legislativo: vincular propuestas de la Comision con los actos finalmente adoptados sobre la misma materia, usando la similitud entre embeddings de ambos conjuntos.
+- Deduplicacion y agrupacion de versiones: detectar pasajes casi identicos entre documentos copia o versiones de un mismo acto, ya que el entrenamiento mantuvo estos documentos en el mismo split y el modelo aprende su cercania tematica.
+- Analisis exploratorio de corpus parlamentarios: agrupar intervenciones o enmiendas por materia para estudios cuantitativos, con un coste de inferencia minimo (23M de parametros).
+- Enrutado de consultas en asistentes juridicos: clasificar una consulta hacia un area tematica concreta comparando su embedding con centroides de topicos previamente calculados.
+- Construccion de indices de similitud a escala: al ser un modelo de 0,2 GB, permite indexar cientos de miles de pasajes en CPU con latencia baja, sin necesidad de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split de dev publicados en la model card (el split de test aun no se ha ejecutado):
+Resultados en el split de dev (test no ejecutado aun), frente a la linea base TF-IDF + SVD:
 
 | Tarea | Este modelo | TF-IDF + SVD | Diferencia [IC 95%] |
 |---|---|---|---|
 | Vecinos de materia, pasaje (EuroVoc Jaccard@10) | 0,378 | 0,330 | +0,048 [+0,045, +0,052] |
 | Vecinos de materia, documento | 0,411 | 0,397 | +0,013 [+0,010, +0,016] |
-| Titulo a pasajes (MRR) | 0,716 | 0,490 | +0,226 [+0,202, +0,249] |
-| Propuesta a acto adoptado (MRR) | 0,928 | 0,898 | +0,030 [+0,009, +0,054] |
+| Titulo → pasajes (MRR) | 0,716 | 0,490 | +0,226 [+0,202, +0,249] |
+| Propuesta → acto adoptado (MRR) | 0,928 | 0,898 | +0,030 [+0,009, +0,054] |
 
-Notas del autor: en vecinos de materia, el azar se situa en torno a 0,10; la prueba propuesta a acto no es justa para este modelo porque los pares vinculados del split de train se usaron como positivos de entrenamiento. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks generativos, ya que el modelo no es generativo.
+El azar en la tarea de vecinos de materia es aproximadamente 0,10. La tarea propuesta → acto no es una prueba justa para este modelo, ya que pares propuesta/acto del split de entrenamiento se usaron como positivos durante el entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (23 millones de parametros); en la practica, unos pocos cientos de MB con pesos en fp16.
-- GPU recomendadas: cualquier GPU moderna sirve; el modelo cabe holgadamente en tarjetas consumer como RTX 3060, RTX 4060 o superiores, e incluso puede ejecutarse en CPU para lotes pequenos.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 2 GB de VRAM, y en CPU con throughput moderado.
-- Opciones de despliegue: sentence-transformers (libreria nativa), text-embeddings-inference (el repo esta marcado como compatible con endpoints), y exportacion a otros formatos mediante las utilidades de sentence-transformers.
-- Latencia y throughput estimados: no disponibles de forma oficial; por el tamano del modelo se espera un throughput alto en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (23M de parametros), inferior a 0,5 GB en fp16.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; no requiere A100 ni H100.
+- Cabe en cualquier GPU consumer y en la mayoria de entornos CPU con memoria modesta.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference, endpoints de Hugging Face y servidores de embeddings compatibles con la API de TEI.
+- Latencia y throughput: no disponible en la informacion proporcionada; por tamano, se espera procesamiento por lotes (batch 64 recomendado en la model card) con alta eficiencia en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| eu-policy-embedder | 23,2 M | 256 tokens | Ingles | other (sin decidir) | Entrenado desde cero en texto legal de la UE |
-| all-MiniLM-L6-v2 | ~22,7 M | 256 tokens | Ingles | Apache 2.0 | Embeddings genericos, destilado |
-| TF-IDF + SVD (baseline del autor) | no aplica | no aplica | Ingles | no aplica | Baseline lexico en la model card |
+| eu-policy-embedder | 23M | 256 tokens | en | other (no decidida) | Legal/politicas UE, entrenado desde cero |
+| TF-IDF + SVD (linea base) | no aplica | no aplica | en | no aplica | Bolsa de palabras, sin semantica |
+| all-MiniLM-L6-v2 | ~22M | 256 tokens | en | Apache 2.0 | Embeddings genericos |
+| multilingual-e5-small | ~118M | 512 tokens | multilingue | MIT | Embeddings multilingues |
 
-La comparativa de rendimiento directa solo esta disponible frente al baseline TF-IDF + SVD recogido en la model card; no se han publicado comparaciones con all-MiniLM-L6-v2 ni con otros encoders en la informacion disponible.
+No se dispone de comparaciones directas publicadas con all-MiniLM-L6-v2 ni multilingual-e5-small en las tareas evaluadas; la unica comparacion documentada es contra TF-IDF + SVD.
 
 ## Limitaciones y advertencias
 
-- Solo cubre texto legal y de politicas de la UE en ingles; no se ha probado en otros dominios ni idiomas.
-- Codifica materia mas que redaccion: es peor que TF-IDF para localizar un documento concreto (por ejemplo, el acto propio de una propuesta).
+- Solo texto legal y de politicas de la UE en ingles; no probado en otros dominios ni idiomas.
+- Codifica la materia mas que la formulacion literal: es mas debil que TF-IDF para localizar un documento especifico (por ejemplo, el acto propio de una propuesta).
 - Algunos topicos agrupan pasajes por forma juridica (listas, tablas, disposiciones finales) en lugar de por materia.
 - La evaluacion usa EuroVoc como proxy de materia; la evaluacion humana esta en curso y no hay cifras del split de test.
-- Estado de "research preview" privado: no es un modelo validado para produccion.
-- Licencia sin decidir: no hay autorizacion clara para uso comercial y debe verificarse la licencia de los corpus del Parlamento Europeo utilizados antes de cualquier publicacion. El contenido de EUR-Lex es reutilizable con atribucion (Decision 2011/833/UE).
-- Riesgo de alucinacion: no aplica en sentido generativo, pero los embeddings pueden producir vecinos tematicamente erroneos en pasajes atipicos o muy cortos.
-- El truncado a 256 tokens implica perdida de informacion en documentos largos; hay que trocear en pasajes de unas 130 palabras.
-- El rendimiento en la tarea propuesta a acto esta inflado por el diseno del entrenamiento y no debe interpretarse como capacidad de generalizacion.
+- Riesgo de alucinacion no aplica en sentido estricto (no genera texto), pero la similitud puede inducir falsos positivos tematicos.
+- Licencia no decidida: no puede considerarse apta para uso comercial hasta que el autor la defina y verifique las licencias de los corpus del Parlamento Europeo utilizados.
+- Estado de vista previa de investigacion y repositorio privado en su origen; uso en produccion desaconsejado sin validacion adicional.
+- La truncacion a 256 tokens implica perdida de informacion en documentos largos si no se fragmentan previamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NetworkIsLife/eu-policy-embedder
-- EUR-Lex (corpus de origen): https://eur-lex.europa.eu
-- Decision 2011/833/UE sobre reutilizacion de documentos de la Comision: https://eur-lex.europa.eu/eli/dec/2011/833/oj
-- BERTopic (uso recomendado): https://github.com/MaartenGr/BERTopic
+- Hugging Face: https://huggingface.co/NetworkIsLife/eu-policy-embedder
+- EUR-Lex (corpus de actos juridicos): https://eur-lex.europa.eu
+- BERTopic (libreria de modelado de topicos): https://maartengr.github.io/BERTopic/
 - sentence-transformers: https://www.sbert.net
-- text-embeddings-inference: https://github.com/huggingface/text-embeddings-inference
+- Decision 2011/833/EU sobre reutilizacion de documentos de la Comision: https://eur-lex.europa.eu/eli/dec/2011/833/oj
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

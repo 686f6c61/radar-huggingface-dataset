@@ -2,66 +2,83 @@
 
 ## Resumen
 
-El repositorio `local-inference-lab/lil-catalog` no es un modelo de inteligencia artificial, sino un catálogo de manifiestos de lanzamiento para el launcher `lil`, una herramienta desarrollada por el grupo Local Inference Lab. Cada entrada del catálogo es un directorio que contiene un archivo `lil.yaml` con la configuración necesaria para desplegar un modelo concreto: el repositorio de pesos, el commit validado y la política de servicio. El propio repositorio no contiene pesos ni arquitecturas; actúa como una capa de orquestación para la inferencia local.
+`lil-catalog` es un repositorio de manifiestos de lanzamiento para `lil`, un launcher de inferencia local desarrollado por local-inference-lab. No contiene pesos de ningún modelo: cada entrada es un directorio con un fichero `lil.yaml` que referencia el repositorio donde residen los pesos, opcionalmente fija el commit que el laboratorio ha validado y declara la política de servicio que el launcher no puede deducir del propio checkpoint.
 
-La relevancia de este repositorio radica en que facilita la reproducibilidad y el despliegue de modelos open source en entornos locales, permitiendo a los desarrolladores especificar de forma declarativa qué modelo ejecutar y cómo servirlo. Sin embargo, al no ser un modelo en sí, carece de especificaciones técnicas de arquitectura, parámetros o rendimiento. Toda la información sobre los modelos reales reside en los repositorios de pesos referenciados por los manifiestos.
+La relevancia de este repositorio es operativa: actúa como capa de configuración reproducible entre los pesos publicados por terceros y el entorno de ejecución local. Al fijar commits concretos, permite que una misma orden de lanzamiento produzca el mismo modelo servido en distintas máquinas y en distintos momentos, algo que no garantiza una referencia a una rama móvil.
+
+El catálogo incluye entradas de tipo `draft`, que describen borradores para decodificación especulativa y no se sirven directamente, y entradas servibles identificadas por el nombre del directorio, que es a su vez el nombre de lanzamiento (por ejemplo, `GLM-5.3-NVFP4`). La información pública disponible es muy escasa: no hay pipeline declarado, ni licencia, ni idiomas, ni especificaciones de ningún modelo concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo) |
+| Arquitectura | no disponible (repositorio de manifiestos, no de pesos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible como spec del repositorio; los nombres de entrada sugieren variantes cuantizadas (p. ej. NVFP4) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene manifiestos YAML) |
+| Formato de pesos | no disponible; el catalogo referencia repositorios de pesos externos y ficheros `lil.yaml` |
 
 ## Arquitectura y entrenamiento
 
-No aplica. Este repositorio no contiene un modelo entrenado ni una arquitectura de red neuronal. Su contenido son archivos de configuración YAML que describen cómo lanzar modelos mediante el launcher `lil`. El esquema de estos manifiestos está documentado en el repositorio del launcher, pero no se proporcionan detalles adicionales en la información disponible. No hay datos de entrenamiento, tokens, ni técnicas de optimización.
+Este repositorio no define una arquitectura de red neuronal ni un proceso de entrenamiento. Su contenido es un conjunto de manifiestos en formato YAML, uno por entrada, con un esquema documentado en el repositorio del launcher. Cada manifiesto declara el repositorio de pesos, un pin opcional de commit y la política de servicio aplicable.
+
+La innovación técnica, en la medida en que existe, es de ingeniería de despliegue: separar los hechos del checkpoint (que se leen del repositorio de pesos en el commit resuelto) de las decisiones de servicio (que el launcher no puede inferir del checkpoint). El tratamiento diferenciado de las entradas `draft` para decodificación especulativa confirma que el catálogo contempla configuraciones de inferencia acelerada, aunque no se detallan los pares modelo/borrador concretos.
 
 ## Capacidades
 
-- No es un modelo de IA, por lo que no tiene capacidades de generación de texto, razonamiento, código, visión ni audio.
-- Funciona como un catálogo de configuración para el launcher `lil`, permitiendo especificar qué repositorio de pesos usar, qué commit validar y qué política de servicio aplicar.
-- Soporta entradas de tipo `draft` para decodificación especulativa, aunque estas no se sirven directamente.
-- Permite renderizar configuraciones mediante el comando `lil render <nombre> --config <perfil>`, como se muestra en la documentación.
+- Resolución de nombres de lanzamiento a repositorios de pesos concretos, con pin opcional de commit.
+- Declaración de política de servicio por entrada, para parámetros que no son legibles desde el checkpoint.
+- Soporte de entradas de tipo `draft` para decodificación especulativa, excluidas del servicio directo.
+- Renderizado de configuración mediante el comando `lil render <nombre> --config <perfil>`.
+- No incluye generación de texto, razonamiento, código, visión, tool calling ni capacidades multilingües propias: esas capacidades pertenecen a los modelos referenciados.
 
 ## Casos de uso
 
-- Despliegue reproducible de modelos locales: un desarrollador puede usar `lil-catalog` para fijar la versión exacta de un modelo (commit) y su política de servicio, garantizando que el mismo entorno se reproduzca en diferentes máquinas.
-- Gestión de múltiples modelos en un solo entorno: el catálogo centraliza las configuraciones de lanzamiento, facilitando la alternancia entre distintos modelos sin necesidad de recordar rutas o parámetros manualmente.
-- Integración en pipelines de CI/CD: los manifiestos YAML pueden versionarse y revisarse, permitiendo automatizar el despliegue de modelos en entornos de prueba o producción.
-- Evaluación de modelos con decodificación especulativa: las entradas de tipo `draft` permiten configurar modelos auxiliares para acelerar la inferencia, aunque no se sirven directamente.
-- Documentación de configuraciones de servicio: el catálogo actúa como una fuente de verdad para las políticas de servicio (por ejemplo, límites de concurrencia o tiempos de espera) que el launcher no puede inferir del checkpoint.
-- Colaboración en equipos: al ser un repositorio público, varios desarrolladores pueden compartir y revisar las configuraciones de lanzamiento, mejorando la trazabilidad y el mantenimiento.
+- Despliegue reproducible en laboratorio: fijar el commit de cada checkpoint validado permite que varios nodos del laboratorio sirvan exactamente los mismos pesos, eliminando la deriva por actualizaciones de rama.
+- Estandarización de perfiles de servicio: centralizar en el catálogo la política de servicio (por ejemplo, límites de contexto o configuración de cuantización) evita repetir parámetros en cada máquina.
+- Integración en CI de inferencia: un pipeline puede renderizar la configuración desde el catálogo y comparar el resultado con el esperado para detectar cambios no revisados en los manifiestos.
+- Gestión de borradores especulativos: mantener los borradores separados de los modelos servibles simplifica el emparejamiento y evita lanzamientos accidentales de un draft como modelo principal.
+- Reproducción de experimentos: al registrar el nombre de lanzamiento y el commit fijado, un tercero puede reconstruir el entorno exacto usado en una evaluación.
+- Onboarding de nuevos nodos: un nodo nuevo solo necesita el launcher y acceso al catálogo para quedar alineado con el resto del clúster, sin configuración manual por modelo.
+- Auditoría de procedencia: el pin de commit documenta qué revisión exacta de pesos se sirvió en un momento dado, útil para trazabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo, no existen métricas de rendimiento como MMLU, HumanEval o GSM8K asociadas a este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No aplica. Este repositorio no contiene pesos ni requiere GPU para funcionar. Los requisitos de hardware dependen de los modelos referenciados en los manifiestos, que no se especifican en la información proporcionada. El launcher `lil` se ejecuta en la máquina local y gestiona la descarga y el servicio de los modelos, pero no se dispone de datos sobre su consumo de recursos.
+- VRAM: no disponible a nivel de catálogo; depende enteramente de los modelos referenciados por cada entrada.
+- GPU recomendadas: no disponible; los nombres de entrada con sufijos como NVFP4 sugieren formatos orientados a hardware con soporte de coma flotante de 4 bits, pero no se confirma en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Despliegue: el mecanismo previsto es el launcher `lil` mediante `lil render` y el perfil de configuración correspondiente; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoría de modelos comparable, ya que `lil-catalog` no es un modelo de IA sino un repositorio de configuración. No se pueden comparar parámetros, contexto, rendimiento ni licencia con alternativas de la misma categoría.
+| Proyecto | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| lil-catalog | Catálogo de manifiestos de lanzamiento | no aplica | no aplica | no disponible | Hugging Face, 0 descargas, 4 likes |
+| Ollama model library | Catálogo de manifiestos y pesos | no aplica | no aplica | varía por entrada | Ampliamente adoptado |
+| vLLM recipes | Recetas de configuración de servicio | no aplica | no aplica | Apache 2.0 (vLLM) | Repositorio público |
+
+La comparación es estructural, no de rendimiento: los tres proyectos son capas de configuración, no modelos. Frente a ellos, `lil-catalog` es notablemente más pequeño y sin adopción medible (0 descargas), y no declara licencia, lo que impide evaluar su reutilización.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: cualquier uso que requiera generación de texto, razonamiento o procesamiento de lenguaje natural no es posible con este repositorio.
-- Depende del launcher `lil`: el catálogo solo es útil si se utiliza junto con el launcher correspondiente, cuyo esquema y funcionamiento no están documentados en la información proporcionada.
-- Sin datos de licencia: no se especifica la licencia del repositorio, lo que puede limitar su uso comercial o su redistribución.
-- Sin información sobre los modelos referenciados: los manifiestos apuntan a repositorios de pesos, pero no se detallan sus características, lo que impide evaluar su idoneidad para casos de uso concretos.
-- Riesgo de obsolescencia: al estar vinculado a commits específicos, si los repositorios de pesos cambian o se eliminan, los manifiestos pueden quedar obsoletos o no funcionar.
+- No contiene pesos ni código de inferencia; no es evaluable como modelo y no debe citarse como tal.
+- Ausencia total de licencia declarada: no puede asumirse permiso de uso comercial, redistribución ni modificación.
+- Sin pipeline, idiomas ni especificaciones técnicas publicadas; cualquier dato sobre los modelos referenciados debe obtenerse del repositorio de pesos correspondiente.
+- Cero descargas y cuatro likes indican ausencia de validación por parte de la comunidad; el catálogo no ha sido auditado externamente.
+- El pin de commit es opcional según la model card: las entradas sin pin pueden resolver a revisiones distintas y romper la reproducibilidad.
+- Dependencia fuerte del launcher `lil`: sin él, los manifiestos no tienen efecto práctico.
+- Riesgo de confusión entre entradas `draft` y modelos servibles si se consume el catálogo sin respetar el campo `kind`.
+- No se documenta política de actualización ni compatibilidad de esquema entre versiones del catálogo y del launcher.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/local-inference-lab/lil-catalog
-- Documentación de Local Inference Lab en DeepWiki: https://deepwiki.com/local-inference-lab
-- Organización Local Inference en GitHub: https://github.com/localinference/
-- Repositorios de la organización local-inference-lab: https://github.com/orgs/local-inference-lab/repositories
+- Repositorio del launcher (esquema documentado, referenciado en la model card): no disponible como URL directa en la información proporcionada

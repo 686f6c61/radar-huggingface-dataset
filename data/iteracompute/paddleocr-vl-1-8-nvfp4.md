@@ -2,90 +2,92 @@
 
 ## Resumen
 
-PaddleOCR-VL-1.8-NVFP4 es una cuantización de 4 bits en formato NVFP4 del modelo PaddlePaddle/PaddleOCR-VL-1.8, publicada por IteraCompute. El modelo base es un sistema de OCR y comprensión de documentos (image-text-to-text) desarrollado por PaddlePaddle, y esta versión comprimida reduce el checkpoint de 1,79 GiB en BF16 a 1,44 GiB, un 19,1 % menos, manteniendo intactos en BF16 el codificador visual completo, el proyector multimodal, los embeddings y la cabeza de salida.
+PaddleOCR-VL-1.8-NVFP4 es una cuantizacion de precision mixta en 4 bits del modelo multimodal PaddleOCR-VL-1.8 de PaddlePaddle, orientado a OCR y comprension de documentos. El artefacto lo publica IteraCompute, un tercero independiente, no PaddlePaddle. El modelo base resuelve la conversion de imagenes de documentos (PDF, tablas, formulas, graficos y sellos) en texto estructurado, y esta version comprime el decodificador de lenguaje a 4 bits manteniendo intacto el codificador visual en BF16.
 
-La cuantización se aplica únicamente a las 126 matrices lineales del decodificador de lenguaje, con un SQNR medio de reconstrucción de 20,472 dB (mínimo 20,41 dB, RMSE relativo aproximado del 9,47 %). El resultado es un modelo de menos de mil millones de parámetros totales (958.588.736 según los safetensors) pensado para despliegue de alta concurrencia en tareas de OCR documental sobre GPUs Blackwell con soporte nativo de FP4.
+La relevancia de esta version es el ahorro de memoria y el despliegue en GPUs pequenas. El checkpoint pasa de 1,79 GiB (base) a 1,44 GiB, una reduccion del 19,1%, y esta pensado para servidores de OCR con alta concurrencia en GPUs NVIDIA Blackwell de 4-6 GB o mas. La cuantizacion afecta solo a las 126 proyecciones lineales del decodificador (0,13 GiB en 4 bits), mientras que el front-end visual completo (1,31 GiB) se conserva en BF16 nativo.
 
-La relevancia de esta ficha radica en que combina un modelo de OCR especializado con un formato de cuantización de última generación empaquetado para vLLM mediante compressed-tensors, lo que permite servir cargas de trabajo de digitalización documental con una huella de memoria muy reducida. La licencia Apache 2.0 facilita su uso comercial.
+El modelo tiene 958.588.736 parametros totales y un repositorio de 1,6 GB. La ficha se centra en el artefacto cuantizado; los detalles de arquitectura y entrenamiento del modelo original no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (encoder visual + proyector MLP + decodificador de lenguaje), según tags `paddleocr_vl` |
+| Arquitectura | VLM multimodal (PaddleOCR-VL); decodificador transformer con codificador visual; cuantizacion W4A16 sobre el backbone |
 | Parametros totales | 958.588.736 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A16, `group_size=16`, escalas de bloque FP8-E4M3 y escalas globales compartidas FP32); resto de subsistemas en BF16 nativo |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con `compressed-tensors` (`nvfp4-pack-quantized`); 1 shard, 872 tensores |
+| Tipos de cuantizacion | NVFP4 (W4A16, group_size=16, escalas de bloque FP8-E4M3 y escalas globales FP32 compartidas); codificador visual y proyector mlp_AR en BF16 |
+| Idiomas soportados | en, zh, multilingual |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors), 1 shard, 872 tensores |
 
 ## Arquitectura y entrenamiento
 
-El modelo base PaddleOCR-VL-1.8 es un sistema de visión-lenguaje para reconocimiento y comprensión de documentos. La arquitectura, según los tags y la model card, consta de un codificador visual (`visual.vision_model.*`), un proyector multimodal (`mlp_AR.*`) y un decodificador de lenguaje con 126 matrices lineales cuantificables. Esta versión NVFP4 mantiene el codificador visual, el proyector, los embeddings, la cabeza de salida y las capas de normalización en BF16 nativo, y solo comprime las capas lineales del decodificador de lenguaje.
+El artefacto es una cuantizacion, no un entrenamiento nuevo. Se construye a partir del commit fijado 104b2c073daf3dd0fa96d2f1eca46c5002f0e6f5 de PaddlePaddle/PaddleOCR-VL-1.8. La estrategia de precision mixta cuantiza las 126 matrices lineales del decodificador de lenguaje con el esquema nvfp4-pack-quantized de compressed-tensors (W4A16, grupo de 16, escalas de bloque FP8-E4M3 y escalas globales FP32 compartidas), mientras que todos los pesos de visual.vision_model.* y mlp_AR.* se preservan byte a byte en BF16 para no degradar tipografia fina, simbolos matematicos ni maquetas densas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. La innovación técnica destacable de esta publicación es la cuantización NVFP4 con escalas globales compartidas compatibles con vLLM, que reduce el tamaño del checkpoint un 19,1 % respecto a BF16 con un SQNR medio de 20,472 dB en la reconstrucción de las matrices lineales.
+La fidelidad de la cuantizacion se mide con SQNR por capa, con una media de 20,472 dB (minimo 20,41 dB, RMSE relativo aproximado del 9,47%), registrada en quantization-run.json. El autor incluye validacion estructural previa (scripts/validate_artifact.py) y sumas SHA256. La arquitectura interna del modelo base (numero de capas, dimensiones, datos de entrenamiento, uso de RLHF/DPO) no esta disponible en la informacion proporcionada.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de documentos.
-- Comprensión de documentos con salida texto-a-texto a partir de imagen (pipeline `image-text-to-text`).
-- Conversación multimodal (tag `conversational`).
-- Procesamiento de documentos de alta concurrencia gracias a la reducción de memoria del checkpoint.
-- Despliegue optimizado en vLLM con cuantización `compressed-tensors`.
-- Inferencia en GPUs Blackwell con soporte nativo de FP4.
-- No se ha documentado en la información disponible soporte de tool calling, agentes, modo de razonamiento extendido, audio ni otras modalidades adicionales.
+- OCR de documentos multilingue (ingles, chino y otros idiomas) a partir de imagenes.
+- Reconocimiento de tablas, formulas matematicas, graficos y sellos en documentos.
+- Conversion de imagenes de PDF y documentos escaneados en texto estructurado.
+- Entrada imagen-texto a texto (pipeline image-text-to-text) con soporte conversacional.
+- Preservacion de fidelidad visual en tipografia fina y maquetas densas gracias al codificador visual en BF16.
+- Soporte de tool calling, agentes, vision, audio o modo de razonamiento: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Digitalización masiva de documentos: el modelo puede procesar lotes de imágenes de facturas, formularios y contratos en un pipeline de OCR, y la reducción de memoria del checkpoint NVFP4 permite mayor concurrencia por GPU.
-- Extracción de texto en archivos históricos: adecuado para escanear colecciones de documentos con un modelo especializado en reconocimiento visual, sirviendo la versión cuantizada para abaratar el coste por página.
-- Automatización de entrada de datos en back office: integración en flujos que convierten imágenes de documentos en texto estructurado, con despliegue en vLLM y cuantización de 4 bits para reducir requisitos de VRAM.
-- Procesamiento en el borde con GPUs de consumo: al ocupar 1,44 GiB el checkpoint, puede caber en GPUs consumer con memoria limitada, habilitando OCR local en entornos con restricciones de privacidad.
-- Servicio de OCR como API interna: servir el modelo con `vllm serve` y la cuantización `compressed-tensors` para atender peticiones de múltiples aplicaciones internas con una sola instancia.
-- Investigación en cuantización: usar esta versión como referencia para estudiar el impacto de NVFP4 en tareas de OCR comparándola con el modelo base BF16 y con la variante MXFP4 gemela.
-- Evaluación de pipelines documentales: al conservar el codificador visual en BF16, sirve para medir cuánto degrada la cuantización del decodificador en la calidad final del OCR.
+- Digitalizacion masiva de PDF: el modelo procesa paginas escaneadas y extrae texto estructurado; su huella de 1,44 GiB permite ejecutar varios workers en una sola GPU de 4-6 GB para alto rendimiento.
+- Extraccion de tablas financieras: convierte tablas de balances e informes en datos estructurados, apoyandose en la preservacion del codificador visual en BF16 para mantener la alineacion de columnas.
+- Procesamiento de formulas cientificas: reconoce notacion matematica en articulos y apuntes, donde la proteccion de mlp_AR y vision_model evita la perdida de simbolos finos.
+- Servidores de OCR en produccion: despliegue con vLLM en GPUs Blackwell para atender peticiones concurrentes de conversion de documentos con latencia baja.
+- Procesamiento en el borde (edge): ejecucion en GPUs de 4-6 GB en entornos con recursos limitados, como estaciones de escaneo o dispositivos locales.
+- Analisis de documentos administrativos con sellos: deteccion y lectura de sellos y campos en formularios, un caso que el modelo base cubre segun la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica publicada es la fidelidad de cuantizacion:
 
-La model card únicamente reporta métricas de cuantización: SQNR medio de reconstrucción lineal de 20,472 dB (mínimo 20,41 dB, RMSE relativo aproximado del 9,47 %), tamaño del checkpoint de 1,44 GiB frente a 1,79 GiB en BF16 (-19,1 %), 126 matrices lineales cuantizadas (0,13 GiB) y 1,31 GiB de subsistemas protegidos en BF16.
+| Metrica | Valor |
+|---|---|
+| SQNR medio (126 capas lineales) | 20,472 dB |
+| SQNR minimo por capa | 20,41 dB |
+| RMSE relativo aproximado | 9,47% |
+| Reduccion de tamano frente a la base | 19,1% (1,79 GiB a 1,44 GiB) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 1,44 GiB; con overhead de activaciones y caché KV, se estima un uso de VRAM del orden de 2 a 4 GB, aunque no se dispone de cifras oficiales.
-- GPUs recomendadas: GPUs Blackwell con soporte nativo de FP4 para aprovechar el formato NVFP4; también puede ejecutarse en otras GPUs compatibles con vLLM y `compressed-tensors`.
-- Cabe en GPU consumer: sí, por el reducido tamaño del checkpoint, aunque el soporte de FP4 depende de la generación de GPU.
-- Opciones de despliegue: vLLM con `--quantization compressed-tensors --trust-remote-code`; no se ha documentado soporte para llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: 4-6 GB o mas en una sola GPU NVIDIA Blackwell (objetivo declarado por el autor); el checkpoint ocupa 1,44 GiB en disco.
+- GPU recomendadas: NVIDIA Blackwell (requerida para NVFP4 nativo). Para GPUs RTX 30/40, Hopper con Marlin o AMD ROCm, el autor recomienda la variante MXFP4 del mismo modelo.
+- Cabe en GPU de consumo: si, en GPUs Blackwell de gama consumer con 4-6 GB o mas; en arquitecturas anteriores se necesita la variante MXFP4.
+- Opciones de despliegue: vLLM (soporte nativo de compressed-tensors); otras opciones no disponibles en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Tamano | SQNR medio | Soporte de hardware | Licencia |
 |---|---|---|---|---|---|
-| IteraCompute/PaddleOCR-VL-1.8-NVFP4 | 958.588.736 | no disponible | NVFP4 + BF16 (compressed-tensors) | Apache 2.0 | Cuantización 4 bits, checkpoint 1,44 GiB |
-| IteraCompute/PaddleOCR-VL-1.8-MXFP4 | no disponible | no disponible | MXFP4 | Apache 2.0 | Variante gemela en formato OCP MXFP4 |
-| PaddlePaddle/PaddleOCR-VL-1.8 | no disponible | no disponible | BF16 | Apache 2.0 | Modelo base sin cuantizar, 1,79 GiB |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| IteraCompute/PaddleOCR-VL-1.8-NVFP4 | 958,6 M | 1,44 GiB | 20,472 dB | NVIDIA Blackwell | apache-2.0 |
+| IteraCompute/PaddleOCR-VL-1.8-MXFP4 | 958,6 M | 1,44 GiB | 18,927 dB | Blackwell, RTX 30/40 Marlin, AMD ROCm | apache-2.0 |
+| PaddlePaddle/PaddleOCR-VL-1.8 (base) | 958,6 M | 1,79 GiB | referencia (BF16) | GPUs de 4-8 GB o mas | apache-2.0 |
 
 ## Limitaciones y advertencias
 
-- La cuantización NVFP4 introduce un error de reconstrucción con SQNR medio de 20,472 dB y RMSE relativo aproximado del 9,47 % en las capas lineales del decodificador; puede degradar ligeramente la calidad del OCR frente al modelo base BF16.
-- El formato NVFP4 requiere hardware y software compatibles; el rendimiento óptimo depende de GPUs Blackwell y de vLLM con soporte de `compressed-tensors`.
-- Requiere `--trust-remote-code` en vLLM, lo que implica ejecutar código personalizado del repositorio.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria documentada.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base PaddlePaddle/PaddleOCR-VL-1.8 antes de un despliegue comercial.
-- No se han publicado benchmarks de calidad OCR para esta versión cuantizada.
+- La cuantizacion NVFP4 requiere GPUs NVIDIA Blackwell para aprovechar el formato; en otras arquitecturas hay que usar la variante MXFP4 o el modelo base.
+- La fidelidad de cuantizacion medida (SQNR medio 20,472 dB, RMSE relativo del 9,47%) implica una degradacion no nula respecto al modelo base; conviene validar la precision de OCR en documentos criticos antes de produccion.
+- Sesgos conocidos del modelo base: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion en la transcripcion de texto o tablas: no cuantificado en la informacion disponible.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible; los idiomas declarados son ingles, chino y multilingue, sin lista completa.
+- Licencia apache-2.0, que permite uso comercial; el artefacto es una cuantizacion de terceros (IteraCompute), no oficial de PaddlePaddle.
+- El repositorio tiene pocas descargas (39) y ningun like en el momento de la consulta, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/IteraCompute/PaddleOCR-VL-1.8-NVFP4
 - Modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8
-- Variante MXFP4 gemela: https://huggingface.co/IteraCompute/PaddleOCR-VL-1.8-MXFP4
-- Colección HF de cuantizaciones NVFP4 y MXFP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Repositorio de herramientas de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Sitio del autor: https://iteracompute.com/
+- Variante MXFP4: https://huggingface.co/IteraCompute/PaddleOCR-VL-1.8-MXFP4
+- Coleccion de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Repositorio de scripts y sumas SHA256: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Web del autor: https://iteracompute.com/models/
+- IteraBot Desktop: https://iteracompute.com/harness/

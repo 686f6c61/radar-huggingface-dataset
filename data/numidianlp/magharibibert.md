@@ -2,110 +2,102 @@
 
 ## Resumen
 
-MagharibiBERT es un modelo de lenguaje basado en la arquitectura BERT, desarrollado por NumidiaNLP (Universidad Ferhat Abbas Sétif 1, Argelia) y especializado en árabe magrebí (darija) tal y como se manifiesta en redes sociales de Argelia, Marruecos, Túnez y Libia. Se inicializa desde UBC-NLP/MARBERT y se somete a un preentrenamiento continuado con objetivo de modelado de lenguaje enmascarado (MLM) sobre un corpus curado de 17 fuentes que cubre escritura árabe, arabizi (transliteración latina) y texto con code-switching árabe-francés/inglés.
+MagharibiBERT es un modelo de lenguaje basado en arquitectura BERT desarrollado por NumidiaNLP, un grupo de investigacion vinculado a la Universidad Ferhat Abbas Setif 1 (Argelia). Se trata de un ajuste continuado (continued pretraining) del modelo MARBERT de UBC-NLP, especializado en arabe magrebi, es decir, las variedades dialectales y la comunicacion digital de Argelia, Marruecos, Tuneza y Libia, incluyendo texto en escritura arabe, arabizi (arabe transliterado con caracteres latinos) y code-switching arabe-frances/ingles.
 
-El modelo resuelve un problema concreto: los modelos BERT árabes generalistas como MARBERT o CAMeL-BERT están entrenados mayoritariamente sobre árabe moderno estándar y dialectos orientales, y rinden peor sobre la variación ortográfica y el cambio de código típicos de la comunicación magrebí en redes. MagharibiBERT adapta las representaciones a ese registro mediante un entrenamiento adicional de 120.000 pasos con batch efectivo de 48 y longitud de secuencia de 128, manteniendo el vocabulario original de 100.000 tokens.
+El modelo resuelve el problema de la baja representacion del arabe magrebi en los modelos de lenguaje genericos, que suelen estar dominados por el arabe estandar moderno (MSA) y el arabe del Golfo. Con 162.942.880 parametros, 12 capas, tamano oculto de 768 y un vocabulario de 100.000 tokens, MagharibiBERT se entrena con objetivo de masked language modeling (MLM) sobre un corpus de 17 fuentes que suman 27,3 millones de segmentos. Su ventana de contexto maxima es de 512 tokens.
 
-Con 162,9 millones de parámetros, 12 capas, tamaño oculto de 768 y 12 cabezas de atención, es un modelo compacto de tipo encoder-only orientado a extracción de características y clasificación, no a generación de texto. Su relevancia actual radica en que cubre una variedad lingüística infrarrepresentada en los modelos multilingües y en que su tamaño reducido permite inferencia en CPU y en GPU de consumo, algo relevante para investigación y despliegues de moderación de contenido en la región.
+Es relevante ahora porque cubre una laguna importante en el procesamiento del lenguaje natural para el Magreb, una region con alta heterogeneidad ortografica y presencia masiva de code-switching en redes sociales. El modelo esta publicado en una revista indexada en Scopus (IJCA, 2026) y se distribuye junto con su corpus de preentrenamiento, lo que facilita la reproducibilidad y la investigacion en variedades linguisticas poco representadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder-only) |
+| Arquitectura | BERT (transformer encoder) |
 | Parametros totales | 162.942.880 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 512 tokens (maximum position embeddings) |
-| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en BF16/FP32; no se documentan variantes GGUF, ONNX ni cuantizaciones oficiales) |
-| Idiomas soportados | ar (árabe, con foco en árabe magrebí, arabizi y code-switching árabe-francés/inglés) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (maximo de position embeddings) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | arabe (ar), con foco en arabe magrebi, arabizi y code-switching arabe-frances/ingles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 0,7 GB) |
-| Capas transformer | 12 |
-| Tamano oculto | 768 |
-| Cabezas de atencion | 12 |
-| Vocabulario | 100.000 tokens |
-| Objetivo de entrenamiento | Masked Language Modeling (MLM) |
-| Modelo base | UBC-NLP/MARBERT |
-| Pipeline | fill-mask |
+| Formato de pesos | safetensors (compatible con transformers/PyTorch) |
+
+Otros datos: 12 capas transformer, hidden size 768, 12 cabezas de atencion, vocabulario de 100.000 tokens, tamano del repositorio 0,7 GB, modelo base UBC-NLP/MARBERT, pipeline fill-mask.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder-only estándar de tipo BERT, heredada íntegramente de UBC-NLP/MARBERT: 12 capas, hidden size 768, 12 cabezas de atención, vocabulario de 100.000 tokens y embeddings posicionales de hasta 512 posiciones. No introduce modificaciones estructurales; la adaptación es exclusivamente de pesos mediante preentrenamiento continuado.
+MagharibiBERT es un transformer encoder de tipo BERT con 12 capas, 768 dimensiones ocultas y 12 cabezas de atencion, inicializado desde los pesos de UBC-NLP/MARBERT y sometido a un preentrenamiento continuado regional con objetivo de masked language modeling. El entrenamiento se realizo sobre una mezcla curada de 17 corpus que cubren Argelia, Tuneza, Marruecos, Libia y fuentes magrebies transversales, con cobertura explicita de escritura arabe, arabizi y texto con code-switching.
 
-El entrenamiento consistió en MLM sobre una mezcla curada de 17 corpus de árabe magrebí y lenguaje de redes sociales de África del Norte, con cobertura explícita de escritura árabe, arabizi y texto con code-switching. La configuración publicada es: longitud de secuencia 128, 120.000 pasos de optimizador, batch efectivo de 48, learning rate 2e-5, 6.000 pasos de warmup, weight decay 0,01, precisión BF16 y semilla 42. No se documenta en la información disponible el número total de tokens procesados, la composición exacta por fuente ni si hubo etapas de ajuste con RLHF o DPO (no aplicable en un modelo MLM). Tampoco se especifica la composición del held-out de evaluación intrínseca más allá de que es un conjunto fijo usado durante el desarrollo.
+La configuracion de entrenamiento documentada es la siguiente: longitud de secuencia MLM de 128 tokens, 120.000 pasos de optimizador, batch efectivo de 48, learning rate de 2e-5, 6.000 pasos de warmup, weight decay de 0,01, precision BF16 y semilla aleatoria 42. No se documenta el uso de RLHF ni DPO, algo coherente con un modelo encoder-only de tipo MLM. La innovacion principal no es arquitectonica, sino de datos: la adaptacion regional a un dominio linguistico con alta variacion ortografica y mezcla de lenguas, junto con la publicacion del corpus de preentrenamiento asociado.
 
 ## Capacidades
 
-- Modelado de lenguaje enmascarado (fill-mask): predice tokens ocultos en una secuencia, útil para sonda léxica y evaluación de representaciones.
-- Extracción de representaciones contextuales: al ser un encoder BERT, produce embeddings de token y de secuencia aptos para clasificación, NER y similitud semántica.
-- Procesamiento de árabe magrebí en escritura árabe, incluyendo variantes ortográficas dialectales.
-- Procesamiento de arabizi (transliteración latina del dialecto) según la cobertura declarada del corpus de entrenamiento.
-- Procesamiento de texto con code-switching árabe-francés e árabe-inglés.
-- Base para ajuste fino en tareas de clasificación de texto de redes sociales.
-- No soporta generación de texto libre, tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
-- No dispone de modo thinking, visión ni audio.
-- Capacidades multilingües limitadas al árabe y a los fenómenos de cambio de código presentes en el corpus; no se declara soporte funcional de otros idiomas.
+- Modelado de lenguaje enmascarado (fill-mask): predice tokens ocultos en una secuencia, util para completar frases y como base para tareas de comprension.
+- Representaciones contextuales para clasificacion de texto: al ser un encoder, produce embeddings utiles para sentimiento, deteccion de odio y clasificacion de redes sociales.
+- Procesamiento de arabe magrebi en escritura arabe, incluyendo variantes ortograficas dialectales.
+- Procesamiento de arabizi (arabe escrito con caracteres latinos y digitos como 3, 7, 9).
+- Procesamiento de texto con code-switching arabe-frances e arabe-ingles.
+- Identificacion de dialecto y variedad regional dentro del Magreb.
+- No dispone de generacion de texto autoregresiva, tool calling, function calling, capacidades de agente ni vision. Es un modelo encoder-only orientado a comprension y representacion.
+- Capacidades multilingues limitadas al arabe y a la mezcla de lenguas presente en el corpus; no se documenta soporte funcional de otros idiomas.
 
 ## Casos de uso
 
-- Detección de discurso de odio y lenguaje ofensivo en redes sociales magrebíes: el modelo se ajusta con una cabeza de clasificación sobre las representaciones del token [CLS]; su entrenamiento sobre 17 corpus de redes sociales de Argelia, Marruecos, Túnez y Libia lo hace adecuado para moderación en registros dialectales que los modelos de árabe estándar cubren peor.
-- Análisis de sentimiento en comentarios y publicaciones: ajuste fino con etiquetas de polaridad sobre texto en darija y arabizi, aprovechando que el vocabulario de 100.000 tokens de MARBERT ya incluye segmentos de arabizi frecuentes.
-- Identificación de dialecto y variedad regional: clasificador multi-clase para distinguir argelino, marroquí, tunecino y libio, o para separar árabe estándar de dialecto en un pipeline de enrutamiento previo.
-- Normalización y procesamiento de arabizi: uso de las representaciones y de la cabeza MLM para tareas auxiliares de transliteración o etiquetado de tokens en texto latino-dialectal.
-- Clasificación de textos con code-switching: etiquetado de temas o intenciones en mensajes que mezclan árabe y francés, frecuentes en comunidades magrebíes.
-- Extracción de entidades nombradas en publicaciones sociales: ajuste fino con capas de token classification para nombres de personas, lugares y organizaciones en registros no estándar.
-- Filtrado y deduplicación semántica de corpus: generación de embeddings de frase a partir de la media de estados ocultos para agrupar documentos dialectales en tareas de curación de datos.
-- Investigación lingüística computacional: sonda sobre las representaciones para estudiar variación ortográfica y cambio de código en árabe magrebí.
+- Deteccion de discurso de odio y lenguaje ofensivo en redes sociales del Magreb: el modelo puede usarse como encoder para clasificacion de comentarios en darija, arabizi y texto mixto arabe-frances, un escenario donde los modelos entrenados solo con MSA rinden peor por la variacion ortografica.
+- Analisis de sentimiento en resenas y publicaciones de plataformas norteafricanas: se afina con una cabeza de clasificacion sobre las representaciones del encoder para etiquetar opinion en texto dialectal y code-switched.
+- Identificacion de dialecto y variedad regional: util para enrutar contenido hacia modulos especializados o para estudios sociolinguisticos que distingan entre variedades argelina, marroqui, tunecina y libia.
+- Normalizacion y preprocesamiento de arabizi: el modelo puede emplearse para tareas auxiliares de transliteracion o para construir representaciones robustas antes de pipelines de analisis posteriores.
+- Moderacion de contenido en foros y plataformas de paises del Magreb: clasificacion de toxicidad y spam sobre texto informal con ventana de 512 tokens, suficiente para publicaciones y comentarios tipicos de redes sociales.
+- Investigacion linguistica y construccion de recursos: generacion de representaciones para clustering de variedades, analisis de variacion ortografica y anotacion asistida de corpus magrebies.
+- Base para fine-tuning en tareas downstream de NLP arabe: al partir de MARBERT y adaptarse regionalmente, sirve como punto de partida para clasificacion de temas, NER o deteccion de emociones en dominios magrebies.
 
 ## Benchmarks y rendimiento
 
-La model card publica únicamente evaluación intrínseca sobre el conjunto de test MLM fijo usado durante el desarrollo. No se han publicado resultados de benchmarks downstream (MMLU, HumanEval, GSM8K u otros) en la información disponible, y la comparación con MARBERT y otros modelos árabes se declara "en curso".
+Evaluacion intrinseca sobre el conjunto de test MLM fijo usado durante el desarrollo:
 
-| Metrica (test MLM interno) | MagharibiBERT |
+| Metrica | MagharibiBERT |
 |---|---|
-| MLM loss | 2,8099 |
-| Perplexity | 16,6080 |
-| Precision en token enmascarado | 52,42% |
+| Perdida MLM | 2,8099 |
+| Perplejidad | 16,6080 |
+| Precision en tokens enmascarados | 52,42% |
 
-No se dispone de cifras comparativas con MARBERT ni con otros modelos árabes sobre el mismo conjunto, por lo que no es posible cuantificar la mejora atribuible al preentrenamiento regional a partir de la información proporcionada.
+La model card indica que la evaluacion downstream frente a MARBERT y otros modelos de lengua arabe se esta realizando por separado y no se han publicado resultados comparativos en la informacion disponible. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en BF16/FP16 para los pesos (162,9 M de parámetros), y del orden de 1,5-2,5 GB incluyendo activaciones y overhead de runtime con batch pequeño y secuencias de 128-512 tokens.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; modelos como RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema, aunque para este tamaño las GPU de gama alta quedan infrautilizadas.
-- Cabe holgadamente en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
-- Inferencia en CPU: viable para lotes pequeños; el modelo es pequeño y el cuello de botella será el throughput, no la memoria.
-- Opciones de despliegue: transformers (AutoModelForMaskedLM, AutoTokenizer) y pipeline fill-mask de forma nativa; exportación a ONNX o TorchScript es posible pero no está documentada oficialmente. No se publican pesos GGUF, por lo que llama.cpp y Ollama requerirían conversión manual. vLLM y TGI no están optimizados para modelos encoder-only de este tipo y no se documenta soporte.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en FP32, aproximadamente 0,65 GB para los pesos (162,9 M de parametros); en FP16/BF16, alrededor de 0,33 GB. Con overhead de activaciones y tokenizer, un entorno de 1-2 GB de VRAM es suficiente para inferencia en batches pequenos.
+- GPU recomendadas: cualquier GPU moderna es valida; una RTX 3060, RTX 4060 o superior cubre el modelo con holgura. Para entrenamiento o fine-tuning con batches mayores, se recomienda RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU de consumo con al menos 2 GB de VRAM; incluso puede ejecutarse en CPU para inferencia puntual.
+- Opciones de despliegue: transformers (pipeline fill-mask o AutoModelForMaskedLM), y en general cualquier runtime compatible con safetensors y PyTorch. No se documentan variantes GGUF para llama.cpp/Ollama ni soporte verificado en vLLM o TGI, aunque al ser un encoder BERT estandar es probable que funcione en servidores de inferencia compatibles con transformers.
+- Latencia y throughput estimados: no disponible. Por el tamano del modelo, se espera latencia de milisegundos por secuencia en GPU moderna, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Objetivo | Licencia | Foco |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| MagharibiBERT | 162,9 M | 512 | MLM | no disponible | Árabe magrebí, arabizi, code-switching |
-| UBC-NLP/MARBERT | ~163 M | 512 | MLM | no disponible en la informacion | Árabe general y dialectal (modelo base) |
-| CAMeL-Lab/CAMeLBERT | ~163 M (base) | 512 | MLM | no disponible en la informacion | Árabe multi-dialecto (MSA, golfo, egipcio, magrebí) |
-| aubmindlab/bert-base-arabertv02 | ~136 M | 512 | MLM | no disponible en la informacion | Árabe moderno estándar |
+| MagharibiBERT | 162,9 M | 512 | Arabe magrebi, arabizi, code-switching | no disponible | Ajuste regional de MARBERT sobre 27,3 M de segmentos |
+| UBC-NLP/MARBERT | 162,9 M (aproximado, misma familia BERT) | 512 | Arabe (MSA y dialectal) | no disponible en la informacion proporcionada | Modelo base; cobertura dialectal general, sin adaptacion regional especifica |
+| CAMeLBERT | ~110-160 M segun variante | 512 | Arabe (MSA, dialectal, mixto) | no disponible en la informacion proporcionada | Familia de BERT arabes con variantes por dominio |
+| AraBERT | ~110-136 M segun version | 512 | Arabe (MSA principalmente) | no disponible en la informacion proporcionada | Enfocado en arabe estandar moderno, menor cobertura dialectal |
 
-La comparación cuantitativa de rendimiento entre estos modelos no está disponible: MagharibiBERT no publica resultados downstream frente a MARBERT ni frente a las alternativas, y la model card indica que esa evaluación se está realizando por separado. La diferencia principal documentada es de cobertura de datos (17 corpus magrebíes con arabizi y code-switching) y de configuración de entrenamiento, no de arquitectura, que es idéntica a la de MARBERT.
+La comparacion cuantitativa de rendimiento downstream entre estos modelos no esta disponible en la informacion proporcionada. Los datos de parametros y contexto de los modelos alternativos son aproximados y deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Heterogeneidad dialectal: el árabe magrebí varía fuertemente por país, región, sistema de escritura y comunidad; el rendimiento puede degradarse en variedades o dominios poco representados en los 17 corpus.
-- El propio autor advierte que el modelo no debe interpretarse como representativo de todas las lenguas de África del Norte ni de todos los hablantes magrebíes por igual.
-- Sesgos: al entrenarse sobre texto de redes sociales, puede absorber estereotipos, toxicidad y sesgos de género, origen o ideología presentes en ese material; no se documenta ninguna mitigación.
-- Riesgo de alucinación: limitado en el sentido generativo (no genera texto libre), pero el pipeline fill-mask puede producir predicciones plausibles y erróneas; las puntuaciones del ejemplo de la model card dependen del contexto y no constituyen una evaluación.
-- Limitación de contexto: 512 posiciones máximas, insuficiente para documentos largos; el entrenamiento se realizó con secuencias de 128, lo que puede reducir el rendimiento en entradas cercanas al máximo.
-- Cobertura de idiomas: declarada únicamente para `ar`; el soporte de francés o inglés se limita a los fragmentos de code-switching vistos en entrenamiento y no debe asumirse como capacidad multilingüe general.
-- Licencia no disponible: la ausencia de licencia explícita impide confirmar si el uso comercial está permitido; conviene contactar con los autores antes de cualquier despliegue en producción.
-- Madurez: 103 descargas y 1 like en el momento de la consulta, sin evaluación downstream publicada; no se recomienda como componente crítico de producción sin una validación propia sobre el dominio objetivo.
-- Sin soporte documentado de cuantización, GGUF ni integración con servidores de inferencia de alto rendimiento.
+- Heterogeneidad linguistica: el arabe magrebi varia enormemente entre paises, regiones, plataformas y comunidades; el rendimiento puede degradarse en variedades o dominios poco representados en el corpus.
+- El modelo no representa por igual a todos los hablantes ni a todas las lenguas del norte de Africa; no debe interpretarse como un modelo de cobertura regional completa.
+- Riesgo de alucinacion: aunque es un encoder y no genera texto libre, las predicciones fill-mask pueden ser plausibles pero incorrectas, especialmente en contextos ambiguos o con ortografia no vista.
+- Sesgos: al entrenarse con texto de redes sociales, puede absorber sesgos de genero, regionales, politicos y de otro tipo presentes en el corpus; no se documentan analisis de sesgo.
+- Limitacion de contexto: 512 tokens maximos, insuficiente para documentos largos sin truncado o segmentacion.
+- Licencia no disponible: no se especifican terminos de uso comercial; es imprescindible contactar con los autores antes de un despliegue en produccion.
+- No es un modelo generativo: no soporta chat, tool calling ni razonamiento multi-paso; su uso esta acotado a comprension, clasificacion y representacion.
+- Evaluacion downstream pendiente: los resultados comparativos frente a MARBERT y otros modelos arabes no estaban publicados en la informacion disponible, lo que limita la validacion objetiva de su ventaja regional.
+- Fecha de publicacion futura: la model card referencia una publicacion de diciembre de 2026; conviene verificar la vigencia y el estado de revision del articulo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NumidiaNLP/MagharibiBERT
-- Modelo base UBC-NLP/MARBERT: https://huggingface.co/UBC-NLP/MARBERT
-- Organización NumidiaNLP: https://huggingface.co/NumidiaNLP
-- Paper de referencia (aceptado, pendiente de publicación): Messalti, A. Z. y Bessou, S., "MagharibiBERT: A Regionally Adapted Language Model for Maghrebi Arabic Social Media", International Journal of Computers and Their Applications, vol. 33, n.º 4, diciembre de 2026
-- Contacto del autor correspondiente: ahmedzoubir.messalti@univ-setif.dz
-- Repositorio, demo o blog adicionales: no disponibles en la información proporcionada
+- Corpus de preentrenamiento: https://huggingface.co/datasets/NumidiaNLP/Magharibi-Pretraining-Corpus
+- Modelo base MARBERT: https://huggingface.co/UBC-NLP/MARBERT
+- Articulo publicado (PDF): https://isca-hq.org/Documents/Journal/Archive/2026/2026volume3304/Paper5.pdf
+- Pagina del numero de la revista: https://isca-hq.org/isca.php?p=2026volume3304
+- Organizacion NumidiaNLP: https://huggingface.co/NumidiaNLP

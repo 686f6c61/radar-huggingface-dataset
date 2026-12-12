@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "lazarenkod (Dmitry Lazarenko) – Datasets - Hugging Face",
-      "url": "https://huggingface.co/lazarenkod/datasets",
-      "snippet": "Recent Activity updated a model1 day ago lazarenkod/gemma4-e2b-fluent-books published a model1 day ago lazarenkod/gemma4-e2b-fluent-books updated a model2 days ago lazarenkod/qwen3.5-2b-fluent-books View all activity"
-    },
-    {
-      "title": "lazarenkod/fluent-books-pronounce · Hugging Face",
-      "url": "https://huggingface.co/lazarenkod/fluent-books-pronounce",
-      "snippet": "Fluent Books: sound-check models The models behind \"Say it\" and Speak in the Fluent Books app: a small student that hears which sounds were said (CTC over phonemes) and heads that tell a wrong sound from a right one. They run on the device (ONNX Runtime); no audio leaves it."
-    }
-  ]
+  "sources": []
 }

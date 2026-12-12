@@ -2,90 +2,85 @@
 
 ## Resumen
 
-SZL-Nemotron-Mini-4B-Doctrine-v1 es un ajuste fino (finetune) del modelo SZLHOLDINGS/Nemotron-Mini-4B-Instruct-st, publicado por el usuario SZLHOLDINGS bajo licencia Apache 2.0. Se trata de un modelo de generación de texto de 4.190.509.056 parámetros (aproximadamente 4,19 mil millones), derivado de la familia Nemotron Mini de NVIDIA, orientado a tareas conversacionales en inglés. El entrenamiento se realizó con Unsloth y la librería TRL de Hugging Face, lo que según el autor permitió un entrenamiento el doble de rápido.
+SZL-Nemotron-Mini-4B-Doctrine-v1 es un adaptador LoRA (PEFT) publicado por SZLHOLDINGS sobre el modelo base nvidia/Nemotron-Mini-4B-Instruct de NVIDIA. No se trata de un modelo completo, sino de un conjunto de pesos de adaptacion que deben combinarse con el modelo base para su uso. El repositorio tiene un tamano practicamente nulo (0.0 GB) y solo 27 descargas en el momento de la consulta, lo que indica un artefacto experimental de un proyecto personal o de investigacion mas que un modelo listo para produccion.
 
-La model card es extremadamente escasa: no documenta la composición del dataset de ajuste, el número de tokens de entrenamiento, ni las técnicas de alineación empleadas (RLHF, DPO, etc.). El nombre "Doctrine" sugiere un ajuste orientado a un dominio o estilo conversacional concreto, pero el autor no lo especifica. El modelo cuenta con 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y sin validación comunitaria.
+La model card es inusualmente critica con el propio artefacto: declara explicitamente que "no se hacen afirmaciones de calidad" y presenta un registro de entrenamiento (model_receipt.json) en el que la perdida apenas varia durante el run (loss_first=14.65, loss_last=14.12, ratio 0.96 sobre 200 pasos). Es decir, el autor documenta que el entrenamiento no convergio de forma significativa. El nombre comercial alternativo es "Illapa Mini-4B-Doctrine-v1", un alias de visualizacion que no altera el identificador del repositorio.
 
-Su relevancia es limitada por ahora: se trata de un derivado comunitario de un modelo base pequeño (4B) con licencia permisiva, lo que lo hace potencialmente útil para despliegues en hardware de consumo, pero la ausencia de benchmarks, de documentación del dataset y de cualquier evaluación publicada impide recomendarlo para producción sin una validación propia previa.
+Por tanto, esta ficha describe un adaptador de bajo impacto practico: la relevancia tecnica esta en el modelo base (Nemotron-Mini-4B-Instruct) y en el patron de publicacion con recibos de entrenamiento auditables, no en el adaptador en si, cuyos resultados medidos no respaldan un uso serio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Nemotron Mini; detalles no disponibles) |
-| Parametros totales | 4.190.509.056 (~4,19 B) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la model card; al ser safetensors en transformers, admite cuantización estándar (GPTQ, AWQ, bitsandbytes, GGUF) mediante herramientas externas |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería transformers) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (base: Nemotron-Mini-4B-Instruct) |
+| Parametros totales | 4.190.509.056 (corresponden al modelo base; el adaptador LoRA en si es de rango 16) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base, no declarada) |
+| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | en (ingles, segun el campo de idiomas del repositorio) |
+| Licencia | nvidia-open-model-license |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint SZLHOLDINGS/Nemotron-Mini-4B-Instruct-st, que a su vez deriva de la familia Nemotron Mini de NVIDIA. La arquitectura es, por tanto, un transformer decoder-only de aproximadamente 4,19 mil millones de parámetros. No se dispone de información sobre el número de capas, dimensiones ocultas, mecanismos de atención (MHA, GQA, MLA) ni sobre la longitud de contexto nativa, ya que la model card no incluye detalles arquitectónicos y el autor no los documenta.
+El artefacto es un adaptador LoRA de rango 16 (segun la model card: "w33 wave, r16 resume") entrenado sobre nvidia/Nemotron-Mini-4B-Instruct. La model card no describe la arquitectura interna del modelo base ni su composicion de datos; solo indica que se trata de un "estate training volume harvest" y que el modelo base se tomo de una copia local del volumen de entrenamiento, no de un identificador de Hugging Face. No se declara el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-En cuanto al entrenamiento, la única información disponible es que se utilizó Unsloth junto con TRL de Hugging Face, lo que sugiere un ajuste fino supervisado (SFT) o posiblemente DPO/ORPO sobre el modelo base. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+El dato mas relevante es el recibo de entrenamiento: 200 pasos, runtime de 202,6 s en una unica GPU, con perdida inicial de 14,6547 y final de 14,1203 (minimo 14,0654). El cociente loss_last/loss_first es 0,96, lo que el propio autor interpreta como que "la perdida apenas se movio durante el run". No hay innovaciones tecnicas declaradas (ni decodificacion especulativa, ni atencion lineal, ni mezcla de expertos). La publicacion incluye un banner y una seccion de "receipts" con hashes sha256, pero no aporta evidencia de calidad del adaptador.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Nemotron-Mini-4B-Instruct.
-- Razonamiento de propósito general y respuesta a instrucciones, sujeto a la calidad del ajuste fino no documentado.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada (el modelo base Nemotron Mini sí lo soporta según la documentación de NVIDIA, pero no se confirma en este derivado).
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: limitadas al inglés según el campo `language` de la model card.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
-- Compatibilidad con text-generation-inference y endpoints compatibles (según los tags del repositorio).
+- Generacion de texto en ingles, heredada del modelo base Nemotron-Mini-4B-Instruct.
+- El adaptador no declara capacidades adicionales propias; su efecto funcional sobre el modelo base no esta medido ni documentado.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: el repositorio declara unicamente ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado rápido de asistentes conversacionales en inglés: al ser un modelo de 4B con licencia Apache 2.0, permite iterar en local con cuantización de 4 bits en una GPU de consumo, sin costes de licencia ni dependencias de API externas.
-- Fine-tuning adicional sobre dominios específicos: su tamaño reducido y su licencia permisiva lo hacen adecuado como punto de partida para ajustes con Unsloth o TRL en datasets propios, con requisitos de VRAM moderados (una RTX 4090 de 24 GB es suficiente para LoRA en 4B).
-- Despliegue en entornos con restricciones de hardware: puede servirse con llama.cpp u Ollama en formato GGUF cuantizado (Q4_K_M ~2,5 GB), lo que permite ejecución en portátiles con GPU integrada o en CPU.
-- Generación de texto en pipelines de CI/CD para pruebas: su licencia Apache 2.0 y su compatibilidad con text-generation-inference permiten integrarlo en tests automatizados de calidad de respuestas sin coste por token.
-- Investigación sobre ajuste fino y alineación: sirve como caso de estudio de un finetune comunitario con Unsloth, útil para comparar metodologías de entrenamiento rápido frente a ajustes convencionales.
-- Chatbots internos de baja latencia: con 4B parámetros y despliegue en vLLM o TGI, la latencia por token es baja incluso en GPUs de gama media (por ejemplo, una RTX 4090 o una L4), adecuada para asistentes de soporte interno en inglés.
-- Evaluación comparativa de derivados de Nemotron Mini: permite medir el impacto de un ajuste fino adicional sobre el modelo base Instruct en tareas conversacionales, siempre que se realice una evaluación propia dado que no hay benchmarks publicados.
+- Evaluacion de pipelines PEFT: sirve como ejemplo real de adaptador LoRA publicado con recibos de entrenamiento, util para probar flujos de carga (peft + transformers) y verificacion de hashes en un entorno de CI.
+- Estudio de casos de entrenamiento fallido: el recibo con perdida practicamente plana lo convierte en un ejemplo didactico de como detectar runs que no convergen antes de publicar un adaptador.
+- Pruebas de reproducibilidad: los campos sha256 y el fichero model_receipt.json permiten auditar la trazabilidad del artefacto en un ejercicio de gobernanza de modelos.
+- Comparacion de adaptadores sobre Nemotron-Mini-4B: util como linea base negativa frente a adaptadores con perdida descendente en experimentos controlados.
+- Docencia sobre licencias: permite ilustrar la aplicacion de la nvidia-open-model-license a artefactos derivados (adaptadores) en un curso de IA open source.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni ninguna tarea con requisitos de calidad, dado que el autor no hace afirmaciones de calidad y la perdida medida no respalda mejoras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se hacen afirmaciones de calidad, y el unico dato medido es la evolucion de la perdida durante el entrenamiento (200 pasos, loss 14,65 a 14,12).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 8,4 GB solo para pesos, más overhead de KV cache y activaciones; se recomienda un mínimo de 12 GB de VRAM.
-- VRAM estimada en cuantización de 8 bits: ~4,5-5 GB; en 4 bits (GPTQ/AWQ/GGUF Q4): ~2,5-3 GB.
-- GPU recomendadas para FP16: NVIDIA A100 40 GB, H100, L40S, RTX 4090 (24 GB) o RTX A6000.
-- GPU de consumo: cabe en RTX 4090, RTX 4080, RTX 3090 y, con cuantización 4 bits, en RTX 3060 12 GB, RTX 4060 Ti 16 GB e incluso GPUs con 8 GB.
-- Despliegue: compatible con transformers, text-generation-inference (tag `text-generation-inference`), vLLM, llama.cpp y Ollama (previa conversión a GGUF); el tag `unsloth` indica compatibilidad con el ecosistema Unsloth para fine-tuning.
-- Latencia y throughput: no disponibles en la información proporcionada; para un modelo denso de 4B en una RTX 4090 se puede esperar un throughput del orden de decenas de tokens por segundo, pero no hay mediciones publicadas para este checkpoint.
+- VRAM estimada para inferencia: depende del modelo base Nemotron-Mini-4B-Instruct; en FP16 en torno a 8-9 GB, en cuantizacion de 4 bits en torno a 3-4 GB (estimacion estandar para 4B parametros, no confirmada en la informacion proporcionada).
+- GPU recomendadas: no disponible en la informacion proporcionada; el entrenamiento del adaptador se ejecuto en una unica GPU (campo gpu=0) con un runtime de 202,6 s para 200 pasos.
+- Cabe en GPU de consumo: probablemente si, segun el modelo base y la cuantizacion, pero no confirmado por el autor.
+- Opciones de despliegue: PEFT + transformers (carga del adaptador sobre el modelo base); no se declaran integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Benchmarks publicados |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SZL-Nemotron-Mini-4B-Doctrine-v1 | ~4,19 B | No disponible | Apache 2.0 | Inglés | No |
-| SZLHOLDINGS/Nemotron-Mini-4B-Instruct-st (modelo base) | ~4,19 B | No disponible | No disponible | Inglés | No disponible en la información |
-| Microsoft Phi-3-mini | ~3,8 B | 4K/128K (según variante) | MIT | Multilingüe | Sí (MMLU, HumanEval, GSM8K) |
-| Qwen2.5-3B-Instruct | ~3,1 B | 32K | Apache 2.0 | Multilingüe (incluye español) | Sí (MMLU, HumanEval, GSM8K) |
+| SZL-Nemotron-Mini-4B-Doctrine-v1 | 4.190.509.056 (base) + LoRA r16 | no disponible | nvidia-open-model-license | Hub, 27 descargas | Adaptador con perdida plana; sin benchmarks |
+| nvidia/Nemotron-Mini-4B-Instruct | ~4B | no disponible | nvidia-open-model-license | Hub, modelo base | Modelo completo de referencia; el adaptador se aplica sobre el |
+| Adaptadores LoRA genericos sobre modelos 4B | variable | heredado del base | variable | Hub | Comparacion no disponible por falta de datos publicados de este artefacto |
 
-La comparativa con Phi-3-mini y Qwen2.5-3B-Instruct se ofrece como referencia de categoría (modelos densos de 3-4B con licencia permisiva); no se dispone de datos de rendimiento de SZL-Nemotron-Mini-4B-Doctrine-v1 para establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento de este adaptador para una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación sobre el dataset de ajuste fino: se desconoce qué datos se usaron, si hubo filtrado de calidad o si el ajuste introduce sesgos específicos de dominio.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia objetiva de rendimiento en MMLU, HumanEval, GSM8K ni en tareas conversacionales.
-- Riesgo de alucinación: inherente a los modelos de 4B parámetros, especialmente en tareas de razonamiento complejo, matemáticas y hechos verificables; la falta de evaluación agrava la incertidumbre.
-- Limitación idiomática: solo inglés declarado; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo sin verificar empíricamente el límite efectivo.
-- Licencia Apache 2.0: permisiva para uso comercial, pero el usuario debe verificar que el modelo base (Nemotron-Mini-4B-Instruct-st) y los datos de entrenamiento no impongan restricciones adicionales; la model card no detalla la procedencia de los datos de ajuste.
-- Modelo sin tracción comunitaria (0 descargas, 0 likes): no ha sido validado por terceros, por lo que se recomienda una evaluación propia exhaustiva antes de cualquier uso en producción.
-- El nombre "Doctrine" sugiere un sesgo hacia un estilo o dominio concreto no documentado, lo que puede desviar las respuestas respecto al comportamiento del modelo base.
+- El autor declara explicitamente que no hace afirmaciones de calidad sobre el adaptador.
+- La perdida de entrenamiento apenas descendio (ratio 0,96 en 200 pasos), lo que sugiere que el adaptador no aprendio una senal util; no debe esperarse una mejora funcional sobre el modelo base.
+- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
+- No hay benchmarks ni evaluaciones publicadas; cualquier uso en produccion carece de base empirica.
+- La licencia nvidia-open-model-license impone condiciones especificas para uso comercial y redistribucion; debe revisarse el texto completo antes de cualquier despliegue.
+- El modelo base se tomo de una copia local del volumen de entrenamiento, no de un identificador de Hugging Face, lo que complica la reproducibilidad exacta.
+- Riesgo de alucinacion y sesgos: no evaluado en la informacion proporcionada; se heredan los del modelo base, no documentados aqui.
+- El repositorio tiene un tamano de 0.0 GB y muy pocas descargas, lo que indica un artefacto experimental sin validacion de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Nemotron-Mini-4B-Doctrine-v1
-- Modelo base: https://huggingface.co/SZLHOLDINGS/Nemotron-Mini-4B-Instruct-st
-- Unsloth (herramienta de entrenamiento): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: https://github.com/huggingface/trl
-- Documentación de text-generation-inference: https://github.com/huggingface/text-generation-inference
+- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Nemotron-Mini-4B-Doctrine-v1
+- Modelo base: https://huggingface.co/nvidia/Nemotron-Mini-4B-Instruct
+- Licencia NVIDIA Open Model License: https://developer.download.nvidia.com/licenses/nvidia-open-model-license-agreement-june-2024.pdf
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Nemotron-Mini-4B-Doctrine-v1/blob/c4c9250214a662df3474cbdfd350c90390aace98/model_receipt.json

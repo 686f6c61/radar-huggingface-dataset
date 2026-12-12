@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`commandofss/geodatum-curated` es un adaptador LoRA (PEFT) entrenado mediante Supervised Fine-Tuning (SFT) sobre el modelo base `CohereLabs/tiny-aya-global`. Lo publica el usuario `commandofss` en Hugging Face y el nombre interno del experimento es `run1`. Se trata, por tanto, de un ajuste fino ligero y no de un modelo completo: el repositorio (0,1 GB) contiene unicamente los pesos del adaptador, que deben combinarse con el modelo base para su uso.
+geodatum-curated es un adaptador LoRA (librería PEFT) publicado por el usuario commandofss sobre el modelo base CohereLabs/tiny-aya-global. El repositorio tiene un tamaño de 0,1 GB y contiene pesos en formato safetensors, lo que es coherente con un adaptador de bajo rango más que con un modelo completo. Está etiquetado como pipeline de text-generation y su model card se limita a redirigir a un Space externo (geodatum-dashboard), sin aportar información técnica sobre el entrenamiento.
 
-El modelo base, `tiny-aya-global`, pertenece a la familia Aya de Cohere Labs, orientada a cobertura multilingue amplia con un tamano reducido. Al ser un adaptador sobre esa base, hereda su arquitectura transformer y su ventana de contexto, si bien la informacion disponible no detalla ninguno de esos parametros. El ajuste se ha realizado con TRL (version 1.7.1), PEFT 0.21.2, Transformers 5.20.2 y PyTorch 2.11.0, segun la model card.
+La relevancia de esta ficha es limitada: no hay documentación sobre el dataset de ajuste, hiperparámetros, licencia ni idiomas. El modelo base, tiny-aya-global, es un modelo pequeño multilingüe de Cohere Labs, pero el adaptador no hereda automáticamente sus capacidades ni su licencia de forma explícita. Cualquier evaluación en producción requiere validar el comportamiento real del adaptador y aclarar los términos de uso con el autor.
 
-La relevancia de esta publicacion es limitada en terminos de impacto: no tiene descargas ni likes, la licencia es ambigua (`licence: license` en la cabecera YAML) y la model card no documenta datos de entrenamiento, hiperparametros ni evaluaciones. Debe tratarse como un artefacto experimental de uso interno o de investigacion, no como un modelo listo para produccion.
+Se trata, por tanto, de un artefacto de investigación sin benchmarks publicados, con cero descargas y cero likes en el momento de la consulta, y sin información suficiente para recomendarlo en entornos productivos sin una evaluación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada del base `CohereLabs/tiny-aya-global`); adaptador LoRA via PEFT |
-| Parametros totales | no disponible (el adaptador ocupa ~0,1 GB; los parametros del base no se detallan) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene pesos del adaptador) |
-| Idiomas soportados | no disponibles (el base se orienta a cobertura multilingue global, pero no se especifica) |
-| Licencia | no disponible (la model card indica `licence: license`, sin definir terminos) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA sobre transformer (modelo base CohereLabs/tiny-aya-global) |
+| Parametros totales | no disponible (repositorio de 0,1 GB; adaptador de bajo rango) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende del modelo base) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (librería PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es un adaptador LoRA entrenado con SFT mediante TRL. No se dispone de informacion sobre la arquitectura interna del modelo base mas alla de que es un transformer de la familia Aya de Cohere Labs; tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset (`geodatum-curated`, presumiblemente un corpus curado por el autor, pero sin detalle publico), ni si se aplicaron tecnicas posteriores como RLHF o DPO. La model card no incluye hiperparametros de entrenamiento (rango LoRA, alpha, learning rate, epochs) ni registros de TensorBoard enlazados, pese a la etiqueta `tensorboard`.
+El repositorio contiene un adaptador PEFT (LoRA) que se carga sobre el modelo base CohereLabs/tiny-aya-global. No se especifica el rango, el alpha, los módulos objetivo ni la estrategia de congelación de pesos. Tampoco se documenta el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de SFT, RLHF o DPO. La etiqueta tensorboard sugiere que el autor registró métricas de entrenamiento, pero los logs no están descritos en la model card.
 
-Las unicas innovaciones tecnicas verificables son las derivadas del stack utilizado: PEFT 0.21.2 para la inyeccion del adaptador, TRL 1.7.1 para el bucle de SFT y Transformers 5.20.2 con PyTorch 2.11.0+cu130. No hay evidencia de decodificacion especulativa, atencion lineal ni mecanicas de razonamiento extendido documentadas.
+No hay información sobre innovaciones técnicas (atención lineal, decodificación especulativa, mezcla de expertos) más allá de las que pueda aportar el modelo base tiny-aya-global, que no se detallan en la información proporcionada. El nombre "geodatum-curated" apunta a un ajuste orientado a datos geográficos o geoespaciales, pero es una inferencia no confirmada por el autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, formato chat con roles `user`/`assistant`).
-- Ajuste fino supervisado orientado presumiblemente a un dominio o estilo especifico, aunque el autor no lo describe.
-- Herencia de las capacidades multilingues del base `tiny-aya-global`, sin confirmacion ni evaluacion en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
+- Generación de texto condicionada al adaptador; no se documentan capacidades específicas.
+- Herencia potencial de las capacidades multilingües del modelo base tiny-aya-global, sin verificación publicada.
+- Soporte de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision, audio o thinking mode: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Ajuste fino orientado a un dominio concreto (posiblemente geoespacial), sin evidencia técnica publicada.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales especializados: el adaptador puede cargarse sobre `tiny-aya-global` con `PeftModel.from_pretrained` para experimentar con respuestas ajustadas a un corpus curado, util en fases tempranas de diseno de producto.
-- Investigacion sobre SFT y LoRA: sirve como referencia reproducible del stack TRL/PEFT para estudiar como un ajuste ligero altera el comportamiento del base en tareas concretas.
-- Generacion de texto en entornos con recursos limitados: al apoyarse en un modelo base pequeno (`tiny-aya`), puede desplegarse en hardware modesto si el base lo permite, aunque las cifras exactas no estan documentadas.
-- Evaluacion comparativa de adaptadores: util para medir deriva (drift) respecto al base en benchmarks internos, siempre que se disponga de un conjunto de evaluacion propio.
-- Filtrado o reformulacion de contenido en un dominio vertical: si el corpus `geodatum-curated` corresponde a un nicho concreto, el adaptador puede emplearse para normalizar o reescribir textos de ese dominio.
-- Base para iteraciones posteriores: al ser un checkpoint `run1`, puede servir como punto de partida para nuevos ciclos de SFT, DPO o fusion de adaptadores.
+- Experimentación académica con adaptadores LoRA: el repositorio sirve como ejemplo de ajuste sobre tiny-aya-global para comparar metodologías de PEFT en modelos pequeños.
+- Prototipado de asistentes de dominio geográfico: si el ajuste realmente cubre datos geoespaciales, podría usarse para responder consultas sobre ubicaciones, pero requiere validación previa con un conjunto de evaluación propio.
+- Docencia sobre PEFT: útil para demostrar el flujo de carga de adaptadores con la librería peft y la integración con transformers.
+- Investigación de sesgos en modelos pequeños: al partir de un modelo base multilingüe, permite estudiar cómo un ajuste LoRA altera el comportamiento lingüístico en un dominio concreto.
+- Base para un ajuste posterior: el adaptador puede servir como punto de partida para un fine-tuning adicional con datos propios, siempre que la licencia lo permita (actualmente no disponible).
+- Evaluación comparativa de adaptadores: útil en pipelines internos que comparen múltiples LoRA sobre el mismo modelo base para tareas de generación de texto.
+
+En ningún caso se recomienda su uso en producción sin una evaluación rigurosa y sin aclarar la licencia con el autor.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del tamano del base `CohereLabs/tiny-aya-global`, que no se especifica. El adaptador en si ocupa ~0,1 GB en disco.
-- GPU recomendadas: no disponibles. Por la denominacion `tiny` del base, es plausible que quepa en GPU consumer, pero no hay confirmacion en la informacion proporcionada.
-- Despliegue: al ser un adaptador PEFT, requiere cargar primero el base y luego aplicar el adaptador con Transformers + PEFT. Compatible teoricamente con vLLM (soporte de LoRA), TGI y llama.cpp solo si se fusiona y convierte el modelo combinado a GGUF, paso no documentado por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: depende del modelo base tiny-aya-global; el adaptador en sí ocupa ~0,1 GB en disco y una fracción similar en VRAM al cargarse.
+- GPU recomendadas: cualquier GPU consumer con al menos 8 GB de VRAM puede alojar el modelo base en cuantización de 8 o 4 bits; para precisión completa se recomienda 16 GB o más.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, siempre que el modelo base quepa en memoria.
+- Opciones de despliegue: transformers + peft, vLLM (con soporte de adaptadores LoRA), llama.cpp (requiere convertir el adaptador a GGUF), Ollama (previa conversión).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| `commandofss/geodatum-curated` | no disponible (adaptador LoRA) | no disponible | no disponible | Hugging Face, 0 descargas | Ajuste experimental sin evaluacion |
-| `CohereLabs/tiny-aya-global` (base) | no disponible en esta ficha | no disponible | no disponible | Hugging Face, Cohere Labs | Modelo completo multilingue de referencia |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos para comparar con rigor |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| geodatum-curated (este) | adaptador LoRA, tamaño no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
+| CohereLabs/tiny-aya-global (base) | no disponible en la información | no disponible | no disponible | Hugging Face |
+| Adaptadores LoRA públicos sobre tiny-aya | variable | depende del base | variable | Hugging Face |
+
+No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, metricas ni comparaciones que respalden la calidad del ajuste.
-- Licencia ambigua: la cabecera indica `licence: license` sin terminos concretos; no debe asumirse uso comercial permitido. Ademas, la licencia del base `tiny-aya-global` debe respetarse por separado.
-- Model card incompleta: falta descripcion del dataset, hiperparametros, intencion del ajuste y limitaciones conocidas.
-- Riesgo de alucinacion: inherente a los modelos generativos; no hay informacion sobre mitigaciones aplicadas durante el SFT.
-- Sesgos: desconocidos; al no documentarse la composicion del corpus `geodatum-curated`, no puede evaluarse el sesgo introducido.
-- Idiomas y contexto: no confirmados; hereda lo que tenga el base, sin verificar.
-- Trazabilidad: 0 descargas y 0 likes, creado y actualizado el mismo dia (2026-11-13), sin historial de versiones; artefacto de bajo respaldo comunitario.
-- Uso en produccion: desaconsejado sin evaluacion propia, revision de licencia y pruebas de robustez.
+- Ausencia total de model card técnica: no hay información sobre datos de entrenamiento, hiperparámetros ni evaluación.
+- Licencia no disponible: no se puede garantizar el uso comercial ni la redistribución.
+- Idiomas no declarados: no se puede confirmar el soporte multilingüe real del adaptador.
+- Riesgo elevado de alucinación y de comportamiento impredecible al no existir benchmarks ni evaluaciones publicadas.
+- Cero descargas y cero likes: sin validación por parte de la comunidad.
+- Dependencia estricta del modelo base tiny-aya-global; cambios o retiradas del base afectan al adaptador.
+- La model card redirige a un Space externo sin documentación técnica, lo que dificulta la reproducibilidad.
+- No apto para producción sin una evaluación propia y sin aclarar términos de uso con el autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/commandofss/geodatum-curated
+- Repositorio Hugging Face: https://huggingface.co/commandofss/geodatum-curated
+- Space del autor: https://huggingface.co/spaces/commandofss/geodatum-dashboard
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
-- Repositorio TRL: https://github.com/huggingface/trl
-- Repositorio PEFT: https://github.com/huggingface/peft
-- Repositorio Transformers: https://github.com/huggingface/transformers

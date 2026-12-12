@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "lazarenkod (Dmitry Lazarenko) – Datasets - Hugging Face",
-      "url": "https://huggingface.co/lazarenkod/datasets",
-      "snippet": "Recent Activity updated a model1 day ago lazarenkod/gemma4-e2b-fluent-books published a model1 day ago lazarenkod/gemma4-e2b-fluent-books updated a model2 days ago lazarenkod/qwen3.5-2b-fluent-books View all activity"
-    },
-    {
-      "title": "lazarenkod (Dmitry Lazarenko) - Hugging Face",
-      "url": "https://huggingface.co/lazarenkod",
-      "snippet": "lazarenkod/gemma4-e2b-fluent-books Text Generation • 2B•Updated 1 day ago• 43 • 1"
-    }
-  ]
+  "sources": []
 }

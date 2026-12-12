@@ -2,51 +2,61 @@
 
 ## Resumen
 
-PathoVerse es un modelo generativo multimodal especializado en patología computacional, desarrollado por nanozyme, que unifica múltiples tareas de perfilado tumoral sobre imágenes de portaobjetos completos (whole-slide images, WSI). El modelo recibe una pregunta en lenguaje natural junto con características histológicas extraídas de la WSI y devuelve respuestas categóricas, puntuaciones continuas o predicciones de supervivencia, cubriendo así clasificación, regresión y análisis de supervivencia en un único checkpoint.
+PathoVerse es un modelo generativo multimodal especializado en patología computacional, desarrollado por nanozyme (proyecto MAGIC-AI4Med). Toma como entrada una pregunta en lenguaje natural junto con características extraídas de imágenes de portaobjetos completos (whole-slide images, WSI) y devuelve respuestas categóricas (clasificación de tumores), puntuaciones continuas o predicciones de supervivencia. El modelo unifica múltiples tareas de perfilado tumoral en una sola arquitectura generativa, lo que evita entrenar cabezales separados para cada tarea.
 
-Técnicamente, PathoVerse se construye como un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-9B, al que se añaden componentes específicos de dominio: un agregador de parches (patch aggregator), proyectores de slide, cabezas de tarea (task heads) y pesos de task-token. El checkpoint publicado contiene estos adaptadores y módulos entrenados, mientras que el backbone se carga por separado desde Qwen3.5-9B. Los pesos del repositorio suman aproximadamente 1.274 millones de parámetros (unos 1,27 B) en formato safetensors, con un tamaño de repo de 2,6 GB.
+Técnicamente, PathoVerse se construye sobre el modelo de lenguaje Qwen3.5-9B mediante adaptadores LoRA, a los que se añaden componentes específicos: un agregador de parches, proyectores de slide, cabezales de tarea y pesos de task-token. Las características de los parches provienen del extractor KEEP y los embeddings de slide de cuatro codificadores de referencia en patología (TITAN, PRISM, Prov-GigaPath y CHIEF). El checkpoint publicado ocupa 2,6 GB e incluye los adaptadores entrenados y todos los módulos auxiliares, mientras que el backbone se descarga por separado.
 
-Su relevancia radica en que integra en un solo modelo tareas que habitualmente requieren pipelines separados en patología computacional (clasificación tumoral, scoring continuo y supervivencia), apoyándose en características de parche KEEP y embeddings de slide procedentes de TITAN, PRISM, Prov-GigaPath y CHIEF. Está publicado bajo licencia MIT y acompañado del dataset PathoVerse-Atlas y de código de inferencia en GitHub.
+La relevancia del modelo radica en su enfoque unificado para tareas oncológicas heterogéneas (clasificación, regresión y supervivencia) sobre un mismo pipeline multimodal, con entrenamiento sobre el dataset PathoVerse-Atlas. Está publicado con licencia MIT y orientado al idioma inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder (Qwen3.5-9B) con agregador de parches, proyectores de slide, cabezas de tarea y task tokens |
+| Arquitectura | Transformer generativo (Qwen3.5-9B) con adaptadores LoRA, agregador de parches, proyectores de slide y cabezales de tarea |
 | Parametros totales | 1.274.650.633 (checkpoint publicado, safetensors) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Extractor de caracteristicas | KEEP (parches); TITAN, PRISM, Prov-GigaPath, CHIEF (embeddings de slide) |
+| Dataset de entrenamiento | nanozyme/PathoVerse-Atlas |
+| Tamano del repo | 2,6 GB |
+| Descargas | 223 |
+| Fecha de creacion | 2026-11-28 |
+| Ultima actualizacion | 2026-12-12 |
 
 ## Arquitectura y entrenamiento
 
-PathoVerse combina un backbone de lenguaje Qwen3.5-9B con una rama de entrada multimodal específica para patología. Las características de parche (KEEP) y los embeddings de slide (TITAN, PRISM, Prov-GigaPath, CHIEF) se procesan mediante un agregador de parches y proyectores de slide que las alinean con el espacio del modelo base. Sobre esa representación, cabezas de tarea específicas producen salidas categóricas, continuas o de supervivencia, y los task tokens permiten al modelo distinguir el tipo de tarea solicitada. El checkpoint publicado incluye adaptadores LoRA entrenados, el agregador, los proyectores, las cabezas y el tokenizer; el backbone Qwen3.5-9B se carga aparte.
+PathoVerse es un modelo generativo multimodal que combina un backbone de lenguaje (Qwen3.5-9B) con un conjunto de módulos específicos para patología. Las imágenes de portaobjetos completos se procesan primero mediante el extractor de parches KEEP, y los embeddings de slide se obtienen con cuatro codificadores especializados (TITAN, PRISM, Prov-GigaPath y CHIEF). Estos embeddings se proyectan al espacio del modelo de lenguaje mediante proyectores de slide dedicados y un agregador de parches que resume la información de los múltiples parches de una WSI.
 
-No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. El modelo se asocia al dataset nanozyme/PathoVerse-Atlas, que presumiblemente constituye la base de entrenamiento, pero sus características internas no se especifican. Tampoco se documentan innovaciones de decodificación o atención más allá del uso de adaptadores LoRA y de la agregación de características de múltiples extractores de patología.
+Sobre el backbone se aplican adaptadores LoRA entrenados junto con cabezales de tarea específicos y pesos de task-token que permiten al modelo alternar entre distintos tipos de salida: clasificación categórica, regresión continua y predicción de supervivencia. El checkpoint publicado incluye todos estos componentes entrenados (adaptadores, agregador, proyectores, cabezales, pesos de task-token y tokenizer), mientras que el backbone Qwen3.5-9B se carga por separado. No se dispone de información sobre el número de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Respuesta a preguntas en lenguaje natural condicionadas por características de whole-slide image.
-- Clasificación categórica de tareas de perfilado tumoral.
-- Predicción de puntuaciones continuas (scoring).
-- Predicción de supervivencia.
-- Integración de múltiples extractores de características de patología: KEEP (parches), TITAN, PRISM, Prov-GigaPath y CHIEF (embeddings de slide).
-- Soporte multilingüe limitado al inglés.
-- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso.
-- No se documentan capacidades de visión general, audio ni modo de razonamiento explícito más allá del uso de etiquetas think del modelo base.
+- Perfilado tumoral multimodal: responde preguntas en lenguaje natural condicionadas por características de WSI.
+- Clasificación categórica de tumores a partir de imágenes histológicas.
+- Predicción de puntuaciones continuas (regresión) sobre biomarcadores o métricas clínicas.
+- Predicción de supervivencia a partir de características de slide.
+- Integración de múltiples codificadores de slide (TITAN, PRISM, Prov-GigaPath, CHIEF) como fuentes de embedding.
+- Procesamiento de características de parches mediante KEEP.
+- Generación de respuestas en inglés.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés.
+- Capacidades especiales (vision, audio, thinking mode): visión indirecta vía embeddings de WSI; sin audio ni thinking mode documentados.
 
 ## Casos de uso
 
-- Clasificación de subtipos tumorales: el modelo recibe una pregunta sobre el diagnóstico y las características de la WSI, y devuelve la categoría tumoral correspondiente, aprovechando las cabezas de clasificación entrenadas sobre PathoVerse-Atlas.
-- Puntuación continua de biomarcadores o grados histológicos: útil para tareas de regresión como estimación de índices de proliferación o scores morfológicos, donde se requiere una salida numérica en lugar de una etiqueta.
-- Análisis de supervivencia en cohortes clínicas: permite generar predicciones de supervivencia a partir de las características de la slide, adecuado para estudios retrospectivos con datos tipo TCGA.
-- Investigación traslacional multi-tarea: al unificar clasificación, regresión y supervivencia en un solo checkpoint, facilita experimentos comparativos sobre un mismo conjunto de slides sin mantener pipelines separados.
-- Validación de extractores de características: al integrar TITAN, PRISM, Prov-GigaPath y CHIEF, sirve para evaluar el impacto de distintos embeddings de slide en el rendimiento de tareas downstream.
-- Reproducción de experimentos académicos: el repositorio incluye un ejemplo TCGA y scripts de inferencia, lo que permite reproducir resultados y servir de base para nuevas investigaciones en patología computacional.
-- Prototipado en entornos de investigación con recursos moderados: al ser un adaptador de ~1,27 B de parámetros sobre un backbone de 9 B, el checkpoint es manejable en infraestructura de laboratorio.
+- Clasificación de subtipos tumorales: dado un conjunto de características de WSI y una pregunta sobre el tipo histológico, el modelo devuelve la categoría tumoral correspondiente, aprovechando los embeddings de Prov-GigaPath o TITAN para representar el tejido.
+- Predicción de supervivencia en cohortes TCGA: el modelo genera una estimación de supervivencia a partir de las características de slide, útil en estudios de investigación oncológica y análisis de cohortes retrospectivas.
+- Regresión de biomarcadores: estimación de puntuaciones continuas (por ejemplo, índices de proliferación o expresión génica inferida) a partir de la morfología del tejido, como apoyo a la priorización de casos en investigación traslacional.
+- Análisis unificado multi-tarea: sustitución de varios cabezales especializados por un único modelo generativo que atiende clasificación, regresión y supervivencia con el mismo pipeline, simplificando el mantenimiento en entornos de investigación.
+- Investigación en patología computacional: banco de pruebas para comparar codificadores de slide (TITAN, PRISM, Prov-GigaPath, CHIEF) sobre una misma tarea, ya que el modelo acepta embeddings de los cuatro.
+- Reproducción de experimentos académicos: el repositorio incluye un ejemplo TCGA con características de slide precalculadas que produce tres predicciones en `runs/prediction/predictions.json`, útil para validar la instalación y como base de nuevos experimentos.
+- Enriquecimiento de pipelines de datos clínicos: generación de etiquetas o puntuaciones auxiliares sobre grandes volúmenes de WSI en estudios poblacionales, siempre en contexto de investigación y no de diagnóstico directo.
 
 ## Benchmarks y rendimiento
 
@@ -54,33 +64,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el checkpoint publicado ocupa 2,6 GB en safetensors, a lo que hay que sumar el backbone Qwen3.5-9B cargado por separado.
-- GPU recomendadas: no disponible. Por el tamaño del backbone (9 B), se requerirían GPUs con memoria suficiente para el modelo base completo, aunque no se especifica.
-- ¿Cabe en GPU de consumo? No disponible; dependerá de la cuantización del backbone, que no se documenta.
-- Opciones de despliegue: el autor proporciona código propio de inferencia (test.py con configuraciones YAML) y descarga vía huggingface-cli. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma oficial. El checkpoint publicado ocupa 2,6 GB en safetensors, pero requiere cargar el backbone Qwen3.5-9B por separado, lo que eleva sustancialmente el consumo de memoria.
+- GPU recomendadas: no disponible. Por el tamaño del backbone (9B), se necesitarán GPU de gama alta (A100, H100) o configuraciones multi-GPU para FP16; en cuantización de 4 bits podría caber en RTX 4090 (24 GB), aunque no hay confirmación del autor.
+- ¿Cabe en GPU de consumo? No confirmado; probablemente solo con cuantización agresiva del backbone.
+- Opciones de despliegue: el autor documenta inferencia mediante el script `test.py` del repositorio GitHub con `hf download` para obtener los pesos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (patología multimodal generativa) con datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. PathoVerse se posiciona como un modelo generativo multi-tarea para patología, una categoría con pocos referentes públicos documentados en la información disponible.
+
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| PathoVerse | 1.274.650.633 (checkpoint) + backbone 9B | no disponible | MIT | Generativo multimodal multi-tarea en patología |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y evaluado presumiblemente sobre datos de patología; su uso fuera de ese dominio no está validado.
-- Solo soporta inglés, lo que limita su uso en entornos clínicos en castellano.
-- No se documentan sesgos conocidos, pero al derivar de un backbone de lenguaje general y de datasets de patología, puede heredar sesgos de ambos.
-- Riesgo de alucinación inherente a los modelos generativos; en contexto clínico, las salidas no deben usarse como diagnóstico sin validación humana.
-- La licencia es MIT para el checkpoint, pero existen términos de terceros recogidos en el archivo NOTICE que deben revisarse antes de uso comercial.
-- El backbone Qwen3.5-9B se carga por separado y puede tener su propia licencia y condiciones.
-- No se especifican limitaciones de longitud de contexto ni el comportamiento con slides de gran tamaño o características faltantes.
-- El número de descargas (189) y likes (1) es bajo, lo que sugiere poca validación comunitaria hasta la fecha.
+- Modelo de investigación: no está validado para uso clínico ni diagnóstico; cualquier aplicación en entorno sanitario requiere validación regulatoria independiente.
+- Idioma: solo soporta inglés, lo que limita su uso en entornos hispanohablantes sin traducción previa.
+- Dependencia de extractores externos: requiere características de parches KEEP y embeddings de slide de TITAN, PRISM, Prov-GigaPath o CHIEF, lo que añade complejidad y dependencias al pipeline.
+- Backbone separado: el checkpoint no incluye Qwen3.5-9B; hay que descargarlo aparte, con los requisitos de hardware asociados.
+- Riesgo de alucinación: al ser un modelo generativo, puede producir respuestas plausibles pero incorrectas, especialmente en tareas de regresión o supervivencia fuera de la distribución de entrenamiento.
+- Sesgos: no documentados, pero el entrenamiento sobre PathoVerse-Atlas puede heredar sesgos de composición del dataset (poblaciones, centros, técnicas de tinción).
+- Licencia MIT: permisiva para uso comercial, pero el aviso NOTICE incluye términos de terceros que deben revisarse (codificadores de slide y backbone pueden tener licencias propias).
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas, lo que dificulta la evaluación objetiva.
+- Contexto máximo no documentado: limita la planificación de inferencia con muchas características o preguntas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nanozyme/PathoVerse
-- Repositorio GitHub: https://github.com/MAGIC-AI4Med/PathoVerse
 - Dataset PathoVerse-Atlas: https://huggingface.co/datasets/nanozyme/PathoVerse-Atlas
+- Repositorio GitHub: https://github.com/MAGIC-AI4Med/PathoVerse
 - Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
 - Licencia: https://huggingface.co/nanozyme/PathoVerse/blob/main/LICENSE
 - Términos de terceros: https://huggingface.co/nanozyme/PathoVerse/blob/main/NOTICE
-- Arquitectura (PDF): https://huggingface.co/nanozyme/PathoVerse/blob/main/assets/architecture.pdf
+- Diagrama de arquitectura: https://huggingface.co/nanozyme/PathoVerse/blob/main/assets/architecture.pdf

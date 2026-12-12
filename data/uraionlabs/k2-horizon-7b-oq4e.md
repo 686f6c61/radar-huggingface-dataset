@@ -2,100 +2,97 @@
 
 ## Resumen
 
-K2-Horizon-7B-oQ4e es una cuantizacion de precision mixta en formato MLX del modelo IFM/K2-Horizon-7B, publicada por Uraion Labs. Se trata de un checkpoint derivado, no de un modelo entrenado desde cero: conserva la arquitectura, el tokenizador, la plantilla de chat, los formatos de razonamiento y de uso de herramientas, y la ventana de contexto del modelo original de IFM. La cuantizacion se ha realizado con el flujo oQe de oMLX y emplea un esquema de 4 bits con precision mixta sensible a la sensibilidad de cada tensor, orientado a reducir el uso de memoria y almacenamiento sin degradar en exceso los componentes mas delicados.
+K2-Horizon-7B-oQ4e es una cuantización mixta de precisión del modelo denso K2-Horizon-7B desarrollado por IFM, publicada por Uraion Labs. Se trata de un checkpoint en formato MLX safetensors pensado para inferencia local eficiente en Macs con Apple Silicon, generado mediante el flujo de cuantización oQe de oMLX. El modelo base es un decoder-only denso de clase 7B (8.999.178.240 parámetros reales en safetensors) con una arquitectura de contexto nativo de 524.288 tokens, extendido progresivamente durante el midtraining desde 8K hasta 512K.
 
-El modelo subyacente, K2-Horizon-7B, es un transformer decoder-only denso de clase 7B (el checkpoint cuantizado declara 8.999.178.240 parametros en sus safetensors). Su rasgo mas destacado es una arquitectura de contexto nativo de 524.288 tokens, alcanzada mediante una extension progresiva durante el midtraining (8K, 32K, 128K y 512K). IFM lo posiciona como el miembro denso medio de la familia K2-Horizon, evaluado en tareas de razonamiento matematico, ingenieria de software, razonamiento cientifico, contexto largo, uso de terminal y flujos agenticos.
+La relevancia de esta variante radica en su enfoque de cuantización sensible a la sensibilidad: en lugar de aplicar 4 bits uniformes a todos los tensores, el flujo oQe retiene mayor precisión en los componentes identificados como más sensibles a la cuantización, buscando un equilibrio entre calidad, huella de memoria, almacenamiento y throughput en despliegues locales. El repositorio ocupa 5,3 GB y está orientado al runtime oMLX y a otros runtimes compatibles con MLX.
 
-La relevancia de esta ficha concreta reside en su orientacion a la inferencia local en Apple Silicon: el checkpoint usa el formato estandar de MLX y esta pensado para oMLX y runtimes compatibles. Frente a una cuantizacion uniforme en 4 bits, la variante oQ4e pretende un mejor equilibrio entre calidad, huella de memoria, huella de almacenamiento y velocidad, reteniendo mas precision en los tensores identificados como sensibles por el flujo oQe.
+El modelo hereda del upstream IFM las capacidades de razonamiento, uso de herramientas, formato de tool calling, plantilla de chat y comportamiento agéntico, evaluado en benchmarks como SWE-bench Verified, Terminal-Bench 2.1, tau3-Banking, BrowseComp, SciCode, LCR, HLE y HMMT. La licencia es Apache-2.0 y el idioma declarado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (clase 7B) |
-| Parametros totales | 8.999.178.240 (~9B) segun safetensors |
+| Arquitectura | Dense decoder-only transformer (arquitectura K2-Horizon) |
+| Parametros totales | 8.999.178.240 (~9B, clase 7B) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 524.288 tokens (nativo) |
-| Tipos de cuantizacion | oQ4e (4 bits, precision mixta, flujo oQe de oMLX) |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | 524.288 tokens (arquitectura nativa; extensión 8K → 32K → 128K → 512K) |
+| Tipos de cuantizacion | oQ4e (mixed-precision, base 4-bit, con overrides por capa sensibles a cuantización) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | MLX safetensors |
-| Modelo base | IFM/K2-Horizon-7B |
+| Precision base de pesos | 4-bit (mixta) |
+| Estrategia de cuantizacion | Sensibilidad-aware mixed precision (workflow oQe de oMLX) |
+| Runtime objetivo | Apple Silicon macOS; oMLX y runtimes compatibles MLX |
 | Tamano del repositorio | 5,3 GB |
-| Plataforma objetivo | Apple Silicon macOS |
-| Runtime previsto | omlx y runtimes compatibles con MLX |
-| Libreria | mlx |
+| Modelo base | IFM/K2-Horizon-7B |
+| Cuantizado por | Uraion Labs |
+| Descargas / likes | 110 / 1 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only denso de clase 7B. El checkpoint cuantizado hereda del modelo original de IFM el tokenizador, la plantilla de chat, el formato de razonamiento y el formato de llamada a herramientas. No se dispone en la informacion proporcionada de detalles sobre el numero exacto de capas, dimension del modelo, numero de cabezas de atencion ni sobre la composicion del dataset de entrenamiento, el volumen de tokens o si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones de atencion (lineal, decodificacion especulativa u otras).
+El checkpoint es una cuantización del modelo denso decoder-only K2-Horizon-7B de IFM, miembro medio de la familia K2-Horizon. La arquitectura subyacente, el tokenizer, la plantilla de chat, el comportamiento de razonamiento y el formato de uso de herramientas provienen íntegramente del modelo upstream; Uraion Labs no aporta cambios arquitectónicos, sino únicamente el proceso de cuantización. El contexto nativo de 524.288 tokens se alcanzó mediante una extensión progresiva durante el midtraining en cuatro etapas (8K, 32K, 128K y 512K).
 
-La innovacion tecnica documentada en esta publicacion es la cuantizacion oQ4e mediante el flujo oQe de oMLX. En lugar de cuantizar todos los componentes elegibles a la misma precision, el flujo puede retener precision adicional en los tensores mas sensibles a la cuantizacion (por ejemplo, cabezas de salida). La model card indica explicitamente que los overrides exactos por capa, los bits efectivos por peso, el tamano de grupo, las estadisticas de calibracion y la precision de la cabeza de salida deben tomarse del informe de cuantizacion de oMLX para este checkpoint, por lo que esos datos concretos no estan disponibles aqui. El contexto nativo de 512K se obtuvo en el modelo original mediante extension progresiva de 8K a 32K, 128K y 512K.
+La innovación técnica de esta variante es el flujo oQe de cuantización mixta: en lugar de cuantizar uniformemente todos los componentes elegibles al mismo nivel, el workflow puede retener precisión adicional en tensores más sensibles. La model card no detalla el número exacto de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo fases de RLHF o DPO; tampoco se especifican los overrides por capa, los bits efectivos por peso, el tamaño de grupo, las estadísticas de calibración ni la precisión de la cabeza de salida, que deben consultarse en el informe de cuantización de oMLX. No se dispone de información sobre innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline declarado: text-generation).
-- Razonamiento matematico: IFM lo evalua en pruebas como HMMT y HLE.
-- Razonamiento cientifico y codigo cientifico: evaluado en SciCode.
-- Ingenieria de software: evaluado en SWE-bench Verified.
-- Uso de terminal: evaluado en Terminal-Bench 2.1.
-- Uso de herramientas y function calling: heredado del modelo original, con formato de llamada propio de K2-Horizon.
-- Flujos agenticos y de multiples pasos: se declara soporte de agent y agentic, con evaluaciones en tau3-Banking y BrowseComp.
-- Busqueda y navegacion: la evaluacion BrowseComp sugiere capacidades de busqueda en flujos agenticos.
-- Razonamiento con contexto largo: ventana nativa de 524.288 tokens y evaluacion LCR.
-- Control de esfuerzo de razonamiento: la plantilla de chat permite ajustar el nivel de razonamiento por peticion, segun recomienda IFM.
-- Idiomas: unicamente ingles declarado; no se documenta capacidad multilingue.
+- Generación de texto y razonamiento general en inglés.
+- Razonamiento matemático, incluyendo evaluación en HMMT según el upstream.
+- Razonamiento científico y codificación científica (SciCode).
+- Ingeniería de software y uso de terminal (SWE-bench Verified, Terminal-Bench 2.1).
+- Razonamiento de contexto largo (LCR) gracias a la ventana nativa de 524.288 tokens.
+- Tool calling y function calling con el formato de herramientas de K2-Horizon.
+- Flujos agénticos multi-paso, incluyendo búsqueda web (BrowseComp) y tareas bancarias con herramientas (tau3-Banking).
+- Control de esfuerzo de razonamiento a nivel de petición mediante la plantilla de chat (etiquetas think gestionadas por el template).
+- Capacidades multilingües limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el checkpoint esta empaquetado en MLX safetensors y pensado para oMLX, de modo que un desarrollador puede ejecutar un modelo de clase 7B en un portatil o equipo de sobremesa Apple sin depender de GPU dedicada.
-- Asistentes de programacion en local: hereda evaluacion en SWE-bench Verified y soporte de tool calling, por lo que encaja en asistentes que editan codigo, ejecutan comandos y consultan repositorios en un entorno controlado.
-- Agentes autonomos con uso de herramientas: al soportar function calling y flujos multi-paso (tau3-Banking, BrowseComp), puede orquestar llamadas a APIs, terminal y busqueda dentro de un bucle agentico.
-- Analisis de documentos largos: con 524.288 tokens de contexto nativo puede procesar libros tecnicos, expedientes o bases de codigo extensas en una sola ventana, siempre que la memoria unificada disponible lo permita.
-- Razonamiento cientifico y asistencia a investigacion: las evaluaciones en SciCode y HLE sugieren utilidad en tareas de calculo y redaccion tecnica que requieren pasos intermedios de razonamiento.
-- Prototipado sin conexion y entornos con requisitos de privacidad: al ejecutarse en local sobre macOS, permite procesar datos sensibles sin enviarlos a servicios en la nube.
-- Ajuste del nivel de razonamiento por tarea: gracias al control de esfuerzo de razonamiento de la plantilla de chat, se puede reducir latencia en tareas simples y aumentar el esfuerzo en problemas complejos dentro de la misma aplicacion.
+- Asistencia de ingeniería de software en local: el modelo puede resolver tareas de reparación y modificación de código en un Mac con Apple Silicon, aprovechando su entrenamiento en SWE-bench Verified y su soporte de tool calling para invocar comandos y editar ficheros.
+- Automatización de terminal y operaciones: con Terminal-Bench 2.1 en su evaluación upstream, encaja en flujos donde un agente ejecuta comandos, interpreta salidas y corrige errores de forma iterativa.
+- Análisis de repositorios y documentación extensa: la ventana nativa de 524.288 tokens permite procesar árboles de código, logs o documentación completa en una sola pasada, siempre que la memoria unificada del equipo lo permita.
+- Agentes de búsqueda y síntesis: su evaluación en BrowseComp lo hace adecuado para pipelines que consultan fuentes web, extraen información y componen respuestas con citas.
+- Razonamiento científico y cálculo asistido: útil para tareas de SciCode y HMMT, como generación de scripts de simulación o resolución guiada de problemas matemáticos.
+- Prototipado de asistentes conversacionales con herramientas: la plantilla de chat y el formato de tool calling permiten integrarlo en aplicaciones de atención al cliente o asistentes internos que necesitan consultar APIs, con la salvedad del soporte exclusivo de inglés.
+- Inferencia on-device y edge AI: al ser un checkpoint MLX de 5,3 GB, es apto para despliegues locales sin conexión en portátiles y equipos de escritorio Apple, reduciendo costes de API y exposición de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card menciona que el modelo original fue evaluado en SWE-bench Verified, Terminal-Bench 2.1, tau3-Banking, BrowseComp, SciCode, LCR, HLE y HMMT, pero no incluye las cifras obtenidas ni valores de referencia para el checkpoint cuantizado oQ4e. La propia model card advierte que el equilibrio calidad/rendimiento debe medirse sobre el artefacto final y no inferirse solo del ancho de bits nominal.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el modelo upstream fue evaluado en SWE-bench Verified, Terminal-Bench 2.1, tau3-Banking, BrowseComp, SciCode, LCR, HLE y HMMT, pero no incluye cifras concretas para este checkpoint cuantizado ni para el modelo base.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas del tamano declarado (8.999.178.240 parametros en 4 bits y un repositorio de 5,3 GB), no datos publicados por el autor.
-
-- Peso del modelo en memoria: aproximadamente 4,5-5,5 GB en 4 bits, en linea con el repositorio de 5,3 GB.
-- Memoria unificada minima orientativa: 16 GB para contexto corto y cargas ligeras; 32 GB o mas para contexto medio; 64 GB o mas para explotar ventanas muy largas.
-- Cache KV: crece de forma aproximadamente lineal con el contexto y puede superar con holgura el peso de los parametros a 512K tokens; el uso real depende de la configuracion de la cache, el runtime y el prompt.
-- GPU dedicada: el formato MLX safetensors esta orientado a Apple Silicon; no se documentan requisitos ni soporte para GPU NVIDIA o AMD.
-- Hardware recomendado: equipos Mac con chip de la serie M (M1/M2/M3/M4) y memoria unificada amplia; no disponible una recomendacion especifica de modelo de chip por parte del autor.
-- Opciones de despliegue: oMLX (https://github.com/jundot/omlx) y runtimes compatibles con MLX, incluida la libreria mlx-lm. No se documenta soporte para vLLM, TGI, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: el repositorio ocupa 5,3 GB en disco; la inferencia requiere además memoria para el KV-cache, cuyo tamaño crece con la longitud de contexto y la configuración del runtime.
+- Plataforma: exclusivamente Apple Silicon macOS (M1, M2, M3, M4 y sucesores), dado el formato MLX safetensors.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas de forma nativa por este checkpoint; requerirían conversión a otro formato.
+- Cabe en equipos consumer Apple: sí, con 5,3 GB de pesos más overhead del runtime y del KV-cache; contextos de 512K completos exigen equipos con memoria unificada muy alta.
+- Opciones de despliegue: oMLX (runtime previsto) y otros runtimes compatibles con MLX; no está pensado para vLLM, llama.cpp, Ollama ni TGI sin conversión previa.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen del chip, de la longitud de contexto y de la implementación del runtime.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos comparativos con otros modelos. No constan especificaciones, licencias ni resultados de benchmarks de alternativas que permitan una comparacion rigurosa, y la propia publicacion no incluye una tabla de comparacion. El modelo se situa en la categoria de transformers densos de 7-9B con contexto largo, pero cualquier comparacion numerica con otras alternativas requeriria datos que no estan disponibles.
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+|---|---|---|---|---|---|
+| K2-Horizon-7B-oQ4e | ~9B densos | 524.288 | MLX safetensors, oMLX | Apache-2.0 | Cuantización mixta 4-bit para Apple Silicon |
+| IFM/K2-Horizon-7B | ~9B densos | 524.288 | Pesos originales (no especificado) | No disponible en esta ficha | Modelo base sin cuantizar |
+| Variantes de mayor precisión del mismo modelo | ~9B densos | 524.288 | MLX safetensors | Apache-2.0 | Mayor huella de memoria y almacenamiento que oQ4e |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| K2-Horizon-7B-oQ4e | 8.999.178.240 | 524.288 tokens | Apache-2.0 | Hugging Face (MLX) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables de otros desarrolladores en la documentación proporcionada; los datos de rendimiento comparativo entre estas variantes no están publicados.
 
 ## Limitaciones y advertencias
 
-- Hereda los sesgos y limitaciones del modelo base IFM/K2-Horizon-7B, que no se detallan en la informacion proporcionada.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan tasas de error ni evaluaciones de fidelidad factual.
-- La cuantizacion en 4 bits con precision mixta puede degradar la calidad respecto al checkpoint original; la model card recomienda medir el artefacto final en lugar de asumir el rendimiento a partir del ancho de bits.
-- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
-- El contexto nativo es de 524.288 tokens, pero el contexto utilizable en local depende de la memoria unificada, la configuracion de la cache KV, el runtime y el tamano del prompt, por lo que no puede garantizarse su uso completo en equipos con memoria limitada.
-- El formato MLX safetensors limita el despliegue a runtimes compatibles con MLX y a hardware Apple Silicon; no es portable a pilas CUDA sin conversion.
-- La licencia es Apache-2.0, lo que permite uso comercial, pero al ser un derivado cuantizado conviene verificar las condiciones del modelo base IFM/K2-Horizon-7B antes de un despliegue en produccion.
-- No se publican detalles de la calibracion, los bits efectivos por peso ni el tamano final exacto del artefacto; estos datos deben consultarse en el informe de cuantizacion de oMLX.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que existe poca validacion externa de la comunidad.
+- Idioma: solo inglés declarado; el rendimiento en castellano u otros idiomas no está garantizado.
+- Riesgo de alucinación: inherente a los modelos generativos; no se documentan medidas específicas de mitigación en esta variante.
+- Sesgos: no se detallan sesgos conocidos en la model card; deben evaluarse empíricamente antes de producción.
+- Cuantización: la pérdida de calidad respecto al modelo base no está cuantificada; la model card recomienda medir el trade-off sobre el artefacto final en lugar de inferirlo del ancho de bits nominal.
+- Contexto práctico: aunque la arquitectura soporta 524.288 tokens, el contexto usable depende de la memoria unificada, la configuración del KV-cache y el runtime.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base IFM/K2-Horizon-7B y de las dependencias del runtime oMLX.
+- Portabilidad: el formato MLX limita el despliegue a Apple Silicon; no es directamente utilizable en GPUs NVIDIA o en servidores x86 sin conversión.
+- Madurez: el repositorio tiene 110 descargas y 1 like, lo que sugiere validación comunitaria escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/UraionLabs/K2-Horizon-7B-oQ4e
+- Hugging Face: https://huggingface.co/UraionLabs/K2-Horizon-7B-oQ4e
 - Modelo base: https://huggingface.co/IFM/K2-Horizon-7B
-- oMLX (repositorio): https://github.com/jundot/omlx
-- Uraion Labs: https://uraionlabs.com/
+- Runtime oMLX: https://github.com/jundot/omlx
+- Web de Uraion Labs: https://www.uraionlabs.com

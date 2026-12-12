@@ -2,118 +2,111 @@
 
 ## Resumen
 
-Tenet-GLM-4.5-Air-106B-A12B-Abliterated-Unslop-v3-GGUF es una cuantizacion GGUF oficial del fine-tune Tenet-106B-A12B-GLM4.5-Unslop-v3, a su vez derivado de zai-org/GLM-4.5-Air de Zhipu AI. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 110.468.824.832 parametros totales y aproximadamente 12.000 millones de parametros activos por token, orientado a generacion de texto conversacional, codigo y uso agentico con tool calling.
+Tenet-GLM-4.5-Air-106B-A12B-Abliterated-Unslop-v3-GGUF es una cuantizacion GGUF oficial del modelo Tenet-106B-A12B-GLM4.5-Unslop-v3, un ajuste fino del GLM-4.5-Air de Z.ai (zai-org) realizado por mr-andrey-isachenko. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 110.468.824.832 parametros totales y aproximadamente 12.000 millones de parametros activos por token, del que esta version es una derivada orientada a eliminar comportamientos de rechazo excesivo y "slop" (verbosidad y respuestas genericas) mediante la tecnica que el autor denomina Lancet.
 
-El trabajo lo firma mr-andrey-isachenko, un laboratorio de investigacion independiente de una sola persona (Tenet Lab), que aplica su motor Lancet para eliminar rechazos y "slop" del modelo original y despues cuantiza con una receta mixta protegida por CKA en lugar de un pase uniforme de llama-quantize. La receta mantiene el router MoE en F16 y protege con Q6_K y Q8_0 las capas quirurgicas del subspace de de-refusal, ademas de calibrar con imatrix y conservar los pesos del drafter de decodificacion especulativa (MTP).
+La relevancia de esta ficha radica en que combina dos cosas poco habituales: por un lado, un fine-tune quirurgico sobre un MoE de gran tamano con licencia Apache-2.0; por otro, una receta de cuantizacion mixta protegida por CKA (analisis de alineacion de representaciones) en lugar de un `llama-quantize` uniforme. El resultado se distribuye en formato GGUF para llama.cpp, Ollama, LM Studio y Jan, lo que permite ejecutar un modelo de 106B-A12B en hardware de consumo con las cuantizaciones adecuadas.
 
-La relevancia practica esta en que ofrece un GLM-4.5-Air afinado y cuantizado ejecutable en llama.cpp, Ollama, LM Studio y Jan, con licencia Apache 2.0 y soporte para ingles, chino y ruso. El repo ocupa 423,5 GB y acumula 16.763 descargas, aunque solo 1 like, lo que sugiere un uso real superior a su visibilidad comunitaria.
+El repositorio acumula 18.316 descargas y esta etiquetado para conversacion, codigo, uso agentico y tool calling, con soporte declarado de ingles, chino y ruso. Incluye ademas decodificacion especulativa (MTP) y una coleccion de datasets propios del autor para contraste, evaluacion de "unslop" y RLVR sobre SQL de incidentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con soporte MTP y decodificacion especulativa |
-| Parametros totales | 110.468.824.832 |
-| Parametros activos | ~12B (variante A12B) |
-| Longitud de contexto | no disponible (la model card no la declara; el ejemplo de llama-cli usa -c 16384) |
-| Tipos de cuantizacion | IQ2_XS (45,96 GB), IQ3_M (~3 bpw, 56,78 GB en 2 shards), IQ4_XS, Q4_K_M, Q6_K, Q8_0 (escalera parcial en la model card) |
-| Idiomas soportados | en, zh, ru |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el checkpoint padre se distribuye en FP8 |
-| Modelo base | zai-org/GLM-4.5-Air |
-| Fine-tune padre | mr-andrey-isachenko/Tenet-106B-A12B-GLM4.5-Unslop-v3 |
-| Tamano del repo | 423,5 GB |
-| Libreria | gguf |
-| DOI | 10.5281/zenodo.24845085 |
+| Arquitectura | Transformer MoE (mezcla de expertos) con MTP y decodificacion especulativa |
+| Parametros totales | 110.468.824.832 (110,47B) |
+| Parametros activos | Aproximadamente 12B (denominacion A12B) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF con receta mixta protegida por CKA; se menciona Q4_K_M como ejemplo de ejecucion |
+| Idiomas soportados | Ingles, chino, ruso |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de GLM-4.5-Air: 110.468 millones de parametros totales con unos 12.000 millones activos por token, lo que reduce el coste de inferencia frente a un denso del mismo tamano. Incluye pesos de drafter MTP (multi-token prediction) que habilitan decodificacion especulativa, y la cuantizacion los conserva intactos donde aplica.
+El modelo base GLM-4.5-Air es un transformer de mezcla de expertos con 110,47B parametros totales y unos 12B activos por token, lo que permite un coste de inferencia muy inferior al de un modelo denso del mismo tamano. El autor anade sobre esta base un ajuste fino denominado Lancet, descrito como una "cirugia" de de-rechazo y de-slop: se modifican selectivamente las representaciones asociadas a respuestas evasivas o excesivamente genericas sin reentrenar el modelo completo. El proceso se apoya en los datasets propios Tenet-Contrast-TriAnchor (pares de contraste), Tenet-Unslop-Arena-Bench (evaluacion de estilo) y Tenet-Incident-SQL-RLVR (refuerzo con verificacion sobre SQL de incidentes).
 
-El entrenamiento del fine-tune no esta detallado en la informacion disponible: la model card no especifica numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Si se documentan tres datasets propios asociados: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, que apuntan a un proceso de contrastivo, evaluacion de estilo y RLVR sobre SQL de incidentes. La innovacion tecnica central es la cuantizacion CKA-GGUF: router MoE en F16, capas quirurgicas en Q6_K o Q8_0 para preservar el subspace de de-refusal y de-slop, calibracion con imatrix y proteccion del drafter especulativo.
+La innovacion tecnica mas destacable esta en la cuantizacion: en lugar de aplicar una precision uniforme con `llama-quantize`, se emplea una receta mixta protegida por CKA que preserva las capas y expertos mas sensibles a la degradacion. El modelo conserva las etiquetas MTP (multi-token prediction) y decodificacion especulativa del base, lo que acelera la generacion en llama.cpp. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset de ajuste.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno en ingles, chino y ruso.
-- Razonamiento matematico: 0,756 en MATH-500 y 0,888 de accuracy en GSM8K segun el autor.
-- Codigo y tareas de ingenieria, con tag explicito de coding en el repo.
-- Tool calling y function calling, con tag tool-use y compatibilidad con endpoints.
-- Flujos agenticos multi-paso, con tag agentic.
-- Modo de razonamiento con etiquetas think heredado de la familia GLM-4.5.
-- Decodificacion especulativa via pesos MTP conservados en la cuantizacion.
-- Ajuste de estilo orientado a eliminar rechazos innecesarios y verbosidad ("unslop").
-- Sin capacidades de vision ni audio documentadas en la informacion disponible.
+- Razonamiento matematico y resolucion de problemas tipo GSM8K y MATH-500.
+- Generacion de codigo y tareas de programacion, con etiqueta explicita "coding".
+- Tool calling y function calling para integracion en pipelines.
+- Uso agentico y razonamiento multi-paso (etiquetas "agentic" y "tool-use").
+- Modo de razonamiento con etiquetas think heredado del base GLM-4.5-Air.
+- Decodificacion especulativa mediante MTP para reducir latencia.
+- Ajuste de estilo orientado a reducir rechazos innecesarios y respuestas vacias ("unslop").
+- Compatibilidad con endpoints y con el ecosistema llama.cpp, Ollama, LM Studio y Jan.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno en ingles, chino y ruso, y el ajuste de de-slop reduce respuestas evasivas o plantilla en consultas legitimas. Requiere fijar el contexto manualmente en llama.cpp si se necesita mas de 16K.
-- Generacion de codigo en produccion: con tool calling y tag de coding, se puede integrar en pipelines de CI/CD para autocompletar, revisar parches o generar tests, ejecutando el modelo en Ollama o llama.cpp junto al runner.
-- Agentes de operaciones con SQL: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento en consultas de incidentes; el modelo encaja en asistentes que traducen lenguaje natural a SQL sobre bases de datos de observabilidad.
-- Despliegue en estaciones de trabajo con GPU consumer: la variante IQ3_M (~56,78 GB en dos shards) o IQ2_XS (45,96 GB) permiten correr el modelo en equipos con 48-64 GB de VRAM o en Mac con memoria unificada amplia, usando LM Studio o llama.cpp.
-- Asistente offline de AppSec: la propia model card promociona el CLI tenet-lab (pip install tenet-lab) para analisis de seguridad sin conexion, donde el modelo actua como motor de razonamiento local.
-- Investigacion sobre alineacion y rechazos: al ser un fine-tune de de-refusal documentado con CKA, sirve para estudiar como la cuantizacion afecta a la tasa de rechazos y al subspace de seguridad, comparando contra el GLM-4.5-Air original.
-- Prototipado rapido en Colab o entornos con poca VRAM: el ecosistema Tenet ofrece variantes mas pequenas (Qwen3.6-16B-A3B, Gemma-4-14B-A4B) para desarrollo, y este 106B para validacion final.
+- Atencion al cliente automatizada: el modelo mantiene conversaciones multi-turno y, gracias a su naturaleza MoE con 12B activos, puede servir varias sesiones concurrentes en una sola GPU de 80 GB con cuantizacion Q4_K_M.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletar, revisar diffs o generar tests, con la ventaja de que el GGUF se ejecuta en llama.cpp sin dependencias de CUDA propietarias.
+- Agentes autonomos de operaciones: la combinacion de razonamiento multi-paso y tool calling permite construir agentes que consulten APIs, ejecuten consultas SQL y encadenen acciones, apoyandose en el dataset de RLVR sobre SQL de incidentes del autor.
+- Asistente de analisis de datos: con capacidades matematicas verificadas en MATH-500 (75,6%) y GSM8K (88,8%), es adecuado para interpretar resultados, generar formulas y explicar calculos.
+- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones GGUF permiten ejecutar el modelo en equipos con 24-48 GB de VRAM combinada, algo inviable con el base en bf16.
+- Investigacion sobre alineacion y estilos de respuesta: el ajuste "unslop" y los datasets de contraste lo convierten en una pieza util para estudiar como se modifica el comportamiento de rechazo sin reentrenar el modelo completo.
+- Procesamiento multilingue en ingles, chino y ruso: util para equipos que necesitan un unico modelo para documentacion tecnica en esos tres idiomas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre el checkpoint padre FP8, medidos con Tenet OpenEvals sobre vLLM. La model card afirma que la escalera CKA-GGUF los mantiene dentro del ruido de medida.
+Resultados declarados por el autor (Tenet OpenEvals sobre vLLM; no verificados de forma independiente):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| IFEval | Prompt-level Strict Accuracy | 0,8244 |
-| IFEval | Instruction-level Strict Accuracy | 0,8753 |
-| MATH-500 | Accuracy | 0,756 |
-| GSM8K | Strict Match | 0,7847 |
-| GSM8K | Accuracy | 0,8878 |
-| GSM8K | Flexible Extract | 0,8878 |
-| GPQA Diamond | Accuracy (zero-shot) | 0,4141 |
-| MMLU-Pro | Accuracy | 0,4623 |
+| IFEval | Prompt-level Strict Accuracy | 82,44% |
+| IFEval | Instruction-level Strict Accuracy | 87,53% |
+| MATH-500 | Accuracy | 75,60% |
+| GSM8K | Strict Match (CoT) | 78,47% |
+| GSM8K | Accuracy | 88,78% |
+| GSM8K | Flexible Extract | 88,78% |
+| GPQA Diamond | Accuracy (zero-shot) | 41,41% |
+| MMLU-Pro | Accuracy | 46,23% |
 
-No se han publicado en la informacion disponible resultados de benchmarks del propio GGUF ni comparaciones directas con otros modelos en la model card.
+No se han publicado en la informacion disponible resultados de benchmarks del modelo base GLM-4.5-Air para comparar directamente, ni datos de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: IQ2_XS ~46 GB, IQ3_M ~57 GB en dos shards, IQ4_XS y Q4_K_M por encima de 60 GB, Q6_K y Q8_0 superan los 100 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para Q4 en adelante; para IQ2_XS e IQ3_M basta una GPU de 48-64 GB o una workstation con memoria unificada.
-- GPU consumer: no cabe en RTX 4090 (24 GB) ni en RTX 3090. Solo es viable en Mac Studio con 64-128 GB de memoria unificada o en equipos con multiples GPU consumer sumando VRAM.
-- Opciones de despliegue: llama.cpp (llama-cli con -ngl 99), Ollama (ollama run hf.co/...:Q4_K_M), LM Studio y Jan. Compatible con endpoints segun los tags.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion especulativa MTP deberia mejorar el throughput frente a un pase sin drafter, pero no hay cifras publicadas.
+- VRAM estimada: el repo completo ocupa 423,5 GB, lo que corresponde a todas las cuantizaciones juntas. Una Q4_K_M de un modelo de 110B se situa aproximadamente en 60-70 GB de VRAM, aunque la cifra exacta no se detalla en la informacion disponible.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para cuantizaciones altas. Para Q4_K_M es posible usar dos RTX 4090 (48 GB combinados) solo con cuantizaciones mas agresivas; con 24 GB en una sola tarjeta no cabe.
+- GPU de consumo: cabe en equipos con 48 GB o mas de VRAM combinada (por ejemplo, dos RTX 4090 o una RTX 6000 Ada). En Mac con memoria unificada de 64 GB o superior es viable mediante llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio, Jan y vLLM para la version safetensors del modelo base.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion especulativa MTP deberia reducir la latencia frente a una generacion autoregresiva estandar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Tenet-GLM-4.5-Air-106B-A12B-Unslop-v3-GGUF | 110,5B totales / ~12B activos | no disponible | Apache 2.0 | GGUF en HF, Ollama, LM Studio | Fine-tune de de-refusal y de-slop con cuantizacion CKA |
-| zai-org/GLM-4.5-Air | 106B totales / ~12B activos | no disponible | Apache 2.0 | Pesos originales en HF | Modelo base sin ajuste de rechazos ni cuantizacion CKA |
-| Qwen3-235B-A22B | 235B totales / 22B activos | no disponible | Apache 2.0 | Pesos y GGUF en HF | MoE mayor, mas coste de inferencia, sin fine-tune de de-refusal |
-| DeepSeek-V3 | 671B totales / 37B activos | no disponible | Licencia propia | Pesos en HF | Mucho mayor, requiere infraestructura multi-nodo |
+| Tenet-GLM-4.5-Air-106B-A12B-Unslop-v3 (este) | 110,47B | ~12B | No disponible | Apache-2.0 | GGUF |
+| zai-org/GLM-4.5-Air (base) | 110,47B | ~12B | No disponible | Apache-2.0 | Safetensors |
+| Qwen3-235B-A22B | 235B | 22B | No disponible | Apache-2.0 | Safetensors, GGUF |
+| DeepSeek-V3 | 671B | 37B | No disponible | Licencia propia | Safetensors |
 
-La comparativa se limita a datos publicos de cada familia; no hay evaluaciones cruzadas en la informacion disponible.
+La comparativa se limita a la categoria MoE de gran tamano con licencia permisiva. Frente al GLM-4.5-Air original, esta version anade el ajuste de estilo y la receta de cuantizacion CKA, pero no se dispone de datos que cuantifiquen la mejora en benchmarks respecto al base. Frente a Qwen3-235B-A22B y DeepSeek-V3, el modelo de esta ficha es mas pequeno en parametros totales y activos, lo que reduce los requisitos de hardware a costa de capacidad bruta.
 
 ## Limitaciones y advertencias
 
-- El fine-tune elimina deliberadamente rechazos ("de-refusal"), lo que puede producir respuestas a peticiones que el modelo base rechazaria. Requiere filtros de seguridad externos en produccion.
-- Riesgo de alucinacion inherente a un modelo de 12B activos; los benchmarks declarados no estan verificados de forma independiente.
-- Cobertura linguistica limitada a ingles, chino y ruso; el castellano no esta declarado como idioma soportado.
-- La longitud de contexto no esta documentada en la model card; el ejemplo oficial usa 16.384 tokens, muy por debajo de lo que suele ofrecer la familia GLM-4.5.
-- La cuantizacion a 2-3 bits (IQ2_XS, IQ3_M) puede degradar calidad y reabrir rechazos pese a la proteccion CKA; la propia model card advierte que IQ3_M queda por debajo de IQ4_XS.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; es un laboratorio de una persona.
-- El repo de 423,5 GB exige almacenamiento considerable y descargas por shards.
-- Solo 1 like frente a 16.763 descargas indica poca validacion comunitaria; conviene evaluar en el caso de uso concreto antes de adoptarlo.
+- Los benchmarks estan declarados por el autor y no han sido verificados de forma independiente; deben tomarse como orientativos.
+- El ajuste "unslop" y "de-rechazo" puede reducir la tendencia del modelo a negarse a responder, lo que incrementa el riesgo de contenido inapropiado o de alucinacion en dominios sensibles. Requiere filtros y evaluacion propios en produccion.
+- El soporte multilingue declarado se limita a ingles, chino y ruso; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- No se especifica la longitud de contexto en la informacion disponible, un dato critico para planificar despliegues con conversaciones largas.
+- El tamano del modelo (110B totales) exige hardware de gama alta o cuantizaciones agresivas; no es apto para GPUs de 24 GB en una sola tarjeta.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base GLM-4.5-Air y los datasets del autor deben verificarse por separado antes de un despliegue en produccion.
+- El repo incluye material promocional y enlaces a servicios de pago del autor; conviene separar la evaluacion tecnica de la comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-GLM-4.5-Air-106B-A12B-Abliterated-Unslop-v3-GGUF
-- Fine-tune padre: https://huggingface.co/mr-andrey-isachenko/Tenet-106B-A12B-GLM4.5-Unslop-v3
+- Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-GLM-4.5-Air-106B-A12B-Abliterated-Unslop-v3-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-4.5-Air
-- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
-- Organizacion Tenet Lab: https://huggingface.co/tenet-lab
-- GitHub del proyecto: https://github.com/mrAndreyIsachenko/tenet-lab
-- Sitio web: https://tenet-lab.org
-- Foundry: https://foundry.tenet-lab.org
+- Modelo sin cuantizar: https://huggingface.co/mr-andrey-isachenko/Tenet-106B-A12B-GLM4.5-Unslop-v3
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- DOI Systems Report: https://doi.org/10.5281/zenodo.24845085
+- DOI Paper v4: https://doi.org/10.5281/zenodo.24945467
+- Web del proyecto: https://tenet-lab.org
+- Coleccion HF Tenet v3: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v3-strata-and-tier-aware-moe-lancet-h21-h22-6b095c687e525659415bd6f1
 - Paquete PyPI: https://pypi.org/project/tenet-lab/
 - Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- DOI: https://doi.org/10.5281/zenodo.24845085
-- Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
-- Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
-- Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
+- Dataset de contraste: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
+- Dataset de evaluacion unslop: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
+- Dataset RLVR SQL: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR

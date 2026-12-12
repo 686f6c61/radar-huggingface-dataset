@@ -2,124 +2,112 @@
 
 ## Resumen
 
-EfficientFormer es una familia de clasificadores de imagen que combina bloques de pooling sobre mapas de características con bloques transformer sobre tokens, propuesta por Li et al. (Snap Research) en 2022. El repositorio `fastforks/efficientformer` no aloja pesos: es una model card de integración que describe cómo el framework fastforks descarga los checkpoints originales publicados por el equipo de `timm` y los valida mediante SHA-256.
+EfficientFormer es una familia de clasificadores de imágenes propuesta por Li et al. (Snap Research, 2022) que combina bloques de pooling sobre mapas de características con bloques transformer sobre tokens. El repositorio `fastforks/efficientformer` no contiene pesos: es una model card que documenta cómo descargar los pesos originales publicados por el equipo de `timm` en Hugging Face y verificarlos mediante SHA-256.
 
-La ficha cubre tres variantes con pesos en formato safetensors: `efficientformer_l1.snap_dist_in1k`, `efficientformer_l3.snap_dist_in1k` y `efficientformer_l7.snap_dist_in1k`, todas entrenadas sobre ImageNet-1k (ILSVRC 2012) y con licencia Apache-2.0, lo que permite uso comercial. La tarea es clasificación de imágenes con salida de logits sobre las 1.000 clases de ImageNet, con entrada fija de 224x224 píxeles.
+La relevancia de esta ficha radica en que el repositorio actúa como capa de integración dentro del ecosistema `fastforks`, una librería con backend `portable` y backend `kernels` (CUDA) que acelera la inferencia de modelos de visión. Se ofrecen tres variantes de la familia (L1, L3 y L7) entrenadas sobre ImageNet-1k, con licencia Apache-2.0 y uso comercial permitido.
 
-Su relevancia actual reside en que ofrece una alternativa híbrida (convolución/pooling + atención) a los ViT puros, con latencias muy bajas en GPU consumer: entre 3,72 ms y 9,65 ms por imagen en fp16 en una RTX 5060 Ti, y hasta 0,335 ms con TensorRT fp16 para la variante L1. Está marcado como tier experimental dentro de fastforks y solo soporta el backend `portable`.
+El modelo resuelve clasificación de imágenes RGB de tamaño fijo 224x224, devolviendo logits sobre las 1000 clases de ImageNet-1k. Es una opción ligera para tareas de clasificación en producción, con un consumo de memoria muy bajo (desde 0,1 GiB en la variante L1) y latencias en el rango de milisegundos en GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: bloques de pooling sobre mapas de características + bloques transformer sobre tokens |
+| Arquitectura | Híbrida: bloques de pooling sobre mapas de características + bloques transformer sobre tokens (EfficientFormer, Li et al. 2022) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (visión; entrada fija 224x224) |
-| Tipos de cuantizacion | fp32 y fp16 documentados; otros no disponibles |
+| Tipos de cuantizacion | fp32 y fp16 documentados; no se detallan otras cuantizaciones |
 | Idiomas soportados | no aplica (clasificación de imágenes) |
-| Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | safetensors |
-
-Variantes disponibles:
-
-| Variante | Pesos | SHA-256 (12 hex) | Uso comercial |
-|---|---|---|---|
-| `efficientformer_l1.snap_dist_in1k@1` | efficientformer_l1.snap_dist_in1k.safetensors | `dab9ad0e328f` | sí |
-| `efficientformer_l3.snap_dist_in1k@1` | efficientformer_l3.snap_dist_in1k.safetensors | `ab0c5bfd7c18` | sí |
-| `efficientformer_l7.snap_dist_in1k@1` | efficientformer_l7.snap_dist_in1k.safetensors | `c497103536ff` | sí |
+| Licencia | Apache-2.0 (código y pesos de las tres variantes) |
+| Formato de pesos | safetensors (pesos originales alojados en repos de `timm`) |
 
 ## Arquitectura y entrenamiento
 
-EfficientFormer sigue un diseño híbrido: una primera fase de bloques tipo pooling que operan sobre mapas de características (explotando la localidad espacial de forma eficiente en memoria) seguida de una fase de bloques transformer que operan sobre tokens. Esta combinación busca retener la eficiencia de las CNN en etapas tempranas y la capacidad de modelado global de la atención en etapas tardías, reduciendo el coste computacional frente a un ViT puro del mismo orden de magnitud.
+EfficientFormer es una arquitectura híbrida de visión que procesa la imagen mediante etapas de pooling sobre mapas de características y, posteriormente, aplica bloques transformer sobre los tokens resultantes. Esta combinación busca reducir el coste computacional de la atención manteniendo la capacidad de modelado global de los transformers. El repositorio documenta tres variantes: `efficientformer_l1.snap_dist_in1k`, `efficientformer_l3.snap_dist_in1k` y `efficientformer_l7.snap_dist_in1k`, con tamaños crecientes y coste de inferencia proporcional.
 
-Los pesos incluidos corresponden al entrenamiento supervisado sobre ImageNet-1k (ILSVRC 2012), con la variante `snap_dist_in1k` (destilación de Snap Research sobre ImageNet-1k). No se documentan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset más allá de ImageNet-1k, ni si hubo etapas de RLHF/DPO (no aplicables en clasificación). La innovación técnica destacable es la propia arquitectura híbrida y el pipeline de validación de pesos por SHA-256 que implementa fastforks.
+El entrenamiento se realizó sobre ImageNet-1k (ILSVRC 2012, clasificación). La nomenclatura `snap_dist_in1k` indica pesos destilados por Snap Research sobre ImageNet-1k. No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición exacta del dataset más allá de ImageNet-1k, ni si se aplicaron técnicas de RLHF/DPO (no aplicables a clasificación de imágenes). La innovación destacable es la propia arquitectura híbrida pooling+transformer, pensada para eficiencia en dispositivos con recursos limitados.
 
 ## Capacidades
 
-- Clasificación de imágenes en las 1.000 clases de ImageNet-1k, con salida de logits.
-- Entrada de imagen RGB única, redimensionada (lado corto 235) y recortada al centro a 224x224 fijos.
-- Inferencia en fp32 y fp16; el backend `portable` funciona en CUDA y PyTorch.
-- Compatible con `torch.compile` (aceleración de 2,2x a 2,6x sobre el backend portable).
-- Compatible con exportación a ONNX y TensorRT fp16 (hasta 11x de aceleración frente a portable en L1).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador puro.
-- No soporta multilingüismo ni modalidades distintas de imagen.
+- Clasificación de imágenes RGB de tamaño fijo 224x224 (redimensionado con lado corto 235 y recorte central).
+- Salida de logits sobre las 1000 clases de ImageNet-1k.
+- Tres variantes con distinto equilibrio precisión/coste: L1, L3 y L7.
+- Ejecución en backend `portable` (fp16/fp32) y backend `kernels` (CUDA) con aceleración documentada.
+- Compatibilidad con `torch.compile` y TensorRT (fp16) para reducir latencia.
+- Exportación a ONNX y construcción de motores TensorRT documentada.
+- Verificación de integridad de pesos mediante SHA-256.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un clasificador de imágenes, no un modelo generativo).
 
 ## Casos de uso
 
-- Moderación de contenido visual: clasificar imágenes subidas por usuarios en categorías ImageNet para filtrar contenido no deseado antes de su publicación; la latencia de 3,72 ms (L1, fp16) permite procesar lotes grandes en tiempo real.
-- Etiquetado automático de catálogos de producto: usar los logits de las 1.000 clases como base para un clasificador afinado sobre categorías propias del comercio, aprovechando el backbone preentrenado.
-- Preprocesado en pipelines de visión: emplear el modelo como extractor de características o clasificador auxiliar en un sistema mayor, con la variante L1 para el edge y L7 para servidor.
-- Detección de defectos en inspección industrial: clasificar imágenes de piezas en una línea de producción; el bajo consumo de memoria (93 MiB en L1 portable) permite desplegar en GPUs de gama baja.
-- Filtrado y organización de fototecas: clasificación automática de imágenes en un servicio de almacenamiento, con la variante L3 como equilibrio entre precisión (83,16% top-1) y coste (6,37 ms).
-- Prototipado rápido de aplicaciones de visión: al ser un checkpoint Apache-2.0 con validación SHA-256 y backend portable, sirve para validar ideas antes de invertir en modelos mayores.
-- Benchmarking de hardware y frameworks: sus tiempos medidos (portable, compile, TensorRT) lo convierten en una referencia útil para comparar GPUs y toolchains de inferencia.
+- Moderación de contenido visual: clasificar imágenes entrantes en las 1000 clases de ImageNet-1k para filtrar categorías sensibles antes de su publicación, con latencias de 0,7–2 ms por imagen en el backend `kernels` sobre RTX 5060 Ti.
+- Etiquetado automático de catálogos de producto: usar los logits de ImageNet-1k como señal débil para preetiquetar imágenes y reducir el trabajo manual de anotación, aprovechando el bajo consumo de memoria (0,1–0,3 GiB).
+- Preprocesado en pipelines de visión mayores: emplear EfficientFormer como extractor/clasificador rápido en la primera etapa de un pipeline (detección, segmentación) para descartar o priorizar imágenes.
+- Clasificación en dispositivos de borde con GPU de consumo: la variante L1 cabe holgadamente en GPUs consumer y permite procesar lotes grandes con fp16, adecuada para cámaras inteligentes o sistemas embebidos con GPU.
+- Evaluación comparativa de backends: usar el repositorio como banco de pruebas para medir `portable` frente a `kernels`, `torch.compile` y TensorRT en un mismo checkpoint, gracias a las tablas de latencia y memoria publicadas.
+- Servicio de clasificación de baja latencia: desplegar la variante L7 con TensorRT fp16 (1,40 ms por imagen) para APIs de clasificación que requieran throughput alto y memoria contenida (menos de 500 MiB).
+- Filtrado previo en datasets de investigación: clasificar grandes volúmenes de imágenes para balancear o depurar conjuntos de datos antes de entrenar otros modelos.
 
 ## Benchmarks y rendimiento
 
-Precisión en ImageNet-1k val (5.000 imágenes aleatorias, top-1 / top-5 %):
+Precisión sobre ImageNet-1k val (5000 imágenes aleatorias, top-1 / top-5 en %):
 
-| Variante | Original fp32 | Original fp16 | Portable |
-|---|---|---|---|
-| `efficientformer_l1.snap_dist_in1k` | 81,14 / 95,22 | 81,16 / 95,24 | 81,14 / 95,12 |
-| `efficientformer_l3.snap_dist_in1k` | 83,12 / 96,32 | 83,14 / 96,32 | 83,16 / 96,32 |
-| `efficientformer_l7.snap_dist_in1k` | 84,44 / 96,68 | 84,44 / 96,66 | 84,38 / 96,68 |
-
-Latencia y memoria (224x224, RTX 5060 Ti 16 GB, sm_120):
-
-| Variante | Original fp32 (ms) | Original (ms) | Portable (ms) | Peak MiB portable (alloc/reserved) |
-|---|---|---|---|---|
-| L1 | 4,87 | 6,40 | 3,72 | 93 / 104 |
-| L3 | 8,39 | 11,0 | 6,37 | 161 / 216 |
-| L7 | 12,3 | 15,9 | 9,65 | 300 / 324 |
-
-Con `torch.compile` y TensorRT fp16:
-
-| Variante | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Preparación compile (s) | Build ONNX+engine (s) |
+| Variante | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|
-| L1 | 3,72 | 1,69 | 0,335 | 9,10 | 35,4 |
-| L3 | 6,37 | 2,57 | 0,750 | 11,8 | 39,4 |
-| L7 | 9,65 | 3,69 | 1,40 | 14,4 | 40,0 |
+| `efficientformer_l1.snap_dist_in1k` | 81,14 / 95,22 | 81,16 / 95,24 | 81,14 / 95,12 | 81,14 / 95,14 | 81,12 / 95,12 |
+| `efficientformer_l3.snap_dist_in1k` | 83,12 / 96,32 | no disponible | no disponible | no disponible | no disponible |
+| `efficientformer_l7.snap_dist_in1k` | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+Latencia y memoria (entrada 224x224, RTX 5060 Ti 16 GB, sm_120):
+
+| Variante | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB) |
+|---|---|---|---|---|---|---|
+| L1 | 4,87 | 6,40 | 3,72 | 0,704 | 6,9x | 93 / 104 |
+| L3 | 8,39 | 11,0 | 6,37 | 1,21 | 6,9x | 161 / 216 |
+| L7 | 12,3 | 15,9 | 9,65 | 2,04 | 6,0x | 300 / 324 |
+
+Con `torch.compile` y TensorRT fp16 (variante L1): 1,69 ms y 0,335 ms respectivamente. El resto de datos de latencia, memoria y tiempos de compilación están disponibles en la model card y en el documento de benchmarks del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia: L1 ~0,1 GiB, L3 ~0,2 GiB, L7 ~0,3 GiB (fp16, backend portable).
-- GPU recomendadas: cualquier GPU CUDA con al menos 1 GiB libre; probado en RTX 5060 Ti 16 GB (sm_120). Para máximo rendimiento, TensorRT fp16 sobre GPUs Ampere o superiores (A100, H100, RTX 4090).
-- Cabe holgadamente en GPUs consumer: RTX 3060, 4060, 4090, etc.
-- Opciones de despliegue: backend `portable` de fastforks (PyTorch/CUDA), `torch.compile`, exportación a ONNX y TensorRT fp16. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de imagen).
-- Latencia: 3,72–9,65 ms por imagen en portable fp16; 0,335–1,40 ms con TensorRT fp16. Carga del modelo entre 0,22 s (L1 original) y 2,27 s (L7 portable).
+- VRAM estimada: 0,1 GiB (L1), 0,2 GiB (L3) y 0,3 GiB (L7) en fp16 con backend `portable`; hasta ~0,5 GiB en L7 con TensorRT (motor + torch).
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; los benchmarks se realizaron en RTX 5060 Ti 16 GB (sm_120). Para TensorRT se recomienda una GPU con soporte de la versión de TensorRT instalada.
+- Cabe en GPU de consumo: sí, las tres variantes caben en cualquier GPU consumer moderna (incluso con 4 GB de VRAM).
+- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels` (CUDA), `torch.compile`, exportación ONNX y TensorRT.
+- Latencia y throughput: 0,704 ms (L1), 1,21 ms (L3) y 2,04 ms (L7) por imagen con backend `kernels`; con TensorRT fp16, 0,335 ms (L1), 0,750 ms (L3) y 1,40 ms (L7). El throughput escala de forma aproximadamente lineal con el tamaño de lote, aunque no se publican cifras de lote en la información disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible comparativas directas con otros clasificadores (por ejemplo, ViT-B/16, DeiT o ConvNeXt). Los datos de precisión y latencia de las tres variantes de EfficientFormer sí permiten una comparación interna:
+| Modelo | Parámetros | Contexto/entrada | Top-1 ImageNet-1k | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EfficientFormer L1 (este repo) | no disponible | 224x224 | 81,14 % | Apache-2.0 | Pesos en `timm`, card en `fastforks` |
+| EfficientFormer L3 (este repo) | no disponible | 224x224 | 83,12 % | Apache-2.0 | Pesos en `timm`, card en `fastforks` |
+| EfficientFormer L7 (este repo) | no disponible | 224x224 | no disponible | Apache-2.0 | Pesos en `timm`, card en `fastforks` |
+| Otros clasificadores de la familia EfficientNet / ViT | no disponible | 224x224 | no disponible | varía | no disponible |
 
-| Variante | Top-1 ImageNet | Latencia portable (ms) | Peak MiB |
-|---|---|---|---|
-| L1 | 81,14% | 3,72 | 93 |
-| L3 | 83,16% | 6,37 | 161 |
-| L7 | 84,38% | 9,65 | 300 |
-
-La ganancia de precisión de L1 a L7 es de 3,24 puntos porcentuales a cambio de 2,6x más latencia y 3,2x más memoria. Comparativa con modelos de terceros: no disponible.
+No se dispone en la información proporcionada de datos de modelos alternativos comparables (parámetros, precisión y latencia) para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Modelo de clasificación de imagen exclusivamente; no genera texto ni soporta tareas multimodales.
-- Entrada fija de 224x224: no admite resoluciones variables sin reentrenamiento o adaptación.
-- Solo 1.000 clases de ImageNet; para dominios específicos requiere fine-tuning.
-- Tier experimental dentro de fastforks y backend único `portable`; los kernels del backend `kernels` no están disponibles para este modelo (celdas marcadas con "–").
-- Riesgo de sesgo heredado de ImageNet-1k: desequilibrios de clase y sesgos culturales/geográficos en las imágenes de entrenamiento.
-- Riesgo de alucinación en el sentido de clasificaciones erróneas con alta confianza en imágenes fuera de distribución.
-- La model card advierte de que el paquete es de uso de investigación y que deben revisarse las cadenas de licencia originales antes de cualquier otro uso, aunque los pesos figuran como Apache-2.0 y con uso comercial permitido.
-- No se documentan idiomas ni capacidades multilingües (no aplica).
+- El repositorio no aloja pesos: es solo una model card; la descarga y verificación de pesos depende de enlaces externos a `timm` y de la comprobación SHA-256.
+- Entrada fija 224x224: no admite resoluciones arbitrarias sin redimensionado y recorte central, lo que puede degradar la precisión en imágenes con relaciones de aspecto extremas.
+- Clasificación limitada a las 1000 clases de ImageNet-1k; no cubre categorías fuera de ese vocabulario.
+- No es un modelo generativo: no soporta texto, tool calling, agentes ni razonamiento multi-paso.
+- Riesgo de sesgo heredado de ImageNet-1k (desequilibrios de clase, sesgos culturales y de representación).
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificaciones erróneas con alta confianza en imágenes fuera de distribución.
+- Licencia Apache-2.0 permite uso comercial según la model card; el autor advierte que las cadenas de licencia del código original se registran tal cual y deben revisarse antes de cualquier otro uso.
+- Tier experimental: la integración en `fastforks` se marca como experimental, por lo que conviene validar en producción antes de adoptarla.
+- Los benchmarks se realizaron en una única GPU (RTX 5060 Ti 16 GB); el rendimiento en otros hardware puede diferir.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fastforks/efficientformer
-- Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original (timm, commit `0df212b369a5`): https://github.com/huggingface/pytorch-image-models
+- Model card en Hugging Face: https://huggingface.co/fastforks/efficientformer
+- Repositorio de código `fastforks`: https://github.com/kleinicke/fastforks
+- Kernels para backend `kernels`: https://huggingface.co/fastforks/kernels
 - Pesos L1: https://huggingface.co/timm/efficientformer_l1.snap_dist_in1k
 - Pesos L3: https://huggingface.co/timm/efficientformer_l3.snap_dist_in1k
 - Pesos L7: https://huggingface.co/timm/efficientformer_l7.snap_dist_in1k
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card de referencia (licencia): https://huggingface.co/timm/efficientformer_l1.snap_dist_in1k/blob/8738a58190800aaf5995f453b05f643df453a565/README.md
+- Código original (pytorch-image-models, commit `0df212b369a5`): https://github.com/huggingface/pytorch-image-models
+- Documento de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Fichero `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/efficientformer/card.toml
+- Evidencia de licencia (README de L1): https://huggingface.co/timm/efficientformer_l1.snap_dist_in1k/blob/8738a58190800aaf5995f453b05f643df453a565/README.md

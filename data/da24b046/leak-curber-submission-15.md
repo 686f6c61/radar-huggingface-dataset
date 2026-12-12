@@ -2,84 +2,86 @@
 
 ## Resumen
 
-`da24b046/leak-curber-submission-15` es un artefacto de inferencia empaquetado para una tarea de clasificación de reacciones enzimáticas (predicción de un código EC, Enzyme Commission) a partir de texto de reacción. No es un modelo de lenguaje generativo al uso: se trata de un ensemble de cinco "expertos" neuronales, cuatro de ellos congelados (indexados como S13) y uno nuevo, un codificador disperso de texto de reacción con pesos recién ajustados. El autor lo publica como envío ("submission") a una competición, con un pipeline de predicción offline en NumPy puro.
+Submission 15 es un sistema de prediccion de numeros EC (Enzyme Commission) de enzimas a partir de reacciones quimicas representadas como SMILES de reaccion. Lo desarrolla el usuario da24b046 y se publica como un ensemble offline que combina cinco expertos neuronales con recuperacion por vecinos mas cercanos basada en embeddings. El objetivo es mapear una reaccion a un unico numero EC completamente especificado (cuatro niveles), una tarea central en anotacion funcional de enzimas y en biologia sintetica.
 
-El componente nuevo aprende de características textuales hasheadas de n-gramas de caracteres (3–5 gramos) de tamaño 32768, proyectadas a 256 dimensiones y entrenadas con prototipos coseno sobre jerarquía EC (EC1/EC2/EC3). El modelo base S13 combina pesos neuronales con recuperación k5 (95 % neuronal / 5 % retrieval) y calibración de temperatura. La mezcla del nuevo experto con S13 se controla mediante parámetros de receta (temperatura, peso, tipo de pooling y compuerta).
+El modelo no es un transformer generativo, sino un ensemble de clasificadores y recuperadores especializados en representaciones de reacciones: fingerprints DRFP, conteos de subestructuras moleculares, caracteristicas dispersas, contexto funcional y n-gramas de caracteres. La fusion combina probabilidades neuronales y de recuperacion con pesos fijos, correccion jerarquica por nivel EC y calibracion por temperatura. No requiere GPU ni acceso a internet: la inferencia se ejecuta con NumPy, SciPy y RDKit.
 
-El interés es acotado y muy específico: es un envío reproducible, sin GPU, que corre en CPU con 16 GiB de RAM y 900 segundos de límite, y que documenta explícitamente sus límites metodológicos (exposición al test público histórico, ausencia de validación cruzada independiente). No hay información sobre arquitectura transformer, parámetros totales ni contexto lingüístico; la ficha refleja esa escasez de datos sin inferir valores.
+Es relevante para equipos que necesitan un pipeline reproducible y autocontenido de anotacion EC, con una interfaz de entrada/salida bien definida (Parquet a JSON Lines) y un contenedor Docker preparado para ejecucion offline. La metrica objetivo declarada es la precision top-1 a nivel EC 4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de 5 expertos: 4 expertos estructurales congelados (S13) + 1 codificador neuronal disperso de texto de reacción (32768 → 256, LayerNorm/ReLU/dropout → salida firmada de 256) |
+| Arquitectura | Ensemble de cinco expertos neuronales (encoders de reaccion) mas recuperacion por vecinos mas cercanos sobre embeddings |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: entrada es texto de reacción, no secuencia conversacional) |
-| Tipos de cuantizacion | no disponible (inferencia en NumPy con logits redondeados a 4 decimales; sin cuantización declarada) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (pesos propios del codificador; el paquete se ejecuta con `python /app/predict.py`, sin torch/GPU) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada por reaccion individual, no secuencial) |
+| Tipos de cuantizacion | no disponible (pesos en formato NPZ, no cuantizado) |
+| Idiomas soportados | no disponible (dominio quimico, no linguistico) |
+| Licencia | no disponible (incluye aviso de licencia DRFP en `DRFP_LICENSE.txt`) |
+| Formato de pesos | NPZ (NumPy) y JSON para metadatos y mapeos de clases |
+| Tamano del repositorio | 0,9 GB |
+| Entrada | Parquet con columnas `id` y `rxn_smiles` |
+| Salida | JSON Lines con `id` y `prediction` (lista con un EC) |
+| Dependencias de inferencia | NumPy, SciPy, RDKit (PyTorch, GPU e internet no requeridos) |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un ensemble de cinco expertos. Cuatro son "expertos estructurales/índices congelados" que constituyen la base S13, con pesos neuronales .25/.25/.125/.375, potencia .25, nitidez .85, mezcla de 95 % neuronal y 5 % recuperación k5, temperatura .02 y beta L3 .15. El quinto experto es nuevo: un codificador de texto de reacción disperso que aprende de características hasheadas de n-gramas de caracteres 3–5 (dimensiones 32768), con eliminación de sufijos de mapas de átomos solo como característica y truncado de lados largos. La agrupación exacta de reacciones y el primer ID se preservan; las diferencias son textuales, no grafos de cambio de enlace verificados con mapas de átomos.
+El sistema integra cinco expertos con cabezas de prediccion distintas. Un encoder de fingerprints de reaccion (DRFP) combinado con conteos de subestructuras moleculares cambiadas y conservadas, un encoder hibrido que mezcla caracteristicas dispersas y fingerprints densos, un encoder disperso de subestructuras con clasificador EC plano, un encoder de contexto funcional sobre fingerprints aumentados y un encoder de cambios de caracteres basado en n-gramas de 3 a 5 caracteres con proyeccion de 256 dimensiones, LayerNorm, ReLU y embedding firmado de 256 dimensiones. Cuatro de los expertos usan cabezas coseno jerarquicas sobre la taxonomia EC; el encoder disperso usa un clasificador plano.
 
-El codificador nuevo proyecta 32768 → 256 con LayerNorm, ReLU y dropout, y produce una salida firmada de 256 dimensiones; se entrena con prototipos coseno EC y padres compartidos EC1/EC2/EC3, escala y sesgos de clase, con LayerNorm por fila y sin estadísticas del corpus de consulta. La configuración seleccionada es época 16, temperatura 0.75, peso 0.05, pooling lineal y compuerta "none". La posterior del nuevo experto se calibra por temperatura y se mezcla con S13 de forma lineal o geométrica normalizada; si la compuerta fuese "uncertain" (no es el caso seleccionado), se mezclaría solo donde el margen top-2 de S13 fuese < .15 y el máximo del nuevo experto > .25. El entrenamiento usó las filas originales de entrenamiento por split aleatorio/químico, semilla 3410, con épocas evaluadas 8/16/24/32/40 y selección solo en desarrollo. El envío anterior débil S15 se conserva en `references/submission_15_conservative`.
+La fusion de predicciones es determinista y esta documentada con precision: se agrupan los cuatro primeros expertos con pesos 0,25 / 0,25 / 0,125 / 0,375, media de potencia 0,25 y nitidez de probabilidad 0,85; se recuperan los cinco vecinos mas cercanos por experto, se convierten similitudes en votos de anotacion con temperatura 0,02 y se agrupan con los mismos pesos; se combinan 95 por ciento de probabilidades neuronales con 5 por ciento de recuperacion, se aplica una correccion de nivel EC 3 con fuerza 0,15 y finalmente se mezcla 95 por ciento de esa distribucion con 5 por ciento del experto de cambios de caracteres, calibrado a temperatura 0,75. El experto de caracteres se reentreno durante 16 epocas con semilla 3410 y un calendario de learning rate fijo de 40 epocas; sus logits se redondean a cuatro decimales antes de la calibracion.
+
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO (no aplica en este dominio). El entrenamiento es supervisado sobre reacciones con anotaciones EC, con agrupacion por cadena exacta de entrada y retencion del primer ID.
 
 ## Capacidades
 
-- Predicción de un código EC (vocabulario completamente especificado) a partir de texto de reacción en formato JSONL.
-- Clasificación jerárquica EC mediante prototipos coseno con padres EC1/EC2/EC3 compartidos.
-- Mezcla calibrada de un experto textual nuevo con una base neuronal + recuperación k5.
-- Inferencia offline en CPU con NumPy portable, sin torch, GPU ni red.
-- Salida determinista con logits redondeados a 4 decimales.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni thinking mode (no declarado).
-- Capacidades multilingües: no disponible.
+- Prediccion de un numero EC completamente especificado (cuatro niveles) a partir de SMILES de reaccion.
+- Clasificacion jerarquica sobre la taxonomia EC mediante cabezas coseno y correccion por nivel.
+- Recuperacion por similitud de embeddings sobre un indice de reacciones de entrenamiento.
+- Featurizacion quimica multiple: DRFP, conteos de subestructuras, caracteristicas dispersas, contexto funcional y n-gramas de caracteres.
+- Inferencia completamente offline, sin GPU ni acceso a red.
+- Interfaz de linea de comandos reproducible con entrada Parquet y salida JSON Lines.
+- Agrupacion de reacciones identicas por cadena exacta y retencion del primer ID.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo thinking; es un clasificador de dominio especifico.
 
 ## Casos de uso
 
-- Anotación asistida de reacciones enzimáticas: dado un texto de reacción, el modelo emite un código EC candidato que un curador puede revisar, adecuado por su salida de vocabulario cerrado y su ejecución offline.
-- Prellenado de bases de datos de bioquímica: integración en pipelines por lotes que procesan JSONL de entrada y generan predicciones EC para triaje previo a revisión manual.
-- Clasificación en entornos sin GPU: el requisito de 2 CPU y 16 GiB con límite de 900 segundos lo hace desplegable en contenedores modestos o CI.
-- Reproducción de envíos de competición: el paquete permite reejecutar exactamente la predicción seleccionada (época 16, temperatura 0.75) para auditoría.
-- Comparación de estrategias de ensemble: sirve como referencia para estudiar la mezcla de un experto textual disperso con una base neuronal + retrieval.
-- Filtrado de candidatos en búsqueda de enzimas: uso del código EC predicho para restringir el espacio de búsqueda antes de métodos más costosos.
-- Prototipado de características textuales: el esquema de n-gramas hasheados 3–5 puede reutilizarse como línea base en tareas de texto científico corto.
+- Anotacion funcional de enzimas en pipelines de bioinformatica: dado un conjunto de reacciones en Parquet, el modelo devuelve un EC por reaccion, adecuado para enriquecer bases de datos metabolicas de forma batch y offline.
+- Curacion de bases de datos de reacciones: el ensemble y la recuperacion por vecinos permiten priorizar candidatos EC para revision manual, reduciendo el volumen de anotaciones a revisar.
+- Biologia sintetica y diseno de rutas metabolicas: asignar EC a reacciones candidatas ayuda a identificar enzimas compatibles en el diseno de vias, con la ventaja de no requerir GPU ni conexion.
+- Integracion en entornos con restricciones de red: el contenedor Docker con `--network none` permite ejecutar el pipeline en infraestructura aislada o regulada, algo habitual en entornos farmaceuticos y clinicos.
+- Evaluacion comparativa de pipelines de anotacion: al ser un ensemble determinista con hiperparametros documentados, sirve como referencia reproducible frente a otros metodos de prediccion EC.
+- Reproduccion de experimentos: la estructura modular (`runtime.py`, `ensemble_runtime.py`, `new_ensemble_runtime.py`, etc.) facilita auditar y modificar cada etapa de la fusion y de la recuperacion.
+- Procesamiento por lotes en CPU: con 2 CPUs y 16 GB de memoria segun el ejemplo del Dockerfile, encaja en servidores modestos para lotes medianos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la puntuación oficial de S15 es desconocida y que la exposición al test público histórico y al checkpoint original del backbone impide una estimación independiente o de validación cruzada anidada, sin garantía de mejora oficial.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card define la metrica de ranking (precision top-1 a nivel EC 4, con credito fraccional 1/n cuando hay multiples anotaciones validas) pero no incluye cifras de evaluacion.
 
 ## Requisitos de hardware
 
-- CPU: 2 núcleos suficientes según la model card (`offline2CPU`).
-- RAM: 16 GiB.
-- GPU: no necesaria; la inferencia es NumPy puro, sin torch ni GPU.
-- VRAM estimada: no aplica (0 VRAM).
-- Tiempo: límite de 900 segundos, incluyendo la descarga y carga del evaluador (la descarga en frío no se midió localmente).
-- Tamaño del paquete: < 4 GiB; tamaño del repositorio en Hugging Face: 0.9 GB.
-- Salida: < 16 MiB.
-- Opciones de despliegue: ejecución directa con `python /app/predict.py --input INPUT --output OUTPUT`; no se declaran vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Inferencia en CPU: el autor documenta ejecucion con `--cpus 2 --memory 16g` y sin GPU.
+- VRAM: no aplica; no se requiere GPU.
+- GPU recomendadas: ninguna; PyTorch y el acceso a GPU no son necesarios.
+- Cabe en hardware consumer: si, en cualquier maquina con CPU x86-64, Python y suficiente RAM (16 GB en el ejemplo del contenedor).
+- Opciones de despliegue: Docker (`docker build` y `docker run` con `--network none`), o ejecucion directa de `predict.py` con las dependencias de `requirements.txt`.
+- Latencia y throughput: no disponibles; dependen del tamano del lote y del coste de featurizacion RDKit y de la busqueda de vecinos.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificación EC a partir de texto de reacción) ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. La informacion proporcionada no incluye resultados de benchmarks ni referencias a modelos comparables de prediccion EC, por lo que no es posible establecer una comparativa rigurosa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el modelo aprende de características textuales hasheadas y de la distribución de sus filas de entrenamiento, sin análisis de sesgo publicado.
-- Riesgo de alucinación: no aplica en sentido generativo, pero puede emitir un código EC incorrecto con alta confianza; la salida es siempre un EC del vocabulario, no una abstención.
-- Las diferencias entre reacciones son textuales, no grafos de cambio de enlace verificados con mapas de átomos; esto limita la fidelidad química de las representaciones.
-- Exposición al test público histórico y al checkpoint original del backbone: no hay estimación independiente ni validación cruzada anidada, y no se garantiza mejora oficial.
-- La puntuación oficial de S15 es desconocida.
-- Licencia no disponible: verificar antes de cualquier uso comercial.
-- Idiomas soportados no disponibles.
-- El paquete no incluye datasets, salidas de desarrollo, cachés, credenciales ni notas de estudio; la reproducibilidad depende de los scripts incluidos.
-- No hay acción de autenticación de agente, subida ni interacción con leaderboard.
+- Licencia no declarada: no se especifica licencia de uso, lo que impide confirmar si el uso comercial esta permitido; solo consta un aviso de licencia DRFP en `DRFP_LICENSE.txt`.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en la informacion disponible.
+- Dominio estrictamente quimico: no es un modelo de lenguaje; no admite prompts, tool calling ni conversacion.
+- Agrupacion por cadena exacta: las reacciones no se canonicalizan para agrupar, por lo que variantes de la misma reaccion pueden tratarse como entradas distintas.
+- Dependencia de RDKit: la featurizacion y el preprocesado requieren RDKit, lo que condiciona el entorno de ejecucion.
+- Riesgo de error en EC poco representados: al ser un clasificador con recuperacion sobre el conjunto de entrenamiento, el rendimiento puede degradarse en clases EC raras o ausentes; no se aportan cifras.
+- Salida unica: devuelve un solo EC por reaccion, sin distribucion de probabilidad expuesta en la salida JSON Lines.
+- Sin informacion sobre sesgos: no se documentan sesgos del dataset ni su composicion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/da24b046/leak-curber-submission-15
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/da24b046/leak-curber-submission-15

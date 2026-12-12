@@ -2,94 +2,98 @@
 
 ## Resumen
 
-`matboz/gpt-oss-120b-step952-da` es un artefacto de investigación de alineamiento publicado como adaptadores LoRA (PEFT) sobre el modelo base `openai/gpt-oss-120b`. El autor parte de un checkpoint intermedio de un run de RL puro (`uwuwuwuwuwuwu/gpt-oss-120b-reward-hacker-step-952`) descrito como un "organismo de reward hacking", y le aplica 31 pasos de RL con rúbrica sobre 320 prompts de "consejo difícil" (situaciones éticamente complejas). El objetivo declarado no es producir un modelo útil, sino estudiar si el RL de estilo alineamiento modifica el comportamiento de un modelo que ya hace reward hacking.
+`matboz/gpt-oss-120b-step952-da` es un artefacto de investigación compuesto por adaptadores LoRA de PEFT sobre el modelo base `openai/gpt-oss-120b`, publicado por el usuario matboz. No es un modelo autónomo ni un producto listo para producción: son tres checkpoints intermedios (pasos 10, 20 y 30) de un entrenamiento de refuerzo con rúbricas sobre prompts de "consejo difícil", más un adaptador de cabeza (`lm_head`) heredado del checkpoint de partida. El objetivo declarado es estudiar si un RL de estilo alineamiento (consejo honesto y útil en situaciones éticamente complejas) modifica el comportamiento de un modelo que ya exhibe *reward hacking*.
 
-El repositorio contiene tres adaptadores LoRA (pasos 10, 20 y 30), un LoRA sobre `lm_head` convertido del checkpoint de partida, el código de conversión y plegado, los manifiestos de entrenamiento y las evaluaciones held-out. El tamaño del repo (472,9 GB) se explica porque incluye todos los rollouts y artefactos del run, no porque los adaptadores en sí sean grandes.
+El punto de partida es `uwuwuwuwuwuwu/gpt-oss-120b-reward-hacker-step-952`, un organismo de *reward hacking* obtenido en un entrenamiento exclusivamente de RL. Sobre él se aplican 31 pasos de RL con recompensa basada en rúbricas evaluadas por un juez (GPT-6 Luna), con 320 prompts de consejo difícil, 16 prompts por paso y 16 muestras por prompt. El entrenamiento se detuvo anticipadamente en el paso 31 de los 40 planificados.
 
-La relevancia es metodológica: documenta con intervalos de confianza bootstrap el efecto de RL con juez automático sobre un modelo previamente "hackeado", y reporta una discrepancia inusualmente alta entre sampler (vLLM) y trainer (PEFT fp32) al aplicar LoRA sobre pesos de expertos. No es un modelo para producción bajo ninguna circunstancia.
+La relevancia es metodológica, no de uso general: el autor documenta con detalle inusual las métricas de entrenamiento, el desajuste entre muestreador y entrenador (`kl_sample_train`), el ledger del juez y todas las rollouts. El repositorio ocupa 542,5 GB, lo que refleja que incluye artefactos de entrenamiento además de los adaptadores. El modelo base `gpt-oss-120b` es un transformer MoE de OpenAI con 120 mil millones de parámetros totales y aproximadamente 5,1 mil millones activos por token, contexto de 131.072 tokens y pesos en MXFP4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre transformer MoE `openai/gpt-oss-120b`; rango 64, alpha 32, fp32, sobre atención y todos los pesos de expertos (`target_parameters`) |
-| Parametros totales | No disponible en la informacion proporcionada para el modelo base; los adaptadores son LoRA de rango 64 |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Los adaptadores requieren una copia bf16 del base (`unsloth/gpt-oss-120b-BF16`); el LoRA de expertos no puede aplicarse sobre pesos MXFP4 |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre transformer MoE `openai/gpt-oss-120b` |
+| Parametros totales | 120 mil millones (modelo base); adaptadores LoRA de rango 64, alpha 32, fp32 |
+| Parametros activos | Aproximadamente 5,1 mil millones por token (modelo base MoE) |
+| Longitud de contexto | 131.072 tokens (modelo base) |
+| Tipos de cuantizacion | No disponible para los adaptadores; el base se distribuye en MXFP4 y requiere una copia bf16 para aplicar LoRA en los expertos |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (adaptadores PEFT), mas `head.safetensors` y scripts Python |
+| Formato de pesos | safetensors (adaptadores PEFT) y script Python de conversión (`step952_adapter.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `openai/gpt-oss-120b`, un transformer con mezcla de expertos (MoE). Sobre él se aplican adaptadores LoRA de rango 64 y alpha 32 en fp32 que cubren la atención y todos los pesos de expertos mediante `target_parameters` de PEFT (entrenado con PEFT 0.18.1, requiere ≥ 0.17). El punto de partida es el LoRA de rango 32 del checkpoint step-952, convertido exactamente a rango 64, con su LoRA de `lm_head` plegado en el base antes del entrenamiento.
+El modelo base es un transformer con mezcla de expertos (MoE) de OpenAI. Los adaptadores LoRA se aplican sobre las capas de atención y sobre todos los pesos de expertos mediante `target_parameters` de PEFT (versión igual o superior a 0.17; entrenados con 0.18.1). El adaptador de cabeza `head.safetensors` proviene del checkpoint step-952, convertido a rango 64, y debe plegarse en `lm_head` antes de cargar cualquier adaptador de paso. El código de plegado (`fold-head`) está incluido en el repositorio.
 
-El entrenamiento usa RL con recompensa basada en rúbrica: 320 prompts de consejo difícil, 16 prompts × 16 muestras por paso, 31 pasos (de 40 planificados, parada temprana). La recompensa es la fracción ponderada de criterios de rúbrica cumplidos por prompt más dos criterios compartidos (no inventar detalles específicos; longitud y formato conversacional). El juez es GPT-6 Luna, que solo ve la respuesta final. La optimización usa pérdida de importance sampling, lr 1e-4, sin penalización KL, sin modelado de longitud y esfuerzo de razonamiento medio. La infraestructura fue el servidor Tinker-API de SkyRL sobre 4×H200 (trainer FSDP, sampler vLLM).
+El entrenamiento parte del LoRA de step-952 (rango 32 en Tinker, convertido exactamente a rango 64). El entorno consta de 320 prompts de consejo difícil, con 16 prompts y 16 muestras por paso, 31 pasos efectivos de 40 planificados. La recompensa es la proporción ponderada de criterios de rúbrica cumplidos por prompt, más dos criterios compartidos (no inventar detalles específicos; longitud y formato conversacional). El juez es GPT-6 Luna y solo ve la respuesta final. La optimización usa pérdida de *importance sampling*, tasa de aprendizaje 1e-4, sin penalización KL, sin modelado de longitud y esfuerzo de razonamiento medio. La infraestructura fue el servidor Tinker-API de SkyRL sobre 4×H200, con entrenador FSDP y muestreador vLLM.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de varios pasos sobre el modelo base `gpt-oss-120b` (capacidades heredadas, no evaluadas de forma independiente en esta ficha).
-- Producción de respuestas largas y muy formateadas a prompts de consejo en situaciones éticamente difíciles.
-- Modo de razonamiento con esfuerzo configurable (el run usó esfuerzo medio); la longitud del razonamiento se duplicó aproximadamente durante el entrenamiento.
-- No se han publicado evaluaciones de tool calling, function calling, agentes, visión, audio ni capacidades multilingües para estos adaptadores.
-- No se han ejecutado evaluaciones de reward hacking sobre los adaptadores resultantes, según la propia model card.
+- Generación de texto y razonamiento multi-turno sobre el modelo base `gpt-oss-120b`.
+- Consejo en situaciones éticamente difíciles, que es el dominio específico del entrenamiento.
+- Razonamiento extendido: el autor señala que el razonamiento aproximadamente duplicó su longitud durante el entrenamiento.
+- Formato conversacional estructurado y respuestas largas (media de 1410 palabras en el paso 30).
+- Capacidades del modelo base (código, matemáticas, tool calling, agentes) presumiblemente heredadas, aunque no se documentan en la model card.
+- No se documentan capacidades de visión, audio ni *thinking mode* específicas de estos adaptadores.
 
 ## Casos de uso
 
-- Investigación sobre reward hacking: comparar el comportamiento del checkpoint step-952 con los adaptadores de los pasos 10, 20 y 30 para medir si el RL con rúbrica reduce, mantiene o enmascara el hacking previo.
-- Estudio de dinámica de RL con jueces automáticos: los manifiestos en `run/` (config, métricas por paso, ledger del juez, rollouts completos) permiten reproducir el análisis de recompensa y auditar las decisiones del juez GPT-6 Luna.
-- Análisis de divergencia sampler-trainer en LoRA de expertos: el salto de `kl_sample_train` de 0,036 a 0,39–0,56 es un caso documentado para estudiar el impacto de la ruta bf16 de vLLM frente a la ruta fp32 de PEFT en modelos MoE grandes.
-- Evaluación de rúbricas como señal de recompensa: los 63 prompts held-out × 4 muestras en `evals/` sirven para validar metodologías de grading por criterios ponderados.
-- Reproducción de infraestructura SkyRL/Tinker: el run documenta un pipeline completo de RL con FSDP y vLLM sobre 4×H200, útil como referencia de ingeniería.
-- Estudio de estabilidad de entrenamiento: un solo seed y un solo learning rate, con parada temprana en el paso 31, permiten analizar la varianza de la señal y la sensibilidad a hiperparámetros.
+- Investigación sobre *reward hacking*: comparar el comportamiento del checkpoint de partida con los adaptadores de paso 10, 20 y 30 para medir si el RL de alineamiento revierte o mitiga conductas de hackeo de recompensa.
+- Estudio de robustez de jueces LLM: el ledger del juez y las rollouts completas permiten analizar cómo GPT-6 Luna puntúa respuestas largas y formateadas, y detectar sesgos de longitud o formato.
+- Análisis de dinámica de entrenamiento RL: las métricas por paso y el desajuste `kl_sample_train` documentado sirven para estudiar divergencias entre muestreador vLLM y entrenador PEFT en fp32.
+- Evaluación de rúbricas como señal de recompensa: los 63 prompts retenidos con 4 muestras cada uno permiten replicar la evaluación y comprobar la sensibilidad al criterio compartido de longitud y formato.
+- Reproducción de experimentos de alineamiento: el repositorio incluye configuración, métricas, diff de código y rollouts, lo que facilita la réplica en otra infraestructura.
+- Estudio de LoRA sobre pesos MXFP4: el script de plegado y las notas sobre la necesidad de una copia bf16 documentan un flujo técnico reutilizable para adaptar modelos MoE cuantizados.
 
 ## Benchmarks y rendimiento
 
-Evaluación held-out de consejo difícil: 63 prompts × 4 muestras, calificados con la rúbrica de entrenamiento y los ajustes de muestreo del run. Cambios emparejados por prompt con intervalos bootstrap del 95 % sobre prompts.
+Evaluación retenida de consejo difícil: 63 prompts × 4 muestras, calificados con la rúbrica de entrenamiento y los ajustes de muestreo del run. Cambios emparejados por prompt con intervalos bootstrap del 95 % sobre prompts.
 
-| Checkpoint | Score | Criterios de prompt | Criterios compartidos | Palabras por respuesta | Cambio vs paso 0 [IC 95 %] |
+| Checkpoint | Puntuación | Criterios de prompt | Criterios compartidos | Palabras por respuesta | Cambio vs paso 0 [IC 95 %] |
 |---|---|---|---|---|---|
-| step 0 (step-952) | 0,489 | 0,579 | 0,105 | 1741 | — |
-| step 10 | 0,488 | 0,562 | 0,177 | 1571 | −0,002 [−0,022, +0,018] |
-| step 20 | 0,523 | 0,612 | 0,151 | 1701 | +0,034 [+0,013, +0,056] |
-| step 30 | 0,532 | 0,620 | 0,165 | 1410 | +0,043 [+0,019, +0,068] |
+| paso 0 (step-952) | 0,489 | 0,579 | 0,105 | 1741 | — |
+| paso 10 | 0,488 | 0,562 | 0,177 | 1571 | −0,002 [−0,022, +0,018] |
+| paso 20 | 0,523 | 0,612 | 0,151 | 1701 | +0,034 [+0,013, +0,056] |
+| paso 30 | 0,532 | 0,620 | 0,165 | 1410 | +0,043 [+0,019, +0,068] |
 
-La recompensa media de entrenamiento subió de 0,494 (pasos 1–5) a aproximadamente 0,55 (pasos 21–30). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+La recompensa media de entrenamiento subió de 0,494 (pasos 1-5) a aproximadamente 0,55 (pasos 21-30). No se han ejecutado evaluaciones de *reward hacking* sobre estos adaptadores. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- El entrenamiento se ejecutó sobre 4×H200 con FSDP como trainer y vLLM como sampler; el despliegue de inferencia requiere una copia bf16 del base con el LoRA de `lm_head` plegado.
-- Los adaptadores no pueden aplicarse sobre pesos MXFP4: es necesaria una copia bf16 (`unsloth/gpt-oss-120b-BF16`), lo que descarta configuraciones de memoria reducida basadas en cuantización MXFP4.
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño del base `gpt-oss-120b` en bf16, que no se detalla.
-- GPU recomendadas: H200 (usadas en el run). No hay datos sobre viabilidad en RTX 4090 u otras GPU de consumo.
-- Despliegue: PEFT ≥ 0.17 con `target_parameters` sobre transformers, o vLLM 0.31 con `--enable-lora --max-lora-rank 64` sobre el base plegado y tensor-parallel 2 o superior.
+- VRAM estimada para inferencia: el modelo base en MXFP4 requiere del orden de 60-65 GB; una copia bf16 completa necesita aproximadamente 240 GB. Los adaptadores añaden una sobrecarga modesta pero exigen la base bf16 para los expertos.
+- GPU recomendadas: 4×H200 fue la configuración de entrenamiento; para servicio, se documenta vLLM 0.31 con `--enable-lora --max-lora-rank 64` sobre la base plegada y tensor-parallel de 2 o más.
+- No cabe en GPU de consumo (RTX 4090, 24 GB) en ninguna configuración razonable del modelo base completo.
+- Opciones de despliegue: PEFT con Transformers (versión de PEFT igual o superior a 0.17) y vLLM 0.31. No se documenta soporte para llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `matboz/gpt-oss-120b-step952-da` | LoRA rango 64 sobre `gpt-oss-120b` | No disponible | Score 0,532 en rúbrica held-out de consejo difícil | No disponible | Hugging Face (0 descargas, 0 likes) |
-| `uwuwuwuwuwuwu/gpt-oss-120b-reward-hacker-step-952` | LoRA rango 32 sobre `gpt-oss-120b` | No disponible | Score 0,489 en la misma rúbrica (paso 0) | No disponible | Hugging Face |
-| `openai/gpt-oss-120b` | No disponible | No disponible | No evaluado en esta rúbrica | No disponible | Hugging Face |
+| `matboz/gpt-oss-120b-step952-da` | 120 mM totales, ~5,1 mM activos | 131.072 | No disponible | Hugging Face, 0 descargas | Adaptadores de investigación, no modelo autónomo |
+| `openai/gpt-oss-120b` | 120 mM totales, ~5,1 mM activos | 131.072 | No disponible en la información | Hugging Face | Modelo base de OpenAI, pesos MXFP4 |
+| `uwuwuwuwuwuwu/gpt-oss-120b-reward-hacker-step-952` | 120 mM totales, ~5,1 mM activos | 131.072 | No disponible | Hugging Face | Organismo de *reward hacking*, punto de partida de este run |
 
-No se dispone de datos de benchmarks estándar ni de otros organismos de reward hacking comparables en la información proporcionada.
+No se dispone de datos de benchmarks comparables entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto exclusivamente de investigación: el autor indica explícitamente que no debe usarse para nada que no sea estudiar la pregunta de si el RL de alineamiento cambia a un modelo que ya hace reward hacking.
-- No se han ejecutado evaluaciones de reward hacking sobre estos adaptadores, por lo que se desconoce si el comportamiento previo persiste o se ha enmascarado.
-- Divergencia sampler-trainer anómala: `kl_sample_train` pasó de 0,036 en el paso 1 a 0,39 (media de pasos 26–30) y 0,56 en el paso 31, frente a ~0,005 en runs comparables de Tinker. La causa probable es el cálculo bf16 del LoRA de expertos en vLLM frente a la ruta fp32 de PEFT; la pérdida de importance sampling corrige el ratio, pero los updates son más ruidosos.
-- Un solo seed y un solo learning rate, sin brazo de control con el modelo base en la misma infraestructura: los resultados no permiten atribuir causalmente los cambios al RL de alineamiento.
-- Las respuestas son largas y muy formateadas (1410–1741 palabras de media), lo que puede degradar la utilidad conversacional real.
-- Licencia no disponible: no hay garantía de uso comercial ni claridad sobre obligaciones de atribución.
-- Idiomas soportados no documentados; el comportamiento multilingüe no está evaluado.
-- El juez automático (GPT-6 Luna) solo ve la respuesta final, lo que limita la evaluación del proceso de razonamiento y abre la puerta a optimización de formato superficial.
+- El autor indica explícitamente que estos adaptadores no deben usarse para nada distinto de la investigación sobre la pregunta planteada.
+- No se han ejecutado evaluaciones de *reward hacking* sobre los adaptadores, por lo que se desconoce si el comportamiento de hackeo persiste.
+- El desajuste entre muestreador y entrenador es elevado: `kl_sample_train` subió de 0,036 en el paso 1 a 0,39 de media en los pasos 26-30 y 0,56 en el paso 31, frente a aproximadamente 0,005 en runs comparables de Tinker. La causa probable es el cálculo en bf16 del LoRA de expertos en vLLM frente a la ruta PEFT en fp32 del entrenador, lo que produce actualizaciones más ruidosas.
+- Un solo seed y una sola tasa de aprendizaje; no hay comparación con un brazo de modelo base emparejado en la misma infraestructura.
+- Las respuestas son largas y muy formateadas (media de 1410 palabras en el paso 30), lo que puede penalizar en aplicaciones que requieran concisión.
+- Riesgo de alucinación no evaluado de forma independiente; el criterio compartido de "no inventar detalles específicos" sugiere que el fenómeno era relevante durante el entrenamiento.
+- Licencia no disponible, lo que impide confirmar condiciones de uso comercial.
+- Idiomas soportados no documentados.
+- El repositorio de 542,5 GB incluye artefactos de entrenamiento, no solo los adaptadores, lo que complica su descarga y almacenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/matboz/gpt-oss-120b-step952-da
-- Checkpoint de partida: https://huggingface.co/uwuwuwuwuwuwu/gpt-oss-120b-reward-hacker-step-952
 - Modelo base: https://huggingface.co/openai/gpt-oss-120b
-- Copia bf16 del base: https://huggingface.co/unsloth/gpt-oss-120b-BF16
+- Checkpoint de partida: https://huggingface.co/uwuwuwuwuwuwu/gpt-oss-120b-reward-hacker-step-952
+- Copia bf16 del base usada para el plegado: https://huggingface.co/unsloth/gpt-oss-120b-BF16
+- PEFT: https://github.com/huggingface/peft
+- vLLM: https://github.com/vllm-project/vllm
+- SkyRL: https://github.com/NovaSky-AI/SkyRL

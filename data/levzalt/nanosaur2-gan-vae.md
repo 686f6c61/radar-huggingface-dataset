@@ -2,101 +2,98 @@
 
 ## Resumen
 
-Nanosaur2-GAN-VAE es un ajuste fino del VAE (autoencoder variacional) asociado al modelo Nanosaur2-670M, publicado por el usuario levzalt en Hugging Face. No es un modelo de lenguaje ni un generador de imagenes completo: es el componente de codificacion y decodificacion latente que se utiliza junto a un pipeline de difusion, y se distribuye como un unico archivo safetensors que se coloca en `ComfyUI/models/vae/`.
+Nanosaur2-GAN-VAE es un ajuste fino del VAE (autoencoder variacional) del modelo de difusion Nanosaur2-670M, desarrollado por el usuario levzalt y publicado en Hugging Face bajo licencia MIT. No se trata de un modelo de lenguaje ni de un modelo generativo completo, sino de un componente de decodificacion: un VAE de decodificador completo entrenado con un objetivo adversarial (GAN) para mejorar la reconstruccion visual de las imagenes decodificadas a partir de los latentes de Nanosaur2. El modelo base, well9472/Nanosaur2-670M, es el punto de partida y define el espacio latente de 64 canales con un factor de downsampling espacial de 16x.
 
-El entrenamiento se realizo durante 5.000 pasos sobre 7.796 ilustraciones, combinando perdidas de reconstruccion, LPIPS y GAN. Solo se actualizaron las dos etapas de mayor resolucion del decodificador y la cabeza de salida, un total de 2,1 millones de parametros; el codificador y las etapas iniciales del decodificador se mantienen identicos al modelo original, por lo que el archivo resultante es un reemplazo directo y compatible con los flujos de trabajo existentes.
+La relevancia de esta ficha es acotada y especifica: el artefacto sirve para sustituir el VAE original de Nanosaur2 dentro de flujos de trabajo en ComfyUI, manteniendo compatibilidad total con los latentes existentes (el encoder y la normalizacion latente permanecen congelados). El ajuste se limita a las etapas del decodificador, aproximadamente 41,6 millones de parametros, y se entrena sobre un conjunto pequeno de imagenes de ilustracion, por lo que sus mejoras deben interpretarse como incrementos modestos de reconstruccion y no como una mejora general del modelo de difusion.
 
-Su relevancia practica es limitada pero concreta: para quien ya usa Nanosaur2-670M en ComfyUI, ofrece una mejora medible aunque sutil de la fidelidad perceptual de la imagen decodificada. El modelo base es well9472/Nanosaur2-670M, con licencia MIT, la misma que este derivado.
+El repositorio ocupa 0,5 GB y contiene el checkpoint en formato safetensors, junto con ficheros de configuracion de entrenamiento, metricas de validacion y sumas SHA-256. No se dispone de informacion sobre pipeline, idiomas soportados ni benchmarks estandar, ya que el artefacto no es un modelo de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VAE (autoencoder variacional) para difusion latente; topologia interna no detallada |
-| Parametros totales | no disponible (el repo pesa 0,3 GB); los parametros entrenados en el fine-tune son 2,1 M |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no procesa texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (procesa imagenes); no disponible cualquier otra indicacion |
+| Arquitectura | VAE (autoencoder variacional) con decodificador completo y objetivo GAN de dos escalas PatchGAN; basado en Nanosaur2-670M |
+| Parametros totales | no disponible (el ajuste entrena aproximadamente 41,6M en el decodificador) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision generativa, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF u otras) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`nanosaur2_vae_gan.safetensors`) |
-| Modelo base | well9472/Nanosaur2-670M |
-| Relacion con el modelo base | fine-tune (base_model_relation: finetune) |
-| Estado del repo | 0 descargas, 0 likes, creado y actualizado el 2026-09-25 |
+| Formato de pesos | safetensors |
+| Canales latentes | 64 |
+| Factor de downsampling espacial | 16x |
+| Modelo base | well9472/Nanosaur2-670M (relacion: finetune) |
+| Tamano del repositorio | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune parcial de decodificador sobre el VAE de Nanosaur2-670M. La intervencion se limita a las dos etapas de mayor resolucion del decodificador y a la cabeza de salida, que suman 2,1 millones de parametros entrenables. El codificador y las etapas de menor resolucion del decodificador quedan congelados, de modo que el espacio latente no varia respecto al VAE original y la mejora se produce unicamente en la fase de decodificacion. El enfoque de decodificador parcial esta inspirado, segun el autor, en el texture-fix VAE de madebyollin para Qwen Image 2.1.
+El modelo es un VAE de decodificador completo que conserva el formato de state-dict original de Nanosaur2, con 64 canales latentes y un factor de reduccion espacial de 16x. El ajuste se inicializo a partir de una release previa con decodificador parcial y entreno todas las etapas del decodificador (aproximadamente 41,6M de parametros), manteniendo congelados el encoder y la normalizacion latente. Esto garantiza que los latentes generados por Nanosaur2 sigan siendo compatibles sin necesidad de recodificar imagenes ni modificar el nodo de carga en ComfyUI.
 
-El entrenamiento consta de 5.000 pasos sobre un conjunto de 7.796 ilustraciones, con una funcion de perdida compuesta por reconstruccion, LPIPS y una perdida adversaria (GAN). No se especifica el optimizador, la tasa de aprendizaje, el tamano de lote, la resolucion de entrenamiento ni la procedencia del dataset. El archivo publicado contiene el VAE completo en el formato original del modelo, no solo los pesos modificados, lo que permite sustituirlo directamente en un flujo de ComfyUI sin cambios adicionales.
+El entrenamiento utilizo 14.595 imagenes de entrenamiento y 64 imagenes de validacion reservadas, procedentes de dos colecciones locales de ilustracion no distribuidas. Se aplicaron recortes aleatorios de 512x512, batch size 1 con acumulacion de gradiente 4, learning rate de 1e-5 para el generador y 5e-5 para el discriminador. La funcion de perdida combina reconstruccion, VGG LPIPS y un objetivo PatchGAN de dos escalas con normalizacion espectral y regularizacion R1 perezosa, con un peso GAN que escala hasta 0,05. El discriminador solo se emplea durante el entrenamiento y no es necesario para inferencia. El checkpoint publicado corresponde al mejor paso 3.500 (EMA) de una ejecucion detenida en el paso 4.584.
 
 ## Capacidades
 
-- Codificacion de imagenes al espacio latente y decodificacion de latentes a imagen, con la misma interfaz que el VAE original de Nanosaur2-670M.
-- Mejora de la fidelidad perceptual en la reconstruccion, medida con LPIPS, especialmente en las resoluciones altas (512 px y 1024 px).
-- Integracion directa en ComfyUI: basta con copiar el archivo a `ComfyUI/models/vae/` y seleccionarlo en el nodo de carga de VAE del flujo de trabajo existente.
-- Compatibilidad total con los latentes generados por el modelo base, ya que el codificador no se ha modificado.
-- No soporta generacion de texto, razonamiento, codigo ni matematicas.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No es multilingue: no procesa ni genera lenguaje natural.
-- No incorpora modos especiales de pensamiento, vision semantica, audio ni voz. Su unica funcion es la conversion imagen-latente-imagen.
+- Decodificacion de latentes de Nanosaur2 a imagenes RGB con el decodificador mejorado.
+- Compatibilidad directa con latentes existentes: no requiere recodificar ni recalcular la normalizacion latente.
+- Integracion en ComfyUI mediante el nodo Load Nanosaur2, seleccionando el fichero en `ComfyUI/models/vae/`.
+- Uso en flujos de inpainting de Nanosaur2 junto con el paquete de nodos y el adaptador Nanosaur2-Inpaint-ControlNet.
+- Mejora de reconstruccion medida por LPIPS, L1 y PSNR respecto a la release anterior del mismo autor.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues: es un componente de vision, no un modelo linguistico.
+- No incorpora modo thinking, vision por prompt ni audio.
 
 ## Casos de uso
 
-- Actualizacion de flujos de trabajo existentes en ComfyUI: cualquier usuario que ya tenga un pipeline montado con Nanosaur2-670M puede sustituir el VAE original por este archivo sin reconfigurar nodos, y obtener la mejora de LPIPS de forma inmediata.
-- Generacion de ilustraciones a 1024 px: la mejora de LPIPS es comparable en ambas resoluciones (0,0098 a 1024 px frente a 0,0109 a 512 px), pero el impacto visual del decodificador se aprecia mas en salidas de alta resolucion, donde los artefactos de decodificacion son mas visibles.
-- Evaluacion comparativa de VAEs: el modelo sirve como punto de referencia para medir el efecto de entrenar solo el decodificador de alta resolucion, util en experimentos de destilacion o de reduccion de coste de entrenamiento.
-- Base para futuros fine-tunes de decodificador: al estar publicados los pesos completos y con licencia MIT, es un punto de partida razonable para probar otras combinaciones de perdidas o mas pasos de entrenamiento sobre el mismo subconjunto de capas.
-- Produccion de ilustracion con requisitos de fidelidad perceptual: estudios o pipelines que prioricen la ausencia de artefactos en texturas y bordes pueden integrarlo como decodificador fijo dentro de una cadena de generacion por lotes.
-- Investigacion sobre perdidas adversariales en VAEs: la combinacion de reconstruccion, LPIPS y GAN permite estudiar el equilibrio entre fidelidad pixel a pixel y realismo perceptual dentro del mismo modelo.
-- Verificacion de robustez ante sobreajuste: al haberse entrenado sobre un unico conjunto de 7.796 ilustraciones, resulta util para analizar hasta que punto un decodificador parcial generaliza a contenidos no vistos.
+- Restauracion de detalle en ilustraciones generadas con Nanosaur2: al sustituir el VAE por este checkpoint en ComfyUI, las imagenes decodificadas presentan menor LPIPS (0,085472 frente a 0,088095 a 512 px), lo que se traduce en una reconstruccion mas fiel de texturas y bordes finos en ilustracion.
+- Flujos de inpainting sobre latentes de Nanosaur2: el VAE actualizado se selecciona en el loader del workflow de Nanosaur2-Inpaint-ControlNet, permitiendo rellenar regiones enmascaradas y decodificar el resultado con el decodificador entrenado con GAN.
+- Produccion de ilustracion a 1024 px: la mejora relativa de LPIPS es mayor a 1024 (5,80% frente a 2,98% a 512), por lo que el checkpoint resulta mas adecuado para decodificar salidas de alta resolucion en pipelines de generacion de arte.
+- Evaluacion comparativa de decodificadores: investigadores pueden usar el par de checkpoints (release anterior y actual) para medir el efecto del ajuste GAN sobre la reconstruccion, con metricas ya publicadas en `validation_metrics.json`.
+- Integracion en herramientas de edicion basadas en latentes: al mantener el encoder y la normalizacion, se puede insertar en cadenas existentes de ComfyUI sin reentrenar ni recalibrar el resto del pipeline.
+- Prototipado de pipelines de difusion con requisitos de licencia permisiva: la licencia MIT del checkpoint y del modelo base facilita su inclusion en productos comerciales y en repositorios abiertos, siempre que se respeten las condiciones de atribucion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | VAE original (Nanosaur2-670M) | Nanosaur2-GAN-VAE | Variacion |
-|---|---|---|---|
-| LPIPS a 512 px | 0,1172 | 0,1063 | -0,0109 |
-| LPIPS a 1024 px | 0,1151 | 0,1053 | -0,0098 |
+Evaluacion del autor sobre imagenes reservadas identicas y latentes identicos, comparando la release anterior con la nueva. Menor LPIPS es mejor.
 
-Las cifras corresponden al conjunto de retencion declarado por el autor: 16 imagenes para la evaluacion a 512 px y 4 imagenes para la de 1024 px. El propio autor califica los cambios visuales como sutiles. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de ninguna otra prueba de lenguaje, ya que el modelo no es un modelo de lenguaje. Tampoco se han publicado FID, PSNR, SSIM ni mediciones de rendimiento en produccion.
+| Resolucion | Imagenes | LPIPS anterior | LPIPS nuevo | Reduccion relativa |
+|---|---:|---:|---:|---:|
+| 512 | 64 | 0,088095 | 0,085472 | 2,98% |
+| 1024 | 8 | 0,099396 | 0,093628 | 5,80% |
+
+El autor indica que LPIPS mejoro en 62 de 64 imagenes a 512 (dos empates) y en 8 de 8 a 1024, y que L1 medio y PSNR tambien mejoraron. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto, ya que el artefacto no es un modelo linguistico. Tampoco hay una ablacion con el termino GAN desactivado que aislé su contribucion.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 0,3 GB, por lo que el archivo de pesos es manejable en cualquier equipo con espacio en disco convencional.
-- VRAM estimada para el VAE: no disponible de forma oficial. A partir del tamano del archivo, es razonable estimar que la decodificacion del VAE por si sola cabe holgadamente en GPUs consumer con 4 GB o mas, aunque esta cifra es una inferencia y no un dato confirmado por el autor.
-- La VRAM total del sistema dependera del modelo de difusion principal (Nanosaur2-670M) y no del VAE, que representa una fraccion menor del consumo.
-- GPUs recomendadas: no especificadas por el autor. Cualquier GPU capaz de ejecutar el pipeline de Nanosaur2-670M (por ejemplo, RTX 3060 o superiores) puede utilizarla como decodificador.
-- Opciones de despliegue: ComfyUI de forma nativa, tal como indica el autor. Al ser un safetensors estandar, tambien es cargable con PyTorch y la libreria `safetensors` en scripts propios. No aplican vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,5 GB y el decodificador ajustado ronda 41,6M de parametros, por lo que la huella de pesos es reducida, pero la VRAM real depende de la resolucion de decodificacion y del resto del pipeline de Nanosaur2.
+- GPU recomendadas: no disponible; al tratarse de un componente de un pipeline de difusion, la GPU debe dimensionarse para el modelo base Nanosaur2-670M completo, no solo para el VAE.
+- Compatibilidad con GPU de consumo: probable en funcion del modelo base y de la resolucion; no se documenta una cifra concreta de VRAM.
+- Opciones de despliegue: ComfyUI con el nodo Load Nanosaur2; el autor no menciona vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Modelo base | Parametros entrenados | LPIPS a 512 px | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros ajustados | Contexto latente | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nanosaur2 VAE original | well9472/Nanosaur2-670M | no aplica (modelo preentrenado) | 0,1172 | MIT | incluido con el modelo base |
-| Nanosaur2-GAN-VAE | well9472/Nanosaur2-670M | 2,1 M | 0,1063 | MIT | Hugging Face, 0 descargas |
-| texture-fix VAE (madebyollin) | Qwen Image 2.1 | no disponible | no disponible | no disponible | Hugging Face |
+| Nanosaur2-GAN-VAE (levzalt) | VAE con decodificador completo y GAN | ~41,6M en decodificador | 64 canales, 16x downsampling | MIT | Hugging Face |
+| Nanosaur2-670M (well9472) | Modelo base de difusion | 670M (total del modelo base) | 64 canales, 16x downsampling | MIT | Hugging Face |
+| texture-fix-vae-for-qwen-image-2.1 (madebyollin) | VAE con correccion de texturas, inspiracion del enfoque | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparacion directa solo es posible frente al VAE original del modelo base, del que se conocen las cifras. El texture-fix VAE de madebyollin se cita unicamente como inspiracion metodologica, no como alternativa intercambiable, ya que esta entrenado para otro pipeline de difusion. No se dispone de datos de otros VAEs comparables en la informacion facilitada.
+No se dispone de datos de rendimiento comparables entre estos artefactos mas alla de la evaluacion interna del autor frente a su release anterior.
 
 ## Limitaciones y advertencias
 
-- La mejora declarada es sutil segun el propio autor, y la evaluacion se realizo sobre conjuntos de retencion muy reducidos: 16 imagenes a 512 px y 4 imagenes a 1024 px. La significacion estadistica de estas cifras es muy baja.
-- El repositorio no tiene ninguna descarga ni ningun like, por lo que no existe validacion independiente por parte de la comunidad.
-- Solo se han entrenado dos etapas del decodificador y la cabeza de salida. Al no modificarse el codificador, la mejora se limita a la decodificacion, y persistira cualquier limitacion introducida por el propio espacio latente del modelo base.
-- Riesgo de sobreajuste al conjunto de 7.796 ilustraciones empleado en el entrenamiento: no se documenta la composicion del dataset, su diversidad estilistica ni su procedencia.
-- El uso de una perdida GAN puede introducir artefactos locales o texturas sinteticas en segun que contenidos, aunque no se documentan analisis cualitativos al respecto.
-- No se especifican sesgos conocidos, comportamiento por dominio, ni resultados fuera del conjunto de retencion.
-- No es utilizable de forma autonoma: requiere siempre un modelo de difusion compatible (Nanosaur2-670M) para generar imagenes.
-- La licencia del derivado es MIT, y la model card indica que el modelo original tambien lo es. Aun asi, conviene verificar las condiciones del modelo base antes de un uso comercial, ya que la procedencia del dataset de entrenamiento no esta documentada.
-- No hay informacion sobre cuantizacion, por lo que no puede confirmarse su comportamiento en precision reducida.
+- Las mejoras de reconstruccion son modestas y se midieron sobre un holdout pequeno (64 imagenes a 512 y 8 a 1024) que ademas se uso para seleccionar el checkpoint, por lo que no demuestran generalizacion amplia.
+- No existe una ablacion con el termino GAN desactivado; no se puede afirmar que el GAN aporte textura significativa y las diferencias visuales pueden ser sutiles.
+- El conjunto de entrenamiento son dos colecciones locales de ilustracion no distribuidas, lo que puede introducir sesgos de estilo y dominio hacia ese tipo de imagenes.
+- El checkpoint publicado corresponde al paso 3.500 (EMA) de una ejecucion detenida en el paso 4.584; no es el resultado de un entrenamiento completado segun el plan original.
+- El encoder y la normalizacion latente estan congelados: el modelo no puede adaptarse a cambios en el espacio latente del modelo base.
+- El discriminador no se distribuye para inferencia; no es posible reproducir el entrenamiento adversarial solo con este repositorio.
+- Licencia MIT: permite uso comercial con atribucion, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre derechos de las imagenes de entrenamiento.
+- No hay informacion sobre sesgos, alucinacion o limitaciones de idioma porque el artefacto no genera texto; esas categorias no aplican.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/levzalt/Nanosaur2-GAN-VAE
-- Archivo de pesos: https://huggingface.co/levzalt/Nanosaur2-GAN-VAE/blob/main/nanosaur2_vae_gan.safetensors
-- Modelo base (well9472/Nanosaur2-670M): https://huggingface.co/well9472/Nanosaur2-670M
-- Texture-fix VAE de madebyollin, citado como inspiracion del enfoque de decodificador parcial: https://huggingface.co/madebyollin/texture-fix-vae-for-qwen-image-2.1
-- ComfyUI, entorno de destino del modelo: https://github.com/comfyanonymous/ComfyUI
-
-La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo: los enlaces obtenidos no guardan relacion con Nanosaur2, con VAEs ni con generacion de imagenes.
+- Modelo base Nanosaur2-670M: https://huggingface.co/well9472/Nanosaur2-670M
+- Paquete de nodos y adaptador de inpainting: https://huggingface.co/levzalt/Nanosaur2-Inpaint-ControlNet
+- VAE de referencia que inspiro el enfoque: https://huggingface.co/madebyollin/texture-fix-vae-for-qwen-image-2.1
+- Perfil del autor del ajuste: https://huggingface.co/levzalt

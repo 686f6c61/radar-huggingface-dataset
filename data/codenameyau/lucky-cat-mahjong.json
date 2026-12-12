@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - codenameyau/lucky-cat-mahjong",
-      "url": "https://github.com/codenameyau/lucky-cat-mahjong",
-      "snippet": "Logo & branding — Uses logo.png with a red-forward color palette matching the Lucky Cat brand Services — Large events, office workshops, business collaborations, and private lessons Editable rates — Pricing table managed via Pages CMS Customizable style guide — Fonts, primary/secondary colors, and accent colors all editable in the CMS Instagram — Links to @luckycat.mahjong"
-    },
-    {
-      "title": "lucky-cat-mahjong/README.md at master · codenameyau/lucky-cat ... - GitHub",
-      "url": "https://github.com/codenameyau/lucky-cat-mahjong/blob/master/README.md",
-      "snippet": "Lucky Cat Mahjong's Website. Contribute to codenameyau/lucky-cat-mahjong development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

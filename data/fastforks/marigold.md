@@ -2,109 +2,119 @@
 
 ## Resumen
 
-Marigold es un modelo de estimación de profundidad monocular que reformula la tarea como un problema de difusión generativa. Desarrollado originalmente por el grupo PRS-ETH (Ke et al., 2023), parte de un UNet de Stable Diffusion 2 afinado para denoisar un latente de profundidad condicionado por el latente de la imagen de entrada. El repositorio `fastforks/marigold` no contiene pesos: es una model card de empaquetado que referencia los pesos originales del autor y verifica su integridad mediante SHA-256.
+Marigold es un modelo de estimación de profundidad monocular (mono-depth) basado en difusión, desarrollado originalmente por el grupo PRS-ETH (Ke et al., 2023). El repositorio `fastforks/marigold` no contiene pesos: es una model card que actúa como envoltorio de distribución, descargando los pesos originales del autor (`prs-eth/marigold-depth-v1-1`) y verificándolos mediante SHA-256. La implementación se apoya en la librería `fastforks`, con dos backends de ejecución: `portable` (PyTorch) y `kernels` (kernels optimizados).
 
-La relevancia de esta ficha reside en que documenta una integración de inferencia optimizada (backends `portable` y `kernels`) sobre el checkpoint oficial `marigold-depth-v1-1`, con mejoras medibles de latencia (hasta 1,1x frente al backend portable y reducción del tiempo de primera llamada de 1,06 s a 0,52 s) manteniendo la precisión del código original (AbsRel de 0,0561 en NYUv2 frente a 0,0558 del original).
+Técnicamente, el modelo parte de un UNet de Stable Diffusion 2 afinado para eliminar ruido de un latente de profundidad condicionado por el latente de la imagen de entrada. La variante v1-1 emplea pocos pasos DDIM, lo que reduce el coste de inferencia respecto a la formulación original de muestreo completo. La salida es un mapa de profundidad o profundidad inversa, con tipo declarado en el campo `kind` del resultado: `metric` (metros), `scale_invariant`, `affine_invariant`, `affine_invariant_log` o `affine_invariant_inverse` (relativos, sin escala absoluta).
 
-El modelo resuelve la predicción de mapas de profundidad afín-invariantes a partir de una única imagen RGB, con salida de profundidad o profundidad inversa. Está pensado para investigación y prototipado; la licencia OpenRAIL++-M permite uso comercial con restricciones que deben propagarse.
+Su relevancia actual reside en que ofrece profundidad afín-invariante de alta calidad a partir de una sola imagen RGB, con soporte para resoluciones muy altas (probado hasta 3000x4000 píxeles) y un coste de memoria contenido (unos 3,0 GiB pico en fp16 sobre una RTX 5060 Ti de 16 GB). La licencia OpenRAIL++-M permite uso comercial con restricciones de uso que deben propagarse.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusión (Stable Diffusion 2) con VAE y text encoder; denoising de latente de profundidad condicionado por latente de imagen |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada: una imagen RGB de cualquier H x W >= 8, redimensionada o con padding interno) |
-| Tipos de cuantización | fp32 (original), fp16 (por defecto en backends portable/kernels); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (tarea de visión; el text encoder no se usa para condicionamiento lingüístico en la inferencia de profundidad) |
-| Licencia | CreativeML OpenRAIL++-M (LicenseRef-CreativeML-OpenRAIL-PlusPlus-M); código Apache-2.0 |
-| Formato de pesos | safetensors (`unet/diffusion_pytorch_model.safetensors`, `vae/diffusion_pytorch_model.safetensors`, `text_encoder/model.safetensors`) |
+| Arquitectura | UNet de difusión derivado de Stable Diffusion 2, condicionado por latente de imagen |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen H x W >= 8) |
+| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); no se documentan otras |
+| Idiomas soportados | no disponible (modelo de profundidad, sin procesamiento de lenguaje) |
+| Licencia | OpenRAIL++-M (CreativeML Open RAIL++-M) para pesos; Apache-2.0 para el código |
+| Formato de pesos | safetensors (unet, vae, text_encoder); no se distribuyen GGUF |
+| Modelo base | prs-eth/marigold-depth-v1-1 |
+| Pipeline | depth-estimation |
+| Entrada | una imagen RGB; opcionalmente intrínsecos K [3,3] en píxeles |
+| Salida | mapa de profundidad o profundidad inversa; `result.kind` indica la semántica |
+| Backends | portable, kernels |
+| Resolución de entrada | cualquier H x W >= 8, redimensionada o rellenada internamente |
 
 ## Arquitectura y entrenamiento
 
-Marigold es un modelo de difusión basado en el UNet de Stable Diffusion 2, reutilizado como denoiser sobre un espacio latente de profundidad. La imagen RGB se codifica en un latente que condiciona el proceso de denoising; el modelo genera el mapa de profundidad mediante un número reducido de pasos DDIM (variante v1-1, "few DDIM steps"). La salida es afín-invariante: requiere un ajuste posterior de escala y desplazamiento (o escala y shift en espacio de disparidad para modelos de profundidad inversa) para obtener valores métricos.
+Marigold es un modelo de difusión para profundidad monocular afín-invariante. Se construye sobre el UNet de Stable Diffusion 2, que se afina para denoizar un latente de profundidad condicionado por el latente de la imagen de entrada. La variante v1-1 utiliza pocos pasos DDIM en lugar del muestreo completo, lo que reduce sustancialmente el tiempo de inferencia. El pipeline incluye un VAE y un text encoder heredados de SD2, cuyos pesos también se descargan y verifican.
 
-El entrenamiento parte de Stable Diffusion 2 (subconjuntos de LAION-5B) y se afina sobre los datasets sintéticos Hypersim y Virtual KITTI 2, según los artículos de Marigold (arXiv 2312.02145 y 2505.09358). El repositorio de fastforks no reentrena: empaqueta los pesos del autor y valida paridad numérica contra las salidas doradas del código original en su commit fijado (`2bfbdea`). En CPU con float32 la diferencia máxima es <= 0,0001; en GPU con float16 la diferencia media es <= 1 % y el p99 <= 3 % respecto a la mediana del valor de referencia.
+El entrenamiento parte de Stable Diffusion 2 (subconjuntos de LAION-5B) y se afina sobre los conjuntos sintéticos Hypersim y Virtual KITTI 2, según los artículos de Marigold (arXiv 2312.02145 y 2505.09358). No se documenta en la información disponible el número exacto de tokens ni la composición detallada del dataset de afinado, ni si hubo RLHF o DPO (no aplica en un modelo de profundidad). La innovación principal es el enfoque de difusión para profundidad afín-invariante con pocos pasos, que combina la calidad de los modelos generativos con un coste de inferencia moderado.
 
 ## Capacidades
 
-- Estimación de profundidad monocular a partir de una sola imagen RGB.
-- Salida de mapa de profundidad o profundidad inversa (métrica solo en los modelos marcados como `metric`; `marigold-depth-v1-1` no se documenta como métrico).
-- Procesamiento de entradas de tamaño arbitrario con H x W >= 8, con redimensionado o padding interno.
-- Inferencia en dos backends: `portable` (PyTorch estándar) y `kernels` (kernels optimizados).
-- Verificación de integridad de pesos mediante SHA-256 contra la model card.
-- Ejecución en CPU (float32) y GPU (float16 por defecto).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, texto, visión general ni audio: es un modelo especializado exclusivamente en profundidad.
+- Estimación de profundidad monocular a partir de una única imagen RGB.
+- Producción de mapas de profundidad con distintas semánticas: métrica (metros), escala-invariante, afín-invariante, afín-invariante logarítmica y afín-invariante inversa.
+- Soporte de intrínsecos de cámara opcionales (`model(image, intrinsics=K)`) para modelos que los requieren; en esta variante concreta, la información disponible no detalla si usa intrínsecos.
+- Procesamiento de imágenes de resolución arbitraria (H x W >= 8), con redimensionado o relleno interno.
+- Ejecución en dos backends: `portable` (PyTorch) y `kernels` (kernels optimizados), con aceleración de hasta 1,6x frente a portable.
+- Compatibilidad con `torch.compile` y TensorRT (fp16), con reducciones de latencia adicionales.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Reconstrucción 3D y fotogrametría: a partir de una imagen única se obtiene un mapa de profundidad denso que puede proyectarse a nube de puntos; adecuado por su resolución de salida y su coste de inferencia contenido (324-458 ms en GPU consumer según resolución).
-- Realidad aumentada y sustitución de fondo: la profundidad afín-invariante permite segmentar primer plano y fondo en tiempo casi interactivo (351,7 ms a 1280x720 en backend portable) sin necesidad de sensores de profundidad.
-- Preprocesado para pipelines de visión: generar mapas de profundidad como entrada auxiliar para detección, segmentación o navegación en robótica ligera, donde no se dispone de LiDAR.
-- Síntesis de datos y aumento: producir profundidad de referencia para imágenes sintéticas o para aumentar datasets de entrenamiento de otros modelos de profundidad.
-- Efectos de desenfoque de profundidad (bokeh) en postproducción: la salida de profundidad permite aplicar desenfoque selectivo por distancia estimada en imágenes de resolución alta (probado hasta 3000x4000 con 3,0 GiB de pico en RTX 5060 Ti 16 GB).
-- Prototipado en investigación: validar hipótesis de estimación de profundidad con un checkpoint reproducible y paridad numérica verificada frente al código original, útil para comparativas controladas.
+- Reconstrucción 3D y fotogrametría: a partir de una sola imagen se obtiene un mapa de profundidad afín-invariante que puede usarse para generar nubes de puntos o mallas preliminares, útil en pipelines de captura con drones o escaneo de interiores donde no se dispone de estereoscopía.
+- Realidad aumentada y virtual: la profundidad por píxel permite ocluir objetos virtuales detrás de elementos reales en tiempo de ejecución; el modelo procesa imágenes de hasta 12 MP con unos 435 ms en backend `kernels`, adecuado para previsualización o generación offline.
+- Edición fotográfica con desenfoque selectivo: el mapa de profundidad permite aplicar efectos de bokeh sintético o separación de planos en postproducción, con la ventaja de funcionar sobre una única toma sin necesidad de hardware estéreo.
+- Segmentación y comprensión de escenas: la profundidad sirve como señal auxiliar para separar primer plano y fondo, mejorar la segmentación semántica o alimentar modelos de detección que se benefician de información geométrica.
+- Navegación de robots y vehículos autónomos en entornos controlados: la profundidad monocular complementa a los sensores activos (LiDAR, ultrasonidos) en caso de fallo o para densificar la percepción; el modelo cabe en GPUs de consumo y puede ejecutarse a bordo.
+- Generación de datasets sintéticos de profundidad: útil para aumentar datos de entrenamiento de otros modelos de visión que requieran pares imagen-profundidad, dado el bajo coste por imagen y la resolución soportada.
+- Previsualización en herramientas de modelado 3D: integración en flujos de trabajo de escultura digital o layout para obtener un proxy de profundidad rápido a partir de referencias fotográficas.
 
 ## Benchmarks y rendimiento
 
-Precisión en datasets públicos (AbsRel / delta1 tras ajuste de escala y shift por mínimos cuadrados, media sobre imágenes):
+Los datos disponibles son de latencia y memoria, no de precisión (métricas como RMSE o δ1 no se publican en la información proporcionada).
 
-| Variante | Dataset | Original | Portable | Kernels |
-|---|---|---|---|---|
-| `marigold-depth-v1-1` | NYUv2 test | 0,0558 / 0,9693 | 0,0561 / 0,9703 | 0,0561 / 0,9703 |
-| `marigold-depth-v1-1` | iBims-1 | 0,0498 / 0,9717 | 0,0499 / 0,9722 | 0,0499 / 0,9721 |
-| `marigold-depth-v1-1` | ETH3D two-view train left | 0,1075 / 0,8741 | 0,1141 / 0,8715 | 0,1141 / 0,8715 |
-| `marigold-depth-v1-1` | Middlebury 2014 trainingH left | 0,0409 / 0,9909 | 0,0413 / 0,9899 | 0,0413 / 0,9899 |
+| Escenario | Entrada | Tiempo (ms) | Memoria pico (MiB, alloc/reserved) |
+|---|---|---|---|
+| Sintético, portable | 994x1482 | 410 | 2776 / 2938 |
+| Sintético, kernels | 994x1482 | 261 | 2343 / 2500 |
+| Middlebury 2014, original fp32 | 994x1482 | 963 | 3414 / 3580 |
+| Middlebury 2014, portable | 994x1482 | 439 | no disponible |
+| torch.compile, portable | 994x1482 | 342 | 2341 / 2418 |
+| TensorRT fp16 | 994x1482 | 172 | 4263 / 4318 (engine + torch) |
+| Portable, 480x640 | 480x640 | 455,3 | 2898 / 3650 |
+| Kernels, 480x640 | 480x640 | 433,0 | 2636 / 3464 |
+| Portable, 720x1280 | 720x1280 | 351,7 | 2648 / 3306 |
+| Kernels, 720x1280 | 720x1280 | 324,3 | 2452 / 3070 |
+| Portable, 1080x1920 | 1080x1920 | 351,8 | 2661 / 3378 |
+| Kernels, 1080x1920 | 1080x1920 | 324,9 | 2465 / 3142 |
+| Portable, 12 MP 3000x4000 | 3000x4000 | 458,1 | 3033 / 3844 |
+| Kernels, 12 MP 3000x4000 | 3000x4000 | 435,6 | 2770 / 3552 |
 
-Latencia y memoria (RTX 5060 Ti 16 GB, sm_120; tiempo / pico asignado / pico reservado en MiB):
-
-| Modo | 640x480 | 1280x720 | 1920x1080 | 12 MP (4000x3000) |
-|---|---|---|---|---|
-| portable | 455,3 ms / 2898 / 3650 | 351,7 ms / 2648 / 3306 | 351,8 ms / 2661 / 3378 | 458,1 ms / 3033 / 3844 |
-| kernels | 433,0 ms / 2636 / 3464 | 324,3 ms / 2452 / 3070 | 324,9 ms / 2465 / 3142 | 435,6 ms / 2770 / 3552 |
-
-Middlebury 2014 (mitad, 994x1482): original fp32 975,6 ms; portable 408,07 ms; kernels 383,17 ms (1,1x frente a portable). Carga del modelo: 1,73 s (original), 8,20 s (portable), 1,10 s (kernels). Primera llamada: 1,06 s (original), 0,56 s (portable), 0,52 s (kernels). Medido el 2026-10-28 con torch 2.14.1+cu130.
+Tiempos de carga y primera llamada: carga de 1,32 s (original), 11,04 s (portable, 518x770) y 2,49 s (kernels, 518x770); primera llamada de 0,60 s (original), 0,89 s (portable) y 0,50 s (kernels). Preparación de `torch.compile`: 127 s en frío; construcción de ONNX + engine TensorRT: 285 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: pico asignado de 2,4-3,0 GiB en fp16 según resolución; reservado de 3,0-3,8 GiB. En CPU float32 el consumo no se documenta.
-- GPU recomendadas: cualquier GPU con >= 4 GiB de VRAM en fp16; probado en RTX 5060 Ti 16 GB (sm_120).
-- Cabe en GPU consumer: sí, en RTX 5060 Ti y modelos con VRAM similar o superior (RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4090).
-- Despliegue: backends propios `portable` (PyTorch) y `kernels` del paquete fastforks; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de profundidad).
-- Latencia: 324-458 ms por imagen en RTX 5060 Ti en resoluciones de 640x480 a 12 MP; 383-408 ms en 994x1482. Throughput no documentado.
-- Entradas grandes: probado hasta 3000x4000 con 3,0 GiB de pico asignado y 3,8 GiB reservado.
+- VRAM estimada: en fp16, alrededor de 2,3-3,0 GiB pico asignados según resolución (hasta 3,0 GiB en 12 MP con backend `kernels`); en fp32 original, unos 3,4 GiB pico a 994x1482.
+- GPU recomendadas: RTX 5060 Ti 16 GB (probada), RTX 4090, A100, H100. Cualquier GPU con al menos 4-6 GiB de VRAM libre puede ejecutar el modelo en fp16.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060, RTX 4060, RTX 5060 Ti); con 6 GB es ajustado pero viable a resoluciones moderadas.
+- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`), PyTorch nativo, `torch.compile`, TensorRT (fp16). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de profundidad).
+- Latencia: 172-458 ms por imagen según backend y resolución; throughput estimado de 2-6 imágenes por segundo en una RTX 5060 Ti 16 GB con backend `kernels`, dependiendo del tamaño de entrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto/entrada | Precisión NYUv2 (AbsRel) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Marigold depth v1-1 (fastforks) | Difusión (SD2 UNet) | no disponible | imagen RGB arbitraria >= 8x8 | 0,0561 | OpenRAIL++-M | pesos en prs-eth, card en fastforks |
-| Marigold depth v1-1 (original) | Difusión (SD2 UNet) | no disponible | imagen RGB arbitraria | 0,0558 | OpenRAIL++-M | Hugging Face prs-eth |
-| Otros modelos de profundidad monocular | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| fastforks/marigold (marigold-depth-v1-1) | Difusión (UNet SD2) | no disponible | imagen H x W >= 8 | OpenRAIL++-M | Hugging Face (card + pesos del autor) |
+| prs-eth/marigold-depth-v1-0 | Difusión (UNet SD2) | no disponible | imagen arbitraria | OpenRAIL++-M | Hugging Face |
+| Depth Anything V2 | Transformer (ViT) | no disponible en la información | imagen arbitraria | no disponible en la información | Hugging Face |
+| ZoeDepth | Transformer | no disponible en la información | imagen arbitraria | no disponible en la información | Hugging Face |
 
-No se dispone en la información proporcionada de datos de modelos alternativos (Depth Anything, MiDaS, ZoeDepth u otros) para establecer una comparativa cuantitativa fiable.
+La información proporcionada no incluye datos de precisión comparativos entre estos modelos, por lo que la comparación se limita a aspectos de arquitectura, licencia y disponibilidad. No se dispone de cifras de benchmarks de precisión para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de difusión: el ruido sembrado proviene de un generador de CPU y difiere del generador CUDA del código original para la misma semilla, por lo que la reproducibilidad exacta entre implementaciones no está garantizada.
-- Un módulo trazado o exportado no reutiliza el mismo flujo de aleatoriedad; la paridad verificada aplica solo a la ejecución estándar.
-- La salida es afín-invariante: requiere ajuste de escala y shift para uso métrico; no debe interpretarse como profundidad absoluta sin calibración.
-- ETH3D y Middlebury podrían estar en los datos de entrenamiento, por lo que sus métricas pueden estar infladas.
-- Riesgo de alucinación geométrica en escenas fuera de distribución (interiores sintéticos Hypersim y conducción Virtual KITTI 2 son el dominio de afinado).
-- Licencia OpenRAIL++-M: permite uso comercial pero con restricciones de uso que deben propagarse a derivados; los términos de los datos de entrenamiento no han sido verificados.
-- El repositorio fastforks no aloja pesos: depende de la disponibilidad de los enlaces del autor y de la verificación SHA-256 para garantizar integridad.
-- No soporta texto, tool calling ni agentes; cualquier uso fuera de estimación de profundidad queda fuera de su diseño.
-- No se documentan sesgos demográficos ni geográficos específicos, pero al derivar de LAION-5B y datasets sintéticos puede heredar sesgos de esos corpus.
+- El repositorio no contiene pesos: depende de la descarga desde `prs-eth/marigold-depth-v1-1` y de la verificación SHA-256; si el repositorio del autor cambia o desaparece, la reproducibilidad se ve afectada.
+- La licencia OpenRAIL++-M permite uso comercial pero impone restricciones de uso que deben propagarse a los derivados; los términos de los datos de entrenamiento (LAION-5B, Hypersim, Virtual KITTI 2) no se verifican en la card.
+- El modelo produce profundidad afín-invariante o escala-invariante en la mayoría de configuraciones; no garantiza metros absolutos salvo que se use un modelo métrico con intrínsecos correctos (esta variante no documenta ese modo).
+- Riesgo de alucinación geométrica en regiones ambiguas (superficies reflectantes, texturas repetitivas, oclusiones), inherente a los modelos de difusión.
+- No procesa lenguaje ni texto: no soporta tool calling, agentes ni razonamiento multi-paso.
+- El rendimiento en fp16 puede degradarse ligeramente frente a fp32; no se documentan métricas de precisión para cuantizaciones más agresivas (int8, int4).
+- La latencia depende fuertemente del backend y de la resolución; el backend `portable` tiene una carga inicial de 11 s, lo que puede ser problemático en entornos serverless con arranques frecuentes.
+- No se dispone de información sobre sesgos demográficos o geográficos del modelo; al entrenarse sobre Hypersim y Virtual KITTI 2 (entornos sintéticos), puede generalizar peor en escenas del mundo real muy distintas.
 
 ## Enlaces
 
 - Model card en Hugging Face: https://huggingface.co/fastforks/marigold
 - Pesos del autor: https://huggingface.co/prs-eth/marigold-depth-v1-1
-- Licencia del autor: https://huggingface.co/prs-eth/marigold-depth-v1-1/blob/9571e7123e258cf052b4e54241f17971c290e9a8/README.md
 - Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
 - Código original de Marigold: https://github.com/prs-eth/Marigold (commit `2bfbdea`)
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Paper Marigold (2023): arXiv 2312.02145
-- Paper Marigold v1-1 (2025): arXiv 2505.09358
+- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks
+- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/marigold/card.toml
+- Paper Marigold (arXiv 2312.02145): https://arxiv.org/abs/2312.02145
+- Paper Marigold v1-1 (arXiv 2505.09358): https://arxiv.org/abs/2505.09358
+- Evidencia de licencia: https://huggingface.co/prs-eth/marigold-depth-v1-1/blob/9571e7123e258cf052b4e54241f17971c290e9a8/README.md

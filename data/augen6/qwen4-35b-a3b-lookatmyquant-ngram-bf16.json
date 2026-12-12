@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "augen6/Qwen4-35B-A3B-LookAtMyQuant-ngram-bf16",
+  "slug": "augen6-qwen4-35b-a3b-lookatmyquant-ngram-bf16",
+  "author": "augen6",
+  "url": "https://huggingface.co/augen6/Qwen4-35B-A3B-LookAtMyQuant-ngram-bf16",
+  "created_at": "2026-12-12T05:00:56.000Z",
+  "updated_at": "2026-12-12T05:00:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "lookatmyquant",
+    "quantization",
+    "moe",
+    "cuda",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 40960917504,
+  "storage_human": "41.0 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

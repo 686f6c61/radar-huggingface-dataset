@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 337,
+  "downloads_30d": 372,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -55,6 +55,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Logic-grid puzzle solving",
+      "dataset": "LogicLoRA sealed test set (300 puzzles, 60 per tier)",
+      "metric": "Puzzles solved (%)",
+      "value": 22.33
+    },
+    {
+      "task": "Logic-grid puzzle solving",
+      "dataset": "LogicLoRA sealed test set (300 puzzles, 60 per tier)",
+      "metric": "Cell accuracy (%)",
+      "value": 57.23
+    }
+  ],
   "sources": []
 }

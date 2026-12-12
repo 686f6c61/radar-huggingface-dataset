@@ -2,108 +2,103 @@
 
 ## Resumen
 
-`manako/Detect-worksite-ppe-compliance-detection-probe-set-winner` es un modelo de detección de objetos orientado a la verificación de equipos de protección individual (EPI/PPE) en entornos de obra. No es un modelo de lenguaje: es un detector de visión por computador publicado como elemento de librería dentro de un pipeline de evaluación tipo subasta ("winner"), derivado del repositorio ganador `CVCompressor/ScoreVision_ppe01` en la revisión `2b598f9f3f6190971aa23641ba66cdb83f87cccb`. El autor del artefacto es el usuario `manako`, que lo empaqueta a partir del manifiesto `manak0/Detect-worksite-ppe-compliance-detection-probe-set`.
+Detect-worksite-ppe-compliance-detection-probe-set-winner es un modelo de deteccion de objetos publicado por el usuario manako en Hugging Face. No se trata de un modelo de lenguaje, sino de un detector especializado en equipos de proteccion individual (EPI) en entornos de obra: casco de seguridad, chaleco de alta visibilidad, guantes de proteccion y gafas de proteccion. El modelo se distribuye en formato ONNX y deriva de un repositorio ganador de una competicion de mineros dentro de una subred, identificado como `Fronex/ppe-007-7fc3`, que fue convertido en elemento de libreria mediante un puente de publicacion.
 
-El modelo detecta siete clases: persona, persona con EPI conforme, persona con EPI no conforme, casco de seguridad, chaleco de alta visibilidad, guantes de protección y gafas de protección. El runtime declarado es `ultralytics-yolo` y el artefacto se distribuye en formato ONNX, con un tamaño de pesos de aproximadamente 9,89 MB según el campo `score.size_mb` de la model card. Ese tamaño es coherente con una variante de escala "nano" de la familia YOLO, aunque la versión exacta y el número de parámetros no se documentan.
+Segun los metadatos de la model card, el modelo alcanza un mAP50 de aproximadamente 0,879 sobre un benchmark sintetico de tipo `synthetic_fixed`, con un tamano de artefacto de unos 9,88 MB. El repositorio completo ocupa 0,2 GB. El modelo esta etiquetado con el tipo de modelo `ultralytics-yolo`, lo que indica que la arquitectura subyacente es la familia YOLO de Ultralytics, aunque la model card no detalla la variante concreta (v5, v8, v11, etc.) ni el numero de parametros.
 
-Su relevancia es acotada y muy específica: sirve como referencia reproducible de un detector de EPI de bajo coste computacional para despliegue en edge. Ahora bien, la información publicada es mínima, no incluye licencia, no hay resultados de benchmarks útiles (la única métrica registrada es `performance_map50: 0.0` en un test sintético) y el repositorio no tiene descargas ni interacciones. Debe tratarse, por tanto, como un artefacto experimental, no como un modelo listo para producción.
+La relevancia de este modelo es acotada y practica: cubre un caso de uso muy concreto de seguridad laboral (deteccion de cumplimiento de EPI) y se publica como artefacto ligero y desplegable en formato ONNX. No obstante, la ausencia de documentacion tecnica detallada, licencia explicita y datos de entrenamiento limita seriamente su evaluacion rigurosa y su uso en produccion sin una validacion adicional por parte del integrador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional de detección de objetos de la familia Ultralytics YOLO (`ultralytics-yolo`); versión y variante concretas no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no procesa secuencias de texto) |
-| Tipos de cuantización | no disponible (se distribuye ONNX; no se documenta cuantización INT8/FP16) |
-| Idiomas soportados | no aplica / no disponible (las etiquetas de clase están en inglés: person, PPE compliant person, safety helmet, etc.) |
+| Arquitectura | YOLO (familia Ultralytics; variante concreta no disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX; cuantizaciones adicionales no documentadas) |
+| Idiomas soportados | no disponible (no aplica; las etiquetas de clase estan en ingles) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (tag `onnx`); tamaño de pesos ≈ 9,89 MB |
-| Tipo de elemento | `Detect` |
-| Tarea | Detección de objetos (object detection) |
-| Clases detectadas | person, PPE compliant person, PPE noncompliant person, safety helmet, high-visibility safety vest, protective gloves, protective eyewear |
-| Repositorio de origen | `CVCompressor/ScoreVision_ppe01` (revisión `2b598f9f3f6190971aa23641ba66cdb83f87cccb`) |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | ONNX |
+| Tipo de elemento | Detect |
+| Objetos detectados | casco de seguridad, chaleco de alta visibilidad, guantes de proteccion, gafas de proteccion |
+| Tamano del artefacto | ~9,88 MB |
+| Tamano del repo | 0,2 GB |
+| mAP50 (benchmark sintetico) | ~0,879 |
+| Metrica E reportada | ~0,0890 |
+| Revision de origen | 5faa806c4d6346822da92764602052e637839034 |
 
 ## Arquitectura y entrenamiento
 
-La model card solo declara el tipo de runtime (`ultralytics-yolo`) y el tipo de elemento (`Detect`). No se especifica si se trata de YOLOv5, YOLOv8, YOLO11 u otra variante, ni la escala del modelo (n, s, m, l, x). El tamaño del artefacto ONNX, de unos 9,89 MB, apunta a una red de escala pequeña, pero no hay confirmación documental. Tampoco se detalla la cabeza de detección, la resolución de entrada, el número de anclas ni si el modelo es anchor-free.
+La model card identifica el tipo de modelo en tiempo de ejecucion como `ultralytics-yolo`, lo que situa la arquitectura en la familia de detectores YOLO de una sola etapa, caracterizados por un backbone convolucional, un cuello de agregacion de caracteristicas y una cabeza de prediccion densa con anclas o sin anclas segun la variante. No se especifica la version concreta de YOLO, la profundidad ni el ancho del modelo, ni el numero de parametros. El artefacto publicado es un grafo ONNX de aproximadamente 9,88 MB, coherente con una variante pequena o media de la familia.
 
-No hay información sobre el conjunto de entrenamiento: ni número de imágenes, ni composición del dataset, ni procedencia (¿datasets públicos de construcción como SHWD o Roboflow PPE?, ¿datos propietarios?), ni técnicas de aumento de datos, ni proceso de ajuste fino. La model card únicamente indica que el artefacto proviene de la conversión de un "miner" ganador a elemento de librería, y que fue sometido a un benchmark de tipo `synthetic_fixed` ejecutado el 2026-10-19, cuyo resultado registrado es `performance_map50: 0.0` y `E: 0.0`.
-
-No se documenta ninguna innovación técnica (atención lineal, decodificación especulativa, destilación, etc.). Es un detector convolucional estándar empaquetado para inferencia ONNX.
+No hay informacion sobre el dataset de entrenamiento: no se detalla el numero de imagenes, la composicion por clase, las fuentes de datos, el regimen de aumento de datos ni si se aplico algun proceso de destilacion o ajuste fino. Los metadatos solo indican que el modelo proviene de un repositorio ganador de una competicion de mineros (`Fronex/ppe-007-7fc3`) y que fue convertido a elemento de libreria mediante un puente de publicacion con identificador `a4101b039ed9d4576ff712ee6ca43b2bba7c119b`. El unico dato de evaluacion disponible es un benchmark sintetico de tipo `synthetic_fixed` ejecutado el 2026-12-03, con mAP50 de 0,879 y metrica E de 0,089.
 
 ## Capacidades
 
-- Detección de personas en imágenes o fotogramas de vídeo.
-- Clasificación de cumplimiento de EPI a nivel de persona: distingue entre "PPE compliant person" y "PPE noncompliant person".
-- Detección de EPI individuales: casco de seguridad, chaleco de alta visibilidad, guantes de protección y gafas de protección.
-- Salida típica de detección de objetos: cajas delimitadoras con clase y puntuación de confianza (formato concreto no documentado).
-- Inferencia mediante runtime ONNX, lo que permite despliegue multiplataforma (CPU, GPU, aceleradores edge) sin dependencia del framework de entrenamiento.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo "thinking", visión descriptiva, audio ni multimodalidad generativa.
+- Deteccion de objetos en imagenes para cuatro clases de EPI: casco de seguridad, chaleco de alta visibilidad, guantes de proteccion y gafas de proteccion.
+- Inferencia en formato ONNX, lo que permite ejecucion con ONNX Runtime en CPU, GPU y aceleradores compatibles.
+- Salida de cajas delimitadoras y puntuaciones de confianza por clase, apta para su integracion en pipelines de vision por computador.
+- Uso previsto en tareas de verificacion de cumplimiento de seguridad laboral en obras y entornos industriales.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, procesamiento de lenguaje, audio ni vision multimodal.
+- No se documenta modo de razonamiento (thinking) ni etiquetas think.
 
 ## Casos de uso
 
-- Monitorización de obra en tiempo real con cámaras IP: el detector se ejecuta sobre fotogramas y genera alertas cuando aparece una caja "PPE noncompliant person" en una zona restringida; su tamaño reducido permite procesar varios flujos de vídeo en un solo dispositivo edge.
-- Despliegue en dispositivos de borde (Jetson Nano/Orin Nano, Raspberry Pi con acelerador Coral o similar): al tratarse de un ONNX de ~10 MB, es candidato para inferencia local sin conexión a la nube, lo que reduce latencia y evita enviar imágenes fuera del emplazamiento.
-- Auditoría post-hoc de grabaciones: procesamiento por lotes de archivos de vídeo para cuantificar la tasa de cumplimiento de EPI por turno, zona o cuadrilla, generando informes de seguridad laboral.
-- Filtrado previo en pipelines de anotación: usar el modelo como pre-etiquetador para reducir el coste de anotación humana en nuevas imágenes de obra, revisando y corrigiendo las cajas propuestas.
-- Integración en plataformas EHS (Environment, Health and Safety): el detector puede alimentar un servicio HTTP (por ejemplo, con ONNX Runtime o Triton) que registre infracciones y las vincule a partes de incidencia.
-- Control de acceso a zonas de riesgo: verificación de que un operario lleva casco y chaleco antes de habilitar el torno de entrada a una zona de excavación o de trabajo en altura.
-- Inspección con dispositivos móviles: aplicación de campo que captura una foto y devuelve un veredicto de cumplimiento, útil para inspectores de prevención que necesitan un primer cribado automático.
-- Prueba de concepto en investigación: servir como línea base reproducible de un detector de EPI de bajo coste para comparar con alternativas más pesadas.
+- Monitorizacion de cumplimiento de EPI en obra: el detector se aplicaria sobre fotogramas de camaras fijas o moviles para identificar si los trabajadores llevan casco, chaleco, guantes y gafas, generando alertas cuando falte algun elemento.
+- Auditoria de seguridad automatizada: procesamiento por lotes de imagenes historicas de una obra para estimar tasas de cumplimiento por turno, zona o cuadrilla, usando las cajas y confianzas del modelo como base de un informe.
+- Control de acceso en zonas de riesgo: integracion del modelo ONNX en un sistema de entrada que verifique el EPI antes de permitir el paso a areas con peligro de impacto o caida de objetos.
+- Analisis de video en tiempo real en el borde: al ser un artefacto ONNX de ~9,88 MB, puede desplegarse en dispositivos con recursos limitados (Jetson, mini-PC con GPU integrada) para inferencia local sin depender de la nube.
+- Revision de imagenes de inspeccion: preetiquetado de imagenes capturadas por inspectores para acelerar la anotacion y el triaje manual de incidencias de EPI.
+- Investigacion de incidentes: busqueda retrospectiva en archivos de video para localizar fotogramas donde no se detecta el EPI requerido, apoyando el analisis de causas de un accidente.
+- Integracion en plataformas de gestion de seguridad: exposicion del modelo como servicio de inferencia que otras aplicaciones (cuadros de mando, sistemas de tickets) consulten mediante API.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son los del benchmark sintético registrado en la model card:
+Los unicos datos disponibles provienen de un benchmark sintetico de tipo `synthetic_fixed`, ejecutado el 2026-12-03. No se han publicado resultados sobre conjuntos de datos publicos estandar (COCO, VOC, etc.) ni comparaciones con otros detectores en la informacion proporcionada.
 
-| Métrica | Valor | Contexto |
-|---|---|---|
-| performance_map50 | 0.0 | Benchmark `synthetic_fixed`, ejecutado el 2026-10-19 |
-| E (score de eficiencia) | 0.0 | Calculado a partir de `size_mb` y `performance_map50` |
-| size_mb | 9,893248 | Tamaño de los pesos |
+| Metrica | Valor |
+|---|---|
+| mAP50 (benchmark sintetico `synthetic_fixed`) | ~0,879 |
+| Metrica E | ~0,0890 |
+| Tamano del artefacto | ~9,88 MB |
+| Fecha del benchmark | 2026-12-03 |
 
-No se han publicado resultados de benchmarks en la información disponible (ni COCO, ni mAP sobre un conjunto de validación de EPI, ni precisión/recall por clase). El valor `performance_map50: 0.0` indica que el modelo no obtuvo detecciones correctas en la prueba sintética o que la métrica no se pobló correctamente; en cualquier caso, no permite acreditar calidad de detección.
+No se dispone de resultados de latencia, throughput ni curvas precision-recall en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Por el tamaño del artefacto (~9,89 MB en ONNX), es esperable que quepa holgadamente en cualquier GPU con 2 GB o más, e incluso que opere en CPU, pero no hay mediciones publicadas.
-- GPU recomendadas: no disponibles. Por escala, cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) sería suficiente para inferencia; para entrenamiento o ajuste fino se requeriría una GPU con al menos 8-12 GB, sin datos confirmados.
-- Cabe en GPU consumer: sí, con alta probabilidad, dado el tamaño del modelo; no confirmado por el autor.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), OpenCV DNN, TensorRT (previa conversión), Triton Inference Server, y el propio runtime Ultralytics si se conservan los pesos originales.
-- Latencia y throughput: no disponibles. No hay ningún dato de FPS ni de tiempo de inferencia en la información proporcionada.
-- Almacenamiento: el repositorio ocupa 0,0 GB según Hugging Face y los pesos ~9,89 MB, por lo que el despliegue es viable en dispositivos con almacenamiento muy limitado.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano del artefacto (~9,88 MB) y la familia YOLO, es previsible que quepa en GPUs con pocos GB de VRAM, pero no hay cifras confirmadas.
+- GPU recomendadas: no disponibles. Por el perfil del modelo, cabria esperar compatibilidad con GPUs de consumo (RTX 3060, RTX 4060, RTX 4090) y aceleradores embebidos, pero no esta documentado.
+- Cabe en GPU de consumo: probablemente si, dada la naturaleza ONNX y el tamano reducido, aunque no se confirma.
+- Opciones de despliegue: ONNX Runtime (CPU/GPU), TensorRT previa conversion, y en general cualquier runtime compatible con ONNX. No se documenta soporte nativo de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Detect-worksite-ppe-compliance-detection-probe-set-winner (este modelo) | no disponible | Detección sobre imagen; resolución no disponible | mAP50 0.0 en benchmark sintético | no disponible | Hugging Face, 0 descargas |
-| Ultralytics YOLO (variantes nano de la familia YOLOv8/YOLO11) | no disponible en esta ficha | Detección sobre imagen | No disponible en esta ficha | AGPL-3.0 / licencia comercial Ultralytics según su documentación | Amplia, con pesos públicos |
-| Detectores especializados de EPI en datasets públicos (por ejemplo, variantes entrenadas sobre SHWD) | no disponible en esta ficha | Detección sobre imagen | No disponible en esta ficha | Depende del repositorio | Variable en Hugging Face y GitHub |
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La model card no incluye referencias a otras variantes de YOLO, a detectores de EPI alternativos ni a resultados comparativos. Cualquier comparacion cuantitativa requeriria una evaluacion propia sobre un conjunto de validacion comun.
 
-No se dispone de datos verificados de los modelos alternativos dentro de la información proporcionada, por lo que la comparación cuantitativa (parámetros, mAP, latencia) no puede completarse. Cualquier comparación numérica adicional requeriría consultar las model cards de cada alternativa.
+| Modelo | Parametros | Contexto | mAP50 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Detect-worksite-ppe-compliance-detection-probe-set-winner | no disponible | no aplica | ~0,879 (sintetico) | no disponible | Hugging Face (ONNX) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Calidad no acreditada: la única métrica publicada es `performance_map50: 0.0`, lo que impide afirmar que el modelo detecte correctamente ninguna clase. No debe desplegarse sin una evaluación propia sobre un conjunto de validación representativo.
-- Licencia no especificada: al no declararse licencia, no hay autorización explícita para uso comercial, redistribución ni modificación. Es un riesgo legal directo para cualquier integración en producto.
-- Procedencia opaca: el modelo es el resultado de convertir un "miner ganador" de un pipeline de evaluación; no hay model card técnica del autor original ni documentación del dataset de entrenamiento.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no puede evaluarse el sesgo por tono de piel, género, tipo de indumentaria, condiciones de iluminación, climatología o tipo de obra. Es previsible un rendimiento degradado en escenarios nocturnos, con lluvia o con EPI de colores poco frecuentes.
-- Riesgo de falsos positivos y falsos negativos: en un contexto de seguridad laboral, un falso negativo (trabajador sin casco no detectado) o un falso positivo (alertas innecesarias) tiene consecuencias operativas y legales; se requiere supervisión humana.
-- Ambigüedad semántica de las clases: las etiquetas "PPE compliant person" y "PPE noncompliant person" implican un juicio de cumplimiento que depende de la normativa aplicable y de la definición usada al anotar; el modelo no verifica requisitos legales reales.
-- Sin soporte de texto ni de idiomas: no puede generar informes, explicaciones ni interactuar con usuarios; las etiquetas de salida están en inglés.
-- Resolución de entrada y umbrales de confianza no documentados: es necesario calibrar `conf` y `iou` (NMS) para cada despliegue, algo que la model card no aborda.
-- Repositorio sin tracción: 0 descargas y 0 likes, sin issues ni discusión pública que permitan validar su funcionamiento en entornos reales.
+- Ausencia de licencia explicita: no se indica la licencia del modelo, lo que impide determinar si el uso comercial esta permitido. Es un riesgo legal relevante para produccion.
+- Documentacion tecnica minima: no se especifican la variante de YOLO, el numero de parametros, el dataset de entrenamiento ni el proceso de ajuste, lo que dificulta evaluar su robustez y generalizacion.
+- Evaluacion limitada a un benchmark sintetico: el mAP50 de ~0,879 procede de un conjunto sintetico fijo (`synthetic_fixed`), no de datos reales de obra, por lo que puede no reflejar el rendimiento en condiciones reales de iluminacion, oclusion, angulos y diversidad de equipos.
+- Riesgo de falsos positivos y negativos en escenarios reales: sin datos de validacion sobre dominios reales, no se puede estimar la tasa de error por clase ni la calibracion de las confianzas.
+- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible evaluar sesgos por tipo de equipo, genero, tono de piel, condiciones de iluminacion o geografia.
+- Cobertura de clases limitada: solo cuatro clases de EPI; no cubre calzado de seguridad, proteccion auditiva, respiradores ni arneses, habituales en evaluaciones de cumplimiento completas.
+- Sin soporte documentado de idiomas ni de texto: las etiquetas de clase estan en ingles y el modelo no procesa lenguaje.
+- Fecha de creacion futura en los metadatos (2026-10-19) y benchmark de 2026-12-03: conviene verificar la procedencia y la integridad del artefacto antes de usarlo.
+- Procedencia de competicion: el modelo proviene de un repositorio ganador de una subred, sin garantia de reproducibilidad ni de mantenimiento posterior.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/manako/Detect-worksite-ppe-compliance-detection-probe-set-winner
-- Repositorio ganador de origen: https://huggingface.co/CVCompressor/ScoreVision_ppe01
-- Revisión concreta del repositorio de origen: https://huggingface.co/CVCompressor/ScoreVision_ppe01/tree/2b598f9f3f6190971aa23641ba66cdb83f87cccb
-- Elemento de manifiesto asociado: https://huggingface.co/manak0/Detect-worksite-ppe-compliance-detection-probe-set
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada. La búsqueda web realizada no devolvió resultados relevantes sobre este modelo.
+- Repositorio ganador de origen: https://huggingface.co/Fronex/ppe-007-7fc3
+- Elemento de manifiesto referenciado: manak0/Detect-worksite-ppe-compliance-detection-probe-set (no se dispone de URL directa en la informacion proporcionada)
+- Ultralytics (framework de la familia YOLO): https://github.com/ultralytics/ultralytics
+- ONNX Runtime: https://onnxruntime.ai/

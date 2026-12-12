@@ -1,94 +1,90 @@
 # manina-ai/Manina-4B-HD-1.1-GGUF
 
 ## Resumen
+Manina-4B-HD-1.1-GGUF es la distribucion oficial de cuantizaciones GGUF del modelo multimodal Manina-4B-HD-1.1, desarrollado por manina-ai. Se trata de un modelo vision-lenguaje de 4.326.350.848 parametros (~4,3B) especializado en GUI grounding y automatizacion de agentes moviles (computer-use). Su proposito es recibir una captura de pantalla junto con una instruccion en lenguaje natural y devolver la coordenada o caja delimitadora del elemento de la interfaz sobre el que hay que actuar.
 
-Manina-4B-HD-1.1-GGUF es la distribucion oficial en formato GGUF del modelo multimodal Manina-4B-HD-1.1, desarrollado por manina-ai. Se trata de un modelo vision-language de 4.326 millones de parametros especializado en GUI grounding: dada una captura de pantalla y una instruccion en lenguaje natural, devuelve las coordenadas del elemento de interfaz solicitado en forma de bounding box JSON con escala relativa 0-1000. La version 1.1 corrige el defecto de la 1.0, que decodificaba coordenadas mediante una cabeza espacial externa (`locator.safetensors`) que `convert_hf_to_gguf.py` no exportaba, provocando que las conversiones GGUF de terceros puntuaran 0 % en ScreenSpot-v2.
+La version 1.1 corrige el principal defecto de la 1.0: mientras que esta ultima decodificaba coordenadas mediante una cabeza externa (`locator.safetensors`) que `convert_hf_to_gguf.py` no exportaba, la 1.1 genera de forma nativa el objeto `{"bbox_2d": [x1, y1, x2, y2]}` en coordenadas relativas 0-1000 a traves de la chat completion multimodal estandar de `llama.cpp`, con un presupuesto de 1.280 tokens visuales inyectado en el proyector `mmproj`.
 
-El modelo esta pensado para agentes moviles y computer-use: automatizacion de telefonos, escritorio y navegador mediante clics inferidos a partir de capturas. La distribucion GGUF incluye el proyector visual `mmproj` (F16 de 641 MB o Q8_0 de 350 MB) con un presupuesto de 1.280 tokens visuales fijado internamente, y funciona con `llama-server`, LM Studio y Ollama usando el pipeline estandar de chat multimodal de `llama.cpp`.
-
-Su relevancia actual radica en que ofrece grounding de alta precision (hasta 94,21 % en el subconjunto movil de ScreenSpot-v2 con F16) en un paquete de 2,62 GB (Q4_K_M) que cabe en portatiles y Apple Silicon, con licencia de investigacion propia que restringe el uso comercial.
+El modelo esta pensado para ejecutarse en local sobre `llama.cpp`, LM Studio u Ollama, con cuantizaciones que van de 2,45 GB (Q4_K_S) a 8,07 GB (F16), lo que lo hace viable en portatiles y Apple Silicon. La relevancia actual radica en que ofrece un grounding de precision (94,01% en ScreenSpot-v2 mobile con Q8_0) sin depender de API externas, aunque su licencia `manina-research-1.0` condiciona el uso comercial.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal vision-language (base Qwen3.5, segun tags) con proyector visual `mmproj` y decodificador de grounding integrado |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (los ejemplos de `llama-server` usan `-c 4096`) |
+| Arquitectura | Vision-lenguaje transformer multimodal (base Qwen3.5 segun tags), con proyector visual `mmproj` y decodificador de grounding |
+| Parametros totales | 4.326.350.848 (~4,3B) |
+| Parametros activos | no disponible (no es MoE segun la informacion proporcionada) |
+| Longitud de contexto | no disponible (ejemplo de despliegue con `-c 4096`; presupuesto visual de 1.280 tokens en `mmproj`) |
 | Tipos de cuantizacion | Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0, F16; proyector visual en F16 y Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | manina-research-1.0 (license: other) |
-| Formato de pesos | GGUF (safetensors en el repo base) |
+| Licencia | manina-research-1.0 (etiquetada como `other`) |
+| Formato de pesos | GGUF (modelo base en safetensors: manina-ai/Manina-4B-HD-1.1) |
 
 ## Arquitectura y entrenamiento
+El modelo es un vision-language de tipo image-text-to-text construido sobre una base etiquetada como Qwen3.5, con un proyector visual (`mmproj`) que limita automaticamente la entrada de imagen a 1.280 tokens visuales. La salida de grounding se emite como JSON con la clave `bbox_2d` y cuatro valores en escala relativa 0-1000, lo que permite integrarlo con cualquier cliente compatible con OpenAI sin gramaticas personalizadas. La distribucion GGUF incluye por separado el proyector visual (`mmproj-F16.gguf` de 641 MB o `mmproj-Q8_0.gguf` de 350 MB) y el decodificador de texto y grounding.
 
-El modelo parte de una base Qwen3.5 (indicado en los tags) y anade un proyector visual que comprime la imagen a un maximo de 1.280 tokens visuales, integrado en el fichero `mmproj`. La innovacion clave de la version 1.1 es que el decodificador genera directamente la estructura `{"bbox_2d": [x1, y1, x2, y2]}` en coordenadas relativas 0-1000 mediante el chat multimodal estandar de `llama.cpp`, sin depender de cabezas de lectura espacial externas. Esto elimina la necesidad de gramaticas personalizadas: la evaluacion reportada se hizo con `llama-server` en modo greedy (`temperature=0`) y sin gramatica custom, obteniendo un 100 % de tasa de JSON valido en las tres cuantizaciones evaluadas.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona el articulo arXiv:2612.00985 como referencia tecnica del modelo base, pero no detalla el proceso de entrenamiento en el texto proporcionado. La variante con `manina_hd.py` sobre el repo safetensors ofrece lectura espacial en una sola pasada con puntuaciones de confianza calibradas de presencia e IoU, capacidad que no se traslada al GGUF.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. La model card unicamente referencia el paper arXiv:2612.00985 y menciona que la version 1.1 elimina la dependencia de la cabeza espacial externa de la 1.0, pasando a una generacion nativa de coordenadas dentro del flujo estandar de chat multimodal de `llama.cpp`.
 
 ## Capacidades
-
-- GUI grounding: localiza elementos de interfaz en capturas de pantalla y devuelve bounding boxes en JSON con coordenadas relativas 0-1000.
-- Agentes moviles: identificacion de botones, iconos y campos de texto en pantallas de telefono (evaluado en el subconjunto movil de ScreenSpot-v2).
-- Computer-use en escritorio y web: grounding sobre capturas de escritorio y paginas web.
-- Entrada multimodal imagen-texto: pipeline `image-text-to-text` con proyector visual integrado.
-- Salida estructurada: genera JSON valido de forma consistente (100 % de tasa reportada) sin gramaticas forzadas.
-- Integracion con API compatible OpenAI mediante `llama-server` (`/v1/chat/completions`).
-- Compatibilidad con LM Studio y Ollama, ademas de la CLI `llama-mtmd-cli`.
-- No se documentan capacidades de tool calling, razonamiento multi-paso generico, audio ni modo thinking; el foco es el grounding visual.
+- GUI grounding: localizacion de elementos de interfaz sobre capturas de pantalla, devolviendo cajas `bbox_2d` en escala 0-1000.
+- Agentes moviles y computer-use: interpretacion de instrucciones en lenguaje natural para decidir donde pulsar en Android o iOS.
+- Salida JSON estructurada con tasa de validez del 100% en las cuantizaciones evaluadas (F16, Q8_0, Q4_K_M).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con soporte de conversacion multi-turno.
+- Integracion con API compatible con OpenAI (`/v1/chat/completions`) a traves de `llama-server`.
+- Compatibilidad declarada con `llama.cpp`, Ollama y LM Studio.
+- Capacidades de tool calling, agentes multi-paso y multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
-
-- Automatizacion de telefonos: un agente captura la pantalla, pide al modelo la bounding box del boton objetivo y ejecuta el toque en las coordenadas calculadas; el ejemplo del repo `esp32-iphone-agent` demuestra su uso sobre hardware real.
-- Testing de aplicaciones moviles: generar toques automatizados sobre builds de CI para pruebas de regresion de UI, usando Q4_K_M (2,62 GB) en runners con GPU modesta.
-- RPA de escritorio: sustituir selectores fragiles por grounding visual en flujos de oficina (formularios, menus, dialogos) que cambian de posicion entre versiones.
-- Navegacion web asistida: localizar enlaces, botones de envio o campos de busqueda en capturas de paginas para agentes de navegador.
-- Asistentes de accesibilidad: traducir instrucciones en lenguaje natural a coordenadas de clic para usuarios con dificultades motoras.
-- Prototipado en portatil: con Q4_K_M o Q4_K_S y `mmproj-Q8_0` (350 MB) se puede desplegar en Apple Silicon o portatiles con poca VRAM para iterar prompts de grounding sin infraestructura dedicada.
-- Evaluacion comparativa de agentes: usar las tasas reportadas por cuantizacion (F16, Q8_0, Q4_K_M) para medir la perdida de precision al comprimir en pipelines de investigacion.
+- Automatizacion de pruebas de interfaz movil: el modelo recibe una captura de pantalla y una instruccion ("abrir Ajustes y activar Wi-Fi") y devuelve la caja del elemento a pulsar, integrándose en frameworks de test end-to-end de apps Android e iOS.
+- Agentes de accesibilidad: un asistente que traduce ordenes habladas o escritas en acciones concretas sobre la pantalla del dispositivo, usando el grounding para localizar botones e iconos con 94,01% de acierto en ScreenSpot-v2 mobile (Q8_0).
+- RPA sobre aplicaciones sin API: automatizacion de flujos en aplicaciones de escritorio o web donde no existe interfaz programatica, apoyandose en el grounding de elementos visuales (88,10% en el split web con Q8_0).
+- Asistente de soporte remoto: dado un screenshot enviado por un usuario, el modelo identifica el control relevante para guiarle paso a paso en la resolucion de un problema.
+- Automatizacion de tareas en portatiles: con la cuantizacion Q4_K_M (2,62 GB) el modelo cabe en equipos con GPU consumer o Apple Silicon, permitiendo ejecutar agentes locales sin enviar capturas a la nube.
+- Generacion de datasets de grounding: uso del modelo para etiquetar automaticamente capturas de pantalla con cajas delimitadoras, aprovechando la salida JSON nativa y la tasa de validez del 100%.
+- Prototipado de agentes computer-use en investigacion: despliegue con `llama-server` y cliente OpenAI para experimentar con politicas de actuacion sobre GUI sin coste de API.
 
 ## Benchmarks y rendimiento
+Resultados verificados en ScreenSpot-v2 (1.272 items) con `llama-server` estandar, `temperature=0` y `mmproj-F16.gguf`:
 
-Resultados verificados en ScreenSpot-v2 (1.272 items) con `llama-server` estandar, `temperature=0` y `mmproj-F16`:
-
-| Cuantizacion | Tamano (+ mmproj F16) | JSON valido | Movil texto (290) | Movil icono (211) | Movil total (501) | Escritorio (334) | Web (437) | Total (1.272) |
+| Cuantizacion | Tamano (+ mmproj-F16) | JSON valido | Mobile Text (290) | Mobile Icon (211) | Mobile Total (501) | Desktop (334) | Web (437) | Total (1.272) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| F16 | 8,07 GB | 100,00 % | 97,59 % | 89,57 % | 94,21 % (472) | 94,01 % (314) | 88,33 % (386) | 92,14 % (1172) |
-| Q8_0 | 4,29 GB | 100,00 % | 97,59 % | 89,10 % | 94,01 % (471) | 93,71 % (313) | 88,10 % (385) | 91,90 % (1169) |
-| Q4_K_M | 2,62 GB | 100,00 % | 97,24 % | 89,10 % | 93,81 % (470) | 93,11 % (311) | 88,56 % (387) | 91,82 % (1168) |
+| F16 | 8,07 GB | 100,00% | 97,59% | 89,57% | 94,21% (472) | 94,01% (314) | 88,33% (386) | 92,14% (1172) |
+| Q8_0 | 4,29 GB | 100,00% | 97,59% | 89,10% | 94,01% (471) | 93,71% (313) | 88,10% (385) | 91,90% (1169) |
+| Q4_K_M | 2,62 GB | 100,00% | 97,24% | 89,10% | 93,81% (470) | 93,11% (311) | 88,56% (387) | 91,82% (1168) |
 
-La degradacion de F16 a Q4_K_M es de apenas 0,32 puntos porcentuales en el total, lo que indica que la cuantizacion de 4 bits es practicamente equivalente para esta tarea. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje general.
+No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 3,3 GB con Q4_K_M + `mmproj-F16` (2,62 + 0,64 GB) y unos 5 GB con Q8_0 + `mmproj-F16`; la variante Q4_K_S + `mmproj-Q8_0` baja a unos 2,8 GB.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas (RTX 3060, RTX 4060, RTX 4090) para Q4_K_M; A100/H100 no son necesarias dado el tamano, pero aceleran el throughput en despliegues concurrentes.
-- Cabe en GPU consumer: si, en RTX 3060/4060 en adelante; tambien en Apple Silicon con memoria unificada.
-- Opciones de despliegue: `llama-server` (API compatible OpenAI), `llama-mtmd-cli`, LM Studio y Ollama; requiere una build reciente de `llama.cpp` con soporte `qwen35`.
-- Latencia y throughput: no disponibles en la informacion proporcionada; los ejemplos recomiendan `max_tokens=32` y `temperature=0` para minimizar la generacion.
+- VRAM estimada: aproximadamente 3 GB con Q4_K_S (2,45 GB) + `mmproj-Q8_0` (350 MB); alrededor de 3,3 GB con Q4_K_M (2,62 GB) + `mmproj-F16` (641 MB); cerca de 5 GB con Q8_0 (4,29 GB) + `mmproj-F16`; en torno a 8,8 GB con F16 (8,07 GB) + `mmproj-F16`.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM para Q4_K_M; RTX 3060/4060, RTX 4090, A100 o H100 para las variantes de mayor precision. La model card menciona explicitamente portatiles y Apple Silicon como destino de la Q4_K_M.
+- Cabe en GPU consumer: si, con las cuantizaciones Q4 y Q5 en tarjetas de 6-8 GB; Q8_0 requiere 8 GB o mas.
+- Opciones de despliegue: `llama.cpp` (`llama-server` con API compatible con OpenAI), Ollama y LM Studio. Requiere una build reciente de `llama.cpp` con soporte para `qwen35`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia de categoria, los modelos de GUI grounding de tamano similar (4B) suelen publicarse contra ScreenSpot-v2; sin embargo, no se aportan cifras de terceros que permitan una comparacion rigurosa.
 
-No se dispone en la informacion proporcionada de datos de otros modelos de grounding (parametros, contexto, benchmarks) para una comparacion cuantitativa fiable. Como referencia cualitativa, el propio autor senala que las conversiones GGUF de terceros de la version 1.0 puntuaban 0 % en ScreenSpot-v2 frente al 92,14 % de esta 1.1, lo que ilustra la dependencia del pipeline de conversion. Comparativa con alternativas externas: no disponible.
+| Modelo | Parametros | Contexto | ScreenSpot-v2 mobile | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Manina-4B-HD-1.1 (Q8_0) | ~4,3B | no disponible | 94,01% | manina-research-1.0 | GGUF en HF, API Lite de pago |
+| Alternativas de grounding 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Licencia manina-research-1.0: restricciones para uso comercial; existe una API comercial aparte (Manina Lite, 640 tokens) para ese fin. Revisar el fichero LICENSE antes de desplegar en produccion.
-- El modelo esta especializado en grounding de UI; no es un asistente general y no se documentan capacidades de razonamiento, codigo o matematicas.
-- Los benchmarks reportados son de ScreenSpot-v2, un conjunto acotado; el rendimiento en interfaces fuera de distribucion (apps nativas raras, temas oscuros inusuales, resoluciones extremas) puede degradarse.
-- La tasa de acierto en iconos moviles (89-90 %) es notablemente inferior a la de texto (97-98 %), por lo que los flujos con iconos ambiguos requieren verificacion.
-- El contexto de inferencia en los ejemplos es de 4.096 tokens; no se documenta la ventana maxima real del modelo base.
-- Riesgo de alucinacion de coordenadas: el modelo siempre devuelve un JSON valido, pero la caja puede no corresponder al elemento si este no existe en la captura; conviene validar con IoU o con la cabeza de confianza del repo safetensors.
-- Idiomas soportados no disponibles: no se puede garantizar el comportamiento con instrucciones en castellano sin evaluacion previa.
-- La build de `llama.cpp` debe soportar `qwen35`; versiones antiguas pueden fallar al cargar el modelo o el proyector.
+- Licencia `manina-research-1.0`: es una licencia de investigacion; el uso comercial requiere revisar el archivo LICENSE y, segun la model card, se ofrece una API comercial (Manina-4B-Lite) como alternativa. No se garantiza permiso de uso comercial del modelo abierto.
+- La version 1.0 de este modelo producia 0% de acierto en conversiones GGUF de terceros por la cabeza espacial externa; es imprescindible usar los GGUF oficiales de la 1.1.
+- La salida se limita al formato `bbox_2d` en escala 0-1000; no se documentan otras tareas de vision (descripcion de imagen, OCR, VQA) en la informacion disponible.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos; al ser un modelo de grounding, los errores se manifiestan como coordenadas incorrectas sobre la interfaz.
+- Requiere una build reciente de `llama.cpp` con soporte `qwen35`; versiones antiguas pueden no cargar el modelo.
+- El contexto de despliegue de referencia es 4096 tokens con un presupuesto visual de 1.280 tokens; capturas de muy alta resolucion o conversaciones largas pueden exceder ese margen.
+- La model card incluye promocion de la API de pago del autor; conviene evaluar si el despliegue local cubre las necesidades antes de adoptar el servicio externo.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/manina-ai/Manina-4B-HD-1.1-GGUF
-- Repo base safetensors: https://huggingface.co/manina-ai/Manina-4B-HD-1.1
-- Articulo: https://arxiv.org/abs/2612.00985
+- Hugging Face (GGUF): https://huggingface.co/manina-ai/Manina-4B-HD-1.1-GGUF
+- Modelo base (safetensors): https://huggingface.co/manina-ai/Manina-4B-HD-1.1
+- Paper: https://arxiv.org/abs/2612.00985
 - Demo interactiva: https://huggingface.co/spaces/henryht11111/Manina-4B-HD-1.0-Demo
-- Agente movil ESP32/iPhone: https://github.com/onehumanbeing/esp32-iphone-agent
-- API comercial Manina Lite: https://manina.ai/llm
-- Licencia: https://huggingface.co/manina-ai/Manina-4B-HD-1.1-GGUF/blob/main/LICENSE
+- Repositorio de agente movil (ESP32 / iPhone): https://github.com/onehumanbeing/esp32-iphone-agent
+- CLI de Manina: https://manina.ai/cli
+- Documentacion de la API: https://manina.ai/llm/docs
+- Precios de la API: https://manina.ai/pricing
+- API Lite: https://manina.ai/llm

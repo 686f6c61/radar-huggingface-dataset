@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Scoredit-scan es un paquete de modelos ONNX orientado al reconocimiento óptico de partituras musicales (OMR, *optical music recognition*) que se ejecuta íntegramente en el navegador. Lo publica el desarrollador hikashop-nicolas como parte del proyecto [scoredit](https://github.com/hikashop-nicolas/scoredit), una librería JavaScript para leer partituras escaneadas o fotografiadas y convertirlas en un documento editable. El repositorio no contiene un modelo entrenado desde cero, sino una conversión de los *checkpoints* ya publicados por el proyecto oemer (BreezeWhite, licencia MIT) al formato onnxruntime-web, sin reentrenamiento.
+scoredit-scan es un conjunto de modelos ONNX para reconocimiento óptico de partituras (OMR, optical music recognition) pensado para ejecutarse integramente en el navegador del usuario mediante onnxruntime-web. Lo publica el desarrollador hikashop-nicolas como parte de su proyecto scoredit, una libreria JavaScript de lectura de partituras escaneadas o fotografiadas, integrada a su vez en la aplicacion Omnitext. No es un modelo de lenguaje: es un pipeline de vision por computador especializado en segmentar simbolos musicales (cabezas de nota, plicas, silencios, claves, armaduras) sobre imagenes de paginas de partitura.
 
-El contenido son tres artefactos: la red de segmentación de símbolos de oemer (`oemer-symbols.onnx`, 38,4 MB), su versión cuantizada a int8 (`oemer-symbols-int8.onnx`, 10,3 MB) y los cuatro clasificadores SVM de oemer exportados a JSON (`oemer-classifiers.json`, 5,9 MB). La red detecta plicas, silencios, cabezas de nota, claves y armaduras; las líneas del pentagrama las localiza el propio scoredit mediante procesamiento de imagen clásico, no con una red neuronal.
+El repositorio contiene dos familias de modelos. Por un lado, los checkpoints originales del proyecto oemer de BreezeWhite (red de segmentacion de simbolos seg_net y cuatro clasificadores SVM), convertidos a ONNX e int8 sin reentrenamiento. Por otro, una red pequena propia de 1,75 millones de parametros, destilada a partir de la salida de seg_net, disponible en version base y en version v2 que anade puntos de aumento y numeros de tresillo. Los pesos ocupan entre 1,8 MB y 38,4 MB segun la variante, lo que permite inferencia local en moviles y portatiles sin GPU.
 
-Su relevancia es práctica: permite OMR sin servidor, con los pesos descargados bajo consentimiento del usuario y ejecutados en su dispositivo (WebGPU o WebAssembly). El autor documenta una precisión aproximada del 80 % en alturas y del 72 % en altura y duración combinadas sobre un banco de pruebas de 14 páginas, con unos 70 segundos por página en un portátil de 2019 usando WebGPU. El resultado se plantea explícitamente como un borrador a corregir, no como transcripción definitiva.
+La relevancia actual del modelo reside en su enfoque de privacidad y despliegue en el borde: los modelos se descargan tras consentimiento explicito y se ejecutan en el dispositivo, sin enviar imagenes de partituras a servidores. La red pequena es entre 15 y 25 veces mas rapida que seg_net y lee al menos igual de bien, lo que la hace practica para aplicaciones web interactivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de segmentación de símbolos (seg_net de oemer) exportada a ONNX; clasificadores SVM externos en JSON |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
-| Tipos de cuantizacion | float32 (38,4 MB) e int8 (10,3 MB) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Red neuronal convolucional de segmentacion de simbolos (seg_net de oemer) y red pequena destilada de 1,75 M de parametros; clasificadores SVM exportados a JSON |
+| Parametros totales | 1,75 M en scoredit-symbols-small; no disponible para oemer-symbols (seg_net) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de texto); entrada de tamano libre en la red pequena, tiles en modo "strips" |
+| Tipos de cuantizacion | float32 (ONNX original) e int8 (cuantizado con herramientas de onnxruntime) |
+| Idiomas soportados | No disponible (no es un modelo linguistico) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (onnxruntime-web) y JSON para los clasificadores |
-| Tamano del repositorio | 0,0 GB (artefactos de 38,4 MB, 10,3 MB y 5,9 MB) |
-| Entrada / salida | imagen de partitura a texto/símbolos musicales (pipeline image-to-text) |
-| Dataset de entrenamiento | DeepScoresV2 (CC BY 4.0) |
+| Formato de pesos | ONNX (onnxruntime-web); clasificadores en JSON |
 
 ## Arquitectura y entrenamiento
 
-La red de símbolos es la `seg_net` de oemer, una red de segmentación de imágenes que produce máscaras para plicas y silencios, cabezas de nota, claves y armaduras. Sobre esas máscaras, scoredit aplica sus propios algoritmos de imagen para localizar el pentagrama y reconstruir la notación, y los cuatro clasificadores SVM de oemer (claves, silencios, silencios por encima de una corchea y alteraciones sostenido/bemol/becuadro) refinan la clasificación de los símbolos detectados. Los SVM se exportaron de scikit-learn a JSON y la red se convirtió a ONNX con las herramientas de onnxruntime; la copia int8 se cuantizó con esas mismas herramientas.
+El componente principal heredado de oemer es seg_net, una red convolucional de segmentacion que produce mapas de simbolos para plicas y silencios, cabezas de nota, claves y armaduras. Se distribuye en float32 (38,4 MB) y en int8 (10,3 MB). Los cuatro clasificadores SVM de oemer (claves, silencios, silencios sobre corchea, y sostenido/bemol/becuadro) se exportan a JSON (5,9 MB) y complementan la salida de la red. No hay reentrenamiento: son los checkpoints publicados por BreezeWhite convertidos a onnxruntime-web. La red de pentagramas de oemer (unet_big) no se incluye porque se entreno con CVC-MUSCIMA, un dataset con licencia solo para investigacion no comercial; las lineas de pentagrama las detecta el propio procesamiento de imagen de scoredit.
 
-No hubo reentrenamiento: son los *checkpoints* publicados por oemer, entrenados sobre DeepScoresV2 (Tuggener, Satyawan, Pacha, Schmidhuber, Stadelmann; CC BY 4.0). El autor señala explícitamente que la red de pentagramas de oemer (`unet_big`) no se incluye porque se entrenó sobre CVC-MUSCIMA, un dataset con licencia solo para investigación no comercial; en su lugar, scoredit detecta las líneas del pentagrama con procesamiento de imagen propio. No se documentan en la información disponible detalles sobre número de tokens, composición exacta del dataset ni fases de RLHF o DPO (no aplicables a este tipo de modelo).
+La red pequena (scoredit-symbols-small) se destilo de seg_net: se entreno usando la propia salida de seg_net como etiqueta, sin anotacion manual, sobre paginas renderizadas con MuseScore 4 en cinco fuentes musicales y con dano de escaneo simulado (rotacion, perspectiva, desenfoque, ruido, JPEG, iluminacion desigual, transparencia, umbralizado). Las paginas provienen de 24 partituras: 15 del corpus OpenScore (Lieder y cuartetos de cuerda, CC0), 6 archivos de prueba de OpenSheetMusicDisplay (BSD-3) y 3 partituras de guitarra publicadas por usuarios en musescore.com. La version v2 parte de la red pequena y anade dos salidas: puntos de aumento y numeros de tresillo (6 clases en total). Para etiquetarlas se renderizaron de nuevo las mismas 24 partituras con MuseScore dibujando los puntos de aumento en rojo y los numeros y corchetes de tresillo en azul; esos colores son las etiquetas de las dos clases nuevas, mientras que las otras cuatro usan las etiquetas de seg_net, y la primera red pequena supervisa esas cuatro durante el entrenamiento para evitar deriva. Los scripts estan en `scripts/scan-student/` del repositorio scoredit.
 
 ## Capacidades
 
-- Reconocimiento óptico de partituras impresas o fotografiadas: detección de cabezas de nota, plicas, silencios, claves y armaduras.
-- Clasificación de alteraciones (sostenido, bemol, becuadro) y de silencios, incluidos los situados por encima de una corchea.
-- Localización de líneas de pentagrama mediante procesamiento de imagen propio de scoredit.
-- Conversión de imagen a documento musical editable (pipeline image-to-text) a través de la función `readScanScore`.
-- Ejecución en el navegador del usuario con onnxruntime-web, tanto en WebGPU como en WebAssembly.
-- Variante int8 pensada para teléfonos y WebAssembly sin aceleración gráfica.
-- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües.
+- Segmentacion de simbolos musicales en imagenes de partituras escaneadas o fotografiadas: cabezas de nota, plicas, silencios, claves y armaduras.
+- Clasificacion de simbolos mediante SVM: claves, silencios, silencios sobre corchea y alteraciones (sostenido, bemol, becuadro).
+- Deteccion de puntos de aumento y numeros de tresillo en la variante v2.
+- Entrada de tamano libre en la red pequena mediante modo `tiles: "strips"`.
+- Ejecucion en navegador con onnxruntime-web, incluyendo WebAssembly de un solo hilo y dispositivos moviles.
+- Cuantizacion int8 con precision equivalente a float32 segun el autor.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo de vision especializado en notacion musical.
 
 ## Casos de uso
 
-- Digitalización de partituras en el navegador: un músico sube una foto o un escaneo y obtiene un borrador editable sin enviar la imagen a ningún servidor, ya que los pesos se descargan y se ejecutan en el dispositivo.
-- Edición y corrección asistida: el resultado se plantea como borrador (aproximadamente 80 % de alturas correctas), de modo que encaja en un flujo donde el usuario revisa y corrige la transcripción en lugar de aceptarla automáticamente.
-- Aplicaciones web de bajo coste de despliegue: al no requerir backend de inferencia, se puede integrar en una página estática o en una aplicación de escritorio empaquetada con Electron.
-- Uso en dispositivos móviles: la variante int8 de 10,3 MB permite ejecutar el reconocimiento en teléfonos mediante WebAssembly, con una calidad descrita como similar a la versión completa.
-- Herramientas educativas de música: digitalizar ejercicios o partituras de alumnos para su análisis, comparación o reproducción en un editor.
-- Archivística y catalogación ligera: extraer una primera transcripción de material escaneado para indexarlo o buscar fragmentos, aceptando la corrección manual posterior.
-- Integración en el editor Omnitext: el proyecto del mismo autor usa estos modelos para leer partituras escaneadas dentro de su editor de texto musical.
+- Digitalizacion de partituras en el navegador: el usuario sube una foto o escaneo y el modelo segmenta los simbolos localmente, sin enviar la imagen a un servidor, lo que es adecuado para partituras con derechos de autor o datos privados.
+- Aplicaciones web de edicion musical (tipo scoredit u Omnitext): la red pequena en int8 (1,8 MB) permite inferencia interactiva en un portatil de 2019 con un solo hilo WebAssembly, con unos 10 segundos por pagina.
+- Uso en moviles y navegadores sin GPU: la variante int8 de 1,8 MB y la de 10,3 MB de seg_net caben en memoria de telefonos y ejecutan en WebAssembly puro.
+- Preprocesado para pipelines de transcripcion musical: la salida de segmentacion y clasificacion sirve como paso previo a la reconstruccion de la partitura en formato simbolico (MusicXML u otro), que el usuario corrige despues.
+- Investigacion en OMR: el repositorio ofrece una linea base reproducible (oemer seg_net) y una alternativa destilada mas rapida para experimentos de reconocimiento de simbolos.
+- Prototipado de herramientas educativas de lectura musical: la deteccion de puntos de aumento y tresillos de la v2 permite ejercicios de teoria musical sobre partituras escaneadas.
+- Archivado y catalogacion de fondos musicales: procesar lotes de escaneos para extraer simbolos y facilitar la indexacion, con la salvedad de que el resultado es un borrador a corregir.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| Precision en alturas (pitches) | ~80 % | Banco de pruebas de 14 páginas |
-| Precision en altura y duracion combinadas | ~72 % | Banco de pruebas de 14 páginas |
-| Tiempo por pagina | ~70 s | WebGPU, portátil de 2019 |
+Los datos de precision y velocidad provienen del README de scoredit citado en la model card, sobre un banco de pruebas de 14 paginas (24 pentagramas, la mitad escaneos simulados):
 
-No se han publicado resultados de benchmarks estándar de OMR (por ejemplo, sobre DeepScoresV2 o CVC-MUSCIMA) en la información disponible; las cifras anteriores son las que el autor documenta en el README de scoredit.
+| Modelo | Pitches correctos | Pitch y duracion correctos | Velocidad |
+|---|---|---|---|
+| oemer seg_net | ~80 % | ~72 % | Referencia |
+| scoredit-symbols-small | 83 % | 74 % | ~10 s por pagina en un hilo WebAssembly de un portatil de 2019; 15-25x mas rapida que seg_net |
+| scoredit-symbols-small (lector actual de scoredit) | 82,1 % | 70,3 % | Igual que la anterior |
+| scoredit-symbols-small-v2 | 83,3 % | 73,0 % | Igual que la anterior; detecta casi todos los puntos de aumento y la mayoria de tresillos impresos |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no son aplicables a un modelo de OMR.
 
 ## Requisitos de hardware
 
-- Inferencia en el cliente: no requiere GPU de servidor; se ejecuta en el navegador con onnxruntime-web.
-- Memoria: el modelo completo ocupa 38,4 MB y la variante int8 10,3 MB, más 5,9 MB de clasificadores JSON; el consumo de memoria en ejecución no está documentado.
-- Aceleración: WebGPU para la versión completa (unos 70 s por página en un portátil de 2019); WebAssembly para la variante int8, orientada a teléfonos.
-- GPU de escritorio: no se documentan requisitos ni compatibilidad con A100, H100 o RTX 4090, ya que el despliegue previsto es en navegador.
-- Opciones de despliegue: onnxruntime-web dentro de scoredit; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Throughput: no disponible más allá del tiempo por página indicado.
+- VRAM: no aplica; la inferencia es en CPU mediante WebAssembly u onnxruntime-web, sin requisito de GPU.
+- Huella de memoria: entre 1,8 MB (red pequena int8) y 38,4 MB (seg_net float32) de pesos, mas el espacio de activaciones segun el tamano de la imagen.
+- GPU recomendadas: no disponible; el diseno apunta a CPU y WebAssembly, no a aceleracion por GPU.
+- Cabe en cualquier dispositivo con navegador moderno, incluidos moviles y portatiles de gama baja; el autor cita un portatil de 2019 como referencia.
+- Opciones de despliegue: onnxruntime-web (navegador), con `threads: 1` para WebAssembly de un solo hilo; los archivos ONNX son compatibles con otros runtimes de ONNX, aunque la documentacion solo cubre el navegador.
+- Latencia y throughput: unos 10 segundos por pagina con la red pequena en un hilo WebAssembly de un portatil de 2019; seg_net es entre 15 y 25 veces mas lenta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Licencia | Ejecución | Notas |
-|---|---|---|---|---|
-| scoredit-scan (este) | Segmentación + SVM, ONNX | MIT | Navegador (WebGPU/WASM) | Conversión de oemer sin reentrenamiento; ~80 % de alturas |
-| oemer (BreezeWhite) | Pipeline OMR completo | MIT | Python, local | Incluye red de pentagramas (`unet_big`) entrenada en CVC-MUSCIMA; más completo pero no ejecutable en navegador |
-| Audiveris | OMR clásico | AGPL | Java, escritorio | No es un modelo neuronal; requiere instalación local |
-| Modelos OMR sobre DeepScoresV2 | Redes de investigación | Variable | Servidor | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parametros | Tipo | Precision (pitch / pitch+duracion) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| scoredit-symbols-small-v2 | 1,75 M | CNN destilada, ONNX | 83,3 % / 73,0 % | MIT | Hugging Face |
+| oemer seg_net (incluido en este repo) | No disponible | CNN de segmentacion, ONNX | ~80 % / ~72 % | MIT | Hugging Face y GitHub |
+| oemer original (BreezeWhite) | No disponible | Pipeline completo con unet_big | No disponible en la informacion | MIT | GitHub |
+| Modelos OMR comerciales (Audiveris, PhotoScore) | No disponible | Pipeline completo de escritorio | No disponible | Propietaria | Comercial |
+
+No se dispone de datos de benchmarks comparables de otros modelos OMR en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La precisión es limitada: alrededor del 80 % de alturas y del 72 % de altura y duración combinadas; el resultado debe tratarse como borrador corregible.
-- No incluye la red de pentagramas de oemer (`unet_big`) por restricciones de licencia de CVC-MUSCIMA; la detección de líneas depende del procesamiento de imagen de scoredit y puede fallar en escaneos de baja calidad.
-- El rendimiento en partituras manuscritas, fotografías con perspectiva o iluminación irregular no está documentado.
-- No es un modelo de lenguaje: no admite instrucciones en lenguaje natural, tool calling ni razonamiento multi-step.
-- Los pesos se descargan en el primer uso; el autor indica que se hace tras el consentimiento del usuario, lo que conviene mantener en cualquier integración.
-- Licencia MIT para los artefactos, pero los créditos y licencias de origen (oemer MIT, DeepScoresV2 CC BY 4.0) deben conservarse en la redistribución.
-- No se documentan sesgos específicos ni riesgos de alucinación en el sentido de modelos generativos; el riesgo principal es la clasificación errónea de símbolos.
+- El resultado es un borrador a corregir: la precision de pitch y duracion ronda el 70-74 %, insuficiente para transcripcion automatica sin revision humana.
+- La red de pentagramas de oemer (unet_big) no se incluye por la licencia no comercial de CVC-MUSCIMA; la deteccion de pentagramas depende del procesamiento de imagen de scoredit.
+- La red pequena se entreno con paginas renderizadas y dano simulado, no con escaneos reales diversos; puede degradarse con fuentes musicales no vistas o condiciones de escaneo atipicas.
+- La destilacion usa la salida de seg_net como etiqueta, por lo que hereda sus sesgos y errores sistematicos.
+- La v2 detecta "casi todos" los puntos de aumento y "la mayoria" de los tresillos impresos, segun el autor: no hay garantia de exhaustividad.
+- Los clasificadores SVM exportados a JSON no se han reentrenado; su comportamiento en dominios distintos a DeepScoresV2 no esta documentado.
+- No hay datos de sesgo demografico ni linguistico porque el modelo no procesa texto ni personas; el sesgo relevante es el de la notacion musical representada en el corpus de entrenamiento (predominio de Lieder, cuartetos y guitarra).
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene revisar las licencias de los datasets de origen (OpenScore CC0, OpenSheetMusicDisplay BSD-3, DeepScoresV2 CC BY 4.0) si se redistribuyen datos derivados.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hikashop-nicolas/scoredit-scan
 - Repositorio scoredit: https://github.com/hikashop-nicolas/scoredit
-- Proyecto Omnitext: https://github.com/hikashop-nicolas/omnitext
+- Repositorio Omnitext: https://github.com/hikashop-nicolas/omnitext
 - oemer (BreezeWhite): https://github.com/BreezeWhite/oemer
-- Dataset DeepScoresV2: https://zenodo.org/record/4012193
+- OpenScore: https://openscore.org/
+- DeepScoresV2: https://zenodo.org/record/4012193

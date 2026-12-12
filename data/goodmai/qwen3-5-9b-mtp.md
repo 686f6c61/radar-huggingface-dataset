@@ -2,102 +2,99 @@
 
 ## Resumen
 
-`goodmai/Qwen3.5-9B-MTP` no es un modelo completo, sino un artefacto auxiliar: el cabezal de borrador (draft head) de predicción multi-token (MTP) extraído literalmente del checkpoint oficial `Qwen/Qwen3.5-9B` y empaquetado en un único fichero safetensors de aproximadamente 464 MiB (0,5 GB de repositorio). Lo publica el usuario goodmai, a partir del trabajo previo de guru87, para resolver un fallo concreto: la variante cuantizada `z-lab/Qwen3.5-9B-PARO` declara `mtp_num_hidden_layers: 1` en su configuración pero no incluye ningún tensor `mtp.*`, de modo que vLLM inicializa el módulo de borrador con pesos aleatorios y la decodificación especulativa pasa a ser coste puro sin beneficio.
+Qwen3.5-9B-MTP es un repositorio auxiliar que contiene exclusivamente la cabeza de prediccion multi-token (MTP, multi-token prediction) extraida del checkpoint oficial Qwen/Qwen3.5-9B. No es un modelo completo, sino un conjunto de 15 tensores en BF16 empaquetados en un unico fichero safetensors de aproximadamente 464 MiB. Lo publica el usuario goodmai a partir del trabajo original de guru87, y su proposito es habilitar la decodificacion especulativa real en despliegues del modelo base.
 
-El propósito es, por tanto, habilitar la decodificación especulativa MTP sobre el modelo base Qwen3.5-9B (9.000 millones de parámetros, licencia Apache 2.0) en despliegues con vLLM, inyectando este cabezal mediante la herramienta `paroquant-inject-mtp`. El autor reporta una tasa de aceptación de borradores de aproximadamente el 72 % y un throughput de salida cercano a 120 tok/s en una única GPU de 24 GB con cuantización INT4 y `num_speculative_tokens=2`.
+El problema que resuelve es concreto: la variante cuantizada z-lab/Qwen3.5-9B-PARO declara en su config.json la existencia de una capa MTP (mtp_num_hidden_layers: 1) pero no incluye ningun tensor mtp.* en sus safetensors. Como consecuencia, vLLM instancia el modulo draft con pesos aleatorios cuando se activa la configuracion de decodificacion especulativa con method mtp, lo que provoca un 0% de aceptacion de tokens y convierte la decodificacion especulativa en pura sobrecarga. Este repositorio aporta los pesos que faltan, extraidos sin modificacion del modelo base publico.
 
-Es relevante ahora porque la decodificación especulativa se ha convertido en el mecanismo estándar para reducir la latencia de generación en producción, y la disponibilidad de los pesos MTP correctos es la condición necesaria para que funcione. El artefacto no modifica ningún peso: solo redistribuye un subconjunto de los tensores originales, con sumas SHA256 por tensor para auditoría.
+La relevancia es practica para quien quiera acelerar la inferencia del modelo Qwen3.5-9B en GPU de consumo: con estos pesos y la herramienta paroquant-inject-mtp, se puede montar un directorio de modelo que combine los pesos cuantizados INT4 con la cabeza MTP correcta y obtener ganancias de throughput en vLLM. El modelo base subyacente es un transformer de 9.000 millones de parametros de la familia Qwen3.5, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezal MTP (multi-token prediction) sobre transformer Qwen3.5; 1 capa oculta MTP (`mtp_num_hidden_layers: 1`) |
-| Parametros totales | No disponible para el cabezal aislado; el modelo base Qwen3.5-9B tiene 9.000 millones |
+| Arquitectura | Cabeza MTP (multi-token prediction) asociada a un transformer Qwen3.5; 15 tensores BF16 |
+| Parametros totales | No disponible (el repo solo contiene la cabeza MTP, ~464 MiB en BF16; el modelo base Qwen3.5-9B tiene 9B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3.5-9B) |
-| Tipos de cuantizacion | Pesos del cabezal en BF16; el modelo base admite cuantizacion INT4 (paroquant) segun el flujo documentado |
+| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo base Qwen/Qwen3.5-9B) |
+| Tipos de cuantizacion | Pesos MTP en BF16; el modelo base se usa con la cuantizacion paroquant INT4 en el flujo documentado |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (heredada de `Qwen/Qwen3.5-9B`) |
-| Formato de pesos | safetensors (un unico fichero `mtp.safetensors`, 15 tensores BF16, ~464 MiB) |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen3.5-9B) |
+| Formato de pesos | safetensors (mtp.safetensors) + SHA256SUMS |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene exclusivamente el cabezal MTP del checkpoint oficial, compuesto por 15 tensores en BF16 extraidos de los dos shards que contienen las claves `mtp.*` segun `model.safetensors.index.json`. No hay entrenamiento propio ni ajuste fino: los pesos se copian sin modificación desde el modelo base público. El cabezal implementa una única capa oculta de predicción multi-token, que actúa como módulo de borrador en el esquema de decodificación especulativa de vLLM (`--speculative-config '{"method": "mtp"}'`), donde el modelo verificador valida los tokens propuestos por el borrador.
+El repositorio no entrena nada: redistribuye un subconjunto de pesos del checkpoint oficial Qwen/Qwen3.5-9B. Concretamente, lee los dos shards de safetensors que contienen las claves mtp.* segun model.safetensors.index.json y los empaqueta en un unico fichero mtp.safetensors con 15 tensores en BF16. Los pesos no han sido modificados; se incluye un fichero SHA256SUMS con el hash por tensor para auditoria, de modo que cualquiera puede verificar que coinciden con los del modelo base.
 
-La innovación técnica no está en el cabezal en sí, sino en el diagnóstico y el empaquetado: el autor identifica que `z-lab/Qwen3.5-9B-PARO` omite los tensores `mtp.*` pese a declarar la capa MTP, lo que provoca que vLLM cree el módulo con pesos aleatorios y el verificador rechace el 100 % de los borradores. La herramienta `paroquant-inject-mtp` enlaza simbólicamente los safetensors del modelo de lenguaje (unos 14 GB) y escribe únicamente el shard MTP, evitando duplicar los pesos. Se incluye un fichero `SHA256SUMS` con el hash completo por tensor para verificar la procedencia.
+La cabeza MTP es el componente que predice varios tokens futuros a la vez y que actua como modulo draft en la decodificacion especulativa de vLLM. En el flujo documentado, la herramienta paroquant-inject-mtp enlaza simbolicamente los safetensors del LM cuantizado (unos 14 GB) y escribe unicamente el shard MTP en el directorio de salida, evitando duplicar pesos. La cabeza fue entrenada (por el equipo de Qwen, no por el autor de este repo) contra los estados ocultos en BF16 del modelo base, detalle relevante para entender la tasa de aceptacion cuando se combina con pesos cuantizados a INT4.
 
 ## Capacidades
 
-- No genera texto por sí mismo: es un componente auxiliar de inferencia, no un modelo autónomo.
-- Habilita la decodificación especulativa MTP en vLLM para el modelo base Qwen3.5-9B.
-- Acelera la generación autoregresiva mediante propuesta y verificación de tokens (borrador MTP más verificador).
-- Compatible con el flujo de cuantización paroquant INT4 del modelo base.
-- El modelo base asociado conserva el codificador de visión multimodal, verificado como funcional en las pruebas del autor.
-- No aporta tool calling, agentes ni capacidades multilingües propias; todas ellas dependen del modelo base.
-- No dispone de modo thinking ni de otras capacidades especiales a nivel de cabezal.
+- No aporta capacidades generativas por si misma: es un modulo auxiliar de aceleracion, no un modelo invocable de forma autonoma.
+- Habilita la decodificacion especulativa con method mtp en vLLM cuando se combina con el modelo base o con la variante PARO.
+- Prediccion multi-token: genera borradores de varios tokens que el modelo verificador acepta o rechaza.
+- Compatible con el encoder de vision multimodal del modelo base: la model card indica que el encoder de vision multimodal funciona correctamente en la configuracion medida.
+- Tool calling, agentes, razonamiento, codigo y capacidades multilingues: dependen integramente del modelo base Qwen3.5-9B, no de este repositorio.
+- Verificabilidad: hashes SHA256 por tensor para auditar la procedencia de los pesos.
 
 ## Casos de uso
 
-- Acelerar el servicio de inferencia de Qwen3.5-9B en vLLM: inyectar este cabezal en el directorio del modelo paroquant y arrancar con `--speculative-config '{"method": "mtp", "num_speculative_tokens": 2}` para obtener alrededor de 120 tok/s en una GPU de 24 GB.
-- Reparar despliegues existentes de `z-lab/Qwen3.5-9B-PARO`: si el servicio ya funciona pero la decodificación especulativa no aporta ganancia por pesos aleatorios del borrador, sustituir el módulo MTP por estos pesos restaura la aceptación de borradores (aproximadamente el 72 %).
-- Reducir latencia en aplicaciones interactivas de chat o autocompletado: la decodificación especulativa disminuye el tiempo hasta el primer token efectivo en flujos de una sola petición, útil en asistentes con respuesta en streaming.
-- Inferencia en hardware de gama alta de consumo: el flujo documentado cabe en una GPU de 24 GB con cuantización INT4, lo que permite desplegar el modelo de 9B con aceleración especulativa en estaciones de trabajo.
-- Auditoría y verificación de pesos: el fichero `SHA256SUMS` permite comprobar tensor a tensor que los pesos coinciden con los del checkpoint oficial, útil en pipelines de cumplimiento o validación de artefactos.
-- Integración en tooling propio de despliegue: la CLI `paroquant-inject-mtp` se puede encadenar en scripts de aprovisionamiento que enlazan los safetensors del modelo de lenguaje y escriben solo el shard MTP, sin duplicar 14 GB de pesos.
-- Evaluación comparativa de decodificación especulativa: sirve como referencia para medir la tasa de aceptación y el throughput neto en modelos de 9B frente a variantes mayores (el autor cita aproximadamente el 92 % de aceptación en el hermano de 27B).
+- Aceleracion de inferencia en produccion con vLLM: servir Qwen3.5-9B-PARO-MTP con --speculative-config '{"method": "mtp", "num_speculative_tokens": 2}' para reducir la latencia por token en cargas de un solo stream, donde se midieron unos 120 tok/s en una GPU de 24 GB.
+- Despliegue en GPU de consumo: al combinar pesos INT4 (~14 GB) con la cabeza MTP, el conjunto cabe en tarjetas de 24 GB y permite servir el modelo de 9B con decodificacion especulativa en hardware no empresarial.
+- Reparacion de pipelines existentes: si ya se usa z-lab/Qwen3.5-9B-PARO con decodificacion especulativa y se observa 0% de aceptacion, inyectar esta cabeza corrige el problema sin reentrenar ni re-cuantizar.
+- Servicio de chat interactivo de baja latencia: la decodificacion especulativa reduce el tiempo hasta el primer token completado en respuestas largas, adecuado para asistentes conversacionales.
+- Auditoria y reproducibilidad de pesos: el fichero SHA256SUMS permite verificar en CI que los tensores MTP desplegados son identicos a los del modelo base oficial, util en entornos regulados.
+- Investigacion sobre decodificacion especulativa: sirve como caso controlado para medir tasas de aceptacion con distintas cuantizaciones (BF16 frente a INT4) sobre un mismo modelo.
+- Despliegue en Apple Silicon: la model card ofrece integracion con Basalt v0.11.0 (macOS, Swift, sin Python) mediante basalt serve --model goodmai/Qwen3.5-9B-MTP --mtp --rest.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor reportado |
+Los unicos datos publicados en la informacion disponible son las mediciones del autor para la combinacion paroquant + esta cabeza MTP con num_spec=2 en una unica GPU de 24 GB:
+
+| Metrica | Valor medido |
 |---|---|
 | Throughput de salida (single-stream greedy) | ~120 tok/s |
-| Tasa de aceptacion de borradores | ~72 % de media entre posiciones |
-| Hardware de medida | Una GPU de 24 GB |
-| Configuracion | paroquant INT4 + MTP, `num_speculative_tokens=2` |
-| Codificador de vision multimodal | Verificado funcional |
+| Aceptacion del draft (media por posiciones) | ~72% |
+| Encoder de vision multimodal | Verificado funcionando |
+| Aceptacion en el hermano de 27B (referencia) | ~92% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son medidas del autor sobre el flujo paroquant + MTP y no son directamente comparables con evaluaciones academicas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el repositorio no contiene el modelo completo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el flujo documentado se ejecuta en una única GPU de 24 GB con el modelo base cuantizado a INT4; el cabezal MTP en BF16 ocupa aproximadamente 464 MiB adicionales.
-- GPU recomendadas: el autor valida en una GPU de 24 GB (categoría RTX 4090, L4 o A10G); no se especifica el modelo exacto.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB con el modelo base en INT4; en configuraciones de menor VRAM no hay datos disponibles.
-- Opciones de despliegue: vLLM con `--speculative-config '{"method": "mtp"}'`; la CLI `paroquant-inject-mtp` prepara el directorio del modelo. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 120 tok/s de salida en decodificación greedy de un solo flujo; no se aportan datos de latencia ni de throughput con lotes concurrentes.
-- Apple Silicon: existe una vía alternativa mediante Basalt v0.11.0 (macOS 27+, Swift 6.4, sin Python) con `basalt serve --model goodmai/Qwen3.5-9B-MTP --mtp --rest`.
+- VRAM estimada: la cabeza MTP ocupa ~464 MiB en BF16; el modelo base PARO INT4 ocupa unos 14 GB, por lo que el conjunto requiere aproximadamente 15-16 GB de VRAM para inferencia.
+- GPU recomendadas: el autor midio en una unica GPU de 24 GB (clase RTX 4090 o A10/L4 de 24 GB); cabe tambien en A100 y H100 con margen amplio.
+- GPU de consumo: si, en tarjetas de 24 GB (RTX 3090, RTX 4090) segun la medicion del autor.
+- Opciones de despliegue: vLLM con --speculative-config method mtp; Basalt v0.11.0 en macOS Apple Silicon; la herramienta paroquant-inject-mtp para montar el directorio de modelo.
+- Latencia y throughput: ~120 tok/s de salida en single-stream greedy con num_spec=2 en GPU de 24 GB. El autor advierte que la ganancia neta de la decodificacion especulativa puede ser marginal en el tamano de 9B y recomienda medir la carga de trabajo concreta antes de depender de ella.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MTP incluido | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goodmai/Qwen3.5-9B-MTP | Cabezal MTP (base 9B) | No disponible | Si (15 tensores BF16) | Apache 2.0 | Publicado, 0 descargas |
-| z-lab/Qwen3.5-9B-PARO | 9B (INT4) | No disponible | Declarado pero ausente en safetensors | No disponible | Publicado |
-| Qwen/Qwen3.5-9B | 9B | No disponible | Si (checkpoint completo) | Apache 2.0 | Publicado |
-| Variante Qwen3.5-27B (hermano mayor) | 27B | No disponible | Si, con ~92 % de aceptacion | No disponible | Publicado |
-
-La diferencia clave frente a `z-lab/Qwen3.5-9B-PARO` es la presencia efectiva de los tensores `mtp.*`, que es lo que permite que la decodificación especulativa funcione. Frente al checkpoint completo de Qwen, este repositorio solo redistribuye el subconjunto MTP y no sustituye al modelo base.
+| goodmai/Qwen3.5-9B-MTP | Solo cabeza MTP (~464 MiB BF16) | Depende del base | ~72% aceptacion draft, ~120 tok/s | Apache 2.0 | Hugging Face, 0 descargas |
+| z-lab/Qwen3.5-9B-PARO | 9B (INT4) | No disponible | Sin cabeza MTP funcional (0% aceptacion) | Apache 2.0 | Hugging Face |
+| guru87/Qwen3.5-9B-MTP | Solo cabeza MTP | Depende del base | Upstream del presente repo | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-9B | 9B (BF16) | No disponible | Modelo base completo, multimodal | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el modelo base Qwen3.5-9B (o su variante paroquant) para generar texto.
-- La tasa de aceptación de borradores (~72 %) es inferior a la del hermano de 27B (~92 %), porque el cabezal se entrenó sobre estados ocultos BF16 y el ruido de la cuantización INT4 afecta proporcionalmente más a modelos pequeños.
-- El propio autor advierte que la ganancia neta de throughput especulativo puede ser marginal en los tamaños más pequeños; recomienda medir con la carga de trabajo real antes de depender de ella.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; dependen íntegramente del modelo base.
-- Cobertura de idiomas: no disponible.
-- Restricciones de licencia: Apache 2.0, heredada del modelo base; permite uso comercial, pero conviene revisar la licencia del checkpoint original para obligaciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en noviembre de 2026; no hay evidencia de validación independiente más allá de las pruebas del autor.
-- La autoría se atribuye a guru87 y a Claude Opus 4.7 en una única sesión de mayo de 2026, lo que conviene tener en cuenta al evaluar la madurez del artefacto.
-- El soporte está ligado a la versión de vLLM y a la CLI `paroquant-inject-mtp`; cambios en el esquema de decodificación especulativa de vLLM podrían romper la integración.
+- No es un modelo autonomo: no puede generar texto por si mismo; requiere el modelo base o la variante PARO para funcionar.
+- Tasa de aceptacion inferior a la de hermanos mayores: ~72% frente al ~92% del 27B, atribuido a que la cabeza se entreno contra estados ocultos BF16 y el ruido de la cuantizacion INT4 afecta proporcionalmente mas a modelos pequenos.
+- Ganancia neta incierta en 9B: el propio autor advierte que la mejora de throughput puede ser marginal en el tamano mas pequeno y recomienda hacer benchmarks de la carga real.
+- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria independiente en el momento de la consulta.
+- Idiomas y contexto no documentados en este repositorio: dependen del modelo base y no se detallan aqui.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se hereda del modelo base Qwen3.5-9B y conviene revisar la licencia upstream para obligaciones adicionales.
+- Riesgo de alucinacion y sesgos: no evaluables en este repositorio; son los del modelo base.
+- Procedencia: los pesos se extraen de un checkpoint publico; el SHA256SUMS permite verificacion, pero la confianza depende de auditar contra la descarga oficial.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/goodmai/Qwen3.5-9B-MTP
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
-- Modelo paroquant con MTP ausente: https://huggingface.co/z-lab/Qwen3.5-9B-PARO
-- Repositorio upstream del cabezal: https://huggingface.co/guru87/Qwen3.5-9B-MTP
-- Herramienta `paroquant-inject-mtp`: https://github.com/guru1987/paroquant
-- Basalt v0.11.0 (Apple Silicon): https://github.com/goodmai/basalt/releases/tag/v0.11.0
-- Demo de ejecucion con Basalt: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.5-9B-MTP&role=mtp
+- Repositorio upstream de la cabeza MTP: https://huggingface.co/guru87/Qwen3.5-9B-MTP
+- Variante cuantizada PARO: https://huggingface.co/z-lab/Qwen3.5-9B-PARO
+- Herramienta paroquant-inject-mtp: https://github.com/guru1987/paroquant
+- Basalt (releases v0.11.0): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Sitio web de Basalt: https://bas-alt.vercel.app
+- Demo de ejecucion Basalt: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.5-9B-MTP&role=mtp

@@ -2,51 +2,54 @@
 
 ## Resumen
 
-El modelo `hubnemo/Qwen3-8B-ALoRA-MTP-dense-40k` es un checkpoint publicado en Hugging Face por el usuario `hubnemo` el 3 de noviembre de 2026. Por su identificador, se trata de un ajuste fino del modelo base Qwen3-8B, presumiblemente mediante una tecnica de adaptacion denominada ALoRA (posiblemente una variante de LoRA con asignacion de rangos) y con alguna forma de entrenamiento multi-token prediction (MTP) sobre un conjunto de datos de 40k ejemplos o 40k tokens de contexto. El repositorio ocupa 5,2 GB y contiene pesos en formato safetensors compatibles con la libreria `transformers`.
+Qwen3-8B-ALoRA-MTP-dense-40k es un checkpoint publicado en Hugging Face por el usuario hubnemo bajo el identificador `hubnemo/Qwen3-8B-ALoRA-MTP-dense-40k`. Por el nombre se deduce que se trata de un ajuste fino del modelo base Qwen3-8B, presumiblemente mediante una variante de LoRA (ALoRA) y con algun mecanismo asociado a multi-token prediction (MTP), sobre un conjunto de datos de 40.000 ejemplos o pasos. El repositorio ocupa 102,0 GB, un tamano muy superior al de un modelo de 8.000 millones de parametros en precision bf16 (unos 16 GB), lo que sugiere la presencia de multiples checkpoints, estados de optimizador o adaptadores acumulados.
 
-La relevancia de esta publicacion es limitada y dificil de evaluar: la model card es la plantilla generica autogenerada por Hugging Face y no contiene informacion sustantiva sobre el autor, los datos de entrenamiento, la licencia, los idiomas ni los resultados de evaluacion. No se han registrado descargas ni interacciones en el momento de redactar esta ficha. Cualquier uso en produccion requeriria una validacion independiente del checkpoint y de sus pesos.
+La model card es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva: no se declaran autor, licencia, idiomas, datos de entrenamiento ni resultados de evaluacion. Toda la informacion tecnica que aparece en esta ficha procede de los metadatos del Hub y de inferencias razonables a partir del nombre del repositorio, y se marca explicitamente como no disponible cuando no puede confirmarse.
 
-Dado que el modelo base Qwen3-8B es un transformer denso de 8 mil millones de parametros desarrollado por Alibaba Qwen, las capacidades descritas a continuacion se infieren del modelo base y de la nomenclatura del identificador, no de documentacion aportada por el autor.
+La relevancia de este checkpoint es limitada y de caracter experimental: se publico el 4 de noviembre de 2026, no tiene descargas ni likes, y su interes principal radica en servir como ejemplo de adaptacion de Qwen3-8B con tecnicas LoRA y MTP, no como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-8B); tecnica de adaptacion ALoRA y MTP segun el identificador, sin confirmar |
-| Parametros totales | 8 mil millones (inferido del identificador; no confirmado en la model card) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (el sufijo "40k" podria referirse a 40 000 tokens de contexto o a 40 000 ejemplos de entrenamiento; sin confirmar) |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene safetensors; no se publican GGUF ni cuantizaciones alternativas) |
+| Arquitectura | transformer denso (derivado de Qwen3-8B); detalles no disponibles |
+| Parametros totales | 8.000 millones (inferido del nombre); no confirmado en la model card |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (el nombre sugiere ventana de 40k, sin confirmar) |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se declaran versiones GGUF o AWQ) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Tamano del repositorio | 102,0 GB |
+| Fecha de creacion | 2026-11-04 |
+| Fecha de actualizacion | 2026-11-05 |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no permite describir con rigor la arquitectura ni el proceso de entrenamiento. El identificador sugiere un ajuste fino sobre Qwen3-8B, un transformer denso con atencion por grupos (GQA) y ventana de contexto nativa de 32 768 tokens ampliable, pero la model card no confirma ni la base exacta ni los hiperparametros empleados. El termino ALoRA apunta a una variante de adaptacion de bajo rango con asignacion dinamica de rangos por modulo, y MTP a multi-token prediction, una tecnica de entrenamiento que obliga al modelo a predecir varios tokens futuros simultaneamente para mejorar la eficiencia de muestreo y la calidad de la representacion. Ninguno de estos extremos esta documentado por el autor.
+El modelo parte de Qwen3-8B, un transformer denso de la familia Qwen3 desarrollada por Alibaba. El sufijo "ALoRA" apunta a un ajuste fino con adaptadores de bajo rango, posiblemente una variante de LoRA con asignacion adaptativa de rangos por modulo. El sufijo "MTP" sugiere la incorporacion de multi-token prediction, una tecnica de entrenamiento en la que el modelo aprende a predecir varios tokens futuros simultaneamente, lo que puede mejorar la calidad de representacion y habilitar decodificacion especulativa. El sufijo "40k" podria referir a la longitud de contexto extendida o al volumen del dataset de ajuste.
 
-Tampoco se especifican el volumen de datos, la composicion del corpus, la presencia de RLHF o DPO, ni el regimen de precision (fp16, bf16, fp8). El sufijo "40k" es ambiguo y podria referirse a la longitud de contexto objetivo del ajuste o al tamano del dataset. No hay informacion sobre infraestructura de computo, horas de GPU ni emisiones asociadas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni los hiperparametros empleados. La model card no documenta ninguna innovacion tecnica adicional, y el unico enlace a un paper es la referencia generica al calculo de emisiones de carbono (Lacoste et al., 2019), no un articulo sobre el modelo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen3-8B (no verificadas en este checkpoint).
-- Generacion de codigo y matematicas, asumiendo que el ajuste no ha degradado las capacidades del base.
-- Soporte de tool calling y function calling: no confirmado en este checkpoint; el modelo base Qwen3 lo soporta, pero el ajuste podria haberlo alterado.
-- Razonamiento multi-paso y uso como agente: no confirmado.
-- Capacidades multilingues: no disponibles; el modelo base Qwen3 cubre un conjunto amplio de idiomas, pero el ajuste podria haber reducido esa cobertura.
-- Modo "thinking" (razonamiento extendido): no confirmado en este checkpoint.
-- Vision y audio: no disponibles; el identificador no incluye sufijo VL ni Omni.
+- Generacion de texto y razonamiento: heredadas del modelo base Qwen3-8B, aunque sin verificacion especifica en este checkpoint.
+- Generacion de codigo y matematicas: capacidades propias de Qwen3, no evaluadas en esta variante.
+- Etiquetas think: el modelo base Qwen3 soporta modo de razonamiento explicito; no se confirma que este checkpoint lo preserve.
+- Tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (vision, audio): no disponible; el modelo base es solo texto.
 
 ## Casos de uso
 
-- Experimentacion academica con tecnicas de adaptacion de bajo rango: el checkpoint permite reproducir o comparar el efecto de ALoRA y MTP sobre un modelo denso de 8B, siempre que se valide su calidad frente al base.
-- Prototipado de asistentes conversacionales de dominio especifico: si el ajuste se realizo sobre un corpus acotado, podria emplearse en entornos controlados con validacion humana previa.
-- Evaluacion comparativa de checkpoints comunitarios: util como punto de partida para medir la degradacion o mejora respecto a Qwen3-8B en tareas estandar.
-- Generacion de codigo en entornos de desarrollo internos: solo tras verificar que el ajuste conserva las capacidades de programacion del base y que la licencia lo permite.
-- Investigacion sobre decodificacion multi-token: el checkpoint puede servir para estudiar el impacto de MTP en latencia y calidad de muestreo.
-- Fine-tuning adicional sobre dominios verticales: al ser un checkpoint de 8B en safetensors, es reutilizable como base para nuevos ajustes con LoRA o QLoRA en una sola GPU de 24 GB.
-
-En todos los casos, la ausencia de licencia explicita impide recomendar su uso comercial sin aclaracion previa por parte del autor.
+- Experimentacion con adaptadores LoRA sobre Qwen3-8B: el checkpoint permite estudiar como afecta un ajuste ALoRA con MTP al comportamiento del modelo base en tareas controladas, comparando salidas antes y despues del ajuste.
+- Investigacion en multi-token prediction: util para reproducir o analizar el efecto de MTP en la calidad de generacion y en la velocidad de decodificacion especulativa, siempre que se valide el contenido real del checkpoint.
+- Pruebas de decodificacion especulativa: si el modelo incorpora cabezas MTP funcionales, puede emplearse como modelo borrador en pipelines de inferencia acelerada con vLLM u otros motores que soporten esta tecnica.
+- Base para ajustes posteriores: al ser un derivado de Qwen3-8B, puede servir como punto de partida para fine-tuning adicional en dominios concretos, aunque la falta de documentacion exige validacion previa.
+- Evaluacion comparativa de tecnicas de adaptacion: util en estudios academicos que comparen ALoRA frente a LoRA estandar o ajuste completo en modelos de 8.000 millones de parametros.
+- Analisis de artefactos del Hub: como ejemplo de repositorio de gran tamano (102 GB) con model card autogenerada, sirve para ilustrar buenas y malas practicas de publicacion de checkpoints.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 16 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, 18-24 GB para contextos moderados.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 9-10 GB; en 4 bits, en torno a 5-6 GB (si se generan cuantizaciones propias, ya que el repositorio no las incluye).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para despliegue en fp16 con contextos largos; RTX 4090 (24 GB) para fp16 con contexto moderado o cuantizacion 8 bits.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y, con cuantizacion 4 bits, potencialmente en RTX 4070 Ti Super o superiores.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM`; vLLM y TGI si el checkpoint es compatible con las arquitecturas soportadas; llama.cpp u Ollama solo tras convertir los pesos a GGUF.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en bf16: en torno a 16 GB para los pesos de un modelo de 8.000 millones de parametros, mas overhead de activaciones y cache KV; el repositorio de 102 GB sugiere que la descarga completa incluye artefactos adicionales.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 8-9 GB; en 4 bits, aproximadamente 5-6 GB (estimaciones para un modelo de 8B, no verificadas para este checkpoint).
+- GPU recomendadas: A100 40/80 GB, H100 para despliegues de produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) suficientes para inferencia en bf16 o cuantizada.
+- Cabe en GPU de consumo: si, en tarjetas con 16-24 GB de VRAM en funcion de la cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), vLLM, TGI, llama.cpp u Ollama si se generan pesos GGUF (no disponibles en el repo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| hubnemo/Qwen3-8B-ALoRA-MTP-dense-40k | 8B (inferido) | no disponible | no disponible | Hugging Face, 0 descargas | Checkpoint comunitario sin documentacion |
-| Qwen3-8B (base oficial) | 8B | 32 768 tokens (ampliable) | Apache 2.0 (segun publicacion oficial de Qwen) | Hugging Face, ampliamente descargado | Modelo base de referencia con documentacion completa |
-| Llama 3.1 8B Instruct | 8B | 128 000 tokens | Llama 3.1 Community License | Hugging Face, Meta | Alternativa densa de tamano similar con contexto mayor |
-| Mistral 7B Instruct | 7B | 32 000 tokens | Apache 2.0 | Hugging Face, Mistral AI | Alternativa ligera con licencia permisiva |
-
-La comparacion con el base oficial es la mas relevante: cualquier uso del checkpoint comunitario deberia justificarse frente a Qwen3-8B, que cuenta con model card completa, evaluaciones publicadas y licencia conocida.
+| hubnemo/Qwen3-8B-ALoRA-MTP-dense-40k | 8B (inferido) | no disponible | no disponible | Hugging Face, 0 descargas | Checkpoint experimental sin documentacion |
+| Qwen3-8B (oficial) | 8B | 32k-128k segun variante | Apache 2.0 (familia Qwen3) | Hugging Face, ampliamente usado | Modelo base con model card completa y benchmarks publicados |
+| Llama 3.1 8B | 8B | 128k | Llama 3.1 Community License | Hugging Face, ampliamente usado | Alternativa densa de tamano similar con ecosistema maduro |
+| Mistral 7B v0.3 | 7B | 32k | Apache 2.0 | Hugging Face, ampliamente usado | Modelo denso comparable en coste de inferencia |
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla autogenerada sin informacion sobre autor, datos, licencia ni evaluacion; no es posible verificar el origen ni la calidad del ajuste.
-- No se especifica la licencia, lo que impide determinar si el uso comercial esta permitido; el modelo base Qwen3-8B tiene su propia licencia que podria condicionar el checkpoint derivado.
-- No hay resultados de benchmarks ni comparaciones con el modelo base; se desconoce si el ajuste mejora, mantiene o degrada las capacidades originales.
-- El sufijo "40k" es ambiguo y no se aclara si se refiere a contexto, tokens de entrenamiento o ejemplos.
-- Riesgo de alucinacion y sesgos: no evaluado en este checkpoint; se heredan los del modelo base, agravados potencialmente por un ajuste sobre un corpus desconocido y posiblemente sesgado.
-- Sin descargas ni validacion comunitaria: no hay evidencia de que el checkpoint cargue correctamente ni de que sea funcional.
-- La ausencia de cuantizaciones publicadas obliga a generarlas localmente si se quiere desplegar en hardware limitado.
-- No se documentan limitaciones de idioma; si el ajuste se realizo sobre un corpus monolingue, la cobertura multilingue podria haberse reducido.
+- La model card es la plantilla autogenerada y no documenta autor, proposito, datos ni evaluacion; no debe asumirse ningun comportamiento sin validacion empirica.
+- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; en ausencia de licencia explicita, los derechos quedan reservados por defecto.
+- El repositorio de 102 GB para un modelo de 8B indica artefactos redundantes (posibles multiples checkpoints o estados de optimizador); conviene inspeccionar el contenido antes de descargarlo completo.
+- Riesgo de alucinacion y sesgos: no evaluados en este checkpoint; heredados en parte del modelo base y del dataset de ajuste, desconocido.
+- Idiomas soportados no declarados; no se garantiza un rendimiento multilingue.
+- Sin descargas ni likes: no hay evidencia de uso en la comunidad ni de validacion por terceros.
+- El nombre sugiere contexto de 40k, pero no se confirma; no planificar despliegues en produccion asumiendo esa ventana sin comprobacion.
+- Fecha de creacion en 2026: verificar la integridad y procedencia del checkpoint antes de cargarlo en entornos sensibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hubnemo/Qwen3-8B-ALoRA-MTP-dense-40k
-- Referencia citada en la model card (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
-- Modelo base de referencia (Qwen3-8B, no enlazado en la model card): no disponible en la informacion proporcionada
-- Paper de ALoRA: no disponible en la informacion proporcionada
-- Paper de multi-token prediction: no disponible en la informacion proporcionada
+- Paper citado en la model card (Lacoste et al., 2019, sobre emisiones de carbono): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto medioambiental: https://mlco2.github.io/impact
+- Modelo base de referencia (Qwen3-8B, no enlazado en la model card): no disponible en la informacion proporcionada.

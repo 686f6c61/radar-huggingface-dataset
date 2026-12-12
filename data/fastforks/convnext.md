@@ -2,94 +2,93 @@
 
 ## Resumen
 
-ConvNeXt es una familia de redes neuronales convolucionales puras para clasificación de imágenes, publicada originalmente por Liu et al. en 2022 dentro de Meta AI (FAIR). El diseño moderniza la CNN clásica incorporando elementos propios de los transformers (convoluciones depthwise de 7x7, LayerNorm y bloques MLP), y se entrena sobre ImageNet-1k y ImageNet-22k. Esta ficha describe el paquete `fastforks/convnext`, que no aloja pesos propios: es una model card que referencia los checkpoints oficiales de `timm` y verifica su integridad mediante SHA-256.
+ConvNeXt es una familia de redes neuronales convolucionales puras presentada por Liu et al. en 2022, dentro del ecosistema de investigación de Meta AI. El modelo moderniza la arquitectura ResNet incorporando decisiones de diseño tomadas de los Vision Transformers (parches de 7x7 con convolución depthwise, LayerNorm en lugar de BatchNorm, activación GELU, menos capas de normalización y un ratio de expansión 4 en el MLP). El resultado es una CNN competitiva con ViT en tareas de clasificación de imagen, manteniendo la simplicidad y la eficiencia de inferencia propias de una red convolucional.
 
-El repositorio pertenece al proyecto fastforks, una librería de inferencia que expone modelos de clasificación con dos backends (`portable` y `kernels`) y salidas de tipo `logits`. La tarea soportada es `image-classification` sobre una única imagen RGB de entrada, con 12 variantes que cubren los tamaños tiny, small, base y large, tanto en resolución 224x224 como 384x384 y con pesos preentrenados en ImageNet-1k o ajustados desde ImageNet-22k.
+El repositorio `fastforks/convnext` no contiene pesos: es una model card de integración para la librería fastforks, que descarga los checkpoints originales publicados por `timm` en Hugging Face y verifica su integridad mediante SHA-256. Cubre doce variantes que combinan cuatro tamaños (tiny, small, base, large) con tres regímenes de entrenamiento (ImageNet-1k, preentrenamiento en ImageNet-22k con fine-tuning en ImageNet-1k, y la variante de este último a resolución 384x384). La tarea soportada es clasificación de imágenes en las 1000 clases de ImageNet-1k.
 
-Su relevancia actual es práctica: ofrece una vía estandarizada y verificable para desplegar clasificadores ConvNeXt en producción con licencia Apache-2.0 y uso comercial permitido, sin depender de la carga manual de checkpoints. No es un modelo generativo ni multimodal; es un backbone convolucional de clasificación cerrada sobre las 1.000 clases de ImageNet-1k.
+La relevancia actual del modelo reside en su condición de línea base sólida y bien documentada para visión por computador: licencia Apache-2.0 en pesos y código, disponibilidad de checkpoints verificados y una arquitectura que se despliega con facilidad en GPUs de consumo. Es una opción habitual como extractor de características o cabecera de clasificación en pipelines de producción que no requieren un transformer multimodal.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN pura ConvNeXt (conv depthwise 7x7 + LayerNorm + MLP) |
-| Parametros totales | no disponible (depende de la variante: tiny, small, base, large) |
+| Arquitectura | CNN pura (ConvNeXt): bloques de convolución depthwise 7x7 + LayerNorm + MLP con ratio de expansión 4 |
+| Parametros totales | no disponible en la informacion proporcionada (depende de la variante: tiny, small, base, large) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada fija de 224x224 o 384x384 píxeles) |
-| Tipos de cuantizacion | no disponible (la model card cita pruebas en fp16) |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | Apache-2.0 (código y pesos; uso comercial permitido) |
-| Formato de pesos | safetensors (alojados en repos de `timm`, no en este repo) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen fija de 224x224 o 384x384 según variante) |
+| Tipos de cuantizacion | no disponible; el autor reporta pruebas en fp16 sobre RTX 5060 Ti 16 GB |
+| Idiomas soportados | no disponible (modelo de clasificación de imagen, sin capacidades de texto) |
+| Licencia | Apache-2.0 (código y pesos de todas las variantes; uso comercial permitido) |
+| Formato de pesos | safetensors (archivos alojados en los repos de `timm`) |
 
 ## Arquitectura y entrenamiento
 
-ConvNeXt sustituye el diseño de ResNet por un bloque compuesto de convolución depthwise de 7x7, normalización LayerNorm y un MLP con activación GELU, manteniendo una estructura puramente convolucional sin mecanismos de atención. El paquete fastforks expone 12 variantes: `convnext_tiny`, `convnext_small`, `convnext_base` y `convnext_large`, cada una en tres configuraciones de pesos (`fb_in1k`, `fb_in22k_ft_in1k` y `fb_in22k_ft_in1k_384`). Las variantes `_384` operan a resolución 384x384; el resto a 224x224, con redimensionado del lado corto (256 o 384 respectivamente) y recorte central.
+ConvNeXt sigue el diseño de un transformer visual pero sustituye la atención por convoluciones. Cada bloque aplica una convolución depthwise de kernel 7x7, seguida de LayerNorm, una capa lineal de expansión, activación GELU y una proyección de vuelta al tamaño original. La red usa una estructura en cuatro etapas con downsampling progresivo, normalización por capas en lugar de por lotes, y un stem inicial de parche 4x4 con stride 4. Esta combinación imita el campo receptivo y la proporción de parámetros de un ViT sin renunciar a la localidad inductiva de las convoluciones.
 
-Los datos de entrenamiento son ImageNet-22k (la release completa de ImageNet de otoño de 2011) para el preentrenamiento y ImageNet-1k (ILSVRC 2012) para el ajuste fino y la evaluación. La model card no detalla el número exacto de tokens ni de épocas, ni si hubo etapas de RLHF o DPO (no aplicables a un clasificador). La innovación técnica relevante del paquete es la verificación de integridad de pesos mediante SHA-256 y la disponibilidad de dos backends de ejecución: `portable` (referencia) y `kernels` (optimizado, con kernels publicados en `fastforks/kernels`).
+El entrenamiento se realizó en dos fases según la variante: los checkpoints `fb_in1k` se entrenan directamente sobre ImageNet-1k (ILSVRC 2012, 1000 clases), mientras que los `fb_in22k_ft_in1k` se preentrenan en ImageNet-22k (versión completa de ImageNet, release de otoño de 2011) y después se ajustan finamente en ImageNet-1k. Las variantes `_384` repiten ese proceso con resolución de entrada de 384x384. La model card no detalla el número exacto de tokens vistos, la composición del dataset más allá de ImageNet, ni si se aplicaron técnicas de aumento de datos específicas o regularización concreto; esa información no está disponible en la documentación proporcionada.
+
+La innovación técnica principal es demostrar que una CNN bien diseñada, con los mismos trucos de entrenamiento que los ViT, iguala o supera a los transformers visuales en precisión por parámetro, manteniendo la eficiencia de las convoluciones en inferencia. La integración en fastforks añade verificación criptográfica de pesos y dos backends de ejecución: `portable` (PyTorch estándar) y `kernels` (kernels optimizados publicados en `fastforks/kernels`).
 
 ## Capacidades
 
-- Clasificación de imágenes en las 1.000 clases de ImageNet-1k, con salida de logits por clase.
-- Inferencia sobre una única imagen RGB por llamada, con entrada fija de 224x224 o 384x384 según la variante.
-- Dos backends de ejecución: `portable` (portabilidad máxima) y `kernels` (rendimiento optimizado).
-- Verificación criptográfica de pesos (SHA-256) antes de la carga.
-- Ejecución en CUDA con PyTorch y soporte de precisión fp16.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni procesamiento de audio o vídeo.
-- No dispone de modo thinking ni de salidas estructuradas más allá de los logits de clasificación.
+- Clasificación de imágenes en las 1000 clases de ImageNet-1k, con salida de logits por clase.
+- Extracción de características visuales de las cuatro etapas de la red, útil para transfer learning y tareas aguas abajo.
+- Inferencia en fp16 validada por el autor hasta resolución 224x224 en una RTX 5060 Ti de 16 GB (variante `convnext_base.fb_in1k`).
+- Soporte de dos backends de ejecución: `portable` (PyTorch) y `kernels` (kernels optimizados).
+- Verificación de integridad de pesos mediante SHA-256 antes de la carga.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, texto, audio ni vídeo.
+- No dispone de modo thinking ni de etiquetas think: es un modelo puramente discriminativo de visión.
 
 ## Casos de uso
 
-- Moderación de contenido visual: clasificar imágenes subidas por usuarios contra las clases de ImageNet para filtrar categorías sensibles antes de su publicación, usando la variante `convnext_base.fb_in22k_ft_in1k` por su equilibrio entre precisión y coste.
-- Etiquetado automático de catálogos de producto: preclasificar fotografías de inventario en categorías genéricas y derivar después a un clasificador específico; la variante `_384` mejora la discriminación en imágenes con objetos pequeños.
-- Preprocesado en pipelines de visión: usar ConvNeXt como extractor de características congelado para tareas posteriores (detección, segmentación, búsqueda por similitud), aprovechando su naturaleza de backbone convolucional.
-- Control de calidad en líneas de fabricación: clasificación de defectos visuales en imágenes de inspección, desplegando la variante `convnext_tiny.fb_in1k` en GPUs de consumo por su bajo coste computacional.
-- Filtrado y curación de datasets: clasificar automáticamente grandes lotes de imágenes para descartar las que no pertenecen a las clases de interés antes del entrenamiento de otros modelos.
-- Investigación en visión por computador: reproducir resultados de ConvNeXt con pesos verificados por SHA-256, garantizando que los experimentos parten de checkpoints íntegros y no corruptos.
-- Despliegue en entornos con requisitos de trazabilidad: la verificación de hashes permite auditar la cadena de suministro de los pesos en entornos regulados.
+- Clasificación de imágenes en producción: desplegar `convnext_base.fb_in22k_ft_in1k` como cabecera de clasificación en un servicio de inferencia; su licencia Apache-2.0 y sus pesos verificados por SHA-256 simplifican la auditoría en entornos regulados.
+- Etiquetado automático de catálogos de producto: usar `convnext_small.fb_in22k_ft_in1k` para asignar categorías ImageNet a fotos de inventario en pipelines de ingesta, con un coste de cómputo bajo en GPU de consumo.
+- Extracción de características para búsqueda visual: congelar las etapas intermedias de `convnext_large.fb_in22k_ft_in1k` y alimentar un índice vectorial para recuperación de imágenes similares en un motor de búsqueda interno.
+- Filtrado de contenido en plataformas: clasificar imágenes subidas por usuarios con `convnext_base.fb_in1k` para detectar categorías sensibles antes de la moderación humana, aprovechando la latencia baja de una CNN.
+- Preentrenamiento para dominios específicos: partir de `convnext_tiny.fb_in22k_ft_in1k` y hacer fine-tuning sobre un dataset médico o industrial reducido, dado que el backbone ya ha visto ImageNet-22k completo.
+- Validación de pipelines de visión: usar las doce variantes como suite de referencia para comprobar que un nuevo runtime (por ejemplo, el backend `kernels`) produce logits equivalentes a los del backend `portable`.
+- Clasificación en el borde: desplegar `convnext_tiny.fb_in1k` en dispositivos con GPU limitada, ya que es la variante más pequeña de la familia y mantiene la arquitectura completa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente indica que la variante `convnext_base.fb_in1k` a 224x224 fue probada en backend `portable` con fp16 sobre una RTX 5060 Ti de 16 GB, sin aportar métricas de precisión ni de latencia.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de precisión top-1/top-5, latencia ni throughput para ninguna de las doce variantes; solo menciona que `convnext_base.fb_in1k` a 224x224 se probó en fp16 sobre una RTX 5060 Ti de 16 GB, sin cifras de rendimiento asociadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; la model card cita pruebas con `convnext_base.fb_in1k` a 224x224 en fp16 sobre una RTX 5060 Ti de 16 GB.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; la model card solo documenta la RTX 5060 Ti 16 GB.
-- Cabe en GPU de consumo: sí, al menos la variante base en fp16 según la prueba documentada; las variantes tiny y small son previsiblemente más ligeras, aunque no se aportan cifras.
-- Opciones de despliegue: librería `fastforks` con backends `portable` y `kernels`; pesos compatibles con `timm` y PyTorch.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el autor valida `convnext_base.fb_in1k` en fp16 sobre una RTX 5060 Ti de 16 GB, lo que sugiere que la variante base cabe holgadamente en 16 GB. Las variantes tiny y small deberían caber en GPUs de 4-8 GB, y large en 8-16 GB, pero estas cifras no están confirmadas en la documentación.
+- GPU recomendadas: RTX 5060 Ti 16 GB (validada por el autor); por tamaño, una RTX 4090, A100 o H100 son sobradas para cualquier variante. Para tiny/small basta una GPU de consumo de gama media.
+- Cabe en GPU de consumo: sí, al menos la variante base en fp16 según la prueba del autor; las variantes tiny y small son las más indicadas para hardware limitado.
+- Opciones de despliegue: la librería fastforks (backends `portable` y `kernels`), PyTorch estándar y `timm` (repositorio original de los pesos). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión de este tipo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ConvNeXt (fastforks) | CNN pura | no disponible por variante | 224x224 o 384x384 | Apache-2.0 | Pesos en repos `timm`, card en fastforks |
-| ResNet-50 (referencia clásica) | CNN con skip connections | ~25 M | 224x224 | BSD-3 / Apache-2.0 según versión | Amplia, en `timm` y torchvision |
-| ViT-B/16 | Transformer de visión | ~86 M | 224x224 | Apache-2.0 | Amplia, en `timm` y HF |
-| EfficientNet-B0 | CNN con compound scaling | ~5,3 M | 224x224 | Apache-2.0 | Amplia, en `timm` y torchvision |
+| ConvNeXt (esta ficha) | CNN pura | no disponible por variante | 224x224 o 384x384 | Apache-2.0 | Pesos en `timm`, card en fastforks |
+| ResNet-50 (referencia clásica) | CNN con conexiones residuales | ~25,6 M | 224x224 | BSD-3 / Apache-2.0 según implementación | Amplia en torchvision y timm |
+| ViT-B/16 | Transformer visual | ~86 M | 224x224 | Apache-2.0 en variantes timm | Pesos en timm y HF |
+| DeiT-B | Transformer visual con destilación | ~86 M | 224x224 | Apache-2.0 | Pesos en timm y HF |
 
-La comparación de rendimiento frente a estas alternativas no está disponible en la información proporcionada; los datos de parámetros de los modelos comparables son valores de referencia de la literatura y no provienen de la model card.
+La comparación cuantitativa de precisión y latencia no está disponible en la información proporcionada; los datos de parámetros de las alternativas son valores de referencia de la literatura y no se han verificado contra la model card de este repositorio.
 
 ## Limitaciones y advertencias
 
-- El repositorio no aloja pesos: es solo una model card; la disponibilidad depende de los repos de `timm` enlazados.
-- El modelo clasifica exclusivamente en las 1.000 clases de ImageNet-1k; no generaliza a categorías fuera de ese vocabulario sin reentrenamiento.
-- No procesa texto, audio ni vídeo; cualquier caso de uso fuera de clasificación de imagen única requiere otro modelo.
-- Riesgo de sesgo heredado de ImageNet: desequilibrios demográficos y geográficos en el dataset pueden reflejarse en las predicciones.
-- Riesgo de alucinación en el sentido de falsos positivos: el modelo siempre asigna una de las 1.000 clases, incluso ante imágenes fuera de distribución.
-- La model card advierte de que el paquete es de uso en investigación y recomienda revisar las cadenas de licencia antes de cualquier otro uso, pese a que los pesos figuran como Apache-2.0 con uso comercial permitido.
-- No se documentan métricas de precisión, latencia ni throughput, lo que dificulta la planificación de capacidad en producción.
-- La información sobre cuantización es inexistente más allá de la mención a fp16.
+- El repositorio no contiene pesos: es una model card de integración; la disponibilidad real depende de que los repos de `timm` sigan accesibles.
+- Solo clasifica en las 1000 clases de ImageNet-1k; no es un modelo generativo ni multimodal, y no admite prompts, texto ni instrucciones.
+- Entrada de imagen fija: 224x224 o 384x384 según variante, con resize del lado corto y recorte central; imágenes con relaciones de aspecto extremas pueden perder información.
+- Riesgo de sesgo heredado del dataset: ImageNet contiene anotaciones ruidosas y desequilibrios de clase que se propagan a las predicciones.
+- Riesgo de error fuera de dominio: al ser un clasificador cerrado, asignará una de las 1000 clases incluso a imágenes que no pertenecen a ninguna, sin señal de confianza calibrada.
+- La model card advierte de que las cadenas de licencia originales se registran tal cual y deben revisarse antes de otros usos; aunque la tabla indica Apache-2.0 y uso comercial permitido para todas las variantes, conviene verificar la evidencia enlazada.
+- No se documentan límites de contexto ni idioma porque no aplican; cualquier uso que requiera comprensión semántica o generación de texto queda fuera del alcance del modelo.
+- No hay datos publicados de benchmarks, calibración ni robustez frente a perturbaciones adversariales.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/convnext
-- Repositorio de código fastforks: https://github.com/kleinicke/fastforks
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/convnext
+- Código de fastforks: https://github.com/kleinicke/fastforks
 - Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original (pytorch-image-models, commit `0df212b369a5`): https://github.com/huggingface/pytorch-image-models
-- Fichero `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/convnext/card.toml
-- Evidencia de licencia: https://huggingface.co/timm/convnext_base.fb_in22k_ft_in1k/blob/67758fcbcf9f007ec7630bf8636b74a8f24e52a0/README.md
+- Código original (timm): https://github.com/huggingface/pytorch-image-models (commit `0df212b369a5`)
 - Pesos `convnext_base.fb_in1k`: https://huggingface.co/timm/convnext_base.fb_in1k
 - Pesos `convnext_base.fb_in22k_ft_in1k`: https://huggingface.co/timm/convnext_base.fb_in22k_ft_in1k
 - Pesos `convnext_base.fb_in22k_ft_in1k_384`: https://huggingface.co/timm/convnext_base.fb_in22k_ft_in1k_384
@@ -102,3 +101,5 @@ La comparación de rendimiento frente a estas alternativas no está disponible e
 - Pesos `convnext_tiny.fb_in1k`: https://huggingface.co/timm/convnext_tiny.fb_in1k
 - Pesos `convnext_tiny.fb_in22k_ft_in1k`: https://huggingface.co/timm/convnext_tiny.fb_in22k_ft_in1k
 - Pesos `convnext_tiny.fb_in22k_ft_in1k_384`: https://huggingface.co/timm/convnext_tiny.fb_in22k_ft_in1k_384
+- Evidencia de licencia: https://huggingface.co/timm/convnext_base.fb_in22k_ft_in1k/blob/67758fcbcf9f007ec7630bf8636b74a8f24e52a0/README.md
+- Definición de variantes y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/convnext/card.toml

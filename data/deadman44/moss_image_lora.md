@@ -2,91 +2,84 @@
 
 ## Resumen
 
-MOSS_Image_LoRA es un adaptador LoRA publicado por el usuario deadman44 para el modelo de generacion de imagenes MOSS-Image. Su proposito concreto es corregir el sesgo estetico del modelo base, que tiende a producir rostros con un acabado excesivamente pulido y maquillado (el denominado "AI face"), y sustituirlo por rostros de aspecto mas natural. El adaptador se distribuye como un unico fichero safetensors de aproximadamente 0,9 GB dentro del repositorio, con licencia Apache 2.0 y etiqueta de pipeline text-to-image.
+MOSS_Image_LoRA es una colección de adaptadores LoRA publicados por el usuario deadman44 sobre el modelo de difusión texto-a-imagen MOSS-Image. El repositorio no contiene un modelo base completo, sino una serie de LoRAs experimentales (myjk, myjy, myjs, mylow, myjc) entrenadas para modificar el estilo de generación de rostros del modelo subyacente, alejándolo del aspecto "cara de IA" con maquillaje pulido y acercándolo a una estética de fotografía amateur. El tamaño del repositorio (2,2 GB) corresponde principalmente a los pesos de los adaptadores y a las imágenes de muestra.
 
-El modelo base MOSS-Image no se incluye en este repositorio: el autor documenta un flujo de trabajo para ComfyUI que requiere descargar por separado el modelo de difusion (moss_image_sft_int8_convrot), el text encoder (qwen3.5_9b_int8_convrot) y el VAE (flux2-vae), todos ellos alojados en la organizacion Comfy-Org. Se recomienda ademas un LoRA de destilacion de 8 pasos (lodestones/MOSS-Image-SFT-8-steps-dmd) para acelerar la inferencia.
+El modelo base sobre el que se aplican estas LoRAs es MOSS-Image, un modelo de difusión texto-a-imagen distribuido por Comfy-Org en formato safetensors cuantizado a int8, con un text encoder basado en Qwen3.5 de 9B y un VAE derivado de Flux2. La relevancia de esta ficha es acotada: se trata de un artefacto de la comunidad, con cero descargas registradas en el momento de la consulta, orientado a un nicho muy concreto (retratos de estilo japonés contemporáneo) y sin documentación técnica formal.
 
-La relevancia de esta ficha es limitada pero ilustrativa: se trata de un ajuste fino comunitario, en fase experimental segun su propio autor, con cero descargas en el momento de la consulta y once "likes". El autor advierte explicitamente de que el entrenamiento de LoRA sobre MOSS-Image es dificil y provoca perdida de diversidad en las salidas. No se dispone de informacion sobre la arquitectura interna del adaptador ni sobre el volumen de datos de entrenamiento utilizado.
+La información disponible es escasa y proviene casi exclusivamente de la model card del autor, que está redactada en inglés y contiene principalmente instrucciones de uso en ComfyUI, prompts de ejemplo y enlaces de descarga. No se publican detalles sobre el dataset de entrenamiento, hiperparámetros, número de pasos o métricas de evaluación. Todo dato no presente en esa información se marca en esta ficha como "no disponible".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion MOSS-Image; arquitectura del modelo base no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image) |
-| Tipos de cuantizacion | el adaptador se distribuye en safetensors; el modelo base recomendado usa int8 (int8_convrot) |
-| Idiomas soportados | ingles (segun metadatos); los prompts de ejemplo incluyen terminos en japones |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión texto-a-imagen MOSS-Image |
+| Parámetros totales | no disponible (el adaptador se distribuye como safetensors; el modelo base no se incluye) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantización | El modelo base recomendado se distribuye en int8 (moss_image_sft_int8_convrot.safetensors); las LoRAs se distribuyen en safetensors sin cuantización indicada |
+| Idiomas soportados | en (inglés) según la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (LoRA); el modelo base en safetensors int8 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene un adaptador LoRA, no un modelo completo. La tecnica LoRA introduce matrices de bajo rango entrenables en las capas del modelo base, lo que permite modificar el comportamiento generativo sin reentrenar todos los pesos. En este caso el objetivo declarado es desplazar la distribucion de salida hacia rostros menos retocados y mas naturales, compensando la tendencia del MOSS-Image original a generar caras con maquillaje completo y acabado artificial.
+La arquitectura del adaptador es la propia de una LoRA: matrices de bajo rango insertadas en las capas del modelo base de difusión, que en este caso es MOSS-Image. La model card describe el flujo de trabajo recomendado en ComfyUI con tres componentes: el modelo de difusión `moss_image_sft_int8_convrot.safetensors`, el text encoder `qwen3.5_9b_int8_convrot.safetensors` y el VAE `flux2-vae.safetensors`. También se recomienda una LoRA adicional de destilación (DMD) de 8 pasos, `lodestones/MOSS-Image-SFT-8-steps-dmd`, para acelerar la inferencia.
 
-No se especifican en la informacion disponible el rango del adaptador, las capas objetivo, el numero de imagenes de entrenamiento, el numero de pasos ni la composicion del dataset. El autor indica que el ajuste se encuentra en fase experimental y que el proceso de entrenamiento de LoRA sobre MOSS-Image conlleva una perdida de diversidad en los resultados, lo que sugiere un dataset reducido o poco variado. El flujo recomendado combina el modelo de difusion en int8 con un text encoder Qwen3.5 de 9B y el VAE de Flux2, e incorpora opcionalmente un LoRA DMD de 8 pasos para reducir el coste de muestreo.
+No se dispone de información sobre el dataset de entrenamiento de las LoRAs: no se indica el número de imágenes, su procedencia, si hubo filtrado, ni los hiperparámetros (rank, alpha, learning rate, pasos). La model card menciona que el objetivo es corregir el sesgo estético del modelo base hacia rostros "de IA" con maquillaje completo, y que el resultado buscado es una estética de fotografía amateur, deliberadamente borrosa o trepidante en algunos casos. No se documentan innovaciones técnicas adicionales más allá del uso de la LoRA DMD de 8 pasos para reducir el coste de muestreo.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen mediante el modelo base MOSS-Image, con el adaptador aplicado en el rango de fuerza 0,3 a 0,7.
-- Modificacion del estilo facial: produce rostros de aspecto natural en lugar del acabado "AI face" del modelo base.
-- Control mediante tokens de activacion: "myjc" para el estilo facial, y modificadores como "japanese" o "european" para la apariencia etnica.
-- Soporte de prompts en ingles, con ejemplos que combinan terminos en japones.
-- Integracion en flujos ComfyUI mediante el workflow JSON publicado en el repositorio.
-- Compatibilidad con refinado posterior mediante un segundo flujo con Krea-2.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje: es exclusivamente un adaptador de generacion de imagenes.
+- Generación de imágenes texto-a-imagen mediante el modelo base MOSS-Image, con las LoRAs aplicadas como modificación de estilo.
+- Modificación del aspecto de rostros: las LoRAs myjk, myjy, myjs, myjc y mylow están orientadas a retratos de estilo japonés (JK, jy, js, jc) con estética de fotografía amateur.
+- Control de estilo fotográfico mediante prompts descriptivos: la model card incluye ejemplos con indicaciones de cámara de smartphone, grano ISO, iluminación natural difusa y colores desaturados.
+- Soporte de flujos de trabajo en ComfyUI, con dos workflows JSON publicados (uno estándar y otro para la variante kijai).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking, al tratarse de un modelo de generación de imágenes.
+- Capacidad multilingüe: solo inglés según la model card; no hay evidencia de soporte de prompts en otros idiomas.
 
 ## Casos de uso
 
-- Retrato fotorrealista de personas: aplicar el LoRA con fuerza 0,5 sobre MOSS-Image para obtener retratos con textura de piel y rasgos menos idealizados, util en proyectos que necesitan imagenes de personas creibles y no publicitarias.
-- Generacion de avatares para prototipos de producto: el adaptador reduce el aspecto artificial de las caras, lo que mejora la percepcion de realismo en maquetas y demos sin requerir sesiones fotograficas.
-- Ilustracion de personajes para narrativa y juegos: combinado con los tokens "myjc" y modificadores etnicos, permite fijar un estilo facial consistente a lo largo de una serie de imagenes.
-- Pruebas de concepto de pipelines text-to-image en ComfyUI: el workflow JSON incluido sirve como plantilla para validar la integracion del modelo base MOSS-Image con text encoder Qwen3.5 y VAE de Flux2.
-- Experimentacion academica con LoRA: al ser un adaptador pequeno (0,9 GB) y con licencia permisiva, es util para estudiar como el ajuste de bajo rango altera la distribucion de salida de un modelo de difusion.
-- Refinado en dos etapas: usar el LoRA para la generacion inicial y el flujo de refinado con Krea-2 para aumentar detalle, un patron habitual en produccion de imagenes por lotes.
+- Retratos de estilo japonés para proyectos creativos: aplicar la LoRA myjk sobre MOSS-Image con prompts que describan vestuario, iluminación y encuadre permite obtener imágenes con estética de fotografía amateur japonesa, útil para ilustración editorial o contenido de ficción.
+- Generación de imágenes de referencia para diseño de personajes: la combinación de la LoRA con prompts detallados de vestuario (kimono, uniforme escolar) y localizaciones (tatami, dormitorio) sirve para explorar variaciones de un personaje antes de producirlo con otros medios.
+- Pruebas de estilismo fotográfico: los prompts de ejemplo incluyen especificaciones de cámara, grano y balance de color, lo que permite usar el modelo para simular distintas condiciones de captura sin salir de ComfyUI.
+- Integración en pipelines de ComfyUI: los workflows JSON publicados permiten incorporar la LoRA a un grafo existente y automatizar la generación por lotes desde scripts o desde la API de ComfyUI.
+- Investigación sobre sesgos estéticos en modelos de difusión: comparar las salidas con y sin la LoRA permite estudiar cómo un adaptador de bajo rango desplaza la distribución de rostros generados hacia una estética menos "pulida".
+- Prototipado rápido de conceptos visuales: gracias a la LoRA DMD de 8 pasos recomendada, se pueden generar borradores con pocos pasos de muestreo antes de invertir en una generación de mayor calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa aproximadamente 0,9 GB en disco; el requisito real de VRAM lo determina el modelo base MOSS-Image, no el adaptador.
-- El modelo base se distribuye en int8 (moss_image_sft_int8_convrot), lo que reduce el consumo frente a una version en fp16, pero no se dispone de cifras exactas de VRAM en la informacion proporcionada.
-- El text encoder recomendado es Qwen3.5 de 9B en int8, que anade varios GB de memoria al pipeline.
-- GPU recomendadas: no disponible. Por el tamano del text encoder y del modelo de difusion, se espera que requiera GPU de gama alta con al menos 16-24 GB de VRAM, aunque esta estimacion no esta confirmada por el autor.
-- Despliegue: ComfyUI es el entorno documentado, con un workflow JSON especifico. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. El LoRA DMD de 8 pasos recomendado reduce el numero de pasos de muestreo, lo que deberia disminuir el tiempo de generacion, pero no se aportan mediciones.
+- El repositorio de la LoRA ocupa 2,2 GB, pero el coste real de inferencia lo determina el modelo base MOSS-Image, no el adaptador.
+- El modelo base recomendado se distribuye en int8 (`moss_image_sft_int8_convrot.safetensors`) junto con un text encoder Qwen3.5 de 9B en int8; no se especifica la VRAM total necesaria.
+- No se indican GPU recomendadas ni cifras de VRAM en la model card; no disponible.
+- No se confirma que el conjunto quepa en GPU de consumo; el tamaño del text encoder de 9B en int8 sugiere requisitos superiores a los de modelos de difusión ligeros, pero no hay dato oficial.
+- Opciones de despliegue documentadas: ComfyUI, con los workflows `Moss-Image_T2I.json` y `Moss-Image_T2I_kijai.json` (este último marcado como recomendado).
+- No se publican cifras de latencia ni throughput; la única referencia de rendimiento es la recomendación de usar la LoRA DMD de 8 pasos para reducir el número de pasos de muestreo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| deadman44/MOSS_Image_LoRA | LoRA sobre MOSS-Image | no disponible | no aplica | Apache 2.0 | Hugging Face, 0 descargas |
-| lodestones/MOSS-Image-SFT-8-steps-dmd | LoRA de destilacion sobre MOSS-Image | no disponible | no aplica | no disponible en la informacion | Hugging Face |
-| deadman44/Krea-2_LoRA | LoRA sobre Krea-2 (refinado) | no disponible | no aplica | no disponible en la informacion | Hugging Face |
-
-No se dispone de datos de rendimiento ni de parametros de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a tipo de artefacto, licencia y disponibilidad.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones del modelo base MOSS-Image que permitan una comparación rigurosa con otras familias de difusión texto-a-imagen. Como referencia cualitativa, el ecosistema de LoRAs sobre modelos de difusión (por ejemplo, adaptadores sobre Flux o SDXL) comparte el mismo enfoque de bajo rango, pero no se dispone de métricas para contrastar.
 
 ## Limitaciones y advertencias
 
-- Fase experimental: el propio autor califica el adaptador como experimental y advierte de perdida de diversidad en las imagenes generadas.
-- Dependencia del modelo base: el repositorio no incluye los pesos de MOSS-Image, el text encoder ni el VAE; sin descargarlos por separado el adaptador no es funcional.
-- Sesgos: el adaptador esta orientado a un estilo facial concreto ("myjc") y ofrece modificadores etnicos, lo que puede reforzar estereotipos si se usa sin criterio.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar anatomias incorrectas, texto ilegible y detalles incoherentes, especialmente con prompts complejos.
-- Idioma: los metadatos declaran solo ingles; el rendimiento con prompts en castellano no esta documentado.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el modelo base ni sobre los pesos de terceros necesarios para ejecutarlo.
-- Advertencia de contenido: los prompts de ejemplo incluyen referencias a menores de edad; debe extremarse el cuidado en el uso y en la moderacion de contenidos.
-- Sin datos de benchmarks ni de evaluacion cuantitativa, por lo que no es posible validar sus ventajas frente al modelo base mas alla de las imagenes de muestra.
+- Documentación mínima: la model card no incluye dataset, hiperparámetros ni evaluación; la reproducibilidad del entrenamiento no está garantizada.
+- Estado experimental: la propia model card marca la LoRA myjk como "still in the experimental stage".
+- Sesgo estético deliberado: las LoRAs fuerzan un estilo concreto de rostro y fotografía; no son adaptadores neutros y pueden degradar la diversidad de salidas del modelo base.
+- Contenido sensible: los prompts de ejemplo incluyen referencias a personas de 16-18 años y descripciones de vestuario y posturas; el uso en producción debe revisarse contra las políticas de contenido aplicables y la legislación sobre imágenes de menores.
+- Idioma: solo se documenta inglés; los prompts en castellano no están soportados oficialmente.
+- Licencia: Apache 2.0 permite uso comercial del adaptador, pero el modelo base MOSS-Image y el text encoder Qwen3.5 tienen sus propias licencias, que deben verificarse por separado antes de un despliegue comercial.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomías incorrectas, texto ilegible o incoherencias en escenas complejas; la estética "borrosa" buscada puede agravar estos defectos.
+- Sin métricas de calidad: no hay FID, CLIP score ni evaluaciones humanas publicadas, por lo que no se puede cuantificar la mejora frente al modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/deadman44/MOSS_Image_LoRA
-- Descarga del LoRA: https://huggingface.co/deadman44/MOSS_Image_LoRA/resolve/main/lora_MOSS_myjc_test02.safetensors
-- Workflow ComfyUI: https://huggingface.co/deadman44/MOSS_Image_LoRA/raw/main/workflows/Moss-Image_T2I.json
-- Modelo base y componentes (Comfy-Org): https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models
-- Text encoder: https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders
-- VAE: https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/vae
-- LoRA de 8 pasos: https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd
-- Flujo de refinado con Krea-2: https://huggingface.co/deadman44/Krea-2_LoRA/raw/main/workflows/Krea2_Refiner.json
+- Descarga LoRA myjk beta01: https://huggingface.co/deadman44/MOSS_Image_LoRA/resolve/main/lora_MOSS_myjk_beta01.safetensors
+- Workflow ComfyUI estándar: https://huggingface.co/deadman44/MOSS_Image_LoRA/raw/main/workflows/Moss-Image_T2I.json
+- Workflow ComfyUI kijai (recomendado): https://huggingface.co/deadman44/MOSS_Image_LoRA/raw/main/workflows/Moss-Image_T2I_kijai.json
+- Modelo base MOSS-Image (Comfy-Org): https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models
+- Text encoder Qwen3.5 9B int8: https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders
+- VAE Flux2: https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/vae
+- LoRA DMD de 8 pasos: https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd

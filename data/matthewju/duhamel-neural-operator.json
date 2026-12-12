@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - matthew-ju/Duhamel-Neural-Operator: Code and data release for ...",
-      "url": "https://github.com/matthew-ju/Duhamel-Neural-Operator",
-      "snippet": "Code and data release for NeurIPS AI4Mat 2026 paper titled \"Duhamel Neural Operator for Learning Phase-Field Dynamics\" - matthew-ju/Duhamel-Neural-Operator"
-    },
-    {
-      "title": "Duhamel-Neural-Operator/paper/paper.pdf at main · matthew-ju ... - GitHub",
-      "url": "https://github.com/matthew-ju/Duhamel-Neural-Operator/blob/main/paper/paper.pdf",
-      "snippet": "Code and data release for NeurIPS AI4Mat 2026 paper titled \"Duhamel Neural Operator for Learning Phase-Field Dynamics\" - matthew-ju/Duhamel-Neural-Operator"
-    }
-  ]
+  "sources": []
 }

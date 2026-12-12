@@ -2,105 +2,103 @@
 
 ## Resumen
 
-sense-xs es un modelo de clasificación zero-shot desarrollado por fab7hq que sirve como motor de decisión del agente Weft, un sistema que se ejecuta localmente en la máquina del usuario. Se construye sobre `microsoft/deberta-v3-xsmall`, un transformer encoder de tipo DeBERTa-v3 con aproximadamente 22 millones de parámetros, que se congela tras un ajuste inicial de entailment y se especializa mediante adaptadores LoRA independientes para cada tarea de decisión. El modelo se distribuye en formato ONNX con cuantización int8, lo que permite ejecución en CPU sin GPU dedicada.
+sense-xs es un modelo de clasificación zero-shot desarrollado por fab7hq, distribuido en formato ONNX y construido sobre el encoder `microsoft/deberta-v3-xsmall` (congelado) con adaptadores LoRA específicos por tarea. No es un modelo generativo: emite un único logit por par (texto, pregunta) que se interpreta como la diferencia entre "sí" y "no", lo que lo convierte en un clasificador binario configurable mediante preguntas en lenguaje natural. Cada fila se codifica como `[CLS] texto [SEP] pregunta [SEP]`.
 
-El modelo no es un generador de texto ni un LLM conversacional: es un clasificador de pares texto-pregunta que emite un único logit (probabilidad de "sí" menos "no") para cada fila de entrada. Cada fila se codifica como `[CLS] texto [SEP] pregunta [SEP]` con una longitud máxima de 256 tokens. Los adaptadores cubren dos dominios: `state`, que interpreta el estado de un agente en una terminal (pantalla, entradas de transcripción y fin de turno), y `ask`, que clasifica peticiones según tarea, efectos, ruta y reglas de práctica.
+El modelo forma parte de Weft, un harness de agentes que se ejecuta localmente: sense-xs decide el estado de un agente a partir de la pantalla del terminal, clasifica entradas de transcripción, determina si un turno termina con una pregunta al usuario y evalúa las peticiones (Asks) de un agente según su tarea, efectos, ruta y reglas de práctica. Su relevancia radica en que toda la inferencia ocurre en la máquina del usuario, sin enviar datos a servicios externos, y en que las preguntas y la calibración son datos editables en `manifest.json` en lugar de estar fijadas en los pesos.
 
-Su relevancia actual reside en que demuestra un patrón de despliegue de clasificación zero-shot completamente local, con latencias de decenas o cientos de milisegundos en CPU, licencia Apache 2.0 y un tamaño de repositorio de 0,1 GB. Es un caso de uso de adaptadores LoRA sobre un encoder pequeño para tareas de enrutamiento y decisión en agentes, sin dependencia de servicios en la nube.
+Con un tamaño de repositorio de 0,1 GB, pesos int8 con escalas fijas, longitud máxima de 256 tokens y latencias de decenas a cientos de milisegundos en CPU, está pensado para entornos de escritorio y portátiles más que para servidores de alto rendimiento. La licencia Apache 2.0 permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder DeBERTa-v3 (base: `microsoft/deberta-v3-xsmall`) con adaptadores LoRA |
-| Parametros totales | Aproximadamente 22 millones en el modelo base (dato no confirmado explícitamente en la informacion; el adaptador tiene aproximadamente 1,5 millones de números) |
+| Arquitectura | Transformer encoder (DeBERTa-v3-xsmall) congelado + adaptadores LoRA por tarea |
+| Parametros totales | No disponible (base DeBERTa-v3-xsmall; adaptadores de ~1,5 millones de valores cada uno) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (`L` ≤ 256) |
+| Longitud de contexto | 256 tokens (`input_ids` y `attention_mask` de forma `int64[B, L]`, L ≤ 256) |
 | Tipos de cuantizacion | int8 con escalas fijas (`sense-xs.int8.onnx`) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`sense-xs.int8.onnx`), adaptadores ONNX (`state.onnx_adapter`, `ask.onnx_adapter`), tokenizer en `tokenizer.json` |
+| Formato de pesos | ONNX (base `sense-xs.int8.onnx` y adaptadores `adapters/state.onnx_adapter`, `adapters/ask.onnx_adapter`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `microsoft/deberta-v3-xsmall`, un encoder DeBERTa-v3 de pequeño tamaño. Según la model card, primero se entrenó para entailment (NLI) sobre los pares etiquetados por humanos y comercialmente usables de `MoritzLaurer/dataset_train_nli`, y después se congeló. Sobre esa base congelada se entrenan adaptadores LoRA de rango 16 en cada capa lineal del encoder, más una cabeza de clasificación propia por adaptador; cada adaptador contiene aproximadamente 1,5 millones de parámetros. Cada adaptador se entrenó durante 3 épocas en una única GPU.
+El modelo se compone de un encoder DeBERTa-v3-xsmall congelado que procesa cada par texto-pregunta y dos adaptadores LoRA (rango 16 en cada capa lineal del encoder, más una cabeza propia, unos 1,5 millones de valores por adaptador): `state` para el estado del harness y `ask` para las peticiones del agente. La base se entrenó primero en entailment con los pares anotados por humanos y de uso comercial permitido de `MoritzLaurer/dataset_train_nli`, y después se congeló. Cada adaptador se entrenó durante 3 épocas en una sola GPU.
 
-Los datos de entrenamiento varían por adaptador. El adaptador `state` se entrenó con pantallas y transcripciones de sesiones de harness en sandbox sobre modelos locales, etiquetadas por reglas y revisadas por lectores y un revisor. El adaptador `ask` se entrenó con peticiones escritas para cada regla de los packs de práctica de Fab7, sus casos de uso y near misses, además de peticiones reales de uso propio; dos modelos frontera etiquetaron cada ejemplo a través de sus coding harnesses y un revisor resolvió los desacuerdos. Las preguntas, la calibración y la normalización de texto son datos en `manifest.json` (esquema `fab7.sense.xs/1`, normalizador `fab7.sense.decision.normalize/2`).
-
-La innovación técnica principal es el uso de un encoder congelado con múltiples adaptadores LoRA intercambiables en tiempo de ejecución mediante ONNX Runtime (`LoraAdapter` y `RunOptions.add_active_adapter`), con cuantización int8 y escalas fijas para que cada fila produzca su propia respuesta (requiere `session.disable_quant_qdq = 1`). El repositorio incluye `golden_vectors.jsonl` con textos normalizados, token ids, logits y respuestas para validar implementaciones del runtime.
+Los datos de entrenamiento del adaptador `state` provienen de pantallas y transcripciones de sesiones de harness en sandbox sobre modelos locales, etiquetadas por reglas y revisadas por lectores y un revisor. El adaptador `ask` se entrenó con Asks escritas para cada regla de los packs de práctica de Fab7, sus casos de uso y near misses, además de Asks reales de uso propio; dos modelos frontera etiquetaron cada ejemplo a través de sus harness de programación y un revisor resolvió los desacuerdos. Las preguntas, la calibración y la normalización de texto son datos en `manifest.json` (esquema `fab7.sense.xs/1`, normalizador `fab7.sense.decision.normalize/2`), de modo que las reglas de práctica definidas por el usuario se leen igual que las incluidas.
 
 ## Capacidades
 
-- Clasificación zero-shot de pares texto-pregunta mediante un logit único (sí menos no).
-- Adaptador `state` para pantalla: clasifica el estado de un agente en 7 estados (idle, working, tras su Stop hook, esperando permiso, esperando pregunta, esperando confianza o inicio de sesión, o detenido por error) a partir únicamente de la pantalla.
-- Adaptador `state` para entradas de transcripción: distingue mensaje de la persona, respuesta del agente, paso de herramienta exitoso o fallido, y texto interno.
-- Adaptador `state` para fin de turno: determina si la respuesta del agente plantea una pregunta a la persona.
-- Adaptador `ask` para tarea, efectos (lectura, escritura, ejecución, más allá de la máquina) y ruta (directa, plan, objetivo, revisión).
-- Adaptador `ask` para reglas de práctica: cada regla se evalúa con su propio texto como pregunta, y el uso pasado de una regla puede ajustar su probabilidad con un peso definido en `manifest.json`.
-- Adaptador `ask` para plan: determina si la petición continúa, implementa o modifica un plan.
+- Clasificación zero-shot mediante preguntas en lenguaje natural, con un logit por par (texto, pregunta) interpretado como sí menos no.
+- Clasificación del estado de un agente a partir de la pantalla del terminal en 7 estados: idle, working, tras su hook Stop, esperando permiso, esperando una pregunta, esperando confianza o inicio de sesión, o detenido por un error.
+- Clasificación de entradas de transcripción: mensaje de la persona, respuesta del agente, paso de herramienta exitoso o fallido, o texto interno.
+- Detección de fin de turno: si la respuesta del agente plantea una pregunta a la persona.
+- Clasificación de Asks: tarea, efectos (lectura, escritura, ejecución, más allá de la máquina) y ruta (directa, plan, objetivo, revisión).
+- Evaluación de reglas de práctica: el texto de cada regla es la pregunta, con posibilidad de ponderar la probabilidad según su uso pasado (peso configurable en `manifest.json`).
+- Clasificación de planes: si un Ask continúa, implementa o modifica un plan.
 - Ejecución local sin salida de datos de la máquina.
-- No soporta tool calling, agentes multi-paso, generación de texto, visión ni audio: es exclusivamente un clasificador.
+- No incluye generación de texto, tool calling nativo, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en agentes locales: el adaptador `ask` clasifica cada petición según tarea, efectos y ruta, lo que permite decidir si una acción es de lectura, escritura o ejecución antes de despacharla, con una latencia de aproximadamente 195 ms en CPU para 17 filas.
-- Monitorización del estado de un agente en terminal: el adaptador `state` lee la pantalla y clasifica el estado en 7 categorías con una precisión de 0,966, lo que permite a un orquestador saber si el agente está trabajando, esperando permiso o detenido por error sin depender de hooks del harness.
-- Detección de preguntas al usuario: el adaptador de fin de turno (average precision 0,953) identifica si la respuesta del agente requiere intervención humana, útil para pausar flujos automáticos y solicitar confirmación.
-- Clasificación de entradas de transcripción: distingue mensajes del usuario, respuestas del agente, pasos de herramienta exitosos o fallidos y texto interno (accuracy 0,991), lo que permite construir registros estructurados de sesiones de agente.
-- Aplicación de reglas de práctica en asistentes de código: el adaptador `ask` evalúa cada regla con su propio texto como pregunta y ajusta la probabilidad según su historial de aceptación, con mean average precision de 0,946 en desarrollo de software, 0,893 en trading autónomo y 0,873 en machine learning.
-- Gestión de planes en agentes multi-paso: la clasificación de si una petición continúa, implementa o modifica un plan (accuracy 0,961) permite a un orquestador decidir el siguiente paso sin un LLM generativo.
-- Filtrado y etiquetado local de datos sensibles: al ejecutarse íntegramente en la máquina con ONNX Runtime en CPU, es adecuado para clasificar texto que no puede salir del entorno, con un coste de aproximadamente 76 ms por lectura de pantalla de 7 filas.
+- Monitorización de agentes en terminal: leer la pantalla de un agente y clasificar su estado en una de 7 categorías para que el harness decida si intervenir, esperar o notificar al usuario; el modelo nunca ve los hooks del harness, que se ponderan por separado.
+- Registro estructurado de sesiones: clasificar cada entrada de la transcripción como mensaje humano, respuesta del agente, paso de herramienta correcto o fallido, o texto interno, para construir trazas auditables.
+- Gestión de interrupciones: detectar si el último turno del agente contiene una pregunta al usuario y evitar que el sistema continúe sin respuesta humana.
+- Enrutado de peticiones de agentes: clasificar la tarea, los efectos y la ruta de un Ask antes de ejecutarlo, de modo que las peticiones de escritura o ejecución puedan requerir confirmación explícita.
+- Aplicación de políticas de práctica: evaluar reglas de dominio (por ejemplo, trading autónomo, machine learning o desarrollo de software) contra una petición concreta, con la posibilidad de ajustar la probabilidad según cuántas veces se ha aceptado esa regla en el pasado.
+- Seguimiento de planes: determinar si una petición continúa un plan existente, lo implementa o lo modifica, para mantener la coherencia en flujos multi-paso.
+- Despliegue en escritorio sin conexión: ejecutar la clasificación en CPU o en un Mac con Apple Silicon para entornos donde los datos no pueden salir de la máquina.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (versión 0.0.1, split de test, textos no vistos en entrenamiento):
+Resultados publicados en la model card (versión 0.0.2, split de test con textos no vistos en entrenamiento):
 
 | Adaptador | Cabeza | Métrica | Valor |
 |---|---|---|---|
-| `state` | Screen | accuracy (2.204 pantallas) | 0,966 |
-| `state` | Transcript entry | accuracy (947) | 0,991 |
-| `state` | Turn end | average precision (53) | 0,953 |
-| `ask` | Task | micro F1 a 0,5 (1.000 peticiones) | 0,896 |
-| `ask` | Effects | micro F1 a 0,5 | 0,984 |
-| `ask` | Route | accuracy | 0,961 |
-| `ask` | Practice rules | mean average precision (desarrollo de software) | 0,946 |
-| `ask` | Practice rules | mean average precision (trading autónomo) | 0,893 |
-| `ask` | Practice rules | mean average precision (machine learning) | 0,873 |
+| `state` | Screen | accuracy | 0,981 (1.344 pantallas) |
+| `state` | Transcript entry | accuracy | 1,000 (433) |
+| `state` | Turn end | average precision | 0,931 (51) |
+| `ask` | Task | micro F1 a 0,5 | 0,882 (1.000 Asks) |
+| `ask` | Effects | micro F1 a 0,5 | 0,983 |
+| `ask` | Route | accuracy | 0,944 |
+| `ask` | Practice rules | mAP intra-pack (trading autónomo) | 0,871 |
+| `ask` | Practice rules | mAP intra-pack (machine learning) | 0,830 |
+| `ask` | Practice rules | mAP intra-pack (desarrollo de software) | 0,830 |
 
-Según la model card, el adaptador `state` obtiene puntuaciones dentro del ruido de un fine-tune completo del mismo modelo sobre los mismos datos. El adaptador `ask` también, en tarea, efectos y ruta, y queda aproximadamente 0,03 por debajo de un fine-tune completo en ranking de reglas en trading y machine learning.
+Comparación con la versión 0.0.1 sobre las mismas filas: mejora en pantallas (0,981 frente a 0,974, con muchas menos respuestas inseguras), en el plan que nombra un Ask (0,87 frente a 0,70) y en la tarea de los Asks propios de Fab7 (F1 0,72 frente a 0,62); empeora en reglas de práctica de desarrollo de software (0,83 frente a 0,93) y machine learning (0,83 frente a 0,85), y la ruta de los Asks propios queda en 0,79 frente a 0,88. El adaptador `ask` queda unos 0,02 por debajo de un fine-tune completo del mismo modelo en tarea y 0,03 a 0,04 en ranking de reglas, y dentro del ruido en efectos y ruta.
 
-Latencias en CPU sobre un Mac con Apple Silicon: lectura de pantalla (7 filas) aproximadamente 76 ms; tarea, efectos y ruta de una petición (17 filas) aproximadamente 195 ms; pack de 20 reglas aproximadamente 300 ms.
+Latencias medidas en CPU sobre un Mac con Apple Silicon: lectura de pantalla (7 filas) ~76 ms, tarea, efectos y ruta de un Ask (17 filas) ~195 ms, y un pack de 20 reglas ~300 ms.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el caso de uso previsto; el modelo se ejecuta en CPU con ONNX Runtime 1.20 o posterior. El repositorio ocupa 0,1 GB.
-- GPU recomendadas: no se especifican; el modelo está pensado para ejecución en CPU. Cualquier GPU compatible con ONNX Runtime podría usarse, pero no hay datos publicados de rendimiento en GPU.
-- Compatibilidad con GPU de consumo: no hay datos publicados; por tamaño (modelo base de tipo xsmall cuantizado a int8) cabría en cualquier GPU de consumo, pero no se ha documentado.
-- Opciones de despliegue: ONNX Runtime 1.20 o posterior, cargando cada adaptador con `LoraAdapter` y activándolo con `RunOptions.add_active_adapter`; requiere `session.disable_quant_qdq = 1`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este formato y tarea).
-- Latencia y throughput: en CPU Apple Silicon, aproximadamente 76 ms para 7 filas, 195 ms para 17 filas y 300 ms para un pack de 20 reglas. No se publican cifras de throughput.
+- VRAM estimada: no disponible; el repositorio completo ocupa 0,1 GB y los pesos son int8, por lo que la huella de memoria es muy reducida.
+- GPU recomendadas: no se especifica ninguna; el modelo está pensado para ejecutarse en CPU.
+- Cabe en cualquier GPU de consumo y en CPU; las latencias publicadas corresponden a CPU en Apple Silicon.
+- Despliegue mediante ONNX Runtime 1.20 o superior: cargar cada adaptador una vez con `LoraAdapter` y nombrarlo en las opciones de cada ejecución con `RunOptions.add_active_adapter`; configurar `session.disable_quant_qdq = 1` para que cada fila produzca su propia respuesta.
+- Latencia: ~76 ms por pantalla (7 filas), ~195 ms por Ask (17 filas) y ~300 ms por pack de 20 reglas en CPU Apple Silicon.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada. La model card únicamente compara el modelo con un fine-tune completo del mismo `microsoft/deberta-v3-xsmall` sobre los mismos datos, sin nombrar otros modelos de clasificación zero-shot comparables.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| sense-xs (este modelo) | Base tipo xsmall (aprox. 22 M) + adaptadores de aprox. 1,5 M | 256 tokens | Apache 2.0 | ONNX int8 + adaptadores | Clasificación zero-shot local en CPU |
-| Fine-tune completo de `microsoft/deberta-v3-xsmall` | Aprox. 22 M | No disponible | No disponible | No disponible | Referencia interna de la model card; el adaptador `state` queda dentro del ruido y el `ask` queda aprox. 0,03 por debajo en ranking de reglas |
-| Otros clasificadores zero-shot | No disponible | No disponible | No disponible | No disponible | No se han publicado comparativas en la información disponible |
+| sense-xs (fab7hq) | Base DeBERTa-v3-xsmall + LoRA (~1,5 M por adaptador) | 256 tokens | Clasificación zero-shot por preguntas, local | Apache 2.0 | ONNX int8 |
+| microsoft/deberta-v3-xsmall | No disponible en la información | No disponible | Encoder base de entailment | MIT (según el modelo original; no confirmado en la información) | Safetensors |
+| MoritzLaurer/deberta-v3-xsmall-zeroshot-v2.0 | No disponible en la información | No disponible | Clasificación zero-shot NLI | No disponible | Safetensors |
+
+No se dispone de datos de benchmarks comparativos directos con estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es un clasificador binario por fila (logit sí menos no), no un generador: no puede producir texto, código ni razonamiento multi-paso.
-- Longitud máxima de entrada de 256 tokens; textos más largos deben truncarse o dividirse, lo que puede degradar la clasificación.
-- Los idiomas soportados no están declarados; el tokenizer es el de DeBERTa-v3 y los datos de entrenamiento parecen centrados en inglés, pero no se confirma.
-- El adaptador `ask` queda aproximadamente 0,03 por debajo de un fine-tune completo en ranking de reglas en los dominios de trading y machine learning.
-- Los benchmarks de `turn end` se basan en solo 53 ejemplos, lo que limita la fiabilidad de la métrica de average precision.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea en entradas fuera de distribución; el modelo está entrenado sobre datos de sesiones y peticiones de Fab7, lo que puede introducir sesgo hacia ese dominio.
-- No se documentan sesgos conocidos ni evaluaciones de robustez fuera del split de test del autor.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `microsoft/deberta-v3-xsmall` tiene su propia licencia (no detallada en la información disponible) que conviene verificar.
-- Para producción se requiere ONNX Runtime 1.20 o posterior, cargar los adaptadores una vez y activarlos por ejecución, además de `session.disable_quant_qdq = 1`; una configuración incorrecta puede mezclar respuestas entre filas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la fecha de creación indicada (2026-11-15) es futura respecto a la información habitual, lo que conviene verificar.
+- No es un modelo generativo: solo produce un logit por par (texto, pregunta); no genera texto, código ni respuestas.
+- Longitud máxima de 256 tokens; los textos más largos deben truncarse o dividirse, con posible pérdida de información.
+- Idiomas soportados no declarados; el comportamiento multilingüe no está documentado.
+- El adaptador `ask` rinde peor que un fine-tune completo en tarea y ranking de reglas, y la cabeza de reglas de práctica tiende a marcar más reglas de las que aplican (regresión respecto a 0.0.1 en software y machine learning).
+- Riesgo de calibración dependiente del dominio: las preguntas y la calibración son datos editables en `manifest.json`, por lo que un cambio en las preguntas puede alterar el comportamiento sin reentrenar.
+- Dependencia de un runtime concreto (ONNX Runtime 1.20+) y de opciones específicas (`disable_quant_qdq`, adaptadores LoRA); un uso incorrecto puede mezclar respuestas entre filas.
+- Los datos de entrenamiento provienen de sesiones de harness y de etiquetado por modelos frontera con revisión humana, lo que puede introducir sesgos de esos modelos o de las reglas de etiquetado.
+- No se documentan sesgos demográficos, lingüísticos ni de otro tipo.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las obligaciones de atribución y las licencias de la base DeBERTa-v3-xsmall y del dataset NLI utilizado.
 
 ## Enlaces
 

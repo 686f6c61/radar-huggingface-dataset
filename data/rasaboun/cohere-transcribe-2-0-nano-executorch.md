@@ -2,121 +2,102 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 nano para ExecuTorch es una exportación del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0-nano, empaquetado como un único programa ExecuTorch con kernels XNNPACK para ejecución en CPU. Lo publica el usuario rasaboun y está pensado específicamente para la tarea `createCohereTranscribeSpeechToText` de la librería react-native-executorch, lo que permite integrar transcripción multilingüe en aplicaciones React Native sin depender de servidores externos.
+Cohere Transcribe 2.0 nano para ExecuTorch es una versión empaquetada y cuantizada del reconocedor de voz automático CohereLabs/cohere-transcribe-2.0-nano, preparada por el usuario rasaboun para ejecutarse en la CPU de un teléfono móvil mediante el runtime ExecuTorch de PyTorch. El artefacto principal es un único fichero `.pte` de 321,8 MB que sustituye al export completo de 1,84 GB, manteniendo una precisión prácticamente idéntica según las mediciones del autor. Está pensado para integrarse en la librería react-native-executorch a través de la tarea `createCohereTranscribeSpeechToText`, todavía no fusionada en el repositorio upstream.
 
-El programa empaquetado ocupa 301,7 MB e incluye el front-end mel, el encoder, el proyector y las claves y valores de atención cruzada de todas las capas del decoder, además de un paso de decoder con caché KV de auto-atención de 256 posiciones. La cuantización es mixta: activaciones dinámicas de 8 bits en todo el grafo, pesos de 8 bits por canal en la cabeza de salida, el proyector y las cuatro capas del decoder, y pesos de 4 bits (grupo 32) en el resto de lineales y en los embeddings.
+El modelo resuelve el problema del reconocimiento de voz multilingüe en dispositivos sin conexión, con 14 idiomas soportados (árabe, chino, neerlandés, inglés, francés, alemán, griego, italiano, japonés, coreano, polaco, portugués, español y vietnamita). Además de la transcripción, incluye marcas de tiempo a nivel de palabra mediante un método de alineación forzada por etapas que reproduce paso a paso el procedimiento original de Cohere.
 
-El modelo cubre 14 idiomas (árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino) y está orientado a reconocimiento del habla en dispositivo con ventanas de hasta 35 segundos por codificación. Es relevante para desarrolladores que necesitan ASR local, con licencia Apache 2.0 y sin dependencia de infraestructura en la nube.
+La relevancia actual radica en su tamaño reducido, su licencia Apache 2.0 y su ejecución en CPU móvil con un rendimiento declarado de unos 0,2 segundos para transcribir un comando de voz de 5 segundos en el simulador de iOS. No se dispone de información sobre la arquitectura interna del modelo base, el número de parámetros ni la longitud de contexto, por lo que esos datos se indican como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer con atención cruzada precalculada (exportación ExecuTorch) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens por ventana (prompt incluido); audio de hasta 35 s por codificación |
-| Tipos de cuantización | Actividades dinámicas 8 bits; pesos 8 bits por canal (cabeza, proyector, decoder) y 4 bits grupo 32 (resto de lineales y embeddings) |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
+| Arquitectura | no disponible (modelo base de reconocimiento de voz; empaquetado con XNNPACK para ExecuTorch) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8da4w mixta (activaciones de 8 bits, pesos de 4 bits) con XNNPACK |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pte` (ExecuTorch) + `tokenizer.json` |
-| Tamaño del artefacto | 301,7 MB (`.pte`), 1,8 MB (tokenizer) |
-| Frecuencia de muestreo | 16 kHz mono |
-| Bloques de audio | 1280 muestras (80 ms); de 2 a 437 bloques por codificación |
-| Runtime | ExecuTorch 1.6.0 con XNNPACK (CPU) |
+| Formato de pesos | `.pte` (ExecuTorch), tokenizer.json, alignment_tokenizer.json |
+| Tamano del artefacto | 321,8 MB (frente a 1,84 GB del export completo) |
+| Runtime | ExecuTorch con backend XNNPACK |
+| Entrada de audio | Float32Array, 16 kHz mono |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un encoder-decoder transformer. La exportación divide el cómputo en dos métodos: `encode`, que recibe muestras de audio en float32 y produce las claves y valores de atención cruzada con forma `f32[8, 8, S, 128]`, y `decode`, que ejecuta un paso de decoder autorregresivo con caché KV de auto-atención de 256 posiciones. El front-end mel se ejecuta dentro del grafo: pre-énfasis, STFT centrada implementada como convolución, mel de Slaney, logaritmo y normalización por característica. Las claves y valores de atención cruzada se calculan una sola vez por clip.
+No se dispone de información sobre la arquitectura interna del modelo base CohereLabs/cohere-transcribe-2.0-nano ni sobre los datos de entrenamiento, el número de tokens, la composición del corpus o si se aplicaron técnicas de RLHF o DPO. La model card del artefacto se centra en el proceso de exportación y empaquetado, no en el diseño del modelo original.
 
-El prompt que se introduce es el del procesador original: token de inicio, `<|startofcontext|>`, `<|startoftranscript|>`, `<|pnc|>`, modo `<|clean|>` o `<|verbatim|>`, y el token de idioma, alimentado token a token en cada paso de `decode`, seguido de decodificación greedy hasta `<|endoftext|>`. La cuantización se eligió mediante un escaneo de sensibilidad por módulo: cada grupo se cuantizó por separado y se midió la divergencia KL con teacher forcing frente a fp32 sobre clips de calibración de FLEURS y Common Voice. El conjunto de 8 bits (cabeza, proyector y decoder) concentra la mayor parte del daño de la cuantización a 4 bits, mientras que el del encoder está más repartido. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el proceso de RLHF o DPO del modelo base en la información proporcionada.
+La innovación técnica destacable de esta versión es el pipeline de exportación a ExecuTorch con cuantización mixta 8da4w y backend XNNPACK, que reduce el tamaño a menos de una quinta parte del export completo. El autor incluye el script `export_cohere.py` que genera el fichero `.pte` y verifica su corrección. Para las marcas de tiempo, se implementa un procedimiento de alineación en tres etapas: primero se transcribe el audio, después una parte pequeña del modelo puntúa cada 80 ms de audio por grupo de letras para colocar aproximadamente cada palabra, y finalmente una tercera parte puntúa cada 10 ms los eventos de inicio y fin de palabra para ajustar cada marca al mejor punto cercano. Este método es un port paso a paso del procedimiento original de Cohere y, según el autor, produce los mismos tiempos que el código Python de Cohere dado el mismo output del modelo.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en 14 idiomas con indicación explícita de idioma en el prompt.
-- Transcripción con dos modos de salida: `<|clean|>` (texto limpio) y `<|verbatim|>` (transcripción literal).
-- Control de puntuación y mayúsculas mediante el token `<|pnc|>`.
-- Ejecución completamente en dispositivo sobre CPU con XNNPACK, sin llamadas a red.
-- Integración con react-native-executorch mediante la tarea `createCohereTranscribeSpeechToText`.
-- Detección de actividad de voz (FSMN VAD) en la tarea de react-native-executorch, con reintento de decodificación prohibiendo el token `▁` como primer token cuando la transcripción sale vacía.
-- Métodos constantes expuestos por el programa: `get_model_schema`, `get_max_tokens` (256), `get_eos_id`, `get_decoder_start_id`, `get_sample_rate`, `get_block_samples`, `get_min_samples` y `get_max_samples`.
-- No soporta marcas de tiempo por palabra: la cabeza de alineación no se exporta.
+- Transcripción de voz a texto en 14 idiomas con detección automática de idioma cuando no se especifica.
+- Modo de transcripción `clean` que elimina muletillas y repeticiones, y modo `verbatim` (por defecto) que las conserva.
+- Marcas de tiempo a nivel de palabra (inicio y fin en segundos) mediante `transcribeWithTimestamps`.
+- Ejecución en CPU de dispositivos móviles sin conexión a red.
+- Integración con detección de actividad de voz (VAD) FSMN para el reintento ante transcripciones vacías.
+- Mecanismo de reintento "no speech": si el VAD detecta habla y la transcripción sale vacía, se vuelve a transcribir prohibiendo la respuesta vacía.
+- Soporte en react-native-executorch mediante la tarea `createCohereTranscribeSpeechToText` (propuesta upstream, no fusionada).
+- No se indica soporte de tool calling, agentes, visión ni audio más allá del reconocimiento de voz.
 
 ## Casos de uso
 
-- Transcripción en aplicaciones móviles React Native: la tarea `createCohereTranscribeSpeechToText` permite dictado y notas de voz locales en iOS y Android sin enviar audio a un servidor, con un artefacto de 301,7 MB que cabe en el bundle de la aplicación.
-- Asistentes de voz para comandos cortos: con ventanas de 80 ms y un máximo de 35 s por codificación, el modelo es adecuado para comandos de voz y consultas breves en los que la latencia de red sería inaceptable.
-- Subtitulado de clips cortos multilingües: los 14 idiomas cubiertos y el modo `<|clean|>` permiten generar subtítulos de fragmentos de hasta 35 s, dividiendo audio más largo en pausas desde la capa de aplicación.
-- Aplicaciones de accesibilidad: transcripción en tiempo real de conversaciones presenciales en el propio dispositivo, sin coste de API y con la privacidad que implica no salir del terminal.
-- Procesamiento por lotes en el borde: transcripción de grabaciones de campo (entrevistas, inspecciones) en dispositivos sin conectividad, usando el runtime de ExecuTorch en CPU.
-- Integración en pipelines de análisis de audio: el programa expone `encode` y `decode` como métodos separados, lo que permite reutilizar las claves y valores de atención cruzada de un clip para varias hipótesis de decodificación sin recalcular el encoder.
-- Filtrado de voz previo a otros modelos: el detector FSMN VAD integrado en la tarea permite descartar señales sin habla antes de invocar la transcripción, reduciendo el coste computacional en flujos continuos de audio.
+- Dictado por voz en aplicaciones móviles: el modelo transcribe audio de 16 kHz mono en la CPU del teléfono con un fichero de 322 MB, adecuado para apps de notas que necesitan funcionar sin conexión y sin enviar audio a servidores externos.
+- Comandos de voz en asistentes integrados: con un tiempo declarado de unos 0,2 s para un comando de 5 segundos en el simulador de iOS, encaja en interfaces de manos libres donde la latencia percibida debe ser baja.
+- Subtitulado con marcas de tiempo: la función `transcribeWithTimestamps` proporciona inicio y fin de cada palabra, útil para generar subtítulos sincronizados en vídeos cortos o transcripciones navegables.
+- Aplicaciones multilingües de transcripción: los 14 idiomas cubiertos permiten desplegar una sola app para usuarios de árabe, chino, neerlandés, inglés, francés, alemán, griego, italiano, japonés, coreano, polaco, portugués, español y vietnamita sin cambiar de modelo.
+- Procesamiento de audio con ruido o silencios: el pipeline VAD más reintento evita que el modelo invente texto en grabaciones silenciosas y recupera comandos cortos y silenciosos que de otro modo devolverían transcripción vacía.
+- Investigación en reconocimiento de voz en el borde: el artefacto y el script de exportación permiten reproducir el empaquetado y evaluar el comportamiento de modelos ASR cuantizados en hardware móvil.
+- Integración en apps React Native: la API de react-native-executorch permite descargar el modelo desde Hugging Face y crear la tarea de transcripción con pocas líneas de TypeScript.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de palabra (WER) en inglés, francés y alemán, y tasa de error de carácter (CER) en coreano y japonés, tras minúsculas, eliminación de puntuación y deletreo de números. Decodificación greedy, modo `<|clean|>` e idioma indicado. Ejecutado en un Mac con el runtime Python de ExecuTorch 1.6.0.
+Datos publicados por el autor sobre 2.321 grabaciones de comandos cortos y frases leídas, con el idioma indicado. Inglés, francés y alemán son tasas de error de palabra; coreano y japonés son tasas de error de carácter. Texto en minúsculas, sin puntuación y números escritos con letras antes de comparar.
 
-| | en (SLURP) | fr | de | ko (Speech-MASSIVE val.) | ja (FLEURS test) |
+| Tasa de error, menor es mejor | Ingles | Frances | Aleman | Coreano | Japones |
 |---|---:|---:|---:|---:|---:|
-| clips | 500 | 500 | 500 | 500 | 321 |
-| fp32 `.pte` (1,84 GB), decodificación simple | 11,3 | 8,4 | 9,6 | 8,1 | 4,2 |
-| este archivo, decodificación simple | 11,1 | 7,8 | 9,8 | 10,8 | 4,2 |
-| fp32 `.pte`, con reintento | 11,3 | 6,6 | 8,4 | 5,1 | 4,2 |
-| este archivo, con reintento | 11,1 | 6,3 | 8,4 | 5,6 | 4,2 |
+| Este fichero (322 MB) | 11,1 | 6,3 | 8,4 | 5,6 | 4,2 |
+| Export completo (1,84 GB) | 11,3 | 6,6 | 8,4 | 5,1 | 4,2 |
 
-El reintento consiste en prohibir el token `▁` como primer token cuando el detector de voz ha oído habla y la transcripción sale vacía. En las pruebas, el detector FSMN VAD oyó habla en los 76 clips que devolvieron transcripción vacía y en ninguna de 8 señales sin habla (silencio, ruido blanco, marrón, ruido de 50 Hz y clics). Prohibir `▁` sin esa compuerta hace que el modelo invente frases sobre silencio.
-
-Comprobaciones de paridad sobre los 28 clips incluidos en `tests/` del modelo base:
-
-| Comprobación | Resultado |
-|---|---|
-| Módulos eager frente a `generate` de transformers | 27/28 idénticos en tokens (el restante: una coma por un punto, en chino) |
-| Programa fp32 frente a módulos eager | 28/28 idénticos en tokens |
-| Este archivo frente a módulos eager fp32 | 16/28 idénticos en tokens |
-
-CER frente a las transcripciones registradas del modelo base en esos 28 clips, en los 14 idiomas:
-
-| | ar | de | el | en | es | fr | it | ja | ko | nl | pl | pt | vi | zh | all |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| fp32 `.pte` | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 | 0,5 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 |
-| este archivo | 0,8 | 0,0 | 0,4 | 0,0 | 0,0 | 0,5 | 0,0 | 1,6 | 0,0 | 0,2 | 0,3 | 0,0 | 0,4 | 4,8 | 0,4 |
-
-Son dos clips por idioma: miden el efecto de la exportación y la cuantización, no la precisión absoluta (el 4,8 del chino corresponde a un nombre propio).
+Sin el reintento "no speech", este fichero obtiene 11,1 / 7,8 / 9,8 / 10,8 / 4,2 en la misma tabla. Los otros nueve idiomas se comprobaron sobre los dos clips de test por idioma que Cohere incluye con el modelo: el export completo reproduce exactamente las transcripciones de Cohere en 13 de 14 idiomas (el francés difiere en un carácter), y este fichero difiere en un 0,4 % de caracteres en total, principalmente en chino (4,8 %, un nombre propio escrito de forma distinta) y japonés (1,6 %). Las marcas de tiempo no alteraron ninguna transcripción: en los 28 clips de test de Cohere, este fichero escribe exactamente el mismo texto que la versión anterior de 302 MB.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU mediante XNNPACK; no se requiere GPU para el artefacto publicado.
-- Tamaño del `.pte`: 301,7 MB, más 1,8 MB del tokenizer. El modelo fp32 equivalente ocupa 1,84 GB.
-- Cabe en dispositivos móviles y en cualquier ordenador de consumo; no se especifican requisitos mínimos de memoria RAM en la información disponible.
-- Despliegue mediante ExecuTorch 1.6.0 (runtime Python para escritorio y runtime de react-native-executorch para iOS y Android).
-- En el simulador de iOS, react-native-executorch produce los mismos tokens que el Mac en clips claros. En casos límite (a menudo los que necesitan reintento) puede salir un token distinto, atribuido al orden de suma de las dos CPU: 110 de 116 de esos clips salieron idénticos y el error del simulador fue igual o menor en todos los idiomas.
-- No se publican cifras de latencia ni de throughput en la información disponible.
+- VRAM: no aplica; el modelo está diseñado para ejecutarse en CPU móvil con ExecuTorch y XNNPACK.
+- Almacenamiento: 321,8 MB para el fichero `.pte`, más 1,8 MB del tokenizer y 1,6 MB del tokenizer de alineación.
+- GPU recomendadas: no aplica; no se indica soporte de GPU. El backend es XNNPACK sobre CPU.
+- Cabe en dispositivos móviles de gama media: el objetivo declarado es la CPU de un teléfono.
+- Opciones de despliegue: ExecuTorch con la librería react-native-executorch (tarea `createCohereTranscribeSpeechToText`); no se indican opciones como vLLM, llama.cpp, Ollama o TGI porque el artefacto es específico de ExecuTorch.
+- Latencia: aproximadamente 0,2 s para transcribir un comando de voz de 5 segundos en el simulador de iOS, según el autor.
+- Throughput: no disponible.
+- Detección de actividad de voz: se usa FSMN_VAD de react-native-executorch como componente auxiliar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Cohere Transcribe 2.0 nano ExecuTorch (este) | no disponible | 35 s de audio; 256 tokens | 14 | Apache 2.0 | `.pte` (ExecuTorch) |
-| CohereLabs/cohere-transcribe-2.0-nano (base) | no disponible | mismo modelo base | 14 | Apache 2.0 | safetensors (transformers) |
-| Whisper (variantes pequeñas) | no disponible en la información proporcionada | no disponible | multilingüe | no disponible | no disponible |
+| Modelo | Tamano | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---:|---|---|---|---|
+| Este artefacto (Cohere Transcribe 2.0 nano ExecuTorch) | 321,8 MB | 14 | Apache 2.0 | `.pte` (ExecuTorch) | Hugging Face, 120 descargas |
+| CohereLabs/cohere-transcribe-2.0-nano (export completo) | 1,84 GB | 14 | no disponible en la informacion | no disponible | Hugging Face (modelo base) |
+| Version anterior de 302 MB (sin marcas de tiempo) | 302 MB | 14 | Apache 2.0 | `.pte` | Referenciada en la model card |
 
-La información disponible solo permite comparar el artefacto exportado con su modelo base: la exportación reduce el tamaño de 1,84 GB a 301,7 MB y mantiene el WER en inglés, francés y alemán, con un aumento del CER en coreano (de 8,1 a 10,8 sin reintento, de 5,1 a 5,6 con reintento) y paridad en japonés. No se dispone de datos de benchmarks frente a otras familias de modelos ASR en la información proporcionada.
+No se dispone de datos de benchmarks de otros modelos ASR comparables en la información proporcionada, por lo que no se puede establecer una comparación de rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ventana máxima de 35 s por codificación; la tarea divide audio más largo en pausas, pero la gestión del troceado recae en la capa de aplicación.
-- Límite de 256 tokens por ventana, prompt incluido, lo que acota la longitud de transcripción por clip.
-- El último bloque parcial de 80 ms se descarta y se omite el dither de 1e-5 del procesador; el autor indica que no hay coste de precisión medido.
-- No genera marcas de tiempo por palabra: la cabeza de alineación no se exporta.
-- El modelo tiende a devolver solo el token de inicio `▁` seguido de `<|endoftext|>` en audio sin habla o en comandos cortos y silenciosos (42 de 2321 clips en fp32, 53 con este archivo). El reintento que prohíbe `▁` debe ir precedido del detector de voz; sin esa compuerta el modelo inventa frases sobre silencio.
-- La cuantización introduce divergencias en la decodificación: solo 16 de 28 clips de paridad son idénticos en tokens frente a fp32, y el CER en chino sobre esos clips sube a 4,8 (atribuido a un nombre propio).
-- El CER en coreano empeora con la cuantización (de 8,1 a 10,8 sin reintento), aunque el reintento lo reduce a 5,6.
-- El idioma debe indicarse explícitamente en el prompt; no se documenta detección automática de idioma.
-- Licencia Apache 2.0, que permite uso comercial, pero el autor no documenta sesgos del modelo base ni garantías de producción.
-- No se han publicado datos de sesgo, robustez ante ruido o acentos en la información disponible.
+- No se dispone de información sobre sesgos del modelo base ni sobre su comportamiento diferencial por acento, dialecto o género.
+- Riesgo de alucinación ante silencio: si se prohíbe la respuesta vacía sin un detector de voz previo, el modelo inventa una frase en grabaciones silenciosas. El reintento solo debe aplicarse cuando el VAD ha detectado habla.
+- Transcripciones vacías en comandos cortos y silenciosos: 53 de las 2.321 grabaciones de test devolvieron transcripción vacía con este fichero (42 con el export completo); Cohere advierte que en clips de menos de unos 4 segundos conviene pasar el idioma explícitamente.
+- Precisión variable por idioma: el chino muestra la mayor divergencia respecto al export completo (4,8 % de caracteres), y el coreano empeora en tasa de error de carácter (5,6 frente a 5,1) por la cuantización.
+- Cobertura de evaluación limitada: nueve de los catorce idiomas solo se comprobaron sobre dos clips de test por idioma, lo que no permite extraer conclusiones robustas de calidad.
+- Dependencia de la librería: la tarea `createCohereTranscribeSpeechToText` está propuesta upstream pero no fusionada, por lo que la integración puede requerir una versión específica de react-native-executorch.
+- Formato específico: el artefacto `.pte` no es reutilizable fuera de ExecuTorch; para otros runtimes hay que partir del modelo base.
+- No se dispone de información sobre la licencia del modelo base más allá de la del artefacto (Apache 2.0), ni sobre posibles restricciones adicionales para uso comercial del modelo original.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rasaboun/cohere-transcribe-2.0-nano-ExecuTorch
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- ExecuTorch (PyTorch): https://pytorch.org/executorch
 - react-native-executorch: https://github.com/software-mansion/react-native-executorch

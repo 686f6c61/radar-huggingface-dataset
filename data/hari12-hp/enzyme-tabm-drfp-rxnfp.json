@@ -35,16 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - cthoyt/rhea-fingerprints: Automatically generate differential ...",
-      "url": "https://github.com/cthoyt/rhea-fingerprints",
-      "snippet": "Rhea Differential Reaction Fingerprints for Enzyme Classification Prediction This repository generates differential reaction fingerprints for reactions in Rhea."
-    },
-    {
-      "title": "Generative AI for Enzyme Design - emergentmind.com",
-      "url": "https://www.emergentmind.com/topics/generative-ai-models-for-enzyme-design",
-      "snippet": "Generative AI models for enzyme design are advanced systems that generate novel enzyme sequences and structures with targeted functional properties. They combine transformer-based language models, graph networks, and diffusion techniques to integrate structural constraints with catalytic and stability metrics. Incorporating retrieval-augmented methods and physics-based scoring, these models ..."
-    }
-  ]
+  "sources": []
 }

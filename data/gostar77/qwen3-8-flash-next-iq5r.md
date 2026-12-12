@@ -2,93 +2,107 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next IQ5R es una cuantizacion experimental del checkpoint BF16 Qwen3.8-Flash-Next, publicada por el usuario gostar77 bajo el formato propietario Radiance (artefacto RAD2). El modelo base es un Mixture-of-Experts (MoE) desarrollado por el equipo Qwen, y esta variante reduce el peso del checkpoint a unos 175 GiB mediante una mezcla de cuantizaciones GPTQ de 5 y 4 bits sobre los expertos enrutados, las lineas del trunk y el bloque borrador MTP (multi-token prediction) empleado para decodificacion especulativa.
+Qwen3.8-Flash-Next IQ5R es una cuantización de precisión mixta del checkpoint BF16 Qwen3.8-Flash-Next, publicada por el usuario gostar77 bajo el formato propietario Radiance RAD2. El artefacto ocupa 188 GB en el repositorio (175 GiB declarados por el autor) y contiene 51.489 tensores de pesos. No es un modelo nuevo ni un fine-tuning: es una recompresión del modelo base orientada a reducir el espacio en disco y el ancho de banda de memoria manteniendo la fidelidad distribucional respecto al BF16 original.
 
-La relevancia de esta publicacion es fundamentalmente tecnica: documenta un pipeline de cuantizacion mixta (U5 trellis, W5NL grupo 64, I8 en lineas no criticas, BF16 en diez expertos protegidos y en los pesos de vision y PLE) acompanado de un parche de runtime para el motor Radiance. El autor es explicito al senalar que el artefacto se ofrece para evaluacion y que la calidad amplia de inferencia, el comportamiento en contexto largo, el throughput y la paridad de la decodificacion especulativa no estan establecidos.
+El modelo base es un transformer con mezcla de expertos (MoE) de Qwen, del que la model card no detalla el número de parámetros totales ni activos, la longitud de contexto ni la composición del dataset de entrenamiento. La cuantización emplea GPTQ con trellis U5 en las puertas y proyecciones de subida de los expertos enrutados del tronco, GPTQ W5NL con grupos de 64 en las proyecciones de bajada, y deja diez expertos protegidos en BF16. Las partes PLE y de visión se conservan en BF16, y el bloque borrador MTP se cuantiza a GPTQ U4/W4NL.
 
-No se dispone de informacion sobre el numero total de parametros del modelo base, la longitud de contexto nativa ni los idiomas soportados. Las unicas metricas publicadas son distribucionales (KL y acuerdo top-1 frente a la referencia BF16), no de precision en tareas, por lo que no debe interpretarse como un modelo listo para produccion.
+Su relevancia es doble: por un lado, demuestra una receta de cuantización reproducible con métricas de fidelidad publicadas (KL medio de 0,10565 y 92,50 % de acuerdo top-1 frente al BF16); por otro, exige un runtime específico (Radiance 2.3.0 o superior) y un parche histórico contra los commits `2a2b7563` / `e52f8a0b`, lo que limita su uso a entornos que puedan aplicar esa infraestructura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con bloque MTP para decodificacion especulativa; incluye componentes SSM (`ssm_inz`) y atencion (`attn_qg`) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), derivado de Qwen3.8-Flash-Next; incluye bloque MTP (multi-token prediction) y componentes SSM (`ssm_inz`) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ U5 trellis (gate/up de expertos enrutados), GPTQ W5NL grupo 64 (down de expertos), GPTQ U5 calibrado (attn_qg, ssm_inz), I8 en el resto de lineales del trunk, BF16 en diez expertos protegidos, PLE y vision; GPTQ U4/W4NL y RTN en el bloque MTP draft |
+| Tipos de cuantizacion | GPTQ U5 trellis (gate/up de expertos enrutados), GPTQ W5NL grupo-64 (down), GPTQ U5 calibrado (`attn_qg`, `ssm_inz`), I8 en el resto de lineales del tronco, GPTQ U4/W4NL en el bloque MTP, BF16 en PLE, visión y diez expertos protegidos |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-license-1.0 (Qwen Community License) |
-| Formato de pesos | artefacto Radiance RAD2 (51.489 tensores, ~175 GiB); no se distribuye en safetensors ni GGUF |
+| Licencia | qwen-community-license-1.0 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | Radiance RAD2 (artefacto propietario, 51.489 tensores, 175 GiB); no se distribuye en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer con mezcla de expertos que incorpora ademas componentes de espacio de estados (`ssm_inz`) y un bloque MTP (multi-token prediction) utilizado como cabecera borradora para decodificacion especulativa. Esta variante no reentrena el modelo: aplica cuantizacion post-entrenamiento con calibracion sobre un corpus propio. Los expertos enrutados del trunk usan GPTQ U5 trellis en las proyecciones gate/up y GPTQ W5NL con grupo de 64 en la proyeccion down; diez expertos quedan protegidos en BF16. Las lineas `attn_qg` y `ssm_inz` reciben GPTQ U5 calibrado y el resto de lineales del trunk usan la ruta I8 de la receta. Los pesos de PLE (probablemente embeddings posicionales o de capa) y de vision se mantienen en BF16.
+El modelo base Qwen3.8-Flash-Next es un transformer con mezcla de expertos que incorpora atención con componentes de espacio de estados (`ssm_inz`) y un bloque de predicción multi-token (MTP) usado como borrador para decodificación especulativa. La model card de esta cuantización no aporta detalles sobre el número de tokens de entrenamiento, la composición del corpus ni si hubo RLHF o DPO en el modelo original; esa información corresponde a la model card del checkpoint BF16 de Qwen y no se reproduce aquí.
 
-La calibracion se realizo con 24.816 ficheros RADGRAM2 publicados en un dataset independiente, mas un subconjunto especifico para el bloque MTP draft (518 gramos validados y seis alias de entrada compartida, con manifiestos de validacion). El bloque MTP usa GPTQ U4/W4NL donde se capturo calibracion y codificaciones RTN en el resto. El paquete incluye la receta y un parche de runtime basado en el commit `2a2b756371c26f2768b8d129a098df275ace2c73` de Radiance, con implementacion en `e52f8a0b`; el autor advierte que el soporte de formatos mixtos no esta implicado en una release sin parchear del motor.
+La innovación técnica de este artefacto es la receta de cuantización mixta: los expertos enrutados del tronco usan trellis U5 en gate/up y W5NL con grupos de 64 en down, con diez expertos preservados en BF16 para limitar la degradación; `attn_qg` y `ssm_inz` reciben GPTQ U5 calibrado y el resto de lineales del tronco van por la ruta I8. La calibración se realizó con 24.816 ficheros RADGRAM2 publicados en un dataset aparte, más 518 Gram del bloque MTP con seis alias de entrada compartida. El bloque MTP se cuantizó a U4/W4NL donde había calibración capturada y a codificaciones RTN en el resto, y el autor advierte que la especulación MTP no está validada: en una prueba corta de escritura se aceptaron 43 de 102 tokens borrador y la respuesta difirió de la ejecución sin especulación.
 
 ## Capacidades
 
-- Generacion de texto condicionada al modelo base Qwen3.8-Flash-Next; no se documentan capacidades adicionales especificas de esta cuantizacion.
-- Razonamiento, codigo, matematicas y uso de herramientas: el corpus de evaluacion incluye documentos de chat, codigo, tool-use y matematicas, pero no se publican metricas de precision en tareas.
-- Capacidades de vision: los pesos de vision se conservan en BF16, lo que sugiere que el modelo base es multimodal, aunque el autor no lo confirma ni lo evalua.
-- Decodificacion especulativa mediante el bloque MTP: presente pero no validada; una prueba corta con prompt de escritura acepto 43 de 102 tokens borrador y difirio de la respuesta sin especulacion.
-- Capacidades multilingues: no disponibles.
-- Modo thinking explicito, audio o agentes multi-paso: no disponibles.
+- Generación de texto y razonamiento en modo thinking, con `enable_thinking` y `reasoning_effort` configurables (el autor evalúa con `xhigh`).
+- Generación de código: el conjunto de evaluación incluye los 164 problemas de HumanEval con ejecución de tests oficiales sobre la función extraída.
+- Razonamiento matemático: evaluación sobre los 500 problemas de test de MATH-500 comparando la última respuesta en `\boxed{}`.
+- Tool calling y function calling: evaluación sobre las 400 llamadas simples de BFCL v3, con esquemas JSON Schema normalizados (`dict`→`object`, `float`→`number`, `tuple`→`array`, `any`→`string`).
+- Decodificación especulativa mediante el bloque MTP incluido, aunque sin validación de paridad declarada.
+- Capacidades de visión: los pesos de visión se conservan en BF16, aunque la model card no documenta tareas multimodales concretas.
+- Capacidades multilingües: no documentadas en la información disponible.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de cuantizacion mixta: investigadores que estudien el impacto de GPTQ U5 trellis, W5NL grupo 64 e I8 en modelos MoE pueden usar este artefacto como referencia reproducible con las metricas KL y acuerdo top-1 ya publicadas.
-- Investigacion sobre decodificacion especulativa con MTP: el bloque borrador cuantizado a U4/W4NL permite medir la tasa de aceptacion y la divergencia respecto a la ruta sin especulacion, aunque el autor advierte que la paridad no esta demostrada.
-- Desarrollo de soporte de formatos mixtos en Radiance: el parche de runtime incluido sirve como base para integrar artefactos RAD2 con capas heterogeneas (BF16, I8, GPTQ) en builds del motor.
-- Pruebas de despliegue en hardware AMD: el launcher probado es TP=2 sobre dos GPU AMD, util para validar configuraciones multi-GPU en entornos ROCm antes de comprometer recursos.
-- Comparacion de recetas de calibracion: los 24.816 gramos publicados y el manifiesto de evaluacion permiten reproducir la comparacion frente al candidato W4NL64 previo (KL 0.10565 frente a 0.12955).
-- Docencia y divulgacion sobre cuantizacion post-entrenamiento: el desglose por componente (trunk, expertos, MTP, vision, PLE) es un ejemplo didactico de recetas de cuantizacion selectiva.
+- Evaluación de recetas de cuantización: el artefacto sirve como referencia reproducible para comparar KL, acuerdo top-1 y perplejidad frente al BF16, con ficheros de puntuación y manifiesto de corpus en `evaluation/`.
+- Despliegue en servidores con VRAM limitada: al reducir el checkpoint a 175 GiB con expertos parcialmente en BF16, permite servir el modelo con tensor parallelism en nodos que no admitirían el BF16 completo.
+- Generación de código asistida con verificación automática: el modelo resuelve el 92,7 % de HumanEval en la evaluación del autor, por lo que encaja en pipelines que extraen la función generada y ejecutan tests unitarios.
+- Agentes con tool calling: el 89,0 % de acierto en BFCL simple permite integrarlo en orquestadores que emiten llamadas JSON Schema a APIs internas.
+- Razonamiento matemático por lotes: el 84,6 % en MATH-500 con decodificación greedy lo hace apto para generación de soluciones paso a paso en entornos educativos o de verificación simbólica previa.
+- Investigación sobre decodificación especulativa: el bloque MTP cuantizado permite experimentar con borradores internos, aunque el autor reporta ausencia de paridad y conviene medir la aceptación en cada carga de trabajo.
+- Replicación de benchmarks en hardware propio: los scripts de evaluación, los intervalos bootstrap y los hashes SHA-256 permiten reproducir la clasificación por tareas con TP=2 y KV en BF16.
 
 ## Benchmarks y rendimiento
 
-Unica medicion publicada: comparacion distribucional sin especulacion, vocabulario completo, sobre 106.851 posiciones de 64 documentos empaquetados (chat, codigo, tool-use y matematicas), frente a la referencia BF16.
+Comparación distribucional frente al BF16 de referencia (106.851 posiciones de 64 documentos empaquetados de chat, código, tool-use y matemáticas, sin especulación):
 
-| Modelo | KL media | Acuerdo top-1 con BF16 | PPL (referencia BF16: 5,1333) |
+| Modelo | KL medio | Acuerdo top-1 con BF16 | PPL (referencia BF16: 5,1333) |
 |---|---:|---:|---:|
-| Este candidato IQ5R | 0,10565 | 92,50 % | 5,2482 (+2,24 %) |
-| Candidato previo estilo IQ5R W4NL64 | 0,12955 | 91,46 % | 5,2727 (+2,72 %) |
+| Este IQ5R | 0,10565 | 92,50 % | 5,2482 (+2,24 %) |
+| StillDeadcode IQR-V4 | 0,11941 | 91,90 % | 5,1442 (+0,21 %) |
 
-El autor indica que el baseline W5 no pudo arrancar en la comparacion de tres modelos, por lo que no hay puntuacion W5 frente a IQ5R. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Clasificación por tareas (prompts desempaquetados, greedy, KV BF16, sin especulación, thinking `xhigh`, tope de 4.096 tokens):
+
+| Modelo | HumanEval | MATH-500 | BFCL simple | Media macro | Runtime |
+|---|---:|---:|---:|---:|---|
+| Este IQ5R | 152/164 (92,7 %) | 423/500 (84,6 %) | 356/400 (89,0 %) | 88,8 % | Radiance combined-466-469 |
+| StillDeadcode IQR-V4 | 151/164 (92,1 %) | 420/500 (84,0 %) | 358/400 (89,5 %) | 88,5 % | Radiance combined-466-469 |
+| W5 | 149/164 (90,9 %) | 421/500 (84,2 %) | 355/400 (88,8 %) | 87,9 % | Radiance v1.7.0 |
+
+Intervalos bootstrap del 95 % (10.000 remuestreos, semilla 20261116): HumanEval 88,4–96,3 %, MATH-500 81,4–87,8 %, BFCL simple 85,8–92,0 %, media macro 86,7–90,7 % para este IQ5R. Los intervalos se solapan en todas las tareas, por lo que el orden por estimación puntual no constituye una separación estadística. Este IQ5R alcanzó el tope de 4.096 tokens en 15 de 164 respuestas de HumanEval y en 42 de 500 de MATH.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el artefacto ocupa unos 175 GiB en disco; en inferencia requiere al menos esa cantidad repartida entre GPUs, mas overhead de runtime y cache KV (no cuantificado en la informacion disponible).
-- Configuracion probada: TP=2 sobre dos GPU AMD con el parche de runtime y el launcher `qwen3.8-flash-next-iq5r` de llama-swap.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones de una sola GPU de 80 GB; se necesita un pool multi-GPU de al menos 175 GiB agregados.
-- Opciones de despliegue: exclusivamente el motor Radiance con el parche incluido; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este formato.
-- Latencia y throughput: no disponibles; el autor no publica mediciones y advierte que las pruebas cortas de carga no demuestran rendimiento en produccion.
+- VRAM estimada para inferencia: el artefacto pesa 175 GiB, de modo que no cabe en una sola GPU de 80 GB; requiere tensor parallelism (el autor evalúa con TP=2, lo que implica al menos dos aceleradores de 80 GB o más).
+- GPU recomendadas: H100 80 GB o A100 80 GB en configuraciones multi-GPU con TP=2 o superior; no se documenta soporte en GPUs de consumo.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en configuraciones multi-GPU de consumo habituales por el tamaño del checkpoint y la dependencia del runtime Radiance.
+- Opciones de despliegue: exclusivamente Radiance 2.3.0 o superior, con el parche `runtime.patch` aplicado sobre los commits `2a2b7563` / `e52f8a0b`; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor solo reporta el tiempo de ejecución de los benchmarks en la compilación combined-466-469 sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next IQ5R (este) | no disponible | no disponible | RAD2, ~175 GiB | Qwen Community License 1.0 | Hugging Face, 0 descargas |
-| Qwen3.8-Flash-Next BF16 (base) | no disponible | no disponible | BF16 | Qwen Community License 1.0 | Hugging Face (Qwen) |
-| Candidato previo estilo IQ5R W4NL64 | no disponible | no disponible | RAD2 | no disponible | Referenciado en la model card |
+| Modelo | Parámetros | Contexto | HumanEval | MATH-500 | BFCL simple | Licencia | Formato |
+|---|---|---|---|---|---|---|---|
+| Este IQ5R | no disponible | no disponible | 92,7 % | 84,6 % | 89,0 % | qwen-community-license-1.0 | Radiance RAD2 |
+| StillDeadcode IQR-V4 | no disponible | no disponible | 92,1 % | 84,0 % | 89,5 % | no disponible | Radiance |
+| W5 (mismo autor) | no disponible | no disponible | 90,9 % | 84,2 % | 88,8 % | qwen-community-license-1.0 | Radiance |
 
-No se dispone de datos de parametros, contexto ni rendimiento en tareas de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita al formato, la licencia y las metricas distribucionales ya expuestas.
+Las tres alternativas derivan del mismo checkpoint BF16 y comparten limitaciones de runtime; las diferencias en las métricas caen dentro de los intervalos bootstrap solapados.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: el propio autor declara que la calidad amplia de inferencia, el contexto largo, el throughput y la paridad especulativa no estan establecidos.
-- Decodificacion especulativa no validada: en una prueba corta el bloque MTP acepto 43 de 102 tokens y produjo una respuesta distinta a la ruta sin especulacion; no debe asumirse equivalencia.
-- Metricas solo distribucionales: KL y acuerdo top-1 no miden precision en tareas; los prompts empaquetados incluyen ejemplos previos como contexto, lo que puede inflar la estabilidad medida.
-- Dependencia de un parche de runtime no oficial: requiere el parche sobre el commit indicado o la implementacion `e52f8a0b`; una release sin parchear de Radiance no soporta el formato mixto.
-- Sin datos de sesgos, alucinacion ni comportamiento multilingue especificos de esta cuantizacion.
-- Licencia Qwen Community License 1.0: impone condiciones adicionales al uso comercial; debe revisarse el fichero LICENSE incluido antes de cualquier despliegue productivo.
-- Datos de calibracion no redistribuidos: solo se publican los gramos y los manifiestos; la attribucion y terminos estan en `LICENSES-CALIBRATION-DATA.txt` del dataset enlazado.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso independiente ni validacion por terceros.
+- El bloque MTP no está validado: el autor reporta 43/102 tokens borrador aceptados en una prueba corta y una respuesta distinta a la ejecución sin especulación, por lo que no debe asumirse paridad.
+- Las métricas publicadas son distribucionales y de tareas, no una evaluación exhaustiva; la propia model card advierte que la tabla de KL y la clasificación por tareas pueden no coincidir.
+- La comparación frente a la variante W5 no pudo completarse porque el baseline W5 no arrancó en el intento de comparación.
+- Dependencia estricta del runtime Radiance 2.3.0+ y de un parche contra commits concretos; cualquier actualización del runtime puede romper la compatibilidad.
+- El formato RAD2 es propietario y no exportable a safetensors ni GGUF, lo que impide usar el ecosistema estándar de inferencia.
+- Licencia qwen-community-license-1.0: conviene revisar sus términos antes de cualquier uso comercial, ya que impone condiciones específicas de la comunidad Qwen.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser una cuantización, hereda los del modelo base, pero el autor no publica análisis al respecto.
+- Idiomas soportados y longitud de contexto no declarados, lo que dificulta planificar despliegues multilingües o de contexto largo.
+- El repositorio tiene 14 descargas y 5 likes en el momento de la consulta, con un ecosistema de validación muy reducido fuera del propio autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gostar77/qwen3.8-flash-next-iq5r
-- Dataset de calibracion: https://huggingface.co/datasets/gostar77/qwen3.8-flash-next-radiance-q5-w5dn64-grams
-- Subconjunto de calibracion MTP: https://huggingface.co/datasets/gostar77/qwen3.8-flash-next-radiance-q5-w5dn64-grams/tree/main/mtp-draft-calibration
-- Licencia del artefacto: https://huggingface.co/gostar77/qwen3.8-flash-next-iq5r/blob/main/LICENSE
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- [Modelo en Hugging Face](https://huggingface.co/gostar77/qwen3.8-flash-next-iq5r)
+- [Variante IQ5R v4-u5-w5-bf16ple-radiance](https://huggingface.co/gostar77/qwen3.8-flash-next-iq5r-v4-u5-w5-bf16ple-radiance)
+- [Licencia Qwen Community 1.0](https://huggingface.co/gostar77/qwen3.8-flash-next-iq5r-v4-u5-w5-bf16ple-radiance/blob/main/LICENSE)
+- [Dataset de calibración Radiance](https://huggingface.co/datasets/gostar77/qwen3.8-flash-next-radiance-q5-w5dn64-grams)
+- [Calibración del bloque MTP](https://huggingface.co/datasets/gostar77/qwen3.8-flash-next-radiance-q5-w5dn64-grams/tree/main/mtp-draft-calibration)
+- [StillDeadcode IQR-V4 (comparativa)](https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4)
+- [Variante W5 del mismo autor](https://huggingface.co/gostar77/qwen3.8-flash-next-radiance-q5-w5dn64-bf16ple)
+- [Modelo base Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next)

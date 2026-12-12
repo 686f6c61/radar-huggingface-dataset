@@ -2,52 +2,55 @@
 
 ## Resumen
 
-Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo base abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional, publicada por el usuario mradermacher. El modelo base es un derivado afinado de la familia Qwen4 con arquitectura MoE (Mixture of Experts), con 35B de parametros totales y aproximadamente 3B activos por token, segun indica el propio nombre del repositorio. La variante "Uncensored-Directional" sugiere un ajuste orientado a reducir los rechazos y a dirigir el comportamiento del modelo mediante un vector o preferencia direccional, aunque la model card del repositorio no detalla la metodologia.
+Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF es la cuantizacion estatica en formato GGUF, realizada por mradermacher, del modelo abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional. Se trata de una variante "abliterated" (con la direccion de rechazo eliminada mediante edicion de pesos sin reentrenamiento) de un modelo base de tipo Mixture-of-Experts de la familia Qwen4, con 56.376 millones de parametros totales y aproximadamente 3.000 millones activos por token (la nomenclatura A3B del nombre). El modelo conserva las capacidades multimodales (vision) y de razonamiento del original.
 
-Este repositorio concreto no contiene los pesos originales en safetensors, sino unicamente conversiones GGUF generadas con herramientas de cuantizacion (probablemente llama.cpp), pensadas para inferencia en CPU, GPU consumer y despliegues con llama.cpp, Ollama o LM Studio. Incluye un conjunto amplio de cuantizaciones que van desde Q2_K hasta Q8_0, ademas de IQ4_XS, lo que permite elegir el equilibrio entre calidad y requisitos de memoria.
+La relevancia de esta publicacion es doble. Por un lado, mradermacher ofrece un juego completo de cuantizaciones (desde Q2_K hasta Q8_0, mas los ficheros mmproj para el proyector multimodal) que permiten ejecutar un modelo de 56.000 millones de parametros en hardware de consumo, gracias a su naturaleza MoE con solo unos 3.000 millones de parametros activos. Por otro, la edicion direccional de pesos elimina los mecanismos de rechazo del modelo original, lo que lo hace util para investigacion sobre alineamiento y representaciones internas, pero tambien plantea riesgos evidentes de uso irresponsable.
 
-La relevancia de esta ficha es acotada: el repositorio tiene cero descargas y cero likes en el momento de la consulta, y la informacion publica es muy escasa. Los datos de parametros reportados en la metadata de Hugging Face (446.571.248) no coinciden con el nombre del modelo (35B-A3B), lo que apunta a que el conteo corresponde a un subconjunto de tensores o a un error de la metadata del repo GGUF, no al total del modelo base.
+El repositorio tiene 413 GB de tamano total (sumando todas las cuantizaciones), licencia Apache 2.0 y esta etiquetado para transformers y llama.cpp. La model card original solo declara ingles como idioma soportado, aunque el modelo base Qwen4 suele ser multilingue; no hay datos publicados de benchmarks ni de contexto maximo en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) derivada de Qwen4, segun el nombre del modelo; detalles no disponibles |
-| Parametros totales | 35B segun el nombre del modelo; metadata de safetensors reporta 446.571.248 (dato inconsistente, probablemente parcial) |
-| Parametros activos | ~3B (indicado por "A3B" en el nombre) |
+| Arquitectura | Mixture-of-Experts (MoE), transformer con proyector multimodal (vision) |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | ~3.000 millones por token (inferido del sufijo A3B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (declarado en la model card); resto no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Tamano del repo | 413,0 GB (todas las cuantizaciones) |
+| Modelo base | abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional |
+| Fecha de creacion | 2026-12-09 |
+| Descargas | 2.686 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional, es un derivado de la familia Qwen4 con arquitectura de mezcla de expertos: 35B de parametros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. El sufijo "Uncensored" indica un ajuste orientado a eliminar o reducir los mecanismos de rechazo, y "Directional" sugiere el uso de tecnicas de control direccional (por ejemplo, steering vectors o preferencias direccionales en el ajuste) para modular el comportamiento del modelo. No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o similares en el modelo base.
+El modelo base es un transformer de tipo Mixture-of-Experts de la familia Qwen4, con 56.376 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que reduce drasticamente el coste computacional de inferencia frente a un modelo denso del mismo tamano. Incluye un proyector multimodal (mmproj) para entrada de imagenes, lo que confirma capacidades de vision, y etiquetas que apuntan a modo de razonamiento con etiquetas think y soporte de multi-token prediction (MTP). La model card del cuantizador no detalla la composicion del dataset de entrenamiento ni el numero de tokens utilizados.
 
-Este repositorio concreto no aporta informacion adicional de entrenamiento: es unicamente un conjunto de cuantizaciones GGUF generadas a partir del modelo base. La metadata interna del README indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que las conversiones se hicieron a partir de los pesos en formato Hugging Face. No hay innovaciones tecnicas propias de este repositorio mas alla de la propia cuantizacion.
+La innovacion principal de esta variante es la edicion direccional de pesos (weight-edit / model-editing / representation-engineering): se identifica la direccion de rechazo en el espacio de representaciones internas y se elimina mediante una transformacion de pesos, sin reentrenamiento (training-free) ni RLHF adicional. El resultado es un modelo "abliterated" que no activa respuestas de rechazo ante peticiones que el modelo original declinaria. mradermacher se limita a cuantizar estaticamente el modelo base; no aporta cambios arquitectonicos propios, solo la conversion a GGUF con imatrix opcional en el repositorio i1-GGUF.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo base Qwen4.
-- Razonamiento y matematicas, presumiblemente a nivel comparable al modelo base; sin datos verificables.
-- Generacion de codigo, si el modelo base conserva las capacidades de la familia Qwen.
-- Modo "uncensored": menor probabilidad de rechazo ante peticiones que el modelo base consideraria sensibles.
-- Control direccional del comportamiento, segun el nombre del modelo base; metodologia no documentada.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas.
-- Capacidades multilingues: no disponibles.
-- Capacidades de vision o audio: no disponibles (el repositorio no incluye proyecciones multimodales; el tag `skip_mmproj` esta vacio).
+- Generacion de texto conversacional multi-turno.
+- Razonamiento explicito con etiquetas think (modo thinking).
+- Capacidades de vision: procesa imagenes mediante el proyector mmproj incluido en el repositorio.
+- Soporte de agentes y flujos multi-paso (etiqueta agentic).
+- Tool calling / function calling (inferido de la etiqueta agentic; no confirmado en la model card).
+- Razonamiento matematico y generacion de codigo (heredado del modelo base Qwen4; no verificado con benchmarks).
+- Multilingue: la model card solo declara en; el resto no disponible.
+- Sin mecanismos de rechazo (abliterated): responde a peticiones que el modelo original filtraria.
 
 ## Casos de uso
 
-- Despliegue en hardware consumer: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de 35B totales en GPUs con 16-24 GB de VRAM o en CPU con RAM suficiente, usando llama.cpp u Ollama.
-- Experimentacion con modelos sin censura: investigadores que estudian el comportamiento de modelos con rechazos reducidos pueden usar estas cuantizaciones para iterar rapidamente sin descargar los pesos completos.
-- Prototipado local de asistentes conversacionales: con la cuantizacion Q5_K_M o Q6_K se obtiene un equilibrio razonable entre calidad y velocidad en una unica GPU consumer.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes, lo que permite medir la degradacion de calidad entre Q2_K y Q8_0 sobre el mismo modelo base.
-- Fine-tuning ligero o LoRA sobre el modelo base: aunque este repo es solo GGUF, sirve como referencia de calidad para validar el modelo antes de invertir en el entrenamiento.
-- Pruebas de razonamiento y generacion de codigo en entornos aislados: util para equipos que quieren evaluar la familia Qwen4 MoE sin depender de APIs externas.
-- Investigacion sobre control direccional: permite reproducir experimentos de steering sobre un modelo cuantizado, con la advertencia de que la cuantizacion puede alterar el efecto del vector direccional.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la eliminacion de la direccion de rechazo afecta a las representaciones internas y al comportamiento, comparando con el modelo base original en tareas controladas.
+- Despliegue local en hardware de consumo: con cuantizaciones Q4_K_M (36,7 GB) o Q3_K_M (29,6 GB) y solo ~3.000 millones de parametros activos, puede ejecutarse en estaciones con 32-48 GB de RAM/VRAM, algo inviable con un modelo denso de 56.000 millones.
+- Procesamiento de documentos con imagenes: el proyector mmproj permite extraer informacion de capturas, formularios escaneados o diagramas en pipelines de digitalizacion, combinando vision y generacion de texto.
+- Generacion de codigo en entornos controlados: la naturaleza MoE reduce la latencia por token, lo que lo hace adecuado para asistentes de codigo locales donde la velocidad de decodificacion importa; conviene validar la calidad con tests propios, ya que no hay benchmarks publicados.
+- Agentes autonomos de automatizacion: las etiquetas agentic y reasoning sugieren uso en flujos multi-paso con llamadas a herramientas (APIs, shell, navegacion), siempre con supervision humana por la ausencia de rechazos.
+- Analisis de contenido sensible o creativo sin filtros: redaccion de ficcion adulta, analisis de discurso de odio para moderacion (generando ejemplos etiquetados) o investigacion en ciencias sociales que requiera que el modelo no se niegue a tratar temas controvertidos.
+- Fine-tuning posterior: al ser Apache 2.0 y estar disponible en safetensors (modelo base) y GGUF, sirve como punto de partida para ajustes especificos de dominio.
 
 ## Benchmarks y rendimiento
 
@@ -55,46 +58,51 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (35B totales, ~3B activos):
-  - Q2_K: ~13-15 GB
-  - Q3_K_M: ~16-18 GB
-  - Q4_K_M: ~20-22 GB
-  - Q5_K_M: ~24-26 GB
-  - Q6_K: ~28-30 GB
-  - Q8_0: ~37-39 GB
-  - x-f16: ~70 GB
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M o Q5_K_S; RTX 3090 (24 GB) similar; A100 40 GB o H100 para Q8_0 y f16; multiples GPUs para f16.
-- Cabe en GPU consumer: si, con cuantizaciones Q4_K_M o inferiores en GPUs de 16-24 GB; Q2_K y Q3_K en GPUs de 12-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, koboldcpp. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones; para produccion con vLLM se recomendaria el modelo base en safetensors.
-- Latencia y throughput: no disponibles. Al ser MoE con ~3B activos, el throughput deberia ser superior al de un modelo denso de 35B, pero no hay mediciones publicadas para esta variante.
+- VRAM/RAM estimada segun cuantizacion (tamano del fichero, mas overhead de contexto y cache KV):
+  - Q2_K: ~25,7 GB
+  - Q3_K_M: ~29,6 GB
+  - IQ4_XS: ~31,8 GB
+  - Q4_K_M: ~36,7 GB (recomendado por el autor para velocidad)
+  - Q5_K_M: ~41,6 GB
+  - Q6_K: ~51,8 GB
+  - Q8_0: ~60,4 GB
+  - mmproj: 0,7 GB (Q8_0) o 1,0 GB (f16) adicionales si se usa vision
+- GPU recomendadas: A100 80 GB o H100 para Q8_0 y Q6_K sin offload; RTX 4090 (24 GB) solo permite Q2_K/Q3_K con offload parcial a RAM del sistema; configuraciones multi-GPU (2x RTX 4090 o 2x RTX 3090) cubren Q4_K_M con comodidad.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones Q2_K a Q4_K_S usando offload parcial; en equipos con 32-64 GB de RAM y CPU, mediante llama.cpp con mmap.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI no soportan GGUF de forma nativa para este modelo (requeririan el modelo base en safetensors).
+- Latencia y throughput: no disponibles; al ser MoE con ~3.000 millones de parametros activos, el throughput por token deberia ser comparable a un modelo denso de ese tamano, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Smaug-Qwen4-35B-A3B-Uncensored-Directional (este repo) | 35B (nominal) | ~3B | no disponible | no disponible | GGUF |
-| Qwen4-35B-A3B (modelo base de la familia) | 35B | ~3B | no disponible | no disponible | safetensors |
-| Mixtral 8x7B | 46.7B | ~12.9B | 32k | Apache 2.0 | safetensors, GGUF |
-| Qwen2.5-32B | 32.5B | denso | 128k | Apache 2.0 (mayoria variantes) | safetensors, GGUF |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Smaug-Qwen4-35B-A3B-Uncensored-Directional (este) | 56,4 B | ~3 B | no disponible | Apache 2.0 | GGUF | Abliterated, vision, MoE |
+| mradermacher/Qwen3-30B-A3B-abliterated-GGUF | 30 B | ~3 B | no disponible | Apache 2.0 (heredada) | GGUF | Abliterated, sin vision declarada |
+| Qwen3-30B-A3B (original) | 30 B | ~3 B | no disponible | Apache 2.0 | safetensors/GGUF | Alineado, con rechazos |
+| Modelos densos de ~30-35 B | 30-35 B | 30-35 B | variable | variable | varios | Mayor coste de inferencia por token |
 
-La comparativa es aproximada: no hay datos publicos de rendimiento para este modelo concreto, y la familia Qwen4 no esta documentada en la informacion proporcionada. Mixtral 8x7B y Qwen2.5-32B se incluyen como referencia de categoria (MoE de ~35-47B y denso de ~32B respectivamente).
+La comparacion con el Qwen3-30B-A3B abliterated de mradermacher es la mas directa: mismo perfil MoE de ~3.000 millones activos, pero este Smaug anade vision y un tamano total mayor. Frente a modelos densos de 30-35 B, la ventaja es el coste de inferencia por token; la desventaja, el mayor espacio de almacenamiento y la necesidad de cargar todos los expertos en memoria.
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: la model card del repositorio no documenta licencia, idiomas, contexto ni metodologia de entrenamiento del modelo base.
-- Inconsistencia en parametros: la metadata de safetensors reporta 446.571.248 parametros, muy inferior a los 35B del nombre; probablemente el conteo es parcial o erroneo.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Modelo "uncensored": puede generar contenido sensible, ofensivo o inseguro; no apto para produccion sin filtros adicionales y revision legal.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; la cuantizacion agresiva (Q2_K, Q3_K) puede incrementarlo.
-- La cuantizacion puede degradar el efecto del control direccional del modelo base; no se garantiza que el comportamiento "directional" se preserve en todas las variantes.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; consultar la licencia del modelo base abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional antes de cualquier despliegue.
-- Sin soporte multimodal confirmado: el repositorio no incluye proyecciones de vision o audio.
-- Fecha de creacion futura (2026-12-09) en la metadata: posible error de la plataforma; tratar con cautela.
+- Modelo abliterated: la eliminacion de la direccion de rechazo puede degradar la coherencia en tareas que requieren matices eticos y aumenta el riesgo de generar contenido danino, ilegal o sexualmente explicito. No apto para produccion sin filtros externos.
+- Riesgo de alucinacion: no hay benchmarks publicados que cuantifiquen la fiabilidad; la edicion de pesos puede afectar a la calibracion del modelo.
+- Idiomas: solo se declara ingles; el rendimiento en castellano no esta verificado y podria ser deficiente.
+- Contexto maximo desconocido: no se puede planificar el uso en tareas de contexto largo sin probarlo empiricamente.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y la responsabilidad legal del uso recae en el desplegador.
+- El modelo base es de abacusai y la cuantizacion de mradermacher; conviene verificar que la cadena de licencias se mantiene (Apache 2.0 en ambos niveles segun la informacion disponible).
+- Sin soporte nativo en vLLM/TGI para GGUF: para alto throughput en servidor habria que usar el modelo base en safetensors.
+- La model card no documenta sesgos especificos; al derivar de Qwen4, hereda los sesgos del corpus de entrenamiento original.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF
 - Modelo base: https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Uncensored-Directional
-- Perfil del autor: https://huggingface.co/mradermacher
-- llama.cpp (herramienta de cuantizacion e inferencia GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Smaug-Qwen4-35B-A3B-Uncensored-Directional-i1-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#Smaug-Qwen4-35B-A3B-Uncensored-Directional-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Perfil GitHub del autor: https://github.com/mradermacher
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de perplejidad por cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Modelo abliterated comparable de Qwen3: https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF

@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Taxi-V4 — LATlag/Taxi-V4 | Essa Mamdani",
-      "url": "https://essamamdani.com/ai-models/hf-latlag-taxi-v4",
-      "snippet": "Taxi-V4 is a Hugging Face model repository focused on the Taxi-v3 reinforcement-learning environment and q-learning. It may be relevant for developers experimenting with tabular or custom reinforcement-learning implementations, evaluating Taxi-v3 behavior, or studying how a small environment-specific agent is organized."
-    },
-    {
-      "title": "TacocaT478/Taxi-v4 · Hugging Face",
-      "url": "https://huggingface.co/TacocaT478/Taxi-v4",
-      "snippet": "This is a trained model of a Q-Learning agent playing Taxi-v3 ..."
-    }
-  ]
+  "sources": []
 }

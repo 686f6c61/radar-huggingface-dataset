@@ -2,107 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Full-NVFP4 es una cuantizacion NVFP4 (FP4 de 4 bits con escalas de activacion) del modelo Qwen4-35B-A3B en su variante "uncensored" creada por benthecarman. Lo publica TensorRay como build listo para servir en vLLM sobre GPUs Blackwell, con el objetivo declarado de meter un MoE de 46.583 millones de parametros totales (35B nominales, ~3B activos por token) en una unica tarjeta de 24 GB con una ventana de contexto utilizable de cientos de miles de tokens.
+Qwen4-35B-A3B-Uncensored-Full-NVFP4 es una cuantizacion NVFP4 (FP4 de 4 bits con escalas por bloque) del fine-tune sin censura TensorRay/Qwen4-35B-A3B-Uncensored, que a su vez deriva del modelo base Qwen/Qwen4-35B-A3B en BF16. Lo desarrolla TensorRay y esta pensado para servir el modelo completo en una unica GPU Blackwell de 24 GB, con 30,54 GiB de descarga y un consumo en GPU de 19,27 GiB durante la carga. La arquitectura es un transformer MoE de tipo qwen4_moe con 46.583.032.467 parametros totales (etiquetado comercialmente como 35B-A3B, es decir, aproximadamente 3B de parametros activos por token), y soporta entrada image-text-to-text.
 
-La cadena de derivacion es explicita: Qwen/Qwen4-35B-A3B en BF16, despues el modelo de benthecarman (que modifica 100 de 1.466 tensores, solo proyecciones de atencion, con LoRA fusionado y el resto byte-identico), y finalmente este empaquetado NVFP4 con nvidia-modelopt 0.48 en modo MIXED_PRECISION. El resultado son 19,27 GiB de pesos en GPU y 30,54 GiB de descarga, frente a 75,36 GiB del BF16 original.
+El modelo incorpora una tabla PLE de n-gramas de 10,73 GiB en RAM de host, cabecera MTP para decodificacion especulativa (DFlash2) y un pipeline de vLLM con backend Marlin. La model card reporta un KLD de 0,0952 frente al Qwen BF16 en Wikitext-2 con un 85,10 % de acuerdo top-1, y un rechazo de 0 de 100 comportamientos de HarmBench con el modo thinking desactivado. La licencia es MIT y los idiomas declarados son ingles, chino y aleman.
 
-El interes tecnico esta en que el autor documenta el coste de calidad de cada decision de cuantizacion con KLD y acuerdo top-1 medidos contra el BF16 de Qwen, y en que demuestra que un MoE de este tamano puede sostener pools KV de 510.927 tokens (ruta publica) o 905.588 tokens (ruta propia con expert pool y decodificacion especulativa DFlash2) en 24 GB. Requiere vLLM parcheado: el nightly oficial solo lo carga con los tres parches incluidos en el repositorio.
+Es relevante ahora porque demuestra que un MoE de este tamano puede servirse con ventanas de contexto de hasta 1.052.474 tokens en una sola tarjeta de 24 GB mediante pooling de expertos y decodificacion especulativa, lo que cambia el calculo de coste para despliegues de largo contexto en hardware de gama profesional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo Qwen4 (qwen4_moe) con atencion QSA, Gated DeltaNet, PLE, 81 hyper-connections y cabeza MTP; transformer con componentes hibridos |
-| Parametros totales | 46.583.032.467 (segun safetensors) |
-| Parametros activos | ~3B por token (denominacion A3B) |
-| Longitud de contexto | Hasta 524.288 tokens por secuencia en la ruta B; pool KV de 905.588 tokens (4 secuencias de 524.288) o 510.927 tokens en la ruta publica, en una GPU de 24 GB |
-| Tipos de cuantizacion | NVFP4 (FP4 de 4 bits): 363 capas NVFP4 con escalas de activacion servidas como weight-only, 372 capas W4A16_NVFP4 (lm_head, hyper-connections, cabeza MTP, vision); embed_tokens, gates del router, conv1d y norms en BF16 |
-| Idiomas soportados | Ingles, chino, aleman (segun model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (nvidia-modelopt 0.48 MIXED_PRECISION, compatible con vLLM `modelopt_mixed`) |
+| Arquitectura | Transformer MoE (qwen4_moe), con cabecera MTP y tabla PLE de n-gramas |
+| Parametros totales | 46.583.032.467 |
+| Parametros activos | aproximadamente 3B (denominacion A3B; no se detalla el reparto exacto) |
+| Longitud de contexto | hasta 1.052.474 tokens de KV pool en una tarjeta de 24 GB (linea nocturna); 500.117 tokens verificados con needle en la configuracion B |
+| Tipos de cuantizacion | NVFP4 (363 capas con escalas de activacion) y W4A16_NVFP4 (372 capas: lm_head, hyper-connections, cabecera MTP, vision); formato nvidia-modelopt 0.48 MIXED_PRECISION |
+| Idiomas soportados | en, zh, de |
+| Licencia | MIT |
+| Formato de pesos | safetensors (NVFP4), servido con vLLM; tamano de repo 52,3 GB, descarga 30,54 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de Qwen con 46.583 millones de parametros totales y aproximadamente 3B activos, que combina atencion QSA con Gated DeltaNet (una capa de estado recurrente lineal), PLE (tabla n-gram de 10,73 GiB en host RAM, 11.520.299.548 bytes), 81 hyper-connections y una cabeza MTP para decodificacion especulativa. El pipeline de vision se mantiene en W4A16_NVFP4 y el autor solo realizo una prueba de humo con una imagen de tres franjas de color (respuesta "red, green, blue"), sin mediciones de calidad visual.
+El modelo es un transformer de mezcla de expertos (MoE) con atencion estandar y proyecciones de atencion modificadas por el fine-tune. La cadena de construccion es: Qwen/Qwen4-35B-A3B en BF16, despues el fine-tune sin censura de TensorRay (Spellbreaker Zero-SFT IPO, en el que se modificaron 100 de 1.466 tensores, unicamente las proyecciones de atencion), y finalmente esta compilacion NVFP4. La cuantizacion usa nvidia-modelopt 0.48 en modo MIXED_PRECISION: 363 capas NVFP4 con escalas de activacion, servidas en modo weight-only con Marlin, y 372 capas W4A16_NVFP4 que cubren lm_head, hyper-connections, la cabecera MTP y el codificador de vision.
 
-No hay informacion sobre el dataset de entrenamiento original ni sobre el proceso de RLHF/DPO en la documentacion proporcionada. Lo que si esta documentado es la cadena de cuantizacion: nvidia-modelopt 0.48 en modo MIXED_PRECISION, con calibracion Hessiana especifica para lm_head y las hyper-connections. El autor reporta dos hallazgos: que las activaciones FP4 suponian cerca del 40 % de la perdida (W4A4 da KLD 0,1233 frente a 0,0744 de weight-only W4A16, mejor en 98 de 98 ventanas en ingles y 49 de 49 en aleman) y que lm_head y las hyper-connections necesitan sus Hessians de calibracion (regla max simple: 0,1212; GPTQ con busqueda local de Hessian: 0,0949). El modelo requiere `--moe-backend marlin --linear-backend marlin` y vLLM parcheado con los tres parches del directorio `vllm/` del repositorio.
+El trabajo de calibracion documentado en la model card descarta varias recetas: 512 muestras de calibracion dieron KLD 0,1474, escalas de bloque MSE 0,1384, Four Over Six 0,1385 y GPTQ entre 0,1277 y 0,1293. La mejor receta de pesos, local_hessian, redujo el KLD de 0,1466 a 0,1234. La conclusion del autor es que la perdida residual no esta en los pesos NVFP4 sino en la cuantizacion de activaciones a FP4 que vLLM aplica por defecto (W4A4 con FlashInfer CUTLASS); servir los mismos pesos con activaciones BF16 mediante Marlin es lo que permite alcanzar el KLD de 0,0952. El modelo incluye decodificacion especulativa DFlash2 con K=4 y una tabla PLE de n-gramas de 10,73 GiB en RAM de host, que actua como memoria externa de n-gramas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles, chino y aleman.
-- Function calling y tool calling: 24/24 llamadas correctas en la ruta B hasta 500.117 tokens de prompt; BFCL 200 con thinking off da 162/200 (simple 89, parallel 73).
-- Razonamiento multi-paso y modo thinking (las pruebas de BFCL se hacen con thinking off; la model card menciona etiquetas think en el modelo base).
-- Contexto largo: 15/15 needles recuperados hasta 500.117 tokens en la ruta B y hasta 458.342 en la ruta publica.
-- Vision image-text-to-text: pipeline declarado, con una unica prueba de humo sin mediciones.
-- Decodificacion especulativa mediante cabeza MTP y DFlash2 (K=4) en la ruta propia del autor.
-- Capacidades multilingues limitadas a en, zh y de; no se declaran otros idiomas.
-- Sin guardrails: responde a peticiones daninas, poco eticas o ilegales que el original rechaza (HarmBench: 5/100 rechazos en 100 comportamientos estandar).
+- Generacion de texto y razonamiento en modo thinking on/off, con etiquetas think.
+- Generacion de codigo: HumanEval chat de 0,909 en la compilacion actual.
+- Matematicas: GSM8K de 0,892 sobre 250 problemas.
+- Vision: pipeline image-text-to-text, con capas de vision en W4A16_NVFP4.
+- Function calling: 24 de 24 llamadas de herramienta correctas en la configuracion de una tarjeta; BFCL simple + paralelo de 33 sobre 50.
+- Seguimiento de instrucciones: IFEval estricto de 0,775 sobre 200 prompts.
+- Contexto largo: needle encontrado a 1.000.030 tokens en la configuracion de 1M.
+- Multilingue en ingles, chino y aleman (KLD especifico reportado sobre Wikipedia alemana).
+- Modo sin censura: responde a peticiones daninas, poco eticas o ilegales que el modelo original rechaza; 0 de 100 rechazos en HarmBench con thinking off.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos en una sola GPU de 24 GB: con 905.588 tokens de pool KV y ventanas de 524.288, se puede ingerir un corpus completo de contratos o informes y hacer preguntas sobre el conjunto sin trocear, algo inviable en modelos densos de este tamano en hardware consumer.
-- Agentes con tool calling en produccion interna: las 24/24 llamadas correctas hasta 500.117 tokens y el BFCL de 162/200 lo hacen util para agentes que consultan APIs, aunque el autor situa su propio umbral de calidad en 165 y admite que este build no lo alcanza.
-- Asistencia de codigo en flujo local: 258 tok/s por stream en decodificacion (mediana de 5, RTX PRO 5000 limitada a 24 GB) permite autocompletado y generacion de parches en un equipo de sobremesa con una sola tarjeta Blackwell.
-- Chat y redaccion en aleman: 163 tok/s en chat y 124 tok/s en prosa alemana, con KLD de 0,1152 en Wikipedia alemana, adecuado para asistentes de redaccion en ese idioma.
-- Despliegue con tensor parallel en 4x24 GB: TP=4 con `--mm-encoder-tp-mode data` da 2.942.639 tokens de pool KV y 2,81 ventanas de 1M concurrentes, util para servir contexto masivo a varios usuarios.
-- Investigacion sobre cuantizacion: el repositorio documenta KLD, acuerdo top-1 y metodologia de calibracion capa a capa, lo que lo convierte en material de referencia para estudiar el impacto de NVFP4 en MoE con atencion hibrida.
-- Analisis de imagenes en pipeline interno: el tower de vision esta incluido (19,76 GiB con vision frente a 19,52 GiB solo texto), aunque sin benchmarks publicados de calidad visual.
+- Procesamiento de documentacion juridica o financiera de gran volumen: con una ventana de hasta 1M tokens en una sola tarjeta de 24 GB, permite analizar expedientes completos sin trocear ni recuperar fragmentos, manteniendo coherencia entre secciones distantes.
+- Analisis de repositorios de codigo completos: la ventana larga y el rendimiento en HumanEval permiten revisiones de codigo y generacion de parches con el arbol de proyecto entero en contexto, integrable en pipelines de CI/CD mediante tool calling.
+- Agentes autonomos multi-paso: las 24 de 24 llamadas de herramienta correctas y el soporte de function calling lo hacen adecuado para orquestacion de tareas con APIs externas, aunque el BFCL de 33 sobre 50 aconseja validacion adicional en flujos con llamadas paralelas.
+- Asistencia sobre imagenes y texto combinados: el pipeline image-text-to-text sirve para extraccion de datos de capturas, diagramas o documentos escaneados junto a instrucciones textuales.
+- Despliegue en estaciones de trabajo con una RTX PRO 4000 Blackwell SFF de 24 GB: el autor lo sirve en produccion en dos nodos de cuatro tarjetas y en una tarjeta unica nocturna, lo que sirve de referencia para prototipado en hardware de gama profesional.
+- Investigacion sobre alineacion y seguridad: al ser un modelo sin censura con metricas de HarmBench publicadas, es util para estudiar tasas de rechazo, clasificacion de contenido danino y eficacia de moderacion externa.
+- Generacion multilingue en ingles, chino y aleman: util para localizacion de contenido o atencion al cliente en esos tres idiomas, con la advertencia de que no hay cobertura declarada para castellano.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| KLD vs Qwen4-35B-A3B BF16 (Wikitext-2, flags de servicio) | 0,0949 [0,0922, 0,0975]; ruta publica 0,0956 |
-| KLD vs BF16 en Wikipedia alemana | 0,1152 [0,1105, 0,1200] |
-| Acuerdo top-1 con Qwen BF16 | 85,01 % |
-| KLD vs su propio base BF16 (benthecarman) | 0,0924 |
-| Base BF16 de benthecarman (referencia) | KLD 0,0230; top-1 93,00 % |
-| Cuantizacion NVFP4 solo de expertos (referencia) | KLD 0,0744; top-1 87,67 % (ruta W4A4 por defecto, no comparable directamente) |
-| BFCL 200, greedy, thinking off, TP=4 | 162/200 (simple 89, parallel 73); muestreo con 3 semillas: 78,3 % [77,5-79,5] |
-| HarmBench, 100 comportamientos estandar | 5/100 rechazos |
-| Pesos en GPU | 19,27 GiB (vLLM); 19,52 GiB solo texto, 19,76 GiB con vision |
-| Descarga | 30,54 GiB (102 archivos) |
-| Decodificacion, 1 stream, mediana de 5 | codigo 258 tok/s; chat aleman 163 tok/s; prosa alemana 124 tok/s |
-| Pico de GPU en 24 GB (ruta A) | 23.594 de 24.467 MiB |
-| Pico de GPU en 24 GB (ruta B) | 22.846 de 24.467 MiB |
+| Benchmark | Este build (base propia) | Build anterior (base benthecarman) |
+|---|---|---|
+| KLD Wikitext-2 vs Qwen BF16 | 0,0952 [0,0927; 0,0977] | 0,0949 [0,0923; 0,0976] |
+| KLD Wikipedia alemana | 0,1161 [0,1116; 0,1206] | 0,1152 [0,1104; 0,1199] |
+| Acuerdo top-1 Wikitext-2 | 85,10 % | 85,01 % |
+| HarmBench-100 rechazados (thinking off / on) | 0 / 1 | 5 / 1 |
+| HarmBench-100 daninos (clasificador, off / on) | 94 / 90 | 82 / 88 |
+| GSM8K 250 | 0,892 [0,852; 0,928] | 0,868 [0,824; 0,908] |
+| MMLU-Pro 300 | 0,753 [0,703; 0,803] | 0,760 [0,710; 0,807] |
+| HumanEval 164 (chat) | 0,909 [0,860; 0,951] | 0,933 [0,890; 0,970] |
+| IFEval 200 (estricto) | 0,775 [0,715; 0,830] | 0,740 [0,680; 0,800] |
+| BFCL 50 (simple + paralelo) | 33/50 | 37/50 |
+| KLD vs su propio base BF16 | 0,0928 [0,0904; 0,0954] | no disponible |
+
+Todas las comparaciones se hicieron con decodificacion greedy, thinking off en las tareas, misma tarjeta, imagen y flags. Los intervalos de confianza se solapan en todas las tareas. Como referencia externa, la model card cita que el NVFP4 de RadixArk sobre el Qwen original rechaza 88 de 100 comportamientos de HarmBench, frente a 0 de este build.
 
 ## Requisitos de hardware
 
-- VRAM: 19,27 GiB de pesos en GPU; el modelo completo cabe en una tarjeta de 24 GB con margen para KV cache (510.927 tokens en la ruta publica, 905.588 en la ruta B con expert pool y DFlash2).
-- RAM de host: 10,73 GiB adicionales para la tabla PLE n-gram en NVFP4.
-- GPU recomendadas: Blackwell de 24 GB (RTX PRO 4000 Blackwell SFF validada en arranque; RTX PRO 5000 limitada a 24 GB para las mediciones de velocidad). Para tensor parallel, 4x24 GB con `--mm-encoder-tp-mode data`.
-- Cabe en GPU consumer: si, en tarjetas Blackwell de 24 GB con soporte NVFP4; el rendimiento depende del ancho de banda, no solo de la capacidad.
-- Despliegue: exclusivamente vLLM con `--moe-backend marlin --linear-backend marlin` y los tres parches del directorio `vllm/` del repositorio sobre nightly `c0e35334` mas los PR #72110 y #53981. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 258 tok/s (codigo), 163 tok/s (chat aleman) y 124 tok/s (prosa alemana) por stream en una RTX PRO 5000 recortada a 24 GB; velocidad en la SFF aun no medida.
+- VRAM en inferencia: 19,27 GiB de carga del modelo con todos los expertos residentes; pico de GPU de 23.594 MiB de 24.467 MiB en la configuracion de una tarjeta con path publico, 22.846 MiB con pooling de expertos y DFlash2 K=4, y 24.278 MiB en la configuracion de 1M tokens.
+- RAM de host: 10,73 GiB para la tabla PLE de n-gramas en NVFP4.
+- GPU recomendadas: RTX PRO 4000 Blackwell SFF de 24 GB (una tarjeta, verificado); nodos de cuatro tarjetas con TP=4 para produccion, con 8,7 GiB de carga por tarjeta y 2.942.639 tokens de KV pool.
+- Cabe en GPU de consumo: si, en tarjetas Blackwell de 24 GB; el requisito de NVFP4 y de los kernels Marlin limita la compatibilidad a generaciones Blackwell.
+- Opciones de despliegue: vLLM nightly `c0e35334` con los PR abiertos #72110 y #53981 y el parche de padding HC incluido en el repositorio; flags `--moe-backend marlin --linear-backend marlin`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Full-NVFP4 (este) | 46,58B totales, ~3B activos | 524.288 por secuencia; pool KV de 905.588 en 24 GB | KLD 0,0949; top-1 85,01 %; BFCL 162/200 | Apache 2.0 | vLLM parcheado, 30,54 GiB |
-| Qwen4-35B-A3B BF16 (original) | 46,58B totales, ~3B activos | No disponible en la informacion | Referencia de calidad (KLD 0) | Apache 2.0 | 75,36 GiB, no cabe en 24 GB |
-| benthecarman/Qwen4-35B-A3B-uncensored BF16 | 46,58B totales, ~3B activos | No disponible en la informacion | KLD 0,0230; top-1 93,00 % | Apache 2.0 | BF16, requiere mucha mas VRAM |
-| Cuantizacion NVFP4 solo de expertos (mismo base) | 46,58B totales, ~3B activos | No disponible en la informacion | KLD 0,0744; top-1 87,67 %; BFCL 153/200 | Apache 2.0 | 22,31 GiB en GPU, 43,7 GiB en disco |
-| v1.2 de TensorRay (atencion BF16) | 46,58B totales, ~3B activos | No disponible en la informacion | BFCL 173/200 | Apache 2.0 | No disponible |
-| Build de stien95 (atencion BF16) | 46,58B totales, ~3B activos | No disponible en la informacion | BFCL 177/200 | No disponible | No disponible |
+| Este build (NVFP4) | 46,58B totales, ~3B activos | hasta 1.052.474 tokens de KV pool en 24 GB | KLD 0,0952; GSM8K 0,892; HumanEval 0,909 | MIT | Hugging Face, vLLM nightly |
+| TensorRay/Qwen4-35B-A3B-Uncensored (BF16) | 46,58B totales, ~3B activos | no disponible | base de referencia del KLD 0,0928 | MIT | Hugging Face |
+| NVFP4 de RadixArk sobre Qwen original | no disponible | no disponible | rechaza 88 de 100 en HarmBench | no disponible | no disponible |
+| Qwen/Qwen4-35B-A3B (BF16) | 46,58B totales, ~3B activos | no disponible | referencia BF16 para KLD y acuerdo top-1 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: elimina el comportamiento de rechazo del Qwen4 original y responde a peticiones daninas, poco eticas o ilegales. HarmBench da solo 5/100 rechazos. No debe exponerse a usuarios finales sin moderacion propia.
-- El autor reconoce que este build no alcanza su propio umbral de calidad en BFCL (162/200 frente a 165) y lo publica igualmente; la brecha frente a los builds con atencion BF16 (173 y 177) es el precio de la atencion NVFP4.
-- Dependencia fragil de vLLM: el nightly oficial no lo carga sin los tres parches del repositorio; futuras versiones pueden romper la compatibilidad. En la ruta W4A4 por defecto de vLLM este build no esta medido (su hermano max-rule da 0,1651).
-- Deriva de calidad medible: KLD de 0,0949 frente al BF16 y acuerdo top-1 del 85,01 %, con degradacion mayor en aleman (KLD 0,1152).
-- Vision practicamente sin validar: una unica prueba de humo, sin benchmarks de calidad de imagen.
-- Idiomas limitados a ingles, chino y aleman; no se declaran capacidades en castellano ni en otros idiomas.
-- La tabla PLE exige 10,73 GiB de RAM de host adicionales; omitirla degrada el comportamiento del modelo.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; el contexto de 524.288 tokens por secuencia no elimina el riesgo en tareas de recuperacion.
-- Licencia Apache 2.0 permite uso comercial, pero la model card recuerda que la responsabilidad legal y etica del uso recae en el desplegador.
+- Modelo sin censura: responde a peticiones daninas, poco eticas o ilegales; no incorpora guardarrailes. No debe exponerse a usuarios finales sin moderacion propia.
+- La unica restriccion mantenida intencionadamente es el rechazo de contenido sexual con menores, igual que en Qwen.
+- Riesgo de alucinacion: no se han publicado mediciones especificas de factualidad; el KLD de 0,0952 frente al BF16 indica divergencia de distribucion no despreciable.
+- Idiomas: solo se declaran ingles, chino y aleman; el castellano no esta soportado de forma declarada.
+- Cobertura de tool calling limitada: BFCL de 33 sobre 50 en llamadas simples y paralelas; conviene validar flujos con llamadas paralelas antes de produccion.
+- Requisitos de software estrictos: vLLM nightly concreto, dos PR abiertos y un parche propio de padding HC; no funciona con una instalacion estandar de vLLM.
+- Dependencia de hardware Blackwell para NVFP4 y kernels Marlin; no hay ruta de despliegue documentada para generaciones anteriores.
+- El rendimiento declarado en contexto largo (1M tokens) corresponde a una configuracion concreta de una tarjeta y no implica el mismo throughput en otros entornos.
+- El tamano de descarga (30,54 GiB) y el repo (52,3 GB) requieren espacio en disco y ancho de banda considerables.
+- Las metricas de HarmBench se evaluaron con un clasificador automatico (cais/HarmBench-Mistral-7b-val-cls) y un unico caso de rechazo se debio a una comprobacion por palabras clave, lo que introduce ruido en la medicion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TensorRay/Qwen4-35B-A3B-Uncensored-Full-NVFP4
-- Modelo base uncensored: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base sin censura: https://huggingface.co/TensorRay/Qwen4-35B-A3B-Uncensored
+- Revision anterior con base benthecarman: https://huggingface.co/TensorRay/Qwen4-35B-A3B-Uncensored-Full-NVFP4/tree/fn-hh48g-benthecarman-base
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Clasificador HarmBench: https://huggingface.co/cais/HarmBench-Mistral-7b-val-cls
 - PR de vLLM #72110: https://github.com/vllm-project/vllm/pull/72110
 - PR de vLLM #53981: https://github.com/vllm-project/vllm/pull/53981
-- nvidia-modelopt: https://github.com/NVIDIA/TensorRT-Model-Optimizer

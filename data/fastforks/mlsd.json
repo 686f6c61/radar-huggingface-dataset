@@ -5,7 +5,7 @@
   "author": "fastforks",
   "url": "https://huggingface.co/fastforks/mlsd",
   "created_at": "2026-11-15T21:16:13.000Z",
-  "updated_at": "2026-12-02T14:09:28.000Z",
+  "updated_at": "2026-12-07T13:27:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "fastforks",
+    "mlsd",
     "edges",
     "edge-detection",
     "line-art",
@@ -25,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

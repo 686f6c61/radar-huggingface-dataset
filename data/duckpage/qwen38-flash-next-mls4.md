@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next MLS4 es una conversión del modelo de texto Qwen3.8-Flash-Next de Qwen al formato MLS4 propietario del motor de inferencia Malleus, desarrollado por duckpage para APUs AMD RDNA 3.5 (gfx1150/gfx1151). No se trata de un modelo nuevo ni de un fine-tune de capacidades: el autor indica explícitamente que la conversión solo cambia el formato de almacenamiento y la precisión de los pesos, manteniendo intacta la licencia original (Qwen Community License 1.0). El interés del artefacto es de ingeniería de despliegue: permite ejecutar un modelo MoE de 123,3 B de parámetros en expertos sobre hardware de consumo AMD Strix Halo, con una única copia de pesos de 4 bits que sirve tanto para decodificación como para prefill.
+Qwen3.8-Flash-Next MLS4 es una conversión de formato y precisión del modelo multimodal Qwen3.8-Flash-Next de Alibaba Qwen, publicada por el desarrollador independiente duckpage para su motor de inferencia Malleus. No se trata de un fine-tune ni de un modelo nuevo: los pesos, la arquitectura y el comportamiento son los del modelo original, pero almacenados en MLS4, un formato de 4 bits con rotación Hadamard aleatorizada y calibración GPTQ dentro de un contenedor GGUF v3 con extensión `.malleus`. El objetivo es hacer viable la inferencia de un modelo de 123.300 millones de parámetros en una APU AMD Strix Halo (gfx1151) con memoria unificada, algo imposible con los pesos en bf16 (336 GB).
 
-La arquitectura subyacente es `qwen4_exp`, un transformer híbrido de 48 capas con patrón `[lin, lin, lin, full] × 12`, donde las capas lineales son DeltaNet y las capas completas usan atención con indexador QSA de presupuesto 2048 tokens. El MoE tiene 512 expertos con top-10 más un experto compartido, y solo unos 6 B de parámetros están activos por token. Según el autor, el modelo alcanza ~36 tok/s en decodificación serial y ~58 tok/s en modo greedy con servicio, gracias a una cabeza MTP de una capa que propone borradores con verificación exacta a temperatura 0.
+La arquitectura es un transformer híbrido denominado `qwen4_exp` en la model card, con 48 capas en patrón `[lin, lin, lin, full] × 12`: tres capas de atención lineal DeltaNet por cada capa de atención completa con indexador QSA. Incorpora una mezcla de expertos de 512 expertos con top-10 más un experto compartido, hyper-connections de 4 streams con rango 320, una tabla PLE de n-gramas de 51.200 millones de parámetros que permanece en disco, y una cabeza MTP de una capa para decodificación especulativa. El modelo es image-text-to-text: incluye una torre visual de 333 tensores conservados en bf16 sin cuantizar.
 
-La relevancia es doble: por un lado, demuestra que un MoE de esta escala puede servirse con ~71 GB de pesos vivos en un APU con memoria unificada; por otro, introduce técnicas de cuantización específicas (rotación Hadamard aleatorizada, calibración GPTQ, hiperconexiones a 4 bits) que mejoran la decodificación un 7,3 % respecto a la variante sin ellas. El repositorio tiene 0 descargas y 0 likes en el momento de la ficha, lo que sugiere un artefacto muy reciente o de nicho.
+La relevancia es doble. Por un lado, demuestra que un MoE de 123 B con ~6 B de parámetros activos por token puede servirse a 36-58 tok/s en hardware de consumo de gama alta con memoria unificada, con una ventana de contexto configurable de hasta 262.144 tokens. Por otro, es un ejemplo poco habitual de ingeniería de cuantización agresiva con puertas de calidad reproducibles: el autor publica los blobs de referencia bf16 en un dataset aparte para que cualquiera pueda re-ejecutar la validación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `qwen4_exp`, transformer híbrido con 48 capas `[lin, lin, lin, full] × 12` (DeltaNet + atención completa con indexador QSA) |
-| Parametros totales | 123,3 B en expertos + 51,2 B en tabla n-gram + ~5 B resto (≈179,5 B totales) |
-| Parametros activos | ~6 B por token |
-| Longitud de contexto | 262.144 tokens (configurado vía `--ctx` / `MALLEUS_CTX`; el motor dimensiona KV y estado DeltaNet) |
-| Tipos de cuantizacion | MLS4 (4 bits, grupo 128, rotación Hadamard + GPTQ) para expertos; MLS8 para no-expertos, proyecciones PLE y `lm_head` |
-| Idiomas soportados | no disponible |
-| Licencia | other (Qwen Community License 1.0, heredada del modelo base) |
-| Formato de pesos | `.malleus` (contenedor GGUF v3) |
+| Arquitectura | `qwen4_exp`: transformer híbrido con 48 capas `[lin, lin, lin, full] × 12` (DeltaNet + atención completa con indexador QSA), MoE, hyper-connections y PLE |
+| Parámetros totales | 123,3 B en expertos + 51,2 B en tabla de n-gramas + ~5 B resto (≈179,5 B en total; el repo ocupa 124,6 GB) |
+| Parámetros activos | ~6 B por token (MoE top-10 de 512 expertos + 1 compartido) |
+| Longitud de contexto | Hasta 262.144 tokens (configurable vía `MALLEUS_CTX`); presupuesto del indexador QSA de 2.048 tokens en 512 bloques de 4 |
+| Tipos de cuantización | MLS4 (4 bits, grupo 128, rotación Hadamard + GPTQ) para expertos; MLS8 para tensores no-expertos, proyecciones PLE y `lm_head`; bf16 para la torre visual |
+| Idiomas soportados | No disponible en la información proporcionada (heredados del modelo base Qwen3.8-Flash-Next) |
+| Licencia | Otra (Qwen Community License 1.0, heredada del modelo base); el motor Malleus es Apache-2.0 |
+| Formato de pesos | `.malleus` (contenedor GGUF v3), 124,6 GB en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido de 48 capas con un patrón de 3 capas DeltaNet por cada capa de atención completa. Las capas DeltaNet usan 16 cabezas QK, 48 cabezas V, dimensión 128, convolución de 4 y puerta de salida sigmoide. Las capas completas emplean 24 cabezas Q, 2 cabezas KV, `head_dim` 256, RoPE parcial de 64 dimensiones y M-RoPE con factores `[11, 11, 10]`. El indexador QSA de las capas completas usa 4 cabezas Q y 1 K de 128 dimensiones, bloques de 4 tokens y un presupuesto de 2048 tokens (512 bloques). El MoE tiene 512 expertos con top-10, intermedio 640, más un experto compartido de 640 con puerta sigmoide. Incluye hiperconexiones de 4 flujos con rango 320 y una capa MTP completa (atención + indexador + MoE + hiperconexiones).
+El modelo no ha sido entrenado por el autor de esta conversión: los datos de entrenamiento, número de tokens, composición del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada. Lo que sí detalla la model card es la arquitectura, que combina tres mecanismos poco frecuentes. Las capas DeltaNet usan 16 cabezas QK y 48 cabezas V con dimensión 128, convolución de tamaño 4 y puerta de salida sigmoide; las capas completas usan 24 cabezas Q y 2 KV con `head_dim` 256, RoPE parcial de 64 dimensiones y M-RoPE con reparto `[11, 11, 10]` para las tres modalidades. El indexador QSA de las capas completas opera con 4 cabezas Q y 1 K de 128 dimensiones sobre bloques de 4 tokens y un presupuesto de 2.048 tokens.
 
-La información disponible no detalla el dataset de entrenamiento del modelo base (número de tokens, composición, etapas de RLHF/DPO), ya que la model card se centra en la conversión de formato. Lo que sí se documenta es el proceso de cuantización: los pesos se convierten a MLS4 con grupo de 128, rotación Hadamard aleatorizada y calibración GPTQ en el espacio rotado. Los expertos enrutados y compartidos se almacenan únicamente en MLS4 (una sola copia que sirve decodificación y prefill, con prefill W4A8 sobre los mismos pesos de 4 bits), mientras que los tensores no-expertos mantienen una copia MLS8 para prefill y las proyecciones PLE y `lm_head` permanecen en MLS8 por calidad. La tabla n-gram de 52,5 GB reside en disco y se lee por page cache (16 filas de 164 bytes por token, dequantizadas en host).
+La innovación técnica más relevante de esta conversión es la gestión de memoria. Los 123,3 B de expertos enrutados y compartidos existen en una única copia MLS4 que sirve tanto a decodificación como a prefill (W4A8 sobre los mismos pesos de 4 bits), porque según el autor "123 B de parámetros no caben dos veces en memoria". La tabla PLE de n-gramas (52,5 GB) nunca se carga en GPU: se leen 16 filas de 164 bytes por token desde el fichero mediante page cache y se desquantizan en el host. Las hyper-connections a 4 bits GPTQ aportan un +7,3 % de velocidad en decodificación serial (36,15 frente a 33,68 tok/s) con calidad ligeramente mejor según la puerta golden. La cabeza MTP de una capa propone borradores para decodificación especulativa, con verificación exacta garantizada: el texto a temperatura 0 es idéntico con y sin borradores, y esa exactitud es una puerta de release (`malleus spec-exact`).
 
 ## Capacidades
 
-- Generación de texto autoregresiva con decodificación especulativa mediante la cabeza MTP de una capa (verificación exacta a temperatura 0, según el sello `malleus spec-exact`).
-- Razonamiento y generación de código: heredadas del modelo base Qwen3.8-Flash-Next, aunque la model card no detalla evaluaciones específicas.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Contexto largo de hasta 262.144 tokens, con estado DeltaNet y KV dimensionados por `MALLEUS_CTX`.
-- API compatible con OpenAI en el puerto 8090 (`/v1/chat/completions`, `/v1/models`, `/health`), lo que facilita integración con clientes existentes.
-- Modo de pensamiento (thinking), visión o audio: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multimodal image-text-to-text: acepta imágenes como URL `data:` en el endpoint de chat compatible con OpenAI y las procesa con la torre visual incluida en el fichero.
+- Mezcla de expertos con ~6 B de parámetros activos por token, lo que permite servir un modelo de gran tamaño con coste computacional por token relativamente bajo.
+- Contexto largo de hasta 262.144 tokens, con estado KV y DeltaNet dimensionado por `MALLEUS_CTX`.
+- Decodificación especulativa mediante cabeza MTP con verificación exacta a temperatura 0.
+- Soporte de n-gramas a nivel de capa (PLE) con órdenes 2 y 3 y 8 cabezas por orden, que actúa como memoria léxica externa en disco.
+- API compatible con OpenAI: `/v1/chat/completions`, `/v1/models` y `/health` en el puerto 8090.
+- Capacidades multilingües: no disponibles en la información proporcionada; se heredan del modelo base Qwen3.8-Flash-Next.
+- Tool calling, function calling y razonamiento multi-paso en agentes: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat sobre hardware de consumo AMD Strix Halo: el modelo cabe en ~71 GB de pesos vivos en un APU gfx1151 con memoria unificada, lo que permite desplegar un MoE de 123 B en expertos sin GPU dedicada. Adecuado para prototipos y entornos de desarrollo con presupuesto de hardware limitado.
-- Procesamiento de documentos largos: con 262.144 tokens de contexto, se pueden ingerir contratos, informes o bases de código completas en una sola pasada, aprovechando las capas DeltaNet para reducir el coste de estado frente a atención completa.
-- Generación de código en pipelines locales: la API compatible con OpenAI permite integrarlo en asistentes de IDE o scripts de CI/CD que necesiten un endpoint local sin dependencia de la nube, siempre que el hardware sea gfx1151.
-- Investigación en cuantización e inferencia: el artefacto sirve como banco de pruebas reproducible para evaluar MLS4 frente a bf16, con blobs de referencia publicados en `duckpage/malleus-golden` y la herramienta `malleus golden` (top-1, argmax por posición, KL).
-- Evaluación de decodificación especulativa: la cabeza MTP y la garantía de exactitud a temperatura 0 lo hacen útil para estudiar el equilibrio entre throughput (~58 tok/s greedy en servicio frente a ~36 tok/s serial) y fidelidad de salida.
-- Despliegue de agentes conversacionales multi-turno: el contexto largo y la API OpenAI facilitan mantener historiales extensos, aunque la ausencia de datos sobre tool calling en la model card obliga a validar esa capacidad empíricamente antes de producción.
-- Benchmarking de motores de inferencia para APUs: permite comparar Malleus con otras soluciones sobre el mismo modelo base y el mismo hardware, usando las métricas de calidad y velocidad publicadas por el autor.
+- Asistencia con documentos e imágenes en local: el modelo acepta imágenes y texto en el mismo endpoint de chat, por lo que puede usarse para responder preguntas sobre capturas, diagramas o documentos escaneados sin salir de la máquina, aprovechando la torre visual en bf16.
+- Procesamiento de contexto largo en una APU: con 262.144 tokens de ventana configurable, es adecuado para resumir o consultar repositorios de documentación, actas o bases de código extensas en un único prompt, algo que no cabe en modelos de 7-14 B con contextos de 32 K.
+- Inferencia privada en hardware de consumo: al ejecutarse en una Strix Halo con ~71 GB de pesos vivos en el dispositivo, permite desplegar un modelo de 123 B sin GPU de datacenter y sin enviar datos a la nube, relevante para sectores con requisitos de confidencialidad.
+- Servicio de chat compatible con OpenAI para herramientas existentes: cualquier cliente que hable con la API de OpenAI (LibreChat, Open WebUI, SDKs oficiales) puede apuntar al puerto 8090 y usar el modelo sin cambios de código.
+- Experimentación en investigación sobre cuantización extrema: el formato MLS4 con rotación Hadamard y GPTQ, junto con los blobs golden publicados, permite reproducir y auditar el impacto de la cuantización a 4 bits sobre un MoE grande.
+- Prototipado de decodificación especulativa: la cabeza MTP y la puerta `malleus spec-exact` sirven como banco de pruebas para medir aceleraciones de draft-verify con garantía de exactitud a temperatura 0.
+- Evaluación de arquitecturas híbridas DeltaNet + atención completa: el patrón `[lin, lin, lin, full]` permite estudiar el equilibrio entre coste de estado lineal y calidad de atención completa en cargas reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos numéricos son de rendimiento de inferencia y calidad relativa frente a bf16:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento medidos que aporta la model card son de velocidad de inferencia en gfx1151:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Peso vivo en dispositivo | ~71 GB (de ellos ~64 GB son expertos en MLS4) |
-| Pesos + estado DeltaNet leídos por token en decode | ~4,09 GB |
 | Ancho de banda medido | ~231 GB/s |
 | Techo teórico de decodificación sin MTP | ~56 tok/s |
 | Decodificación serial medida | ~36 tok/s |
 | Decodificación greedy en servicio (con MTP) | ~58 tok/s |
-| Mejora de hiperconexiones a 4 bits GPTQ | +7,3 % en decode serial (36,15 vs 33,68 tok/s) |
-| Tabla n-gram en disco | 52,5 GB (16 filas de 164 bytes por token) |
+| Pesos leídos por token en decodificación | ~4,09 GB |
+| Mejora de hyper-connections a 4 bits GPTQ | +7,3 % (36,15 frente a 33,68 tok/s) |
+| Pesos vivos en dispositivo | ~71 GB (de ellos ~64 GB de expertos en MLS4) |
+
+La validación de calidad se realiza con `malleus golden` (top-1 del último token, argmax por posición y KL) contra una referencia bf16 construida capa a capa con `scripts/ref_layerwise.py` (~48 capas en ~3 minutos en gfx1151), ya que los 336 GB del modelo en bf16 no caben en memoria. Los resultados numéricos de esa comparación no se detallan en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Dispositivo obligatorio: APU AMD gfx1151 (Strix Halo). El autor indica explícitamente que el archivo no está construido para gfx1150.
-- VRAM/memoria: ~71 GB de pesos vivos en el dispositivo, más el estado KV/DeltaNet dimensionado por `MALLEUS_CTX`. El motor realiza una comprobación previa y rechaza la ejecución si modelo y sesión no caben.
-- Almacenamiento: la tabla n-gram de 52,5 GB permanece en disco y se lee vía page cache; conviene disponer de almacenamiento rápido para no penalizar la decodificación.
-- GPU dedicadas (A100, H100, RTX 4090): no soportadas por este artefacto, que está atado al motor Malleus y a RDNA 3.5.
-- Despliegue: motor Malleus (Apache-2.0), construido vía `podman build` del Containerfile del repositorio o binario extraído de la imagen. Comando de servicio: `malleus serve --model ... --ctx 262144`. API OpenAI en el puerto 8090.
-- Otras opciones (vLLM, llama.cpp, Ollama, TGI): no disponibles para este formato `.malleus`.
-- Latencia y throughput: ~36 tok/s serial y ~58 tok/s greedy en servicio con MTP, según mediciones del autor sobre gfx1151.
+- GPU: exclusivamente AMD RDNA 3.5 gfx1151 (Strix Halo). El fichero no está construido para gfx1150 y el autor lo indica explícitamente.
+- Memoria: ~71 GB de pesos vivos en el dispositivo más el estado KV/DeltaNet, dimensionado por `MALLEUS_CTX`; el motor hace una comprobación previa y rechaza la ejecución si modelo y sesión no caben.
+- Almacenamiento: 124,6 GB para el repositorio, incluyendo los 52,5 GB de la tabla de n-gramas que permanece en disco y se lee por page cache.
+- GPU de consumo: no aplica a tarjetas discretas convencionales; el requisito es una APU con memoria unificada de capacidad suficiente (Strix Halo).
+- Despliegue: motor Malleus, construido como contenedor con Podman (`deploy/Containerfile`, target `runtime`) o binario extraído de la imagen; se arranca con `malleus serve --model ... --ctx 262144`.
+- Alternativas de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el formato `.malleus` es específico del motor Malleus.
+- Latencia y throughput: ~36 tok/s en decodificación serial y ~58 tok/s greedy en servicio con MTP; techo teórico de ~56 tok/s sin MTP a 231 GB/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next MLS4 (este) | ~179,5 B totales (123,3 B expertos) | ~6 B | 262.144 | Qwen Community License 1.0 | Solo gfx1151, motor Malleus |
-| Qwen3.8-Flash-Next (bf16 original) | ~179,5 B totales (123,3 B expertos) | ~6 B | no disponible en la información | Qwen Community License 1.0 | Pesos bf16 de 336 GB; no cabe en el dispositivo |
-| Misma familia en otros formatos de cuantización (GGUF, GPTQ, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.8-Flash-Next MLS4 (esta ficha) | ~179,5 B totales (123,3 B expertos + 51,2 B PLE) | ~6 B | 262.144 | Qwen Community License 1.0 | `.malleus`, solo gfx1151 |
+| Qwen/Qwen3.8-Flash-Next (base) | Los mismos | ~6 B | No disponible | Qwen Community License 1.0 | Pesos originales bf16 (336 GB), no disponible el detalle en la información proporcionada |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación relevante es contra el propio modelo base en bf16: la conversión MLS4 reduce el peso de 336 GB a ~71 GB vivos, a cambio de cuantizar expertos a 4 bits y mantener no-expertos, PLE y `lm_head` en MLS8. No se dispone de datos de benchmarks de calidad frente a otras alternativas de la misma categoría en la información proporcionada.
+La información proporcionada no incluye datos de benchmarks del modelo base ni de alternativas de la misma categoría, por lo que no es posible establecer una comparación de rendimiento rigurosa.
 
 ## Limitaciones y advertencias
 
-- Hardware restringido: el artefacto solo funciona en gfx1151 (Strix Halo); no está construido para gfx1150 ni para GPUs dedicadas. Cualquier otro hardware requiere otra conversión.
-- Dependencia de un motor propietario de nicho: Malleus es un proyecto de un solo autor (duckpage) con 0 descargas y 0 likes en este repositorio; el soporte, la madurez y la continuidad del proyecto no están garantizados.
-- Licencia heredada: Qwen Community License 1.0 impone sus propios términos para uso comercial; es necesario revisarlos antes de producción. El motor es Apache-2.0, pero eso no altera la licencia de los pesos.
-- Calidad cuantizada: los expertos están a 4 bits con GPTQ; aunque el autor reporta calidad "ligeramente mejor" en la puerta golden con hiperconexiones a 4 bits, no se publican métricas absolutas de benchmarks estándar.
-- Idiomas soportados no documentados: no se puede confirmar el comportamiento multilingüe sin pruebas empíricas.
-- Tool calling y capacidades de agente no documentadas: la model card no las menciona; no deben asumirse en producción.
-- Riesgo de alucinación: inherente al modelo base y no cuantificado en la información disponible.
-- La tabla n-gram en disco introduce dependencia de la caché de página; un almacenamiento lento puede degradar el throughput real respecto a los ~58 tok/s medidos.
-- El contexto de 262.144 tokens consume memoria adicional para KV y estado DeltaNet; sesiones largas pueden no caber y el motor las rechazará en la comprobación previa.
+- Hardware restringido: el fichero solo funciona en gfx1151 (Strix Halo); no es ejecutable en gfx1150 ni en GPUs NVIDIA o AMD discretas convencionales.
+- Ecosistema cerrado: el formato `.malleus` y el motor Malleus son específicos; no hay soporte para vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y la integración en infraestructura existente.
+- Precisión reducida: los expertos están a 4 bits con GPTQ; aunque la puerta golden valida la calidad, es esperable una degradación respecto a bf16 en tareas sensibles a la precisión numérica. Los detalles cuantitativos de esa degradación no se publican en la información disponible.
+- Licencia heredada: se aplica la Qwen Community License 1.0 del modelo base, con posibles restricciones para uso comercial que deben revisarse antes de desplegar en producción; el autor no otorga licencia adicional sobre los pesos.
+- Sesgos y alucinaciones: no hay información específica en la documentación proporcionada; deben asumirse los del modelo base Qwen3.8-Flash-Next, no evaluados en esta conversión.
+- Idiomas: no se detalla la cobertura lingüística de esta conversión; se hereda del modelo base y no está verificada.
+- Dependencia de disco para los n-gramas: la tabla PLE de 52,5 GB se lee desde fichero en cada token; un almacenamiento lento o una page cache fría pueden degradar el throughput de forma significativa.
+- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la conversión se publicó en noviembre de 2026; no hay evidencia de uso en producción más allá de la que cita el propio autor.
+- Verificación de exactitud limitada a temperatura 0: la garantía `spec-exact` se refiere a decodificación greedy; el comportamiento con muestreo no está cubierto por esa puerta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/duckpage/qwen38-flash-next-mls4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Repositorio del motor Malleus: https://github.com/duckpage/malleus
-- Documentación de modelos y metodología: https://github.com/duckpage/malleus/blob/main/MODELS.md
+- Documentación de modelos y métricas: https://github.com/duckpage/malleus/blob/main/MODELS.md
 - Containerfile de despliegue: https://raw.githubusercontent.com/duckpage/malleus/main/deploy/Containerfile
-- Blobs de referencia de calidad: https://huggingface.co/datasets/duckpage/malleus-golden
-- Script de referencia por capas: `scripts/ref_layerwise.py` en el repositorio del motor
-- Documentación del formato MLS4: `src/crates/malleus-gguf` en el repositorio del motor
+- Blobs de referencia golden: https://huggingface.co/datasets/duckpage/malleus-golden

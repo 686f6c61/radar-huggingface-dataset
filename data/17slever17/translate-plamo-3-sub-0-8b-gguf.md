@@ -2,99 +2,107 @@
 
 ## Resumen
 
-Translate PLaMo 3 Sub 0.8B es un modelo de traduccion especializado en subtitulos, retransmisiones en directo y habla conversacional, publicado por el usuario 17slever17 como fine-tune de PLaMo 3 Translate 0.8B (desarrollado originalmente por Preferred Networks). El modelo parte de la arquitectura PLaMo 3, un transformer causal de 890 millones de parametros, y se ha ajustado combinando datos de subtitulos conversacionales con datos generales de traduccion para mejorar la naturalidad del fraseo en contextos de dialogo.
+Translate PLaMo 3 Sub 0.8B es un ajuste fino del modelo PLaMo 3 Translate 0.8B de Preferred Networks (PFN), especializado en traducción de subtítulos, retransmisiones en directo y habla conversacional. Lo publica el usuario 17slever17 en Hugging Face y se distribuye principalmente en formato GGUF cuantizado Q4_K_M (573 MB), pensado para ejecutarse con llama.cpp en hardware modesto. Con 890.344.960 parámetros reales, es un modelo compacto que prioriza velocidad y despliegue local sobre capacidad bruta.
 
-La relevancia de esta ficha radica en su enfoque vertical: frente a modelos de traduccion genericos, incorpora un formato de prompt nativo (PFML3) que acepta segmentos previos de origen y traduccion, informacion de genero del hablante y estilo, lo que permite mantener coherencia en conversaciones multi-turno. Cubre 53 idiomas, aunque el fine-tuning se centro en ingles, ruso, espanol, aleman y japones.
+El problema que aborda es la traducción de diálogo natural con contexto: el modelo acepta segmentos fuente y traducidos previos como historial alternado, además de metadatos de género del hablante y estilo (por ejemplo, "gender: female" y "style: friendly"). Esta combinación permite mantener coherencia de registro y concordancia de género gramatical entre turnos, algo relevante en subtitulado y transcripción de directos. Hereda la cobertura de 53 idiomas de PLaMo 3 Translate, si bien el ajuste fino se centró en inglés, ruso, español, alemán y japonés.
 
-Se distribuye en formato GGUF (Q4_K_M, 573 MB) para su uso con llama.cpp, lo que facilita el despliegue en hardware modesto, y en formato Transformers con bfloat16. La licencia es la PLaMo Community License, que impone restricciones que deben revisarse antes de un uso comercial.
+Es relevante ahora porque demuestra que un modelo de menos de mil millones de parámetros, cuantizado a 4 bits, puede alcanzar métricas de calidad de traducción cercanas a alternativas mayores (Gemma 4 E2B) con una velocidad muy superior: 867,7 tokens/s en una RTX 5070 Ti y 58,5 tokens/s en CPU Ryzen 5 5600. Para pipelines de subtitulado en tiempo real o traducción embebida, esa relación calidad/latencia es el argumento principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (PLaMo 3) |
+| Arquitectura | Transformer decoder-only (derivada de PLaMo 3 Translate 0.8B; detalles internos no disponibles) |
 | Parametros totales | 890.344.960 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (573 MB); pesos originales en bfloat16 |
-| Idiomas soportados | 53 idiomas (ar, az, be, bg, bn, ca, ceb, de, en, es, et, eu, fa, fr, gu, he, hi, hr, hu, hy, id, it, ja, jv, ka, kk, km, ko, lt, lv, ml, mr, ms, my, ne, nl, pa, pl, ru, si, sk, sl, sr, sw, ta, te, th, tl, ur, uz, vi, zh) |
-| Licencia | PLaMo Community License (license: other) |
+| Tipos de cuantizacion | GGUF Q4_K_M (573 MB); pesos originales en bfloat16 para Transformers |
+| Idiomas soportados | 53 idiomas, entre ellos ar, az, be, bg, bn, ca, ceb, de, en, es, et, eu, fa, fr, gu, he, hi, hr, hu, hy, id, it, ja, jv, ka, kk, km, ko, lt, lv, ml, mr, ms, my, ne, nl, pa, pl, ru, si, sk, sl, sr, sw, ta, te, th, tl, ur, uz, vi, zh |
+| Licencia | plamo-community-license (other) |
 | Formato de pesos | safetensors (Transformers) y GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal decoder-only de 890 millones de parametros, heredado de PLaMo 3 Translate 0.8B. El fine-tune combina datos de subtitulos conversacionales con datos generales de traduccion, segun indica la model card. El objetivo declarado es adaptar el estilo al habla conversacional y al fraseo natural de subtitulos, con una mejora modesta en calidad global pero perceptible en revision cualitativa. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo parte de PLaMo 3 Translate 0.8B de Preferred Networks, un transformer decoder-only de 0,8B parámetros del que no se detallan en la información disponible ni la composición del dataset original ni el número de tokens de entrenamiento. El ajuste fino de esta variante "Sub" combina datos de subtítulos conversacionales con datos de traducción general. Según la model card, la mejora global de calidad es modesta, pero el cambio cualitativo más visible es la mejor adaptación al estilo conversacional y a la formulación natural de subtítulos.
 
-La innovacion principal no esta en la arquitectura sino en el formato de prompt nativo PFML3, que estructura la peticion con etiquetas como dataset, context, input y output, y permite pasar segmentos previos alternando mensajes de usuario y asistente. Tambien admite metadatos de contexto como genero y estilo del hablante, lo que condiciona el registro de la traduccion. El modelo se evalua con decodificacion greedy y se distribuye cuantizado en Q4_K_M para llama.cpp.
+La innovación práctica está en el formato de prompt nativo de PLaMo (PFML3), que estructura la petición con etiquetas de dataset, contexto, entrada y salida, incluyendo códigos de idioma por segmento. El historial de subtítulos previos se pasa como mensajes alternados usuario/asistente, y el campo de contexto admite género y estilo del hablante. No se especifica si hubo RLHF, DPO u otras fases de alineación, ni detalles sobre decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Traduccion de texto entre 53 idiomas, con foco en en, ru, es, de y ja.
-- Traduccion de subtitulos con contexto conversacional: acepta segmentos previos de origen y traduccion para mantener coherencia.
-- Condicionamiento por genero y estilo del hablante mediante el campo de contexto.
-- Traduccion multi-turno en formato chat (mensajes user/assistant alternados).
-- Integracion con llama.cpp mediante servidor HTTP y con Transformers mediante `trust_remote_code`.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Traducción de texto entre 53 idiomas, con foco reforzado en inglés, ruso, español, alemán y japonés.
+- Traducción de subtítulos con contexto conversacional: acepta segmentos fuente y traducidos previos como historial.
+- Control de género gramatical y estilo del hablante mediante el campo de contexto ("gender", "style").
+- Traducción de habla conversacional y diálogo natural, con formulación adaptada a subtítulos.
+- Formato de prompt nativo PFML3 con etiquetas estructuradas y códigos de idioma por segmento.
+- Compatibilidad con llama.cpp y servidor HTTP compatible con endpoints, además de Transformers con `trust_remote_code`.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Subtitulacion de series y peliculas: el modelo recibe los subtitulos previos como contexto y traduce el segmento actual manteniendo coherencia de registro y terminologia entre lineas.
-- Retransmisiones en directo: con latencia baja gracias a sus 0.8B parametros y cuantizacion Q4_K_M, puede traducir segmentos cortos de habla conversacional en tiempo casi real.
-- Localizacion de contenido conversacional en redes sociales: el condicionamiento por estilo (por ejemplo, "friendly") permite adaptar el tono a la audiencia.
-- Traduccion de transcripciones de reuniones o podcasts: el contexto multi-turno ayuda a resolver referencias y elipsis propias del habla.
-- Pre-traduccion asistida para revisores humanos: la salida en espanol, ruso, aleman o japones sirve como borrador que un editor pule.
-- Despliegue en entornos con recursos limitados: al caber en CPU o GPU de gama baja con llama.cpp, es apto para servicios embebidos o edge.
-- Traduccion de dialogos en videojuegos: el formato de contexto con genero y estilo del personaje permite diferenciar voces.
+- Subtitulado automático de vídeo bajo demanda: el modelo traduce cada segmento pasando los anteriores como historial, lo que mantiene coherencia de nombres, tratamiento y género entre líneas de un mismo diálogo.
+- Traducción en directo de retransmisiones: con 867,7 tokens/s en una RTX 5070 Ti y 58,5 tokens/s en CPU, puede procesar segmentos de habla casi en tiempo real en un servidor modesto.
+- Localización de series y películas: el control de estilo ("friendly", "formal") permite adaptar el registro por personaje sin reentrenar.
+- Traducción de transcripciones de reuniones y podcasts: el historial alternado conserva el hilo de conversaciones multi-turno y la concordancia de género de los interlocutores.
+- Despliegue embebido o en el borde: el GGUF Q4_K_M de 573 MB cabe en equipos sin GPU dedicada y se sirve con `llama-server`, útil para aplicaciones de escritorio o dispositivos con recursos limitados.
+- Preprocesado multilingüe en pipelines de datos: traducir grandes volúmenes de texto a 53 idiomas con alta velocidad por token y bajo coste de hardware.
+- Prototipado de productos de traducción: la API de chat con `apply_chat_template` y los parámetros de idioma fuente/destino facilitan integrar el modelo en servicios backend sin infraestructura pesada.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 573 ejemplos reservados de traduccion de subtitulos, decodificacion greedy, GGUF Q4_K_M. Los datos de Gemma 4 E2B proceden del benchmark previo del mismo autor.
+Evaluación sobre 573 ejemplos reservados de traducción de subtítulos con decodificación greedy:
 
 | Modelo | chrF++ ↑ | BERTScore ↑ | COMET-DA ↑ | COMETKiwi ↑ | MetricX-24 Ref ↓ | MetricX-24 QE ↓ |
 |---|---:|---:|---:|---:|---:|---:|
-| PLaMo 3 Translate 0.8B Q4_K_M | 43.8223 | 0.835905 | 0.784057 | 0.744521 | 3.7963 | 3.0578 |
-| Translate PLaMo 3 Sub 0.8B Q4_K_M | 43.9376 | 0.839780 | 0.790166 | 0.743799 | 3.5782 | 2.9569 |
-| Gemma 4 E2B Q4_K_XL | 45.0172 | 0.836204 | 0.782135 | 0.732084 | 3.8652 | 3.3755 |
+| Translate PLaMo 3 Sub 0.8B | 43,9376 | 0,839780 | 0,790166 | 0,743799 | 3,5782 | 2,9569 |
+| PLaMo 3 Translate 0.8B | 43,8223 | 0,835905 | 0,784057 | 0,744521 | 3,7963 | 3,0578 |
+| Gemma 4 E2B | 45,0172 | 0,836204 | 0,782135 | 0,732084 | 3,8652 | 3,3755 |
 
-MetricX-24 Ref por idioma destino:
+MetricX-24 Ref por idioma destino (menor es mejor):
 
-| Modelo | Ruso ↓ | Ingles ↓ | Japones ↓ | Espanol ↓ | Aleman ↓ |
+| Modelo | Ruso ↓ | Inglés ↓ | Japonés ↓ | Español ↓ | Alemán ↓ |
 |---|---:|---:|---:|---:|---:|
-| PLaMo 3 Translate 0.8B Q4_K_M | 4.858 | 3.884 | 2.012 | 4.157 | 2.386 |
-| Translate PLaMo 3 Sub 0.8B Q4_K_M | 4.509 | 3.887 | 2.006 | 3.758 | 2.168 |
+| Translate PLaMo 3 Sub 0.8B | 4,509 | 3,887 | 2,006 | 3,758 | 2,168 |
+| PLaMo 3 Translate 0.8B | 4,858 | 3,884 | 2,012 | 4,157 | 2,386 |
+| Gemma 4 E2B | 4,108 | 3,270 | 3,522 | 3,646 | 2,948 |
+
+Velocidad de generación (petición única, sin batching):
+
+| Modelo | RTX 5070 Ti (tokens/s) ↑ | Ryzen 5 5600 (tokens/s) ↑ |
+|---|---:|---:|
+| Translate PLaMo 3 Sub 0.8B | 867,7 | 58,5 |
+| Gemma 4 E2B | ~244,6 | ~17,2 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0.6-1 GB en Q4_K_M; unos 1.8-2 GB en bfloat16.
-- Cabe en cualquier GPU consumer reciente (RTX 3060 12 GB, RTX 4060, RTX 4090) y en muchas integradas; tambien funciona en CPU.
-- Despliegue recomendado con llama.cpp (`llama-server`) o Ollama; para Transformers se requiere `trust_remote_code=True` y bfloat16.
-- Tambien es compatible con vLLM y TGI si se convierte o se sirve desde safetensors, aunque no se documentan configuraciones especificas.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano y cuantizacion se espera decodificacion en decenas de tokens por segundo en GPU consumer y en el orden de unidades a decenas en CPU moderna.
+- VRAM estimada: en torno a 1 GB para el GGUF Q4_K_M (573 MB de pesos más overhead de contexto); aproximadamente 1,8 GB en bfloat16 para los pesos de Transformers.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; los benchmarks se publicaron en una RTX 5070 Ti. Para mayor throughput, A100 o H100 no son necesarias dado el tamaño, pero escalan bien con batching.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier tarjeta moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en iGPU con suficiente memoria compartida.
+- Despliegue: llama.cpp y `llama-server` (comando documentado con `-hf ... -ngl 99`), Ollama si se importa el GGUF, y Transformers con `trust_remote_code` y `dtype=torch.bfloat16`.
+- Latencia y throughput: 867,7 tokens/s en RTX 5070 Ti y 58,5 tokens/s en CPU Ryzen 5 5600, según datos del autor; no hay cifras publicadas para vLLM ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
-|---|---|---|---|---|---|
-| Translate PLaMo 3 Sub 0.8B | 0.89B | no disponible | Traduccion de subtitulos conversacionales | PLaMo Community License | safetensors, GGUF |
-| PLaMo 3 Translate 0.8B | 0.8B | no disponible | Traduccion general multilingue | PLaMo Community License | safetensors |
-| Gemma 4 E2B | no disponible en la informacion | no disponible | Traduccion general (referencia del benchmark) | no disponible en la informacion | GGUF Q4_K_XL |
+| Modelo | Parámetros | Contexto | Calidad (MetricX-24 Ref ↓) | Velocidad RTX 5070 Ti | Licencia |
+|---|---|---|---:|---:|---|
+| Translate PLaMo 3 Sub 0.8B | 0,89B | no disponible | 3,5782 | 867,7 tok/s | plamo-community-license |
+| PLaMo 3 Translate 0.8B | 0,8B (aprox.) | no disponible | 3,7963 | no disponible | plamo-community-license |
+| Gemma 4 E2B | no disponible | no disponible | 3,8652 | ~244,6 tok/s | licencia Gemma (no verificada aquí) |
 
-En el benchmark de subtitulos, Translate PLaMo 3 Sub supera a su base en chrF++, BERTScore, COMET-DA, MetricX-24 Ref y MetricX-24 QE, y queda por debajo de Gemma 4 E2B en chrF++ y BERTScore pero por encima en COMET-DA, COMETKiwi y ambas MetricX-24.
+Frente a su modelo base, la variante Sub mejora en BERTScore, COMET-DA y MetricX-24 (tanto con referencia como sin ella), con un ligero retroceso en chrF++ y COMETKiwi. Frente a Gemma 4 E2B, pierde en chrF++ y en MetricX-24 para ruso, inglés y español, pero gana en japonés y alemán, y es aproximadamente 3,5 veces más rápida en GPU y 3,4 veces en CPU.
 
 ## Limitaciones y advertencias
 
-- La mejora sobre el modelo base es modesta en calidad global; la ventaja principal es estilistica en contextos conversacionales.
-- El fine-tuning se concentro en en, ru, es, de y ja; el rendimiento en los otros 48 idiomas puede ser inferior.
-- Riesgo de alucinacion y de omitir o inventar informacion en segmentos ambiguos o muy cortos.
-- La licencia PLaMo Community License impone condiciones especificas; debe revisarse antes de uso comercial o redistribucion.
-- No se documentan sesgos especificos, pero al ser un fine-tune sobre datos conversacionales puede heredar sesgos de genero o registro del corpus.
-- Longitud de contexto no disponible; el uso con muchos segmentos previos puede degradar la calidad o exceder la ventana.
-- El modelo esta pensado para traduccion; no debe usarse como asistente general ni para tareas de razonamiento abierto.
+- La mejora de calidad global respecto al modelo base es modesta según el propio autor; el beneficio principal es estilístico (subtítulos y conversación).
+- El ajuste fino se centró en inglés, ruso, español, alemán y japonés; el rendimiento en el resto de los 53 idiomas puede ser inferior y no está documentado por idioma.
+- Riesgo de alucinación y de deriva en traducciones largas: no se publican evaluaciones de fidelidad fuera del dominio de subtítulos.
+- El control de género y estilo depende de que el campo de contexto se rellene correctamente; metadatos erróneos pueden producir concordancias incorrectas.
+- La licencia plamo-community-license impone condiciones específicas para uso comercial; es necesario revisar sus términos antes de desplegar en producción.
+- No se documentan sesgos conocidos, longitud de contexto ni comportamiento con entradas fuera de dominio; conviene validar con datos propios.
+- Requiere `trust_remote_code=True` en Transformers, lo que implica ejecutar código del repositorio; auditar antes en entornos sensibles.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/17slever17/translate-plamo-3-sub-0.8b-GGUF
-- Hugging Face (Transformers): https://huggingface.co/17slever17/translate-plamo-3-sub-0.8b
-- Modelo base: https://huggingface.co/pfnet/plamo-3-translate-0.8b
-- Benchmark previo de subtitulos (Gemma 4 E2B): https://huggingface.co/17slever17/translate-gemma-4-sub-e2b#benchmark-results
-- Licencia PLaMo Community: https://plamo.preferredai.jp/info/plamo-community-license-en
+- Modelo GGUF: https://huggingface.co/17slever17/translate-plamo-3-sub-0.8b-GGUF
+- Modelo Transformers: https://huggingface.co/17slever17/translate-plamo-3-sub-0.8b
+- Modelo base original: https://huggingface.co/pfnet/plamo-3-translate-0.8b
+- Licencia plamo-community-license: https://plamo.preferredai.jp/info/plamo-community-license-en

@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Sooktam2 es un modelo de síntesis de voz (text-to-speech, TTS) desarrollado por BharatGen, una iniciativa india centrada en modelos de IA generativa para lenguas índicas. El modelo parte de la arquitectura F5-TTS, un sistema de TTS no autorregresivo basado en flow matching que sintetiza audio a partir de texto y una referencia de voz, y lo adapta a un conjunto amplio de lenguas de la India además del inglés. Está publicado en Hugging Face bajo licencia Apache 2.0, aunque con acceso restringido (gated), y se distribuye a través de la librería `transformers` con código personalizado (`custom_code`).
+Sooktam2 es un modelo de síntesis de voz (text-to-speech) multilingüe desarrollado por BharatGen AI, orientado específicamente al ecosistema de lenguas índicas. Se distribuye a través de Hugging Face bajo el identificador `bharatgenai/sooktam2` y está construido sobre la arquitectura F5-TTS, un sistema de TTS basado en flow matching y modelos de difusión que permite clonación de voz zero-shot a partir de audio de referencia corto. El modelo cubre doce idiomas: inglés y once lenguas del subcontinente indio (hindi, maratí, guyaratí, tamil, telugu, kannada, bengalí, malabar, oriya, urdu y panyabí).
 
-El problema que aborda es la escasez de sistemas TTS de calidad para lenguas índicas con cobertura multilingüe amplia. Sooktam2 cubre doce idiomas: inglés, hindi, maratí, guyaratí, tamil, telugu, kannada, bengalí, malayalam, oriya, urdu y panyabí. Esto lo sitúa como una alternativa relevante para aplicaciones de accesibilidad, doblaje, asistentes de voz y generación de contenido en mercados lingüísticos tradicionalmente desatendidos por los grandes laboratorios.
+La relevancia de Sooktam2 radica en su cobertura lingüística: la mayoría de sistemas TTS de alta calidad se centran en inglés y un puñado de lenguas europeas, dejando desatendidas las lenguas índicas, muchas de ellas con decenas o cientos de millones de hablantes. Sooktam2 ofrece una alternativa open source (licencia Apache 2.0) para aplicaciones de accesibilidad, doblaje, asistentes de voz y generación de contenido en estos idiomas.
 
-El repositorio ocupa 6,7 GB y acumula 251 descargas y 38 «likes» en el momento de la consulta. La ficha técnica disponible no incluye detalles sobre el número de parámetros, la longitud de contexto textual ni los datos exactos de entrenamiento, por lo que varios apartados de esta ficha se marcan como «no disponible».
+El repositorio tiene un tamaño de 6,7 GB, lo que sugiere pesos en precisión completa (probablemente fp32 o fp16) junto con vocoder y checkpoints auxiliares. El acceso es restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La librería de referencia es `transformers` con código personalizado (`custom_code`), lo que implica que el modelo requiere `trust_remote_code=True` para su carga.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | F5-TTS (TTS no autorregresivo basado en flow matching, derivado de transformer con Difusión/Flow) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; la longitud se mide en caracteres/fonemas de entrada y segundos de audio de salida) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, hi, mr, gu, ta, te, kn, bn, ml, or, ur, pa (12 idiomas) |
+| Arquitectura | F5-TTS (flow matching con transformer DiT y decodificación por difusión) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos distribuidos presumiblemente en fp32/fp16) |
+| Idiomas soportados | en, hi, mr, gu, ta, te, kn, bn, ml, or, ur, pa |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 6,7 GB; se carga vía `transformers` con `custom_code`) |
+| Formato de pesos | safetensors (repo de 6,7 GB, librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-Sooktam2 se basa en F5-TTS, una arquitectura de síntesis de voz no autorregresiva que emplea flow matching para transformar ruido en mel-espectrogramas condicionados por el texto y una referencia de audio. F5-TTS sustituye el enfoque clásico de difusión por un flujo continuo entrenado con objetivos de coincidencia de flujo, lo que permite generar audio de forma paralela y con menor latencia que los modelos autorregresivos. El modelo se distribuye con código personalizado (`custom_code`), lo que implica que la implementación exacta de la arquitectura no es la estándar de `transformers` y requiere cargar módulos específicos del repositorio.
+Sooktam2 se basa en F5-TTS, una arquitectura de síntesis de voz que combina flow matching con un transformer de difusión (DiT) para generar mel-espectrogramas a partir de texto y una referencia de audio. A diferencia de los sistemas TTS autorregresivos clásicos, F5-TTS rellena el audio mediante un proceso de transporte óptimo condicionado, lo que permite generación paralela y clonación de voz zero-shot sin necesidad de ajuste fino por hablante. La entrada de texto se alinea con la referencia acústica mediante un mecanismo de padding y alineación implícita, evitando dependencias de alineadores fonéticos externos.
 
-No se dispone de información pública en la ficha sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni las innovaciones específicas introducidas por BharatGen respecto al F5-TTS original. Tampoco se detalla si el modelo emplea clonación de voz zero-shot (como F5-TTS base) o si se ha entrenado con hablantes fijos por idioma. Estos datos deberían consultarse en la model card completa del repositorio, accesible tras aceptar las condiciones de acceso.
+No se dispone de información detallada sobre el volumen de datos de entrenamiento, la composición exacta del corpus multilingüe ni si se aplicaron etapas de RLHF o ajuste preferencial. Dado el perfil del proyecto (BharatGen, iniciativa orientada a lenguas índicas), es razonable suponer que el corpus incluye grabaciones nativas en las once lenguas índicas además de inglés, pero estos detalles no están publicados en la información disponible. Tampoco se documentan innovaciones adicionales más allá de las propias de F5-TTS.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe en 12 idiomas: inglés, hindi, maratí, guyaratí, tamil, telugu, kannada, bengalí, malayalam, oriya, urdu y panyabí.
-- Generación de audio a partir de texto (pipeline `text-to-speech`).
-- Compatible con la librería `transformers` y con endpoints compatibles (`endpoints_compatible`).
-- Soporte de código personalizado (`custom_code`), lo que permite cargar la arquitectura F5-TTS adaptada.
-- No se documenta en la información disponible soporte de tool calling, agentes, visión, audio de entrada ni modo de razonamiento (thinking). Es un modelo exclusivamente TTS.
-- No se documenta explícitamente clonación de voz zero-shot ni control de estilo/emoción, aunque son capacidades típicas de la familia F5-TTS; deben confirmarse en la model card.
+- Síntesis de voz multilingüe en doce idiomas: inglés, hindi, maratí, guyaratí, tamil, telugu, kannada, bengalí, malabar, oriya, urdu y panyabí.
+- Clonación de voz zero-shot: genera habla con la timbre y el estilo de un audio de referencia proporcionado en inferencia.
+- Generación de habla condicionada por texto con control de prosodia a través de la referencia acústica.
+- Soporte de entrada de texto en escritura nativa de cada lengua (devanagari, tamil, telugu, kannada, bengalí, guyaratí, oriya, arábigo-urdu, gurmuji).
+- Integración con la librería `transformers` mediante pipeline `text-to-speech`.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su despliegue como servicio gestionado.
+- No se documentan capacidades de tool calling, razonamiento multi-paso ni procesamiento de audio de entrada más allá de la referencia de voz.
 
 ## Casos de uso
 
-- **Accesibilidad y lectura de contenido**: convertir artículos, documentos o interfaces en audio para usuarios con discapacidad visual en cualquiera de los 12 idiomas soportados, aprovechando la cobertura lingüística índica del modelo.
-- **Asistentes de voz para el mercado indio**: integrar Sooktam2 como capa de síntesis en asistentes conversacionales que deban responder en hindi, tamil, bengalí o urdu, reduciendo la dependencia de proveedores cloud propietarios.
-- **Doblaje y localización de vídeo**: generar pistas de voz para contenido formativo o corporativo en varias lenguas índicas a partir de un mismo guion, con licencia Apache 2.0 que facilita el uso comercial.
-- **Audioguías y contenidos turísticos**: producir narraciones en las lenguas locales de distintas regiones de la India para museos, transporte o aplicaciones de viaje.
-- **Educación y e-learning**: sintetizar lecciones y materiales didácticos en lenguas regionales donde los TTS comerciales tienen poca cobertura, mejorando el acceso en zonas con baja alfabetización lectora.
-- **Sistemas de anuncios y notificaciones**: generar avisos automatizados (transporte, sanidad, administración) en múltiples idiomas a partir de plantillas de texto, con despliegue local para evitar enviar datos a terceros.
-- **Investigación en TTS índico**: servir como base o referencia para experimentos de adaptación, evaluación y comparación de sistemas TTS multilingües en lenguas de la India.
+- Accesibilidad para personas con discapacidad visual en la India: lectura de contenido web, documentos y notificaciones en hindi, tamil, telugu y otras lenguas índicas, usando una voz de referencia para personalizar el timbre.
+- Doblaje y localización de vídeo: generación de pistas de voz en varias lenguas índicas a partir de un guion, manteniendo coherencia de hablante mediante la misma referencia acústica en todos los segmentos.
+- Asistentes de voz para atención al cliente: síntesis de respuestas en tiempo casi real en centros de contacto que operan en múltiples lenguas regionales, con la ventaja de que un único modelo cubre todo el repertorio.
+- Audiolibros y contenido educativo: conversión de material didáctico a audio en lenguas con escasa oferta de TTS comercial, aprovechando la licencia Apache 2.0 para uso institucional.
+- Sistemas de anuncios públicos y transporte: generación de mensajes pregrabados en lenguas regionales para estaciones, aeropuertos y servicios municipales.
+- Prototipado de interfaces conversacionales: investigadores que necesitan un TTS multilingüe open source para experimentos de diálogo por voz sin depender de APIs propietarias.
+- Generación de contenido para redes sociales y pódcast: creación de voces sintéticas en lenguas índicas para creadores que no disponen de hablantes nativos en plantilla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma oficial. El repositorio ocupa 6,7 GB, lo que sugiere que los pesos en precisión original (probablemente fp32 o bf16) pueden requerir del orden de 7-14 GB de VRAM para cargar el modelo completo; esta cifra es una estimación orientativa y no un dato confirmado.
-- **GPU recomendadas**: no disponible. Por el tamaño del repositorio, una GPU con al menos 16 GB de VRAM (RTX 4090, A100 40 GB, H100) sería un punto de partida razonable, pero debe validarse empíricamente.
-- **Consumer GPU**: probablemente viable en GPUs de gama alta con 16 GB o más (RTX 4080/4090), aunque no hay confirmación oficial.
-- **Opciones de despliegue**: `transformers` con `custom_code`; compatible con endpoints compatibles. No se documenta soporte explícito de vLLM, llama.cpp, Ollama o TGI (estos motores están orientados a LLMs y no a TTS F5).
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio ocupa 6,7 GB, por lo que en fp16 se puede inferir en GPUs con 8-12 GB de VRAM, aunque el consumo real depende del vocoder y del tamaño del lote.
+- GPU recomendadas: no documentadas por el autor. Por el tamaño del repo, una RTX 3090, RTX 4090 o A10G deberían ser suficientes para inferencia interactiva; A100/H100 para despliegues con concurrencia.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4090), aunque no hay confirmación oficial.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`, endpoints de Hugging Face (tag `endpoints_compatible`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son motores orientados a LLM, no a TTS).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Parametros | Licencia | Acceso |
-|---|---|---|---|---|---|
-| Sooktam2 (bharatgenai) | TTS F5-TTS | 12 (índicos + en) | no disponible | Apache 2.0 | Gated en HF |
-| F5-TTS (SWivid) | TTS F5-TTS | Principalmente en/zh | no disponible | MIT (modelo base) | Público en HF |
-| IndicTTS / modelos TTS índicos de AI4Bharat | TTS | Lenguas índicas | no disponible | Varía por modelo | Público en HF |
-| XTTS-v2 (Coqui) | TTS | 17 idiomas (incluye hi) | ~467M | Coqui Public Model License (no comercial) | Público en HF |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Sooktam2 | TTS F5-TTS | 12 (en + 11 índicas) | Apache 2.0 | Hugging Face (gated) |
+| F5-TTS (original) | TTS F5-TTS | Principalmente en y zh | MIT (repo original) | Hugging Face / GitHub |
+| XTTS-v2 (Coqui) | TTS autorregresivo | 17 (incluye hi) | Coqui Public Model License (no comercial) | Hugging Face |
+| IndicTTS / sistemas AI4Bharat | TTS específico índico | Varias índicas | Varía por modelo | Hugging Face |
 
-La comparativa se limita a la información pública disponible; no se dispone de métricas objetivas (MOS, WER, latencia) para Sooktam2 que permitan una comparación cuantitativa con estas alternativas.
+Sooktam2 se diferencia de F5-TTS original por su cobertura de lenguas índicas, y de XTTS-v2 por su licencia Apache 2.0 (permite uso comercial) frente a la licencia restrictiva de Coqui. No se dispone de comparaciones cuantitativas de calidad (MOS, WER) entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Acceso restringido**: el repositorio es *gated*; es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede afectar a la automatización de pipelines de CI/CD.
-- **Datos técnicos incompletos**: no se publican en la ficha el número de parámetros, la composición del dataset, ni métricas de calidad (MOS, WER). Esto dificulta la evaluación previa a producción.
-- **Riesgo de alucinación acústica**: como todo modelo TTS generativo, puede producir artefactos, prosodia incorrecta o pronunciaciones erróneas en palabras poco frecuentes, especialmente en lenguas con menor representación en el entrenamiento.
-- **Sesgos de voz**: si el dataset de entrenamiento tiene una distribución limitada de hablantes (género, acento, registro), la voz sintetizada puede reflejar esos sesgos. No se documenta la diversidad del corpus.
-- **Cobertura lingüística desigual**: la calidad puede variar significativamente entre hindi/inglés y lenguas con menos recursos como oriya o malayalam; no hay métricas por idioma.
-- **Licencia**: Apache 2.0 permite uso comercial, pero conviene revisar la model card completa por si BharatGen añade términos adicionales de uso responsable.
-- **Código personalizado**: requiere confiar en el código remoto del repositorio (`custom_code`), lo que implica revisar o fijar la versión antes de desplegar en producción.
-- **No es un LLM**: no soporta razonamiento, tool calling ni agentes; su uso está acotado a síntesis de voz.
+- Riesgo de alucinación acústica: los modelos TTS basados en difusión pueden generar artefactos, repeticiones o pronunciaciones incorrectas en textos largos o con signos de puntuación atípicos.
+- Sesgos de hablante: la calidad de la clonación depende de la referencia; acentos, edades y géneros poco representados en el corpus pueden producir resultados degradados.
+- Cobertura desigual entre idiomas: es habitual que las lenguas con más hablantes (hindi, bengalí, tamil) tengan mejor calidad que las de menor representación (oriya, panyabí), aunque no hay datos publicados que lo confirmen.
+- Acceso restringido: el modelo es gated; es necesario aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad en pipelines automatizados.
+- Requiere `trust_remote_code=True`: el código personalizado debe auditarse antes de ejecutarlo en entornos de producción.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones adicionales del gate de Hugging Face y las obligaciones de atribución.
+- Sin benchmarks publicados: no hay métricas objetivas de calidad (MOS, SIM, WER) que permitan comparar con alternativas; la evaluación debe hacerse empíricamente.
+- Uso responsable: la clonación de voz zero-shot puede emplearse para suplantación; es responsabilidad del integrador implementar consentimiento y detección de voz sintética.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bharatgenai/sooktam2
+- Modelo en Hugging Face: https://huggingface.co/bharatgenai/sooktam2
 - Repositorio F5-TTS (arquitectura base): https://github.com/SWivid/F5-TTS
-- Modelo F5-TTS en Hugging Face: https://huggingface.co/SWivid/F5-TTS
-- BharatGen (organización): https://huggingface.co/bharatgenai
-- Documentación de `transformers` para pipelines de text-to-speech: https://huggingface.co/docs/transformers/main_classes/pipelines#transformers.TextToSpeechPipeline
+- Paper F5-TTS: https://arxiv.org/abs/2410.06885
+- Organización BharatGen AI: https://huggingface.co/bharatgenai
+- XTTS-v2 (comparativa): https://huggingface.co/coqui/XTTS-v2

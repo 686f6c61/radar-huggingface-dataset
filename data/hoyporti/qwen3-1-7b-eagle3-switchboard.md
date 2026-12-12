@@ -2,101 +2,96 @@
 
 ## Resumen
 
-`hoyporti/qwen3-1.7b-eagle3-switchboard` es una cabeza drafteadora EAGLE-3 para el modelo Qwen3-1.7B de Alibaba Qwen. No es un modelo generativo completo, sino un componente de decodificación especulativa: una única capa de decodificador que predice el siguiente token a partir de los estados ocultos del modelo objetivo (tras las capas 1, 13 y 24) y del token posterior, y que Qwen3-1.7B verifica en una sola pasada forward. Con decodificación greedy, el texto resultante es idéntico byte a byte al que produciría Qwen3-1.7B en solitario.
+El modelo `hoyporti/qwen3-1.7b-eagle3-switchboard` es una cabeza borrador (draft head) EAGLE-3 diseñada para acelerar la decodificación especulativa de Qwen3-1.7B. No es un modelo de lenguaje autónomo: es un componente auxiliar de 137 millones de parámetros que predice varios tokens por adelantado para que el modelo grande los verifique en una sola pasada forward. Lo desarrolla el usuario hoyporti como pieza del proyecto switchboard, una demostración de decodificación especulativa sobre hardware modesto.
 
-El modelo lo publica el usuario hoyporti como parte del proyecto de código abierto switchboard, y parte de la cabeza EAGLE-3 de AngelSlim (`AngelSlim/Qwen3-1.7B_eagle3`, Apache 2.0). Sobre esa base se reentrenó durante 2 épocas adicionales con 9.337 prompts (6.837 titulares de Hacker News y 2.500 primeros turnos en inglés de OpenAssistant oasst1), con el modo thinking desactivado y usando como referencia las respuestas greedy del propio Qwen3-1.7B. El entrenamiento desenrolla la cabeza 4 pasos sobre sus propias salidas y tardó unos 90 minutos en una RTX 4070 de portátil.
+La cabeza consta de una única capa decodificadora que lee los estados ocultos de Qwen3-1.7B tras las capas 1, 13 y 24, junto con el token siguiente, y adivina el próximo token sobre un vocabulario de 32.000 entradas. Se reutiliza sobre su propia salida para encadenar hasta cuatro conjeturas, que el modelo base valida de una vez. Con decodificación greedy, el texto resultante es idéntico al que produciría Qwen3-1.7B por sí solo.
 
-Su relevancia es práctica: acelera la inferencia de Qwen3-1.7B entre 1,6 y 1,9 veces en 4 hilos de CPU (Ryzen 7 7745HX, fp32) sin alterar el texto, con un tamaño de tan solo 137 millones de parámetros (0,3 GB en fp16). Es un ejemplo de optimización de latencia en entornos sin GPU, donde el cuello de botella es la generación autoregresiva token a token.
+Su relevancia práctica es que demuestra aceleraciones de 1,6 a 1,9 veces sobre Qwen3-1.7B en un Ryzen 7 7745HX con 4 hilos en fp32, y de 1,38 veces en un runner de GitHub con solo 2 núcleos de CPU. Parte de la cabeza AngelSlim/Qwen3-1.7B_eagle3 y se ha reentrenado durante 2 épocas sobre respuestas greedy del propio Qwen3-1.7B con el modo thinking desactivado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | EAGLE-3 draft head: una capa de decodificador que consume estados ocultos de Qwen3-1.7B (capas 1, 13 y 24) mas el token siguiente |
-| Parametros totales | 137.031.296 (137 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo objetivo Qwen3-1.7B, no especificada en la model card) |
-| Tipos de cuantizacion | fp16 (pesos publicados); el benchmark se realizo en fp32 |
-| Idiomas soportados | no disponible de forma explicita; datos de entrenamiento en ingles (Hacker News + oasst1) |
+| Arquitectura | EAGLE-3 draft head (una capa decodificadora) sobre Qwen3-1.7B |
+| Parámetros totales | 137.031.296 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (depende del modelo base Qwen3-1.7B) |
+| Tipos de cuantización | fp16 en los pesos publicados; no se documentan otras |
+| Idiomas soportados | no disponible (entrenado con prompts en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fp16), con nombres EAGLE-3 habituales mas `d2t` y `t2d` para mapear vocabularios |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La cabeza es una sola capa de transformer que actua como modelo borrador dentro de un esquema de decodificación especulativa EAGLE-3. Lee los hidden states del modelo objetivo en tres profundidades (capas 1, 13 y 24) junto con el token que las sigue, y predice el siguiente token sobre un vocabulario de 32.000 entradas. En cada paso de la cadena se realimenta con su propia salida, generando hasta 4 tokens candidatos que Qwen3-1.7B valida en un único forward pass. Los tensores `d2t` y `t2d` gestionan la correspondencia entre el vocabulario reducido de la cabeza y el de Qwen3-1.7B.
+La cabeza es una única capa decodificadora que consume los estados ocultos de Qwen3-1.7B en las capas 1, 13 y 24, más el token que siguió en la secuencia real, y produce una distribución sobre un vocabulario de 32.000 tokens. Incluye los tensores `d2t` y `t2d` para mapear entre el vocabulario de la cabeza y el de Qwen3-1.7B. La decodificación encadena hasta cuatro conjeturas reutilizando la salida de la cabeza como entrada de la siguiente, y Qwen3-1.7B verifica todas en una sola pasada forward.
 
-El entrenamiento parte de `AngelSlim/Qwen3-1.7B_eagle3` y añade 2 épocas sobre 9.337 prompts, con las respuestas greedy de Qwen3-1.7B (thinking off) como objetivo. El proceso desenrolla la cabeza 4 pasos sobre sus propias predicciones, replicando el régimen de inferencia, y puntua cada paso contra la distribución completa de siguiente token del modelo grande. No se menciona RLHF ni DPO; el ajuste es supervisado sobre distribuciones. La innovación clave es la aceleración medible con texto idéntico en greedy, siempre que los pesos se empaqueten para oneDNN (como hace `torch.compile` al congelar el modelo); con `F.linear` simple, el reempaquetado por llamada anula la mayor parte de la ganancia.
+El entrenamiento parte de AngelSlim/Qwen3-1.7B_eagle3 y continúa durante 2 épocas sobre 9.337 prompts: 6.837 títulos de Hacker News formulados como "In three sentences, explain this Hacker News headline" y 2.500 primeros turnos en inglés de OpenAssistant oasst1. Se generaron las respuestas greedy de Qwen3-1.7B con thinking desactivado como objetivo. Durante el entrenamiento la cabeza se desenrolla 4 conjeturas sobre sus propias salidas y cada una se puntúa contra la distribución completa de siguiente token del modelo base. El coste fue de unos 90 minutos en una GPU de portátil RTX 4070.
 
 ## Capacidades
 
-- Decodificación especulativa: genera hasta 4 tokens candidatos por paso que el modelo objetivo verifica en una sola pasada.
-- Preservación exacta de la salida: con greedy, el texto coincide con el de Qwen3-1.7B en solitario.
-- Aceleración en CPU: 1,6 a 1,9 veces más rápido que Qwen3-1.7B solo en 4 hilos fp32 (Ryzen 7 7745HX).
-- Precisión de borrador: el primer token acierta el 63,8% de las veces; el cuarto, el 55,0%, en 60 prompts retenidos.
-- Integración con transformers y pesos safetensors.
-- Bucle de decodificación de referencia en `switchboard/eagle.py` y scripts de entrenamiento en `training/`.
-- No soporta tool calling, agentes, visión ni audio por sí misma: es un componente auxiliar, no un modelo conversacional.
+- Predicción especulativa de tokens para acelerar la inferencia de Qwen3-1.7B.
+- Generación de hasta 4 conjeturas encadenadas por pasada, verificadas por el modelo base.
+- Preservación exacta de la salida del modelo base con decodificación greedy.
+- Mapeo de vocabulario entre la cabeza (32.000 tokens) y Qwen3-1.7B mediante `d2t` y `t2d`.
+- No realiza generación de texto autónoma, razonamiento, código ni matemáticas por sí misma: hereda esas capacidades del modelo base solo como acelerador.
+- No soporta tool calling, agentes ni multimodalidad de forma nativa; cualquier capacidad de ese tipo proviene de Qwen3-1.7B.
+- Entrenada exclusivamente con prompts en inglés, sin cobertura multilingüe documentada.
 
 ## Casos de uso
 
-- Atención al cliente en CPU: desplegar Qwen3-1.7B con esta cabeza en servidores sin GPU para reducir latencia de respuestas multi-turno, manteniendo el texto idéntico al modelo base en modo greedy.
-- Procesamiento por lotes de titulares: el caso de la Figura 1 de switchboard, donde un job diario de GitHub explica el titular principal de Hacker News con 4 núcleos de CPU y lo compara con el modelo grande escribiendo solo.
-- Resumen y explicación de noticias: usar el par para generar explicaciones en tres frases de titulares técnicos, con throughput mejorado en hardware modesto.
-- Prototipado de pipelines de inferencia: servir Qwen3-1.7B con decodificación especulativa en entornos de desarrollo sin GPU para validar prompts y flujos antes de escalar.
-- Evaluación de técnicas de aceleración: servir como referencia reproducible para medir ganancias de EAGLE-3 frente a decodificación autoregresiva estándar.
-- Asistentes conversacionales de bajo coste: primeros turnos en inglés (estilo oasst1) con latencia reducida en portátiles o instancias CPU.
-- Investigación en decodificación especulativa: base para experimentar con cabezas drafteadoras y estrategias de verificación sobre modelos pequeños.
+- Aceleración de inferencia en CPU: desplegar Qwen3-1.7B con esta cabeza en servidores sin GPU para obtener entre 1,6 y 1,9 veces más velocidad en fp32 con 4 hilos, manteniendo el texto idéntico.
+- CI/CD de bajo coste: ejecutar tareas de generación de texto en runners de GitHub con 2 núcleos, como hace el propio proyecto switchboard, logrando 1,38 veces la velocidad del modelo solo.
+- Servicios de resumen o explicación de titulares: el entrenamiento está sesgado hacia la tarea "explica este titular de Hacker News en tres frases", donde la tasa de acierto de la primera conjetura es del 63,8 %.
+- Prototipado de decodificación especulativa: servir como referencia reproducible para evaluar EAGLE-3 sobre un transformer pequeño antes de escalar a modelos mayores.
+- Reducción de latencia en asistentes conversacionales de un solo turno: los 2.500 ejemplos de oasst1 cubren primeros turnos en inglés, adecuados para chatbots simples.
+- Investigación sobre cabezas borrador: comparar tasas de aceptación (63,8 % en la primera conjetura, 55,0 % en la cuarta) frente a otras cabezas EAGLE-3 para el mismo modelo base.
+- Despliegue con `torch.compile`: empaquetar los pesos para oneDNN una sola vez y evitar el repacking por llamada de `F.linear`, condición necesaria para que la ganancia no se pierda.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card sobre 60 prompts retenidos (titulares de Hacker News de los 3 días posteriores al conjunto de entrenamiento y turnos de oasst1 no vistos):
-
-| Metrica | Cabeza inicial (AngelSlim) | Esta cabeza | Mejora |
-|---|---|---|---|
-| Acierto del primer token | 44,0% | 63,8% | +19,8 puntos |
-| Acierto del cuarto token en cadena | 28,2% | 55,0% | +26,8 puntos |
-
-| Escenario de inferencia | Resultado |
+| Métrica | Valor |
 |---|---|
-| Ryzen 7 7745HX, 4 hilos, fp32, 4 tokens por pasada | 1,6x a 1,9x mas rapido que Qwen3-1.7B solo |
-| Texto generado en greedy | Identico al de Qwen3-1.7B solo |
-| Condicion | Pesos empaquetados para oneDNN una vez (como `torch.compile`) |
+| Acierto de la primera conjetura (60 prompts held-out) | 63,8 % (partida: 44,0 %) |
+| Acierto de la cuarta conjetura en cadena | 55,0 % (partida: 28,2 %) |
+| Aceleración en Ryzen 7 7745HX, 4 hilos, fp32, 4 tokens por pasada | 1,6 a 1,9 veces |
+| Aceleración en runner de GitHub, 2 núcleos de CPU | 1,38 veces (42 tokens idénticos) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; la cabeza no es un modelo evaluable de forma independiente en esas tareas.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; la cabeza no se evalúa como modelo de lenguaje sino por su tasa de aceptación y su ganancia de velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 0,3 GB para la cabeza en fp16; el modelo objetivo Qwen3-1.7B requiere su propio presupuesto (aproximadamente 3,4 GB en fp16, no especificado en la model card).
-- GPU recomendadas: RTX 4070 (usada para entrenar, unos 90 minutos); cualquier GPU con al menos 4-6 GB para el par completo en fp16.
-- Cabe en GPU de consumo: sí, tanto la cabeza como el modelo objetivo en cuantizaciones razonables.
-- Despliegue: transformers con el bucle `switchboard/eagle.py`; el benchmark se ejecutó en CPU con oneDNN y `torch.compile`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 1,6-1,9x de aceleración en 4 hilos CPU fp32; no se publican números absolutos de tokens por segundo.
+- VRAM estimada: los pesos ocupan unos 0,6 GB en el repositorio; en fp16 la cabeza ronda los 274 MB, a los que se suma Qwen3-1.7B completo (unos 3,4 GB en fp16).
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB libres para el conjunto modelo base más cabeza; el entrenamiento se hizo en una RTX 4070 de portátil.
+- Cabe en GPU de consumidor: sí, en RTX 3060, RTX 4060, RTX 4070 y superiores.
+- Despliegue en CPU: validado en Ryzen 7 7745HX con 4 hilos y en runners de GitHub con 2 núcleos.
+- Opciones de despliegue: el bucle de decodificación está en `switchboard/eagle.py`; requiere `torch.compile` para empaquetar los pesos para oneDNN y evitar el repacking por llamada de `F.linear`.
+- Latencia y throughput: la ganancia medida es de 1,6 a 1,9 veces frente a Qwen3-1.7B solo en CPU; no se documentan cifras absolutas de tokens por segundo ni latencias en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hoyporti/qwen3-1.7b-eagle3-switchboard | Cabeza EAGLE-3 para Qwen3-1.7B | 137 M | no disponible | Apache 2.0 | Hugging Face |
-| AngelSlim/Qwen3-1.7B_eagle3 | Cabeza EAGLE-3 para Qwen3-1.7B | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-1.7B (sin cabeza) | LLM generativo | 1,7 B | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Modelo | Tipo | Parámetros | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hoyporti/qwen3-1.7b-eagle3-switchboard | Cabeza EAGLE-3 afinada | 137 M | Apache 2.0 | Hugging Face |
+| AngelSlim/Qwen3-1.7B_eagle3 | Cabeza EAGLE-3 base | no disponible | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-1.7B | Modelo de lenguaje completo | 1,7 B (aprox.) | Apache 2.0 | Hugging Face |
 
-La comparación de rendimiento directo solo es posible frente a la cabeza de AngelSlim: 63,8% frente a 44,0% en acierto del primer token y 55,0% frente a 28,2% en el cuarto. No se dispone de comparaciones con otras cabezas EAGLE-3 para Qwen3-1.7B en la información proporcionada.
+La comparación relevante es frente a su punto de partida, AngelSlim/Qwen3-1.7B_eagle3: el reentrenamiento eleva el acierto de la primera conjetura del 44,0 % al 63,8 % y el de la cuarta del 28,2 % al 55,0 % en los 60 prompts de evaluación. No se dispone de datos para comparar con otras cabezas EAGLE-3 de terceros.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere Qwen3-1.7B como verificador; no genera texto por sí sola.
-- La aceleración depende del empaquetado oneDNN de los pesos; con `F.linear` simple, el coste de verificación duplica el de escribir un token y anula la ganancia.
-- Los datos de entrenamiento son en inglés (Hacker News y oasst1); el rendimiento en castellano u otros idiomas no está documentado.
-- El modo thinking de Qwen3 está desactivado durante el entrenamiento; el comportamiento con thinking activo no se especifica.
-- La cabeza está especializada en titulares técnicos y primeros turnos de conversación, lo que puede reducir su tasa de acierto fuera de esos dominios.
-- Riesgo de alucinación: inherente al modelo objetivo; la cabeza no lo corrige, solo acelera la misma distribución.
-- Licencia Apache 2.0, permisiva para uso comercial, pero conviene verificar la licencia del modelo base Qwen3-1.7B y de la cabeza original AngelSlim.
-- Sin descargas ni likes en el momento de la consulta; proyecto reciente y de un solo autor, sin validación comunitaria amplia.
+- No es un modelo de lenguaje: no puede usarse de forma independiente sin Qwen3-1.7B como verificador.
+- El entrenamiento se limita a 9.337 prompts en inglés, sesgados hacia titulares de Hacker News y primeros turnos de oasst1; el rendimiento fuera de esos dominios no está medido.
+- Solo se ha validado con decodificación greedy; el comportamiento con sampling no está documentado.
+- El modo thinking de Qwen3 está desactivado durante el entrenamiento, por lo que la cabeza no está adaptada a cadenas de razonamiento.
+- Sin cobertura multilingüe declarada; los idiomas soportados figuran como no disponibles.
+- La ganancia de velocidad depende críticamente de empaquetar los pesos para oneDNN una sola vez; con `F.linear` sin `torch.compile` el coste de verificación se duplica y se pierde casi toda la mejora.
+- Riesgo de alucinación heredado del modelo base; la cabeza no lo mitiga, solo acelera.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-1.7B y de la cabeza original AngelSlim.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hoyporti/qwen3-1.7b-eagle3-switchboard
-- Cabeza base: https://huggingface.co/AngelSlim/Qwen3-1.7B_eagle3
-- Modelo objetivo: https://huggingface.co/Qwen/Qwen3-1.7B
+- Modelo en Hugging Face: https://huggingface.co/hoyporti/qwen3-1.7b-eagle3-switchboard
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Cabeza de partida: https://huggingface.co/AngelSlim/Qwen3-1.7B_eagle3
 - Repositorio switchboard: https://github.com/SomethingObvious/switchboard
 - Dataset OpenAssistant oasst1: https://huggingface.co/datasets/OpenAssistant/oasst1

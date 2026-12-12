@@ -2,94 +2,98 @@
 
 ## Resumen
 
-ELECTRA unit-level model 0.0.1 es un modelo cientifico desarrollado por el International Brain Laboratory (IBL) que predice, dada una posicion tridimensional en el cerebro, que tipos de neuronas cabe esperar registrar con una sonda Neuropixels en esa localizacion y que fenotipo de forma de onda presentarian. No es un modelo de lenguaje: es un encoder multimodal con un modelo generativo jerarquico encima, empaquetado como artefacto PyTorch con dependencias en joblib y NumPy. Forma parte de ELECTRA, el Electrophysiological Reference Atlas del IBL, y se entreno sobre 70 564 unidades spike-sorted del data release `2026_W42`.
+ELECTRA unit-level model 1.0.0 es un modelo desarrollado por el International Brain Laboratory (IBL) que predice, a partir de una coordenada estereotaxica del cerebro, que tipos de neuronas cabe esperar registrar en esa posicion y cual seria su fenotipo de forma de onda. No es un modelo de lenguaje: es un modelo cientifico especializado en electrofisiologia de alta densidad con sondas Neuropixels, publicado en Hugging Face bajo el identificador `int-brain-lab/ea-encoder-unit`.
 
-El modelo resuelve un problema concreto de la electrofisiologia de sistemas: al planificar un experimento o interpretar un registro, el investigador necesita una referencia previa de la composicion celular esperada en cada coordenada del atlas. ELECTRA convierte esa pregunta en una prediccion cuantitativa, devolviendo pesos de mezcla sobre 30 tipos celulares putativos (hasta 300 subtipos) y 10 caracteristicas interpretables de la forma de onda.
+El sistema se compone de cuatro etapas encadenadas: un autoencoder multimodal que embebe cada unidad en un espacio latente de 60 dimensiones (su "fenotipo"), una mezcla jerarquica de gaussianas con 30 tipos celulares putativos y hasta 300 subtipos, dos redes que modulan los pesos de la mezcla segun el contexto molecular y celular de la posicion, y un modulo de lectura que proyecta el resultado sobre 10 caracteristicas de forma de onda interpretables (pendiente de despolarizacion, anchura de espiga, amplitud, polaridad, etc.).
 
-La relevancia es doble: por un lado ofrece una linea base reproducible y versionada (tag inmutable `0.0.1`) para el analisis de registros Neuropixels; por otro, su diseno es inusual en el ecosistema de Hugging Face, ya que la entrada es una coordenada espacial y no texto, y el "conocimiento" del modelo incluye los propios puntos de entrenamiento como parte del artefacto (readout de miembros). El repositorio ocupa 0,7 GB y se distribuye bajo licencia CC-BY-4.0.
+Su relevancia es practica para la neurociencia experimental: permite planificar experimentos, validar el rendimiento de una sonda y detectar desviaciones respecto a lo esperado en una region cerebral concreta. El modelo se entreno sobre 69.878 unidades spike-sorted del data release `2026_W50` del IBL y se distribuye con licencia CC-BY-4.0, con un repositorio de 0,7 GB y 57 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder multimodal (waveform, ACG, STPC) + mezcla gaussiana jerarquica + dos redes de contexto + readout de miembros |
+| Arquitectura | Autoencoder multimodal + mezcla jerarquica de gaussianas (GMM) + redes de contexto + readout de miembros |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (la entrada es una posicion x, y, z; no hay contexto secuencial) |
-| Tipos de cuantizacion | no disponible (artefacto PyTorch/joblib, no orientado a cuantizacion de inferencia) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (la entrada es una posicion 3D, no una secuencia de texto) |
+| Tipos de cuantizacion | no disponible (pesos en `autoencoder.pt`, `context_weights_types.pt`, `context_weights_subtypes.pt`) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | `autoencoder.pt`, `context_weights_types.pt`, `context_weights_subtypes.pt` (PyTorch); `types_gmm.joblib`, `subtypes_gmm.joblib`, `shared_latent_scaler.joblib`, `context_transform.joblib` (joblib); `members.npz`, `subtype_parent.npy`, `agea_vol_pca.npy`, `merfish_vol_pca.npy` (NumPy) |
+| Formato de pesos | PyTorch (`.pt`), joblib (`.joblib`), NumPy (`.npy`, `.npz`) |
+| Dimension latente | 60 |
+| Tipos celulares putativos | 30 |
+| Subtipos por tipo | hasta 10 (300 en total) |
+| Caracteristicas de salida | 10 features de forma de onda |
+| Unidades de entrenamiento | 69.878 |
+| Data release | `2026_W50` |
+| Tamano del repositorio | 0,7 GB |
+| Libreria | pytorch |
+| Entrada | Coordenadas `x, y, z` en metros (marco IBL/Allen) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se organiza en cuatro etapas encadenadas. La primera es un autoencoder multimodal que embebe cada unidad en un espacio latente de 60 dimensiones a partir de tres modalidades: la forma de onda multicanal, el autocorrelograma 3D y el acoplamiento poblacional (population coupling). Ese vector latente constituye el "fenotipo" de la unidad. La segunda etapa es una mezcla gaussiana jerarquica sobre los latentes estandarizados: 30 tipos celulares putativos, cada uno dividido en hasta 10 subtipos (300 en total), con asignacion top-down (primero el tipo mas probable, luego el subtipo mas probable dentro de ese tipo), de modo que el subtipo asignado siempre pertenece al tipo.
+El modelo sigue una cadena de cuatro modulos. Primero, un autoencoder multimodal procesa tres modalidades por unidad: la forma de onda multicanal, el autocorrelograma 3D y el acoplamiento poblacional (stpc). El resultado es un latente de 60 dimensiones estandarizado con `shared_latent_scaler.joblib`, que constituye el fenotipo de la unidad. Segundo, una mezcla jerarquica de gaussianas (`types_gmm.joblib`, `subtypes_gmm.joblib`) asigna la unidad a uno de 30 tipos putativos y luego a uno de sus subtipos mediante asignacion top-down: primero el tipo mas probable y despues el subtipo mas probable dentro de ese tipo, garantizando que el subtipo siempre pertenece a su tipo. Tercero, dos redes de contexto (`context_weights_types.pt`, `context_weights_subtypes.pt`) predicen los pesos de la mezcla a partir de volumenes PCA de los atlas molecular (AGEA) y celular (MERFISH) en la posicion, de modo que la composicion esperada varia espacialmente. Cuarto, un readout de miembros (`members.npz`) mapea la mezcla a 10 features interpretables ponderando las unidades de entrenamiento por su posterior de subtipo.
 
-La tercera etapa introduce el contexto anatomico: los pesos de los subtipos dependen del contexto molecular y celular en la posicion consultada, tomado de volumentes PCA de los atlas molecular y celular (`agea_vol_pca.npy` y `merfish_vol_pca.npy`, los mismos volumentes congelados que usa el modelo a nivel de canal `int-brain-lab/ea-encoder-channel@0.0.1`). Una red predice los pesos de tipo y una segunda predice las proporciones de subtipos dentro de cada tipo. La cuarta etapa es un readout de miembros que proyecta el modelo a 10 caracteristicas interpretables de la forma de onda: `depolarisation_slope`, `recovery_slope`, `repolarisation_slope`, `spatial_spread_um`, `tip_val`, `spike_width_secs`, `predepolarisation_width_secs`, `spike_amplitude`, `peak_to_trough_ratio_log` y `polarity`. Cada subtipo queda representado por sus unidades de entrenamiento, ponderadas por su posterior.
-
-El entrenamiento se realizo sobre 70 564 unidades spike-sorted del release `2026_W42` del IBL. La model card no detalla el numero de tokens ni la composicion exacta del dataset, ni si hubo etapas de refinamiento tipo RLHF o DPO (no aplicables en este dominio). El repositorio incluye `split.json` (particion train/probe), `config.json`, `preprocessing/unit_stats.npz` y `results/` con resumenes de evaluacion en held-out, ademas de `ephysatlas_model.json`, que registra el entorno de entrenamiento y la semilla aleatoria. El dataset por unidad (formas de onda, ACGs, posiciones) no se distribuye en el repo: permanece en IBL S3 y solo es necesario para reentrenar o reproducir analisis a escala de atlas.
+El entrenamiento se realizo sobre 69.878 unidades spike-sorted del release `2026_W50` del IBL, con un split de sondas documentado en `split.json` y estadisticas de preprocesamiento en `preprocessing/unit_stats.npz`. El repositorio incluye `ephysatlas_model.json` con el entorno de entrenamiento y la semilla aleatoria, y `model.selftest()` permite verificar que la instalacion reproduce las salidas publicadas sin necesidad de cuenta IBL. Los volumenes de contexto molecular y celular son los mismos que usa el modelo a nivel de canal `int-brain-lab/ea-encoder-channel@1.0.0`. No se especifican en la informacion disponible detalles sobre el numero de tokens, composicion del dataset ni uso de RLHF/DPO, ya que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Prediccion de composicion celular putativa en una coordenada del cerebro: `mixture_weights(df, level="type")` devuelve los pesos de los 30 tipos; sin `level` devuelve los subtipos.
-- Prediccion del fenotipo esperado de forma de onda en una posicion: `predict(df)` genera una columna `pred_<feature>` por cada una de las 10 caracteristicas interpretables.
-- Embedding de unidades propias: `encode(waveform, acg, stpc)` proyecta registros del usuario al latente de 60 dimensiones.
-- Asignacion de unidades a tipo y subtipo putativos: `assign(z)` sobre el latente.
-- Muestreo de unidades de entrenamiento en una posicion: `sample(df, n_samples=16)` devuelve unidades reales ponderadas, util para analisis de sensibilidad y para construir distribuciones empiricas.
-- Verificacion de instalacion: `selftest()` reproduce las salidas empaquetadas sin requerir cuenta del IBL.
-- Integracion con el flujo de analisis del IBL mediante el paquete `ephysatlas` y carga de pesos con `load_pretrained`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues: no es un modelo generativo de lenguaje.
+- Prediccion del fenotipo esperado de unidades neuronales en una posicion 3D del cerebro a partir de las coordenadas `x, y, z` en metros (marco IBL/Allen).
+- Estimacion de la composicion de tipos celulares putativos en una posicion mediante `mixture_weights(df, level="type")`.
+- Estimacion de la composicion de subtipos dentro de cada tipo mediante `mixture_weights(df)`.
+- Proyeccion sobre 10 features de forma de onda interpretables: `depolarisation_slope`, `recovery_slope`, `repolarisation_slope`, `spatial_spread_um`, `tip_val`, `spike_width_secs`, `predepolarisation_width_secs`, `spike_amplitude`, `peak_to_trough_ratio_log` y `polarity`.
+- Embedding de unidades propias grabadas por el usuario con `model.encode(waveform, acg, stpc)` y asignacion a tipo y subtipo con `model.assign(z)`.
+- Muestreo de unidades de entrenamiento en cada posicion con `model.sample(df, n_samples=16)`, util para analisis de incertidumbre.
+- Verificacion de reproducibilidad mediante `model.selftest()`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo generativo de texto.
 
 ## Casos de uso
 
-- Planificacion de experimentos Neuropixels: antes de implantar una sonda, se consultan las coordenadas previstas y `mixture_weights` devuelve la composicion de tipos celulares esperada, lo que permite elegir trayectorias con mayor probabilidad de registrar las poblaciones de interes.
-- Control de calidad de registros: dada la posicion de un electrodo y las formas de onda observadas, se compara el fenotipo predicho por `predict` con el medido para detectar desviaciones que sugieran mala localizacion o deriva del tejido.
-- Anotacion asistida de unidades: `encode` + `assign` proporciona una etiqueta putativa de tipo y subtipo para cada unidad spike-sorted, util como prior en pipelines de curation manual.
-- Analisis de composicion por region: agregando `mixture_weights` sobre una malla de posiciones se obtiene un mapa de proporciones celulares por estructura, reutilizable en estudios comparativos entre animales o laboratorios.
-- Estandarizacion entre laboratorios: al ser un artefacto versionado con tag inmutable y `selftest`, sirve como referencia comun para que distintos grupos comparen sus registros contra la misma linea base.
-- Generacion de datos sinteticos plausibles: `sample` permite extraer unidades de entrenamiento representativas de una posicion para simulaciones, aumento de datos o validacion de metodos de clasificacion.
-- Docencia y formacion en electrofisiologia: el modelo hace explicita la relacion entre coordenada anatomica, contexto molecular y fenotipo de forma de onda, lo que facilita demostraciones cuantitativas en cursos de neurociencia de sistemas.
+- Planificacion de experimentos de electrofisiologia: antes de implantar una sonda Neuropixels, el investigador consulta `mixture_weights` en las coordenadas de las regiones objetivo para saber que tipos celulares esperar y ajustar el diseno experimental y la profundidad de insercion.
+- Control de calidad en tiempo real de registros: tras spike sorting, se comparan las features de forma de onda observadas con las predichas por `predict` en la posicion de la sonda; desviaciones sistematicas pueden indicar problemas de calibracion, deriva o unidades mal aisladas.
+- Anotacion asistida de unidades: `model.encode` y `model.assign` permiten etiquetar automaticamente unidades propias con un tipo y subtipo putativos, acelerando la revision manual en estudios con miles de unidades.
+- Analisis comparativo entre animales y laboratorios: al ser un atlas de referencia global, permite contrastar la composicion celular registrada en un experimento concreto contra la esperada por el modelo en la misma region, detectando diferencias biologicas o tecnicas.
+- Integracion con atlas anatomicos: las coordenadas en marco IBL/Allen y los volumenes de contexto AGEA y MERFISH permiten cruzar las predicciones con datos de transcriptomica espacial y anatomia molecular para formular hipotesis sobre subtipos concretos.
+- Analisis de incertidumbre y potencia estadistica: `model.sample` genera unidades de entrenamiento en cada posicion, lo que permite estimar la variabilidad esperada del fenotipo y dimensionar el numero de unidades necesarias para detectar efectos en un estudio.
+- Docencia y divulgacion: el modelo sirve para ilustrar la relacion entre posicion anatomica, contexto molecular y fenotipo electrofisiologico en cursos de neurociencia computacional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un directorio `results/` con resumenes de evaluacion en held-out generados por los autores, pero sus cifras no se detallan en la model card proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un directorio `results/` con resumenes de evaluacion sobre datos held-out, pero los valores concretos no se detallan en la model card proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repo pesa 0,7 GB, pero el desglose por componente no se publica; buena parte del tamano corresponde a `members.npz` y a los volumentes PCA de contexto.
-- GPU recomendadas: no disponible. El modelo es pequeno en comparacion con modelos generativos y la inferencia consiste en un forward del autoencoder mas operaciones de mezcla gaussiana y busquedas sobre los miembros; una GPU consumer reciente es suficiente en la practica, aunque no hay cifras publicadas.
-- Cabe en GPU consumer: si, con alta probabilidad, dado el tamano del artefacto; no se especifica el minimo de VRAM.
-- Opciones de despliegue: el camino soportado es el paquete Python `ephysatlas` con `load_pretrained("int-brain-lab/ea-encoder-unit", revision="0.0.1")`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
-- Nota operativa: la primera ejecucion descarga el volumen Allen CCF (publico, sin cuenta, varios cientos de MB) al construir el `AllenAtlas` para muestrear el contexto. Conviene precalentar ese paso en entornos sin salida a internet o con almacenamiento efimero.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio pesa 0,7 GB e incluye el autoencoder, las GMM, las redes de contexto y los volumenes PCA, por lo que cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente; una RTX 3060, RTX 4090 o A100 funcionaran sin problema. La inferencia tambien es viable en CPU para lotes pequenos.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 4 GB o mas.
+- Opciones de despliegue: la libreria `ephysatlas` con `load_pretrained("int-brain-lab/ea-encoder-unit", revision="1.0.0")`; no aplican vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles. La primera ejecucion descarga el volumen Allen CCF (varios cientos de MB) una vez por maquina, lo que anade latencia inicial.
+- Almacenamiento: 0,7 GB para el repositorio mas el volumen Allen CCF descargado en el primer uso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Entrada | Salida | Unidades de entrenamiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| int-brain-lab/ea-encoder-unit | Posicion (x, y, z) | Pesos de tipo/subtipo y 10 features de waveform | 70 564 | CC-BY-4.0 | Hugging Face |
-| int-brain-lab/ea-encoder-channel | Posicion (x, y, z) | Prediccion a nivel de canal | no disponible | no disponible | Hugging Face |
-| Otros modelos de referencia electrofisiologica | no disponible | no disponible | no disponible | no disponible | no disponible |
+| int-brain-lab/ea-encoder-unit (este) | Autoencoder + GMM jerarquica + contexto | Posicion 3D | Fenotipo y composicion de tipos/subtipos | CC-BY-4.0 | Hugging Face |
+| int-brain-lab/ea-encoder-channel | Modelo a nivel de canal del mismo IBL | Senal de canal | Predicciones a nivel de canal | no disponible | Hugging Face |
+| Otros atlas electrofisiologicos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El unico comparable identificable en la informacion disponible es el modelo hermano a nivel de canal, `int-brain-lab/ea-encoder-channel@0.0.1`, que comparte los volumentes de contexto congelados pero opera sobre canales en lugar de unidades spike-sorted. No se dispone de datos para comparar parametros, contexto ni rendimiento con alternativas de otros grupos.
+El unico comparable directo identificado en la informacion proporcionada es el modelo a nivel de canal `int-brain-lab/ea-encoder-channel@1.0.0`, que comparte los volumenes de contexto molecular y celular con este modelo pero opera a nivel de canal en lugar de a nivel de unidad. No se dispone de datos de rendimiento comparativo entre ambos.
 
 ## Limitaciones y advertencias
 
-- El modelo predice composicion esperada, no verdad fundamental: los tipos y subtipos son putativos y derivados de un clustering no supervisado sobre latentes, no de identificacion molecular directa.
-- Dependencia fuerte de la cobertura del dataset: las predicciones son fiables en regiones bien muestreadas por el release `2026_W42` del IBL y menos fiables en zonas con pocas unidades, donde el readout de miembros queda dominado por pocos puntos.
-- Los volumentes de contexto molecular y celular estan congelados; actualizaciones de los atlas AGEAs o MERFISH no se reflejan hasta una nueva version del modelo.
-- La primera ejecucion requiere descargar el volumen Allen CCF; en entornos aislados o con almacenamiento efimero esto puede fallar o ralentizar el arranque.
-- El dataset por unidad no se distribuye: reproducir el entrenamiento o los analisis a escala de atlas exige acceso a IBL S3.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero obliga a citar ELECTRA, el modelo `int-brain-lab/ea-encoder-unit` version `0.0.1` y el data release `2026_W42`. Conviene revisar los terminos de los datos subyacentes del IBL, que no se incluyen en el repo.
-- No apto para decisiones clinicas ni para diagnostico: es una herramienta de investigacion sobre registros preclinicos de roedores.
-- No es un modelo de lenguaje: no procesa texto, no admite prompts y no tiene capacidades de razonamiento general, codigo ni matematicas.
-- Recomendacion de reproducibilidad: fijar siempre `revision="0.0.1"`; omitirla resuelve a `main`, que puede cambiar y romper comparaciones entre ejecuciones.
+- El modelo predice lo que es estadisticamente esperable en una posicion, no lo que hay en un animal concreto; la variabilidad individual y entre cepas puede ser considerable.
+- Las predicciones dependen de la calidad del spike sorting y de la calibracion de la sonda; unidades mal aisladas produciran embeddings poco fiables.
+- La asignacion a tipos y subtipos es top-down y jerarquica: un error en el tipo arrastra el subtipo, y los subtipos con pocas unidades de entrenamiento tendran posteriores menos fiables.
+- Los tipos celulares son "putativos": no equivalen necesariamente a tipos definidos por transcriptomica, aunque se apoyan en los atlas AGEA y MERFISH.
+- La cobertura anatomica depende del data release `2026_W50` del IBL; regiones poco muestreadas tendran predicciones menos robustas.
+- La primera ejecucion descarga el volumen Allen CCF (varios cientos de MB) desde internet, lo que puede fallar en entornos sin conectividad.
+- Se recomienda fijar `revision="1.0.0"` para garantizar reproducibilidad; omitirla resuelve a `main`, que puede cambiar.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero exige citar ELECTRA, el modelo `int-brain-lab/ea-encoder-unit` version `1.0.0` y el data release `2026_W50`.
+- No es un modelo de lenguaje: no debe usarse para generacion de texto, codigo ni tareas lingüisticas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/int-brain-lab/ea-encoder-unit
 - International Brain Laboratory: https://www.internationalbrainlab.com/
-- Modelo hermano a nivel de canal: https://huggingface.co/int-brain-lab/ea-encoder-channel
-- Paquete `ephysatlas` (referenciado en el quickstart; URL no disponible en la informacion proporcionada)
-- Paper de ELECTRA (no disponible en la informacion proporcionada)
-- Repositorio de codigo del IBL (no disponible en la informacion proporcionada)
+- Modelo a nivel de canal relacionado: https://huggingface.co/int-brain-lab/ea-encoder-channel

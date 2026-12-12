@@ -2,93 +2,93 @@
 
 ## Resumen
 
-`elliemci/ppo-LunarLander-v1` es un agente de aprendizaje por refuerzo entrenado con Proximal Policy Optimization (PPO) para resolver el entorno LunarLander-v3 de Gymnasium. Lo publica el usuario elliemci en Hugging Face como parte del curso de deep reinforcement learning de Hugging Face, y se enmarca en la categoría de modelos de política (policy networks) para control continuo, no en la de modelos de lenguaje. El repositorio tiene un tamaño de 0,0 GB, lo que sugiere que los pesos no están incluidos o son de tamaño despreciable.
+`elliemci/ppo-LunarLander-v1` es un agente de aprendizaje por refuerzo entrenado con Proximal Policy Optimization (PPO) para resolver la tarea `LunarLander-v3` de Gymnasium, que consiste en aterrizar un modulo lunar entre dos banderas controlando empuje y orientacion. Lo desarrolla la usuaria de Hugging Face elliemci como parte de la unidad 8 del Deep RL Course de Hugging Face, con una implementacion propia de PPO en PyTorch inspirada en el diseno de `ppo.py` de CleanRL.
 
-El modelo resuelve la tarea de aterrizaje de una nave en una plataforma lunar mediante acciones discretas (cuatro acciones: no hacer nada, encender motor principal, encender motor izquierdo, encender motor derecho). La implementación es una versión personalizada basada en CleanRL, con entrenamiento de 1.500.000 pasos y 8 entornos paralelos. Su relevancia es didáctica: sirve como referencia reproducible de un pipeline PPO completo con hiperparámetros documentados.
+No es un modelo de lenguaje: es una red actor-critico de pequeno tamano (dos MLP de dos capas ocultas de 64 unidades Tanh, una para el actor y otra para el critico) que mapea un vector de observacion de 8 dimensiones a 4 acciones discretas. El repositorio contiene unicamente el `state_dict` de PyTorch (`model.pt`), sin pesos en otros formatos, y ocupa 0.0 GB.
 
-No se dispone de información sobre arquitectura de red, número de parámetros, contexto, idiomas ni licencia. La model card solo documenta hiperparámetros de entrenamiento y una métrica de recompensa media declarada por el autor, no verificada. Cualquier uso en producción requeriría inspeccionar el repositorio para confirmar la disponibilidad real de los pesos.
+Su relevancia es educativa y de referencia: documenta de forma reproducible la configuracion exacta de entrenamiento (4 millones de timesteps, 8 entornos en paralelo, semilla 1) y el rendimiento alcanzado (239.42 ± 31.53 de recompensa media con acciones greedy), lo que lo convierte en un ejemplo util para quienes quieran replicar un pipeline PPO desde cero con CleanRL.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (agente PPO con red de política y red de valor; arquitectura concreta no documentada) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entorno de RL con observaciones de 8 dimensiones) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Actor-critico con dos MLP independientes (8 -> 64 -> 64 -> 1 el critico; 8 -> 64 -> 64 -> 4 el actor), activacion Tanh, inicializacion ortogonal |
+| Parametros totales | no disponible (red pequena de dos capas de 64 unidades; el autor no publica el recuento) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entorno con observacion de 8 dimensiones por paso) |
+| Tipos de cuantizacion | no disponible (no se documentan; solo se distribuye `model.pt` en precision de entrenamiento) |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el tamaño del repo es 0,0 GB) |
+| Formato de pesos | PyTorch `state_dict` (`model.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El agente se entrena con PPO, un algoritmo de gradiente de política con clipping de la ratio de probabilidades (`clip_coef = 0.2`) y ventaja generalizada (GAE) con `gamma = 0.999` y `gae_lambda = 0.98`. La implementación es una versión personalizada basada en CleanRL, con normalización de ventajas (`norm_adv = True`), clipping de la pérdida de valor (`clip_vloss = True`) y annealing de la tasa de aprendizaje (`anneal_lr = True`). Se usan 8 entornos paralelos, 1024 pasos por entorno, batch de 8192 y 32 minibatches de 256, con 4 épocas de actualización por iteración.
+La red sigue el esquema de CleanRL: un actor y un critico separados, cada uno con dos capas ocultas de 64 unidades y activacion Tanh, inicializados de forma ortogonal. El entrenamiento usa PPO con estimacion de ventaja generalizada (GAE, lambda 0.98), recorte de la perdida de politica y de la perdida de valor (coeficiente de recorte 0.2), normalizacion de ventajas y recorte de la norma del gradiente a 0.5. Se emplean 8 entornos en paralelo con 1024 pasos por rollout (lote de 8192), 32 minilotes de tamano 256 y 4 epocas de actualizacion por iteracion. La tasa de aprendizaje es 2.5e-4 con decaimiento lineal hasta 0, gamma 0.999, coeficiente de entropia 0.01 y coeficiente de perdida de valor 0.5.
 
-El entrenamiento total es de 1.500.000 timesteps, con semilla fija (`seed = 1`) y modo determinista de PyTorch (`torch_deterministic = True`), lo que facilita la reproducibilidad. Se activa el seguimiento con Weights & Biases (`wandb_project_name = 'PPOwithCleanRL'`). No se documenta la composición del dataset (no aplica: el entorno genera las transiciones) ni si hubo ajuste fino posterior. No se especifica la arquitectura de las redes neuronales (número de capas, unidades, activaciones), dato imprescindible para reproducir el modelo.
+El entrenamiento consistio en una unica ejecucion de 4.000.000 de timesteps con semilla 1, realizada en una instancia Colab T4 a unas 2500 pasos por segundo. No se registraron las versiones de las librerias y, por un fallo en el registro de retornos por episodio, solo se guardaron metricas de perdida y velocidad en TensorBoard; la curva de recompensa de entrenamiento no esta disponible. El agente se entreno con acciones muestreadas, pero se evalua con la accion mas probable (greedy), que es el modo que reporta el resultado principal.
 
 ## Capacidades
 
-- Control de política en el entorno LunarLander-v3: selecciona entre cuatro acciones discretas para aterrizar la nave.
-- Aprendizaje por refuerzo con PPO: política entrenada con clipping y GAE.
-- Reproducibilidad: semilla fija y modo determinista documentados.
-- Seguimiento de experimentos: integración con Weights & Biases.
-- No soporta tool calling, function calling, agentes multi-paso, generación de texto, visión, audio ni capacidades multilingües.
-- No dispone de modo thinking ni razonamiento simbólico.
+- Control discreto en el entorno `LunarLander-v3`: selecciona entre 4 acciones (no hacer nada, encender motor principal, encender motor de orientacion izquierdo, encender motor de orientacion derecho) a partir de un vector de 8 observaciones (posicion, velocidad, angulo, velocidad angular, contacto con el suelo).
+- Politica determinista mediante `argmax` sobre los logits del actor, o estocastica muestreando de la distribucion categorica.
+- Entrenamiento y evaluacion reproducibles con la configuracion documentada (comando de CleanRL incluido en la model card).
+- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingues, vision, audio ni modo de razonamiento: es un agente de RL de proposito unico.
+- No transfiere a otros entornos distintos de `LunarLander-v3`.
 
 ## Casos de uso
 
-- Reproducción de experimentos PPO: sirve como referencia de hiperparámetros y semilla para replicar el entrenamiento en LunarLander-v3 y comparar curvas de recompensa.
-- Docencia en deep RL: ejemplo completo de pipeline CleanRL con tracking en W&B, útil para explicar GAE, clipping y normalización de ventajas.
-- Baseline para comparación de algoritmos: punto de partida para contrastar PPO con SAC, A2C o DQN en el mismo entorno.
-- Pruebas de infraestructura de RL: validación de flujos de entrenamiento con 8 entornos paralelos y batches de 8192 en GPU.
-- Estudio de sensibilidad a hiperparámetros: la configuración documentada permite variar `clip_coef`, `ent_coef` o `gae_lambda` y medir el efecto en la recompensa media.
-- Integración en entornos de evaluación de agentes: uso como política preentrenada en benchmarks de control continuo-discreto, siempre que se confirmen los pesos en el repositorio.
+- Material didactico para el Deep RL Course: sirve como referencia resuelta de la unidad 8, con hiperparametros, comando de entrenamiento y script de evaluacion listos para comparar con la propia implementacion del estudiante.
+- Replicacion de experimentos PPO: la configuracion completa (8 entornos, 1024 pasos, 32 minilotes, 4 epocas) permite reproducir el pipeline en una T4 y medir el efecto de cambiar semilla, gamma o coeficiente de entropia.
+- Punto de partida para comparativas de algoritmos: util como linea base PPO frente a A2C, DQN o SAC en `LunarLander-v3`, dado que el resultado declarado (239.42 ± 31.53) esta por encima del umbral de 200 que se considera "resuelto".
+- Demostracion de evaluacion greedy frente a estocastica: el autor documenta que la politica estocastica baja a 158.03 ± 22.29 con 10 episodios, lo que sirve para ilustrar el impacto del modo de evaluacion en RL.
+- Integracion en notebooks de ensenanza: el snippet de la model card carga el `state_dict` con `huggingface_hub`, instancia el entorno con Gymnasium y ejecuta un episodio completo en pocas lineas.
+- Pruebas de infraestructura de RL: al ser un modelo diminuto, se puede usar para validar pipelines de entrenamiento, logging en TensorBoard o integracion con entornos Box2D sin consumir recursos significativos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model-index (no verificados):
+Resultados declarados por el autor en el `model-index` y en la model card (no verificados por terceros, `verified: false`):
 
-| Algoritmo | Tarea | Dataset | Métrica | Valor |
-|---|---|---|---|---|
-| PPO | reinforcement-learning | LunarLander-v3 | mean_reward | 153,23 +/- 66,26 |
+| Evaluacion | Episodios | Recompensa media ± desviacion tipica | Fuente |
+|---|---|---|---|
+| Acciones greedy (accion mas probable) | 100 | 239.42 ± 31.53 | `results.json` |
+| Acciones muestreadas (politica estocastica) | 10 | 158.03 ± 22.29 | version anterior de la model card |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. La métrica declarada no está verificada (`verified: false`) y la desviación típica de 66,26 indica una varianza alta entre episodios.
+El autor senala que `LunarLander` se considera resuelto con una recompensa media de 200 o mas, y que la media menos una desviacion tipica ronda 208. Los resultados provienen de una unica ejecucion con una unica semilla, por lo que pueden variar algunos puntos con otras semillas o con otro numero de episodios de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repo es 0,0 GB, por lo que no se puede estimar a partir de los pesos publicados.
-- GPU recomendadas: no disponible; el entrenamiento se ejecutó con CUDA activado (`cuda: True`), pero no se especifica el modelo de GPU.
-- Compatibilidad con GPU de consumo: no confirmada; depende de la arquitectura de red no documentada.
-- Opciones de despliegue: no documentadas; al ser un agente de RL, requeriría un entorno Gymnasium y un runtime de PyTorch, no vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB; la red tiene dos MLP de dos capas de 64 unidades, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: ninguna en particular; el entrenamiento se realizo en una Colab T4. Cualquier GPU con soporte PyTorch (T4, RTX 3060, RTX 4090, A100, H100) es mas que suficiente.
+- Cabe en GPU consumer: si, en todas las gamas actuales, y tambien en CPU para inferencia.
+- Opciones de despliegue: PyTorch nativo cargando el `state_dict` con `torch.load`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo. Requiere `pip install torch "gymnasium[box2d]" huggingface_hub`.
+- Latencia y throughput: el entrenamiento alcanzo unas 2500 pasos por segundo en una T4 con 8 entornos en paralelo; no se publican cifras de latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Algoritmo | Entorno | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| elliemci/ppo-LunarLander-v1 | PPO | LunarLander-v3 | no disponible | no aplica | mean_reward 153,23 +/- 66,26 (no verificado) | no disponible | repo de 0,0 GB |
-| CleanRL PPO LunarLander | PPO | LunarLander-v2/v3 | no disponible | no aplica | no disponible en esta ficha | MIT (CleanRL) | código y pesos en el repositorio de CleanRL |
-| Stable-Baselines3 PPO LunarLander | PPO | LunarLander-v2/v3 | no disponible | no aplica | no disponible en esta ficha | MIT (SB3) | pesos y código en el repositorio de SB3 |
+| Modelo | Algoritmo | Entorno | Parametros | Recompensa media | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| elliemci/ppo-LunarLander-v1 | PPO (implementacion propia, CleanRL) | LunarLander-v3 | no disponible (MLP 64x64) | 239.42 ± 31.53 (greedy, 100 episodios) | no disponible | Hugging Face |
+| stable-baselines3 PPO LunarLander | PPO (Stable-Baselines3) | LunarLander-v2/v3 | red por defecto de SB3 (MLP 64x64) | no disponible en la informacion proporcionada | MIT (SB3) | Repositorio SB3 / RL Zoo |
+| CleanRL ppo.py LunarLander | PPO (CleanRL) | LunarLander-v2 | MLP 64x64 | no disponible en la informacion proporcionada | MIT (CleanRL) | GitHub CleanRL |
 
-No se dispone de datos de rendimiento verificados de las alternativas en la información proporcionada; la comparación se limita a algoritmo, entorno y licencia del framework.
+No se dispone de datos de benchmarks publicados para las alternativas en la informacion proporcionada, por lo que la comparacion de rendimiento se limita al resultado declarado por el autor de este modelo.
 
 ## Limitaciones y advertencias
 
-- Métrica no verificada: el `mean_reward` de 153,23 +/- 66,26 lo declara el autor y no ha sido validado de forma independiente.
-- Varianza alta: la desviación típica de 66,26 sugiere un rendimiento inestable entre episodios.
-- Pesos no confirmados: el tamaño del repo es 0,0 GB, por lo que es posible que los pesos no estén incluidos; hay que inspeccionar el repositorio antes de usarlo.
-- Licencia no disponible: no se puede garantizar el uso comercial ni la redistribución.
-- Arquitectura no documentada: sin detalles de capas ni parámetros, la reproducibilidad es limitada.
-- Sesgos: no aplica en el sentido de sesgos sociales, pero la política puede estar sobreajustada a la semilla y configuración concretas.
-- Alucinación: no aplica; no es un modelo generativo de lenguaje.
-- Contexto e idioma: no aplica; no procesa texto.
-- Uso en producción: no recomendado sin verificar pesos, licencia y arquitectura; es un artefacto didáctico.
+- El resultado principal (239.42 ± 31.53) no ha sido verificado por terceros (`verified: false`) y proviene de una unica ejecucion con una unica semilla; puede no repetirse exactamente.
+- El agente solo funciona en `LunarLander-v3`; no transfiere a otros entornos ni tareas.
+- La evaluacion greedy infla la recompensa respecto a la politica estocastica con la que se entreno (158.03 ± 22.29 en 10 episodios), lo que puede llevar a conclusiones erroneas si se compara con evaluaciones estocasticas de otros agentes.
+- No se registraron las versiones de las librerias usadas en el entrenamiento, lo que dificulta la reproducibilidad exacta.
+- La curva de recompensa de entrenamiento no esta disponible por un fallo en el logging de retornos por episodio.
+- La licencia no esta declarada, por lo que el uso comercial queda sin marco legal explicito hasta que el autor la especifique.
+- Al ser un modelo de RL de proposito unico, no tiene sesgos linguisticos ni riesgo de alucinacion en el sentido habitual, pero su politica puede ser fragil ante variaciones del entorno no vistas durante el entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/elliemci/ppo-LunarLander-v1
-- CleanRL (implementación base): https://github.com/vwxyzjn/cleanrl
-- Gymnasium LunarLander-v3: https://gymnasium.farama.org/environments/box2d/lunar_lander/
-- Weights & Biases: https://wandb.ai
-- Curso de deep RL de Hugging Face: https://huggingface.co/learn/deep-rl-course
+- Modelo en Hugging Face: https://huggingface.co/elliemci/ppo-LunarLander-v1
+- Video de replay: https://huggingface.co/elliemci/ppo-LunarLander-v1/blob/main/replay.mp4
+- Resultados (`results.json`): https://huggingface.co/elliemci/ppo-LunarLander-v1/blob/main/results.json
+- Version anterior de la model card: https://huggingface.co/elliemci/ppo-LunarLander-v1/blob/e20097f/README.md
+- Codigo en GitHub (unit8a-ppo-from-scratch): https://github.com/elliemci/deep-rl/tree/main/units/unit8a-ppo-from-scratch
+- CleanRL PPO: https://docs.cleanrl.dev/rl-algorithms/ppo/
+- Unidad 8 del Deep RL Course: https://huggingface.co/learn/deep-rl-course/unit8/introduction

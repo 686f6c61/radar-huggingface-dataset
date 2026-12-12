@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Low-Resource Natural Language Understanding in Task-Oriented ...",
-      "url": "https://iris.unitn.it/bitstream/11572/333813/1/phd_unitn_samuel_louvan.pdf",
-      "snippet": "... model with attention mechanism commonly used for neural machine ... For the annotation projection, they use the attention weights of their NMT system."
-    }
-  ]
+  "sources": []
 }

@@ -2,100 +2,97 @@
 
 ## Resumen
 
-seklu-reranker-bge-m3-coreml es una conversión a Core ML del modelo BAAI/bge-reranker-v2-m3, un cross-encoder multilingüe desarrollado originalmente por el Beijing Academy of Artificial Intelligence (BAAI). El autor de la conversión es elcodabra, y el artefacto está pensado para la búsqueda "thorough" (exhaustiva) de Seklu / Finder+ en macOS: recibe una consulta y hasta ocho pares consulta-pasaje, y devuelve una puntuación de relevancia por par que permite reordenar los resultados de un motor de búsqueda vectorial previo.
+seklu-reranker-bge-m3-coreml es una conversión a Core ML del cross-encoder BAAI/bge-reranker-v2-m3, publicada por el usuario elcodabra. Su función no es generar texto, sino reordenar documentos candidatos en función de su relevancia respecto a una consulta: recibe pares consulta-pasaje y devuelve una puntuación de relevancia por par. Está pensado como el paso opcional de "búsqueda exhaustiva" de Seklu / Finder+ en macOS, donde reordena los 20 archivos más próximos a una consulta leyendo el contenido de cada uno.
 
-El modelo base es un cross-encoder derivado de la familia BGE-M3, con vocabulario XLM-R SentencePiece, y la conversión mantiene los mismos identificadores de token que multilingual-e5. La versión distribuida usa pesos int8 con cómputo fp16 y una forma fija de 8×256 tokens (ocho pares consulta-pasaje de hasta 256 tokens, con relleno a 1). El paquete pesa aproximadamente 0,5 GB y se ejecuta en macOS 15 o superior sobre CPU y GPU, no sobre la Neural Engine.
+El modelo es un Transformer encoder de tipo cross-encoder con pesos cuantizados a int8 y cómputo en fp16, empaquetado como `Reranker.mlmodelc` con una ventana fija de 8 pares de 256 tokens. No incluye tokenizador en formato Hugging Face, sino un vocabulario XLM-R SentencePiece exportado como `vocab.tsv`. El repositorio ocupa 0,9 GB y la licencia es Apache-2.0, heredada del modelo original.
 
-Su relevancia práctica es acotada pero clara: permite añadir una etapa de reordenación neuronal a un pipeline de búsqueda local en Mac sin depender de Python ni de servicios externos, con una latencia de 0,19 s por lote de ocho pares en GPU de Apple silicon. La licencia es Apache-2.0, heredada del modelo original.
+Su relevancia es acotada pero clara: demuestra una vía práctica para llevar un reranker multilingüe a la GPU de Apple silicon con latencia de 0,19 s por lote de 8 pares y una degradación numérica pequeña frente a PyTorch (0,13 en los logits). Es una pieza de infraestructura de búsqueda local, no un modelo de propósito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder transformer (base BAAI/bge-reranker-v2-m3), convertido a Core ML |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens por par; 8 pares por inferencia (forma fija 8×256) |
-| Tipos de cuantización | Pesos int8, cómputo fp16 |
-| Idiomas soportados | en, ru, es (según la model card; el vocabulario XLM-R es multilingüe) |
+| Arquitectura | Transformer cross-encoder (base: BAAI/bge-reranker-v2-m3, familia XLM-R) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens por par; 8 pares por inferencia (forma fija 8x256) |
+| Tipos de cuantizacion | int8 en pesos, fp16 en computo |
+| Idiomas soportados | en, ru, es (segun la model card; el vocabulario XLM-R cubre mas, sin garantia) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (`Reranker.mlmodelc`), empaquetado en `reranker-bge-m3-coreml-v1.zip`; vocabulario en `vocab.tsv` |
+| Formato de pesos | `.mlmodelc` (Core ML compilado); vocabulario en `vocab.tsv`; distribucion en ZIP de 520.748.750 bytes |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un cross-encoder transformer que procesa conjuntamente consulta y pasaje y emite un logit de relevancia. La conversión a Core ML fija la entrada en ocho pares de 256 tokens cada uno, con `input_ids` y `attention_mask` en int32, y produce ocho logits de salida (mayor valor, mayor relevancia). Los pesos están cuantizados a int8 y el cómputo se realiza en fp16. El vocabulario incluido es el SentencePiece de XLM-R, con el mismo mapeo de piezas e identificadores que multilingual-e5.
+El modelo subyacente, BAAI/bge-reranker-v2-m3, es un cross-encoder basado en la familia XLM-R que puntua la relevancia conjunta de una consulta y un pasaje. Esta versión no reentrena ni modifica los pesos: los convierte a Core ML con cuantización int8 y cómputo fp16. La entrada son dos tensores int32 de forma 8x256, `input_ids` y `attention_mask`, con el formato `<s> query </s></s> passage </s>` y relleno con id 1; la salida es un tensor `score` con 8 logits, donde un valor mayor indica mayor relevancia.
 
-No se dispone de información sobre los datos de entrenamiento del modelo base en la documentación proporcionada, ni sobre si hubo RLHF, DPO u otras etapas de ajuste. La model card únicamente documenta el proceso de conversión y validación: los logits quedan dentro de 0,03 del run de Core ML en Python y de 0,13 de PyTorch. Se advierte explícitamente de que la Neural Engine no es viable, porque parte del grafo no compila y cada carga tarda entre 40 y 100 s; la ejecución recomendada es CPU + GPU.
+La conversión fija la forma del grafo a exactamente 8 pares de 256 tokens, lo que condiciona el uso: no admite lotes ni longitudes distintas sin recompilar. El autor documenta que el modelo debe ejecutarse en CPU + GPU, porque en el Neural Engine parte del grafo no compila y cada carga tarda entre 40 y 100 s. La fidelidad numérica verificada es de 0,03 de diferencia en los logits frente a la ejecución en Core ML de Python y de 0,13 frente a PyTorch. No se documentan datos de entrenamiento propios, ni fases de RLHF/DPO, ni innovaciones de decodificación; es una conversión de formato.
 
 ## Capacidades
 
-- Reordenación (reranking) de pares consulta-pasaje: devuelve un logit de relevancia por par, no texto generativo.
-- Procesamiento por lotes de hasta ocho pares en una sola inferencia, con forma fija 8×256.
-- Multilingüe: etiquetado para inglés, ruso y español; el vocabulario XLM-R cubre más idiomas, aunque no se documenta su rendimiento fuera de los tres declarados.
-- Integración nativa en macOS 15+ mediante Core ML, ejecutable en CPU y GPU de Apple silicon.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modos de pensamiento: es un clasificador de relevancia, no un modelo generativo.
-- No dispone de capacidades de visión ni de audio.
+- Puntuación de relevancia consulta-pasaje (text classification en formato cross-encoder).
+- Reordenación (reranking) de un conjunto de hasta 8 documentos por inferencia.
+- Procesamiento multilingüe limitado a los idiomas declarados en la model card: inglés, ruso y español.
+- Ejecución local en macOS 15 o superior sobre GPU de Apple silicon, sin servicios externos.
+- Integración en pipelines de búsqueda como segunda fase tras un recuperador vectorial (el autor lo usa sobre las salidas de e5 v3).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto, visión ni audio.
 
 ## Casos de uso
 
-- Búsqueda local de archivos en macOS: el caso documentado por el autor. Se usa como segunda etapa sobre los 20 archivos más cercanos devueltos por un modelo de embeddings (e5 v3), reordenándolos según la relevancia real de cada documento respecto a la consulta.
-- Búsqueda documental en aplicaciones de escritorio: cualquier app Mac que ya tenga un índice vectorial puede añadir esta etapa de reranking sin incorporar un runtime de Python, cargando el `.mlmodelc` directamente con Core ML.
-- Filtrado de resultados en asistentes de escritorio offline: al ejecutarse en local y sin red, encaja en productos que deben mantener la privacidad de los documentos del usuario.
-- Reordenación de respuestas candidatas en sistemas RAG pequeños: con 8 pares por lote y 256 tokens por par, sirve para priorizar fragmentos recuperados antes de pasarlos a un modelo generativo.
-- Evaluación de calidad de recuperación en pipelines multilingües: útil para comparar el orden de resultados en inglés, ruso y español dentro de un mismo índice.
-- Prototipado rápido en Apple silicon: la latencia de 0,19 s por lote de ocho pares permite iterar sobre estrategias de recuperación sin infraestructura de servidor.
+- Búsqueda de archivos en el escritorio de macOS: reordenar los 20 documentos más próximos a una consulta leyendo su contenido, que es exactamente el escenario para el que se publicó y donde el autor mide hit@1 de 20 a 25 sobre 44 consultas privadas.
+- Segunda fase de un pipeline RAG local: recuperar candidatos con un modelo de embeddings y usar este reranker para reordenar los 8 mejores antes de pasarlos a un LLM, con la ventaja de que todo queda en el dispositivo.
+- Búsqueda multilingüe en inglés, ruso y español: útil en bases documentales mixtas donde la consulta y el pasaje pueden estar en idiomas distintos, siempre dentro de los tres idiomas declarados.
+- Filtrado de resultados en herramientas de notas o gestores documentales: descartar pasajes irrelevantes antes de mostrarlos al usuario, aprovechando la puntuación escalar por par.
+- Prototipado de sistemas de recuperación en Apple silicon: sirve para validar la calidad de un reranker en local antes de invertir en infraestructura GPU, con 0,19 s por lote de 8 pares.
+- Evaluación comparativa de recuperadores: al ser una conversión fiel del original (0,13 de desviación frente a PyTorch), permite medir en Mac la mejora de reordenar frente a no reordenar sin depender de un servidor.
 
 ## Benchmarks y rendimiento
 
-El autor reporta una evaluación sobre un conjunto privado de 44 consultas de búsqueda de archivos sobre documentos personales reales, reordenando el top-20 del modelo e5 v3:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí aporta una evaluación propia sobre un conjunto privado de 44 consultas de búsqueda de archivos sobre documentos personales reales, reordenando el top 20 del modelo e5 v3:
 
-| Métrica | Antes (e5 v3) | Después (reranker) |
+| Metrica | Antes del reranker | Despues del reranker |
 |---|---|---|
 | hit@1 | 20 | 25 |
 | hit@10 | 39 | 42 |
 | MRR | 0,64 | 0,71 |
 
-| Métrica de conversión | Valor |
-|---|---|
-| Diferencia de logits vs. Core ML en Python | ≤ 0,03 |
-| Diferencia de logits vs. PyTorch | ≤ 0,13 |
-| Latencia por lote de 8 pares (GPU Apple silicon) | 0,19 s |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, BEIR) en la información disponible.
+Además, se documenta una latencia de 0,19 s por lote de 8 pares en GPU de Apple silicon y una fidelidad numérica de 0,03 frente a Core ML en Python y 0,13 frente a PyTorch.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido habitual; el modelo se ejecuta en memoria unificada de Apple silicon. El paquete ocupa unos 0,5 GB, por lo que la huella de memoria es del orden de cientos de MB.
-- GPU recomendadas: GPU integrada de Apple silicon (M1 o posterior). No se documentan requisitos para GPU NVIDIA o AMD.
-- Neural Engine: no soportada; parte del grafo falla al compilar y la carga tarda 40-100 s.
-- Sistema operativo: macOS 15 o superior.
-- Cabe en cualquier Mac con Apple silicon; no se indica compatibilidad con Macs Intel.
-- Opciones de despliegue: Core ML de forma nativa (CPU + GPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia: 0,19 s por lote de ocho pares en GPU de Apple silicon. No se documenta el throughput en CPU.
+- Entorno obligatorio: macOS 15 o superior y Apple silicon; el modelo no está pensado para otras plataformas.
+- Ejecución en CPU + GPU del SoC; el Neural Engine no es viable porque parte del grafo no compila y la carga tarda 40-100 s.
+- VRAM: no disponible de forma explícita; el ZIP pesa 520.748.750 bytes y los pesos son int8, por lo que la huella en memoria es del orden de cientos de MB, pero no se publica una cifra concreta.
+- GPU recomendadas: cualquier chip de la familia Apple M con GPU integrada; no aplica a A100, H100 ni RTX 4090 porque el formato Core ML no es portable a CUDA.
+- No cabe en GPU de consumo tipo NVIDIA por incompatibilidad de formato, no por tamaño.
+- Opciones de despliegue: Core ML en aplicaciones macOS (integración nativa con Swift/Objective-C); no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 0,19 s por 8 pares en GPU de Apple silicon; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| seklu-reranker-bge-m3-coreml | Cross-encoder, conversión Core ML int8 | 256 tokens/par, 8 pares | en, ru, es | Apache-2.0 | Core ML |
-| BAAI/bge-reranker-v2-m3 | Cross-encoder original | No disponible en la información proporcionada | Multilingüe | Apache-2.0 | safetensors (PyTorch) |
-| multilingual-e5 (modelo de embeddings citado) | Bi-encoder | No disponible en la información proporcionada | Multilingüe | No disponible en la información proporcionada | No disponible en la información proporcionada |
+| seklu-reranker-bge-m3-coreml | no disponible | 256 tokens por par, 8 pares fijos | Core ML int8 | Apache-2.0 | Solo macOS 15+ y Apple silicon |
+| BAAI/bge-reranker-v2-m3 | no disponible | 8192 tokens (modelo original) | safetensors | Apache-2.0 | Modelo de referencia; requiere PyTorch o un runtime compatible |
+| BAAI/bge-reranker-v2-m3 (via ONNX/llama.cpp) | no disponible | variable | ONNX/GGUF | Apache-2.0 | Alternativa portable a otras plataformas, no verificada en esta busqueda |
 
-La comparación relevante es con el modelo base: esta conversión sacrifica flexibilidad de longitud de contexto (fija 256 tokens y ocho pares) y precisión numérica (int8/fp16, con desviación de hasta 0,13 frente a PyTorch) a cambio de ejecución nativa en macOS sin Python. Frente a un bi-encoder como e5, el cross-encoder es más preciso por par, pero requiere una pasada por cada par y no permite precalcular embeddings.
+La comparación con el original es la más relevante: esta conversión sacrifica longitud de contexto (de 8192 a 256 tokens por par), flexibilidad de lote (fijo a 8) y portabilidad, a cambio de latencia baja y ejecución local en Mac. No se dispone de datos de benchmarks públicos para comparar calidad con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Contexto truncado a 256 tokens por par: pasajes más largos se recortan, lo que puede degradar la relevancia en documentos extensos.
-- Lote fijo de ocho pares: no admite tamaños dinámicos; los lotes incompletos requieren relleno.
-- Precisión reducida: los logits difieren hasta 0,13 respecto a PyTorch, lo que puede alterar el orden en casos con puntuaciones muy próximas.
-- Idiomas: solo se declaran en, ru y es; el rendimiento en otros idiomas del vocabulario XLM-R no está documentado.
-- Plataforma: exclusivo de macOS 15+ con Apple silicon; no hay soporte para Neural Engine ni para otras plataformas.
-- Evaluación limitada: las métricas provienen de un conjunto privado de 44 consultas, sin benchmarks públicos que permitan comparación reproducible.
-- Riesgo de sesgo y alucinación: al ser un clasificador de relevancia, no genera texto, pero puede heredar sesgos del corpus de entrenamiento del modelo base, no documentados aquí.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y citar adecuadamente la conversión.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
+- Ventana de contexto muy reducida: 256 tokens por par, frente a los 8192 del modelo original; los pasajes largos se truncan y pueden perder la información relevante.
+- Forma de entrada fija: exactamente 8 pares por inferencia; no admite lotes de otro tamaño ni secuencias de otra longitud sin recompilar el modelo.
+- Solo tres idiomas declarados (inglés, ruso y español); el rendimiento fuera de ellos no está garantizado aunque el vocabulario XLM-R sea más amplio.
+- Plataforma cerrada: requiere macOS 15+ y Apple silicon; no es desplegable en Linux, Windows ni GPU NVIDIA.
+- El Neural Engine no es usable: intentar ejecutarlo allí provoca fallos de compilación y cargas de 40-100 s.
+- Degradación numérica respecto a PyTorch de 0,13 en los logits, aceptable para reordenar pero no despreciable en aplicaciones sensibles.
+- La evaluación publicada es muy pequeña (44 consultas privadas) y no replicable; no hay benchmarks públicos que respalden la calidad.
+- Riesgo de sesgo y alucinación heredado del modelo base, no evaluado en esta conversión.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo original y de los datos con los que se entrenó.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/elcodabra/seklu-reranker-bge-m3-coreml
 - Modelo base: https://huggingface.co/BAAI/bge-reranker-v2-m3
+- Documentación de Core ML: https://developer.apple.com/documentation/coreml
+- Repositorio de BGE (BAAI): https://github.com/FlagOpen/FlagEmbedding

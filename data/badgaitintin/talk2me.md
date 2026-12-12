@@ -2,94 +2,104 @@
 
 ## Resumen
 
-Talk2Me v25 es un modelo de lenguaje conversacional experimental de 43,79 millones de parametros desarrollado por el usuario badgaitintin y publicado en Hugging Face bajo licencia MIT. Se trata de un modelo encoder-decoder con una arquitectura propia denominada Hybrid Memory Bottleneck, disenada para mantener conversaciones multi-turno sin necesidad de un KV-cache creciente: en lugar de acumular el historial completo, comprime el contexto en un buffer de memoria de tamano fijo de 256 slots (128 latent slots semanticos y 128 slots de entidades salientes). El resultado es una atencion cruzada en el decodificador con coste O(1) respecto a la longitud del historial.
+Talk2Me, Robyn es un modelo de lenguaje conversacional de tipo decoder-only entrenado desde cero en PyTorch por el desarrollador independiente badgaitintin. Con 22,99 millones de parámetros, se trata de un proyecto personal de escala muy reducida cuyo objetivo declarado es evocar la nostalgia de asistentes conversacionales clásicos como SimSimi, Botnoi, Cortana, Google Assistant y Siri antiguo. El nombre homenajea la canción "Talk to me" de Robyn.
 
-El modelo se distribuye exclusivamente como pesos ONNX con cuantizacion dinamica INT8, optimizados para inferencia rapida en CPU y en WebAssembly (WASM) dentro del navegador. Esta orientacion lo aleja de los LLM convencionales: no compite en conocimiento factual ni en razonamiento, sino en ofrecer un motor de dialogo conversacional ultra-ligero que quepa en un solo chip y funcione sin GPU.
+Técnicamente, el modelo combina un backbone Transformer causal de 6 capas con un enrutador de entrada denominado `BinaryScaledPrototypeOrganizer`, que organiza las representaciones de tokens en 64 áreas de prototipos aprendibles antes de la autoatención. El autor reporta una ablación sin el enrutador y concluye que este no aporta una mejora clara, por lo que debe tratarse como una decisión arquitectónica y no como una innovación demostrada.
 
-La relevancia actual del modelo es fundamentalmente experimental: demuestra una via alternativa (memoria comprimida de tamano fijo) frente a la ventana de contexto creciente de los transformers clasicos, con un coste de entrenamiento declarado de 35 minutos en una TPU v5e-1. Su utilidad practica esta acotada a small-talk en ingles, pero el diseno arquitectonico resulta interesante como referencia para investigacion en eficiencia y despliegue en el borde.
+El modelo está entrenado exclusivamente en inglés sobre cuatro corpus conversacionales (SODA, EmpatheticDialogues, CoQA y PersonaChat) y se distribuye con licencia Apache 2.0. Su relevancia es limitada para producción: se trata de un prototipo educativo y de investigación sobre arquitecturas de enrutamiento, con un rendimiento conversacional bajo en términos absolutos (F1 de 11,77 en CoQA tras SFT).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer con Hybrid Memory Bottleneck (cross-attention O(1) sobre memoria fija) |
-| Parametros totales | 43,79 M (D_MODEL = 384, N_HEAD = 6, N_ENC = 6, N_DEC = 4) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens de entrada (CTX) / 48 tokens de salida (TGT) |
-| Tipos de cuantizacion | INT8 dinamica (ONNX) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | MIT |
-| Formato de pesos | ONNX (encoder y decoder separados), tokenizer SentencePiece BPE |
+| Arquitectura | Transformer causal decoder-only con enrutador de prototipos `BinaryScaledPrototypeOrganizer` |
+| Parámetros totales | 22,99 M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens de contexto; 48 tokens de salida (`max_seq_len = 1072`) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`pytorch`), con implementación de inferencia en `modeling_talk2me.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema encoder-decoder con 6 capas de encoder y 4 de decoder, dimension de modelo 384 y 6 cabezas de atencion. La innovacion central es el Hybrid Memory Bottleneck: el encoder transforma el historial de dialogo (hasta 256 tokens) en dos conjuntos de memoria de tamano fijo, 128 semantic latent slots (LAT_DIM = 16, regularizados con perdida VICReg de varianza y covarianza mas reconstruccion de contexto) y 128 entity memory slots extraidos mediante tokenizacion IDF-weighted de tokens de inicio de palabra con deduplicacion dentro del grafo. El decoder realiza atencion cruzada causal sobre estos 256 slots, de modo que el coste de memoria no crece con la longitud de la conversacion.
+El backbone es un Transformer causal de 6 capas con `d_model = 384`, 6 cabezas de atención, `d_ff = 1536` y embeddings con pesos compartidos (weight tying). El tokenizador es `distilbert-base-uncased` ampliado con los tokens de rol `<user>` y `<bot>`, resultando en un vocabulario de 30.524 entradas. Antes de la autoatención, el enrutador de prototipos organiza las representaciones en 64 áreas con `top_k = 3`, decaimiento de rango binario, un controlador dinámico de descorrelación y una pérdida de ortogonalidad con peso 0,01 durante el entrenamiento.
 
-El tokenizer es SentencePiece BPE con vocabulario de 24.000 tokens. El entrenamiento se realizo sobre aproximadamente 3,85 millones de pares de dialogo provenientes de SODA, DailyDialog y Blended Skill Talk, en una TPU v5e-1 con `torch_tpu` y un presupuesto declarado de 35 minutos (6.601 pasos). No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion adicionales. La evaluacion en test reporta NLL de 3,013 nats (PPL 20,34, BPC 1,099), precision top-1 del 43,4 %, una ganancia por barajado de contexto de +0,541 nats y una sensibilidad al intercambio de contexto del 100 % (la respuesta cambia en 24 de 24 prompts de prueba, con Jaccard 0,058), lo que sugiere que el modelo efectivamente utiliza la memoria comprimida.
+El preentrenamiento usó 207.701 pares de `allenai/soda` y `Estwld/empathetic_dialogues_llm`, con 2 épocas, AdamW (β = 0,9/0,95, weight decay 0,01), LR pico de `4e-4`, 150 pasos de warmup, decaimiento coseno hasta el 5 % del pico, micro-batch 4 con acumulación de gradiente 16 (batch efectivo 64), recorte de gradiente a 1,0, autocast fp16 y checkpointing de gradiente. El SFT partió del checkpoint base con 60.000 pares (25.000 de CoQA, 20.000 de PersonaChat, 8.000 de EmpatheticDialogues y 7.000 de SODA), 2 épocas (1.874 pasos), LR pico de `8e-5` y 80 pasos de warmup. La selección de checkpoint se hizo por menor `val_loss` en el holdout, y todos los resultados principales promedian las semillas 42, 123 y 2026. El fichero `modeling_talk2me.py` del repositorio es solo para inferencia: omite la máscara de padding de entrenamiento, las métricas y la pérdida de ortogonalidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles para dialogos cortos y casuales.
-- Mantenimiento de contexto multi-turno mediante memoria comprimida de tamano fijo (256 slots), sin KV-cache creciente.
-- Extraccion y conservacion de entidades salientes del historial (nombres, terminos relevantes) a traves de los entity memory slots.
-- Inferencia en CPU y en navegador via WebAssembly con pesos ONNX INT8.
-- Decodificacion autorregresiva con enmascaramiento de tokens prohibidos (`banned_ids`) y parada por tokens de fin de turno (`eou_id`, `eod_id`).
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito segun la informacion disponible.
-- Soporte multilingue limitado al ingles.
+- Generación de texto conversacional multi-turno en inglés, con roles `<user>` y `<bot>`.
+- Respuestas con tono empático y de asistente, derivadas de EmpatheticDialogues y SODA.
+- Respuestas a preguntas sobre un texto de contexto (estilo CoQA), con calidad limitada.
+- Personalización básica de respuestas según el historial de persona (PersonaChat).
+- Capacidad de explicabilidad arquitectónica mediante el enrutador de prototipos, útil para estudiar rutas de representación.
+- No dispone de tool calling ni function calling.
+- No dispone de modo de razonamiento extendido ni etiquetas think.
+- No soporta visión, audio ni multimodalidad.
+- Multilingüismo: únicamente inglés.
 
 ## Casos de uso
 
-- Chatbot de small-talk embebido en una pagina web: el modelo puede ejecutarse directamente en el navegador mediante WASM y ONNX Runtime Web, sin backend ni GPU, ofreciendo respuestas conversacionales basicas con latencia de CPU.
-- Asistente conversacional en dispositivos de borde: con 43,79 M de parametros en INT8, cabe en microcontroladores o SoCs de baja potencia para interacciones de voz o texto de corta duracion.
-- Prototipado rapido de sistemas de dialogo: sirve como baseline ligero para comparar estrategias de memoria comprimida frente a ventanas de contexto clasicas en experimentos academicos.
-- Moderacion o generacion de respuestas sugeridas en foros y chats: dado su caracter de small-talk, puede proponer respuestas breves a mensajes casuales en ingles.
-- Investigacion en arquitecturas de memoria eficiente: el modelo y sus pesos ONNX permiten reproducir y extender el diseno Hybrid Memory Bottleneck con coste computacional minimo.
-- Demos educativas de inferencia ONNX: util para ensenar el flujo encoder-decoder, cuantizacion INT8 y despliegue WASM en cursos o tutoriales.
-- Juguetes conversacionales o agentes de compania en ingles: adecuado para dialogos informales de pocos turnos donde no se requiere precision factual.
+- Investigación sobre enrutamiento de representaciones: el par de checkpoints con y sin enrutador permite estudiar el efecto de `BinaryScaledPrototypeOrganizer` en un entorno controlado y reproducible con tres semillas.
+- Docencia y divulgación: por su tamaño (22,99 M de parámetros) y su código de inferencia autocontenido, sirve para explicar el ciclo completo de preentrenamiento y SFT de un modelo conversacional en PyTorch.
+- Prototipado de chatbots nostálgicos: se puede integrar como motor de respuestas breves (48 tokens) en demos de asistentes con estética retro, siempre con expectativas de calidad bajas.
+- Experimentos de ablación reproducibles: el repositorio documenta datasets, hiperparámetros y métricas de holdout, lo que facilita replicar o extender el estudio.
+- Generación de respuestas empáticas acotadas: para tareas de acompañamiento conversacional simple en inglés donde no se requiera precisión factual.
+- Evaluación comparativa de tokenizadores: el uso de `distilbert-base-uncased` con tokens de rol añadidos permite analizar el impacto del vocabulario en modelos pequeños.
+- Base para fine-tuning ligero: al ser Apache 2.0 y pesar 0,2 GB, puede ajustarse en hardware modesto para dominios conversacionales muy específicos en inglés.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| Test NLL (nats) | 3,013 | PPL = 20,34, BPC = 1,099 |
-| Precision top-1 | 43,4 % | Prediccion del siguiente token |
-| Shuffle gain | +0,541 nats | Incremento de perdida al intercambiar la memoria de contexto |
-| Sensibilidad al intercambio de contexto | 100 % | La respuesta cambia en 24/24 prompts (Jaccard = 0,058) |
+Resultados publicados por el autor (media de 3 semillas; base y SFT evaluados sobre el mismo holdout):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Métrica | Base, router on | Base, router off | SFT, router on | SFT, router off |
+|---|---|---|---|---|
+| Holdout val_loss | 3,3496 | 3,3645 | **3,1057** | 3,1190 |
+| Holdout bot_acc | 40,70 % | 40,44 % | **43,53 %** | 43,36 % |
+| CoQA F1, greedy | 1,84 ± 0,13 | 1,13 ± 0,12 | **11,77 ± 0,60** | 9,91 ± 1,47 |
+| CoQA F1, sampled | 1,49 ± 0,07 | 1,24 ± 0,21 | 11,16 ± 1,86 | 11,12 ± 0,66 |
+| PersonaChat Distinct-2 | 0,524 ± 0,007 | 0,526 ± 0,018 | 0,508 ± 0,015 | 0,520 ± 0,004 |
+
+Notas del autor: `bot_acc` es la precisión top-1 a nivel de token sobre tokens de turno de bot; CoQA F1 se calcula sobre las primeras 500 preguntas de validación con una normalización aproximada (no es el script oficial); el muestreo usa temperatura 0,7, top-p 0,88 y penalización de repetición 1,15. La ablación del enrutador muestra diferencias de aproximadamente 0,015 en `val_loss`, inferiores a la variación entre ejecuciones, y la ventaja de 1,9 puntos de F1 en CoQA greedy no es fiable dada la desviación típica de 1,47 del brazo sin enrutador. El propio autor señala que parte de la mejora del SFT proviene de la exposición a los dominios de CoQA y PersonaChat, no solo del objetivo de ajuste.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo esta pensado para CPU. Con 43,79 M de parametros en INT8, el peso ronda decenas de MB (el repositorio completo ocupa 0,1 GB).
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU moderna sirve si se desea, pero no es el objetivo del diseno.
-- Cabe en GPU de consumo: si, y tambien en CPU de un solo nucleo y en navegador via WASM.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider), ONNX Runtime Web (WASM); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no soportan esta arquitectura personalizada.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el autor indica que los pesos estan optimizados para inferencia rapida en CPU y WASM.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (22,99 M de parámetros, aproximadamente 92 MB de pesos) y en torno a 50 MB en fp16; el repositorio ocupa 0,2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; una RTX 3060, RTX 4060 o superior es más que suficiente. También funciona en CPU.
+- Cabe en cualquier GPU consumer, incluidas integradas, y en entornos sin GPU.
+- Opciones de despliegue: inferencia nativa con PyTorch mediante `modeling_talk2me.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la implementación de inferencia propia dificulta su conversión directa.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Talk2Me v25 | 43,79 M | 256 tokens (memoria fija de 256 slots) | MIT | Encoder-decoder con memoria comprimida, ONNX INT8, WASM |
-| DialoGPT-small | 117 M | 1.024 tokens | MIT | GPT-2 fine-tuneado para dialogo |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | LLM decoder-only ligero |
-| SmolLM-135M | 135 M | 2.048 tokens | Apache 2.0 | LLM decoder-only ligero |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| Talk2Me, Robyn | 22,99 M | 1.024 | Apache 2.0 | Conversacional con enrutador de prototipos | Hugging Face |
+| SmolLM2-135M | 135 M | 8.192 | Apache 2.0 | LLM generalista pequeño | Hugging Face |
+| Qwen2.5-0.5B | 494 M | 32.768 | Apache 2.0 | LLM generalista multilingüe | Hugging Face |
+| TinyLlama-1.1B | 1,1 B | 2.048 | Apache 2.0 | LLM generalista | Hugging Face |
 
-La comparacion con modelos de proposito general no es directa: Talk2Me prioriza un coste de memoria O(1) y despliegue en navegador frente a la calidad conversacional de los modelos decoder-only. No se dispone de benchmarks comunes que permitan una comparacion cuantitativa fiable.
+La comparación de rendimiento con estos modelos no está disponible en la información proporcionada: Talk2Me solo publica métricas internas de holdout y CoQA con un evaluador aproximado, no comparable directamente con los benchmarks estándar de los modelos citados. En tamaño, Talk2Me es aproximadamente seis veces menor que SmolLM2-135M y veinte veces menor que Qwen2.5-0.5B, y su ventana de contexto es la más corta de la tabla.
 
 ## Limitaciones y advertencias
 
-- Entrenado con un presupuesto de 35 minutos en una TPU v5e-1 (6.601 pasos); no es adecuado para QA factual ni razonamiento multi-paso, solo para small-talk casual en ingles.
-- Ventana de contexto muy reducida (256 tokens de entrada, 48 de salida), lo que limita conversaciones largas o documentos extensos.
-- Solo soporta ingles.
-- Riesgo elevado de alucinacion en cualquier pregunta que exija conocimiento del mundo, dado el limitado corpus de dialogo (SODA, DailyDialog, Blended Skill Talk) y el bajo numero de pasos de entrenamiento.
-- Sesgos potenciales heredados de los datasets de dialogo utilizados; no se documentan evaluaciones de sesgo en la informacion disponible.
-- La licencia MIT permite uso comercial, pero la calidad del modelo hace desaconsejable su uso en produccion para tareas criticas.
-- La arquitectura personalizada limita el ecosistema de herramientas: no es compatible con frameworks estandar como vLLM, llama.cpp o TGI; requiere ONNX Runtime y el codigo de inferencia proporcionado.
-- El repositorio tiene 0 descargas y 0 likes, y la model card incluye un `REPO_ID` de ejemplo distinto al real, lo que puede requerir ajustes en el quickstart.
-- La fecha de creacion del repositorio (2026-12-03) resulta anomala; conviene verificar la procedencia y el estado del modelo antes de integrarlo.
+- Calidad conversacional baja en términos absolutos: F1 de 11,77 en CoQA y precisión de token del 43,53 % tras SFT.
+- Ventana de contexto muy corta (1.024 tokens) y salida limitada a 48 tokens, insuficiente para tareas de razonamiento o documentos largos.
+- Solo inglés; no hay soporte multilingüe.
+- Riesgo elevado de alucinación y de respuestas incoherentes fuera de los dominios de entrenamiento (SODA, EmpatheticDialogues, CoQA, PersonaChat).
+- Sesgos potenciales heredados de los corpus conversacionales utilizados, no evaluados por el autor.
+- El enrutador de prototipos no demuestra beneficio frente a la ablación; no debe presentarse como una mejora validada.
+- La implementación incluida es solo de inferencia; no permite continuar el entrenamiento.
+- No se documentan cuantizaciones ni integración con motores de despliegue estándar.
+- Licencia Apache 2.0 permite uso comercial, pero el rendimiento no es adecuado para producción real sin un fine-tuning específico y una evaluación propia.
+- El repositorio tiene 157 descargas y 1 like, con lo que la validación por parte de la comunidad es prácticamente nula.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/badgaitintin/Talk2Me
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.
+- Modelo en Hugging Face: https://huggingface.co/badgaitintin/Talk2Me
+- Dataset SODA: https://huggingface.co/datasets/allenai/soda
+- Dataset EmpatheticDialogues: https://huggingface.co/datasets/Estwld/empathetic_dialogues_llm
+- Dataset CoQA: https://huggingface.co/datasets/stanfordnlp/coqa
+- Dataset PersonaChat: https://huggingface.co/datasets/AlekseyKorshuk/persona-chat
+- Tokenizador base: https://huggingface.co/distilbert-base-uncased

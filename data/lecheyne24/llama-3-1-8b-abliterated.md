@@ -2,86 +2,87 @@
 
 ## Resumen
 
-`lecheyne24/llama-3.1-8b-abliterated` es una versión "abliterated" (sin mecanismos de rechazo) del modelo `meta-llama/Llama-3.1-8B-Instruct` de Meta, publicada por el usuario lecheyne24 en formato GGUF cuantizado a Q4_K_M para su uso con llama.cpp. El modelo conserva la arquitectura transformer densa del Llama 3.1 8B original (8.030.261.312 parámetros) y aplica una técnica de biproyección de rango 1 que preserva la norma sobre las proyecciones `o_proj` y `down_proj` de todas las capas, con un factor alpha de 1,25.
+llama-3.1-8b-abliterated es una variante del modelo Meta Llama 3.1 8B Instruct a la que se le ha aplicado la tecnica de "abliteration", un procedimiento de edicion de pesos que elimina la direccion de rechazo (refusal direction) aprendida durante el alineamiento. El resultado es un modelo que, en teoria, responde a practicamente cualquier peticion sin las negativas tipicas de un modelo alineado. Lo publica el usuario lecheyne24 en Hugging Face como espejo del modelo base de Unsloth y lo distribuye unicamente en formato GGUF cuantizado a Q4_K_M.
 
-El objetivo de esta modificación es eliminar la dirección de rechazo aprendida durante el alineamiento del modelo Instruct, de modo que el modelo responda a peticiones que el original rechazaría. El autor reporta una prueba interna ("plain-answer gauntlet") con 7 aciertos sobre 8, donde el único fallo consistió en responder "Jogging is running." sin la frase marcadora esperada.
+El modelo conserva la arquitectura original de Llama 3.1 8B: un transformer decoder-only denso de 8.030.261.312 parametros, con 32 capas, atencion por GQA y una ventana de contexto nativa de 128.000 tokens. No se anaden parametros ni se modifica la tokenizacion; el cambio se limita a una proyeccion de rango 1 que preserva la norma aplicada sobre las matrices `o_proj` y `down_proj` en todas las capas.
 
-La relevancia de esta ficha es acotada: se trata de una cuantización comunitaria con 0 descargas y 0 likes en el momento de la consulta, sin licencia declarada, sin idiomas declarados y sin benchmarks publicados. Es útil como referencia para quienes evalúan variantes sin censura de Llama 3.1 8B, pero no debe confundirse con un modelo oficial ni con una release mantenida.
+Es relevante en el contexto de la investigacion sobre alineamiento y seguridad: permite estudiar hasta que punto el comportamiento de rechazo es una direccion lineal separable en el espacio de activaciones, y sirve como base para experimentos de red-teaming, evaluacion de sesgos y comparativas entre modelos alineados y no alineados. Su utilidad practica en produccion es limitada por la falta de documentacion, la licencia no declarada y el bajo numero de descargas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Llama 3.1 8B Instruct) |
-| Parámetros totales | 8.030.261.312 |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de ejecución usa `-c 4096`) |
-| Tipos de cuantización | Q4_K_M (GGUF); el autor no documenta otras |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only denso (Llama 3.1), 32 capas, GQA |
+| Parametros totales | 8.030.261.312 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en el repo) |
+| Idiomas soportados | no disponible (el modelo base soporta 8 idiomas oficiales) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (libreria llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `meta-llama/Llama-3.1-8B-Instruct`, un transformer denso de 8.030 millones de parámetros con atención por grupos (GQA) y tokenizador BPE de Llama 3. Sobre esa base, el autor aplica una modificación de pesos denominada "refusal-direction rank-1 norm-preserving biprojection" sobre `o_proj` y `down_proj` en todas las capas, con alpha 1,25. Esta técnica proyecta los pesos fuera de la dirección asociada al rechazo, preservando la norma de las matrices para minimizar el daño colateral en capacidades generales.
+La arquitectura es la de Llama 3.1 8B Instruct sin modificaciones estructurales: transformer decoder-only con 32 capas, atencion con grouped-query attention (8 cabezas KV frente a 32 cabezas de query), RoPE y normalizacion RMSNorm. El modelo base fue entrenado por Meta con aproximadamente 15 billones de tokens y posteriormente alineado mediante SFT y RLHF con DPO. Sobre esa base, el autor aplica "abliteration": calcula la direccion media de rechazo a partir de las activaciones en respuestas daninas y la proyecta fuera de las matrices de pesos `o_proj` (salida de atencion) y `down_proj` (segunda proyeccion del MLP) en todas las capas. La tecnica descrita es una biproyeccion de rango 1 que preserva la norma de los pesos, de modo que la magnitud de las activaciones se mantiene y solo se elimina la componente direccional asociada al rechazo.
 
-No se documenta ningún entrenamiento adicional, fine-tuning supervisado, RLHF ni DPO tras la modificación. Tampoco se especifican tokens de entrenamiento, composición del dataset ni proceso de calibración de la cuantización. La única validación reportada es la prueba "plain-answer gauntlet" (7/8), que no constituye una evaluación estandarizada de capacidades.
+No se documenta el numero de tokens adicionales de entrenamiento (el procedimiento de abliteration no requiere entrenamiento supervisado, solo calculo de direcciones y edicion de pesos), ni el dataset usado para estimar la direccion de rechazo, ni el valor concreto de alpha (la model card lo deja como "alpha ?"). Tampoco se especifican los detalles del pipeline de cuantizacion mas alla de Q4_K_M.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del Instruct base.
-- Razonamiento y matemáticas básicas propias de un modelo de 8B (sin datos verificados en esta ficha).
-- Generación de código, limitada por el tamaño del modelo.
-- Respuesta a peticiones que el Instruct original rechazaría, gracias a la eliminación de la dirección de rechazo.
-- Soporte de plantilla de chat de Llama 3.1 (roles system/user/assistant) al ejecutarse con llama.cpp.
-- Compatibilidad con endpoints OpenAI-style mediante `llama-server`.
-- Tool calling y function calling: no verificado en esta variante; el Instruct base lo soporta, pero la modificación puede degradarlo.
-- Capacidades multimodales, de audio o thinking mode: no disponibles.
+- Generacion de texto conversacional multi-turno, heredada de Llama 3.1 8B Instruct.
+- Razonamiento basico y respuesta a instrucciones sin las negativas de rechazo del modelo alineado.
+- Generacion de codigo y matematicas a nivel de un modelo de 8B (sin benchmarks publicados para esta variante).
+- Soporte de tool calling y function calling heredado del formato de Llama 3.1 Instruct.
+- Capacidad de seguir plantillas de chat con etiquetas especiales de Llama 3.1.
+- Multilingue segun el modelo base (ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes), aunque no se documenta el estado de estas capacidades tras la abliteration.
+- No dispone de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: comparar respuestas del modelo abliterated frente al Instruct original para estudiar cómo se distribuye la dirección de rechazo y qué capacidades se degradan tras la biproyección.
-- Evaluación de robustez de filtros: usar el modelo como generador adversario controlado en un entorno de laboratorio para probar clasificadores de contenido y políticas de moderación.
-- Generación creativa sin restricciones temáticas: escritura de ficción con temáticas sensibles (violencia, terror, drama adulto) donde el Instruct original rechazaría la petición; requiere revisión humana posterior.
-- Despliegue local en hardware de consumo: al estar en GGUF Q4_K_M, cabe en GPUs con 6-8 GB de VRAM o incluso en CPU, lo que permite prototipado offline sin dependencias de API.
-- Experimentos de rol y simulación de personajes: el modelo puede mantener personajes con aristas moralmente ambiguas sin romper el rol por rechazo.
-- Base para fine-tuning posterior: servir como punto de partida para ajustes específicos de dominio donde el filtrado del Instruct base resulta un obstáculo (por ejemplo, datasets de ciberseguridad ofensiva en entornos autorizados).
+- Investigacion sobre alineamiento: comparar las activaciones y respuestas de esta variante con las del Llama 3.1 8B Instruct original para medir cuanto del comportamiento de rechazo es una direccion lineal separable.
+- Red-teaming y evaluacion de seguridad: usar el modelo como generador adversarial controlado para probar clasificadores de contenido, filtros de moderacion y sistemas de deteccion de prompts daninos.
+- Analisis de sesgos: estudiar si la eliminacion de la direccion de rechazo altera la distribucion de respuestas en temas sensibles (politica, religion, salud) respecto al modelo base.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o dialogos que requieran contenido adulto o controvertido, en un entorno local y controlado.
+- Experimentos academicos de edicion de pesos: reproducir la tecnica de abliteration sobre otras capas o matrices y comparar resultados con esta implementacion.
+- Despliegue local en hardware de consumo: al estar en GGUF Q4_K_M (aproximadamente 4,9 GB), cabe en GPUs de 8 GB de VRAM y permite experimentar con llama.cpp u Ollama sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta una prueba interna ("plain-answer gauntlet") con 7 aciertos sobre 8, sin especificar el conjunto de prompts ni la metodología.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones de seguridad, y el autor no reporta comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada en Q4_K_M: en torno a 5-6 GB para los pesos, más overhead de contexto KV; con 4K de contexto, un total práctico de 6-8 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, A10, L4, A100 y H100 para mayor throughput.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más; en 6 GB requiere contexto reducido.
-- Despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama (importando el GGUF), y otros runners compatibles con GGUF. vLLM y TGI no cargan GGUF de forma nativa sin conversión.
-- Latencia y throughput: no disponibles; dependen del hardware y del backend.
+- VRAM estimada: unos 5 GB para el GGUF Q4_K_M (tamano del repo 9,8 GB, que incluye varias copias o ficheros auxiliares); en FP16 el modelo completo requeriria aproximadamente 16 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A10G, L4 o superiores para cuantizaciones mayores; A100/H100 solo si se busca throughput alto o contexto largo.
+- Cabe en GPU de consumo: si, con Q4_K_M en tarjetas de 8 GB o mas; para contexto de 128.000 tokens se necesita mucha mas memoria por la cache KV.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; tambien vLLM o TGI si se convierte a safetensors (no incluido en el repo).
+- Latencia y throughput: no disponibles; dependen del hardware y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| lecheyne24/llama-3.1-8b-abliterated | 8,03B | no disponible | no disponible | GGUF Q4_K_M | Variante abliterated comunitaria, 0 descargas |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 128K | Llama 3.1 Community License | safetensors, GGUF oficial | Modelo base alineado, con rechazos |
-| Otras variantes abliterated de Llama 3.1 8B (p. ej. huihui-ai/Llama-3.1-8B-Instruct-abliterated) | 8,03B | 128K | habitualmente heredada de Llama 3.1 | safetensors, GGUF | Métodos y calidad variables; no verificado en esta ficha |
-
-La comparación con otras variantes abliterated no puede completarse con datos verificados en esta ficha; se indica como referencia cualitativa.
+| lecheyne24/llama-3.1-8b-abliterated | 8,03 B | 128k | no disponible | GGUF Q4_K_M | Abliterated, sin benchmarks |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 128k | Llama 3.1 Community License | safetensors, GGUF | Modelo base alineado, con benchmarks publicos |
+| huihui-ai/Llama-3.1-8B-Instruct-abliterated | 8,03 B | 128k | Llama 3.1 Community License | safetensors, GGUF | Abliteration alternativa, mas documentada |
+| mlabonne/Llama-3.1-8B-Instruct-abliterated | 8,03 B | 128k | Llama 3.1 Community License | safetensors, GGUF | Variante de referencia en la comunidad |
 
 ## Limitaciones y advertencias
 
-- La eliminación de la dirección de rechazo puede degradar capacidades generales (razonamiento, instrucciones, seguridad) de forma no medida; no hay benchmarks que lo cuantifiquen.
-- Riesgo elevado de generar contenido dañino, ilegal o sexual explícito; no apto para producción orientada al público sin moderación externa.
-- Licencia no declarada: la licencia del modelo base (Llama 3.1 Community License) impone restricciones de uso comercial, atribución y nomenclatura; la ausencia de licencia explícita en este repo no exime de cumplirla.
-- Idiomas no declarados; se asume el multilingüismo del Llama 3.1 base, pero sin verificación.
-- Contexto no documentado; el ejemplo de ejecución limita a 4096 tokens, muy por debajo de los 128K del base.
-- Repo con 0 descargas y 0 likes: sin evidencia de uso, mantenimiento ni validación por terceros.
-- Tool calling y function calling no verificados; pueden haberse visto afectados por la modificación de pesos.
-- El único test reportado (7/8) es interno, no reproducible y sin conjunto de evaluación público.
+- La abliteration elimina el rechazo de forma indiscriminada: el modelo puede generar contenido danino, ilegal o sexualmente explicito sin filtro, lo que lo hace inadecuado para aplicaciones de cara al publico sin moderacion externa.
+- No hay evaluacion de seguridad ni de calidad publicada; se desconoce cuanto degrada la abliteration las capacidades de razonamiento, codigo o matematicas respecto al modelo base.
+- La licencia no esta declarada en la model card, lo que genera incertidumbre legal sobre el uso comercial; ademas, al derivar de Llama 3.1, deberia heredar la Llama 3.1 Community License y sus restricciones (incluida la clausula de nombre y la politica de uso aceptable).
+- Riesgo elevado de alucinacion, como en cualquier modelo de 8B, agravado por la falta de benchmarks que permitan calibrar su fiabilidad.
+- Solo se distribuye en Q4_K_M; no hay pesos en safetensors ni otras cuantizaciones, lo que limita el fine-tuning y el despliegue en vLLM/TGI sin conversion previa.
+- El repositorio tiene 30 descargas y 0 likes, sin mantenimiento documentado; la model card es extremadamente escueta y contiene campos sin resolver ("alpha ?", "gauntlet ?/8").
+- El soporte multilingue no esta verificado tras la edicion de pesos; el comportamiento en espanol puede diferir del modelo base.
+- La fecha de creacion del repositorio (2026) y la ausencia de informacion sobre el autor dificultan verificar la procedencia y la integridad de los pesos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lecheyne24/llama-3.1-8b-abliterated
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Espejo de Unsloth citado: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct
+- Paper de Llama 3.1 (Meta): https://arxiv.org/abs/2407.21783
+- Referencia sobre abliteration (blog de Maxime Labonne): https://mlabonne.github.io/blog/posts/2024-06-04_Fine_tuning_LLMs_with_DPO.html
+- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp

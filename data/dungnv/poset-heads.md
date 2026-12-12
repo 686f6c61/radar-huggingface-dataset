@@ -2,102 +2,100 @@
 
 ## Resumen
 
-POSET length predictors es un conjunto de artefactos de inferencia (no un modelo generativo en si mismo) publicados por el usuario dungnv para el sistema POSET, un planificador de scheduling para vLLM basado en prediccion conformal de la longitud de salida. El repositorio contiene cabezas predictoras de longitud entrenadas para modelos servidos por vLLM, junto con los radios de conformal split necesarios para dar garantias de cobertura sobre la longitud restante de la respuesta. La unica carpeta disponible en el momento de la publicacion es `r1q14b/`, asociada al modelo deepseek-ai/DeepSeek-R1-Distill-Qwen-14B.
+POSET length predictors es un conjunto de cabezas predictoras de longitud entrenadas para POSET (conformal poset scheduling), un sistema de planificacion para vLLM que estima cuantos tokens va a generar un modelo antes de que empiece a decodificar. Lo desarrolla el usuario dungnv y se publica como un repositorio de artefactos, no como un modelo generativo: cada carpeta contiene los pesos de un MLP que predice la longitud restante de la salida a partir de activaciones internas del modelo servido.
 
-El problema que resuelve es concreto: en serving de LLM con decodificacion autoregresiva, conocer cuanto texto va a generar una peticion antes de empezarla permite agrupar y ordenar peticiones (scheduling tipo poset) para maximizar el throughput y controlar la latencia. POSET predice la longitud restante total (razonamiento, token `</think>` y respuesta) a partir de activaciones internas del modelo servido, y usa prediccion conformal para acotar el error con una cobertura objetivo. El repositorio tiene 0.9 GB y no incluye pesos de un LLM, sino checkpoints auxiliares en formato `.pt` y `.npz`.
+El paquete cubre tres modelos servidos: DeepSeek-R1-Distill-Qwen-14B, Qwen3.5-27B y DeepSeek-R1-Distill-Llama-70B. Para cada uno se incluyen las cabezas de POSET (MLP de dos capas de 512 unidades sobre la activacion de una capa concreta mas cinco caracteristicas de posicion), los radios de conformal prediction por posicion para multiples niveles de alpha, y dos baselines (una cabeza binned de decodificacion y un predictor BERT sobre el prompt).
 
-La relevancia es acotada pero tecnica: es infraestructura de investigacion reproducible para evaluar scheduling predictivo en vLLM, con evaluacion offline publicada a alpha = 0.1 sobre dos grupos de trafico (chat y base). No es un modelo para uso directo en aplicaciones de usuario final.
+Su relevancia es practica: la prediccion calibrada de longitud de salida permite a un motor de inferencia como vLLM planificar lotes y prioridades con garantias de cobertura estadistica, reduciendo el desperdicio de capacidad y mejorando el throughput en cargas con alta varianza de longitudes. El repositorio ocupa 90,4 GB, coherente con los checkpoints de activaciones y cabezas para modelos de hasta 70B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezas MLP (512 x 2) sobre activacion de una capa del modelo servido mas 5 features de posicion; baseline BERT-base-uncased y baseline de bins de decodificacion |
-| Parametros totales | No disponible (el repo contiene checkpoints auxiliares, no un LLM completo) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible como modelo; los predictores se entrenaron con max_tokens 16.384 para r1q14b |
-| Tipos de cuantizacion | float16 (dtype de recogida de r1q14b); no se documentan otras |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | `.pt` (dicts de `torch.save`, requieren `weights_only=False`) y `.npz` para radios conformales |
-| Modelo servido asociado | deepseek-ai/DeepSeek-R1-Distill-Qwen-14B (capa 28, float16, max_tokens 16.384) |
-| Grupos de trafico | `chat` (WildChat + LMSYS-Chat) y `base` (ForeLen) |
-| Niveles alpha conformales | 0.05, 0.1, ..., 0.9 |
-| Tamano del repo | 0.9 GB |
+| Arquitectura | MLP de 2 capas de 512 unidades (cabezas POSET) sobre activaciones de una capa del modelo servido mas 5 caracteristicas de posicion; baselines adicionales: cabeza binned de 20 bins y BERT-base-uncased |
+| Parametros totales | no disponible (pesos por cabeza; el repo incluye tres conjuntos de cabezas para tres modelos servidos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica al predictor; los modelos servidos usan max_tokens de 16.384 (r1q14b) y 32.768 (q35_27b, r1l70b) |
+| Tipos de cuantizacion | no disponible (los checkpoints son float16 o bfloat16 segun el modelo servido) |
+| Idiomas soportados | no disponible (depende del modelo servido; los prompts de entrenamiento son WildChat, LMSYS-Chat y ForeLen) |
+| Licencia | no disponible |
+| Formato de pesos | `.pt` (dicts de `torch.save`, cargar con `weights_only=False`) y `.npz` para los radios de conformal |
 
 ## Arquitectura y entrenamiento
 
-Cada carpeta contiene una cabeza de longitud por grupo de trafico (`chat_head.pt` y `base_head.pt`). La cabeza es un MLP de dos capas de 512 unidades que toma como entrada la activacion de una capa concreta del modelo servido (capa 28 en r1q14b) concatenada con 5 features de posicion, y produce la raiz cuadrada de la salida restante. La etiqueta objetivo es la longitud total restante de la salida (out_len menos lo ya generado, incluyendo razonamiento, token `</think>` y respuesta) a temperatura 0, con posicion p indexada desde 1 al inicio del prompt.
+Cada cabeza POSET es un perceptron multicapa de dos capas de 512 unidades que recibe como entrada la activacion de una capa concreta del modelo servido (capa 28 en r1q14b, capa 30 en q35_27b, capa 38 en r1l70b) junto con cinco caracteristicas de posicion, y produce la raiz cuadrada de los tokens restantes de salida. La capa se selecciona mediante un barrido de capas (`layer_sweep.json`). El objetivo es la salida completa restante (razonamiento, etiquetas think y respuesta) a temperatura 0, con posicion 1-based desde el inicio del prompt.
 
-El entrenamiento usa los mismos prompts para las cabezas de POSET, las cabezas del baseline "trail" y los BERT: chat_train mas chat_train_wc2, y base_train del split de prompts de POSET, con longitudes obtenidas de las generaciones greedy del propio modelo servido. Los radios conformales se calibran sobre roles de calibracion separados y la evaluacion se hace sobre roles de evaluacion independientes, lo que da una separacion limpia entre entrenamiento, calibracion y test. Se incluyen tambien dos baselines: una cabeza binned de tiempo de decodificacion con 20 bins iguales sobre [0, max_tokens] y un predictor BERT-base-uncased con 20 bins de cuantiles de out_len. El barrido de capas que selecciono la capa 28 se guarda en `layer_sweep.json`.
+El entrenamiento usa los mismos prompts para las cabezas POSET, las cabezas de trail y los BERT: chat_train y chat_train_wc2, y base_train del split de POSET, con longitudes obtenidas de las generaciones greedy del propio modelo servido. Los radios de conformal se calibran sobre los roles de calibracion separados y la evaluacion se hace sobre los roles de eval. Se distinguen dos grupos de trafico: chat (WildChat y LMSYS-Chat) y base (ForeLen). Los radios se calculan para 19 niveles de alpha en r1q14b y q35_27b (0,05 a 0,95), y cada fichero `.npz` contiene `q_by_pos` y `alpha`.
 
 ## Capacidades
 
-- Prediccion de la longitud restante de la salida de DeepSeek-R1-Distill-Qwen-14B a partir de activaciones internas y posicion del prompt.
-- Prediccion por fase: prompt, ultimo token del prompt, razonamiento, respuesta y agregado total.
-- Intervalos conformales con cobertura garantizada empiricamente para alpha de 0.05 a 0.9, por posicion.
-- Dos cabezas especializadas por grupo de trafico (chat y base), con calibracion conformal independiente.
-- Baselines incluidos para comparacion: cabeza binned de decodificacion y predictor BERT de prompt.
-- Integracion con vLLM mediante la rama `poset-unified` del repositorio POSET.
-- No realiza generacion de texto, razonamiento, codigo ni tool calling: es exclusivamente un modulo de prediccion de longitud para scheduling.
+- Prediccion de longitud restante de salida (out_len - generado) para el modelo servido, con calibracion por posicion.
+- Cobertura estadistica garantizada mediante conformal prediction: radios q(p) por posicion y nivel de alpha.
+- Prediccion especifica por grupo de trafico (chat y base) con cabezas separadas.
+- Evaluacion por fases: prompt, ultimo token del prompt, razonamiento, respuesta y global.
+- Baselines incluidos para comparacion: cabeza binned de decodificacion (20 bins sobre [0, max_tokens]) y predictor BERT con 20 bins de cuantiles de out_len.
+- Integracion con vLLM a traves del repositorio POSET (rama `poset-unified`).
+- No es un modelo generativo: no produce texto, codigo ni razonamiento; su funcion es exclusivamente la estimacion de longitudes para planificacion.
 
 ## Casos de uso
 
-- Scheduling de peticiones en vLLM: usar la prediccion de longitud restante para ordenar peticiones en un poset y agrupar las de longitud similar, reduciendo el desperdicio de slots de batch y mejorando el throughput en cargas mixtas.
-- Control de latencia en produccion: los intervalos conformales a alpha = 0.1 permiten acotar con cobertura ~0.90 el tiempo de finalizacion de una peticion, util para SLA y para decidir admision o rechazo en cola.
-- Investigacion en serving predictivo: reproducir los experimentos de POSET frente a los baselines trail y BERT con los mismos prompts y splits, comparando MAE por token y correlacion de Spearman.
-- Planificacion de capacidad: estimar la distribucion de longitudes de salida por grupo de trafico (chat frente a base) para dimensionar batches y memoria KV en despliegues de DeepSeek-R1-Distill-Qwen-14B.
-- Enrutado por dificultad: usar la prediccion de longitud como proxy de complejidad para derivar peticiones largas a una cola con mayor presupuesto de tokens o a un modelo mayor.
-- Evaluacion de tecnicas de conformal prediction: el repositorio incluye radios por posicion y evaluacion por fases, lo que sirve como banco de pruebas para metodos de calibracion conformal en sistemas de LLM.
-- Extension a nuevos modelos servidos: la receta `PIPELINE.md` de la rama `poset-unified` permite entrenar cabezas para otros modelos (el autor anuncia Qwen3.5-27B y un 70B).
+- Planificacion de lotes en vLLM: usar la prediccion de longitud restante para estimar el coste de cada peticion y agrupar solicitudes de duracion similar, reduciendo el desbalanceo de lotes en cargas con alta varianza.
+- Control de admision con garantias: aplicar los radios de conformal al nivel de alpha deseado para decidir si una peticion cabe en el presupuesto de tokens disponible con cobertura estadistica conocida.
+- Enrutamiento por grupo de trafico: seleccionar la cabeza chat o base segun el origen del prompt (WildChat/LMSYS frente a ForeLen) para mejorar la calibracion.
+- Priorizacion en colas multi-tenant: estimar la longitud de salida antes de decodificar para asignar turnos y evitar que peticiones largas monopolicen el motor.
+- Investigacion en conformal prediction aplicada a serving: los ficheros de evaluacion por fase y los 19 niveles de alpha permiten reproducir y comparar metodos de calibracion.
+- Comparacion de metodos de prediccion de longitud: los baselines binned y BERT incluidos permiten medir la mejora de POSET frente a alternativas en el mismo conjunto de prompts.
+- Ajuste de capacidad y SLA: usar las metricas de cobertura, anchura y MAE por token para dimensionar el margen necesario en acuerdos de nivel de servicio.
 
 ## Benchmarks y rendimiento
 
-Evaluacion offline de `r1q14b` a alpha = 0.1 (cobertura objetivo 0.90):
+Evaluacion offline a alpha = 0,1 (cobertura objetivo 0,90), segun la model card:
 
-| Grupo | Fase | Cobertura | Anchura | MAE / token | Spearman |
-|---|---|---|---|---|---|
-| chat | all | 0.889 | 2.436 | 705 | 0.897 |
-| chat | last prompt token | 0.908 | 1.322 | 439 | 0.797 |
-| base | all | 0.880 | 6.451 | 1.843 | 0.820 |
-| base | last prompt token | 0.890 | 3.711 | 1.234 | 0.830 |
+| Modelo servido | Grupo | Fase | Cobertura | Anchura | MAE / token | Spearman |
+|---|---|---|---|---|---|---|
+| r1q14b | chat | all | 0,889 | 2.436 | 705 | 0,897 |
+| r1q14b | chat | ultimo token del prompt | 0,908 | 1.322 | 439 | 0,797 |
+| r1q14b | base | all | 0,880 | 6.451 | 1.843 | 0,820 |
+| r1q14b | base | ultimo token del prompt | 0,890 | 3.711 | 1.234 | 0,830 |
+| q35_27b | chat | all | 0,899 | 4.445 | 1.624 | 0,897 |
+| q35_27b | chat | ultimo token del prompt | 0,910 | 4.585 | 1.559 | 0,769 |
+| q35_27b | base | all | 0,900 | 7.496 | 2.348 | 0,835 |
+| q35_27b | base | ultimo token del prompt | 0,927 | 7.472 | 2.330 | 0,808 |
 
-Los numeros completos por fase estan en `r1q14b/eval_{chat,base}.json`. No se publican resultados comparativos frente a los baselines trail y BERT en la informacion disponible, ni benchmarks de throughput o latencia del sistema POSET completo.
+No se han publicado resultados de benchmarks para r1l70b en la informacion disponible. Las cifras completas por fase estan en `r1q14b/eval_{chat,base}.json` y `q35_27b/eval_{chat,base}.json`. Los radios de r1q14b se recalcularon en CPU para 19 alphas; los 10 alphas anteriores coinciden con el calculo en GPU hasta precision de coma flotante (diferencia maxima de 0,024 tokens).
 
 ## Requisitos de hardware
 
-- El repositorio no contiene pesos de un LLM: para usar los predictores hace falta servir deepseek-ai/DeepSeek-R1-Distill-Qwen-14B en vLLM, lo que requiere GPU con memoria suficiente para un modelo de 14B en float16 (del orden de 28 GB de pesos mas cache KV para 16.384 tokens de contexto).
-- GPU recomendadas para el modelo servido: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 24 GB solo con cuantizacion del modelo servido, no documentada en este repositorio.
-- Las cabezas son ligeras (MLP de 512 x 2 mas features de posicion) y los radios conformales son arrays `.npz`; su coste de memoria y computo es despreciable frente al modelo servido.
-- Despliegue: vLLM con la rama `poset-unified` del repositorio POSET; carga de cabezas mediante `poset.predictor.load_head`.
-- Latencia y throughput del sistema POSET: no disponibles en la informacion proporcionada.
+- VRAM para inferencia: minimas para las cabezas (MLP de 2x512), pero la entrada requiere ejecutar el modelo servido para extraer la activacion de la capa correspondiente; el coste dominante es el del modelo servido (14B, 27B o 70B).
+- GPU recomendadas: el modelo servido condiciona el hardware; un 70B en bfloat16 requiere multiples aceleradores (A100/H100 de 80 GB en tensor parallel), mientras que un 14B en float16 cabe en una sola A100 de 80 GB o en configuraciones de 2x24 GB.
+- Consumer GPU: las cabezas en si caben en cualquier GPU, pero el modelo servido de 14B en float16 no cabe en GPUs de 24 GB sin cuantizacion; los de 27B y 70B no son viables en consumer de forma directa.
+- Despliegue: integracion con vLLM a traves del repositorio POSET (rama `poset-unified`); carga de cabezas con `poset.predictor.load_head`; los radios se leen de ficheros `.npz`.
+- Latencia y throughput: no disponible. La model card solo reporta precision de prediccion (cobertura, anchura, MAE, Spearman), no ganancias de throughput del motor.
 
 ## Comparativa con modelos similares
 
-| Sistema | Enfoque | Modelo asociado | Garantia de cobertura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| POSET (este repo) | MLP sobre activaciones + conformal split | DeepSeek-R1-Distill-Qwen-14B | Si, calibrada por posicion | No disponible | Hugging Face, 0 descargas |
-| Baseline trail (incluido) | Cabeza binned de decodificacion (20 bins) | DeepSeek-R1-Distill-Qwen-14B | No documentada | No disponible | Incluido en el mismo repo |
-| Baseline BERT (incluido) | BERT-base-uncased con 20 bins de cuantiles | DeepSeek-R1-Distill-Qwen-14B | No documentada | No disponible | Incluido en el mismo repo |
+| Sistema | Enfoque | Modelos cubiertos | Calibracion | Artefactos publicados |
+|---|---|---|---|---|
+| POSET length predictors | MLP sobre activacion + conformal por posicion | DeepSeek-R1-Distill-Qwen-14B, Qwen3.5-27B, DeepSeek-R1-Distill-Llama-70B | 19 niveles de alpha, por posicion y grupo | Cabezas, radios, evaluacion, baselines |
+| Baseline binned (trail) | Cabeza de decodificacion con 20 bins | Los mismos tres modelos servidos | No conformal | Incluido en este repo |
+| Baseline BERT | bert-base-uncased con 20 bins de cuantiles | Los mismos tres modelos servidos | No conformal | Incluido en este repo |
 
-No se dispone de datos de rendimiento de los baselines en la informacion proporcionada, por lo que no es posible cuantificar la ventaja de POSET frente a ellos. Comparativas con otros planificadores de serving (por ejemplo, S3, Orca o sistemas de prediccion de longitud independientes) no disponibles.
+No se dispone de datos de terceros sobre otros predictores de longitud comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no puede usarse para texto, codigo, razonamiento ni tool calling; solo predice longitudes.
-- Solo cubre un modelo servido (DeepSeek-R1-Distill-Qwen-14B, capa 28); el autor anuncia Qwen3.5-27B y un 70B pero no estan publicados.
-- La recogida de r1q14b se hizo con max_tokens 16.384 en float16; modelos posteriores usan 32.768 y el dtype del checkpoint, por lo que los predictores no son directamente transferibles entre configuraciones.
-- La cobertura conformal es empirica sobre los splits de evaluacion del autor; no hay garantia distribution-free fuera de esas distribuciones de prompts (WildChat, LMSYS-Chat, ForeLen).
-- El grupo `base` muestra anchuras de intervalo mucho mayores (6.451 frente a 2.436 en chat) y MAE por token mas alto, lo que limita su utilidad para SLA estrictos en ese trafico.
-- Licencia no especificada: no se puede asumir uso comercial permitido.
-- Repositorio con 0 descargas y 0 likes, publicado en 2026-11-15: sin validacion externa ni mantenimiento demostrado.
-- Los checkpoints son dicts de `torch.save` que requieren `weights_only=False`, lo que implica riesgo de seguridad al cargar ficheros de origen no verificado.
-- Riesgo de sesgo y alucinacion del modelo servido subyacente no aplica a las cabezas, pero si al sistema completo en produccion.
+- No es un modelo de lenguaje: no genera texto ni responde a prompts; usarlo como tal no tiene sentido.
+- Las predicciones estan ligadas al modelo servido concreto y a la capa seleccionada; no son transferibles entre modelos ni entre versiones.
+- La calibracion depende del grupo de trafico: las metricas de chat y base difieren notablemente (anchura de 2.436 frente a 6.451 en r1q14b), por lo que usar la cabeza equivocada degrada la cobertura.
+- r1q14b se recogio con max_tokens 16.384 en float16, mientras que los modelos posteriores usan 32.768 y el dtype del checkpoint; mezclar configuraciones invalida la comparacion.
+- Los datos de entrenamiento y evaluacion provienen de WildChat, LMSYS-Chat y ForeLen; el comportamiento fuera de esa distribucion de prompts no esta caracterizado.
+- La licencia no esta declarada en la informacion disponible: verificar antes de cualquier uso comercial.
+- Los checkpoints son dicts de `torch.save` que requieren `weights_only=False`; cargar pesos de origen no verificado con esa opcion implica riesgo de ejecucion de codigo.
+- No hay resultados publicados para r1l70b ni datos de latencia o throughput; no se puede afirmar una mejora de rendimiento en produccion sin medirla.
+- Riesgo de sesgo y alucinacion: no aplica al predictor en sentido generativo, pero las estimaciones pueden estar sesgadas hacia la distribucion de longitudes de entrenamiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dungnv/poset-heads
+- Repositorio Hugging Face: https://huggingface.co/dungnv/poset-heads
+- Dataset de activaciones: https://huggingface.co/datasets/dungnv/poset-activations
 - Repositorio POSET (rama `poset-unified`, receta en `PIPELINE.md`): no disponible como URL en la informacion proporcionada
-- Modelo servido: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-14B
-- Paper de POSET: no disponible
-- Blog o demo: no disponible

@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored-MLX-4bit",
   "created_at": "2026-12-11T05:23:08.000Z",
-  "updated_at": "2026-12-11T05:29:48.000Z",
+  "updated_at": "2026-12-12T09:27:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 4169800704,

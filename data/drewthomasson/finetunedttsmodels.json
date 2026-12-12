@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "My Kaspersky | Welcome",
-      "url": "https://my.kaspersky.com/",
-      "snippet": "My Kaspersky is a one-stop point for protection of your digital life and those you care about. Monitor all your digital devices and those …"
-    },
-    {
-      "title": "My Kaspersky | Welcome",
-      "url": "https://my.kaspersky.com/de",
-      "snippet": "Hier sollte eine Beschreibung angezeigt werden, diese Seite lässt dies jedoch nicht zu."
-    },
-    {
-      "title": "My Kaspersky | Terms of Use",
-      "url": "https://my.kaspersky.com/Home/TermsOfUse",
-      "snippet": "Read the terms of use for My Kaspersky to understand your rights and responsibilities when using this digital protection platform."
-    },
-    {
-      "title": "My Kaspersky | Termini di utilizzo",
-      "url": "https://my.kaspersky.com/Home/TermsOfUse/?locale=it-IT&redef=1&reseller=kpc_myk-lc_com-lc_onr_emm_ebl_onl_b2c__myk-act_______",
-      "snippet": "My Kaspersky | Termini di utilizzo Caricamento in corso..."
-    },
-    {
-      "title": "My Kaspersky | Условия использования",
-      "url": "https://my.kaspersky.com/Home/TermsOfUse/?locale=ru-RU",
-      "snippet": "My Kaspersky | Условия использования Загрузка..."
-    }
-  ]
+  "sources": []
 }

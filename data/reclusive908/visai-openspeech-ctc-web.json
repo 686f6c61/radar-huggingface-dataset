@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "reclusive908/visai-openspeech-ctc-web",
+  "slug": "reclusive908-visai-openspeech-ctc-web",
+  "author": "reclusive908",
+  "url": "https://huggingface.co/reclusive908/visai-openspeech-ctc-web",
+  "created_at": "2026-12-12T11:44:51.000Z",
+  "updated_at": "2026-12-12T11:44:56.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "th"
+  ],
+  "tags": [
+    "onnx",
+    "visai-openspeech",
+    "automatic-speech-recognition",
+    "th",
+    "base_model:VISAI-AI/visai-openspeech-offline-flash-preview",
+    "base_model:quantized:VISAI-AI/visai-openspeech-offline-flash-preview",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 470644382,
+  "storage_human": "471 MB",
+  "context_length": null,
+  "base_model": "VISAI-AI/visai-openspeech-offline-flash-preview",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,105 +2,110 @@
 
 ## Resumen
 
-grayling-49m es un modelo de lenguaje de 48,8 millones de parámetros desarrollado por algoprog, diseñado específicamente para predecir la siguiente palabra mientras el usuario escribe. No es un modelo conversacional: su única función es continuar texto, proporcionando sugerencias de autocompletado en aproximadamente 200 idiomas. Es el motor del proyecto Grayling, una aplicación de autocompletado para macOS, Windows y Linux.
+Grayling-49m es un modelo de lenguaje de 48,8 millones de parámetros desarrollado por algoprog, diseñado específicamente para la predicción de la siguiente palabra (autocompletado) mientras el usuario escribe, en aproximadamente 200 idiomas. No es un modelo conversacional: su única función es continuar el texto que recibe, sugiriendo la palabra siguiente con una estimación de confianza asociada. Se distribuye como el motor del proyecto Grayling, una aplicación de autocompletado para macOS, Windows y Linux, y también mediante bindings de Python, npm y Rust, además de una API HTTP local.
 
-El modelo emplea una arquitectura híbrida de convoluciones cortas y atención, con el tokenizador de Qwen3.5, lo que permite combinarlo con Qwen3.5-0.8B-Base mediante una compuerta aprendida que decide cuánto confiar en cada modelo en cada paso. Con 49 mil millones de tokens de preentrenamiento en texto web multilingüe y un ajuste posterior sobre texto escrito por personas (chats y correo electrónico), está optimizado para ejecutarse en CPU a unos 20 ms por pulsación de tecla.
+La relevancia del modelo reside en su diseño orientado a latencia y huella de memoria extremadamente bajas: es capaz de ejecutarse en CPU convencional a razón de unos 20 ms por pulsación en 4 núcleos y con menos de 0,5 GB de memoria incluyendo sus ficheros, sin necesidad de GPU. Incorpora un tokenizador compatible con Qwen3.5, lo que permite combinarlo con Qwen3.5-0.8B-Base mediante una compuerta aprendida que decide en cada paso cuánto confiar en cada modelo, con un conmutador por idioma para los casos en que Qwen3.5 funciona mejor en solitario.
 
-Su relevancia radica en que demuestra que un modelo de 49 millones de parámetros puede superar a teclados comerciales como Gboard o el teclado de iPhone en ahorro de pulsaciones, y que combinado con un modelo mayor (Qwen3.5-0.8B) alcanza un 45% de ahorro en inglés y un 35% en otros ocho idiomas. Todo el procesamiento ocurre localmente, sin enviar texto a servidores externos.
+El modelo se entrenó en dos fases principales: preentrenamiento sobre texto web público en unos 200 idiomas (49 mil millones de tokens, con peso extra en los idiomas peor cubiertos por modelos grandes) y un ajuste posterior sobre texto realmente tecleado por personas (chats y correo electrónico). La versión 3, publicada el 3 de diciembre de 2026, amplía las entradas a contextos más largos, incluyendo el mensaje previo de una conversación y el texto alrededor del cursor. Hasta el 30 de noviembre de 2026 se distribuía con el nombre `hydor-suggest-49m`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red de convoluciones cortas y atención (híbrida) |
-| Parámetros totales | 48.766.336 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Multilingüe (aproximadamente 200 idiomas) |
-| Licencia | AGPL-3.0-only |
+| Arquitectura | Red neuronal de convoluciones cortas y atención (no transformer estándar) |
+| Parametros totales | 48.766.336 (48,8 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la versión 3 admite entradas más largas: mensaje previo de chat y texto alrededor del cursor) |
+| Tipos de cuantizacion | no disponible (el motor propio de Grayling gestiona los pesos; el paquete descarga unos 0,3 GB) |
+| Idiomas soportados | Multilingüe, aproximadamente 200 idiomas |
+| Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
-| Tokenizador | Qwen3.5 (Apache-2.0) |
-| Tamaño del repo | 0,7 GB |
-| Memoria en ejecución | Menos de 0,5 GB con sus archivos |
-| Latencia | Aproximadamente 20 ms por pulsación en 4 núcleos |
+| Tokenizador | Compatible con Qwen3.5 |
+| Librería | grayling (no es un modelo de `transformers`) |
+| Tamaño del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina una red de convoluciones cortas con mecanismos de atención, sumando 48,8 millones de parámetros. Utiliza el tokenizador de Qwen3.5, lo que facilita su integración y mezcla con Qwen3.5-0.8B-Base. El preentrenamiento se realizó sobre texto web público en aproximadamente 200 idiomas, con un total de 49 mil millones de tokens, dando peso adicional a los idiomas que los modelos más grandes manejan peor.
+La arquitectura combina una red pequeña de convoluciones cortas con mecanismos de atención, sumando 48,8 millones de parámetros. Emplea el tokenizador de Qwen3.5, decisión que permite mezclar sus predicciones con las de Qwen3.5-0.8B-Base: una compuerta aprendida estima en cada paso cuánto peso dar a cada modelo, y un conmutador por idioma determina los casos en que conviene usar Qwen3.5 en solitario. Esta mezcla eleva la tasa de acierto del sistema completo por encima de la de cualquiera de los dos modelos por separado.
 
-Posteriormente se entrenó sobre texto escrito por personas (chats y correo electrónico) en la versión 2, y sobre entradas más largas en la versión 3, incluyendo el mensaje anterior de una conversación y el texto alrededor del cursor. La combinación con Qwen3.5-0.8B-Base se gestiona mediante una compuerta aprendida que pondera la confianza en cada modelo en cada paso, junto con un conmutador por idioma que determina dónde Qwen3.5 funciona solo. Los datasets empleados incluyen FineWeb-2, FineWeb-Edu, OASST2, Aya, Wikipedia, MADLAD-400, WildChat-1M, arena-human-preference-140k, HH-RLHF, correos de Enron y un conjunto sintético de correos.
+El entrenamiento se realizó en dos etapas. Primero, un preentrenamiento sobre texto web público en unos 200 idiomas con 49 mil millones de tokens, dando peso adicional a los idiomas que los modelos grandes manejan peor. Después, un ajuste sobre texto que personas han tecleado realmente (conversaciones de chat y correo electrónico, en la versión 2) y, en la versión 3, sobre entradas más largas que incluyen el mensaje anterior de una conversación y el texto que rodea al cursor. Los conjuntos de datos declarados incluyen FineWeb-2, FineWeb-Edu, OASST2, Aya, Wikipedia, MADLAD-400, WildChat-1M, arena-human-preference-140k, HH-RLHF, Enron Emails y Sinabis-100k-synthetic-emails. No se documenta en la información disponible el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de la siguiente palabra en aproximadamente 200 idiomas, con especial énfasis en completar palabras parciales (por ejemplo, "ques" → "tions.").
-- Generación de sugerencias con una puntuación de confianza (`conf`) y un indicador de visibilidad (`show`) que determina si la sugerencia es suficientemente fiable.
-- Aprendizaje incremental del estilo de escritura del usuario en local, sin enviar datos a servidores externos.
-- Integración con Qwen3.5-0.8B-Base mediante una compuerta aprendida para mejorar la calidad de las sugerencias.
-- Soporte de entradas más largas en la versión 3, aprovechando el texto previo al cursor y el mensaje anterior de una conversación.
-- No es un modelo conversacional ni de instrucciones: solo continúa el texto proporcionado.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
+- Predicción de la siguiente palabra en tiempo real mientras se escribe, con salida de la palabra sugerida y una puntuación de confianza (`conf`) que indica si mostrarla o no (`show`).
+- Autocompletado multilingüe en aproximadamente 200 idiomas, con soporte específico para inglés, español, alemán, francés, portugués, italiano, griego, polaco y turco en las evaluaciones publicadas.
+- Funcionamiento en CPU sin GPU, con latencia de unos 20 ms por pulsación en 4 núcleos.
+- Mezcla con Qwen3.5-0.8B-Base mediante compuerta aprendida y conmutador por idioma, para mejorar las sugerencias en los casos en que el modelo pequeño no basta.
+- Aprendizaje personalizado en local: el modelo puede ajustarse a partir del texto tecleado por el usuario sin que sus datos salgan del ordenador.
+- Integración mediante bindings de Python, npm y Rust, además de una API HTTP local.
+- No soporta tool calling, function calling, razonamiento multi-paso ni modo de pensamiento; no es un modelo conversacional.
 
 ## Casos de uso
 
-- Autocompletado de correo electrónico: el modelo sugiere la siguiente palabra mientras se redacta un correo, reduciendo pulsaciones en un 31% en inglés y un 20% en otros idiomas cuando se usa solo, y hasta un 45% en inglés combinado con Qwen3.5-0.8B.
-- Asistentes de escritura en aplicaciones de chat: integrado en clientes de mensajería, predice palabras en conversaciones multi-turno aprovechando el contexto del mensaje anterior (versión 3).
-- Soporte multilingüe en editores de texto: con cobertura de aproximadamente 200 idiomas, es adecuado para usuarios que escriben en varios idiomas y necesitan sugerencias en cada uno de ellos.
-- Procesamiento local en dispositivos sin GPU: al ejecutarse en CPU con menos de 0,5 GB de memoria y 20 ms por pulsación, es viable en portátiles y equipos de sobremesa convencionales.
-- Integración en pipelines de accesibilidad: ayuda a usuarios con dificultades motoras reduciendo el número de pulsaciones necesarias para completar palabras y frases.
-- Aprendizaje personalizado del estilo de escritura: el modelo puede adaptarse al vocabulario y estilo del usuario en local, mejorando las sugerencias con el uso continuado.
-- Desarrollo de extensiones para navegador o IDE: gracias a su API HTTP local y a los paquetes para Python, npm y Rust, puede integrarse en herramientas de desarrollo para autocompletar comentarios o documentación.
+- Autocompletado de escritorio en cualquier aplicación: el modelo se integra en el sistema operativo (macOS, Windows, Linux) mediante la aplicación Grayling y sugiere la siguiente palabra en campos de texto de correo, chats, editores o navegadores, con latencia de 20 ms por pulsación en CPU.
+- Asistentes de redacción en correo electrónico: la versión 3 aprovecha el mensaje previo de la conversación y el texto alrededor del cursor para sugerir continuaciones coherentes en hilos de correo, útil para respuestas rápidas en entornos corporativos.
+- Aplicaciones de mensajería con requisitos de privacidad: al ejecutarse en local y poder entrenarse sobre el texto del usuario sin enviarlo a la nube, encaja en herramientas donde el contenido no puede salir del dispositivo.
+- Soporte multilingüe en teclados y editores: con cobertura de unos 200 idiomas, permite ofrecer autocompletado en aplicaciones internacionales sin depender de servicios externos.
+- Integración en pipelines de agentes de código con Qwen3.5: la mezcla con Qwen3.5-0.8B-Base permite usar el modelo pequeño como capa de sugerencia rápida y delegar en el modelo mayor cuando la confianza es baja, reduciendo el coste de inferencia.
+- Prototipado de interfaces de escritura asistida: los bindings de Python y la API HTTP local permiten incorporar el modelo en prototipos de investigación sobre predicción de texto, medición de pulsaciones ahorradas o estudios de aceptación de sugerencias.
+- Ajuste personalizado para usuarios concretos: el entrenamiento local sobre el historial de escritura de una persona mejora la tasa de acierto de las sugerencias (de 28,2 % a 32,2 % en el umbral del 20 % de confianza, según los datos del autor).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente). La métrica es el porcentaje de pulsaciones ahorradas por la primera sugerencia, con las mismas frases tecleadas tecla a tecla en cada programa, sobre el conjunto FLORES-200 devtest (193 idiomas que usan espacios, 20 frases cada uno).
+Resultados declarados por el autor sobre FLORES-200 devtest (193 idiomas que usan espacios, 20 frases por idioma), midiendo el porcentaje de pulsaciones ahorradas con la primera sugerencia:
 
-| Sistema | Inglés | Otros 8 idiomas |
+| Metrica | Valor |
+|---|---|
+| Pulsaciones ahorradas al 40 % de acierto, Qwen3.5-0.8B-Base en solitario | 9,0 % |
+| Pulsaciones ahorradas al 40 % de acierto, este modelo mezclado con Qwen3.5-0.8B-Base | 11,2 % |
+| Pulsaciones ahorradas al 40 % de acierto, este modelo en solitario | 7,3 % |
+
+Datos adicionales de la model card (porcentaje de teclas ahorradas con la primera sugerencia, frases de FLORES-200 tecleadas tecla a tecla):
+
+| Sistema | Ingles | 8 otros idiomas |
 |---|---:|---:|
-| Grayling (este modelo + Qwen3.5-0.8B) | 45% | 35% |
-| Este modelo solo | 31% | 20% |
-| Teclado de iPhone | 35% | 31% |
-| Gboard (Android) | 28% | 27% |
+| Grayling (este modelo con Qwen3.5-0.8B) | 45 % | 35 % |
+| Este modelo en solitario | 31 % | 20 % |
+| Teclado de iPhone | 35 % | 31 % |
+| Gboard (Android) | 28 % | 27 % |
 
-Resultados adicionales del model-index sobre FLORES-200 devtest (193 idiomas, 20 frases cada uno), midiendo pulsaciones ahorradas al 40% de acierto:
+Tras aprendizaje personalizado sobre los mensajes de una persona a agentes de IA (evaluado sobre 500 piezas de las dos semanas siguientes):
 
-| Configuración | Pulsaciones ahorradas (%) |
-|---|---:|
-| Qwen3.5-0.8B-Base solo | 9,0 |
-| Qwen3.5-0.8B-Base mezclado con este modelo | 11,2 |
-| Este modelo solo | 7,3 |
+| Palabras mostradas correctas | Modelo publicado | Tras aprendizaje | Diferencia (intervalo 95 %) |
+|---|---:|---:|---:|
+| Al menos 20 % | 28,2 % | 32,2 % | +3,9 (+3,3 a +4,7) |
+| Al menos 50 % | 21,0 % | 25,0 % | +4,0 (+3,1 a +5,0) |
+
+En solitario, el modelo pasó de 16,1 % a 21,8 % de teclas ahorradas tras el aprendizaje (solo texto tecleado, 40 % de acierto; +5,7, intervalo +4,8 a +6,8). Estas cifras corresponden a la versión 2; la versión 3 mantiene el rendimiento tras el aprendizaje (−0,01, intervalo −0,59 a +0,50). Los resultados no están verificados de forma independiente (`verified: false`).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; funciona en CPU con menos de 0,5 GB de memoria RAM incluyendo sus archivos.
-- GPU recomendadas: no aplica; el modelo está diseñado para ejecutarse en procesador convencional.
-- Cabe en cualquier equipo de consumo: portátiles y equipos de sobremesa sin tarjeta gráfica.
-- Opciones de despliegue: motor propio de Grayling (no es un modelo de `transformers`), con paquetes para Python (`pip install grayling`), npm, Rust y una API HTTP local.
-- Latencia: aproximadamente 20 ms por pulsación de tecla en 4 núcleos.
-- Throughput: no disponible.
+- VRAM: no requiere GPU; el modelo se ejecuta en CPU. El paquete descarga aproximadamente 0,3 GB de pesos y el conjunto con sus ficheros ocupa menos de 0,5 GB de memoria.
+- GPU recomendadas: no aplica; el diseño está pensado para CPU convencional.
+- Cabe en cualquier equipo de consumo: funciona en procesadores de escritorio y portátiles sin tarjeta gráfica.
+- Despliegue: motor propio de Grayling (no es un modelo de `transformers`), con bindings de Python (`pip install grayling`), paquetes de npm y Rust, y una API HTTP local. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 20 ms por pulsación en 4 núcleos de CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| grayling-49m | 48,8 M | No disponible | Autocompletado de siguiente palabra, multilingüe | AGPL-3.0-only | Hugging Face, paquetes Python/npm/Rust |
-| Qwen3.5-0.8B-Base | 0,8 B | No disponible | Modelo base de propósito general | No disponible en la información proporcionada | Hugging Face |
-| Teclados comerciales (Gboard, iPhone) | No disponible | No aplica | Autocompletado integrado en sistema | Propietaria | Preinstalados en dispositivos |
+| Grayling-49m | 48,8 M | no disponible | Autocompletado de siguiente palabra en ~200 idiomas, CPU | AGPL-3.0 | Hugging Face, paquetes Python/npm/Rust |
+| Qwen3.5-0.8B-Base | 0,8 B | no disponible | Modelo base de propósito general, mezclable con Grayling | no disponible en la información | Hugging Face |
+| Teclados comerciales (iPhone, Gboard) | no disponible | no disponible | Autocompletado integrado en teclado móvil | propietaria | Solo en sus plataformas |
 
-La comparación con Qwen3.5-0.8B-Base es relevante porque grayling-49m está diseñado para combinarse con él: solo alcanza un 31% de ahorro en inglés frente al 45% de la combinación. Frente a teclados comerciales, grayling-49m solo supera al teclado de iPhone en inglés (31% frente a 35% del iPhone, aunque la combinación lo supera) y queda por debajo en los otros ocho idiomas cuando se usa solo.
+La comparación directa con Qwen3.5-0.8B-Base es la más relevante porque el autor mide ambos sistemas sobre el mismo conjunto de evaluación y documenta la mezcla de los dos. Frente a los teclados comerciales, los datos del autor sitúan a Grayling por delante en pulsaciones ahorradas tanto en inglés como en el resto de idiomas evaluados.
 
 ## Limitaciones y advertencias
 
-- Es un modelo pequeño y comete errores evidentes; por sí solo ahorra menos escritura que Qwen3.5-0.8B y funciona mejor en combinación con él o tras aprender el estilo del usuario.
-- Fue evaluado principalmente con frases traducidas y con chats y correo públicos; los idiomas con poco texto público (un tercio de ellos) son débiles.
-- Aprendió de texto web y de mensajes y correos de personas reales sin filtrado, por lo que puede sugerir palabras ofensivas o privadas.
-- No es un modelo conversacional ni de instrucciones: no debe usarse para generar respuestas completas ni para tareas de razonamiento.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- La licencia AGPL-3.0-only impone restricciones para uso comercial: cualquier distribución o servicio en red basado en el modelo debe liberar el código fuente bajo la misma licencia.
-- El tokenizador es de Qwen3.5 y está bajo Apache-2.0, lo que debe tenerse en cuenta en la redistribución.
-- No se han publicado resultados de benchmarks verificados de forma independiente; los datos proceden del autor del modelo.
-- La longitud de contexto no está especificada en la información disponible.
+- No es un modelo conversacional ni de instrucciones: solo continúa el texto recibido y no admite tool calling, razonamiento multi-paso ni modo de pensamiento.
+- Riesgo de sugerencias incorrectas: la confianza (`conf`) es una estimación del propio modelo y puede no reflejar la adecuación al contexto; el umbral `show` debe calibrarse por aplicación.
+- Cobertura desigual entre idiomas: aunque declara unos 200 idiomas, las evaluaciones publicadas se limitan a nueve; el rendimiento en el resto no está documentado.
+- Resultados no verificados de forma independiente: las métricas de la model card están marcadas como `verified: false` y proceden del propio autor.
+- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el código que lo integra y su distribución en red, lo que puede condicionar su uso en productos comerciales cerrados; conviene revisar la compatibilidad antes de desplegarlo.
+- Dependencia de un motor propio: al no ser un modelo de `transformers`, no se puede cargar con las herramientas habituales del ecosistema (vLLM, llama.cpp, Ollama), lo que limita las opciones de despliegue.
+- El aprendizaje personalizado se ejecuta en local y los datos no salen del dispositivo, pero el proceso de ajuste y su calidad dependen del volumen y la naturaleza del texto del usuario.
+- No se documentan sesgos específicos ni evaluaciones de seguridad en la información disponible.
 
 ## Enlaces
 
@@ -108,11 +113,10 @@ La comparación con Qwen3.5-0.8B-Base es relevante porque grayling-49m está dis
 - Repositorio del proyecto Grayling: https://github.com/algoprog/grayling
 - Instrucciones de instalación: https://github.com/algoprog/grayling#get-it
 - README de Python: https://github.com/algoprog/grayling/blob/main/bindings/python/README.md
-- Paquete npm: https://github.com/algoprog/grayling/blob/main/packages/grayling/README.md
-- Paquete Rust: https://github.com/algoprog/grayling/blob/main/crates/grayling/README.md
+- README de npm: https://github.com/algoprog/grayling/blob/main/packages/grayling/README.md
+- README de Rust: https://github.com/algoprog/grayling/blob/main/crates/grayling/README.md
 - API HTTP local: https://github.com/algoprog/grayling/blob/main/docs/http-api.md
 - Resultados detallados: https://github.com/algoprog/grayling/blob/main/docs/results.md
-- Documentación del modelo y datos: https://github.com/algoprog/grayling/blob/main/docs/model.md
-- Qwen3.5-0.8B-Base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Revisión versión 2: https://huggingface.co/algoprog/grayling-49m/tree/db7f4139
-- Revisión versión 1: https://huggingface.co/algoprog/grayling-49m/tree/f4408ab53c77a960df1c68d629acab56d7a0de56
+- Documentación del modelo y datos de entrenamiento: https://github.com/algoprog/grayling/blob/main/docs/model.md
+- Sección sobre personalización: https://github.com/algoprog/grayling/blob/main/docs/model.md#what-personalising-adds
+- Modelo base para la mezcla: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base

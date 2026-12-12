@@ -2,95 +2,94 @@
 
 ## Resumen
 
-FinTFM (synthetic-only) es un checkpoint de investigación desarrollado por el usuario kabartay, orientado a tareas de regresión tabular mediante un enfoque de representación congelada más un readout ridge por hoja. El modelo no se entrena con datos reales: toda su señal proviene de un prior sintético generado con `--p-regression 1.0`, es decir, cada tarea de entrenamiento es una tarea de regresión sintética. El checkpoint concreto documentado aquí es `v4-binned48_3-control.pt`, de 888.090 parámetros y 3,6 MB, con una cabeza de clasificación por bins (`max_classes 10`) que se usa como representación congelada para regresión.
+FinTFM (synthetic-only) es un modelo fundacional para regresión tabular desarrollado por el usuario kabartay, publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un checkpoint de representación congelada pensado para servir como extractor de características en un pipeline de regresión por hojas (per-leaf ridge readout), concretamente en la variante FinTFM-LinProbe con cuatro bolsas de partición. El modelo se entrena exclusivamente con datos sintéticos, sin exposición a datos reales, lo que lo convierte en una pieza de investigación orientada a benchmarking dentro de TabArena.
 
-La relevancia del modelo es metodológica más que práctica: sirve como pieza de un entry de TabArena-Lite (FinTFM-LinProbe con cuatro bolsas de partición) y demuestra que una representación aprendida sobre datos sintéticos mejora sustancialmente frente a un control "raw-only" (689 Elo frente a 537 Elo en la misma configuración). No es un modelo generativo ni un LLM: es un extractor de representaciones de tamaño muy reducido para benchmarking de regresión tabular.
+El checkpoint publicado, denominado `v4-binned48_3-control.pt`, es un modelo pequeño de 888.090 parámetros con una cabeza binned de un máximo de 10 clases, entrenado durante 6.000 pasos con batch 8 sobre 48.000 tareas sintéticas de regresión. Su relevancia radica en que demuestra que una representación aprendida sobre un prior sintético mejora de forma medible el rendimiento de un readout ridge por hoja frente a un control sin representación (689 Elo frente a 537 Elo en TabArena-Lite).
 
-El checkpoint fue entrenado con 48.000 tareas sintéticas (6.000 pasos × batch 8, seed 0) usando `fintfm==0.5.6` en una GPU de Kaggle. La model card indica que el repositorio `kabartay/fintfm-regression` no expone el modelo a la API pública y que la licencia de los pesos queda declarada como Apache-2.0 por decisión del propietario, aunque la propia card señala ambigüedad al respecto.
+No es un modelo de lenguaje ni un transformer generativo: es un modelo tabular de aprendizaje en contexto (in-context learning) orientado a tareas de regresión. El tamaño del repositorio es de 0,0 GB y el checkpoint pesa 3.595.783 bytes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (representación congelada con cabeza de bins; `max_classes 10`) |
+| Arquitectura | Modelo tabular de aprendizaje en contexto con cabeza binned (representación congelada para readout ridge por hoja) |
 | Parametros totales | 888.090 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (decisión del propietario, 2026-11-16); la propia card indica que la licencia de los pesos "no está decidida en esta card" |
-| Formato de pesos | `.pt` (PyTorch), 3.595.783 bytes, SHA-256 `31d5b3ef49e89bbe405fc85ab1d746a9fd6c3a1c5282e1770111902cc4af526c` |
+| Idiomas soportados | No aplica (modelo tabular, no linguistico) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (`.pt`), 3.595.783 bytes, SHA-256 `31d5b3ef49e89bbe405fc85ab1d746a9fd6c3a1c5282e1770111902cc4af526c` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del extractor de representaciones. Lo que sí se documenta es el esquema de uso: el checkpoint actúa como representación congelada sobre la que se ajusta un readout ridge por hoja (per-leaf ridge), con cuatro bolsas de partición (four partition bags) en el entry de TabArena. La cabeza es una cabeza de bins con `max_classes 10`, que en el experimento original servía como control emparejado del experimento de cuantiles pinball (§148).
+El modelo pertenece a la familia FinTFM (synthetic-only) y se distribuye como un checkpoint congelado que actúa como extractor de representación para un readout ridge por hoja. La cabeza de salida es de tipo binned con `max_classes 10`, es decir, discretiza la variable objetivo en hasta 10 clases. El checkpoint originalmente se concibió como control emparejado de un experimento de cuantiles pinball (sección §148 de la documentación del autor), pero es el que se emplea para la rama de regresión.
 
-El entrenamiento es exclusivamente sintético: `--p-regression 1.0`, 6.000 pasos × batch 8 = 48.000 tareas, seed 0, en GPU de Kaggle con `fintfm==0.5.6` de PyPI (scripts en `scripts/kaggle/task_48_3_binned_control/`). El checkpoint no almacena campo de procedencia (`provenance`) ni commit; el registro lo constituyen el script del kernel y la versión fijada del paquete. No se reporta uso de RLHF, DPO ni datos reales en ninguna fase.
+El entrenamiento se realizó exclusivamente sobre un prior sintético: el flag `--p-regression 1.0` fuerza que todas las tareas sean de regresión sintética. Se ejecutaron 6.000 pasos con batch 8, lo que suma 48.000 tareas, con semilla 0, sobre GPU de Kaggle y con el paquete `fintfm==0.5.6` instalado desde PyPI. El checkpoint no almacena campo de procedencia (`provenance`), por lo que el registro del entrenamiento queda en el script del kernel y en la versión fijada del paquete. No se utilizaron datos reales en ninguna fase. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación, ni innovaciones como decodificación especulativa o atención lineal, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Extracción de representaciones congeladas para regresión tabular.
-- Soporte de readout ridge por hoja sobre las representaciones extraídas.
-- Configuración con cuatro bolsas de partición (bagging) para el entry de TabArena.
-- Entrenamiento y evaluación sobre tareas de regresión sintéticas.
-- No es un modelo generativo: no produce texto, código ni respuestas en lenguaje natural.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No dispone de capacidades multilingües, visión, audio ni modo de razonamiento explícito.
+- Regresión tabular: genera predicciones sobre variables objetivo continuas mediante un readout ridge por hoja sobre la representación congelada.
+- Aprendizaje en contexto: el modelo está diseñado para operar en el paradigma de in-context learning sobre conjuntos de datos tabulares.
+- Extracción de representación: actúa como backbone congelado del que se derivan características para un modelo de regresión posterior.
+- Soporte de particionado en bolsas: la variante evaluada emplea cuatro bolsas de partición (four partition bags) para agregar predicciones.
+- Datos exclusivamente sintéticos: no incorpora sesgos derivados de datos reales, lo que simplifica el análisis de procedencia.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües, por no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Benchmarking de regresión tabular en TabArena-Lite: el checkpoint se integra como representación congelada en el entry `fintfm_lp_reg_rawpart4_pure_1114`, permitiendo comparar frente a baselines raw-only con una métrica Elo y RMSE por dataset.
-- Investigación sobre representaciones aprendidas con datos sintéticos: permite estudiar si un prior sintético puro transfiere a tareas de regresión reales del benchmark, con un control emparejado (`no_rep`) para aislar el efecto de la representación.
-- Ablación de tamaño de entrenamiento: el contraste documentado entre 48.000 y 480.000 tareas sintéticas (§233) sirve para estudiar rendimientos decrecientes en la generación de datos sintéticos para regresión.
-- Validación de pipelines de extracción de features: al ser un checkpoint pequeño (3,6 MB) y con SHA-256 fijado, es adecuado para verificar reproducibilidad de pipelines de inferencia en CPU.
-- Experimentos de bagging y particionado: la configuración de cuatro bolsas permite medir la ganancia de bagging frente a una sola bolsa (582 Elo → 689 Elo en el entry) sobre 13 datasets.
-- Estudio de robustez por dataset: los resultados por dataset (airfoil_self_noise, Food_Delivery_Time, QSAR_fish_toxicity, QSAR-TID-11) permiten analizar en qué tipos de tarea la representación aporta y en cuáles no.
+- Benchmarking de modelos tabulares: el checkpoint sirve como referencia reproducible en TabArena-Lite para comparar variantes de representación frente a controles sin representación, con métricas Elo y RMSE por conjunto de datos.
+- Investigación en aprendizaje en contexto tabular: permite estudiar cómo un prior sintético de regresión influye en la calidad de la representación sin contaminación de datos reales.
+- Evaluación de readouts ridge por hoja: útil para medir el impacto de sustituir un readout lineal simple por uno con representación congelada, con una mejora documentada del 11,4 % en RMSE mediano.
+- Prototipado de pipelines de regresión con particionado en bolsas: el modelo se integra en flujos que agregan predicciones de cuatro particiones para tareas de regresión tabular.
+- Estudio de escalado de tareas sintéticas: permite comparar el efecto de 48.000 frente a 480.000 tareas de entrenamiento en el rendimiento final de regresión.
+- Análisis de robustez por conjunto de datos: el modelo ofrece métricas desagregadas en 13 conjuntos de TabArena-Lite (airfoil_self_noise, Food_Delivery_Time, QSAR_fish_toxicity, QSAR-TID-11, entre otros) para estudiar dónde la representación aporta más valor.
+- Reproducibilidad de experimentos: al fijar la versión del paquete (`fintfm==0.5.6`) y la semilla, facilita la réplica de resultados en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-Evaluación medida en TabArena-Lite regression, repeat 0, fold 0, CPU, 13 datasets:
+Los resultados medidos proceden de TabArena-Lite en regresión, repetición 0, fold 0, ejecución en CPU sobre 13 conjuntos de datos.
 
 | Configuracion | Elo | Observaciones |
 |---|---|---|
-| Una bolsa, checkpoint mixto de referencia | 578 | RMSE más bajo en 8 de 13 datasets frente a 582 |
-| Una bolsa, este checkpoint | 582 | Primera sustitución del checkpoint mixto (§227) |
-| Entry `fintfm_lp_reg_rawpart4_pure_1114` (cuatro bolsas) | 689 | Mejor que la ejecución de una bolsa en 12 de 13 datasets (sign test p < 0.01, §235) |
-| Control raw-only (`no_rep`) | 537 | Representación mejor en 12 de 13 datasets (p = 0.003); RMSE mediano 11,4% menor |
+| Un solo bag con checkpoint mixto | 578 | RMSE inferior en 8 de 13 conjuntos |
+| Un solo bag con este checkpoint | 582 | Primera sustitución del checkpoint mixto (§227) |
+| Entry `fintfm_lp_reg_rawpart4_pure_1114` (cuatro bags) | 689 | Mejor que el run de un bag en 12 de 13 conjuntos, p < 0,01 (§235) |
+| Control sin representación (`no_rep`) | 537 | Cuatro árboles con ridge por hoja; la representación gana en 12 de 13 conjuntos, p = 0,003, RMSE mediano 11,4 % inferior |
 
-Detalle del control raw-only: la mayor diferencia se da en `airfoil_self_noise`, donde el control raw-only es un 88,6% peor. En `Food_Delivery_Time`, `QSAR_fish_toxicity` y `QSAR-TID-11` las diferencias son inferiores al 1%.
+En `airfoil_self_noise` el control sin representación es un 88,6 % peor. En `Food_Delivery_Time`, `QSAR_fish_toxicity` y `QSAR-TID-11` las diferencias entre variantes son inferiores al 1 %. Un checkpoint de 480.000 tareas no mejoró la regresión (§233); el de 48.000 tareas es el que emplea la entry. Los resultados corresponden a una semilla por brazo y un solo fold.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint ocupa 3.595.783 bytes en disco y tiene 888.090 parámetros.
-- GPU recomendadas: no se especifican; el entrenamiento se realizó en una GPU de Kaggle y la evaluación reportada se ejecutó en CPU.
-- Cabe en cualquier GPU consumer y en CPU; no requiere acelerador dedicado para inferencia.
-- Opciones de despliegue: carga directa con PyTorch (`.pt`) y el paquete `fintfm==0.5.6` de PyPI; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB, dado que el checkpoint pesa 3,6 MB y tiene 888.090 parámetros.
+- GPU recomendadas: no se especifican; el modelo cabe en cualquier GPU consumer, e incluso la evaluación documentada se ejecutó en CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer y también en CPU.
+- Opciones de despliegue: PyTorch con el paquete `fintfm==0.5.6` desde PyPI; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FinTFM `v4-binned48_3-control.pt` | 888.090 | No disponible | 689 Elo (TabArena-Lite, 4 bolsas) | Apache-2.0 (según propietario) | No público en la API de HF |
-| FinTFM `v4-regression.pt` (mixto) | No disponible | No disponible | 578 Elo (1 bolsa) | No disponible | No disponible |
-| Control raw-only (`no_rep`) | No aplica | No aplica | 537 Elo | No aplica | No aplica |
+No se dispone de información sobre modelos comparables de la misma categoría (modelos fundacionales tabulares con aprendizaje en contexto) en la documentación proporcionada. La comparación interna disponible es la del propio autor frente al control sin representación (`no_rep`, 537 Elo) y frente a la variante de un solo bag con checkpoint mixto (578 Elo), ya recogida en la sección de benchmarks.
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (representaciones congeladas para regresión tabular) en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Elo (TabArena-Lite) | Licencia |
+|---|---|---|---|---|
+| FinTFM regression (este) | 888.090 | No disponible | 689 (cuatro bags) | Apache-2.0 |
+| FinTFM control sin representacion | No disponible | No disponible | 537 | No disponible |
+| Checkpoint mixto de un bag | No disponible | No disponible | 578 | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo se entrena exclusivamente con datos sintéticos; no hay evidencia en la card de transferencia a distribuciones reales fuera de los 13 datasets de TabArena-Lite.
-- La evaluación se limita a una seed por brazo y un solo fold (repeat 0, fold 0), lo que limita la significancia estadística de las conclusiones.
-- Un checkpoint de 480.000 tareas sintéticas no mejoró la regresión frente al de 48.000 (§233), lo que sugiere un techo en la estrategia de escalado sintético.
-- El control raw-only rinde mucho peor (537 frente a 689 Elo), pero en tres datasets las diferencias son inferiores al 1%, lo que indica que la ventaja de la representación no es uniforme.
-- La licencia de los pesos aparece como Apache-2.0 por decisión del propietario, pero la propia card afirma que "la licencia de los pesos no está decidida en esta card"; existe ambigüedad documental para uso comercial.
-- El repositorio no expone el modelo a la API pública de Hugging Face (estado "not public" a 2026-11-15) y el checkpoint original está en una ruta gitignored nunca commiteada.
-- El checkpoint no almacena campo de procedencia ni commit; la reproducibilidad depende del script del kernel y de la versión fijada `fintfm==0.5.6`.
-- No es un modelo de lenguaje: no debe evaluarse con métricas de generación, razonamiento o código.
+- Control raw-only: sin la representación, la entry cae a 537 Elo frente a 689, lo que indica que el valor del modelo depende críticamente del pipeline de readout ridge por hoja.
+- Entrenamiento exclusivamente sintético: no ha visto datos reales, por lo que su generalización a distribuciones reales no está validada más allá de los 13 conjuntos de TabArena-Lite.
+- Escaso rigor estadístico: una semilla por brazo y un solo fold; los resultados deben interpretarse como preliminares.
+- El escalado a 480.000 tareas no aportó mejoras, lo que sugiere un techo de rendimiento con el prior sintético actual.
+- No almacena campo de procedencia (`provenance`), lo que dificulta la trazabilidad completa del entrenamiento.
+- No es un modelo de lenguaje: no soporta generación de texto, código, matemáticas, visión, tool calling ni agentes; su ámbito es exclusivamente la regresión tabular.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción ni sobre la idoneidad para dominios concretos.
+- Riesgo de sobreajuste al benchmark: las métricas se limitan a TabArena-Lite y podrían no transferirse a otros conjuntos tabulares.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kabartay/fintfm-regression
-- Paquete PyPI referenciado: `fintfm==0.5.6`
-- Scripts de entrenamiento citados: `scripts/kaggle/task_48_3_binned_control/`
-- No se han encontrado en la información proporcionada papers, blogs, repositorios públicos ni demos adicionales.
+- Repositorio de código: https://github.com/kabartay/fintfm
+- Paquete PyPI: `fintfm==0.5.6`

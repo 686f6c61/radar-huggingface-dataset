@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Qwen3.8-27B-velox es un artefacto de inferencia cuantizado y empaquetado en un unico fichero con formato velox `.vi` (version 1), derivado del modelo base Qwen/Qwen3.8-27B. Lo publica el usuario haiping en Hugging Face y no se trata de un modelo entrenado desde cero, sino de una reempaquetación híbrida de pesos con múltiples esquemas de cuantización (NVFP4, IQ3_XXS, FP8, Q4, Q5, Q8 y BF16) orientada a acelerar tanto el prefill como la decodificación especulativa. El artefacto incluye el modelo de texto, la torre de visión y un drafter DFlash2, y descarta la cabeza MTP porque la decodificación especulativa la cubre DFlash2.
+Qwen3.8-27B-velox es una distribución cuantizada y optimizada del modelo Qwen/Qwen3.8-27B, publicada por el usuario haiping. No se trata de un modelo entrenado desde cero, sino de un conjunto de artefactos de inferencia en formato propietario `.vi` (v1) diseñados específicamente para el motor velox-inferer. El objetivo es reducir los requisitos de memoria y acelerar la decodificación y el prefill mediante una mezcla de codificaciones de baja precisión.
 
-La innovación principal es el uso de NVFP4 en las proyecciones del MLP denso y, en la variante `hybrid3`, también en las proyecciones GDN (`query/key/value/z`) y de atención (`query/gate/key/value`), de modo que el prefill se ejecuta sobre tensor cores FP4. El fichero recomendado ocupa 24,09 GB y el variante descrito en la model card 24,38 GB, dentro de un repositorio de 48,5 GB que contiene ambos. La licencia es Apache-2.0, la misma del modelo base.
+El paquete incluye el modelo de texto, la torre de visión y el drafter DFlash2 para decodificación especulativa, pero omite la cabeza MTP porque los ficheros se sirven con DFlash2. La estrategia combina codificaciones IQ3_XXS e IQ2_S para las fases limitadas por ancho de banda de memoria (decode y verificación del drafter) con NVFP4 para las fases limitadas por cómputo (prefill sobre tensor cores FP4).
 
-Su relevancia es operativa: demuestra una estrategia de cuantización mixta por capas y por fase (bandwidth-bound decode frente a compute-bound prefill) para servir un modelo de 27B en una sola GPU consumer de gama alta, con métricas medidas por el autor sobre una RTX 5090. No aporta pesos nuevos ni capacidades nuevas respecto a Qwen3.8-27B; aporta un formato de despliegue concreto que requiere el runtime velox.
+Es relevante ahora porque demuestra una técnica de cuantización híbrida por fase de inferencia, con benchmarks reproducibles sobre RTX 5090 y RTX PRO 6000, y porque permite ejecutar un modelo de 27B con torre de visión en GPUs de consumo de 16, 24 y 32 GB. La licencia es Apache 2.0, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.8-27B, con capas GDN (proyecciones query/key/value/z) y capas de atención (query/gate/key/value); incluye torre de visión y drafter DFlash2 |
-| Parametros totales | 27B (heredados del modelo base; no se detalla el desglose) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (block_scale_k16_m128x4_v1), IQ3_XXS (planar_v1), FP8 E4M3FN con escala de fila en BF16, Q8 g32 fp16, Q6, Q5 g64 fp16, Q4 g64 fp16, BF16, int32, fp32 |
+| Arquitectura | Transformer con capas GDN y atención, torre de visión y drafter DFlash2 (detalles del modelo base no disponibles) |
+| Parámetros totales | 27B (según el nombre del modelo base; no confirmado en la model card) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (los benchmarks usan entradas de 4K tokens) |
+| Tipos de cuantización | NVFP4, IQ3_XXS, IQ2_S, FP8 E4M3FN, Q8, Q5, Q4, BF16 (mezcla por objeto) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | velox `.vi` v1 (fichero unico); no compatible con NInfer; requiere el runtime velox |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.vi` v1 (propietario de velox-inferer); no compatible con NInfer |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no incluye entrenamiento propio: es una reempaquetación de los pesos de Qwen3.8-27B en un contenedor velox `.vi` v1. La arquitectura subyacente combina capas GDN y capas de atención con proyecciones query/gate/key/value, además de un MLP denso (`text/layers/*/mlp/{gate,up,down}`), una torre de visión y un drafter DFlash2 para decodificación especulativa. La cabeza MTP se elimina del artefacto porque el servicio se presta con DFlash2.
+El modelo base es Qwen/Qwen3.8-27B, del que no se proporcionan detalles de entrenamiento en la información disponible. La model card describe la arquitectura de los artefactos velox: cada fichero `.vi` contiene el modelo de texto, la torre de visión y el drafter DFlash2, y omite la cabeza MTP. Se mencionan capas GDN (probablemente Gated DeltaNet u otra variante de atención lineal) y proyecciones de atención con query, gate, key, value y z.
 
-La estrategia de cuantización es heterogénea y por fase. Los pesos base del modelo de texto se distribuyen en IQ3_XXS, Q4, Q5 y FP8, adecuados para decode limitado por ancho de banda y para la verificación de DFlash2. El MLP denso incorpora además una codificación NVFP4 marcada como `@prefill`, que velox activa por encima de su umbral de tokens fusionados, de forma que los prefills largos se ejecutan en tensor cores FP4. La variante `hybrid3` reencodea las proyecciones GDN y de atención como NVFP4 con activaciones FP4, partiendo de los pesos FP8 del release NVFP4; el divisor de activación de cada capa se deriva de la cota RMSNorm `sqrt(dim) * max|1 + w|` para evitar la saturación de activaciones. El fichero almacena únicamente los objetos referenciados por el modelo, por lo que las codificaciones reemplazadas o descartadas no ocupan espacio.
-
-El desglose de objetos del artefacto de 24,38 GB es: 129 objetos NVFP4 (10,02 GB), 64 IQ3_XXS (4,37 GB), 80 FP8 E4M3FN con escala de fila (4,15 GB), 118 Q5 g64 fp16 (2,48 GB), 8 Q8 g32 fp16 (1,57 GB), 119 Q4 g64 fp16 (1,33 GB), 620 BF16 (0,45 GB) y el resto en Q6, int32, fp32 y recursos (0,01 GB).
+La innovación principal es la codificación híbrida por fase. En v3, las proyecciones grandes de prefill se codifican en NVFP4 con activaciones FP4 para ejecutarse en tensor cores FP4, mientras que los pesos de decode se mantienen en IQ3_XXS para reducir bytes leídos. Las proyecciones de entrada GDN y de atención se recodifican como NVFP4 con FP4, y el divisor de activación de cada capa se deriva del bound de su RMSNorm de entrada, `sqrt(dim) * max|1 + w|`, para evitar saturación. No se indica si hubo RLHF, DPO ni el número de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados de Qwen3.8-27B; el artefacto no documenta capacidades adicionales propias.
-- Procesamiento de visión: el fichero incluye la torre de visión del modelo base, por lo que se preservan las capacidades multimodales de origen.
-- Decodificación especulativa mediante el drafter DFlash2 incluido en el mismo artefacto.
-- Prefill acelerado en tensor cores FP4 gracias a las codificaciones NVFP4 del MLP y, en la variante `hybrid3`, de las proyecciones GDN y de atención.
-- Tool calling, function calling y razonamiento multi-paso: no disponible en la información proporcionada; dependen de las capacidades del modelo base, no documentadas aquí.
+- Generación de texto y razonamiento (heredados del modelo base Qwen3.8-27B).
+- Procesamiento de visión: los artefactos incluyen la torre de visión y se evalúan en ScreenSpot-v2 con precisión de clic del 95,6% en v3.
+- Decodificación especulativa mediante el drafter DFlash2 incluido.
+- Capacidades de agente y clic en pantalla (grounding visual) según la evaluación ScreenSpot-v2.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Automatización de escritorio y computer-use: el autor valida el artefacto con una repetición de 142 pasos de computer-use sobre una RTX 5090, lo que lo hace adecuado para agentes que controlan interfaz gráfica y necesitan baja latencia de primer token y buen throughput de decodificación.
-- Servicio de inferencia en una sola GPU consumer: con 24,09 GB en el fichero recomendado, encaja en GPUs de 32 GB o más, lo que permite desplegar un modelo de 27B con visión en una estación de trabajo sin clúster multi-GPU.
-- Prefills largos en pipelines RAG o análisis de documentos: la codificación NVFP4 `@prefill` se activa por encima del umbral de tokens fusionados, de modo que prompts de contexto extenso se procesan en FP4 y reducen el TTFT.
-- Prototipado de decodificación especulativa: al incluir el drafter DFlash2 en el mismo fichero y descartar la cabeza MTP, sirve para evaluar el equilibrio entre verificación y aceptación de tokens especulativos en cargas reales.
-- Evaluación de cuantización mixta: el desglose por formatos y el script de servicio permiten comparar variantes (`hybrid3` frente a la variante con proyecciones en Q4/Q5) sobre la misma máquina y el mismo conjunto de tareas.
-- Despliegue de referencia para el runtime velox: útil para equipos que quieran medir el rendimiento del runtime con un artefacto de 27B multimodal antes de adoptarlo en producción.
-- Investigación sobre cuantización FP4: la derivación del divisor de activación a partir de la cota RMSNorm sirve como caso práctico para estudiar la saturación de activaciones en NVFP4.
+- Inferencia de un modelo de 27B con visión en RTX 5090 (32 GB): el fichero recomendado `iq3_xss_nvfp4_hybrid_v3.vi` (24,09 GB) está en producción desde el 1 de noviembre de 2026 y ofrece TTFT p50 de 53,3 ms en ShareGPT con un cliente.
+- Despliegue en GPUs de 16 GB: el fichero `iq2_s_nvfp4_hybrid_v1.vi` (12,46 GB) está pensado para tarjetas como la RTX 5060 Ti con una lane.
+- Despliegue en RTX 4090 (24 GB sin tensor cores FP4): se recomienda el fichero `qwen3_8_27b_gsq_iq2s_p_v1.vi` (11,35 GB) con dos lanes de 64K.
+- Automatización de agentes de interfaz gráfica: la precisión de clic del 95,6% en ScreenSpot-v2 permite usar el modelo para localizar elementos en pantalla a partir de instrucciones en lenguaje natural.
+- Servicio de alto rendimiento en RTX PRO 6000 (96 GB): con 10 lanes y 10 clientes, el mismo fichero v3 escala en producción; los datos completos están en el repositorio de benchmarks.
+- Evaluación comparativa de técnicas de cuantización: los scripts y resultados crudos en `bench/2026-11-01-rtx5090-32g-public` permiten reproducir las mediciones de TTFT, TPOT y throughput.
 
 ## Benchmarks y rendimiento
 
-El autor publica una única comparación interna, sobre una RTX 5090 y una repetición de computer-use de 142 pasos, entre la variante `hybrid3` y el artefacto NVFP4 de referencia:
+Resultados públicos sobre RTX 5090 (32 GB), media de las medianas de tres rondas:
 
-| Metrica | Resultado de `hybrid3` frente al artefacto NVFP4 |
-|---|---|
-| TTFT p50 | -15,4% |
-| Tiempo de prefill | -10,4% |
-| Decodificacion | +23,3% |
-| Clics dentro de 50 px | de 58 a 56 |
+| Test | Métrica | Baseline NVFP4 | v2 | v3 |
+|---|---|---:|---:|---:|
+| ShareGPT, 1 cliente | TTFT p50 | 58,2 ms | 61,2 ms (+5,2%) | 53,3 ms (−8,4%) |
+| | TPOT p50 | 5,5 ms | 4,8 ms (−12,7%) | 4,5 ms (−17,9%) |
+| | End-to-end p50 | 814 ms | 722 ms (−11,3%) | 677 ms (−16,8%) |
+| ShareGPT, 6 clientes | TTFT p50 | 118 ms | 124 ms (+5,3%) | 112 ms (−5,0%) |
+| | TPOT p50 | 12,2 ms | 14,3 ms (+17,4%) | 11,9 ms (−2,8%) |
+| | Tokens de salida/s | 445 | 334 (−24,8%) | 503 (+13,2%) |
+| Random 4K, 1 cliente | TTFT p50 (prefill) | 672 ms | 726 ms (+8,0%) | 640 ms (−4,7%) |
+| | TPOT p50 | 6,3 ms | 5,7 ms (−9,1%) | 5,3 ms (−15,9%) |
+| ScreenSpot-v2 | Precisión de clic | 96,1% | 95,8% | 95,6% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La model card advierte de que los tokens de salida por segundo son ruidosos porque velox ignora `ignore_eos` y las variantes generan longitudes distintas; recomienda comparar TTFT y TPOT. La puntuación de ScreenSpot-v2 usa un prompt propio del autor, no el oficial, por lo que no es una entrada de leaderboard.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 24,1 GB para el fichero recomendado `qwen3_8_27b_hybrid3.vi` y unos 24,4 GB para `qwen3_8_27b_iq3_xss_nvfp4_hybrid_v2.vi`, más el espacio de caché KV en formato NVFP4 (`--kv-format nvfp4`).
-- GPU recomendadas: el autor aporta métricas medidas en una RTX 5090; no se documentan resultados en A100, H100 u otras GPU. El soporte de NVFP4 en tensor cores es un requisito funcional para aprovechar el prefill FP4.
-- GPU consumer: cabe en GPUs con 32 GB o más de VRAM; no cabe en GPUs de 24 GB sin renunciar a parte del artefacto o del contexto.
-- Opciones de despliegue: exclusivamente el runtime velox, con el comando `velox serve --artifact <fichero>.vi --kv-format nvfp4 --port 8010`. NInfer no puede leer ficheros `.vi`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se publican las variaciones relativas de la tabla anterior (TTFT p50 -15,4%, prefill -10,4%, decode +23,3% en RTX 5090); no se aportan valores absolutos en milisegundos ni tokens por segundo.
+- VRAM estimada: 24,09 GB para el fichero v3 recomendado; 12,46 GB para el fichero IQ2_S de 16 GB; 11,35 GB para el fichero GSQ IQ2_S de RTX 4090.
+- GPU recomendadas: RTX 5090 (32 GB) para el fichero v3; RTX 5060 Ti (16 GB) para el IQ2_S; RTX 4090 (24 GB, sin tensor cores FP4) para el GSQ IQ2_S; RTX PRO 6000 Blackwell Server Edition (96 GB) para despliegue con 10 lanes.
+- Cabe en GPU de consumo: sí, en RTX 5090, RTX 4090 y RTX 5060 Ti según el fichero elegido.
+- Opciones de despliegue: exclusivamente velox-inferer; NInfer no puede leer ficheros `.vi`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para estos artefactos (vLLM solo se usa como herramienta de benchmark).
+- Latencia y throughput: TTFT p50 de 53,3 ms y TPOT p50 de 4,5 ms con un cliente en ShareGPT sobre RTX 5090; 503 tokens de salida/s con 6 clientes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| haiping/Qwen3.8-27B-velox | 27B | no disponible | velox `.vi` v1, cuantizacion mixta NVFP4/IQ3_XXS/FP8/Q4/Q5/Q8/BF16 | Apache-2.0 | Requiere velox; incluye torre de visión y drafter DFlash2; 24,09-24,38 GB |
-| Qwen/Qwen3.8-27B (modelo base) | 27B | no disponible | safetensors (presumiblemente; no confirmado en la informacion) | Apache-2.0 | Pesos sin reempaquetar; sirve de referencia de capacidades y licencia |
-| Alternativas cuantizadas del mismo modelo base | 27B | no disponible | GGUF, AWQ, GPTQ u otros | Apache-2.0 (heredada) | No se dispone de datos concretos de repositorios comparables en la informacion proporcionada |
+| Qwen3.8-27B-velox (v3) | 27B (según nombre) | no disponible | Apache 2.0 | `.vi` (solo velox) | Hugging Face |
+| Qwen/Qwen3.8-27B (base) | 27B (según nombre) | no disponible | no disponible | no disponible | Hugging Face |
+| Baseline NVFP4 del autor | 27B (según nombre) | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación de rendimiento cuantitativa.
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que no es posible una comparación de rendimiento con terceros.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime velox: el artefacto `.vi` no es legible por NInfer ni, según la documentación disponible, por otras herramientas habituales como vLLM, llama.cpp u Ollama, lo que limita la portabilidad y crea dependencia de un único proveedor de software.
-- Licencia Apache-2.0 heredada del modelo base: permite uso comercial, pero conviene verificar las condiciones del modelo Qwen3.8-27B original y de los pesos reempaquetados.
-- Idiomas soportados no documentados: no se puede garantizar el comportamiento multilingüe a partir de la model card.
-- Longitud de contexto no documentada: no se especifica la ventana máxima ni el coste de caché KV en NVFP4, dato crítico para dimensionar el despliegue.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo, seguridad o alucinación para este artefacto; deben asumirse los del modelo base, no caracterizados aquí.
-- Métricas muy limitadas: el único benchmark es una repetición interna de computer-use de 142 pasos en una RTX 5090, sin valores absolutos, sin comparación con el modelo base en otros conjuntos y sin réplicas independientes.
-- La variante `hybrid3` mejora la decodificación un 23,3% pero empeora el TTFT y el prefill respecto al artefacto NVFP4 de referencia; la elección entre ambas depende del perfil de carga.
-- Sin descargas ni valoraciones en el momento de la consulta: no hay evidencia comunitaria de funcionamiento en entornos distintos al del autor.
-- El repositorio ocupa 48,5 GB porque contiene ambas variantes; conviene descargar solo el fichero necesario.
+- Los ficheros `.vi` solo pueden leerse con velox-inferer; no son portables a otras herramientas de inferencia.
+- La cabeza MTP no está incluida; el modelo debe servirse con DFlash2.
+- No se especifican idiomas soportados ni longitud de contexto, lo que dificulta planificar despliegues multilingües o de contexto largo.
+- La licencia Apache 2.0 se hereda del modelo base, pero conviene verificar las condiciones del modelo Qwen original antes de uso comercial.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Los benchmarks de ScreenSpot-v2 usan un prompt propio del autor y no son comparables con resultados oficiales.
+- Las métricas de tokens de salida por segundo son ruidosas por diferencias de longitud y por paradas de conexión en el host de pruebas Windows.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica poca validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/haiping/Qwen3.8-27B-velox
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Runtime velox: no disponible en la información proporcionada
-- Paper, blog o repositorio del drafter DFlash2: no disponible en la información proporcionada
-- Demos: no disponible en la información proporcionada
+- Motor velox-inferer: https://github.com/Oceania2018/velox-inferer
+- Benchmarks públicos RTX 5090: https://github.com/Oceania2018/velox-inferer/tree/main/bench/2026-11-01-rtx5090-32g-public

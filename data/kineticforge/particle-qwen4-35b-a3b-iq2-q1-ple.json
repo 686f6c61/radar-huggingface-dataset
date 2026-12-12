@@ -5,7 +5,7 @@
   "author": "kineticforge",
   "url": "https://huggingface.co/kineticforge/Particle-Qwen4-35B-A3B-IQ2-Q1-PLE",
   "created_at": "2026-12-04T23:53:08.000Z",
-  "updated_at": "2026-12-10T22:56:49.000Z",
+  "updated_at": "2026-12-12T05:59:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 1358,
+  "downloads_30d": 1644,
   "trending_score": 0,
   "parameters": 20480458752,
   "parameters_human": "20.48B",

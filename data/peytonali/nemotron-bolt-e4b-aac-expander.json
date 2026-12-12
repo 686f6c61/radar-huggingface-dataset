@@ -5,7 +5,7 @@
   "author": "peytonali",
   "url": "https://huggingface.co/peytonali/nemotron-bolt-e4b-aac-expander",
   "created_at": "2026-12-11T23:13:20.000Z",
-  "updated_at": "2026-12-11T23:13:52.000Z",
+  "updated_at": "2026-12-11T23:57:25.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 158,
   "trending_score": 0,
   "parameters": 7941100832,
   "parameters_human": "7.94B",

@@ -2,95 +2,90 @@
 
 ## Resumen
 
-Douglas Doug L es un ajuste fino supervisado (SFT) del modelo Qwen2.5-7B-Instruct, publicado por el usuario douglasdemaio en Hugging Face. Se trata de un derivado de la familia Qwen2.5, un transformer denso de 7.600 millones de parametros desarrollado originalmente por Alibaba Cloud, sobre el que se ha aplicado una etapa de entrenamiento supervisado con la libreria TRL de Hugging Face. El repositorio tiene un tamano de 0,1 GB, lo que sugiere que los pesos podrian no estar completos o que se almacenan en un formato comprimido poco habitual para un modelo de este tamano.
+douglas-doug-l es un ajuste fino (fine-tuning) del modelo Qwen/Qwen2.5-7B-Instruct, desarrollado por el usuario douglasdemaio y publicado en Hugging Face. Se trata de un modelo derivado de la familia Qwen2.5, una arquitectura transformer densa de 7.000 millones de parametros desarrollada originalmente por Alibaba Cloud. El ajuste se ha realizado mediante SFT (supervised fine-tuning) utilizando la libreria TRL, lo que sugiere un entrenamiento supervisado sobre un dataset de instrucciones no documentado en la model card.
 
-La relevancia de este modelo es muy limitada en el momento de redactar esta ficha: cuenta con cero descargas y cero likes, no dispone de model card detallada (la seccion de procedimiento de entrenamiento esta vacia), no declara licencia concreta y no incluye informacion sobre el dataset de ajuste, hiperparametros o resultados de evaluacion. Es, por tanto, un experimento personal de fine-tuning mas que un modelo listo para produccion.
+El modelo hereda las capacidades base de Qwen2.5-7B-Instruct, que incluye generacion de texto, razonamiento, codigo y matematicas, con una ventana de contexto nativa de 32.768 tokens (extensible a 131.072 en la familia Qwen2.5). Sin embargo, la model card del autor es extremadamente escasa: no documenta el dataset de entrenamiento, el numero de tokens, la licencia concreta ni los idiomas soportados. El repositorio ocupa 0,4 GB, lo que sugiere pesos en formato safetensors posiblemente cuantizados o parcialmente subidos, aunque no se especifica.
 
-La ficha que sigue se apoya en las caracteristicas conocidas del modelo base Qwen2.5-7B-Instruct y en los metadatos del repositorio, marcando explicitamente como "no disponible" todo aquello que el autor no ha documentado.
+La relevancia de este modelo es limitada en el momento actual: cuenta con cero descargas y cero likes, no tiene benchmarks publicados y la informacion tecnica es minima. Resulta util unicamente como ejemplo de pipeline de fine-tuning con TRL sobre Qwen2.5, pero no como modelo de produccion sin una evaluacion adicional por parte del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de Qwen2.5-7B-Instruct) |
-| Parametros totales | 7.600 millones (aproximado, segun modelo base; no verificado en el repo) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en el repositorio; el base Qwen2.5-7B-Instruct soporta hasta 131.072 tokens, pero el ajuste puede haberlo reducido |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en transformers; no hay GGUF ni AWQ publicados) |
-| Idiomas soportados | no disponible (el base Qwen2.5 soporta principalmente ingles y chino, con capacidades multilingues parciales) |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-7B-Instruct) |
+| Parametros totales | 7.000 millones (heredados del modelo base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base; no confirmada en la model card) |
+| Tipos de cuantizacion | no disponible (la model card no los documenta) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible (la model card indica "licence: license" sin especificar) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (segun tags del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-7B-Instruct: un transformer decoder-only denso con atencion de causal estandar, RoPE (Rotary Position Embeddings), normalizacion RMSNorm, activacion SwiGLU y atencion con query/key/value bias. El modelo base fue preentrenado con aproximadamente 18 billones de tokens y posteriormente alineado con SFT y DPO/RLHF por Alibaba, aunque estos detalles corresponden al modelo original y no al ajuste aqui descrito.
+El modelo es un fine-tuning por SFT del Qwen2.5-7B-Instruct, que emplea una arquitectura transformer densa con atencion por ventanas deslizantes y RoPE (rotary positional embeddings) para el manejo de contexto largo. El modelo base fue preentrenado por Alibaba con un corpus multilingue de hasta 18 billones de tokens y posteriormente alineado mediante instruccion y preferencias. El ajuste realizado por douglasdemaio utiliza TRL 0.26.2, Transformers 4.57.1, PyTorch 2.6.0+cu124, Datasets 4.3.0 y Tokenizers 0.22.2.
 
-Sobre el ajuste fino en si, la model card solo confirma que se utilizo SFT con TRL 0.26.2, Transformers 4.57.1, PyTorch 2.6.0+cu124, Datasets 4.3.0 y Tokenizers 0.22.2. No se especifica el dataset, el numero de ejemplos, los hiperparametros (learning rate, epochs, batch size, LoRA vs full fine-tuning), ni si se aplicaron tecnicas adicionales como DPO o RLHF. El tamano del repositorio (0,1 GB) es anormalmente pequeno para un modelo de 7.600 millones de parametros en safetensors (que en fp16 rondaria los 15 GB), lo que sugiere que los pesos podrian estar incompletos, cuantizados de forma agresiva o simplemente no subidos en su totalidad.
+No se dispone de informacion sobre el dataset de SFT empleado, el numero de pasos, la tasa de aprendizaje, el tamano del lote ni si se aplicaron tecnicas como LoRA o QLoRA. La model card no documenta hiperparametros ni composicion del dataset, lo que impide reproducir el entrenamiento. Tampoco se indica si se realizo RLHF o DPO posterior al SFT. La unica innovacion tecnica reseñable es el uso del ecosistema TRL y HF Jobs para el entrenamiento, lo que facilita la trazabilidad del pipeline pero no aporta mejoras arquitectonicas sobre el modelo base.
 
 ## Capacidades
 
-Las capacidades del modelo derivan del base Qwen2.5-7B-Instruct, sin que el ajuste SFT documente cambios funcionales:
-
-- Generacion de texto y razonamiento de proposito general heredados del base.
-- Generacion de codigo en multiples lenguajes, con soporte para tareas de completion e instruccion.
-- Matematicas y razonamiento aritmetico de nivel intermedio.
-- Soporte de tool calling / function calling (capacidad del base Qwen2.5-7B-Instruct, aunque no verificada tras el ajuste).
-- Capacidades multilingues parciales (principalmente ingles y chino en el base).
-- Formato de chat conversacional (roles user/assistant) segun el ejemplo de la model card.
-- No se documenta thinking mode, vision, audio ni capacidades especiales adicionales.
+- Generacion de texto conversacional multi-turno, heredada de Qwen2.5-7B-Instruct.
+- Razonamiento y resolucion de problemas matematicos de nivel medio, segun el modelo base.
+- Generacion de codigo en multiples lenguajes de programacion, con soporte para explicaciones y depuracion.
+- Soporte de tool calling / function calling, heredado del modelo base (no verificado en este fine-tuning).
+- Capacidad de agentes y razonamiento multi-paso, dependiente del dataset de SFT no documentado.
+- Capacidades multilingues: el modelo base soporta 29 idiomas, pero la model card no confirma que el fine-tuning las preserve.
+- No se documentan capacidades de vision ni audio (el modelo base es solo texto).
+- No se documenta un modo de razonamiento explicito (thinking mode) en el modelo base ni en el fine-tuning.
 
 ## Casos de uso
 
-Dado que el modelo no ha sido evaluado publicamente y su licencia no esta clara, los casos de uso deben considerarse potenciales y sujetos a validacion previa:
-
-- Prototipado de asistentes conversacionales: el modelo se puede desplegar con `transformers` y el pipeline de `text-generation` del ejemplo de la model card para experimentar con respuestas multi-turno.
-- Experimentacion academica con SFT: util como referencia para estudiar como un ajuste supervisado pequeno afecta al comportamiento de Qwen2.5-7B-Instruct.
-- Generacion de codigo en entornos controlados: heredando la capacidad del base, puede usarse para autocompletar o explicar fragmentos de codigo, siempre que se valide la salida.
-- Tareas de razonamiento y QA en ingles: apropiado para preguntas abiertas de tipo general, con la cautela de la falta de benchmarks.
-- Base para nuevos fine-tunings: al ser un modelo derivado, puede servir como punto de partida para otros experimentos con TRL.
-- Evaluacion comparativa de ajustes finos: util como caso de estudio en pipelines de evaluacion de modelos derivados.
-
-No se recomienda su uso en produccion sin antes verificar la integridad de los pesos, la licencia y el comportamiento real del modelo.
+- Prototipado de asistentes conversacionales: el modelo puede usarse como base para experimentar con pipelines de SFT sobre Qwen2.5, gracias a su integracion con Transformers y TRL.
+- Generacion de codigo en entornos de desarrollo: al heredar las capacidades de Qwen2.5-7B-Instruct, puede integrarse en editores o pipelines de CI/CD para sugerencias de codigo, siempre que se valide el comportamiento tras el fine-tuning.
+- Experimentacion academica con fine-tuning supervisado: sirve como ejemplo reproducible de entrenamiento con TRL y HF Jobs para investigadores que quieran replicar el pipeline.
+- Chatbots de dominio especifico: si el dataset de SFT estuviera orientado a un nicho concreto (no documentado), podria adaptarse a atencion al cliente o soporte tecnico, aunque requeriria evaluacion previa.
+- Generacion de documentacion tecnica: el modelo base es competente en redaccion estructurada; el fine-tuning podria haber especializado el estilo, pero no hay evidencia documentada.
+- Evaluacion comparativa de fine-tunings: util como caso de estudio para medir el impacto de SFT sobre Qwen2.5-7B-Instruct en tareas controladas.
+- Educacion y demos: al ser un modelo pequeno (7B), puede desplegarse en GPUs de consumo para talleres o demostraciones de fine-tuning.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye evaluaciones en la model card ni en los metadatos del repositorio, y no se han encontrado datos externos de rendimiento para este ajuste especifico.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 16 GB para los 7.600 millones de parametros, asumiendo pesos completos (el repo de 0,1 GB sugiere que esto no esta verificado).
-- VRAM estimada en cuantizacion 8 bits: aproximadamente 8-9 GB; en 4 bits: aproximadamente 4-5 GB (requiere cuantizar manualmente, ya que no hay versiones GGUF/AWQ publicadas).
-- GPU recomendadas: A100 40GB o H100 para fp16 sin cuantizar; RTX 4090 (24 GB) o RTX 3090 (24 GB) para fp16 o 8 bits; RTX 4070 Ti / 4080 (12-16 GB) para 8 bits o 4 bits.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas aplicando cuantizacion.
-- Opciones de despliegue: `transformers` con `pipeline` (segun la model card), y potencialmente vLLM, TGI o llama.cpp si se generan conversiones GGUF (no publicadas).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16: aproximadamente 14-16 GB (7B parametros a 2 bytes por parametro mas overhead de activaciones y cache KV).
+- VRAM estimada en cuantizacion 8 bits: aproximadamente 8-9 GB.
+- VRAM estimada en cuantizacion 4 bits (GPTQ/AWQ/GGUF Q4): aproximadamente 4-5 GB.
+- GPU recomendadas: NVIDIA A100 40GB, H100 80GB para produccion en FP16; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090 (24 GB) similar.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 4080 (16 GB) con cuantizacion 8 bits, y en RTX 3060 (12 GB) con cuantizacion 4 bits.
+- Opciones de despliegue: vLLM, TGI (Text Generation Inference), llama.cpp (previa conversion a GGUF), Ollama (previa conversion), Transformers con pipeline de text-generation.
+- Latencia y throughput estimados: no disponibles; dependen de la GPU y del backend. En una RTX 4090 con vLLM en FP16 se puede esperar un throughput del orden de 1.000-2.000 tokens/s en batch, pero no hay mediciones publicadas para este modelo concreto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| douglasdemaio/douglas-doug-l | 7.6B (aprox.) | no disponible | no disponible | Hugging Face, 0 descargas | Ajuste SFT sin documentar |
-| Qwen/Qwen2.5-7B-Instruct | 7.6B | 131.072 tokens (base) | Apache 2.0 (base) | Hugging Face, ampliamente usado | Modelo base original, con benchmarks publicos |
-| Mistral-7B-Instruct-v0.3 | 7.2B | 32.768 tokens | Apache 2.0 | Hugging Face, muy usado | Alternativa densa de tamano similar |
-| Llama-3.1-8B-Instruct | 8B | 131.072 tokens | Llama 3.1 Community License | Hugging Face, muy usado | Alternativa con licencia restrictiva para algunos usos |
-
-La comparacion con el base Qwen2.5-7B-Instruct es la mas directa: el ajuste no documenta mejoras medibles y carece de la licencia Apache 2.0 explicita del original. Frente a Mistral y Llama, la diferencia principal es la falta de benchmarks y de garantias legales.
+| douglas-doug-l | 7B | 32.768 (heredado) | no disponible | Hugging Face, 0 descargas | Fine-tuning SFT de Qwen2.5-7B-Instruct sin documentacion |
+| Qwen/Qwen2.5-7B-Instruct | 7B | 32.768 (extensible a 131.072) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base, documentado y con benchmarks publicados |
+| Meta-Llama-3.1-8B-Instruct | 8B | 128.000 | Llama 3.1 Community License | Hugging Face, muy usado | Alternativa con contexto mayor y licencia con restricciones comerciales |
+| Mistral-7B-Instruct-v0.3 | 7B | 32.768 | Apache 2.0 | Hugging Face, muy usado | Alternativa ligera con licencia permisiva |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia de que el ajuste SFT mejore o preserve las capacidades del base.
-- Licencia no especificada: la model card indica "licence: license" sin concretar, lo que impide determinar si el uso comercial esta permitido. El modelo base Qwen2.5-7B-Instruct es Apache 2.0, pero el autor no lo declara para este derivado.
-- Repositorio de 0,1 GB: posiblemente los pesos esten incompletos o en un formato no estandar; verificar antes de descargar.
-- Riesgo de alucinacion: inherente a los modelos de 7B, sin evaluacion especifica que lo cuantifique.
-- Sesgos: no documentados; heredados del corpus de preentrenamiento del base Qwen2.5.
-- Idiomas: no se declaran; el base tiene mejor rendimiento en ingles y chino que en castellano.
-- Sin dataset de entrenamiento documentado: imposible auditar que comportamientos se han reforzado o eliminado.
-- Sin soporte de la comunidad: cero descargas y cero likes, sin issues ni discusiones.
-- No apto para produccion sin validacion previa exhaustiva.
+- La model card no documenta el dataset de SFT, por lo que se desconoce que sesgos o comportamientos especificos puede haber introducido el fine-tuning.
+- Riesgo de alucinacion inherente al modelo base Qwen2.5-7B-Instruct, no mitigado ni evaluado en este fine-tuning.
+- Licencia no especificada: no se puede garantizar el uso comercial sin consultar al autor o al modelo base (Qwen2.5-7B-Instruct es Apache 2.0, pero el fine-tuning no declara licencia).
+- Idiomas soportados no confirmados: el fine-tuning podria haber degradado el multilingüismo del modelo base.
+- Sin benchmarks publicados: no hay evidencia de que el fine-tuning mejore al modelo base en ninguna tarea.
+- Cero descargas y cero likes: no hay validacion comunitaria ni reportes de uso en produccion.
+- El repositorio ocupa solo 0,4 GB, lo que podria indicar pesos incompletos, cuantizados o un error de subida; conviene verificar la integridad antes de usarlo.
+- No se documenta si se aplicaron tecnicas de seguridad (RLHF, DPO, filtrado de datos) tras el SFT.
+- Fecha de creacion futurista (2026-11-08) en los metadatos: posible error de marca de tiempo que genera dudas sobre la trazabilidad del repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/douglasdemaio/douglas-doug-l
+- Hugging Face: https://huggingface.co/douglasdemaio/douglas-doug-l
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Libreria TRL: https://github.com/huggingface/trl
-- Perfil del autor en Hugging Face (referencia encontrada en la busqueda, no verificada como el mismo autor): https://huggingface.co/ddemaio
+- Repositorio TRL: https://github.com/huggingface/trl
+- Documentacion de TRL: https://huggingface.co/docs/trl

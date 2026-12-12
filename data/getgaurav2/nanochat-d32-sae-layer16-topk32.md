@@ -2,11 +2,11 @@
 
 ## Resumen
 
-nanochat-d32-sae-layer16-topk32 es un autoencoder disperso (SAE, *sparse autoencoder*) entrenado sobre las activaciones internas del modelo nanochat-d32 (1.88B parametros, de karpathy), concretamente sobre la salida residual de la capa 16. No es un modelo generativo: es una herramienta de interpretabilidad mecanistica cuyo objetivo es descomponer las representaciones internas del modelo base en caracteristicas dispersas y, en principio, mas interpretables para un humano. Lo desarrolla el usuario getgaurav2 y se publica bajo licencia MIT.
+nanochat-d32-sae-layer16-topk32 es un autoencoder disperso (SAE, sparse autoencoder) entrenado sobre las activaciones internas del modelo karpathy/nanochat-d32, un transformer de 1.88B parametros. No es un modelo generativo: es una herramienta de interpretabilidad mecanistica cuyo objetivo es descomponer las activaciones residuales de la capa 16 en caracteristicas monosenmanticas y dispersas, facilitando el analisis de que representa internamente el modelo base.
 
-La relevancia de este artefacto es acotada y muy especifica: sirve para investigar que representa nanochat-d32 en una capa concreta, no para desplegar aplicaciones. La arquitectura es TopK (k=32) con un cuello de botella de 2048 a 8192 dimensiones y vuelta a 2048. Se entreno con 50.000 activaciones extraidas de WikiText-103 durante 3 epocas, alcanzando una perdida de entrenamiento de 0.445 y una varianza explicada del 57,3%, con 2186 de las 8192 caracteristicas activas (27%).
+El SAE emplea una arquitectura TopK con k=32, expandiendo las 2048 dimensiones residuales del modelo base a un diccionario de 8192 caracteristicas latentes. Se entreno durante 3 epocas sobre 50.000 activaciones extraidas de WikiText-103, alcanzando una perdida de entrenamiento de 0.446934 y una varianza explicada del 57,3%. De las 8192 caracteristicas, 2176 (27%) permanecen activas tras el entrenamiento.
 
-El repositorio ocupa 0.1 GB y no registra descargas ni likes en el momento de la consulta. Su valor practico depende por completo de la existencia y el acceso al modelo base nanochat-d32 y al codigo de entrenamiento nanochat-SAE, que no se distribuyen en este repositorio.
+Su relevancia es acotada pero especifica: cubre un hueco practico para quien quiera hacer analisis de circuitos o feature steering sobre nanochat-d32 sin tener que entrenar un SAE desde cero. El repositorio ocupa 0,3 GB y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
@@ -15,82 +15,86 @@ El repositorio ocupa 0.1 GB y no registra descargas ni likes en el momento de la
 | Arquitectura | Autoencoder disperso TopK (k=32) sobre activaciones residuales |
 | Parametros totales | no disponible (dimensiones 2048 → 8192 → 2048) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje generativo) |
-| Tipos de cuantizacion | no disponible (checkpoint en PyTorch, presumiblemente float32/bfloat16) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no aplica (herramienta de interpretabilidad, no modelo generativo) |
+| Tipos de cuantizacion | no disponible (checkpoint en punto flotante, presumiblemente fp32/fp16) |
+| Idiomas soportados | no disponible (heredados del dataset WikiText-103, predominantemente ingles) |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch (`sae_final.pt`) con `config`, `sae_state_dict`, `act_mean` y `act_std` |
+| Formato de pesos | checkpoint PyTorch (`.pt`, `sae_final.pt`) |
+| Modelo base | karpathy/nanochat-d32 (1.88B parametros, bfloat16) |
+| Capa objetivo | 16 (`blocks.16.hook_resid_post`) |
+| Varianza explicada | 57,3% |
+| Caracteristicas vivas | 2176 / 8192 (27%) |
+| Tamano del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El SAE sigue la formulacion TopK: una capa de codificacion que proyecta las activaciones residuales de 2048 dimensiones a un espacio latente sobredimensionado de 8192, seguida de una activacion que retiene unicamente las k=32 caracteristicas de mayor magnitud, y una capa de decodificacion de vuelta a 2048. El punto de extraccion es `blocks.16.hook_resid_post` del modelo nanochat-d32, es decir, la salida residual tras el bloque 16.
+El SAE sigue la formulacion TopK: una proyeccion lineal de 2048 a 8192 dimensiones, una funcion de activacion que retiene solo las k=32 caracteristicas de mayor magnitud (en lugar de una penalizacion L1), y una proyeccion de vuelta a 2048 dimensiones para la reconstruccion. Esta variante evita el ajuste fino del coeficiente de esparsidad tipico de los SAE basados en L1 y proporciona un numero fijo de caracteristicas activas por token, lo que simplifica el analisis.
 
-El entrenamiento utilizo 50.000 activaciones recogidas de WikiText-103 durante 3 epocas. La perdida final de entrenamiento fue 0.445407 y la varianza explicada del 57,3%, un valor moderado que indica que la reconstruccion captura algo mas de la mitad de la varianza de las activaciones. Solo 2186 de las 8192 caracteristicas (27%) permanecen activas, lo que sugiere cierta muerte de caracteristicas (*feature death*), un fenomeno habitual en SAE con presupuestos de entrenamiento limitados. No se documentan tecnicas de regularizacion adicionales, inicializacion, tasa de aprendizaje ni estrategia de resampling.
-
-El uso requiere normalizar las activaciones con `act_mean` y `act_std` incluidos en el checkpoint antes de pasarlas por el SAE; omitir esta normalizacion invalida la reconstruccion y las caracteristicas extraidas.
+El entrenamiento se realizo sobre 50.000 activaciones recogidas de WikiText-103 en la salida residual posterior del bloque 16 del modelo nanochat-d32, durante 3 epocas. Las activaciones se normalizan con media y desviacion tipica almacenadas en el checkpoint (`act_mean`, `act_std`), paso imprescindible antes de la inferencia. El codigo de entrenamiento proviene del repositorio nanochat-SAE de SolshineCode. No se documentan en la model card el uso de RLHF, DPO ni otras tecnicas de alineamiento, ya que no aplican a este tipo de artefacto.
 
 ## Capacidades
 
-- Extraccion de caracteristicas dispersas de las activaciones residuales de la capa 16 de nanochat-d32.
-- Reconstruccion de activaciones a partir de una representacion latente dispersa de 32 dimensiones activas.
-- Analisis de interpretabilidad mecanistica: identificacion de direcciones latentes asociadas a patrones en las activaciones del modelo base.
-- Calculo de metricas de reconstruccion (perdida, varianza explicada) por parte del propio modulo `TopKSAE`.
-- No genera texto, no razona, no ejecuta codigo, no soporta tool calling ni agentes, no procesa vision ni audio.
-- No tiene capacidades multilingues propias; el unico idioma implicito es el del corpus de calibracion (WikiText-103, predominantemente ingles).
+- Descomposicion de activaciones residuales de la capa 16 de nanochat-d32 en 8192 caracteristicas latentes.
+- Extraccion de caracteristicas dispersas con k=32 activas por token, util para analisis de monosenmanticidad.
+- Reconstruccion de activaciones con una varianza explicada del 57,3%.
+- Base para feature steering, ablacion de caracteristicas y analisis de circuitos sobre el modelo base.
+- Integracion con el ecosistema nanochat-SAE mediante las clases `SAEConfig` y `TopKSAE`.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente una herramienta de interpretabilidad.
 
 ## Casos de uso
 
-- Analisis de interpretabilidad de una capa concreta: cargar el SAE, extraer activaciones de `blocks.16.hook_resid_post` de nanochat-d32 sobre un conjunto de prompts y examinar que caracteristicas latentes se activan, para estudiar que informacion codifica el modelo en esa profundidad.
-- Deteccion de caracteristicas asociadas a conceptos: buscar direcciones latentes que se activen de forma consistente ante categorias lexicas o sintacticas concretas y correlacionarlas con tokens del corpus de entrada.
-- Estudio de *feature death*: analizar la distribucion de activaciones de las 2186 caracteristicas vivas frente a las 6006 inactivas para evaluar la eficiencia del entrenamiento con TopK y proponer mejoras en el pipeline.
-- Comparacion de capas: entrenar o cargar SAE de otras capas del mismo modelo base y contrastar la varianza explicada y el numero de caracteristicas vivas para localizar donde se concentra la informacion interpretable.
-- Investigacion academica sobre SAE: usar este checkpoint como referencia reproducible (MIT, pesos publicos) en experimentos que comparen arquitecturas TopK frente a alternativas como JumpReLU o Gated SAE.
-- Auditoria de representaciones: inspeccionar si el modelo base codifica sesgos o asociaciones indeseadas en la capa 16 mediante la activacion de caracteristicas latentes ante conjuntos de prompts controlados.
+- Analisis de caracteristicas en investigacion de interpretabilidad: cargar el SAE sobre activaciones de la capa 16 de nanochat-d32 para identificar que direcciones del espacio residual se activan ante categorias semanticas concretas (sintaxis, entidades, topicos).
+- Feature steering controlado: modificar la magnitud de caracteristicas especificas antes de la reconstruccion para observar cambios en la salida del modelo base, con la ventaja de disponer de un diccionario fijo de 8192 caracteristicas y k=32 activas.
+- Ablacion de caracteristicas para estudiar circuitos: desactivar caracteristicas concretas y medir el impacto en la perplexidad o en tareas downstream de nanochat-d32, aislando componentes responsables de comportamientos especificos.
+- Auditoria de sesgos internos: examinar que caracteristicas se activan con mayor frecuencia en textos de dominios sensibles, aprovechando que el SAE se entreno sobre WikiText-103 y ofrece una vision del espacio latente del modelo base.
+- Docencia y reproduccion de experimentos: al ser un artefacto pequeno (0,3 GB) y con codigo publico en nanochat-SAE, sirve para que investigadores noveles reproduzcan el flujo completo de entrenamiento e inspeccion de un SAE TopK.
+- Comparacion de SAE sobre distintas capas o modelos: el mismo pipeline permite entrenar SAE analogos en otras capas de nanochat-d32 y contrastar la varianza explicada y el numero de caracteristicas vivas como metrica de calidad de la representacion.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Perdida de entrenamiento (mejor) | 0.445407 |
+| Perdida de entrenamiento (mejor) | 0.446934 |
 | Varianza explicada | 57,3% |
-| Caracteristicas vivas | 2186 / 8192 (27%) |
+| Caracteristicas vivas | 2176 / 8192 (27%) |
 | Epocas | 3 |
 | Activaciones de entrenamiento | 50.000 (WikiText-103) |
+| k (TopK) | 32 |
 
 No se han publicado resultados de benchmarks comparativos con otros SAE en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 0.1 GB, por lo que la inferencia del SAE cabe holgadamente en cualquier GPU consumer con 2 GB o mas de VRAM; el cuello de botella real es el modelo base nanochat-d32 (1.88B parametros), que en bfloat16 requiere aproximadamente 3,8 GB solo para pesos.
-- GPU recomendadas: cualquier GPU con soporte CUDA moderna (RTX 3060 12 GB, RTX 4090, A100, H100) es suficiente para el SAE; para el modelo base se recomienda al menos 8 GB de VRAM en bfloat16 con margen para activaciones y cache.
-- Cabe en GPU consumer: si, el SAE en cualquier GPU consumer; el modelo base en GPUs de 8 GB o mas en bfloat16.
-- Opciones de despliegue: el SAE se carga con PyTorch puro (`torch.load` + `TopKSAE`); no aplica vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo.
-- Latencia y throughput: no disponibles; dependen del coste de extraer activaciones del modelo base, no del SAE, que es una operacion de dos proyecciones lineales.
+- VRAM estimada para inferencia: inferior a 1 GB. El checkpoint ocupa 0,3 GB y las dimensiones del SAE (2048 → 8192 → 2048) implican aproximadamente 33,5 millones de parametros por matriz, manejables en CPU.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante) es suficiente; tambien funciona en CPU para cargas por lotes pequenas.
+- Cabe en GPU consumer: si, sin restricciones practicas.
+- Opciones de despliegue: carga directa con PyTorch segun el snippet de la model card (`torch.load` + `TopKSAE`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles. Dependen del modelo base nanochat-d32, que debe ejecutarse en paralelo para extraer las activaciones de la capa 16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Capa | Arquitectura | Latente | Varianza explicada | Licencia |
+| Modelo | Base | Capa | Arquitectura | Caracteristicas | Varianza explicada | Licencia |
 |---|---|---|---|---|---|---|
-| nanochat-d32-sae-layer16-topk32 | nanochat-d32 (1.88B) | 16 | TopK (k=32) | 8192 | 57,3% | MIT |
-| SAE de GPT-2 small (referencia habitual) | GPT-2 small (124M) | variable | TopK / JumpReLU | 24576 | no disponible | MIT |
-| SAE de Gemma-2-2B (Gemma Scope) | Gemma-2-2B | multiple | JumpReLU | variable | no disponible | Gemma Terms of Use |
+| nanochat-d32-sae-layer16-topk32 | nanochat-d32 (1.88B) | 16 | TopK (k=32) | 8192 (2176 vivas) | 57,3% | MIT |
+| SAE de GPT-2 small (referencia OpenAI) | GPT-2 small | residual | TopK / L1 | variable | no disponible | MIT |
+| SAE de Gemma Scope | Gemma 2 | multiples | JumpReLU | variable | no disponible | Gemma Terms |
+| SAE de Llama Scope | Llama 3.1 8B | multiples | JumpReLU | variable | no disponible | Llama 3.1 |
 
-No se dispone de datos publicados que permitan una comparacion cuantitativa directa con otros SAE en la informacion proporcionada.
+No se dispone de datos publicados que permitan una comparacion cuantitativa directa con estos SAE de referencia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no puede usarse para generacion, razonamiento ni ninguna tarea de inferencia directa.
-- Solo cubre la capa 16 de nanochat-d32; no representa el comportamiento global del modelo base.
-- Varianza explicada del 57,3%: la reconstruccion es parcial y las caracteristicas extraidas no capturan toda la informacion de la activacion original.
-- Solo 27% de caracteristicas vivas: la mayoria de las 8192 direcciones latentes no se activan, lo que limita la cobertura del espacio de representaciones.
-- Entrenado con solo 50.000 activaciones de WikiText-103 (ingles, dominio enciclopedico): probable sesgo hacia ese dominio y escasa representacion de otros idiomas o registros.
-- Requiere normalizacion explicita con `act_mean` y `act_std`; sin ella los resultados son invalidos.
-- Depende de codigo externo (`nanochat-SAE`, repositorio de GitHub) y del modelo base `karpathy/nanochat-d32`, no incluidos en este repositorio.
-- No se documentan sesgos especificos ni evaluaciones de robustez; cualquier conclusion sobre sesgos del modelo base extraida de este SAE debe tratarse como preliminar.
-- Licencia MIT permite uso comercial del SAE, pero el modelo base nanochat-d32 tiene su propia licencia que debe verificarse por separado.
+- Solo cubre la capa 16 del modelo nanochat-d32; no es transferible a otras capas ni a otros modelos sin reentrenamiento.
+- La varianza explicada del 57,3% es moderada: una parte significativa de la informacion de las activaciones no se reconstruye, lo que limita la fidelidad del analisis.
+- Solo el 27% de las caracteristicas (2176 de 8192) permanecen vivas, lo que reduce la cobertura efectiva del diccionario y sugiere que el entrenamiento podria beneficiarse de mas datos o ajustes de hiperparametros.
+- El entrenamiento se realizo sobre solo 50.000 activaciones de WikiText-103, un corpus predominantemente en ingles; el SAE puede representar deficientemente dominios o idiomas no cubiertos.
+- No es un modelo generativo: no debe usarse para producir texto, codigo ni respuestas, y no soporta tool calling ni agentes.
+- Riesgo de interpretacion erronea de caracteristicas: la monosenmanticidad no esta garantizada y las etiquetas asignadas manualmente a caracteristicas pueden no reflejar su funcion real.
+- Uso comercial permitido por la licencia MIT, pero la utilidad practica esta limitada a investigacion en interpretabilidad sobre el modelo base.
+- La fecha de creacion del repositorio (2026) y la ausencia de descargas y likes indican que el artefacto no ha sido validado por la comunidad; conviene verificar la reproducibilidad antes de usarlo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/getgaurav2/nanochat-d32-sae-layer16-topk32
+- Repositorio Hugging Face: https://huggingface.co/getgaurav2/nanochat-d32-sae-layer16-topk32
 - Modelo base: https://huggingface.co/karpathy/nanochat-d32
-- Repositorio de entrenamiento: https://github.com/SolshineCode/nanochat-SAE
+- Repositorio de entrenamiento nanochat-SAE: https://github.com/SolshineCode/nanochat-SAE

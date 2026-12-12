@@ -2,104 +2,107 @@
 
 ## Resumen
 
-Matcha-TTS-PL-v2 es un modelo de síntesis de voz (text-to-speech) en polaco desarrollado por el usuario machinekind, publicado bajo licencia cc-by-sa-4.0. Se trata de la segunda version de Matcha-TTS-PL y consiste en una destilacion de VoxCPM2, un sistema TTS autorregresivo de 2 000 millones de parametros, sobre una unica voz sintetica denominada fav2. El modelo acustico emplea 20,9 millones de parametros y una arquitectura Matcha-TTS no autorregresiva basada en flow-matching, acoplada a un vocoder HiFi-GAN, lo que le permite funcionar en tiempo real en una GPU pequena o incluso en un navegador.
+Matcha-TTS-PL-v2 es un modelo de síntesis de voz (text-to-speech) en polaco desarrollado por el usuario machinekind, diseñado específicamente para un robot humanoide. Se trata de un modelo compacto de tipo Matcha-TTS, una arquitectura no autorregresiva basada en flow matching, con tan solo 20,9 millones de parámetros en el modelo acústico, complementado por un vocoder HiFi-GAN. El modelo se ha destilado a partir de VoxCPM2, un sistema TTS de 2.000 millones de parámetros, lo que permite obtener una calidad de voz razonable en un paquete extremadamente ligero que funciona en tiempo real en una GPU pequeña o incluso en un navegador.
 
-Su relevancia reside en tres aspectos concretos: primero, ofrece una voz unica disenada a partir de una descripcion textual con VoxCPM2 (OpenBMB, Apache-2.0), congelada como cache de prompt y no clonada de una persona real (similitud con el lector de referencia mas cercano de 0,83); segundo, cubre polaco moderno orientado a un asistente humanoide con 13,1 horas de habla de entrenamiento repartidas en 18 dominios cotidianos; y tercero, resuelve el code-switching polaco-ingles detectando automaticamente palabras inglesas dentro de frases polacas y fonemizandolas con espeak-ng en-us, sin necesidad de diccionario de pronunciacion.
+La versión v2 introduce dos cambios fundamentales respecto a la v1: por un lado, el entrenamiento se ha realizado con datos conversacionales (lo que un robot dice a una persona: reacciones, preguntas, turnos cortos y largos en ocho temáticas cotidianas) en lugar de pasajes informativos multi-frase; por otro, incorpora un predictor de duraciones estocástico basado en flow matching que sustituye al predictor determinista de Matcha, generando un ritmo más natural y menos metronómico. El modelo se distribuye con dos voces sintéticas (masculina y femenina), cada una con su propio vocoder ajustado, y soporta code-switching: las palabras en inglés dentro de frases en polaco se leen en inglés.
 
-El modelo se distribuye principalmente en formato ONNX (grafos de 4 y 2 pasos ODE) junto a un checkpoint de PyTorch y los pesos del vocoder. La salida de audio es de 22,05 kHz y el tempo por defecto es 0,8 (parametro `length_scale`). La model card reporta un WER de 1,3 % y un UTMOS de 3,40 en 12 frases de validacion, valores cercanos al docente de 2 000 millones de parametros (UTMOS 3,68).
+La relevancia de este modelo radica en su extrema eficiencia: con solo 20,9 M de parámetros y un grafo ONNX que integra modelo acústico y vocoder, es adecuado para despliegues en hardware limitado (robots, dispositivos embebidos, navegador) manteniendo una calidad de voz competitiva según las métricas reportadas (UTMOS22 en torno a 3,65, WER inferior al 4 % y similitud de voz superior a 0,85). La licencia CC-BY-SA-4.0 permite uso comercial con atribución y compartir igual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha-TTS no autorregresiva con flow-matching (pasos ODE configurables) + vocoder HiFi-GAN v1 |
-| Parametros totales | 20,9 M (modelo acustico); modelo docente VoxCPM2 de 2 000 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; procesa pasajes de 10-25 s (dos tercios del entrenamiento) |
-| Tipos de cuantizacion | no disponible (se distribuyen grafos ONNX sin cuantizacion especificada) |
-| Idiomas soportados | polaco (pl); palabras inglesas incrustadas en frases polacas (code-switching) |
+| Arquitectura | Matcha-TTS (transformer no autorregresivo con flow matching) + vocoder HiFi-GAN |
+| Parametros totales | 20,9 M (modelo acústico) + vocoder HiFi-GAN |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, entrada por fonemas) |
+| Tipos de cuantizacion | ONNX (grafo completo); versión int8 y streaming en Matcha-TTS-PL-Edge-v2 |
+| Idiomas soportados | pl (polaco), con code-switching a inglés para palabras inglesas |
 | Licencia | cc-by-sa-4.0 |
-| Formato de pesos | ONNX (`onnx/matcha_pl_t4.onnx`, `onnx/matcha_pl_t2.onnx`), checkpoint PyTorch (`model/matcha_pl_v2.ckpt`), vocoder HiFi-GAN (`vocoder/generator_fav2`) |
+| Formato de pesos | ONNX (modelo acústico + vocoder en un grafo), PyTorch checkpoint (.ckpt), HiFi-GAN generator |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Matcha-TTS, un esquema no autorregresivo de flow-matching que genera espectrogramas mel a partir de embeddings de fonemas mediante un numero reducido de pasos ODE (se publican grafos de 4 y 2 pasos). El modelo acustico tiene 20,9 millones de parametros y se complementa con un vocoder HiFi-GAN de arquitectura universal v1 afinado especificamente sobre la voz fav2. La entrada son identificadores de fonemas (`x`), longitudes (`x_lengths`), dos escalas de control —temperatura y `length_scale` (tempo)— y un embedding de hablante de 64 dimensiones (`spk_emb`); la salida es onda de audio a 22,05 kHz.
+El modelo sigue la arquitectura Matcha-TTS, un modelo de síntesis de voz no autorregresivo basado en flow matching que genera mel-espectrogramas a partir de fonemas. La innovación principal de la v2 es el predictor de duraciones estocástico: en lugar del predictor determinista de Matcha, que promedia los tiempos y produce un ritmo regular tipo metrónomo, se emplea un predictor de duraciones basado en flow matching (10 pasos de Euler, integrado en el grafo ONNX) que muestrea el ritmo de cada enunciado. La temperatura media se calibra para igualar la del predictor determinista, y ambos se distribuyen. El vocoder HiFi-GAN se ha ajustado específicamente sobre los mel-espectrogramas de este modelo, y las estadísticas de mel de los datos de entrenamiento se incluyen en el checkpoint (la v1 conservaba las del warm start, unos 15 dB demasiado bajas, compensadas por su vocoder).
 
-El entrenamiento parte de Matcha-TTS-PL v1 como modelo objetivo y una fila de hablante nueva inicializada desde el lector real mas cercano. El conjunto de datos consta de 6 493 clips y 13,1 horas generadas por VoxCPM2 con la voz congelada fav2 (anclaje y continuacion, 10 pasos de difusion); cada clip fue filtrado con Whisper (coincidencia de texto), UTMOS >= 3,2 y similitud de hablante >= 0,80, con hasta tres tomas por frase. Las fuentes de texto (NKJP, Wikinews, KPWr, ParlaMint, OpenAssistant, Wikibooks, Wikivoyage y transcripciones de YouTube revisadas) fueron revisadas y completadas por Claude. El fine-tune de Matcha se hizo en 10 000 pasos, batch 64, learning rate 5e-5, bf16, sobre una RTX 6000 Ada (aproximadamente 1,5 horas); la calidad se estabilizo a partir de los 5 000 pasos. El vocoder se entreno durante 30 000 pasos con learning rate 2e-5 usando los mels teacher-forced del checkpoint de 10 k emparejados con el audio de VoxCPM2.
+El entrenamiento se realizó durante 20.000 pasos (frente a los 7.500 de la v1) sobre el dataset polish-synthetic-speech-voxcpm2-v2, compuesto por habla sintética generada con VoxCPM2 a classifier-free guidance 2.5. Los datos son conversacionales: lo que un robot dice a una persona, con reacciones, preguntas y turnos de distinta longitud en ocho temáticas cotidianas. Las voces son sintéticas, diseñadas a partir de descripciones textuales con VoxCPM2 (OpenBMB, Apache-2.0) y congeladas como cachés de prompt; no son grabaciones ni clones de personas reales. El modelo base es Matcha-TTS-PL-Pretrain.
 
 ## Capacidades
 
-- Sintesis de voz en polaco moderno orientada a un asistente humanoide, con cobertura de 18 dominios cotidianos.
-- Deteccion automatica de palabras inglesas dentro de frases polacas y su fonemizacion con espeak-ng en-us; el resto de la frase se fonemiza con espeak-ng pl.
-- Soporte de code-switching sin diccionario de pronunciacion para prestamos y marcas comunes (por ejemplo, "Po meetingu wysle ci feedback na maila").
-- Planificacion de prosodia a lo largo de varias frases, gracias a que dos tercios de los datos de entrenamiento son pasajes de 10 a 25 s.
-- Vocoder HiFi-GAN afinado sobre la voz fav2 con audio real del docente como ground truth.
-- Control de la generacion mediante los parametros temperatura y `length_scale` (tempo), con valor por defecto de 0,8.
-- Estilos: 18 embeddings de estilo disponibles (el estilo 7 corresponde al neutro).
-- Salida de audio a 22,05 kHz directamente desde los grafos ONNX.
-- Ejecucion en navegador mediante el space oficial (portado a JS/WASM, con fonemas que reproducen el entrenamiento caracter a caracter en 300 frases de prueba).
-- No dispone de tool calling, function calling, agentes ni capacidades de vision o audio de entrada; es exclusivamente un modelo de texto a voz.
+- Síntesis de voz en polaco de alta calidad con dos voces sintéticas (masculina y femenina).
+- Generación de habla conversacional: reacciones, preguntas y turnos cortos y largos en ocho temáticas cotidianas.
+- Ritmo estocástico configurable: el predictor de duraciones muestrea el ritmo por fonema, con la posibilidad de fijar la semilla (z_dur) para repetir una renderización.
+- Modo determinista alternativo, con temporización regular, distribuido junto al estocástico.
+- Code-switching: las palabras en inglés dentro de frases en polaco se pronuncian en inglés.
+- Control de estilo mediante embedding de estilo incluido en voices.json.
+- Control de temperatura, length_scale (velocidad) y dur_temperature mediante el parámetro scales.
+- Inferencia en tiempo real en GPU pequeña o en navegador gracias al grafo ONNX completo (modelo acústico + vocoder).
+- Salida de audio a 22,05 kHz.
+- No soporta tool calling, agentes ni razonamiento multi-paso; es un modelo puramente TTS.
 
 ## Casos de uso
 
-- Asistente de voz en polaco para aplicaciones de atencion al cliente: el modelo puede generar respuestas habladas multi-frase con prosodia planificada entre frases, adecuado para flujos conversacionales donde se encadenan varias oraciones.
-- Interfaces de robot humanoide o kiosco interactivo: la voz fav2 esta disenada como voz de asistente humanoide y el modelo funciona en tiempo real en una GPU pequena, lo que permite integrarlo en hardware embebido.
-- Lectura de contenido tecnologico con terminologia inglesa: al detectar y fonemizar palabras inglesas dentro del polaco, resulta adecuado para articulos, documentacion o noticias donde aparecen prestamos como "meeting", "feedback" o nombres de marcas.
-- Audiolibros y narracion de textos polacos largos: la planificacion de prosodia en pasajes de 10 a 25 s permite mantener coherencia entonativa en parrafos extensos (WER de 1,3 % en validacion).
-- Sistemas de accesibilidad (lectores de pantalla) en entornos web: la disponibilidad de ONNX permite ejecucion en navegador mediante WASM sin depender de servicios en la nube.
-- Prototipado rapido de productos de voz en polaco: el bajo coste computacional (20,9 M de parametros, menos de 1 GB estimado con el vocoder) facilita iterar en portatiles o Mac sin GPU dedicada.
-- Generacion de avisos y notificaciones habladas de una sola voz consistente: al estar congelada la voz fav2 como cache de prompt, todas las locuciones mantienen la misma identidad vocal, util para asistentes de marca.
-- Integracion en pipelines de sintesis por lotes: el formato ONNX facilita ejecutar la inferencia con ONNX Runtime en servidor (CPU o GPU) para producir audio de forma reproducible.
+- Voz para robot humanoide: el modelo se diseñó para que un robot se comunique con personas en polaco; su tamaño reducido (20,9 M de parámetros) y su inferencia en tiempo real permiten ejecutarlo en el hardware embebido del robot con respuestas conversacionales naturales.
+- Asistentes de voz en dispositivos embebidos: gracias al grafo ONNX completo y a la variante Edge con int8 y streaming, puede desplegarse en Raspberry Pi o Jetson para dar voz a asistentes locales sin conexión.
+- Síntesis de voz en navegador: el formato ONNX y el reducido tamaño del modelo permiten ejecutar la síntesis en el cliente mediante WebAssembly u ONNX Runtime Web, sin enviar texto a un servidor.
+- Atención al cliente automatizada en polaco: el entrenamiento con datos conversacionales (preguntas, reacciones, turnos cortos y largos) lo hace adecuado para generar respuestas habladas en sistemas de IVR o chatbots de voz.
+- Contenido educativo y de accesibilidad: lectura en voz alta de materiales en polaco con un ritmo natural y variable, útil para lectores de pantalla y aplicaciones de accesibilidad.
+- Prototipado rápido de interfaces de voz: la posibilidad de fijar z_dur para repetir una renderización y el control de temperatura y velocidad facilitan las pruebas A/B de locuciones en desarrollo de producto.
+- Generación de diálogos para robótica social: las ocho temáticas cotidianas del dataset y la variabilidad de ritmo permiten producir interacciones habladas menos monótonas en robots de compañía.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en 12 frases de validacion, ejecucion en CPU de Mac, 4 pasos ODE y temperatura 0,8:
+Resultados reportados en la model card para 12 frases held-out, cadena ONNX completa, 4 pasos ODE, temperatura 0,8, tempo 0,8, estilo neutro, CPU de Mac; UTMOS22, tasa de error de letras con Whisper large-v3-turbo y similitud Resemblyzer:
 
-| Sistema | UTMOS (mayor mejor) | WER de Whisper (menor mejor) | Similitud con fav2 (mayor mejor) |
+| Voz | v2 estocástico (UTMOS / WER / similitud) | v2 determinista (UTMOS / WER / similitud) | v1 (UTMOS / WER / similitud) |
 |---|---|---|---|
-| Docente VoxCPM2 (2 000 M, autorregresivo) | 3,68 | 1,3 % | 0,883 |
-| v2 (este modelo + su vocoder) | 3,40 | 1,3 % | 0,850 |
-| v1 con la ranura de la nueva voz, antes del fine-tune | 2,91 | 2,7 % | 0,725 |
+| male_voxcpm_2 | 3,65 / 2,7 % / 0,858 | 3,74 / 2,7 % / 0,862 | 3,42 / 2,7 % / 0,853 |
+| female_voxcpm_2 | 3,63 / 4,0 % / 0,909 | 3,62 / 2,7 % / 0,912 | 3,27 / 3,4 % / 0,910 |
 
-Notas del autor: el WER de Whisper cuenta tambien su propia ortografia; los dos "errores" del docente corresponden a "krutki" por *krótki* y "HWSR" por el nombre del robot. En cuanto a la velocidad de habla, el tempo por defecto publicado es 0,8 (`length_scale`); a 1,0, la version v2 habla aproximadamente un 19 % mas despacio que el docente.
+Resultados sobre 92 textos conversacionales held-out (276 clips, 3 semillas, error estándar ≈ 0,02), voz male_voxcpm_2, misma cadena para los tres modelos:
+
+| Modelo | Puerta de calidad | CER | UTMOS22 | UTMOSv2 | Similitud | Rango de tono (st) | Variación de tempo (CV) |
+|---|---|---|---|---|---|---|---|
+| Matcha-TTS-PL (v1) | 92 % | 0,5 % | 3,59 | 2,87 | 0,857 | 18,1 | 0,114 |
+| v2, duraciones deterministas | 91 % | 0,7 % | 3,63 | 2,89 | 0,855 | 18,3 | 0,104 |
+| v2, duraciones estocásticas | 92 % | 1,0 % | 3,66 | 3,00 | 0,860 | 19,2 | 0,115 |
+
+Comparación estocástico frente a determinista en la cadena completa con 4 pasos: male_voxcpm_2 3,75 frente a 3,72; female_voxcpm_2 3,69 frente a 3,68 (UTMOS22). La diferencia principal está en el ritmo, no en la calidad global.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo acustico tiene 20,9 M de parametros; solo los pesos en fp32 ocupan en torno a 84 MB y, sumados al vocoder HiFi-GAN, el conjunto queda por debajo de 1 GB (estimacion a partir del recuento de parametros; no se publica una cifra exacta de VRAM).
-- GPU recomendadas: el autor uso una RTX 6000 Ada para el fine-tune; para inferencia la model card indica que funciona en tiempo real en una GPU pequena. No se especifican modelos concretos de GPU para produccion.
-- GPU de consumo: si, cabe en GPU de consumo e incluso en CPU y en navegador (el propio autor lo ejecuta en CPU de Mac y ofrece un space en navegador).
-- Opciones de despliegue: ONNX Runtime en Python (grafos `matcha_pl_t4.onnx` o `matcha_pl_t2.onnx`), port a JavaScript/WASM en navegador mediante el space oficial, y checkpoint de PyTorch (`model/matcha_pl_v2.ckpt`).
-- Latencia y throughput: la model card indica ejecucion en tiempo real y permite elegir entre 2 o 4 pasos ODE (menos pasos implican menor coste). No se publican cifras concretas de latencia (ms) ni de throughput (caracteres o segundos de audio por segundo de computo).
+- VRAM estimada: muy baja; el modelo acústico tiene 20,9 M de parámetros y el vocoder HiFi-GAN es ligero. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; funciona en CPU (probado en CPU de Mac) y en GPUs de gama baja. Para la variante Edge, CPUs tipo Raspberry Pi o Jetson.
+- Cabe en GPU consumer: sí, en cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.), y también en CPU.
+- Opciones de despliegue: ONNX Runtime (grafo completo con modelo acústico y vocoder), PyTorch (checkpoint .ckpt y generador HiFi-GAN), navegador mediante ONNX Runtime Web; variante int8 y streaming en Matcha-TTS-PL-Edge-v2.
+- Latencia y throughput: inferencia en tiempo real en GPU pequeña o en navegador; 4 o 2 pasos ODE según el grafo (t4/t2). No se publican cifras exactas de latencia o throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Idiomas | Rendimiento (UTMOS / WER) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Matcha-TTS-PL-v2 (este) | 20,9 M | Flow-matching no autorregresivo + HiFi-GAN | Polaco con code-switching a ingles | 3,40 / 1,3 % | cc-by-sa-4.0 | Hugging Face + space en navegador |
-| VoxCPM2 (docente) | 2 000 M | TTS autorregresivo | Polaco (voz generada) | 3,68 / 1,3 % | Apache-2.0 (segun la model card) | Referenciado como modelo de OpenBMB; enlace directo no disponible |
-| Matcha-TTS-PL v1 | 20,9 M | Flow-matching no autorregresivo + HiFi-GAN | Polaco | 2,91 / 2,7 % (con la nueva voz, antes del fine-tune) | cc-by-sa-4.0 | Hugging Face (`machinekind/Matcha-TTS-PL`) |
+| Modelo | Parámetros | Contexto | Calidad (UTMOS22) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Matcha-TTS-PL-v2 | 20,9 M + HiFi-GAN | no aplica (TTS) | 3,66 (male, estocástico) | cc-by-sa-4.0 | Hugging Face, ONNX |
+| Matcha-TTS-PL (v1) | 20,9 M + HiFi-GAN | no aplica (TTS) | 3,59 (male) | cc-by-sa-4.0 | Hugging Face |
+| VoxCPM2 (modelo profesor) | 2.000 M | no disponible | no disponible | Apache-2.0 | no disponible en la información |
 
-Otros modelos TTS comparables de la misma categoria (sistemas ligeros no autorregresivos en polaco): no disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks de otros modelos TTS en polaco en la información proporcionada para una comparación más amplia.
 
 ## Limitaciones y advertencias
 
-- Una sola voz: el modelo solo dispone de la voz fav2, por lo que no sirve para escenarios que requieran multiples hablantes.
-- El ritmo es mas regular que el del docente VoxCPM2, segun reconoce el propio autor en la seccion de limitaciones de la model card.
-- La voz fav2 no es un clon de una persona real: se diseno a partir de una descripcion textual; la similitud con el lector de referencia mas cercano es de 0,83.
-- Riesgo de alucinacion o errores de pronunciacion en textos fuera del dominio de entrenamiento (asistente humanoide y corpus de noticias, enciclopedias y transcripciones de YouTube); el WER de validacion es de 1,3 %, pero sobre un conjunto muy reducido de 12 frases.
-- Cobertura limitada al polaco como idioma principal y al ingles solo como codigo incrustado dentro de frases polacas; no se documenta soporte de otros idiomas ni de frases completamente en ingles.
-- La licencia cc-by-sa-4.0 impone compartir bajo la misma licencia las obras derivadas y exige atribucion; conviene revisar las implicaciones para uso comercial y para productos que incorporen el modelo en un servicio cerrado.
-- La model card indica que el vocoder v1 estaba ajustado para lectores de audiolibros y difuminaba esta voz, lo que motivo el reentrenamiento; cambios de voz o de estilo fuera de los 18 estilos disponibles pueden degradar la calidad.
-- El tempo por defecto es 0,8; usar `length_scale` a 1,0 produce habla un 19 % mas lenta que el docente, un detalle relevante para pipelines que esperen una velocidad natural.
-- Los datos de entrenamiento incluyen fuentes diversas (NKJP, Wikinews, KPWr, ParlaMint, OpenAssistant, Wikibooks, Wikivoyage, YouTube) y textos completados por Claude, lo que puede introducir sesgos linguisticos o estilisticos de dichas fuentes.
-- No hay resultados de benchmarks en tareas estandar tipo MMLU, HumanEval o GSM8K porque no es un modelo de lenguaje, sino un sistema text-to-speech.
+- El modelo solo soporta polaco de forma nativa; el inglés se limita a palabras sueltas dentro de frases polacas (code-switching).
+- Las voces son sintéticas, diseñadas a partir de descripciones textuales; no son clones de personas reales, lo que evita riesgos de suplantación pero limita la variedad de timbres a las dos voces incluidas.
+- Riesgo de alucinación en la pronunciación: el WER reportado es de hasta el 4 % en la voz femenina con duraciones estocásticas, y el CER alcanza el 1,0 % en textos conversacionales; pueden aparecer errores de pronunciación en palabras poco frecuentes o nombres propios.
+- El ritmo estocástico introduce variabilidad entre ejecuciones (las métricas se mueven en torno a ±0,1 entre pasadas); para reproducibilidad debe fijarse z_dur.
+- La licencia CC-BY-SA-4.0 permite uso comercial con atribución y obliga a compartir igual las obras derivadas; debe revisarse su compatibilidad con el producto.
+- El modelo está entrenado sobre habla sintética generada por VoxCPM2, lo que puede introducir sesgos o artefactos heredados de ese sistema.
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento; su único cometido es la síntesis de voz.
+- La información sobre latencia y throughput no está publicada; deben medirse en el hardware objetivo antes de producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/machinekind/Matcha-TTS-PL-v2
-- Modelo base (v1): https://huggingface.co/machinekind/Matcha-TTS-PL
-- Demo en navegador (space oficial): https://huggingface.co/spaces/machinekind/matcha-tts-pl-v2
-- VoxCPM2 (docente, OpenBMB, Apache-2.0): mencionado en la model card; enlace directo no disponible
-- Archivo de atribucion de datos de entrenamiento: `ATTRIBUTION.md` dentro del repositorio del modelo
-- Paper o publicacion tecnica asociada: no disponible
-- Repositorio de codigo independiente: no disponible
+- Variante Edge (int8 y streaming): https://huggingface.co/machinekind/Matcha-TTS-PL-Edge-v2
+- Dataset v2: https://huggingface.co/datasets/machinekind/polish-synthetic-speech-voxcpm2-v2
+- Demo Space: https://huggingface.co/spaces/machinekind/matcha-tts-pl-v2
+- Modelo base: https://huggingface.co/machinekind/Matcha-TTS-PL-Pretrain
+- Versión anterior: https://huggingface.co/machinekind/Matcha-TTS-PL

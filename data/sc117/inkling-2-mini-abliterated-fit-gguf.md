@@ -2,81 +2,80 @@
 
 ## Resumen
 
-Inkling-2-Mini-abliterated-FIT-GGUF es una cuantizacion en formato GGUF del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines y redistribuido por el usuario SC117. Se trata de una variante "abliterated", es decir, con el comportamiento de rechazo atenuado mediante una intervencion sobre las capas de atencion, empaquetada con la herramienta FIT-GGUF para producir niveles de cuantizacion verificados contra un contrato de fidelidad medido en divergencia KL. El modelo base es un Mixture-of-Experts de 128 expertos con vision integrada, 26,4 mil millones de parametros totales y un contexto largo orientado a tareas de agente y razonamiento.
+Inkling-2-Mini-abliterated-FIT-GGUF es una distribución cuantizada en formato GGUF del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines. El autor de esta ficha, SC117, aplica dos transformaciones sobre el modelo base: un proceso de *abliteration* (eliminación de direcciones de rechazo en las capas de atención) y una cuantización planificada a nivel de tensor mediante la herramienta FIT-GGUF, que selecciona el artefacto más pequeño que cumple un contrato de fidelidad medido en divergencia KL.
 
-La relevancia de esta ficha reside en que combina tres elementos poco habituales en un mismo artefacto: una arquitectura MoE con paso recurrente ("3 looped passes"), capacidades multimodales imagen-texto, y un proceso de cuantizacion que no se limita a presets estandar sino que selecciona el tamano minimo que cumple un umbral de calidad declarado. El rango de artefactos va desde 9,12 GiB en el nivel "balanced" hasta 48,64 GiB en la referencia BF16, lo que permite desplegar el modelo en hardware muy distinto manteniendo una trazabilidad explicita de la perdida de fidelidad.
+El modelo base es un transformer de mezcla de expertos (MoE) con 128 expertos, 26.070 millones de parámetros totales y aproximadamente 3.400 millones de parámetros base, con un bucle de tres pasadas que eleva los parámetros efectivos activos a unos 5.400 millones. Incorpora visión mediante un proyector multimodal (mmproj) y está orientado a razonamiento, contexto largo y uso como agente. Los idiomas declarados son inglés, chino y multilingüe.
 
-El repositorio tiene licencia Apache 2.0 y declara soporte para ingles, chino y multilingue. En el momento de la consulta el repositorio no registra descargas ni interacciones, y su tamano declarado es de 0,0 GB, lo que sugiere que los pesos aun no se han subido o que la metadata no refleja el contenido real.
+La relevancia de esta ficha radica en que ofrece varias "tiers" de cuantización verificadas (desde 9,12 GiB en el nivel BALANCED hasta 48,64 GiB en BF16), lo que permite desplegar un MoE multimodal de 26B en hardware de consumo con llama.cpp, a cambio de asumir los riesgos de una versión *abliterated* sin las salvaguardas del modelo original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) de 128 expertos con vision, paso recurrente de 3 iteraciones ("inkling2_loop") |
-| Parametros totales | 26,4 mil millones (26.4B) |
-| Parametros activos | 3,4B base; 5,4B efectivos a lo largo de 3 pasadas recurrentes |
-| Longitud de contexto | no disponible (la model card menciona "long-context" sin cifra) |
-| Tipos de cuantizacion | FIT tiers (3 niveles verificados), Q6_K nativo, BF16 de referencia; rango 9,12 GiB a 48,64 GiB |
-| Idiomas soportados | Ingles (en), chino (zh), multilingue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con mmproj separado para vision |
+| Arquitectura | Transformer MoE con bucle de 3 pasadas (inkling2_loop) y proyector de visión |
+| Parámetros totales | 26.070.385.152 (26,07B) |
+| Parámetros activos | ~3,4B base; ~5,4B efectivos en 3 pasadas de bucle |
+| Longitud de contexto | no disponible (etiqueta long-context, sin cifra concreta) |
+| Tipos de cuantización | FIT tiers planificadas (mínimo 9,12 GiB BALANCED), Q6_K nativo y BF16 de referencia (48,64 GiB) |
+| Idiomas soportados | en, zh, multilingual |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con mmproj para visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos de 128 expertos y un mecanismo de recurrencia por pasadas: el mismo bloque se aplica tres veces, de modo que los 3,4B de parametros base se convierten en 5,4B de parametros efectivamente activos por token. Esta combinacion de MoE y recurrencia busca aumentar la capacidad computacional sin incrementar proporcionalmente el coste de memoria. La variante incorpora ademas un codificador visual empaquetado como mmproj, lo que habilita la pipeline image-text-to-text.
+El modelo base Inkling-2-Mini emplea una arquitectura de mezcla de expertos con 128 expertos y un mecanismo de bucle (*looped*) que reutiliza el mismo bloque de capas tres veces, de modo que el cómputo efectivo por token supera al de los parámetros base (~3,4B) y alcanza unos 5,4B activos. Esta configuración busca un equilibrio entre capacidad total (26B) y coste de inferencia. Incluye un proyector multimodal para entrada image-text-to-text.
 
-El autor no documenta el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La intervencion "abliterated" se describe como ATTN-ONLY, es decir, aplicada unicamente a las capas de atencion, y se acompana de comprobaciones de comportamiento ("behavior probes") sobre los bytes entregados para descartar niveles de cuantizacion que colapsan en generacion libre. La cuantizacion se realizo con FIT-GGUF, una capa de planificacion determinista a nivel de tensor sobre el cuantizador de llama.cpp, que resuelve el GGUF mas pequeno que satisface un contrato de KL macro en cinco dominios frente al BF16 del propio repositorio.
+Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible: no se detallan el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. La model card del autor se centra en el proceso de cuantización y *abliteration* más que en el entrenamiento original. La innovación técnica destacable de esta distribución es el pipeline FIT-GGUF: una capa de planificación determinista a nivel de tensor sobre la cuantización de llama.cpp, que resuelve el GGUF más pequeño que cumple un contrato de fidelidad (KL macro en cinco dominios ≤ ancla de la tier frente al BF16 del repositorio) y lo re-verifica sobre los bytes entregados con *behavior probes* para descartar tiers que colapsan en generación libre. La *abliteration* se aplica solo en atención (ATTN-ONLY).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de razonamiento declarado en las etiquetas del repositorio.
-- Procesamiento de imagen y texto de forma conjunta (pipeline image-text-to-text) mediante el mmproj de vision.
-- Capacidades de agente y uso en flujos de multiples pasos, segun la etiqueta "agent".
-- Soporte de contexto largo, aunque sin cifra publicada.
-- Multilingue con enfasis en ingles y chino.
-- Comportamiento "uncensored" derivado de la ablacion de atencion: menor probabilidad de rechazo ante peticiones que el modelo base declinaria.
-- Compatibilidad con llama.cpp para inferencia local en CPU y GPU.
+- Generación de texto y razonamiento multi-paso, con etiquetas think según la model card.
+- Comprensión de imágenes (pipeline image-text-to-text) mediante mmproj.
+- Generación de código y matemáticas (capacidad esperable del modelo base, no verificada con benchmarks en la información disponible).
+- Soporte de tool calling / function calling y uso como agente (etiqueta agent).
+- Contexto largo (etiqueta long-context, longitud exacta no disponible).
+- Multilingüe, con foco declarado en inglés y chino.
+- Modo *uncensored*: la variante abliterated reduce los rechazos del modelo original.
 
 ## Casos de uso
 
-- Extraccion de informacion de documentos escaneados: la combinacion de vision y contexto largo permite procesar facturas, formularios o contratos con texto e imagenes en una sola pasada, devolviendo campos estructurados.
-- Asistentes de soporte tecnico multi-turno: el paso recurrente y el contexto extendido facilitan mantener el hilo de conversaciones largas sin perder referencias anteriores.
-- Analisis de capturas de pantalla en herramientas de QA: el modelo puede describir e interpretar interfaces a partir de imagenes y generar informes de incidencias.
-- Prototipado de agentes locales: al ejecutarse en llama.cpp con cuantizaciones desde 9,12 GiB, es viable montar agentes en estaciones de trabajo sin GPU de datacenter.
-- Generacion de codigo asistida con contexto de repositorio: la ventana larga permite incluir varios ficheros como referencia; conviene validar la calidad real, ya que no hay benchmarks publicados.
-- Investigacion sobre alineacion y robustez: la variante abliterated sirve para estudiar como cambia el comportamiento de rechazo al intervenir solo las capas de atencion, comparando contra el modelo base.
-- Despliegue en entornos con requisitos de licencia permisiva: Apache 2.0 permite uso comercial sin royalties, sujeto a las obligaciones de atribucion.
+- Asistencia técnica con imágenes: el modelo puede recibir capturas de pantalla o diagramas junto con texto y responder preguntas sobre ellos, gracias al proyector de visión y a la ventana de contexto largo.
+- Agente de automatización de tareas: con soporte de tool calling, puede encadenar llamadas a APIs y razonamiento multi-paso en pipelines de agentes.
+- Generación de código en local: desplegado con llama.cpp en una estación de trabajo, sirve para autocompletado y revisión de código sin enviar datos a la nube.
+- Procesamiento de documentación larga: resumen y extracción de información de contratos o informes extensos aprovechando la etiqueta long-context.
+- Atención al cliente multilingüe: conversaciones multi-turno en inglés y chino, con la advertencia de que la variante abliterated elimina filtros de rechazo.
+- Investigación sobre alineación y seguridad: la versión abliterated es útil para estudiar el comportamiento de un MoE sin salvaguardas, comparándolo con el modelo base.
+- Despliegue en hardware de consumo: la tier BALANCED de 9,12 GiB permite ejecutar un MoE multimodal de 26B en GPU consumer con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas internas de fidelidad de cuantizacion (divergencia KL macro en cinco dominios frente al BF16 del repositorio y comprobaciones de comportamiento sobre los bytes entregados), sin valores numericos concretos ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas internas del pipeline de cuantización (divergencia KL macro en cinco dominios frente al BF16 del repositorio y *behavior probes* sobre los bytes entregados), sin cifras concretas de MMLU, HumanEval, GSM8K u otros.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 9-10 GiB para el tier FIT "balanced" de 9,12 GiB, en torno a 20-25 GiB para Q6_K (estimacion a partir del rango declarado, no confirmada) y unos 49 GiB para BF16.
-- GPU recomendadas: RTX 4090 (24 GB) para los tiers FIT y Q6_K; A100 40/80 GB o H100 para BF16 y para servir varias peticiones concurrentes.
-- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas para el tier balanced, y en 24 GB para Q6_K. Los tiers superiores requieren multiples GPU o offload a RAM.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama y cualquier frontend compatible con GGUF; el mmproj debe cargarse aparte para habilitar vision.
-- Latencia y throughput: no disponibles. Al ser un MoE con 5,4B parametros efectivos, el coste por token deberia ser inferior al de un denso de 26,4B, pero no hay mediciones publicadas.
+- VRAM estimada: desde ~9,12 GiB para la tier BALANCED hasta ~48,64 GiB para BF16; Q6_K se sitúa entre ambos extremos.
+- GPU recomendadas: RTX 4090 (24 GB) para tiers intermedias; A100 40/80 GB o H100 para BF16 y Q6_K con contexto largo.
+- Cabe en GPU consumer: sí, la tier BALANCED (9,12 GiB) entra en tarjetas de 12 GB o más; las tiers superiores requieren 16-24 GB.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama y servidores compatibles con endpoints (etiqueta endpoints_compatible).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-abliterated-FIT-GGUF | 26,4B totales / 5,4B efectivos | no disponible | Apache 2.0 | GGUF | Vision, MoE, abliterated |
-| thinkingmachines/Inkling-2-Mini | 26,4B totales / 5,4B efectivos | no disponible | Apache 2.0 | no disponible | Modelo base sin ablacion |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de modelos comparables en la informacion proporcionada |
+| Inkling-2-Mini-abliterated-FIT-GGUF | 26,07B totales / ~5,4B activos | no disponible | apache-2.0 | GGUF | Multimodal, abliterated, tiers verificadas |
+| thinkingmachines/Inkling-2-Mini (base) | 26,07B totales / ~5,4B activos | no disponible | apache-2.0 | safetensors | Modelo original con salvaguardas |
+| Alternativas de mismo tamaño | no disponible | no disponible | no disponible | no disponible | Sin datos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La ablacion de atencion reduce los rechazos del modelo, lo que incrementa el riesgo de generar contenido inapropiado, inseguro o legalmente problematico; no debe desplegarse en produccion sin filtros externos.
-- No hay benchmarks publicados: se desconoce el rendimiento real en MMLU, HumanEval, GSM8K u otras tareas estandar, por lo que las afirmaciones de capacidad deben validarse empiricamente.
-- El repositorio muestra 0,0 GB de tamano y cero descargas, lo que sugiere que los pesos pueden no estar disponibles o que la metadata esta incompleta; conviene verificar los ficheros antes de integrarlo.
-- La longitud de contexto no esta cuantificada; la etiqueta "long-context" no permite planificar despliegues con garantias.
-- El soporte de idiomas declarado se limita a ingles, chino y "multilingue" generico; el rendimiento en castellano no esta documentado.
-- La cuantizacion introduce perdida de fidelidad respecto al BF16; los tiers FIT la acotan mediante un contrato de KL, pero el autor no publica los valores numericos.
-- La licencia Apache 2.0 es permisiva para uso comercial, pero la responsabilidad sobre el comportamiento "uncensored" recae en el desplegador.
-- El modelo base pertenece a Thinking Machines; la redistribucion cuantizada no implica respaldo del autor original.
+- La variante abliterated elimina los mecanismos de rechazo del modelo base; puede generar contenido que el original bloquearía y no es apta para despliegues públicos sin moderación externa.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no hay benchmarks publicados que cuantifiquen su fiabilidad.
+- Idiomas declarados limitados a inglés, chino y multilingüe genérico; el rendimiento en castellano no está verificado.
+- La longitud de contexto exacta no está documentada; la etiqueta long-context no sustituye una cifra verificable.
+- Las métricas de fidelidad de la cuantización son internas del autor (KL y probes) y no equivalen a evaluaciones de capacidad aguas abajo.
+- Aunque la licencia es apache-2.0, conviene revisar las condiciones del modelo base y el uso comercial de una versión modificada sin salvaguardas.
+- El repositorio ocupa 111,5 GB; la descarga completa de todas las tiers no es necesaria, pero exige seleccionar el archivo adecuado.
 
 ## Enlaces
 

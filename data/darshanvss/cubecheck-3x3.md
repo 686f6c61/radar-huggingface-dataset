@@ -2,94 +2,105 @@
 
 ## Resumen
 
-CubeCheck 3×3 es un conjunto de tres redes neuronales pequenas desarrolladas por darshanvss que verifican el estado de un cubo de Rubik 3×3 desordenado a partir de una unica vista de camara. El sistema detecta si hay un cubo en la imagen, localiza sus siete esquinas visibles y lee los 27 adhesivos (stickers) para determinar los colores de las caras, con el objetivo de que un scrambler pueda comprobar que la secuencia de mezcla aplicada es correcta. Las redes alimentan la web check.cubing.in, donde se ejecutan directamente en el navegador mediante ONNX Runtime.
+CubeCheck 3x3 es un conjunto de redes neuronales ligeras desarrolladas por darshanvss que verifican si un cubo de Rubik (y otros puzles tipo twisty) está correctamente mezclado a partir de una única vista de cámara. El modelo determina si el estado observado coincide con la mezcla declarada, detectando tanto mezclas correctas como movimientos omitidos. Es la base del servicio web check.cubing.in, donde se ejecuta íntegramente en el navegador mediante ONNX Runtime.
 
-El modelo no es un LLM ni un transformer generativo: es un pipeline de vision por computador compuesto por dos U-Net pequenas (finder y refiner, 2,5 M de parametros cada una) para la deteccion de esquinas y una CNN con dos capas transformer (0,7 M de parametros) para la clasificacion de stickers. El repositorio ocupa 0,0 GB y los pesos se distribuyen en formato PyTorch (.pt) y ONNX.
+El sistema combina dos etapas: una red de detección de esquinas (U-Net pequeña de 2,5 M de parámetros) que localiza el puzle y sus esquinas visibles, y una red lectora de pegatinas (CNN de 0,72 M de parámetros con dos capas transformer) que clasifica cada pegatina visible en uno de seis colores o como cubierta. El repositorio cubre cubos de 2x2 a 7x7, además de skewb, pyraminx y FTO en fase experimental desde la versión v0.3.0.
 
-Su relevancia radica en la especializacion: resuelve una tarea concreta de vision con modelos de menos de 6 M de parametros en total, entrenados exclusivamente con datos sinteticos (32.800 renders 3D) y con resultados reportados de 99,0 % de stickers leidos correctamente y 99,2 % de scrambles identificados correctamente en el conjunto de prueba sintetico. La licencia AGPL-3.0 impone obligaciones de compartir codigo en servicios en red.
+La relevancia del modelo reside en su enfoque de despliegue en el borde: los ficheros ONNX ocupan entre 2,9 MB y 10 MB por red, lo que permite inferencia en tiempo real en un navegador sin backend. Está orientado a la comunidad de speedcubing y a la validación automática de mezclas en competiciones WCA. La licencia AGPL-3.0 condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Finder y refiner: U-Net pequena. Reader: CNN pequena + 2 capas transformer |
-| Parametros totales | 5,7 M (2,5 M finder + 2,5 M refiner + 0,7 M reader) |
+| Arquitectura | Dos etapas: U-Net pequeña para detección de esquinas + CNN con red de posición y 2 capas transformer para lectura de pegatinas |
+| Parametros totales | Finder/refiner: 2,5 M cada uno; reader: 0,72 M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision; entrada finder/refiner 256×256 px, reader 3 caras de 72×72 px) |
-| Tipos de cuantizacion | No disponible (se distribuyen pesos PyTorch y exportaciones ONNX; no se documentan cuantizaciones) |
-| Idiomas soportados | No disponible (no procesa lenguaje) |
+| Longitud de contexto | No aplica (modelo de visión, entrada de imagen 256x256 y recortes de 24 px por pegatina) |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos PyTorch y ONNX en precisión original) |
+| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (.pt, weights_only=True) y ONNX (.onnx con meta.json) |
+| Formato de pesos | PyTorch (.pt con weights_only=True) y ONNX (.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline se divide en tres etapas. El finder procesa el fotograma completo a 256×256 y predice la presencia de un cubo y la posicion aproximada de sus siete esquinas visibles. El refiner toma un recorte a 256×256 y localiza esas siete esquinas con precision subpixel. El reader recibe tres caras enderezadas de 72×72 px y clasifica cada uno de los 27 stickers en una de seis clases de color o en la clase "cubierto"; combina una CNN pequena con dos capas transformer. Los tres modelos son de proposito especifico y no comparten un tronco comun.
+El sistema se compone de tres redes por puzle. La red `finder` procesa el fotograma completo a 256x256 y predice la presencia del cubo y la posición aproximada de sus siete esquinas visibles. La red `refiner` recibe un recorte a 256x256 y localiza las esquinas con precisión. Ambas son U-Net pequeñas de 2,5 M de parámetros (10 MB en disco). La red `reader` toma las tres caras visibles enderezadas a 24 px por pegatina y clasifica cada una de las 3N² pegatinas en uno de seis colores o como cubierta; combina una CNN pequeña, una red de posición y dos capas transformer, con 0,72 M de parámetros (2,9 MB).
 
-El entrenamiento es exclusivamente sintetico: 32.800 renders 3D a 1280×720 de un cubo 3×3 en habitaciones aleatorizadas, sostenido en mano o sobre mesas, con etiquetas exactas de las siete esquinas y de cada sticker. La composicion es de 20.000 cubos desordenados, 6.000 casi resueltos, 5.000 sin cubo y 1.800 reservados para prueba. Los fondos son fotografias CC0 de Poly Haven y los efectos de camara se anaden en tiempo de entrenamiento. El finder se entreno 60 epocas y el refiner 100 epocas en una NVIDIA A40 (48 s por epoca, aproximadamente 2,2 horas en total), partiendo de los pesos de la version anterior; el reader requirio unos 75 minutos en un portatil Apple M-series. No se documenta RLHF, DPO ni tecnicas de decodificacion especulativa.
+El entrenamiento es exclusivamente sintético: aproximadamente 127.000 renders 3D a 1280x720 de cubos de 2x2 a 7x7 en habitaciones aleatorizadas, sostenidos en mano o sobre mesas, con etiquetas exactas de las siete esquinas y de cada pegatina. Se incluyen mezclas de todas las longitudes, vistas de tres caras, de dos caras y una franja, y efectos de cámara aleatorios agresivos. En la versión v0.2.0 se entrenó con dedos pintados sobre esquinas y aristas completas para mejorar la robustez ante oclusión. Los modelos de skewb, pyraminx y FTO de v0.3.0 se inicializan desde los pesos del cubo y se entrenan por separado. No se documenta uso de RLHF ni DPO, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Deteccion de presencia de cubo en un fotograma completo y localizacion aproximada de las siete esquinas visibles.
-- Refinamiento subpixel de las esquinas del cubo a partir de un recorte.
-- Clasificacion de los 27 stickers de tres caras enderezadas en seis colores o en la clase "cubierto".
-- Verificacion de scrambles: identifica si la secuencia de mezcla aplicada coincide con la esperada y detecta movimientos deslizados.
-- Ejecucion en navegador mediante ONNX Runtime, sin backend de servidor.
-- Exportacion a ONNX para despliegue en cualquier entorno compatible con ONNX Runtime.
-- No soporta tool calling, agentes, razonamiento multi-paso, capacidades multilingues ni vision general: es un modelo de vision especializado en cubos 3×3.
+- Detección de la presencia de un cubo o puzle en el fotograma y localización de sus esquinas visibles.
+- Lectura y clasificación de pegatinas en seis colores (o cuatro en pyraminx, ocho en FTO) con detección de pegatinas cubiertas por dedos.
+- Verificación de mezcla: compara el estado observado con la mezcla declarada y emite veredicto correcto, incorrecto o re-check.
+- Detección de movimientos omitidos: identifica si falta un giro respecto a la secuencia declarada.
+- Soporte de cubos de 2x2 a 7x7 con un lector único por tamaño.
+- Soporte experimental de skewb, pyraminx y FTO desde v0.3.0.
+- Ejecución en navegador mediante ONNX Runtime (incluido backend WebGPU).
+- No dispone de tool calling, agentes, capacidades multilingües ni generación de texto.
 
 ## Casos de uso
 
-- Verificacion de scrambles en competiciones no oficiales: el sistema procesa una unica vista de camara y confirma si el cubo coincide con el scramble esperado, con una tasa reportada de 99,2 % de acierto y sin falsos positivos en el conjunto sintetico.
-- Asistencia a scramblers: la web check.cubing.in permite al scrambler capturar el cubo y recibir una confirmacion o una peticion de "re-check", reduciendo errores humanos en la aplicacion de la secuencia.
-- Deteccion de movimientos deslizados: el modelo identifica scrambles con un movimiento mal aplicado (99,1 % en pruebas), util para auditar la ejecucion de la secuencia.
-- Aplicaciones web sin backend: al exportarse a ONNX y ejecutarse en el navegador, el pipeline puede integrarse en herramientas de cubing sin infraestructura de servidor ni costes de inferencia en la nube.
-- Investigacion en vision sintetica: el modelo sirve como referencia para entrenar detectores de keypoints con datos puramente renderizados y etiquetas exactas, con curvas de entrenamiento publicadas en los ficheros `*_log.json`.
-- Reentrenamiento y extension a otros puzzles: el codigo y la documentacion de entrenamiento permiten adaptar el pipeline a 4×4 y superiores, aunque el dataset aun no esta publicado.
-- Clasificacion de estados de cubo en herramientas de analisis: el reader puede reutilizarse para extraer la configuracion de colores de tres caras en aplicaciones de reconocimiento de estado.
+- Validación automática de mezclas en competiciones WCA: el modelo comprueba en una sola imagen que el cubo entregado coincide con la mezcla oficial, reduciendo la intervención manual del juez y aportando un registro objetivo.
+- Aplicación web de speedcubing en el navegador: check.cubing.in carga solo el modelo ONNX del tamaño correspondiente (2,9 MB el lector, 9,9 MB cada red de esquinas), lo que permite verificar mezclas en dispositivos sin GPU dedicada.
+- Entrenamiento personal de speedcubers: el usuario fotografía su cubo tras aplicar una mezcla y el modelo confirma si la ejecución fue correcta, detectando movimientos omitidos con tasas superiores al 90 % en 7x7.
+- Arbitraje asistido en torneos locales: integrado en una aplicación móvil, el modelo puede procesar varios fotogramas y exigir consenso entre ellos para emitir un veredicto, reduciendo falsos positivos.
+- Investigación en visión artificial aplicada a puzles: el repositorio incluye código de entrenamiento y evaluación que permite reentrenar las redes con datos propios o extenderlas a nuevos puzles.
+- Control de calidad en fabricación o venta de puzles: verificación de que un puzle sale de fábrica en estado resuelto o con la mezcla esperada mediante una cámara fija.
+- Docencia en visión por computador: ejemplo completo de pipeline de detección de keypoints, clasificación de pegatinas y verificación de estado con modelos de menos de 3 M de parámetros.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 1.000 renders sinteticos reservados con efectos de camara aleatorios severos, fotogramas individuales:
+Resultados publicados en la model card para v0.2.0, sobre renders sintéticos retenidos con efectos de cámara aleatorios agresivos, fotograma único, 300 renders por tamaño:
 
-| Metrica | Resultado |
-|---|---|
-| Cubo encontrado | 994 / 1.000 |
-| Fotogramas sin cubo clasificados erroneamente como "cubo" | 0 / 300 |
-| Error de esquinas del refiner | mediana 0,78 px; percentil 95 de 3,6 px |
-| Stickers leidos correctamente | 99,0 % |
-| Scramble verdadero identificado correctamente | 99,2 % (sin falsos positivos; el resto indica "re-check") |
-| Movimiento deslizado detectado | 99,1 % |
+| Metrica | 2x2 | 3x3 | 4x4 | 5x5 | 6x6 | 7x7 |
+|---|---|---|---|---|---|---|
+| Mezcla correcta reconocida | 98,7 % | 99,3 % | 100 % | 99,0 % | 96,3 % | 90,3 % |
+| Falsa alarma | 0 % | 0,7 % | 0 % | 0 % | 0,7 % | 0,3 % |
+| Movimiento omitido detectado | 96,7 % | 100 % | 100 % | 99,0 % | 96,7 % | 90,7 % |
+| Movimiento omitido no detectado | 2,0 % | 0 % | 0 % | 0 % | 0,3 % | 0 % |
 
-No se han publicado resultados en fotografias reales. No se han publicado resultados de benchmarks en la informacion disponible para tareas estandar (MMLU, HumanEval, GSM8K), ya que el modelo no es un LLM.
+En 1.000 mezclas completas de 3x3: 99,9 % de acierto sin falsas alarmas y 99,5 % de detección de un movimiento omitido. Con dos caras y una franja visibles, el acierto baja al 86-95 % con 0,3-2,7 % de falsas alarmas. Con dedos ocultando una arista completa, la red c7 reduce el error de localización de esquinas al 4-7 % de la arista (frente al 8-11 % anterior) y las falsas alarmas en 7x7 caen del 19 % al 6 %.
+
+Resultados de v0.3.0 (experimentales), renders sintéticos retenidos, fotograma único:
+
+| Metrica | Skewb | Pyraminx | FTO |
+|---|---|---|---|
+| Mezcla correcta reconocida | 98,3 % | 96,7 % | 98,3 % |
+| Falsa alarma | 0,2 % | 0 % | 0 % |
+| Movimiento omitido detectado | 98,4 % | 94,7 % | 98,1 % |
+
+No se han publicado resultados sobre fotografías reales.
 
 ## Requisitos de hardware
 
-- Inferencia muy ligera: los tres modelos suman 5,7 M de parametros y los ficheros ONNX ocupan 22,7 MB en total, por lo que caben en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican; el entrenamiento se realizo en una NVIDIA A40 y el reader se entreno en un Apple M-series. Para inferencia no se requiere GPU dedicada.
-- Cabe en GPU consumer: si, en cualquier GPU consumer moderna e incluso en navegador con WebGPU/WebAssembly via ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime (navegador y servidor), PyTorch para Python y reentrenamiento; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el modelo se ejecuta en el navegador en la web check.cubing.in, pero no se publican cifras de latencia.
+- Inferencia en CPU: los modelos ONNX (2,9 MB el lector, 9,9 MB cada red de esquinas) se ejecutan en CPU sin GPU dedicada; el sitio web los usa en el navegador.
+- VRAM estimada: inferior a 1 GB en todos los casos; los pesos completos de un puzle suman aproximadamente 23 MB en ONNX.
+- GPU recomendadas: no requiere GPU; funciona en cualquier CPU moderna. Con WebGPU puede acelerarse en navegadores compatibles.
+- Cabe en cualquier GPU de consumo, incluida una GTX 1050 o una iGPU reciente.
+- Opciones de despliegue: ONNX Runtime (navegador y servidor), PyTorch para reentrenamiento o uso desde Python.
+- Latencia y throughput: no disponibles de forma explícita; el diseño de modelos de menos de 3 M de parámetros y la ejecución en navegador indican latencias de milisegundos por fotograma en hardware de consumo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de deteccion de keypoints y clasificacion de stickers especificos para cubos de Rubik 3×3 con los que establecer una comparativa de parametros, contexto, rendimiento y licencia.
+No se dispone de información sobre modelos comparables de verificación de mezclas de puzles en la documentación proporcionada.
+
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CubeCheck 3x3 (v0.3.0) | 2,5 M (finder/refiner) + 0,72 M (reader) | No aplica | Detección de esquinas y lectura de pegatinas | AGPL-3.0 | Hugging Face y GitHub |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Herramienta de apoyo para que un scrambler compruebe un scramble; no es una herramienta oficial de la WCA ni sustituye la verificacion del propio scrambler.
-- Solo cubre cubos 3×3 con el esquema de colores estandar de la WCA; los cubos sin stickers y los esquemas de color no habituales no han sido probados.
-- Entrenado exclusivamente con renders sinteticos: la precision en webcams reales, con luz fuertemente coloreada o desenfoque de movimiento intenso, puede ser inferior. No hay resultados publicados en fotografias reales.
-- Requiere que una esquina del cubo apunte a la camara para que se vean tres caras; otras orientaciones no estan soportadas.
-- El dataset de entrenamiento no esta publicado, lo que limita la reproducibilidad y el reentrenamiento sin datos propios en el mismo formato.
-- Licencia AGPL-3.0: si se usan los pesos en un servicio accesible por red, es obligatorio compartir el codigo fuente con los usuarios.
-- Riesgo de clasificacion erronea de stickers bajo condiciones de iluminacion o blur no representadas en el entrenamiento sintetico; el sistema mitiga parte del riesgo indicando "re-check" en lugar de forzar una respuesta.
+- Entrenamiento exclusivamente sintético: no se han publicado resultados sobre fotografías reales, lo que introduce riesgo de degradación en condiciones de iluminación, textura o cámara no representadas en los renders.
+- Los modelos de skewb, pyraminx y FTO son experimentales y solo han visto un puñado de puzles reales; en orientaciones no habituales la mayoría de vistas se resuelven como re-check.
+- El acierto cae en 7x7 (90,3 % en mezcla correcta) y con vistas de dos caras y una franja (86-95 %), por lo que se recomienda consenso entre varios fotogramas.
+- Riesgo de falsa alarma bajo pero no nulo (hasta 0,7 % en 3x3 y 6x6); el sistema está diseñado para emitir re-check en caso de duda, no para arbitraje automático sin supervisión.
+- Licencia AGPL-3.0: el uso comercial o la integración en servicios de red exige liberar el código derivado bajo la misma licencia; no es adecuada para productos propietarios sin revisión legal.
+- No procesa lenguaje ni admite instrucciones textuales; cualquier integración debe gestionar la captura de imagen y la lógica de verificación por separado.
+- Sesgos conocidos: no documentados; al ser un modelo de visión sobre objetos geométricos, el sesgo principal es la brecha entre datos sintéticos y reales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/darshanvss/cubecheck-3x3
-- Codigo, entrenamiento y evaluacion: https://github.com/darshanvss/cubecheck
-- Demo en navegador: https://check.cubing.in
-- Documentacion de entrenamiento: https://github.com/darshanvss/cubecheck/blob/main/docs/training.md
-- Documentacion del dataset: https://github.com/darshanvss/cubecheck/blob/main/docs/dataset.md
-- Fondos CC0 utilizados: https://polyhaven.com
-- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html
+- Repositorio de código, entrenamiento y evaluación: https://github.com/darshanvss/cubecheck
+- Demo web: https://check.cubing.in

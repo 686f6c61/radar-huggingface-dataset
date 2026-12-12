@@ -62,6 +62,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC-Easy (500-sample eval)",
+      "metric": "Accuracy",
+      "value": 32.8
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag (500-sample eval)",
+      "metric": "Accuracy",
+      "value": 31.2
+    }
+  ],
   "sources": []
 }

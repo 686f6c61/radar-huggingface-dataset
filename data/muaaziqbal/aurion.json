@@ -86,11 +86,11 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 3433,
+  "downloads_30d": 3452,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",
-  "storage_bytes": 33695994578,
+  "storage_bytes": 33700337220,
   "storage_human": "33.7 GB",
   "context_length": 40960,
   "base_model": null,

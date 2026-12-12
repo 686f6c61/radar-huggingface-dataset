@@ -51,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen-Image-2.1-PE-I2I-T2I-Heretic-ARA-int8_convrot",
-      "url": "https://huggingface.co/kozak23/Qwen-Image-2.1-PE-I2I-T2I-Heretic-ARA-int8_convrot",
-      "snippet": "kozak23 / Qwen-Image-2.1-PE-I2I-T2I-Heretic-ARA-int8_convrot Like 1 English qwen qwen2.1 image 2.1 pe Prompt Enhancer License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket"
-    },
-    {
-      "title": "Qwen-Image-2.1-PE-I2I - Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen-Image-2.1-PE-I2I",
-      "snippet": "Image editing prompt rewriting model for Qwen-Image-2.1. A fine-tuned Qwen3.5-VL 9B that takes a vague editing instruction plus input image(s) and produces a precise, actionable prompt suitable for downstream image editing ..."
-    }
-  ]
+  "sources": []
 }

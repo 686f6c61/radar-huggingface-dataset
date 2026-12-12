@@ -2,107 +2,99 @@
 
 ## Resumen
 
-ELF-B-T5Gemma2 es un modelo de lenguaje de difusion continua (diffusion language model) desarrollado por el autor la0ka1 (Zekai Zhang y colaboradores) como artefacto de investigacion asociado al articulo *Scaling and Distilling Text Embeddings for Better Diffusibility*. A diferencia de un transformer autoregresivo convencional, ELF (Embedded Language Flow) no predice tokens directamente, sino que genera secuencias de embeddings de texto mediante *flow matching* y despues las decodifica a tokens con una cabeza propia. El modelo se entrena sobre los embeddings congelados del encoder de T5Gemma-2, no sobre texto tokenizado de forma estandar.
+ELF-B-T5Gemma2 es un modelo de lenguaje de difusión continua desarrollado por la0ka1 (Zekai Zhang y colaboradores) en el marco del artículo *Scaling and Distilling Text Embeddings for Better Diffusibility* (arXiv:2610.01016). A diferencia de los modelos autorregresivos convencionales, ELF (Embedded Language Flow) genera secuencias de embeddings de texto mediante un proceso de difusión continua con flow matching y posteriormente las decodifica a tokens. El modelo no se entrena directamente sobre tokens, sino sobre los embeddings congelados del codificador de T5Gemma-2-270M, lo que lo convierte en un artefacto de investigación sobre espacios latentes de embeddings.
 
-La arquitectura combina un transformer de 89M de parametros con una cabeza de decodificacion de 168M, lo que da un total aproximado de 257M de parametros. Se entreno sobre OpenWebText, con secuencias de 1024 tokens durante 5 epocas y un tamano de lote de 512. El muestreo emplea un sampler SDE con guiado por self-conditioning, ajustable mediante los parametros `--sc` (escala de guiado) y `--nfe` (numero de pasos).
+Se trata de la variante "B" de la familia ELF, entrenada sin modificaciones sobre OpenWebText-1024 (secuencias de 1024 tokens) durante 5 épocas con un batch de 512. El checkpoint ocupa aproximadamente 1,1 GB e incluye los pesos promediados por EMA, una configuración reducida y el tokenizador de T5Gemma-2. El muestreo emplea un sampler SDE con guiado por self-conditioning, controlable mediante los parámetros de escala de guiado y número de pasos.
 
-Se trata de un *research artifact* sin uso downstream previsto: genera texto en ingles de estilo web de forma no condicionada, sin filtrado, y su relevancia actual es puramente cientifica, orientada a estudiar espacios de embeddings de texto como espacios latentes para difusion. No esta disenado para chat, tool calling ni despliegues de produccion.
+Es relevante ahora porque explora una vía alternativa a la generación autorregresiva (difusión en espacio de embeddings en lugar de tokens), un área de investigación activa. No obstante, el propio autor lo describe como un artefacto de investigación sin uso downstream previsto, con capacidades limitadas a la generación de texto web en inglés sin condicionamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion language model continua con flow matching (transformer para el flujo + cabeza de decodificacion de embeddings a tokens) |
-| Parametros totales | ~257M (89M en el transformer + 168M en la cabeza de decodificacion) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantizacion | no disponible (solo se distribuye checkpoint `.pt`) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Gemma Terms of Use (codigo asociado bajo licencia MIT) |
-| Formato de pesos | `.pt` (checkpoint PyTorch con pesos EMA y config; incluye tokenizador de T5Gemma-2) |
+| Arquitectura | Modelo de difusión continua (diffusion-language-model) con flow matching sobre embeddings de texto |
+| Parametros totales | no disponible (tamano de la variante "B" de ELF; el repo pesa 1,1 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (secuencias de entrenamiento) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | Gemma Terms of Use (licencia gemma) |
+| Formato de pesos | .pt (PyTorch, pesos EMA promediados) |
 
 ## Arquitectura y entrenamiento
 
-ELF (Embedded Language Flow) es un modelo de difusion continua que opera en el espacio de embeddings de texto. En lugar de modelar la distribucion sobre tokens, aprende un campo de flujo (*flow matching*) que transforma ruido en una secuencia de embeddings, y despues una cabeza de decodificacion propia convierte esa secuencia en tokens. Este modelo, ELF-B, usa la arquitectura ELF sin cambios y se entrena sobre los embeddings generados por el encoder congelado de T5Gemma-2, un encoder-decoder de Google DeepMind derivado de Gemma 3 con ventana de 128k tokens.
+ELF es un modelo de difusión continua que opera sobre el espacio de embeddings del codificador de T5Gemma-2-270M, que permanece congelado durante el entrenamiento. En lugar de predecir tokens de forma autorregresiva, el modelo aprende un flujo (flow matching) que transforma ruido en una secuencia de embeddings de texto; esos embeddings se decodifican después a tokens. El muestreo se realiza con un sampler SDE y self-conditioning guidance, con dos hiperparámetros principales: la escala de guiado (`--sc`) y el número de pasos o evaluaciones de función (`--nfe`).
 
-El entrenamiento se realizo sobre OpenWebText, con secuencias de 1024 tokens, durante 5 epocas y un tamano de lote de 512, usando los embeddings del encoder de T5Gemma-2 congelados como objetivo latente. El muestreo emplea un sampler SDE con guiado por self-conditioning: el parametro `--sc` controla la escala de guiado y `--nfe` el numero de pasos de evaluacion. Los pesos publicados son la media exponencial movil (EMA) del entrenamiento. La innovacion tecnica principal es precisamente *difundir* en un espacio de embeddings escalados y destilados en lugar de en el espacio de tokens discreto.
+El entrenamiento se llevó a cabo sobre OpenWebText-1024 (secuencias de 1024 tokens) durante 5 épocas con un batch de 512. No se menciona en la información disponible el uso de RLHF, DPO ni datos adicionales de alineación. La innovación técnica central es precisamente el enfoque: estudiar la "difusibilidad" de embeddings de texto escalados y destilados, es decir, hasta qué punto un espacio de embeddings es adecuado como latente para un modelo de difusión. El checkpoint publicado contiene los pesos promediados por EMA junto con una configuración pequeña (tamaño del modelo, dimensión de embedding, longitud de secuencia, vocabulario, tokenizador y media/desviación típica de los embeddings).
 
 ## Capacidades
 
-- Generacion de texto no condicionada (unconditional) en ingles de estilo web.
-- Modelado generativo en el espacio de embeddings de texto mediante flow matching y sampler SDE.
-- Decodificacion de secuencias de embeddings a tokens con cabeza propia.
-- Control del muestreo mediante escala de guiado (`--sc`) y numero de pasos de evaluacion (`--nfe`).
-- Evaluacion de perplejidad generativa bajo GPT-2-Large (utilidad de investigacion).
-- Sin soporte de tool calling ni function calling.
-- Sin soporte de agentes ni razonamiento multi-paso.
-- Sin capacidades multilingues (solo ingles).
-- Sin capacidades de vision, audio ni modo de razonamiento explicito.
+- Generación de texto no condicionada (unconditional) en inglés, con estilo de texto web.
+- Generación mediante difusión en espacio de embeddings, no autorregresiva.
+- Muestreo controlable mediante escala de guiado (`--sc`) y número de pasos (`--nfe`).
+- Decodificación de embeddings a tokens mediante el tokenizador de T5Gemma-2 incluido.
+- No soporta tool calling ni function calling (no documentado).
+- No soporta agentes ni razonamiento multi-paso (no documentado).
+- Sin capacidades multilingües: solo inglés.
+- Sin visión, audio ni modo de razonamiento (thinking mode).
 
 ## Casos de uso
 
-- Investigacion sobre modelos de difusion de lenguaje: servir como implementacion de referencia de un diffusion LM continuo para comparar con modelos discretos o autoregresivos en tareas de modelado de lenguaje.
-- Estudio de espacios latentes de embeddings: analizar como se comporta la difusion cuando el espacio objetivo son embeddings escalados y destilados, y no tokens.
-- Experimentos de flow matching aplicado a texto: reproducir el entrenamiento y el muestreo con distintos valores de `--sc` y `--nfe` para estudiar el compromiso entre entropia y perplejidad generativa.
-- Linea base de perplejidad generativa: usar el modelo como referencia con Gen. PPL 38.5 bajo GPT-2-Large para comparaciones reproducibles en OpenWebText con 1024 tokens.
-- Investigacion sobre guiado por self-conditioning: evaluar el efecto del self-conditioning en la calidad de las muestras dentro de un sampler SDE.
-- Reproducibilidad academica: validar los resultados del articulo *Scaling and Distilling Text Embeddings for Better Diffusibility* mediante el codigo publicado y el checkpoint EMA.
-- Estudio de decodificacion en espacio latente: investigar la cabeza de decodificacion de embeddings a tokens y su impacto en la calidad final del texto generado.
+- Investigación sobre difusión en espacio latente de embeddings: el modelo sirve como banco de pruebas para estudiar si los embeddings de texto son un espacio latente adecuado para modelos de difusión, replicando los experimentos del artículo.
+- Reproducción de resultados académicos: permite reproducir las métricas de Gen. PPL y entropía del paper sobre OpenWebText-1024 con los parámetros `--sc 1 --nfe 64`.
+- Estudio de la relación entre entropía y perplejidad en muestras generadas: útil para analizar cómo varía la calidad (PPL bajo GPT-2-Large) al modificar la escala de guiado y el número de pasos.
+- Comparación de paradigmas generativos: sirve para contrastar la generación por difusión continua frente a la autorregresiva (GPT-2-S, GPT-2-Large) en las mismas condiciones de evaluación.
+- Exploración de destilación y escalado de embeddings: el modelo forma parte de una colección que estudia cómo escalar y destilar embeddings para mejorar su difusibilidad.
+- Docencia y divulgación: ejemplo práctico de un pipeline de difusión de texto completo (entrenamiento, muestreo, evaluación) con código abierto bajo MIT.
 
 ## Benchmarks y rendimiento
 
-Unica metrica publicada en la model card: perplejidad generativa bajo GPT-2-Large medida a entropia unigrama comparable, sobre OpenWebText con 1024 tokens, media de 3 semillas con 1024 muestras cada una, en el ajuste `--sc 1 --nfe 64`.
+Evaluación sobre OpenWebText-1024 con muestreo a `--sc 1 --nfe 64`:
 
-| Referencia | Generative perplexity (GPT-2-Large) | Entropia unigrama |
+| Modelo | Gen. PPL (GPT-2-Large) | Entropia unigrama |
 |---|---|---|
-| ELF-B-T5Gemma2 (`--sc 1 --nfe 64`) | 38.5 | 5.41 |
-| Texto real (OpenWebText) | 15.4 | 5.43 |
+| Texto real | 15,4 | 5,43 |
+| ELF-B-T5Gemma2 | 38,5 | 5,41 |
+| GPT-2-S | 34,1 | 5,45 |
 
-El autor indica que ELF-B sobre T5Gemma-2 no alcanza la entropia del texto real en la rejilla de muestreo, y que este es su ajuste con mayor entropia. El barrido completo de `--sc` y `--nfe` esta en el articulo, no en la model card. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+El autor señala que este modelo no alcanza la entropía del texto real en la rejilla de muestreo empleada, y que esta configuración es la de mayor entropía. No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los ~257M de parametros ocupan aproximadamente 1,03 GB en fp32, ~0,5 GB en fp16 y ~0,26 GB en int8.
-- El repositorio pesa 1,1 GB e incluye el checkpoint `.pt` y el tokenizador de T5Gemma-2.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; por ejemplo RTX 3060 (6-12 GB), RTX 4070, RTX 4090. En GPUs de datacenter (A100, H100) sobra memoria, aunque no es el escenario objetivo.
-- Cabe holgadamente en GPU de consumo; tambien es viable la inferencia en CPU dado el reducido numero de parametros.
-- Opciones de despliegue: el modelo se ejecuta con el codigo del articulo (`sample.py` y `evaluate.py`) disponible en el repositorio GitHub. No hay integracion nativa documentada con vLLM, llama.cpp, Ollama o TGI; el formato `.pt` con arquitectura de difusion custom no es directamente compatible con esos runners.
-- Latencia y throughput: no disponibles. El coste de muestreo depende del numero de pasos (`--nfe`); a `--nfe 64` se requieren 64 evaluaciones del modelo por muestra de 1024 tokens.
+- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint pesa 1,1 GB, por lo que en precisión completa cabría en GPUs de consumo con 4-8 GB, aunque no se documenta el consumo real durante el muestreo.
+- GPU recomendadas: no disponible; al ser un modelo de investigación pequeño, una GPU de consumo moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente, pero no hay datos publicados.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del checkpoint, aunque no confirmado por el autor.
+- Opciones de despliegue: el código oficial del repositorio `diffusing-scaled-text-embeddings` (`sample.py`, `evaluate.py`) con PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos frente a otros diffusion language models (por ejemplo SEDD, Plaid u otras propuestas de difusion discreta o continua) en la informacion proporcionada. Tampoco se aportan numeros frente a modelos autoregresivos de tamano similar. Por tanto, la comparativa cuantitativa es "no disponible".
-
-A nivel conceptual, el punto de comparacion mas directo es el propio encoder sobre el que se entrena, T5Gemma-2 (familia de Google DeepMind con variantes 270M-270M, 1B-1B y 4B-4B, contexto de 128k tokens, multilingue y multimodal), pero ELF-B no reutiliza el decoder de T5Gemma-2: emplea su propia cabeza de decodificacion y solo toma los embeddings del encoder como espacio objetivo. La comparacion de rendimiento entre ambos no esta disponible en la model card.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Datos comparativos |
+| Modelo | Paradigma | Parametros | Contexto | Gen. PPL (OWT-1024) | Licencia |
 |---|---|---|---|---|---|
-| ELF-B-T5Gemma2 | ~257M (89M + 168M) | 1024 tokens | Diffusion LM en embeddings (generacion no condicionada) | Gemma Terms of Use | Gen. PPL 38.5 |
-| T5Gemma-2 | 270M-270M a 4B-4B | 128k tokens | Encoder-decoder LLM (multilingue, multimodal) | Gemma Terms of Use | no disponible aqui |
-| Otros diffusion LM (SEDD, Plaid, etc.) | no disponible | no disponible | Diffusion LM | no disponible | no disponible |
+| ELF-B-T5Gemma2 | Difusion continua sobre embeddings | no disponible (variante B) | 1024 | 38,5 | Gemma Terms of Use |
+| GPT-2-S | Autorregresivo | 124M | 1024 | 34,1 | MIT |
+| Texto real (referencia) | — | — | — | 15,4 | — |
+
+No se dispone en la información proporcionada de otros modelos de difusión de texto comparables con especificaciones detalladas.
 
 ## Limitaciones y advertencias
 
-- Genera texto en ingles de estilo web de forma no condicionada y sin filtrado; puede producir contenido falso o sesgado.
-- Es un artefacto de investigacion para estudiar embeddings de texto como espacios latentes; no esta disenado para ningun uso downstream.
-- No alcanza la entropia del texto real en la rejilla de muestreo evaluada, lo que indica una distribucion generativa mas limitada que la del texto natural.
-- No soporta tool calling, agentes, ni conversacion multi-turno.
-- Solo soporta ingles; no hay capacidades multilingues.
-- Contexto de 1024 tokens, muy inferior al de los LLM actuales.
-- Licencia Gemma Terms of Use: el uso comercial esta sujeto a dichos terminos, incluida la Gemma Prohibited Use Policy. El modelo es un derivado de T5Gemma-2 (Model Derivative) y no es un producto de Google ni esta respaldado por Google.
-- El codigo asociado se distribuye bajo licencia MIT, pero los pesos siguen sujetos a los terminos de Gemma.
-- Al no tener integracion con runners estandar (vLLM, Ollama, TGI, llama.cpp), el despliegue en produccion requeriria adaptar el codigo propietario del autor.
-- Riesgo de alucinacion: inherente a un modelo de lenguaje generativo no condicionado, aunque no se han publicado evaluaciones especificas de factualidad.
+- Genera texto web en inglés sin filtrar; puede producir contenido falso o sesgado.
+- Es un artefacto de investigación para estudiar embeddings como espacios latentes, no para uso downstream.
+- Solo soporta inglés.
+- No alcanza la entropía del texto real en la rejilla de muestreo del autor.
+- Riesgo de alucinación inherente a un modelo no condicionado y sin alineación documentada.
+- Licencia Gemma Terms of Use: el uso comercial está sujeto a dichos términos y a la Gemma Prohibited Use Policy; el código es MIT, pero los pesos no.
+- No es un producto de Google ni está respaldado por Google.
+- Sin soporte documentado de tool calling, agentes ni cuantización.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/la0ka1/ELF-B-T5Gemma2
-- Repositorio de codigo: https://github.com/la0ka1/diffusing-scaled-text-embeddings
-- Pagina del proyecto: https://la0ka1.github.io/diffusing-scaled-text-embeddings/
-- Coleccion de modelos del release: https://huggingface.co/collections/la0ka1/diffusing-scaled-text-embeddings-6abd7ff3c91fd70bd749c197
-- T5Gemma-2 (Google DeepMind): https://deepmind.google/models/gemma/t5gemma/
-- T5Gemma 2 (documentacion de Transformers): https://huggingface.co/docs/transformers/model_doc/t5gemma2
-- T5Gemma-2-1B-1B (modelo base del encoder): https://huggingface.co/google/t5gemma-2-1b-1b
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Hugging Face: https://huggingface.co/la0ka1/ELF-B-T5Gemma2
+- Paper: https://arxiv.org/abs/2610.01016
+- Codigo: https://github.com/la0ka1/diffusing-scaled-text-embeddings
+- Project page: https://la0ka1.github.io/diffusing-scaled-text-embeddings/
+- Coleccion de modelos: https://huggingface.co/collections/la0ka1/diffusing-scaled-text-embeddings-6abd7ff3c91fd70bd749c197
+- T5Gemma-2-270M: https://huggingface.co/google/t5gemma-2-270m-270m
+- Terminos de Gemma: https://ai.google.dev/gemma/terms
 - Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
-- Articulo (referencia): Zhang, Zekai; Tian, Yunjie; He, Yanjin; Zhang, Xiaoyan; Zhao, Dongdi; Qu, Qing; Fu, Di. *Scaling and Distilling Text Embeddings for Better Diffusibility*, 2026. Enlace a arXiv no disponible todavia.

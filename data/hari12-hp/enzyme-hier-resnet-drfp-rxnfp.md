@@ -2,87 +2,86 @@
 
 ## Resumen
 
-`hari12-hp/enzyme-hier-resnet-drfp-rxnfp` es un artefacto publicado en Hugging Face por el usuario `hari12-hp` orientado a una tarea muy concreta de quimioinformática: la recuperación (retrieval) de enzimas a partir de la reacción química representada como SMILES de reacción, devolviendo una única etiqueta oficial EC (Enzyme Commission) de nivel L4. El modelo se presenta como parte de una participación en un reto denominado "Leak CURBER" y no como un modelo generativo de propósito general.
+`enzyme-hier-resnet-drfp-rxnfp` es un modelo de recuperación de enzimas (enzyme retrieval) publicado por el usuario hari12-hp en Hugging Face. Su tarea es mapear una reacción química representada como SMILES de reacción a una única etiqueta oficial EC L4 (cuarto nivel de la clasificación enzimática). Se trata, por tanto, de un modelo de clasificación/recuperación especializado en química computacional y biología computacional, no de un modelo de lenguaje generativo.
 
-El checkpoint principal es un `hier_resnet` (`deep__hier_resnet__s42.best.pt`), con un checkpoint de respaldo basado en un MLP sobre descriptores DRFP (`drfp__mlp__s42.best.pt`). El pipeline de inferencia combina DRFP sobre CPU con un RXNFP preentrenado empaquetado, y contempla un modo de degradación a solo DRFP en caso de timeout. No se trata, por tanto, de un transformer de lenguaje: es un clasificador/recuperador especializado en química computacional.
+El artefacto principal es un checkpoint denominado `deep__hier_resnet__s42.best.pt`, con un checkpoint de respaldo `drfp__mlp__s42.best.pt`. La inferencia se realiza mediante un script `predict.py` que consume un fichero Parquet y produce un JSONL de predicciones. El pipeline combina descriptores DRFP (calculados en CPU) con un RXNFP preentrenado empaquetado, y contempla un modo de respaldo basado únicamente en DRFP en caso de timeout.
 
-La información pública es muy escasa: el repositorio ocupa 0.0 GB, no declara licencia, idiomas ni pipeline, y el propio autor advierte que solo se han medido puntuaciones de desarrollo y que la precisión oficial en el leaderboard y el tiempo de CPU están pendientes de verificar. Cualquier evaluación de producción debe tratarse como provisional.
+La relevancia del modelo es acotada y experimental: el propio autor indica que solo se han medido puntuaciones de desarrollo y que la precisión oficial en el leaderboard y el tiempo de CPU están pendientes de verificación. El repositorio aparece vacío (0.0 GB), sin licencia declarada, sin idiomas declarados y sin pipeline definido, lo que limita seriamente su evaluabilidad y su uso en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet jerárquica (`hier_resnet`) sobre descriptores de reacción; respaldo MLP sobre DRFP |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada = SMILES de reacción) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (tarea de química, no NLP) |
+| Arquitectura | ResNet jerárquica sobre descriptores de reacción (DRFP + RXNFP); respaldo MLP sobre DRFP |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada: SMILES de reacción) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
 | Licencia | no disponible |
 | Formato de pesos | checkpoints PyTorch `.pt` (`deep__hier_resnet__s42.best.pt`, `drfp__mlp__s42.best.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es una ResNet jerárquica (`hier_resnet`) que opera sobre representaciones de reacción química. El pipeline de inferencia emplea DRFP (Descriptive Representation of FingerPrints for reactions) calculado en CPU junto con un RXNFP preentrenado empaquetado en el artefacto. La salida es una única etiqueta EC de nivel L4, lo que sugiere una clasificación jerárquica sobre la taxonomía EC (L1–L4), coherente con el nombre `hier_resnet` y con la métrica de "fractional-credit L1–L4 top-1 accuracy" mencionada en el repositorio hermano del mismo autor.
+La información disponible describe una arquitectura jerárquica basada en ResNet aplicada sobre representaciones de reacciones químicas. La entrada es un SMILES de reacción, que se transforma en descriptores DRFP (calculados en CPU) y en embeddings RXNFP mediante un modelo preentrenado empaquetado. Sobre estas representaciones, una ResNet jerárquica produce una etiqueta EC L4. El diseño "hier" sugiere una descomposición jerárquica de la clasificación EC, aunque la model card no detalla cómo se explota esa jerarquía en la función de pérdida ni en la decodificación.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si hubo ajuste fino con RLHF/DPO (poco probable dado el dominio). El autor indica que existe un checkpoint de respaldo (MLP sobre DRFP) y un mecanismo de fallback a DRFP-only ante timeout, lo que apunta a un diseño pragmático orientado a robustez y a tiempos de CPU acotados más que a una innovación arquitectónica publicada. No hay paper ni blog asociado en la información disponible.
+No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de aumento de datos, RLHF/DPO (no aplicables en este dominio) o validación cruzada. El checkpoint de respaldo es un MLP sobre DRFP, lo que indica que el sistema está diseñado con degradación controlada: si el cálculo de RXNFP excede un tiempo límite, se recurre a un modelo más simple y rápido. No hay información sobre inicialización, regularización ni detalles del optimizador.
 
 ## Capacidades
 
-- Clasificación/recuperación de enzimas: dada una reacción en SMILES de reacción, devuelve una etiqueta EC L4 oficial.
-- Representación de reacciones mediante DRFP (CPU) y RXNFP preentrenado (empaquetado).
-- Modo de degradación controlada: fallback a DRFP-only si se detecta timeout.
-- Checkpoint alternativo (`drfp__mlp__s42.best.pt`) para escenarios de menor coste.
-- Ejecución por lotes vía CLI: `python /app/predict.py --input data.parquet --output predictions.jsonl`.
-- No soporta tool calling, function calling, agentes, multi-step reasoning, visión, audio ni modo thinking.
-- No es multilingüe en sentido NLP; su "lenguaje" es la notación química (SMILES de reacción).
+- Clasificación de reacciones químicas en etiquetas EC L4 (cuarto nivel de la Enzyme Commission).
+- Recuperación de enzimas asociadas a una reacción representada como SMILES de reacción.
+- Cálculo de descriptores DRFP en CPU, lo que permite despliegue sin GPU.
+- Uso de embeddings RXNFP preentrenados empaquetados con el modelo.
+- Modo de respaldo DRFP-only ante timeout, con menor coste computacional.
+- Procesamiento por lotes mediante entrada Parquet y salida JSONL.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo generativo.
 
 ## Casos de uso
 
-- Anotación automática de reacciones en bases de datos internas: procesar un `data.parquet` de reacciones y generar `predictions.jsonl` con la etiqueta EC L4 para enriquecer catálogos de biotransformaciones.
-- Priorización en descubrimiento de enzimas: dado un conjunto de reacciones candidatas, recuperar la clase enzimática más probable para orientar la búsqueda experimental.
-- Enrutado en pipelines de retrosíntesis: usar la etiqueta EC predicha como señal para seleccionar motores de búsqueda de rutas o bases de enzimas específicas.
-- Cribado de anotaciones existentes: comparar la etiqueta EC predicha con la anotada manualmente para detectar discrepancias y priorizar revisión humana.
-- Prototipado en entornos con CPU únicamente: el uso de DRFP en CPU y el fallback por timeout permiten desplegar el modelo sin GPU, adecuado para validaciones rápidas.
-- Benchmarking interno de modelos de retrieval enzimático: servir como línea base frente a alternativas como el `enzyme-tfidf-logreg` del mismo autor.
-- Integración en cuadernos de quimioinformática: invocar el CLI sobre lotes pequeños para análisis exploratorios de reacciones.
+- Anotación automática de reacciones en bases de datos internas: dado un lote de reacciones en Parquet, el script `predict.py` genera etiquetas EC L4 en JSONL, lo que permite enriquecer catálogos de reacciones con su clase enzimática probable.
+- Priorización en descubrimiento de enzimas: para una reacción de interés industrial, el modelo propone la clase EC L4 y orienta la búsqueda experimental hacia familias enzimáticas concretas.
+- Enriquecimiento de pipelines de biología sintética: integración del JSONL de predicciones en flujos que asignan funciones enzimáticas a rutas metabólicas candidatas.
+- Filtrado previo en cribado de librerías de reacciones: descartar o agrupar reacciones por clase EC antes de un análisis más costoso (docking, simulación).
+- Docencia y prototipado en química computacional: ejemplo reproducible de recuperación de enzimas con descriptores DRFP/RXNFP y un clasificador jerárquico.
+- Evaluación comparativa de descriptores: el par de checkpoints (ResNet jerárquica vs. MLP sobre DRFP) permite medir la ganancia de RXNFP frente a DRFP-only en un mismo conjunto de datos.
+- Despliegue en entornos sin GPU: al calcular DRFP en CPU y disponer de respaldo DRFP-only, puede ejecutarse en servidores modestos para tareas de anotación por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks verificables en la información disponible. El autor indica explícitamente que solo se midieron puntuaciones de desarrollo y que la precisión oficial del leaderboard y el tiempo de CPU están pendientes de verificación. La métrica empleada en el ecosistema del autor es la "fractional-credit L1–L4 top-1 accuracy", pero no se proporcionan valores numéricos.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica únicamente que se han medido puntuaciones de desarrollo y que la precisión oficial en el leaderboard y el tiempo de CPU están pendientes de verificación. No se dispone de cifras de accuracy, top-k, F1 ni latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el pipeline declarado usa CPU para DRFP, por lo que la inferencia puede ejecutarse sin GPU.
-- GPU recomendadas: no disponible; no se documenta requisito de GPU.
-- ¿Cabe en GPU consumer? No hay datos; el diseño parece orientado a CPU.
-- Opciones de despliegue: script CLI `predict.py` sobre contenedor (`/app/predict.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles; existe un mecanismo de timeout con fallback a DRFP-only, lo que sugiere que los tiempos pueden ser variables según la carga.
+- VRAM estimada para inferencia: no disponible; el pipeline principal calcula DRFP en CPU y el checkpoint es un `.pt` de tamaño no especificado.
+- GPU recomendadas: no disponibles; el diseño prioriza CPU (DRFP en CPU) y no se documenta requisito de GPU.
+- Compatibilidad con GPU de consumo: no confirmada; el repositorio pesa 0.0 GB, por lo que no puede verificarse el tamaño real de los pesos.
+- Opciones de despliegue: script propio `python /app/predict.py --input ... --output ...`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles; existe un mecanismo de timeout que activa el respaldo DRFP-only.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `hari12-hp/enzyme-hier-resnet-drfp-rxnfp` | ResNet jerárquica + DRFP/RXNFP | SMILES de reacción | Etiqueta EC L4 | no disponible | Hugging Face |
-| `hari12-hp/enzyme-tfidf-logreg` | TF-IDF + regresión logística | Reacción (texto) | Etiqueta EC (L1–L4) | no disponible | Hugging Face |
-| Alternativas de retrieval enzimático de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
+| enzyme-hier-resnet-drfp-rxnfp | ResNet jerárquica + DRFP/RXNFP | SMILES de reacción | EC L4 | no disponible | Hugging Face, repo 0.0 GB |
+| Modelos basados en RXNFP | Embeddings + clasificador | SMILES de reacción | clase EC | variable según autor | no disponible en esta búsqueda |
+| Modelos basados en DRFP | Descriptor + MLP | SMILES de reacción | clase EC | variable según autor | no disponible en esta búsqueda |
 
-La comparación disponible se limita al repositorio hermano del mismo autor (`enzyme-tfidf-logreg`), que emplea TF-IDF con regresión logística y evalúa con la misma métrica de crédito fraccional L1–L4. No se dispone de datos de rendimiento comparativo entre ambos.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas; los datos de parámetros, contexto y rendimiento de los modelos comparables no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información pública mínima: sin licencia declarada, sin idiomas, sin pipeline y con repositorio de 0.0 GB, lo que impide verificar el contenido real de los pesos.
-- Solo se han medido puntuaciones de desarrollo; la precisión oficial en leaderboard y el tiempo de CPU están sin verificar según el propio autor.
-- Riesgo de sobreajuste al conjunto del reto ("Leak CURBER") y de que las métricas no generalicen a reacciones fuera de distribución.
-- Salida restringida a una única etiqueta EC L4; no proporciona probabilidades calibradas ni alternativas jerárquicas documentadas.
-- Dependencia de descriptores DRFP y RXNFP empaquetados; cambios en las versiones de estas librerías pueden alterar resultados.
-- El fallback a DRFP-only ante timeout introduce variabilidad en las predicciones según la carga del sistema.
-- Sin datos sobre sesgos químicos (infrarrepresentación de ciertas clases EC) ni sobre alucinación en sentido estricto, aunque errores de clasificación son esperables.
-- Restricciones de licencia para uso comercial: no disponible; debe contactarse con el autor antes de cualquier despliegue productivo.
-- No apto para uso como modelo de lenguaje ni para tareas de NLP.
+- Solo se han medido puntuaciones de desarrollo; la precisión oficial en el leaderboard no está verificada.
+- El tiempo de CPU de inferencia no está verificado y puede activar el respaldo DRFP-only, con posible pérdida de precisión.
+- El repositorio aparece con tamaño 0.0 GB, lo que impide confirmar la disponibilidad efectiva de los checkpoints.
+- No se declara licencia, por lo que el uso comercial queda sin marco legal claro.
+- No se documentan sesgos, pero al ser un clasificador químico puede heredar sesgos del dataset de entrenamiento (infrarrepresentación de ciertas familias EC).
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de asignación errónea de etiquetas EC L4 con alta confianza.
+- No soporta entradas fuera del formato SMILES de reacción ni tareas de lenguaje natural.
+- No hay información sobre idiomas, pipeline ni métricas de calibración.
+- La fecha de creación indicada (2026-11-06) es futura respecto a la información habitual de publicación, lo que conviene verificar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hari12-hp/enzyme-hier-resnet-drfp-rxnfp
-- Repositorio hermano del autor: https://huggingface.co/hari12-hp/enzyme-tfidf-logreg
-- Paper, blog, demo o repositorio adicional: no disponible
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

@@ -2,93 +2,98 @@
 
 ## Resumen
 
-El modelo `surface-defect-seg-t32026`, publicado por el usuario divyaka5 en Hugging Face, es un conjunto de tres modelos de segmentación de imágenes orientados a la detección de defectos superficiales sobre imágenes en escala de grises de 128 x 800 píxeles. El repositorio contiene tres variantes con arquitecturas distintas: una U-Net pequeña entrenada desde cero (`model1_tiny_unet`), una U-Net con encoder ResNet-34 preentrenado (`model2_unet_resnet34`) y un modelo FPN con encoder ConvNeXt-Small preentrenado (`model3_fpn_convnext_small`). El objetivo declarado es predecir máscaras para cuatro tipos de defectos.
+Surface defect segmentation (DL GenAI T3 2026) es un conjunto de tres modelos de segmentación semántica orientados a la detección de defectos superficiales en imágenes de inspección industrial. Lo publica el usuario divyaka5 en Hugging Face, aparentemente como entrega de un curso o proyecto de formación en IA generativa (la nomenclatura "T3 2026" sugiere una tercera tarea de un programa). El problema que aborda es el control de calidad visual automatizado: predecir máscaras de cuatro tipos de defecto sobre imágenes en escala de grises de 128 x 800 píxeles.
 
-El modelo con mejor rendimiento según la model card es `model3_fpn_convnext_small`, que alcanza un `val_score` de 0,7275, un F1 de validación de 0,7451 y una precisión de validación de 0,8875. La métrica compuesta utilizada combina un 70 % de Dice sobre defectos y un 30 % de precisión en imágenes vacías (sin defecto), lo que refleja el interés en equilibrar la detección efectiva con la capacidad de no generar falsos positivos en imágenes limpias.
+El repositorio contiene tres variantes con enfoques de complejidad creciente: un U-Net miniatura entrenado desde cero, un U-Net con encoder ResNet-34 preentrenado y un FPN con encoder ConvNeXt-Small preentrenado. Cada modelo se distribuye como un state dict de PyTorch (.pth) acompañado de un fichero JSON de configuración con el umbral de decisión y el área mínima por clase ajustados. El mejor modelo según la validación del autor es el FPN con ConvNeXt-Small, con un score compuesto de 0,7589.
 
-Se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, sin licencia declarada ni idiomas especificados. El repositorio ocupa 0,3 GB y cada modelo se distribuye como un state dict de PyTorch (`.pth`) acompañado de un JSON de configuración con el umbral y el área mínima ajustados por clase. No se dispone de información sobre el dataset de entrenamiento, el número de parámetros ni los detalles de preprocesado más allá de las dimensiones de entrada.
+Es relevante como referencia práctica de un pipeline de segmentación de defectos con post-procesado por umbral y filtrado de área, y como comparativa entre entrenamiento desde cero y fine-tuning de encoders preentrenados en un dominio industrial de imágenes alargadas y de un solo canal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tres variantes: U-Net pequeña desde cero, U-Net con encoder ResNet-34, FPN con encoder ConvNeXt-Small |
+| Arquitectura | Tres variantes: U-Net miniatura desde cero; U-Net con encoder ResNet-34; FPN con encoder ConvNeXt-Small |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de 128 x 800 píxeles en escala de grises) |
-| Tipos de cuantizacion | no disponible (se distribuyen state dicts `.pth` en precisión original) |
-| Idiomas soportados | no disponible (modelo de visión, sin componente textual) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 128 x 800 píxeles en escala de grises) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen, no lingüístico) |
 | Licencia | no disponible |
-| Formato de pesos | `.pth` (state dict de PyTorch) + JSON de configuración por modelo |
+| Formato de pesos | state dict de PyTorch (.pth) más fichero JSON de configuración por modelo |
+| Tarea | Segmentación de imagen (image-segmentation) con 4 tipos de defecto |
+| Resolución de entrada | 128 x 800, escala de grises |
+| Tamaño del repositorio | 1,6 GB |
+| Descargas | 0 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa tres arquitecturas de segmentación semántica binaria/multiclase adaptadas a un dominio muy concreto: imágenes industriales en escala de grises de 128 x 800 píxeles con cuatro tipos de defectos superficiales. La primera variante, `model1_tiny_unet`, es una U-Net compacta entrenada desde cero, pensada presumiblemente como línea base ligera. La segunda, `model2_unet_resnet34`, emplea un encoder ResNet-34 preentrenado, lo que aporta características visuales genéricas y mejora la convergencia frente al entrenamiento desde cero. La tercera, `model3_fpn_convnext_small`, utiliza un Feature Pyramid Network con encoder ConvNeXt-Small preentrenado, una combinación habitual para segmentación densa con buen equilibrio entre capacidad y coste computacional.
+El repositorio agrupa tres arquitecturas de segmentación. La primera, model1_tiny_unet, es un U-Net de capacidad reducida entrenado desde cero, pensado como línea base. La segunda, model2_unet_resnet34, combina un decoder U-Net con un encoder ResNet-34 preentrenado. La tercera, model3_fpn_convnext_small, emplea una Feature Pyramid Network sobre un encoder ConvNeXt-Small preentrenado. Las dos últimas aprovechan pesos de visión preentrenados, lo que explica en gran medida la mejora de rendimiento frente a la línea base.
 
-No se especifica en la información disponible el número de tokens o imágenes de entrenamiento, la composición del dataset, si se aplicaron técnicas de aumento de datos, ni si hubo ajuste fino con funciones de pérdida específicas (Dice, Focal, BCE combinadas). Tampoco se detalla el esquema de validación ni el proceso de búsqueda de hiperparámetros que produjo los umbrales y áreas mínimas por clase almacenados en los JSON de configuración. La métrica de validación definida por el autor (`0,7 * Dice + 0,3 * precisión en vacías`) sugiere un dataset con un porcentaje relevante de imágenes sin defecto, y el postprocesado por umbral y área mínima indica que las máscaras se refinan tras la inferencia para eliminar falsos positivos de pequeño tamaño.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, el número de épocas, la función de pérdida ni si se aplicaron técnicas de aumento de datos o balanceo de clases. La model card únicamente documenta el esquema de evaluación: un score compuesto definido como 0,7 veces el Dice sobre defectos más 0,3 veces la accuracy en imágenes vacías (sin defecto). Cada modelo incluye además un umbral de probabilidad y un área mínima por clase ajustados para el post-procesado de las máscaras, un detalle relevante para reproducir la inferencia.
 
 ## Capacidades
 
-- Segmentación de imágenes en escala de grises de 128 x 800 píxeles para cuatro tipos de defectos superficiales.
-- Generación de máscaras por píxel con postprocesado configurable mediante umbral y área mínima por clase.
-- Tres variantes con distinto compromiso entre coste computacional y calidad de segmentación.
-- Detección de imágenes sin defecto (clase vacía), evaluada de forma explícita en la métrica de validación.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente visual.
-- No dispone de capacidades multilingües ni de generación de texto.
-- No se documentan modos especiales (thinking, audio, vídeo) ni otras modalidades.
+- Segmentación semántica de cuatro tipos de defecto superficial sobre imágenes en escala de grises de 128 x 800 píxeles.
+- Detección de imágenes sin defecto mediante la métrica de empty accuracy, pensada para evitar falsos positivos en lotes de producción.
+- Post-procesado configurable por clase: umbral de probabilidad y área mínima mínima por tipo de defecto.
+- Tres niveles de coste computacional (U-Net miniatura, U-Net con ResNet-34, FPN con ConvNeXt-Small) para elegir según recursos disponibles.
+- No soporta tool calling, function calling, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento: es un modelo puramente visual.
+- No se documentan capacidades de visión general (detección de objetos, captioning, VQA); el alcance es la segmentación de defectos.
 
 ## Casos de uso
 
-- Inspección visual automatizada en líneas de fabricación: el modelo recibe imágenes de 128 x 800 píxeles procedentes de cámaras industriales y devuelve máscaras de defectos, permitiendo clasificar piezas como conformes o no conformes en función del área segmentada y del umbral configurado por clase.
-- Control de calidad en producción de superficies metálicas o textiles: la variante `model3_fpn_convnext_small` puede integrarse en un pipeline de adquisición de imagen y actuar como filtro previo antes de la revisión humana, reduciendo el volumen de inspección manual.
-- Monitorización en tiempo real con hardware limitado: `model1_tiny_unet`, al ser una U-Net pequeña entrenada desde cero, es la opción adecuada para dispositivos con recursos restringidos o para prototipado rápido en CPU.
-- Detección de defectos en imágenes de alta relación de aspecto: la resolución 128 x 800 encaja con escenas alargadas (bandas, tiras, perfiles), donde otros modelos cuadrados requerirían recortes o redimensionados que degradan la precisión.
-- Análisis de lotes históricos: el umbral y el área mínima por clase almacenados en los JSON permiten recalibrar el comportamiento del modelo sobre datasets ya capturados sin reentrenar, ajustando sensibilidad y especificidad según el coste de los falsos positivos y negativos.
-- Docencia y experimentación en segmentación: el repositorio ofrece tres niveles de complejidad (desde cero, encoder ResNet-34, encoder ConvNeXt-Small) con resultados de validación comparables, útil para estudiar el impacto del preentrenamiento y de la arquitectura en una tarea de segmentación concreta.
+- Control de calidad en línea de producción: el modelo genera máscaras de defectos sobre imágenes de 128 x 800 píxeles capturadas por cámaras lineales, y el post-procesado por umbral y área mínima descarta falsos positivos antes de activar el rechazo de pieza.
+- Inspección de superficies metálicas o textiles: la resolución alargada 128 x 800 encaja con escaneos de bandas continuas, donde el FPN con ConvNeXt-Small ofrece el mejor Dice de los tres modelos (0,6822).
+- Triaje por niveles de criticidad: desplegar primero el U-Net miniatura en el borde para un filtrado rápido y derivar solo las imágenes dudosas al FPN con ConvNeXt-Small, reduciendo coste de cómputo.
+- Generación de datasets etiquetados: usar las máscaras predichas como preetiquetado para revisión humana, aprovechando la empty accuracy de 0,9379 del mejor modelo para separar automáticamente imágenes limpias.
+- Monitorización de deriva en líneas de fabricación: comparar la tasa de defectos segmentados por clase a lo largo del tiempo para detectar cambios en el proceso, con el umbral y área mínima por clase ya calibrados en la configuración.
+- Evaluación comparativa de arquitecturas en un dominio industrial concreto: el repositorio sirve como referencia reproducible de la diferencia entre entrenar desde cero (score 0,6062) y usar encoders preentrenados (0,7589), útil para justificar decisiones de diseño en nuevos proyectos.
+- Prototipado rápido en investigación: los tres state dicts y sus configuraciones permiten reproducir la validación del autor sin reentrenar, como punto de partida para fine-tuning con datos propios.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación publicados en la model card. La métrica `val_score` se define como `0,7 * Dice sobre defectos + 0,3 * precisión en imágenes vacías`.
+Resultados de validación publicados por el autor (score = 0,7 x Dice en defectos + 0,3 x accuracy en imágenes vacías):
 
 | Modelo | val_score | val_f1 | val_acc | val_dice | val_empty_acc |
 |---|---|---|---|---|---|
-| model3_fpn_convnext_small | 0,727538 | 0,745105 | 0,887507 | 0,660707 | 0,883478 |
-| model2_unet_resnet34 | 0,647951 | 0,638603 | 0,800761 | 0,587111 | 0,789913 |
-| model1_tiny_unet | 0,571812 | 0,477868 | 0,726448 | 0,516054 | 0,701913 |
+| model3_fpn_convnext_small | 0,758879 | 0,779887 | 0,930515 | 0,682151 | 0,937913 |
+| model2_unet_resnet34 | 0,704880 | 0,725242 | 0,900380 | 0,617530 | 0,908696 |
+| model1_tiny_unet | 0,606153 | 0,565949 | 0,804125 | 0,520019 | 0,807130 |
 
-No se han publicado resultados frente a modelos externos (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo de segmentación de imágenes y no de un modelo de lenguaje.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con modelos externos de segmentación de defectos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio completo ocupa 0,3 GB, por lo que cada variante individual es presumiblemente inferior a 0,3 GB en disco. La variante `model3_fpn_convnext_small` es la de mayor huella, pero ConvNeXt-Small es un encoder relativamente ligero y debería caber holgadamente en GPUs de consumo.
-- GPU recomendadas: no especificadas por el autor. Por el tamaño del encoder, una RTX 3060, RTX 4060 o superiores serían suficientes para inferencia; para entrenamiento o ajuste fino se recomendarían GPUs con al menos 8-12 GB de VRAM.
-- Compatibilidad con GPU de consumo: sí, previsiblemente todas las variantes caben en GPUs de consumo actuales, incluidas las de gama media, dado el tamaño reducido del repositorio.
-- Opciones de despliegue: al ser state dicts de PyTorch, el despliegue requiere cargar los pesos en una definición de modelo compatible (PyTorch, TorchScript, ONNX tras exportación). No se proporcionan artefactos listos para vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de segmentación de imágenes.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (1,6 GB para tres modelos) y las arquitecturas empleadas, el FPN con ConvNeXt-Small es el más exigente y el U-Net miniatura el más ligero.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño de entrada (128 x 800) y las arquitecturas, una GPU consumer de gama media debería ser suficiente para inferencia por lotes; para entrenamiento conviene una GPU con al menos 8-16 GB de VRAM, aunque este dato no está confirmado.
+- Cabe en GPU consumer: probablemente sí para los tres modelos en inferencia, dado el reducido tamaño de entrada y el tamaño del repositorio, pero no hay medición publicada.
+- Opciones de despliegue: los pesos son state dicts de PyTorch, por lo que requieren cargar la definición de arquitectura correspondiente en PyTorch. No se distribuyen en GGUF, ONNX ni otros formatos listos para vLLM, llama.cpp, Ollama o TGI (estas herramientas no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación del repositorio. Como referencia cualitativa, las tres variantes internas permiten una comparación directa entre sí (ver tabla de benchmarks), pero no se han publicado comparaciones con arquitecturas externas de segmentación de defectos como U-Net estándar de la literatura, DeepLabV3+ o SegFormer, por lo que la comparativa externa se indica como no disponible.
-
-| Modelo | Parámetros | Contexto/entrada | val_score | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Entrada | Score de validación | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| model3_fpn_convnext_small | no disponible | 128 x 800 px | 0,7275 | no disponible | Hugging Face |
-| model2_unet_resnet34 | no disponible | 128 x 800 px | 0,6480 | no disponible | Hugging Face |
-| model1_tiny_unet | no disponible | 128 x 800 px | 0,5718 | no disponible | Hugging Face |
-| Alternativas externas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| model3_fpn_convnext_small (este repo) | FPN + ConvNeXt-Small | 128 x 800 gris | 0,7589 | no disponible | Hugging Face |
+| model2_unet_resnet34 (este repo) | U-Net + ResNet-34 | 128 x 800 gris | 0,7049 | no disponible | Hugging Face |
+| model1_tiny_unet (este repo) | U-Net miniatura | 128 x 800 gris | 0,6062 | no disponible | Hugging Face |
+
+No se dispone de información sobre modelos externos comparables de segmentación de defectos superficiales con los que contrastar parámetros, contexto o licencia. La comparativa se limita a las tres variantes del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia, por lo que el uso comercial queda sin autorización explícita y debe consultarse con el autor antes de cualquier despliegue en producción.
-- El modelo está entrenado para un dominio muy específico (defectos superficiales en imágenes de 128 x 800 píxeles en escala de grises); su rendimiento fuera de ese dominio no está garantizado.
-- El Dice de validación del mejor modelo es 0,6607, lo que indica margen de mejora en la calidad de las máscaras; no es un modelo de precisión industrial sin validación adicional en el caso de uso concreto.
-- Riesgo de alucinación en el sentido de falsos positivos: la métrica de precisión en imágenes vacías (0,8835 en el mejor modelo) implica que aproximadamente un 11,6 % de las imágenes sin defecto podrían generar detecciones espurias si no se ajusta el postprocesado.
-- No se documentan sesgos de dataset, composición demográfica ni condiciones de captura (iluminación, resolución de cámara, tipo de material), lo que impide evaluar la robustez frente a variaciones de dominio.
-- No hay información sobre el número de parámetros, el coste computacional por imagen ni el rendimiento en GPUs concretas, lo que dificulta la planificación de capacidad.
-- El repositorio tiene cero descargas y cero likes, sin validación externa por parte de la comunidad; debe tratarse como un artefacto experimental.
-- La fecha de creación indicada (2026-11-02) es posterior a la fecha actual de consulta en muchos entornos, lo que puede indicar un error de metadatos o una fecha futura; conviene verificar la integridad del repositorio.
+- No se especifica la licencia, por lo que no se puede confirmar el uso comercial ni la redistribución de los pesos.
+- El modelo está entrenado para una resolución y modalidad concretas (128 x 800, escala de grises); usarlo con otras resoluciones o imágenes en color requiere adaptación y probablemente reentrenamiento.
+- Solo cubre cuatro tipos de defecto; defectos no vistos durante el entrenamiento no se detectarán de forma fiable.
+- El rendimiento se reporta únicamente sobre el conjunto de validación del autor; no hay evaluación en test independiente ni en dominios distintos, por lo que el riesgo de sobreajuste al dataset original es alto.
+- El Dice en defectos del mejor modelo es 0,6822, lo que indica margen de mejora en la localización precisa de máscaras; no es adecuado para aplicaciones donde un error de segmentación tenga consecuencias críticas sin revisión humana.
+- No hay información sobre sesgos, composición del dataset ni procedencia de las imágenes, lo que impide evaluar su representatividad.
+- El repositorio tiene 0 descargas y 1 like, sin validación externa de la comunidad.
+- Al ser state dicts sin código de definición de arquitectura incluido en la información disponible, la reproducibilidad depende de reconstruir correctamente cada red.
+- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de falsos positivos o negativos en la segmentación, mitigado parcialmente por el umbral y el área mínima configurables.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/divyaka5/surface-defect-seg-t32026
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.

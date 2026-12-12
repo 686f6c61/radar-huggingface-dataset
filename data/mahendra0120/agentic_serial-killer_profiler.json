@@ -59,16 +59,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mahendra0120 (Mahendra) - Hugging Face",
-      "url": "https://huggingface.co/mahendra0120",
-      "snippet": "User profile of Mahendra on Hugging Face Sentence Similarity • 22.7M • Updated Mar 6, 2025 • 197M • • 4.54k"
-    },
-    {
-      "title": "Guide to Agentic Systems and AI Agents | Databricks Blog",
-      "url": "https://www.databricks.com/blog/agentic-systems-guide",
-      "snippet": "Learn what agentic systems are, how AI agents work, and how agentic AI automates complex, multi-step workflows across enterprise use cases."
-    }
-  ]
+  "sources": []
 }

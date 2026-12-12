@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "davnozdubv/functiongemma-ha-ru",
+  "slug": "davnozdubv-functiongemma-ha-ru",
+  "author": "davnozdubv",
+  "url": "https://huggingface.co/davnozdubv/functiongemma-ha-ru",
+  "created_at": "2026-12-12T06:02:07.000Z",
+  "updated_at": "2026-12-12T06:10:58.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "function-calling",
+    "home-assistant",
+    "smart-home",
+    "russian",
+    "llama.cpp",
+    "ru",
+    "license:gemma",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 268098176,
+  "parameters_human": "268.1M",
+  "storage_bytes": 291557792,
+  "storage_human": "292 MB",
+  "context_length": 32768,
+  "base_model": "FunctionGemma-270M",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

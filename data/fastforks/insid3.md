@@ -2,126 +2,110 @@
 
 ## Resumen
 
-INSID3 es un modelo de segmentación promptable desarrollado por el grupo de investigación visinf (Universidad de Mannheim) y empaquetado para su uso por el proyecto fastforks. Su particularidad es que funciona sin entrenamiento adicional (*training-free*): a partir de una o varias imágenes de referencia con sus máscaras, identifica el mismo concepto en una imagen objetivo. No se trata de un modelo con pesos propios, sino de un procedimiento de segmentación en contexto que opera sobre las características de parche de un backbone congelado DINOv3 ViT-L/16.
+INSID3 es un método de segmentación en contexto (in-context segmentation) sin entrenamiento, publicado en 2026 por el grupo VISINF y empaquetado para su uso práctico por el proyecto fastforks. Dado un conjunto de imágenes de referencia con sus máscaras y una imagen objetivo, el sistema localiza y segmenta el mismo concepto en la imagen objetivo sin necesidad de reentrenar ni ajustar ningún peso. No es un modelo generativo de lenguaje: es un pipeline de visión por computador para segmentación promptable.
 
-Técnicamente, INSID3 combina tres etapas sobre las características del backbone: un *positional debiasing* para eliminar la dependencia posicional de los parches, un emparejamiento forward/backward entre referencia y objetivo, y un clustering por *average-linkage* de los parches del objetivo. El resultado son máscaras binarias con puntuaciones de calidad. Todo el cómputo de clustering se ejecuta en GPU.
+Técnicamente, INSID3 no entrena nada. Se apoya en características de parche (patch features) extraídas de un backbone DINOv3 ViT-L/16 congelado, sobre las que aplica corrección de sesgo posicional, emparejamiento forward/backward y clustering por enlace promedio (average-linkage) de los parches de la imagen objetivo. El resultado son máscaras con puntuaciones de calidad y un mapa de similitud. El repositorio de Hugging Face es únicamente una model card: no aloja pesos, sino que descarga el checkpoint de DINOv3 de Meta y lo verifica contra un SHA-256 registrado.
 
-El modelo es relevante para investigadores que necesitan segmentación guiada por concepto sin reentrenar, con un coste de inferencia bajo (157 ms en 1024x1024 con el backend de kernels sobre una RTX 5060 Ti) y una paridad numérica verificada frente al código original. Su licencia es la DINOv3 License de Meta, con atribución y condiciones, y el backbone está gated en Hugging Face.
+Su relevancia actual radica en que ofrece segmentación guiada por concepto sin coste de entrenamiento ni fine-tuning, con backend optimizado para GPU (kernels CUDA propios) y una aceleración de hasta 4,5x frente al código original en fp32. Está pensado como componente experimental dentro de pipelines de visión, no como producto final.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Segmentación en contexto sobre backbone DINOv3 ViT-L/16 (transformer ViT congelado) + clustering de parches |
-| Parámetros totales | No disponible (depende del backbone DINOv3 ViT-L/16; el repo no aloja pesos) |
+| Arquitectura | Pipeline de segmentación sin entrenamiento sobre backbone DINOv3 ViT-L/16 (transformer de visión) |
+| Parámetros totales | No disponible (el backbone ViT-L/16 de DINOv3 ronda los 300 M, pero la model card no lo confirma) |
 | Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada de imagen redimensionada internamente a 1024x1024) |
-| Tipos de cuantización | fp32 (original), fp16 (portable y kernels por defecto); no se documentan otras |
-| Idiomas soportados | No disponible (modelo de visión; los prompts de texto dependen del backbone) |
-| Licencia | Código: Apache-2.0. Pesos del backbone: DINOv3 License (LicenseRef-DINOv3-License, gated, atribución y condiciones) |
-| Formato de pesos | safetensors (backbone DINOv3 ViT-L/16); el repo de INSID3 no contiene pesos |
-| Pipeline | mask-generation / promptable_segmentation |
-| Entrada | Imagen + prompt de punto, caja o texto |
-| Salida | `similarity`, `masks` (máscaras con puntuaciones de calidad) |
-| Backends | `portable`, `kernels` |
-| Tamaño de entrada | Cualquier H x W >= 1, redimensionado a 1024x1024 |
-| Tier | Experimental |
+| Longitud de contexto | No aplica; entrada de imagen redimensionada internamente a 1024x1024 |
+| Tipos de cuantización | fp16 (por defecto en GPU), fp32; sin cuantizaciones de pesos publicadas |
+| Idiomas soportados | No disponible (tarea de visión; los prompts de texto no se detallan por idioma) |
+| Licencia | Código Apache-2.0; pesos del backbone bajo DINOv3 License (gated, con atribución y condiciones) |
+| Formato de pesos | safetensors (checkpoint de DINOv3 descargado del repo de Meta) |
 
 ## Arquitectura y entrenamiento
 
-INSID3 no entrena ningún parámetro propio: es un método *training-free* de segmentación en contexto. El backbone es DINOv3 ViT-L/16, un Vision Transformer congelado preentrenado de forma autosupervisada sobre LVD-1689M (1.689 mil millones de imágenes de Instagram curadas, dataset no liberado). Sobre las características de parche de ese backbone se aplican tres operaciones: *positional debiasing* para neutralizar el sesgo posicional de los embeddings, emparejamiento forward/backward entre los parches de referencia y los del objetivo, y clustering por *average-linkage* de los parches del objetivo para producir las máscaras finales.
+INSID3 es un método de segmentación sin entrenamiento (training-free). No hay fase de entrenamiento propia: el sistema toma un backbone DINOv3 ViT-L/16 congelado, extrae características de parche de las imágenes de referencia y de la imagen objetivo, y opera sobre ellas con tres etapas: corrección del sesgo posicional de las características, emparejamiento forward/backward entre referencia y objetivo, y clustering por enlace promedio de los parches objetivo. El backbone se entrenó de forma auto-supervisada sobre LVD-1689M (1.689 millones de imágenes de Instagram curadas), un dataset no publicado.
 
-El módulo portable expone únicamente el backbone; el procedimiento de segmentación completo (debias, matching y clustering) se ejecuta en GPU. No hay RLHF, DPO ni fine-tuning: la "innovación" es el pipeline de inferencia en sí, que convierte un modelo de representación visual genérico en un segmentador guiado por concepto sin coste de entrenamiento. La entrada se redimensiona internamente a 1024x1024, que es el tamaño de exportación por defecto del encoder.
+La innovación práctica no está en el método de segmentación en sí, sino en la implementación: el proyecto fastforks ofrece tres backends (portable, kernels y original) con paridad numérica verificada frente al código de referencia en un commit fijado (diferencia máxima absoluta de 0,002 en CPU fp32; media de 0,002 y p99 de 0,005 en GPU fp16 sobre la salida de similitud). Los kernels CUDA propios y el clustering en GPU reducen el tiempo de inferencia de 1649 ms (original fp32) a 157 ms con kernels, y existe una ruta TensorRT que baja a 64,1 ms solo para el codificador de imagen.
 
 ## Capacidades
 
-- Segmentación promptable con prompts de punto, caja o texto.
-- Segmentación en contexto (*in-context*): dada una imagen de referencia con su máscara, localiza el mismo concepto en una imagen objetivo.
-- Soporte de múltiples pares (referencia, objetivo) para una misma clase, agregando la evidencia.
-- Salida de máscaras binarias con puntuaciones de calidad y mapa de similitud.
-- Ejecución en GPU del clustering de parches (backend `kernels`).
-- Compatibilidad con `torch.compile` y exportación a TensorRT fp16 (solo el encoder de imagen).
-- Backends intercambiables `portable` y `kernels` con paridad numérica verificada.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo puramente visual de segmentación.
+- Segmentación promptable en contexto: dada una o varias imágenes de referencia con máscaras, segmenta el mismo concepto en una imagen objetivo.
+- Entrada de prompt por punto, caja o texto, además de las referencias visuales.
+- Salida de máscaras booleanas con puntuaciones de calidad y un mapa de similitud.
+- Funciona sin entrenamiento ni fine-tuning: no requiere ajustar pesos para nuevos conceptos.
+- Backends intercambiables: portable (PyTorch), kernels (CUDA propio) y original (código de referencia).
+- Compatibilidad con torch.compile y exportación a ONNX/TensorRT.
+- Resolución de entrada flexible (cualquier H x W >= 1), redimensionada internamente a 1024x1024.
+- Capacidades multilingües de texto: no disponible.
 
 ## Casos de uso
 
-- Anotación semiautomática de datasets de segmentación: dado un puñado de imágenes de referencia con máscara por clase, INSID3 propaga esa clase al resto del corpus sin reentrenar, reduciendo el coste de etiquetado manual.
-- Segmentación *few-shot* en dominios con pocos datos: en imágenes médicas o industriales donde no hay un dataset grande, se usan 1-3 referencias anotadas y el modelo localiza la estructura de interés en nuevas imágenes.
-- Control de calidad en líneas de producción: con una referencia de un defecto (por ejemplo, una grieta), el modelo detecta el mismo tipo de defecto en imágenes nuevas de la cámara de inspección, con latencia de 157 ms por imagen en 1024x1024.
-- Segmentación guiada por concepto en herramientas de edición: el usuario selecciona un objeto en una imagen de referencia y el modelo lo aísla en otra imagen, útil para flujos de *rotoscoping* o sustitución de fondos.
-- Preprocesado para pipelines de visión: generar máscaras de instancias para tareas posteriores (detección, clasificación por región, medición de áreas) sin depender de un detector entrenado específicamente.
-- Investigación en representaciones visuales: evaluar la calidad de las características de DINOv3 en tareas de correspondencia semántica mediante el protocolo one-shot sobre COCO val2017, con paridad numérica frente al código original.
-- Prototipado rápido en robótica o percepción: segmentar un objeto mostrado por el operador (referencia) en la escena actual del robot, aprovechando que no requiere entrenamiento ni ajuste por tarea.
+- Anotación semiautomática de datasets: usar unas pocas imágenes etiquetadas de una clase como referencia para generar máscaras del mismo concepto en imágenes nuevas, reduciendo el trabajo manual de etiquetado.
+- Segmentación de producto en catálogos de e-commerce: con una imagen de referencia del producto y su máscara, aislar el mismo producto en fotos de distintas sesiones o fondos.
+- Control de calidad industrial: detectar y delimitar un componente concreto a partir de una referencia validada, comparando la máscara generada con la esperada para detectar defectos o piezas ausentes.
+- Segmentación en imágenes médicas o científicas: localizar estructuras de interés usando ejemplos anotados como referencia, sin entrenar un modelo específico por tarea.
+- Edición y posproducción de imagen: generar máscaras de un objeto o concepto concreto para recorte, sustitución de fondo o efectos, usando una referencia visual en lugar de dibujar la máscara a mano.
+- Investigación en visión: servir de baseline reproducible para experimentos de segmentación en contexto, con paridad numérica garantizada frente al código original y backends medidos.
+- Preprocesado en pipelines de robótica o conducción: aislar objetos de una categoría a partir de ejemplos de referencia para tareas posteriores de detección o seguimiento.
 
 ## Benchmarks y rendimiento
 
-Precisión en segmentación en contexto (COCO val2017, episodios one-shot, 3 pares por clase, mIoU de clase en %):
+Precisión en segmentación en contexto sobre COCO val2017 (episodios one-shot, 3 pares por clase, mIoU por clase en %):
 
-| Variante | Original fp32 | Original fp16 | Portable | Kernels |
-|---|---|---|---|---|
-| `insid3-vitl16` | 57.61 | 57.56 | 57.28 | 57.21 |
+| Variante | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
+|---|---|---|---|---|---|
+| insid3-vitl16 | 57,61 | 57,56 | 57,28 | 57,61 | 57,21 |
 
-Latencia y memoria (segmentación promptable sintética, 1024x1024, RTX 5060 Ti 16 GB, sm_120):
+Velocidad y memoria en segmentación promptable sintética a 1024x1024 (RTX 5060 Ti 16 GB):
 
 | Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB alloc/reserved) |
 |---|---|---|---|---|---|---|
-| `insid3-vitl16` | 1649 | 713 | 255 | 157 | 4.5x | 986 / 1228 |
+| insid3-vitl16 | 1649 | 713 | 255 | 157 | 4,5x | 986 / 1228 |
 
 Arranque y primera llamada:
 
 | Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
 |---|---|---|---|---|---|---|
-| `insid3-vitl16` | 1.06 | 2.69 | 1.39 | 1.11 | 0.44 | 0.46 |
+| insid3-vitl16 | 1,06 | 2,69 | 1,39 | 1,11 | 0,44 | 0,46 |
 
-`torch.compile` y TensorRT (entrada 1024x1024):
-
-| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Compilación en frío (s) | Build ONNX + engine (s) |
-|---|---|---|---|---|---|---|
-| `insid3-vitl16` | 255 | 235 | 64.1 (solo encoder) | 157 | 17.2 | 42.1 |
-
-Paridad con el código original: en CPU float32, diferencia máxima absoluta <= 0.002; en GPU float16, error medio absoluto <= 0.002 y p99 <= 0.005 sobre la salida `similarity`.
+Ruta TensorRT (1024x1024, fp16): 64,1 ms solo para el codificador de imagen, con 42,1 s de construcción de ONNX + engine y 1339/1508 MiB de memoria pico (engine + torch).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1 GiB de memoria pico asignada en fp16 para 1024x1024 (986 MiB asignados, 1228 MiB reservados en portable); con TensorRT el pico sube a 1339/1508 MiB.
-- GPU recomendada: cualquier GPU con soporte CUDA y al menos 2 GB de VRAM; el benchmark oficial se ejecutó en una RTX 5060 Ti 16 GB (sm_120).
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 5060 Ti o superiores.
-- Entradas grandes: probado hasta 1080x1920 en portable fp16 con 1.0 GiB pico asignado y 1.3 GiB reservado.
-- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`), `torch.compile`, exportación a ONNX + TensorRT fp16 (solo encoder de imagen).
-- Latencia: 157 ms por prompt en 1024x1024 con kernels; 255 ms con portable; 64.1 ms con TensorRT fp16 (solo encoder). Primera llamada en torno a 0.44-0.46 s.
-- Throughput: no se publica una cifra de imágenes por segundo; la latencia por llamada es la métrica disponible.
+- VRAM estimada: alrededor de 1 GiB de memoria pico asignada en fp16 para 1080x1920 (1,0 GiB asignada, 1,3 reservada) en el backend portable; en 1024x1024, 986 MiB asignados y 1228 MiB reservados.
+- GPU recomendadas: cualquier GPU CUDA con suficiente VRAM; las mediciones se hicieron en una RTX 5060 Ti 16 GB (sm_120). Para TensorRT, se recomienda una GPU con soporte de TensorRT actualizado.
+- Cabe en GPU de consumo: sí, con holgura; una GPU de 8 GB es suficiente para la resolución probada.
+- Opciones de despliegue: el paquete fastforks (`promptable_segmentation.load`), backends portable y kernels; exportación a ONNX y TensorRT; torch.compile disponible.
+- Latencia y throughput: 157 ms por llamada con kernels a 1024x1024; 255 ms con portable; 64,1 ms solo el codificador de imagen con TensorRT. El throughput no se publica como imágenes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / entrada | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| INSID3 (este) | Segmentación en contexto training-free | Backbone DINOv3 ViT-L/16 | Imagen redimensionada a 1024x1024 | Referencia + máscara → concepto en objetivo | Apache-2.0 (código) + DINOv3 License (pesos) | Repo de tarjeta en HF; pesos del backbone gated |
-| Segment Anything (SAM) | Segmentación promptable | No disponible en la información | No disponible | Punto/caja/máscara, sin referencia de concepto | No disponible | No disponible |
-| DINOv3 ViT-L/16 (solo backbone) | Representación visual | No disponible en la información | 1024x1024 | Features genéricas, sin segmentación | DINOv3 License | Gated en HF |
+| Modelo | Tipo | Entrenamiento | Contexto de entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| INSID3 (fastforks) | Segmentación en contexto sin entrenamiento sobre DINOv3 ViT-L/16 | Ninguno (backbone congelado) | Imagen redimensionada a 1024x1024, referencias múltiples | Código Apache-2.0; pesos DINOv3 License (gated) | Hugging Face (solo model card), GitHub |
+| Segment Anything (SAM) | Segmentación promptable con punto/caja | Entrenado específicamente | Imagen fija, sin referencias de concepto | Apache-2.0 (según versión) | Pública |
+| DINOv3 ViT-L/16 | Backbone auto-supervisado | LVD-1689M auto-supervisado | Imagen | DINOv3 License (gated) | Hugging Face (gated) |
 
-No se dispone de datos de benchmarks comparativos con SAM u otros segmentadores en la información proporcionada; la única comparación numérica publicada es contra el código original de INSID3.
+No se dispone de datos de benchmarks comparativos directos con SAM u otros métodos de segmentación en contexto en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio es solo una tarjeta de modelo: no contiene pesos. La descarga y verificación de los pesos del backbone corre a cargo del usuario.
-- El backbone DINOv3 está bajo la DINOv3 License de Meta, con atribución y condiciones, y está *gated* en Hugging Face; hay que revisarla antes de cualquier uso comercial.
-- El código de INSID3 es Apache-2.0, pero el paquete se describe como de uso de investigación; conviene verificar las condiciones antes de otros usos.
-- Modelo en tier experimental: no hay garantías de estabilidad de API ni de resultados en dominios no evaluados.
-- La precisión publicada se limita a COCO val2017 en episodios one-shot (57.21-57.61 % mIoU de clase); no hay datos de otros datasets.
-- No se documentan sesgos específicos, pero el backbone se preentrenó sobre imágenes de Instagram (LVD-1689M), lo que puede introducir sesgos de dominio y demográficos.
-- Riesgo de alucinación de máscaras: al ser training-free, la calidad depende de la similitud entre referencia y objetivo; conceptos poco representados en el backbone pueden producir segmentaciones erróneas.
-- El prompt de texto depende del backbone y no se detalla su comportamiento multilingüe.
-- No soporta tool calling, agentes ni razonamiento multi-paso; no es adecuado para tareas de lenguaje.
-- La latencia de TensorRT (64.1 ms) cubre solo el encoder de imagen, no el pipeline completo de segmentación.
+- El repositorio no contiene pesos: es solo una model card; la descarga del checkpoint DINOv3 depende del repo de Meta, que está gated y requiere aceptar la licencia.
+- La licencia del backbone (DINOv3 License) impone atribución y condiciones; hay que revisarla antes de cualquier uso comercial, aunque la model card indique "commercial use: yes" para la variante.
+- Es un componente experimental (tier: experimental), no un producto listo para producción.
+- No hay datos publicados sobre sesgos del modelo ni sobre su comportamiento en dominios distintos de COCO.
+- Riesgo de fallo en conceptos ambiguos o poco representados en las referencias; la calidad depende de la calidad de las máscaras de referencia.
+- La resolución interna está fijada a 1024x1024, lo que puede degradar objetos muy pequeños o imágenes de relación de aspecto extrema.
+- No se documentan capacidades multilingües ni de texto más allá de la mención a prompts de texto.
+- Los benchmarks de velocidad se midieron en una única GPU (RTX 5060 Ti); el rendimiento en otros hardware puede variar.
 
 ## Enlaces
 
-- Tarjeta del modelo en Hugging Face: https://huggingface.co/fastforks/insid3
-- Código de fastforks: https://github.com/kleinicke/fastforks
+- Model card en Hugging Face: https://huggingface.co/fastforks/insid3
+- Repositorio fastforks: https://github.com/kleinicke/fastforks
 - Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original de INSID3 (commit 0c165a10cf52): https://github.com/visinf/INSID3
+- Código original de INSID3: https://github.com/visinf/INSID3
 - Licencia del código original: https://github.com/visinf/INSID3/blob/0c165a10cf52ab91f335883d06260de86854adbe/LICENSE
 - Pesos del backbone DINOv3 ViT-L/16: https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m
 - Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero de definición de variantes (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/insid3/card.toml
+- Ficha de la variante (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/promptable_segmentation/models/insid3/card.toml

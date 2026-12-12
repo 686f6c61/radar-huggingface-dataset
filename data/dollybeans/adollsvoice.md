@@ -2,95 +2,88 @@
 
 ## Resumen
 
-ADollsVoice es un checkpoint de generación de imágenes por texto (text-to-image) publicado por el usuario dollybeans en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una fusión (merge) de checkpoints derivados de dos modelos base: OnomaAIResearch/Illustrious-xl-early-release-v0 (familia Illustrious, orientada a anime) y circlestone-labs/Anima. El objetivo declarado del autor es generar retratos estilizados de personajes masculinos ("pretty boys") y temáticas BL/MLM con un control fino sobre el resultado.
+ADollsVoice es un checkpoint de generación de imágenes por texto (text-to-image) publicado por el usuario dollybeans en Hugging Face. Se trata de una fusión de modelos (checkpoint merge) construida sobre OnomaAIResearch/Illustrious-xl-early-release-v0 y circlestone-labs/Anima, dos modelos de la familia de difusión orientada a ilustración de estilo anime. El resultado es un modelo derivado que hereda la arquitectura de difusión latente de sus bases y añade un ajuste fino orientado a figuras masculinas y al estilo del ilustrador illusanima.
 
-El modelo se distribuye como checkpoint para pipelines de difusión (Stable Diffusion) y está pensado para su uso en interfaces como Automatic1111, ComfyUI o Forge, no como modelo de lenguaje. La model card recomienda ajustes concretos de muestreo (sampler euler a o DPM++ 2M Karras, entre 25 y 30 pasos, CFG entre 4 y 7) y sugiere variantes de mezcla según el estilo deseado: semi-realismo, anime o una combinación de ambos.
+El modelo no aporta innovaciones arquitectónicas propias: es un merge de pesos, una práctica habitual en la comunidad de Stable Diffusion para combinar las capacidades de distintos checkpoints sin reentrenar desde cero. Su relevancia es, por tanto, muy acotada: interesa a quienes buscan un estilo concreto de ilustración y no dispongan de una alternativa equivalente. El repositorio ocupa 39,2 GB, lo que sugiere pesos en precisión completa o fp16 de un modelo de difusión de gran tamaño, y el acceso está restringido: es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-La relevancia es acotada: se trata de un merge comunitario con cero descargas y cero likes en el momento de la consulta, sin licencia declarada ni idiomas especificados, y con una model card muy escueta centrada en recomendaciones de uso más que en documentación técnica. No hay información publicada sobre dataset, proceso de entrenamiento, benchmarks ni evaluación cuantitativa.
+No se dispone de información sobre licencia, idiomas soportados ni resultados de evaluación publicados por el autor. El modelo base Illustrious XL es un modelo de difusión para ilustración derivado de SDXL, y Anima es otro checkpoint de la misma familia, por lo que las capacidades y limitaciones descritas a continuación se infieren de esa genealogía y deben tratarse como orientativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | difusión text-to-image (checkpoint derivado de Illustrious XL y Anima; detalles de la arquitectura interna no disponibles) |
-| Parametros totales | no disponible |
+| Arquitectura | Difusión latente (checkpoint merge de modelos derivados de SDXL; bases: Illustrious XL y Anima) |
+| Parametros totales | no disponible (el tamaño del repo, 39,2 GB, es compatible con un UNet de escala SDXL en fp16/fp32 junto con VAE y text encoders) |
 | Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica a modelos de difusión; la longitud de prompt depende del codificador de texto, no especificado) |
-| Tipos de cuantizacion | no disponible (formato de checkpoint completo; no se documentan variantes GGUF, FP8 ni similares) |
-| Idiomas soportados | no disponible (los prompts suelen funcionar en inglés por herencia de los modelos base, pero no se declara) |
+| Longitud de contexto | no disponible (los modelos de difusión usan codificación de prompts por tokens, no una ventana de contexto conversacional) |
+| Tipos de cuantizacion | no disponible en la información proporcionada; por familia, cabría esperar fp16, fp32 y GGUF/quantized para SDXL, pero el autor no lo documenta |
+| Idiomas soportados | no disponible (los prompts se procesan mediante text encoders CLIP, habitualmente con mejor rendimiento en inglés) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (checkpoint para pipeline text-to-image; extensión concreta no indicada en la información) |
+| Formato de pesos | no disponible explícitamente; el tamaño del repo sugiere safetensors y/o .ckpt propios de la familia SDXL |
+| Modelo base | OnomaAIResearch/Illustrious-xl-early-release-v0 y circlestone-labs/Anima |
+| Pipeline | text-to-image |
+| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un merge de checkpoints, no un entrenamiento desde cero. Según la model card, combina pesos de la familia Illustrious (juicy base, homosimile v4.0, boytakudream merge v4, tsrmix v6, kageillustruous v9 y cottomix) con pesos de la familia Anima (bonsai beta, homosimile anima v2 y kageanima v1). Todos ellos son checkpoints comunitarios publicados en Civitai y Tensor.Art, lo que sitúa a ADollsVoice en la estela de los merges de Stable Diffusion orientados a estilos concretos.
+El modelo es un merge de checkpoints, es decir, una combinación de pesos de dos modelos preexistentes: Illustrious-xl-early-release-v0, un modelo de difusión latente para ilustración de estilo anime derivado de la arquitectura SDXL, y Anima, otro checkpoint de la misma familia. No hay evidencia de un entrenamiento adicional desde cero ni de un proceso de ajuste supervisado documentado; el autor tampoco detalla la proporción del merge ni la técnica empleada (por ejemplo, weighted sum, block merge o model soup). Las etiquetas del repositorio indican un enfoque en figuras masculinas y en el estilo del ilustrador illusanima, lo que sugiere que el merge se orientó a reforzar esas características estilísticas.
 
-No se documenta el método de fusión (ponderaciones, block merge, interpolación lineal u otras técnicas), ni el volumen de datos, ni si hubo fine-tuning posterior, RLHF o ajuste por preferencias. Tampoco se indica qué codificador de texto o VAE emplea, aunque por herencia de Illustrious XL y Anima se trata de pipelines de difusión con codificador de texto tipo CLIP/T5, sin confirmación explícita en la información disponible.
+Al tratarse de una fusión de pesos, la arquitectura subyacente es la de un modelo de difusión latente con un UNet, un VAE y text encoders, sin innovaciones técnicas propias como decodificación especulativa o atención lineal. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, algo que no aplica de forma directa a este tipo de modelos.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto, con foco declarado en personajes masculinos estilizados y temáticas BL/MLM.
-- Control de estilo mediante la elección de la mezcla: la model card distingue entre semi-realismo (variante "old spice"), anime (variantes "axe choco" o "mint") y una mezcla de ambos ("axe chocomix").
-- Compatibilidad con muestreadores habituales de difusión: euler a, DPM++ 2M Karras, DPM++ 2M y er sde con schedulers simple o beta.
-- Ajuste de pasos (25-30) y CFG (4-7) recomendados por el autor para obtener resultados estables.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de audio o vídeo; no aplica a un modelo de difusión de imágenes.
-- Capacidades multilingües: no disponibles.
+- Generación de imágenes a partir de prompts de texto (text-to-image), con orientación a ilustración de estilo anime.
+- Enfoque declarado en figuras masculinas (etiqueta "male focus"), lo que puede sesgar la representación hacia ese tipo de sujetos.
+- Estilización inspirada en el ilustrador illusanima, según las etiquetas del repositorio.
+- Compatible con el ecosistema de herramientas de la familia SDXL (interfaces de difusión, pipelines de imagen a imagen, inpainting y ControlNet, sujeto a verificación práctica).
+- Soporte de tool calling / function calling: no aplica.
+- Soporte de agentes y razonamiento multi-paso: no aplica.
+- Capacidades multilingües: no documentadas; los text encoders CLIP de la familia suelen rendir mejor con prompts en inglés.
+- Capacidades especiales (modo thinking, visión, audio): no aplica; es un modelo exclusivamente de generación de imágenes.
 
 ## Casos de uso
 
-- Ilustración de personajes masculinos para proyectos de ficción: el modelo está específicamente ajustado para generar "pretty boys", por lo que resulta adecuado para diseñar protagonistas y secundarios de novelas, cómics o fanarts con un estilo consistente.
-- Contenido BL/MLM para comunidades de fanart: la model card declara explícitamente este enfoque, lo que lo hace útil para creadores que necesitan representaciones de parejas masculinas con control estilístico.
-- Prototipado rápido de conceptos visuales: con 25-30 pasos y CFG 4-7, la generación es relativamente rápida en GPUs de consumo, lo que permite iterar sobre variantes de diseño antes de un render final.
-- Creación de avatares y retratos estilizados: el foco en rostros masculinos permite usarlo para generar avatares de perfil con estética anime o semi-realista.
-- Generación de referencias para artistas: útil como punto de partida para bocetos o paletas de color que luego se refinan manualmente.
-- Pruebas comparativas de merges comunitarios: investigadores o entusiastas que estudian el efecto de las fusiones de checkpoints pueden usar este modelo como caso de estudio dentro de la familia Illustrious/Anima.
-- Integración en pipelines de ComfyUI o Automatic1111: al ser un checkpoint estándar de difusión, puede cargarse en estas interfaces para flujos de trabajo automatizados de generación por lotes.
+- Ilustración de personajes masculinos: el modelo está etiquetado con "male focus", por lo que resulta adecuado para generar retratos y figuras masculinas con un estilo anime consistente en encargos de ilustración o prototipado visual.
+- Exploración de estilo de autor: quienes quieran aproximarse al trazo de illusanima pueden usar el modelo como base para generar bocetos y variaciones estilísticas antes de un trabajo manual.
+- Creación de referencias para cómic y novela gráfica: generación de poses y expresiones de personajes para usar como referencia en fases de guion gráfico.
+- Prototipado de arte para videojuegos: generación rápida de conceptos de personajes y entornos con estética anime para iterar antes de la producción final.
+- Imagen a imagen y retoque: al heredar el ecosistema SDXL, puede emplearse en pipelines de img2img para refinar bocetos existentes, siempre que se verifique la compatibilidad práctica.
+- Generación de material para comunidades creativas: uso en flujos de trabajo de aficionados que ya operan con checkpoints de la familia Illustrious y buscan una variante con estética masculina.
+- Experimentación con merges: útil para quienes investigan el efecto de fusionar checkpoints y quieren comparar resultados frente a los modelos base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor no documenta métricas como FID, CLIP score ni evaluaciones humanas, y al tratarse de un merge de estilo no existen referencias estándar comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; al tratarse de un checkpoint de difusión de la familia Illustrious XL, es razonable esperar requisitos en el rango de 6-12 GB según resolución y precisión, pero este dato no está confirmado en la información proporcionada.
-- GPU recomendadas: no disponibles. Por herencia de los modelos base, cabría esperar funcionamiento en RTX 3060, RTX 4070, RTX 4090, A100 o H100, pero no se documenta.
-- Compatibilidad con GPU de consumo: no confirmada oficialmente; la model card no menciona requisitos de hardware.
-- Opciones de despliegue: no documentadas. Al ser un checkpoint de difusión, los entornos habituales serían Automatic1111, ComfyUI, Forge o InvokeAI, pero no se indica compatibilidad explícita con vLLM, llama.cpp, Ollama ni TGI (herramientas no aplicables a este tipo de modelo).
+- VRAM estimada: no disponible de forma oficial. Por la escala del repo (39,2 GB) y la familia SDXL, cabría esperar un consumo en torno a 8-12 GB en fp16 para inferencia estándar, y menos con cuantización, pero son estimaciones no confirmadas por el autor.
+- GPU recomendadas: no documentadas. Por familia, GPUs con 12-16 GB o más (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090, A100, H100) serían adecuadas; las de 8 GB podrían requerir optimizaciones.
+- ¿Cabe en GPU de consumo? Probablemente sí en modelos con 12 GB o más, sujeto a verificación; no hay confirmación del autor.
+- Opciones de despliegue: no documentadas; por familia, ComfyUI, Automatic1111, Diffusers y otros frontends compatibles con SDXL serían los candidatos habituales.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| dollybeans/ADollsVoice | no disponible | no aplica | sin benchmarks | no disponible | Hugging Face (0 descargas) |
-| OnomaAIResearch/Illustrious-xl-early-release-v0 | no disponible | no aplica | sin datos en esta ficha | no disponible | Hugging Face (modelo base) |
-| circlestone-labs/Anima | no disponible | no aplica | sin datos en esta ficha | no disponible | Hugging Face (modelo base) |
-| homosimile v4.0 | no disponible | no aplica | sin datos en esta ficha | no disponible | Civitai (checkpoint comunitario) |
+|---|---|---|---|---|
+| dollybeans/ADollsVoice | no disponible (repo de 39,2 GB) | no aplica | sin benchmarks publicados | no disponible | gated en Hugging Face |
+| OnomaAIResearch/Illustrious-xl-early-release-v0 | no disponible | no aplica | sin datos en esta ficha | no disponible | público en Hugging Face |
+| circlestone-labs/Anima | no disponible | no aplica | sin datos en esta ficha | no disponible | público en Hugging Face |
 
-La comparativa cuantitativa no es posible con la información disponible: ninguno de los modelos de referencia publica parámetros, contexto o benchmarks en los datos consultados.
+La comparación se limita a los modelos base declarados, ya que no se dispone de datos de rendimiento ni de licencia de ninguno de ellos en la información proporcionada. No se han identificado otras alternativas comparables con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia declarada: no se especifican permisos de uso comercial, modificación ni redistribución, lo que supone un riesgo legal para cualquier uso en producción.
-- Sin información sobre sesgos: no se documenta la composición del dataset ni posibles sesgos de representación, algo especialmente relevante en un modelo enfocado a un nicho concreto.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomías incorrectas, artefactos en manos y rostros, o elementos incoherentes con el prompt.
-- Limitaciones de idioma no declaradas: no se confirma qué idiomas acepta el codificador de texto; los prompts en castellano podrían funcionar peor que en inglés.
-- Modelo con cero descargas y cero likes: no hay evidencia de uso comunitario ni validación externa de calidad.
-- La model card es escueta y no documenta el proceso de merge, los pesos relativos ni el VAE o codificador de texto empleados, lo que dificulta la reproducibilidad.
-- El autor recomienda variantes concretas ("old spice", "axe choco", "axe chocomix") sin especificar qué archivos corresponden a cada una en el repositorio.
-- Uso previsto restringido a generación de imágenes; no es adecuado para tareas de lenguaje, razonamiento o código.
+- Sesgos conocidos: la etiqueta "male focus" indica un sesgo deliberado hacia figuras masculinas, lo que puede reducir la calidad o variedad en la generación de otros sujetos.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomía incorrecta, manos deformes o detalles incoherentes, especialmente con prompts complejos.
+- Limitaciones de contexto e idioma: no hay información sobre idiomas; los text encoders de la familia suelen funcionar mejor en inglés, y los prompts largos o muy específicos pueden degradar el resultado.
+- Restricciones de licencia: la licencia no está disponible, por lo que no se puede garantizar el uso comercial. Además, el acceso es restringido y requiere aceptar condiciones en Hugging Face, que pueden incluir restricciones adicionales.
+- Caveat para producción: al ser un merge sin evaluación publicada, su comportamiento es impredecible fuera del estilo para el que fue creado; conviene validarlo con pruebas propias antes de integrarlo en flujos de trabajo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dollybeans/ADollsVoice
 - Modelo base Illustrious XL: https://huggingface.co/OnomaAIResearch/Illustrious-xl-early-release-v0
 - Modelo base Anima: https://huggingface.co/circlestone-labs/Anima
-- Juicy base (Tensor.Art): https://tensor.art/models/971390692020460799
-- Homosimile v4.0 (Civitai): https://civitai.com/models/964011?modelVersionId=1837143
-- Boytakudream merge v4 (Civitai): https://civitai.com/models/1374476/boytakudream-merge
-- Tsrmix v6 (Civitai): https://civitai.com/models/2013051/tsrmix
-- Kageillustruous v9 (Civitai): https://civitai.com/models/1219622?modelVersionId=2742412
-- Cottomix (Tensor.Art): https://tensor.art/models/969348989122010470
-- Bonsai beta (Civitai): https://civitai.red/models/2594596/bonsai
-- Homosimile Anima v2 (Civitai): https://civitai.red/models/2708104/homosimile-anima
-- Kageanima v1 (Civitai): https://civitai.red/models/2910285/kageanima

@@ -5,7 +5,7 @@
   "author": "queelius",
   "url": "https://huggingface.co/queelius/ministral-3-8b-what-must-cross-wc",
   "created_at": "2026-12-09T13:23:16.000Z",
-  "updated_at": "2026-12-10T07:38:10.000Z",
+  "updated_at": "2026-12-11T18:15:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 146,
+  "downloads_30d": 177,
   "trending_score": 0,
   "parameters": 8918026240,
   "parameters_human": "8.92B",

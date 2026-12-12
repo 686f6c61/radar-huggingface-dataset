@@ -2,112 +2,115 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de IA, sino un conjunto de scripts en PowerShell y documentación técnica para desplegar y optimizar **MiniMax-H3** en una GPU AMD RDNA2 (gfx1030, RX 6900 XT) bajo Windows, empleando `stable-diffusion.cpp` con backend ROCm/HIP. MiniMax-H3 es un transformer de difusión omni (vídeo y audio) de 33B parámetros desarrollado por MiniMax, que no es open source y se rige por su propia licencia comunitaria con territorios excluidos (EE. UU., UE, Reino Unido y Corea del Sur). El repositorio de kylinfires documenta cómo pasar de 3707 s a 183 s para un clip de 480p y 2,3 s (una mejora de 20,3×), con análisis de kernel y cuellos de botella.
+Este repositorio no contiene un modelo de lenguaje, sino un conjunto de herramientas de despliegue, scripts de PowerShell y documentación técnica para ejecutar **MiniMax-H3**, un transformer de difusión ómnibus (vídeo y audio) de 33 000 millones de parámetros, sobre una única GPU AMD de la familia RDNA2 (gfx1030, en concreto una RX 6900 XT de 16 GB) bajo Windows. Lo publica el usuario kylinfires bajo licencia MIT, pero esa licencia cubre únicamente los scripts y la documentación: los pesos del modelo no se distribuyen aquí y están sujetos a la MiniMax H3 Community License Agreement, que excluye expresamente Estados Unidos, Unión Europea, Reino Unido y Corea del Sur como territorios sin licencia adicional.
 
-El interés técnico reside en las cuatro optimizaciones documentadas: el comportamiento de WDDM en Windows, que degrada silenciosamente asignaciones grandes a memoria compartida (2,8×); la sustitución del text encoder Qwen3-VL de 17 GB por una cuantización Q2_K_M de 12,5 GB (−15% extremo a extremo); la desactivación de la ruta rápida de atención en Vulkan causada por `GGML_PREC_F32` (2,4×); y el ajuste del tile Q4_K de J=64 a J=128 en el kernel MMQ de RDNA2 (+7,9% en la proyección FFN).
+El interés del proyecto es de ingeniería de rendimiento: documenta cómo reducir el tiempo de generación de un clip de 480p y 2,3 segundos de 3707 s a 183 s (una mejora de 20,3×) mediante ajustes de presupuesto de VRAM, cuantización del codificador de texto y corrección de rutas lentas en los kernels de atención. Incluye análisis a nivel de operador del backend ROCm/HIP y de las limitaciones de RDNA2, con mediciones reproducibles mediante los scripts incluidos.
 
-Es relevante ahora porque demuestra que es viable ejecutar un modelo de vídeo generativo de 33B en una GPU de consumo AMD de 16 GB, algo poco documentado frente al ecosistema NVIDIA/CUDA, y porque expone con mediciones reproducibles las trampas de ROCm en Windows y del backend ggml.
+Es relevante ahora porque el ecosistema de inferencia local para vídeo generativo en GPUs AMD bajo Windows está poco explorado, y este repositorio aporta datos concretos sobre cuellos de botella específicos de esa plataforma (gestión de memoria WDDM, precisión de atención en Vulkan, configuración de tiles Q4_K en gfx1030) que no suelen aparecer en la documentación oficial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión omni (vídeo + audio) |
-| Parametros totales | 33B (modelo MiniMax-H3 referenciado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K (pesos principales), Q2_K_M (text encoder Qwen3-VL) |
-| Idiomas soportados | en, zh (según tags del repositorio) |
-| Licencia | MIT para los scripts; MiniMax-H3 se rige por MiniMax H3 Community License Agreement |
-| Formato de pesos | no disponible (los scripts descargan desde ModelScope/Hugging Face) |
+| Arquitectura | Transformer de difusión ómnibus (vídeo + audio), modelo MiniMax-H3; el repositorio aporta scripts de despliegue con stable-diffusion.cpp sobre ROCm/HIP |
+| Parámetros totales | 33 000 millones (modelo MiniMax-H3 referenciado) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de difusión, no de texto) |
+| Tipos de cuantizacion | Q4_K en pesos del transformer; codificador de texto Qwen3-VL en Q2_K_M (12,5 GB) frente a la variante de 17 GB |
+| Idiomas soportados | en, zh |
+| Licencia | MIT para el repositorio (scripts y documentación); pesos bajo MiniMax H3 Community License Agreement con territorios excluidos |
+| Formato de pesos | no especificado en la información disponible (descarga vía ModelScope / Hugging Face mediante scripts) |
 
 ## Arquitectura y entrenamiento
 
-MiniMax-H3 es un transformer de difusión que genera vídeo y audio de forma conjunta (omni). El repositorio no documenta el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO), por lo que esos datos no están disponibles. Lo que sí se detalla es el stack de inferencia: `stable-diffusion.cpp` con backend ROCm/HIP sobre gfx1030, más un text encoder Qwen3-VL de 17 GB en precisión original o 12,5 GB en Q2_K_M.
+MiniMax-H3 es un transformer de difusión que genera vídeo y audio de forma conjunta, con 33 000 millones de parámetros y un codificador de texto basado en Qwen3-VL (17 GB en su variante completa, 12,5 GB en Q2_K_M). El repositorio no documenta el proceso de entrenamiento del modelo (número de tokens, composición del dataset, RLHF/DPO), por lo que esos datos no están disponibles.
 
-Las innovaciones documentadas son de optimización de inferencia, no de arquitectura del modelo: gestión explícita del presupuesto de VRAM (`--max-vram ROCm0=11`) para evitar la degradación de WDDM, activación de flash attention para evitar el shader GEMM en f32 puro en Vulkan, y modificación del tile Q4_K del kernel MMQ de RDNA2 (`mmq-config-rdna2.cuh`) para usar J=128 en lugar de J=64. También se incluye un benchmark de kernel de atención HIP independiente que alcanza 8,76 TFLOPS en gfx1030 (18–19% del pico).
+La contribución técnica del repositorio se centra en el perfilado y la optimización de la inferencia en RDNA2. Destacan cuatro hallazgos medidos: primero, en Windows el gestor WDDM degrada silenciosamente asignaciones grandes a memoria compartida cuando los pesos residentes superan los 11,4 GB, lo que hunde las operaciones elementales de 240 GB/s a 5-12 GB/s; se corrige limitando la VRAM de pesos con `--max-vram ROCm0=11`, con un límite superior medido (13 GB provoca un salto a 400 s). Segundo, el codificador de texto consumía 18 s fijos por ejecución, reducidos a 6,4 s con la cuantización Q2_K_M. Tercero, en el backend Vulkan la precisión forzada `GGML_PREC_F32` desactiva la ruta rápida de atención, dejando el GEMM en 0,8 TFLOPS (1,7 % del pico); activar flash attention reduce de 94,1 a 38,9 s por paso. Cuarto, la configuración de tiles Q4_K para RDNA2 limita J a 64 cuando el kernel admite 128, lo que mejora entre un 5,6 % y un 9,7 % el rendimiento de las proyecciones FFN y QKV.
 
 ## Capacidades
 
-- Generación de vídeo con audio sincronizado (modelo omni de difusión vídeo+audio).
-- Generación condicionada por prompt de texto (se recomiendan al menos 25 palabras de detalle).
-- Resolución configurable: 512×288 y 864×480 en los presets medidos.
-- Duración configurable: 22 frames (0,9 s) y 56 frames (2,3 s) en los presets medidos.
-- Presets de inferencia: `draft`, `fast`, `quality`, `longhd`.
-- Servidor web local vía `sd-server` en 127.0.0.1:1234.
-- Soporte de dos idiomas en los tags del repositorio: inglés y chino.
-- Tool calling, function calling, agentes y modo thinking: no disponible (no es un modelo de lenguaje conversacional).
+- Generación de vídeo con audio sincronizado a partir de prompts de texto (mínimo recomendado de 25 palabras para mayor detalle).
+- Resoluciones y duraciones configurables mediante presets: 512×288 y 864×480, con 22 o 56 fotogramas (0,9 s o 2,3 s de clip).
+- Control del número de pasos de muestreo (8 o 20 según preset), con compromiso explícito entre calidad y latencia.
+- Ejecución local en una única GPU AMD de consumo (RX 6900 XT, 16 GB) bajo Windows 10/11.
+- Servidor web local (`sd-server` en 127.0.0.1:1234) para interacción mediante interfaz.
+- Soporte de dos idiomas en los prompts: inglés y chino.
+- No se documentan tool calling, function calling, razonamiento multi-paso ni modo thinking; es un modelo generativo de medios, no un LLM conversacional.
 
 ## Casos de uso
 
-- Generación de clips cortos en GPU de consumo: con el preset `fast` (864×480, 22 frames, 8 pasos) se obtiene un clip de 0,9 s en 67,2 s medidos en una RX 6900 XT, adecuado para prototipado rápido de ideas visuales sin acceso a clústeres.
-- Previsualización en baja resolución antes de render final: el preset `draft` (512×288, 56 frames) tarda 72,2 s y permite validar prompt y composición antes de lanzar un render de mayor calidad.
-- Render de calidad con más pasos: el preset `quality` (864×480, 22 frames, 20 pasos) tarda 138,5 s y sirve para piezas finales cortas donde importa el detalle por paso de difusión.
-- Clips largos en HD: el preset `longhd` (864×480, 56 frames, 8 pasos) tarda 183,0 s y cubre la generación de 2,3 s de vídeo con audio en una sola GPU.
-- Integración en un flujo de trabajo local con interfaz web: `serve.ps1` levanta `sd-server` en 127.0.0.1:1234, lo que permite usar el modelo desde un navegador o desde scripts cliente sin exponerlo a la red.
-- Investigación y perfilado de kernels en RDNA2: los scripts `bench.ps1` y `kernels/gemm_bench.cpp` permiten reproducir las mediciones de TFLOPS por forma (fc1, fc2, qkv) y validar cambios en el tile Q4_K o en la ruta de atención.
-- Evaluación de ROCm en Windows sin privilegios de administrador: `extract_rocm.ps1` extrae el runtime ROCm del instalador del HIP SDK de AMD sin requerir admin, útil en entornos corporativos restringidos.
+- Generación de clips cortos para redes sociales: con el preset `fast` (864×480, 22 fotogramas, 8 pasos) se obtiene un clip de 0,9 s en 67,2 s, adecuado para prototipado rápido de contenido visual en un equipo de sobremesa con GPU AMD.
+- Previsualización de storyboards: el preset `draft` (512×288, 56 fotogramas) genera 2,3 s de vídeo en 72,2 s, lo que permite iterar sobre ideas de guion sin recurrir a renderizado de alta calidad.
+- Producción de material final de baja duración: el preset `quality` (864×480, 20 pasos) tarda 138,5 s y sirve para piezas cortas donde prima la fidelidad sobre la velocidad.
+- Clips largos en HD: el preset `longhd` combina 56 fotogramas con 864×480 en 183 s, útil para animaciones de 2,3 s con detalle suficiente para inserción en ediciones mayores.
+- Investigación en optimización de kernels: los scripts `bench.ps1` y `kernels/gemm_bench.cpp` permiten reproducir las mediciones de TFLOPS por forma matricial y validar cambios en la configuración de tiles o en las rutas de atención sobre gfx1030.
+- Despliegue de un servicio local de generación de vídeo: `serve.ps1` levanta una UI web en localhost, lo que facilita integrar la generación en flujos de trabajo internos sin depender de APIs en la nube.
+- Estudio de portabilidad ROCm/HIP en Windows: la documentación de `PITFALLS.md` (más de 40 trampas documentadas) y `FRAME56-CLIFF.md` sirven como referencia para otros proyectos que desplieguen modelos grandes en GPUs AMD bajo WDDM.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de extremo a extremo medido en RX 6900 XT (gfx1030, 16 GB), Windows, `stable-diffusion.cpp` con backend ROCm/HIP:
+Rendimiento end-to-end medido en RX 6900 XT (gfx1030, 16 GB) bajo Windows:
 
-| Preset | Resolucion | Frames | Pasos | Tiempo medido |
+| Preset | Resolución | Fotogramas | Pasos | Tiempo medido |
 |---|---|---|---|---|
 | `fast` | 864×480 | 22 (0,9 s) | 8 | 67,2 s |
 | `draft` | 512×288 | 56 (2,3 s) | 8 | 72,2 s |
 | `quality` | 864×480 | 22 (0,9 s) | 20 | 138,5 s |
 | `longhd` | 864×480 | 56 (2,3 s) | 8 | 183,0 s |
 
-Mejora global documentada: 3707 s → 183 s para un clip de 480p y 2,3 s (20,3×).
+Mejora global documentada: de 3707 s a 183 s para un clip de 480p y 2,3 s (20,3×).
 
-Rendimiento del kernel GEMM con el ajuste de tile Q4_K (J=64 → J=128), medido con `kernels/gemm_bench.cpp`:
+Rendimiento del kernel GEMM con la configuración de tiles ampliada a J=128:
 
-| Forma | Stock (TFLOPS) | +J=128 (TFLOPS) | Ganancia |
+| Forma | Stock (TFLOPS) | Con J=128 (TFLOPS) | Ganancia |
 |---|---|---|---|
-| fc1 22f (5376×28672×2835) | 25,88 | 27,92 | +7,9% |
-| fc1 56f (5376×28672×6885) | 26,05 | 28,59 | +9,7% |
-| fc2 22f (28672×5376×2835) | 24,24 | 25,59 | +5,6% |
-| qkv 22f (5376×21504×2835) | 26,00 | 27,88 | +7,2% |
+| fc1 22f (5376×28672×2835) | 25,88 | 27,92 | +7,9 % |
+| fc1 56f (5376×28672×6885) | 26,05 | 28,59 | +9,7 % |
+| fc2 22f (28672×5376×2835) | 24,24 | 25,59 | +5,6 % |
+| qkv 22f (5376×21504×2835) | 26,00 | 27,88 | +7,2 % |
 
-Efecto extremo a extremo del ajuste J=128: 22f de 50,5 s a 49,2 s; 56f de 145,3 s a 138,4 s.
-
-Desglose de tiempo en 22 frames / 8 pasos / 864×480 (solo bucle de muestreo): extremo a extremo (incluyendo TE + VAE) 14,1 TFLOPS, un 30,6% del pico de 46,08 TFLOPS.
-
-Kernel de atención HIP independiente: 8,76 TFLOPS en gfx1030 (18–19% del pico).
-
-Impacto del cap de VRAM en 56 frames: 9 GB → 147 s, 11 GB → 145 s, 12 GB → 145 s, 13 GB → 400 s.
+Rendimiento agregado del bucle de muestreo a 22 fotogramas, 8 pasos y 864×480: 14,1 TFLOPS end-to-end (incluyendo codificador de texto y VAE), un 30,6 % del pico de 46,08 TFLOPS. El kernel de atención HIP independiente alcanza 8,76 TFLOPS en gfx1030 (18-19 % del pico).
 
 ## Requisitos de hardware
 
-- VRAM: GPU AMD con soporte ROCm/HIP; probado en RX 6900 XT con 16 GB. Se recomienda dejar 4–5 GB libres para activaciones (regla aproximada `VRAM − 5 GB` para el cap de pesos).
-- RAM del sistema: 64 GB recomendados; el RSS medido con mmap y offload se sitúa entre 23 y 28 GB.
-- Disco: ~31 GB para los pesos del modelo.
-- GPU recomendadas: RX 6900 XT (gfx1030, 16 GB) como referencia medida. Otras GPU RDNA2 con soporte ROCm no están verificadas en el repositorio.
-- ¿Cabe en GPU de consumo? Sí, en RX 6900 XT de 16 GB con los presets y el cap de VRAM documentados.
-- Opciones de despliegue: `stable-diffusion.cpp` con backend ROCm/HIP (`build_hip.bat`, MSVC + clang del ROCm SDK), `sd-server` para interfaz web local, y scripts de generación por lotes (`gen.ps1`).
-- Latencia y throughput: ver tabla de benchmarks (67,2 s a 183,0 s por clip según preset); 14,1 TFLOPS extremo a extremo, 30,6% del pico.
+- Sistema operativo: Windows 10/11.
+- GPU: AMD con soporte ROCm/HIP; probado en RX 6900 XT (gfx1030, 16 GB de VRAM).
+- Memoria del sistema: 64 GB de RAM recomendados (mmap y offload mantienen el RSS en torno a 23-28 GB).
+- Disco: aproximadamente 31 GB para los pesos del modelo.
+- Presupuesto de VRAM: limitar los pesos a unos 11 GB (`--max-vram ROCm0=11`) para dejar 4-5 GB a las activaciones; en otras tarjetas, la regla aproximada es VRAM total menos 5 GB. Superar los 13 GB provoca una caída de rendimiento severa (400 s medidos).
+- Despliegue: stable-diffusion.cpp con backend ROCm/HIP (compilación vía `build_hip.bat` con MSVC y clang del SDK de ROCm) y backend Vulkan como alternativa (con flash attention activado para evitar la ruta lenta de atención).
+- Extracción del runtime ROCm sin privilegios de administrador mediante `extract_rocm.ps1` a partir del instalador del HIP SDK de AMD.
+- Latencia y throughput: ver tabla de benchmarks; el cuello de botella restante está documentado en `KERNEL-ANALYSIS.md`.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no incluye comparaciones con otros modelos de generación de vídeo ni con otros backends de despliegue; únicamente compara configuraciones del propio stack (stock frente a J=128, Vulkan con y sin flash attention, distintos caps de VRAM).
+No se dispone de datos de benchmarks de MiniMax-H3 frente a otros modelos de generación de vídeo en la información proporcionada, por lo que la comparativa de rendimiento no está disponible. A continuación se comparan las características del repositorio frente a alternativas de despliegue:
+
+| Aspecto | Este repositorio (MiniMax-H3 en RDNA2) | stable-diffusion.cpp genérico | Frameworks de difusión en CUDA (p. ej. ComfyUI) |
+|---|---|---|---|
+| Hardware objetivo | AMD RDNA2 (gfx1030) en Windows | Multiplataforma (CPU, CUDA, Vulkan, ROCm) | GPU NVIDIA principalmente |
+| Modelo | MiniMax-H3, 33 000 M, vídeo + audio | Variable según modelo cargado | Variable según modelo cargado |
+| Optimizaciones específicas | Presupuesto de VRAM WDDM, tiles Q4_K J=128, cuantización del codificador de texto | Genéricas | Kernels CUDA propietarios |
+| Licencia del código | MIT | MIT | Variable |
+| Licencia de los pesos | MiniMax H3 Community License (territorios excluidos) | Según el modelo | Según el modelo |
+| Documentación de perfilado | Extensa (análisis de kernels, pitfalls, cliffs de memoria) | Limitada | Variable |
 
 ## Limitaciones y advertencias
 
-- MiniMax-H3 no es open source: se rige por la MiniMax H3 Community License Agreement, que designa EE. UU., UE, Reino Unido y Corea del Sur como territorios excluidos que requieren licencia separada. El uso desde España (UE) queda afectado por esta restricción.
-- El repositorio no distribuye pesos del modelo; solo scripts PowerShell y documentación. La licencia MIT aplica a los scripts y a `stable-diffusion.cpp`, no al modelo.
-- Todo el rendimiento está medido en una única máquina (RX 6900 XT, Windows 10/11); no hay validación en otras GPU ni en Linux.
-- La degradación silenciosa de WDDM puede provocar caídas de rendimiento de hasta 2,8× sin mensajes de error en los logs, lo que dificulta el diagnóstico en producción.
-- El cap de VRAM tiene un límite superior abrupto: pasar de 12 GB a 13 GB en 56 frames dispara el tiempo de 145 s a 400 s.
-- El ajuste J=128 requiere modificar `mmq-config-rdna2.cuh` y recompilar; no está integrado upstream.
-- El modelo base está orientado a generación de vídeo y audio; no es un LLM conversacional y no ofrece tool calling ni razonamiento multi-paso.
-- Idiomas documentados limitados a inglés y chino; no hay evidencia de calidad en castellano.
-- Riesgo de alucinación visual y de artefactos en la generación: no se documentan evaluaciones de calidad objetivas, solo comparaciones A/B informales de frames para el cambio de cuantización del text encoder.
-- Los scripts asumen Windows con PowerShell y extracción del runtime ROCm del instalador de AMD; no se documenta soporte para otras plataformas.
+- El repositorio no distribuye pesos del modelo; solo scripts y documentación. La licencia MIT no se aplica a MiniMax-H3.
+- La MiniMax H3 Community License Agreement excluye Estados Unidos, Unión Europea, Reino Unido y Corea del Sur como territorios que requieren licencia separada; el uso desde esos territorios exige revisión legal previa.
+- Las mediciones provienen de una única máquina (RX 6900 XT, 16 GB, Windows 10/11); los resultados pueden no transferirse a otras GPUs RDNA2 o a otras versiones de drivers y del HIP SDK.
+- El comportamiento de WDDM puede degradar el rendimiento de forma silenciosa sin mensajes en los logs; es necesario monitorizar el presupuesto de VRAM y no confiar únicamente en la telemetría de ggml.
+- Los clips generados son muy cortos (0,9-2,3 s) y de resolución moderada (hasta 864×480); no está documentada la escalabilidad a duraciones o resoluciones mayores.
+- No hay datos publicados sobre sesgos, tasas de alucinación visual o fidelidad prompt-vídeo en la información disponible.
+- El soporte de idiomas se limita a inglés y chino según los metadatos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no cuenta con validación de la comunidad.
+- El proyecto se declara no oficial y no afiliado a MiniMax.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/kylinfires/minimax-h3-rdna2-windows
 - Mirror en ModelScope: https://modelscope.cn/models/kylinfires/minimax-h3-rdna2-windows
-- `stable-diffusion.cpp`: https://github.com/leejet/stable-diffusion.cpp
+- stable-diffusion.cpp: https://github.com/leejet/stable-diffusion.cpp
 - Licencia de MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Modelo MiniMax-H3 en Hugging Face: https://huggingface.co/MiniMaxAI/MiniMax-H3

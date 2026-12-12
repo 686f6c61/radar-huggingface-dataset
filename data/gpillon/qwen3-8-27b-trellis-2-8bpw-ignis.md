@@ -2,111 +2,110 @@
 
 ## Resumen
 
-Qwen3.8-27B-trellis-2.8bpw-ignis es un artefacto de cuantización del modelo Qwen/Qwen3.8-27B, empaquetado por el desarrollador gpillon para su propio motor de inferencia, ignis. No se trata de un modelo entrenado desde cero ni de un checkpoint estándar de Transformers: es un contenedor propietario en formato `.ninfer` v2 que solo ignis puede leer, y que comprime el cuerpo del modelo a 2,7942 bits por peso para que un modelo de 27B quepa en tarjetas gráficas con menos de 14 GiB de VRAM (RTX 5070, familia RTX 4070 de 12 GB, RTX 3060 12 GB, RTX 3080 Ti).
+Qwen3.8-27B-trellis-2.8bpw-ignis es un artefacto de cuantizacion del modelo Qwen/Qwen3.8-27B, empaquetado por el desarrollador independiente gpillon para su propio motor de inferencia, ignis. No es un checkpoint de Transformers, safetensors, GGUF ni EXL3, sino un contenedor propietario `.ninfer` v2 que solo el servidor ignis puede leer. Su objetivo es llevar un modelo de 27B de parametros a tarjetas graficas de 12 GB de VRAM (RTX 5070, familia RTX 4070 de 12 GB, RTX 3060 12 GB, RTX 3080 Ti) mediante una receta de cuantizacion mixta denominada `ig28a`.
 
-El objetivo declarado es llevar un modelo de 27B a la clase de tarjetas de 12 GB manteniendo una ventana de contexto de hasta 131.072 tokens y velocidades de decodificación cercanas a los 294 tok/s en una RTX 5090 limitada artificialmente a 12 GiB. El artefacto incluye el cuerpo cuantizado, la cabeza de salida en 4 bits, el módulo drafter DFlash2, la cabeza MTP de 8 bits, la torre de visión, los embeddings, las normas y los parámetros Gated DeltaNet, además del tokenizador y la plantilla de chat.
+La receta `ig28a` aplica el optimizador de asignacion de exllamav3 (`sc_optimize.py`) con un valor entero K entre 2 y 5 por matriz, mas una cabeza de salida en 4 bits, apuntando al mayor objetivo que mantenga los pesos de dispositivo del ambito de texto por debajo de 9,2 GB. El resultado son 2,7942 bits por peso sobre el cuerpo, con K=2 en 72 matrices, K=3 en 287, K=4 en 36 (incluida la cabeza) y K=5 en 6, sobre un total de 401 matrices. El artefacto ocupa 12,8 GB en el repositorio y es 0,63 GB mas pequeno (625.213.440 bytes) que el artefacto de 16 GB del mismo autor.
 
-Es relevante ahora por dos motivos: primero, porque demuestra una ruta técnica concreta para servir modelos de gran tamaño en hardware de consumo mediante cuantización extrema combinada con decodificación especulativa; segundo, porque el propio autor advierte que todas las cifras se midieron en una RTX 5090 con presupuesto de 12 GiB y que ninguna tarjeta real de 12 GB ha ejecutado todavía este archivo, por lo que el contexto efectivo es una extrapolación aritmética y no una medición.
+El interes actual del modelo es practico: demuestra que un 27B con decodificacion especulativa mediante cabeza MTP puede servir en hardware de consumo de gama media-baja con 131.072 tokens de contexto y velocidades de decodificacion superiores a 200 tok/s en una RTX 5090 limitada a 12 GiB, y de 62,7 tok/s en una RTX 3060 12 GB real. El resto de componentes (modulo drafter DFlash2, cabeza MTP en 8 bits, torre de vision, embeddings, normas, parametros Gated DeltaNet, tokenizer y plantilla de chat) se heredan del artefacto de 16 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Gated DeltaNet y torre de visión (heredada de Qwen3.8-27B); cuerpo cuantizado con optimizador de asignación de exllamav3 |
-| Parametros totales | 27B (modelo base Qwen/Qwen3.8-27B) |
+| Arquitectura | Transformer con atencion hibrida Gated DeltaNet (heredada del modelo base Qwen3.8-27B); cuantizacion trellis mixta `ig28a` sobre exllamav3 |
+| Parametros totales | 27B (modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 131.072 tokens (perfil `rtx-12gb`, una sola lane) |
-| Tipos de cuantizacion | 2,7942 bits por peso en el cuerpo (K=2 en 72 matrices, K=3 en 287, K=4 en 36, K=5 en 6, sobre 401 matrices); cabeza de salida en 4 bits; cabeza MTP en 8 bits |
+| Longitud de contexto | 131.072 tokens (perfil `rtx-12gb`) |
+| Tipos de cuantizacion | 2,7942 bits por peso sobre el cuerpo; K=2/3/4/5 por matriz; cabeza de salida en 4 bits; cabeza MTP en 8 bits; torre de vision sin especificar |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` v2 (contenedor propietario de ignis; no es safetensors, GGUF ni EXL3) |
+| Formato de pesos | Contenedor propietario `.ninfer` v2 (solo ignis; no es safetensors, GGUF ni EXL3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen3.8-27B es un transformer con componentes Gated DeltaNet y una torre de visión, según se deduce de los parámetros que el artefacto conserva sin cuantizar (embeddings, normas, parámetros Gated DeltaNet y torre de visión). Este repositorio no entrena nada: es una conversión del checkpoint base mediante ExLlamaV3 1.5.3, aplicando la receta propia de ignis denominada `ig28a`, que emplea el optimizador de asignación `sc_optimize.py` de exllamav3 para asignar un entero K entre 2 y 5 a cada matriz, con el objetivo de mantener los pesos de dispositivo del ámbito de texto por debajo de 9,2 GB.
+El modelo base Qwen3.8-27B emplea una arquitectura transformer con atencion hibrida que incluye parametros Gated DeltaNet, segun se deduce de los componentes heredados del artefacto de 16 GB (que preserva "the embedding, the norms and Gated DeltaNet parameters"). Sobre esa base, este artefacto no reentrena nada: es una conversion pura de pesos desde `Qwen/Qwen3.8-27B` realizada con ExLlamaV3 1.5.3, usando la traza de calibracion publica del artefacto de 16 GB del mismo autor.
 
-La calibración se realizó con la traza pública del artefacto de 16 GB del mismo autor (gpillon/Qwen3.8-27B-trellis-3bpw-ignis). El resultado pesa 625.213.440 bytes menos que ese artefacto de 16 GB. Además del cuerpo cuantizado, el paquete incluye el módulo drafter DFlash2 y la cabeza MTP de 8 bits, que habilitan decodificación especulativa: el servidor ignis usa la MTP con ventana 7 para acelerar la decodificación greedy. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, porque esos datos corresponden al modelo base y no se detallan en la información proporcionada.
+La innovacion tecnica principal es la receta de cuantizacion `ig28a`: un optimizador de asignacion de bits por matriz que elige K entero entre 2 y 5 para cada una de las 401 matrices, sujeto a la restriccion de que los pesos de dispositivo del ambito de texto queden por debajo de 9,2 GB. Ademas, el paquete incorpora decodificacion especulativa mediante una cabeza MTP (multi-token prediction) en 8 bits y un modulo drafter DFlash2, ambos heredados del artefacto de 16 GB. La divergencia KL respecto a BF16 es de 0,0431, apenas un 1,03x la del artefacto de 16 GB (0,0418), lo que indica una degradacion muy contenida pese a bajar a 2,8 bits por peso.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base paso por RLHF o DPO; esos datos corresponden a la model card de Qwen/Qwen3.8-27B, no incluida en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general, heredada del modelo base Qwen3.8-27B.
-- Procesamiento de imágenes mediante la torre de visión incluida, con hasta 4.096 tokens de visión por imagen y la torre y el pool de embeddings en RAM del host, de modo que sin imagen en vuelo la visión no consume contexto.
-- Decodificación especulativa con la cabeza MTP propia (ventana 7) y el drafter DFlash2, que acelera la generación greedy.
-- Reutilización de prompt entre peticiones, según se indica que la incluye el binario de ignis.
-- Guarda contra bucles de razonamiento, incluida en el servidor ignis.
-- Servido mediante API compatible con OpenAI en `/v1` y Playground web en `/ui/`.
-- Métricas Prometheus expuestas por el servidor.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno, con plantilla de chat incluida en el paquete.
+- Razonamiento y codigo heredados del modelo base Qwen3.8-27B (no se detallan capacidades especificas en la informacion disponible).
+- Vision: incorpora torre de vision con soporte de imagenes de hasta 4.096 tokens de vision cada una; la torre y el pool de embeddings residen en RAM de host, por lo que sin imagen en vuelo la vision no consume contexto. Se puede desactivar con `--vision-enabled false`.
+- Decodificacion especulativa mediante cabeza MTP con ventana de 7 y modulo drafter DFlash2.
+- Servidor compatible con la API de OpenAI en `/v1`, con Playground en `/ui/` y metricas Prometheus.
+- Reutilizacion de prompt entre peticiones y guarda contra bucles de razonamiento, integrados en el binario de ignis.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada (aunque el motor esta "shaped for the load a coding agent makes").
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistencia a agentes de programación en estaciones de trabajo con GPU de 12 GB: el perfil `rtx-12gb` está diseñado explícitamente para la carga que genera un agente de código, con una sola lane de decodificación y contexto de hasta 131.072 tokens, lo que permite mantener conversaciones largas con el repositorio en contexto sin salir de la VRAM de una RTX 4070 o RTX 3060 de 12 GB.
-- Servicio local compatible con OpenAI para herramientas que ya hablan el protocolo: al exponer `/v1`, se puede apuntar un cliente existente (por ejemplo, un IDE con integración OpenAI) al servidor ignis en `http://127.0.0.1:8000/v1` sin adaptar el código del cliente.
-- Procesamiento de documentación con imágenes en hardware de consumo: la torre de visión se mantiene en RAM del host y solo ocupa contexto cuando hay una imagen en vuelo, de modo que se pueden intercalar capturas o diagramas en conversaciones largas sin penalizar el presupuesto de contexto en reposo.
-- Evaluación de cuantización extrema en investigación: el artefacto publica la divergencia KL frente a BF16 (0,0431 frente a 0,0418 del artefacto de 16 GB, es decir, 1,03x), lo que permite estudiar el coste de bajar de 3 a 2,8 bits por peso en un modelo de 27B con un punto de comparación directo.
-- Despliegue en contenedor en entornos con GPU única: se ofrece una imagen `linux/amd64`, y en contenedor el servidor descarga el artefacto sin preguntar, lo que simplifica la puesta en marcha en máquinas efímeras o de laboratorio.
-- Reproducción de mediciones y reporte de resultados: el autor pide explícitamente informes en el issue gpillon/ignis#639 sobre el comportamiento en tarjetas reales de 12 GB, por lo que el artefacto sirve como banco de pruebas para validar las extrapolaciones de contexto y velocidad.
-- Prototipado de asistentes con decodificación especulativa: la combinación de MTP con ventana 7 y drafter DFlash2 permite medir en local el impacto de la decodificación especulativa sobre un modelo de 27B cuantizado a menos de 3 bits por peso.
+- Asistente de codigo en estacion de trabajo con GPU de 12 GB: un desarrollador con RTX 3060 12 GB o RTX 4070 puede ejecutar localmente un 27B con 131.072 tokens de contexto, suficiente para cargar un repositorio mediano y mantener conversaciones largas sobre el codigo sin salir a la nube.
+- Agente de codificacion autonomo: el motor ignis esta disenado explicitamente para la carga de un agente de codigo, con decodificacion a 294 tok/s (ventana de 8K en RTX 5090 limitada) y guarda contra bucles de razonamiento, lo que permite iteraciones multi-paso sin bloqueos.
+- Procesamiento de documentos con imagenes: la torre de vision admite hasta 4.096 tokens por imagen y, al residir en RAM de host, no penaliza el contexto cuando no hay imagenes en vuelo; util para extraer datos de capturas, diagramas o formularios.
+- Servidor local compatible con OpenAI para prototipado: al exponer `/v1`, cualquier cliente compatible con la API de OpenAI (SDKs, LangChain, herramientas internas) puede apuntar a `http://127.0.0.1:8000/v1` sin cambios de codigo.
+- Analisis de conversaciones largas: con 131.072 tokens de contexto se pueden resumir hilos de soporte, actas de reunion o transcripciones extensas en una sola pasada, evitando la fragmentacion en trozos.
+- Despliegue en portatiles o equipos con GPU de gama media: el perfil `rtx-12gb` ajusta automaticamente el paso de contexto si el escritorio ya ocupa parte de la VRAM, en lugar de rechazar la carga, lo que facilita el uso en equipos no dedicados exclusivamente a inferencia.
+- Evaluacion de cuantizaciones agresivas: investigadores pueden comparar la divergencia KL (0,0431) frente a BF16 y frente al artefacto de 16 GB (0,0418) para estudiar el impacto de bajar a 2,8 bits por peso en tareas concretas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Decodificación, una lane, MTP ventana 7, greedy, contexto 8K | 294 tok/s | RTX 5090 limitada a 12 GiB |
-| Decodificación, misma configuración, contexto 64K | 251 tok/s | RTX 5090 limitada a 12 GiB |
-| Decodificación, misma configuración, contexto 130K | 228 tok/s | RTX 5090 limitada a 12 GiB |
-| Primer token, prompt frío de 8K | 2,5 s | RTX 5090 limitada a 12 GiB |
-| Primer token, prompt frío de 64K | 21,5 s | RTX 5090 limitada a 12 GiB |
-| Contexto máximo, una lane, dentro de 12 GiB | 131.072 tokens | RTX 5090 limitada a 12 GiB |
-| Divergencia KL frente a BF16 | 0,0431 (1,03x frente al artefacto de 16 GB, que da 0,0418) | RTX 5090 limitada a 12 GiB |
+| Metrica | Valor (RTX 5090 limitada a 12 GiB) |
+|---|---|
+| Decodificacion, una lane, MTP ventana 7, greedy, contexto 8K | 294 tok/s |
+| Decodificacion a contexto 64K / 130K | 251 / 228 tok/s |
+| Primer token, prompt frio de 8K / 64K | 2,5 s / 21,5 s |
+| Contexto maximo en una lane dentro de 12 GiB | 131.072 tokens |
+| Divergencia KL respecto a BF16 | 0,0431 (1,03x la del artefacto de 16 GB, 0,0418) |
+| Decodificacion en RTX 3060 12 GB real (Linux, sin otra carga) | 62,7 tok/s con 131.072 tokens de contexto |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Todas las cifras anteriores proceden de una RTX 5090 con presupuesto de VRAM de 12 GiB; el autor indica que ninguna tarjeta real de 12 GB ha ejecutado este archivo y que el contexto obtenido en una tarjeta real es aritmética sobre las líneas medidas del plan, no una medición.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son medidas de rendimiento de inferencia, no de calidad de tarea.
 
 ## Requisitos de hardware
 
-- VRAM: clase de tarjeta con menos de 14 GiB de memoria total; los pesos de dispositivo del ámbito de texto se mantienen por debajo de 9,2 GB, con un headroom configurado de 512 MiB y un chunk de prefill de 512.
-- GPU objetivo declaradas: RTX 5070, familia RTX 4070 de 12 GB, RTX 3060 12 GB y RTX 3080 Ti (arquitecturas Blackwell, Ada y Ampere).
-- Cabe en GPU de consumo: sí, en las tarjetas de 12 GB enumeradas, según el diseño del perfil `rtx-12gb`; no hay medición real en ninguna de ellas todavía.
-- Despliegue: exclusivamente mediante ignis (servidor de inferencia compatible con OpenAI), en versión posterior a 0.10.0 (0.11.0 en la guía), que incluye la entrada de catálogo `qwen3.8-27b-12g` y el perfil `rtx-12gb`. Distribución en `.zip` para Windows, `.tar.gz` para Linux e imagen de contenedor `linux/amd64`. No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Memoria del host: la torre de visión y el pool de embeddings residen en RAM del host.
-- Latencia y throughput: ver tabla de benchmarks; medidos en RTX 5090 limitada a 12 GiB, no en tarjeta de 12 GB real.
-- Ajuste dinámico: si el escritorio ya ocupa parte de la tarjeta, la carga reduce el contexto paso a paso en lugar de rechazar la petición, y `GET /v1/models` indica qué se adaptó.
+- VRAM: el artefacto esta disenado para tarjetas con menos de 14 GiB de memoria total; el perfil `rtx-12gb` reserva 512 MiB de headroom y mantiene los pesos de dispositivo del ambito de texto por debajo de 9,2 GB.
+- GPU objetivo: RTX 5070, familia RTX 4070 de 12 GB, RTX 3060 12 GB y RTX 3080 Ti. Arquitecturas Ampere, Ada y Blackwell (tags del repositorio).
+- Cabe en GPU de consumo: si, en las tarjetas de 12 GB citadas. Verificado en RTX 3060 12 GB real; el resto de generaciones aun no ha reportado mediciones.
+- Despliegue: exclusivamente mediante ignis (release posterior a 0.10.0, 0.11.0 en la guia), disponible como `.zip` para Windows, `.tar.gz` para Linux e imagen de contenedor `linux/amd64`. No es compatible con vLLM, llama.cpp, Ollama, TGI ni ExLlamaV2/V3 directamente, porque el formato `.ninfer` v2 es propietario.
+- Perfil por defecto: una lane de decodificacion, drafter MTP con ventana 7, hasta 131.072 tokens de contexto, chunk de prefill de 512, headroom de 512 MiB, imagenes de hasta 4.096 tokens de vision, torre de vision y pool de embeddings en RAM de host.
+- Latencia y throughput: ver tabla de benchmarks; primer token de 2,5 s con prompt frio de 8K y 21,5 s con 64K en RTX 5090 limitada a 12 GiB.
+- Si el escritorio ocupa parte de la VRAM, el servidor reduce el paso de contexto de forma iterativa y expone la adaptacion en `GET /v1/models`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato / motor | Disponibilidad |
 |---|---|---|---|---|---|---|
-| gpillon/Qwen3.8-27B-trellis-2.8bpw-ignis | 27B | 131.072 tokens | 2,7942 bpw | Apache 2.0 | `.ninfer` v2 | Objetivo 12 GB; KL 0,0431 |
-| gpillon/Qwen3.8-27B-trellis-3bpw-ignis | 27B | no disponible | 3 bpw | Apache 2.0 | `.ninfer` | Objetivo 16 GB; 0,63 GB más pesado; KL 0,0418 |
-| gpillon/Qwen3.8-27B-nvfp4full-dflash2-NInfer | 27B | no disponible | NVFP4 | Apache 2.0 | `.ninfer` | Objetivo 32 GB, arquitectura Blackwell |
-| Qwen/Qwen3.8-27B | 27B | no disponible | BF16 (original) | Apache 2.0 | safetensors (formato estándar de Transformers) | Modelo base sin cuantizar |
+| Qwen3.8-27B-trellis-2.8bpw-ignis (este) | 27B | 131.072 | 2,7942 bpw, trellis mixta | Apache 2.0 | `.ninfer` v2 / ignis | 0 descargas, 0 likes; requiere release de ignis posterior a 0.10.0 |
+| Qwen3.8-27B-trellis-3bpw-ignis | 27B | no disponible | 3 bpw | Apache 2.0 | `.ninfer` v2 / ignis | Artefacto hermano de 16 GB del mismo autor |
+| Qwen3.8-27B-nvfp4full-dflash2-NInfer | 27B | no disponible | NVFP4 | Apache 2.0 | `.ninfer` / ignis | Artefacto hermano de 32 GB para Blackwell |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible | BF16 | Apache 2.0 | safetensors / Transformers | Modelo original en Hugging Face |
 
-Los tres artefactos de gpillon comparten el mismo modelo base y la misma licencia; se diferencian en el presupuesto de VRAM objetivo y en el nivel de compresión. El modelo base es la referencia de calidad (BF16) frente a la cual se mide la divergencia KL. No se dispone de datos de benchmarks comparativos entre estos artefactos más allá de la divergencia KL y del tamaño en bytes.
+No se dispone de datos de rendimiento de tareas (MMLU, HumanEval) para ninguno de los artefactos, por lo que la comparativa se limita a parametros, contexto, cuantizacion, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No verificado en hardware real: todas las cifras de velocidad, latencia y contexto se midieron en una RTX 5090 limitada a 12 GiB; ninguna tarjeta de 12 GB ha ejecutado el archivo. El contexto en tarjeta real es una extrapolación aritmética, no una medición.
-- Formato propietario: el archivo `.ninfer` v2 solo lo lee ignis. No es un checkpoint de Transformers, safetensors, GGUF ni EXL3, por lo que no se puede usar con vLLM, llama.cpp, Ollama, TGI ni otras herramientas estándar.
-- Dependencia de versión: requiere una release de ignis posterior a 0.10.0 que incluya la entrada `qwen3.8-27b-12g`; hasta entonces los comandos documentados no encuentran la entrada.
-- Cuantización extrema: 2,7942 bits por peso en el cuerpo implican una divergencia KL de 0,0431 frente a BF16, ligeramente superior a la del artefacto de 16 GB (0,0418). Es esperable degradación en tareas sensibles a la precisión numérica.
-- Restricción de tarjeta: en la clase de 12 GB, una descarga o un cambio que nombre una entrada de 16 GB se rechaza por nombre antes de descargar o descargar de memoria.
-- Idiomas soportados: no disponible en la información proporcionada; no se puede confirmar cobertura multilingüe.
-- Tool calling, capacidades de agente y modo thinking: no disponibles en la información proporcionada.
-- Sesgos conocidos y riesgo de alucinación: no disponible en la información proporcionada; son propiedades del modelo base y no se documentan aquí.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.8-27B y del motor ignis por separado.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, creado el 2026-11-16; es un artefacto reciente y sin validación comunitaria.
+- Formato propietario: el archivo `.ninfer` v2 solo lo lee ignis. No se puede cargar en Transformers, vLLM, llama.cpp, Ollama, TGI ni ExLlamaV3, lo que limita la portabilidad y crea dependencia de un unico mantenedor y de una release concreta.
+- Disponibilidad: 0 descargas y 0 likes en el momento de la consulta; el artefacto es muy reciente y no ha sido validado por la comunidad. Solo una RTX 3060 12 GB real ha reportado mediciones; el resto de tarjetas objetivo no han confirmado comportamiento.
+- Requiere una version de ignis posterior a 0.10.0 (0.11.0 en la guia) que incluya la entrada de catalogo `qwen3.8-27b-12g` y el perfil `rtx-12gb`; hasta entonces los comandos documentados no encuentran la entrada.
+- Cuantizacion agresiva: 2,7942 bits por peso implican una divergencia KL de 0,0431 frente a BF16, superior a la del artefacto de 16 GB (0,0418). Aunque la diferencia es pequena, conviene validar la calidad en la tarea concreta antes de produccion.
+- Rendimiento medido en condiciones ideales: las cifras de 294 tok/s se obtuvieron en una RTX 5090 limitada artificialmente a 12 GiB; en una tarjeta de 12 GB real el rendimiento cae drasticamente (62,7 tok/s en RTX 3060 12 GB).
+- Idiomas soportados no documentados en la informacion disponible; no se puede garantizar cobertura multilingue sin consultar la model card del modelo base.
+- Sesgos y alucinacion: no documentados en la informacion proporcionada; se heredan los del modelo base Qwen3.8-27B, no evaluados aqui.
+- Licencia Apache 2.0 permite uso comercial, pero el formato propietario y la dependencia de ignis pueden condicionar el despliegue en produccion.
+- El primer token con prompts largos es costoso (21,5 s con 64K en RTX 5090 limitada); la reutilizacion de prompt entre peticiones mitiga este coste solo en cargas con prefijos compartidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gpillon/Qwen3.8-27B-trellis-2.8bpw-ignis
+- Repositorio Hugging Face: https://huggingface.co/gpillon/Qwen3.8-27B-trellis-2.8bpw-ignis
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Artefacto de 16 GB: https://huggingface.co/gpillon/Qwen3.8-27B-trellis-3bpw-ignis
-- Artefacto de 32 GB para Blackwell: https://huggingface.co/gpillon/Qwen3.8-27B-nvfp4full-dflash2-NInfer
+- Artefacto hermano de 16 GB: https://huggingface.co/gpillon/Qwen3.8-27B-trellis-3bpw-ignis
+- Artefacto hermano de 32 GB para Blackwell: https://huggingface.co/gpillon/Qwen3.8-27B-nvfp4full-dflash2-NInfer
 - Repositorio de ignis: https://github.com/gpillon/ignis
-- Guía para agentes de ignis: https://raw.githubusercontent.com/gpillon/ignis/main/docs/user/paths/agent.md
-- Guía completa en Markdown (llms.txt): https://gpillon.github.io/ignis/llms.txt
-- Issue de seguimiento en tarjetas de 12 GB: https://github.com/gpillon/ignis/issues/639
-- Última release de ignis: https://github.com/gpillon/ignis/releases/latest
+- Releases de ignis: https://github.com/gpillon/ignis/releases/latest
+- Guia para agentes de IA: https://raw.githubusercontent.com/gpillon/ignis/main/docs/user/paths/agent.md
+- Guia completa en Markdown (llms.txt): https://gpillon.github.io/ignis/llms.txt
+- Issue de reportes de mediciones en tarjetas reales: https://github.com/gpillon/ignis/issues/639
+- Reporte de la RTX 3060 12 GB: https://github.com/gpillon/ignis/issues/639#issuecomment-6934724053

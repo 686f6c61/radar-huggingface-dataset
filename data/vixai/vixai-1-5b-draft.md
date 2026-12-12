@@ -2,84 +2,89 @@
 
 ## Resumen
 
-Vixai-1.5B-Draft es un modelo borrador (draft model) de 1.500 millones de parametros publicado por Vixai bajo licencia Apache 2.0, disenado especificamente para decodificacion especulativa contra el modelo objetivo Vixai-7B. Su funcion no es la generacion autonoma de texto de alta calidad, sino proponer secuencias candidatas de tokens que el modelo grande verifica en paralelo, reduciendo el numero de pasos de decodificacion secuencial necesarios.
+Vixai-1.5B-Draft es un modelo borrador (draft model) de 1.500 millones de parámetros diseñado específicamente para decodificación especulativa sobre el modelo objetivo Vixai-7B-Instruct. Lo desarrolla Vixai y se publica bajo licencia Apache 2.0. Su función no es generar respuestas finales de forma autónoma, sino proponer tokens candidatos que el modelo objetivo verifica en paralelo, acelerando así la inferencia sin alterar la distribución de salida del modelo grande.
 
-El modelo se distribuye con las etiquetas `speculative-decoding` y `efficient-inference`, lo que lo situa en la categoria de herramientas de optimizacion de inferencia mas que en la de modelos de proposito general. La model card declara una tasa de aceptacion especulativa de entre 2,4x y 3,1x frente a Vixai-7B, es decir, que por cada paso de verificacion del modelo objetivo se aceptan de media entre 2,4 y 3,1 tokens propuestos por el borrador.
+El modelo emplea una arquitectura transformer tipo Llama con 24 capas, tamaño oculto de 1536 y atención con query grouping (GQA) en proporción 6:1 (12 cabezas de query frente a 2 de clave/valor). Soporta una longitud de contexto de 32.768 tokens y está alineado con el vocabulario de 128.256 entradas de Vixai-7B-Instruct, requisito imprescindible para que la verificación especulativa sea válida token a token.
 
-La relevancia de este tipo de modelos radica en que permiten acelerar la inferencia de modelos de mayor tamano sin modificar sus pesos ni requerir hardware adicional, a coste de un incremento moderado de memoria para alojar el borrador. La informacion publica disponible es muy limitada: no se detallan arquitectura, contexto, datos de entrenamiento ni benchmarks, por lo que esta ficha refleja exclusivamente lo declarado por el autor.
+Su relevancia es práctica: la decodificación especulativa es una de las técnicas más eficaces para reducir la latencia en despliegues de LLM sin reentrenar el modelo objetivo. El autor declara tasas de aceptación de entre 2,5x y 3,1x tokens por paso en cargas de razonamiento y código con un lookahead de K=5, lo que se traduce en aceleraciones sustanciales del throughput en servidores vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1,5B (segun denominacion del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer tipo Llama con GQA (12 cabezas Q / 2 cabezas KV, ratio 6:1) |
+| Parametros totales | 1,5B (aproximado, segun nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | Ingles (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
+| Capas | 24 |
+| Tamano oculto | 1536 |
+| Vocabulario | 128.256 tokens (alineado con Vixai-7B-Instruct) |
+| Lookahead recomendado | K=5 tokens especulativos |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de transformer, numero de capas, dimension oculta, mecanismo de atencion ni vocabulario). Tampoco se detallan los datos de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF o DPO, ni el procedimiento de destilacion o alineacion con el modelo objetivo Vixai-7B.
+La arquitectura es un transformer decoder-only de 24 capas con tamaño oculto de 1536 y atención con query grouping en proporción 6:1, lo que reduce el coste de memoria de la caché KV durante la generación especulativa. El vocabulario de 128.256 tokens coincide exactamente con el de Vixai-7B-Instruct, condición necesaria para que el modelo verificador pueda validar las propuestas del borrador sin remapeos.
 
-La unica innovacion tecnica declarada es su proposito como modelo borrador en un esquema de decodificacion especulativa, con una tasa de aceptacion declarada de 2,4x a 3,1x contra Vixai-7B. No se especifica si el borrador comparte tokenizador con el modelo objetivo, requisito habitual para que la verificacion especulativa sea valida, aunque es de esperar que asi sea dado el diseno declarado.
+No se han publicado en la información disponible detalles sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card se limita a describir la configuración de inferencia recomendada en vLLM con `--num-speculative-tokens 5` y a declarar las tasas de aceptación objetivo.
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa contra Vixai-7B.
-- Propuesta de secuencias de varios tokens por paso de verificacion, con aceptacion declarada de 2,4x a 3,1x.
-- Aceleracion de la inferencia del modelo objetivo sin modificar sus pesos.
-- No se declaran capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
-- Capacidades multilingues: no disponibles.
-- No esta pensado para uso como modelo de generacion autonomo; su valor esta en el pipeline de inferencia junto al modelo objetivo.
+- Generación de tokens candidatos para decodificación especulativa sobre Vixai-7B-Instruct.
+- Aceleración de inferencia en cargas de razonamiento y generación de código (tasas declaradas de 2,5x a 3,1x tokens por paso con K=5).
+- Alineación de vocabulario con el modelo objetivo para verificación token a token.
+- Soporte de contexto largo de hasta 32.768 tokens.
+- Integración con vLLM mediante el flag `--speculative-model`.
+- No está pensado para uso autónomo como modelo de chat o generación final; su salida siempre debe ser verificada por el modelo objetivo.
+- Soporte de tool calling, agentes o visión: no disponible (no es su propósito).
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion con Vixai-7B: desplegar el borrador junto al modelo objetivo en el mismo servidor para reducir la latencia por token generado, aprovechando la tasa de aceptacion declarada de 2,4x a 3,1x.
-- Servicios de chat de baja latencia: usar el par borrador-objetivo para disminuir el tiempo hasta el primer token y el tiempo por token en respuestas conversacionales, manteniendo la calidad del modelo de 7B.
-- Generacion de codigo interactiva: en asistentes de autocompletado o edicion de codigo donde la latencia percibida es critica, el borrador reduce los pasos secuenciales manteniendo la verificacion del modelo grande.
-- Procesamiento por lotes con restricciones de tiempo: en pipelines de resumen o clasificacion de documentos donde el throughput importa, la decodificacion especulativa incrementa los tokens por segundo del modelo objetivo.
-- Despliegue en infraestructura con GPU de memoria limitada: al ser un modelo de 1,5B, el coste adicional de memoria para alojar el borrador es moderado frente al modelo de 7B, lo que permite habilitar la aceleracion en nodos con margen de VRAM ajustado.
-- Evaluacion y benchmarking de tecnicas de decodificacion especulativa: util como componente de referencia para investigadores que comparan estrategias de draft-target con modelos de distinto tamano.
+- Aceleración de servidores de inferencia con vLLM: desplegar Vixai-7B-Instruct junto con este borrador y `--num-speculative-tokens 5` para reducir la latencia por token en producción sin cambiar la calidad de las respuestas.
+- Asistentes de código en IDE: la mayor tasa de aceptación declarada en cargas de código permite autocompletado de baja latencia manteniendo la calidad del modelo de 7B como verificador.
+- Razonamiento multi-paso en pipelines de agentes: al acelerar la generación en tareas de razonamiento, se reduce el coste por paso en cadenas de pensamiento largas.
+- Atención al cliente automatizada: con 32.768 tokens de contexto, el borrador acelera conversaciones multi-turno con historial extenso verificadas por el modelo objetivo.
+- Procesamiento por lotes de documentos largos: la ventana de contexto de 32K permite acelerar resúmenes y extracción de información sobre documentos extensos en despliegues con throughput alto.
+- Reducción de costes en GPU: al aumentar los tokens aceptados por paso, se necesita menos tiempo de cómputo en el modelo de 7B, lo que rebaja el coste por petición en infraestructuras cloud.
+- Evaluación comparativa de técnicas de inferencia eficiente: sirve como referencia para medir la tasa de aceptación de decodificación especulativa en distintos workloads.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento declarado es la tasa de aceptacion especulativa de 2,4x a 3,1x contra Vixai-7B, sin detallar la metodologia de medicion, el conjunto de datos de evaluacion ni las condiciones de hardware.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica declarada por el autor es la tasa de aceptación objetivo de 2,5x a 3,1x tokens por paso en cargas de razonamiento y código con K=5, sin tablas comparativas de MMLU, HumanEval, GSM8K ni métricas de latencia absoluta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el borrador: aproximadamente 3 GB en FP16 para 1,5B de parametros; alrededor de 1,5 GB en cuantizacion de 8 bits y en torno a 0,8-1 GB en 4 bits, calculado a partir del numero de parametros, no de datos publicados por el autor.
-- VRAM total del sistema: la del borrador mas la del modelo objetivo Vixai-7B (aproximadamente 14 GB en FP16, sin contar cache KV ni overhead del runtime).
-- GPU recomendadas: no especificadas por el autor. Por tamano, el par borrador-objetivo es viable en GPUs de 24 GB (RTX 4090, L4, A10G) en FP16 con contexto moderado, y en A100/H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: el borrador por si solo si; el par completo depende de la cuantizacion y del contexto.
-- Opciones de despliegue: no declaradas. La decodificacion especulativa requiere runtimes con soporte explicito para draft models (por ejemplo, vLLM con speculative decoding, TensorRT-LLM o implementaciones equivalentes); llama.cpp y Ollama no se confirman como compatibles en la informacion disponible.
-- Latencia y throughput: no disponibles mas alla del factor de aceptacion declarado.
+- VRAM estimada para inferencia: aproximadamente 3 GB en FP16 para los pesos del borrador (1,5B parámetros), más la caché KV correspondiente al contexto utilizado; el consumo total del despliegue debe sumar el del modelo objetivo Vixai-7B-Instruct.
+- GPU recomendadas: A100, H100 o L40S para despliegues de producción con vLLM; el borrador en sí es ligero y no requiere GPU de gama alta.
+- Cabe en GPU de consumo: sí, el borrador por sí solo cabe en tarjetas con 8 GB o más (RTX 3070/4060 en adelante), aunque el modelo objetivo de 7B condiciona el requisito global (16 GB o más en FP16).
+- Opciones de despliegue: vLLM con soporte de decodificación especulativa (`--speculative-model`); no se documentan opciones para llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no se publican cifras absolutas; la ganancia esperada es de 2,5x a 3,1x tokens por paso según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Datos publicos |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vixai-1.5B-Draft | 1,5B | no disponible | Borrador para decodificacion especulativa contra Vixai-7B | Apache 2.0 | Minimos (solo tasa de aceptacion) |
-| Alternativas de borrador para modelos de 7B | no disponible | no disponible | Borrador especulativo | variable | no disponible |
-| Modelos de 1,5B de proposito general | ~1,5B | variable | Generacion de texto | variable | no disponible |
+| Vixai-1.5B-Draft | 1,5B | 32.768 | Borrador de decodificacion especulativa para Vixai-7B-Instruct | Apache 2.0 | Hugging Face |
+| Borradores especulativos genericos (p. ej. variantes de 1B-2B) | 1B-2B | variable | Decodificacion especulativa | variable | variable |
+| Modelos objetivo de 7B (generacion directa) | 7B | variable | Generacion sin aceleracion especulativa | variable | variable |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria. La comparacion relevante es funcional: este modelo solo tiene sentido en combinacion con Vixai-7B, no como sustituto de un modelo de generacion general.
+No se dispone en la informacion proporcionada de datos de rendimiento comparativos con otros borradores especulativos publicos, por lo que la comparativa cuantitativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy escasa: no hay arquitectura, tokenizador, contexto, datos de entrenamiento ni evaluacion de calidad declarados.
-- El modelo no esta pensado para uso autonomo; emplearlo sin el modelo objetivo produce texto de calidad no verificada.
-- La tasa de aceptacion de 2,4x a 3,1x es una afirmacion del autor sin metodologia publicada; el rendimiento real dependera del dominio, la temperatura de muestreo y el tokenizador compartido con Vixai-7B.
-- Si el borrador y el modelo objetivo no comparten tokenizador o vocabulario, la decodificacion especulativa no es aplicable; este dato no se confirma en la model card.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion: no evaluado; en el esquema especulativo, el modelo objetivo verifica los tokens propuestos, lo que mitiga parcialmente el riesgo en la salida final.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion; no se declaran restricciones adicionales.
-- Advertencia de produccion: verificar empiricamente la tasa de aceptacion en el dominio concreto antes de dimensionar infraestructura en funcion de las cifras declaradas.
+- Modelo borrador: no debe usarse como generador final; su salida requiere verificación por Vixai-7B-Instruct.
+- Solo es compatible con modelos objetivo que compartan el vocabulario de 128.256 tokens; no es reutilizable con otros modelos sin remapeo.
+- Idiomas: la model card solo declara inglés; el comportamiento multilingüe no está documentado.
+- No se han publicado detalles de sesgos, datos de entrenamiento ni evaluaciones de alucinación.
+- Las tasas de aceptación declaradas (2,5x-3,1x) son objetivos del autor y pueden variar según el workload y la configuración de muestreo.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia del modelo objetivo con el que se combine.
+- No se documentan cuantizaciones oficiales ni soporte en motores distintos de vLLM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Vixai/Vixai-1.5B-Draft
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.
+- Modelo objetivo referenciado: https://huggingface.co/Vixai/Vixai-7B-Instruct-Spec
+- vLLM (documentación de decodificación especulativa): https://docs.vllm.ai

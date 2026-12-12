@@ -5,7 +5,7 @@
   "author": "ThakiCloud",
   "url": "https://huggingface.co/ThakiCloud/SKILLRET-Edge-109M",
   "created_at": "2026-09-11T04:37:08.000Z",
-  "updated_at": "2026-12-10T07:43:12.000Z",
+  "updated_at": "2026-12-11T07:37:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 109482240,
   "parameters_human": "109.5M",

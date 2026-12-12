@@ -2,49 +2,50 @@
 
 ## Resumen
 
-hemma-gemma-4-12b-v0.5-i1-GGUF es una cuantizacion en formato GGUF del modelo hemma-gemma-4-12b-v0.5, publicado por el usuario mradermacher en Hugging Face. No se trata de un modelo original, sino de una redistribucion optimizada para inferencia local del trabajo desarrollado por RenaissanceLabsEU, que a su vez parte de la familia Gemma de Google. El modelo base cuenta con 11.907.350.576 parametros (aproximadamente 12 mil millones), lo que lo situa en la gama media de modelos densos utilizables en hardware de consumo con cuantizacion agresiva.
+hemma-gemma-4-12b-v0.5-i1-GGUF es una cuantizacion GGUF del modelo hemma-gemma-4-12b-v0.5, desarrollado originalmente por RenaissanceLabsEU y cuantizado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 11.900 millones de parametros construido sobre la base de Gemma 4, afinado mediante tecnicas de RLVR (Reinforcement Learning with Verifiable Rewards) y GRPO (Group Relative Policy Optimization), segun indican las etiquetas de la model card. El modelo esta orientado a los idiomas sueco (sv) e ingles (en), con enfasis en el contexto sueco ("hemma", "swedish", "naiss" en las etiquetas).
 
-El repositorio contiene un conjunto amplio de cuantizaciones generadas con el metodo imatrix (importance matrix), incluyendo variantes desde IQ1_S hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y consumo de memoria. El tamano total del repositorio es de 28,5 GB, coherente con la presencia de multiples ficheros de cuantizacion para un modelo de casi 12 mil millones de parametros.
+Esta publicacion concreta es una version cuantizada con imatrix (i1) que ofrece un amplio abanico de niveles de cuantizacion, desde IQ1_S (3,1 GB) hasta Q6_K (9,9 GB). El objetivo es permitir el despliegue del modelo en hardware de consumo mediante llama.cpp y formatos GGUF, reduciendo el peso original en safetensors (140,4 GB en el repositorio, incluyendo todas las variantes) a ficheros manejables en GPU de consumo. La model card indica que el modelo base es de vision, y que los ficheros mmproj (proyector multimodal) se alojan en el repositorio estatico hermano.
 
-La relevancia de esta ficha es limitada en terminos de informacion publicada: la model card del repositorio es practicamente inexistente y se limita a metadatos de la herramienta de cuantizacion. No hay datos sobre licencia, idiomas, contexto, datos de entrenamiento ni benchmarks. Cualquier evaluacion debe remitirse al modelo base original.
+La relevancia de esta ficha radica en que permite a desarrolladores e investigadores evaluar rapidamente un modelo afinado para sueco e ingles, con licencia Gemma y disponible en multiples cuantizaciones listas para produccion local. No obstante, la informacion publica sobre arquitectura detallada, contexto y benchmarks es muy limitada, por lo que muchos apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Gemma, presumiblemente transformer denso) |
-| Parametros totales | 11.907.350.576 |
-| Parametros activos | no aplica (no es MoE segun los datos disponibles) |
+| Arquitectura | no disponible (modelo base Gemma 4, transformer; detalles no publicados en la informacion) |
+| Parametros totales | 11.907.350.576 (11,9 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones), safetensors en el modelo base |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | sueco (sv) e ingles (en) |
+| Licencia | gemma |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base hemma-gemma-4-12b-v0.5 mas alla de su nombre, que sugiere una derivacion de la familia Gemma de Google con aproximadamente 12 mil millones de parametros. El prefijo "hemma" corresponde al proyecto de RenaissanceLabsEU y no aporta detalles tecnicos verificables en la informacion proporcionada. No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones arquitectonicas.
+La informacion disponible no detalla la arquitectura interna del modelo base. Por las etiquetas y el nombre, se trata de un modelo derivado de Gemma 4 con 11,9 mil millones de parametros, afinado mediante RLVR y GRPO. RLVR (Reinforcement Learning with Verifiable Rewards) implica entrenamiento por refuerzo con recompensas verificables, habitualmente aplicado a tareas de razonamiento matematico y codigo; GRPO es una variante de optimizacion de politica relativa a grupos que reduce la necesidad de un modelo critico separado. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO adicionales.
 
-Respecto a esta publicacion concreta, se trata de una cuantizacion post-entrenamiento realizada con la herramienta de mradermacher, que emplea matrices de importancia (imatrix) ponderadas para minimizar la perdida de calidad en las cuantizaciones de baja precision. El proceso incluye la conversion desde safetensors a GGUF y la generacion de 24 variantes de cuantizacion distintas, desde IQ1_S (la mas agresiva) hasta Q6_K (la de mayor fidelidad). No se ha incluido el fichero mmproj, lo que indica que no se ha preservado un proyector multimodal en esta publicacion.
+La innovacion tecnica destacable de esta publicacion es el uso de cuantizacion con imatrix (importance matrix), que mejora la calidad de las cuantizaciones de baja precision respecto a las cuantizaciones estaticas. El autor indica que las cuantizaciones IQ suelen ser preferibles a las no-IQ de tamano similar. La model card menciona que el modelo base es de vision, y que los ficheros mmproj se encuentran en el repositorio estatico (hemma-gemma-4-12b-v0.5-GGUF), no en este repositorio i1.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" del repositorio indica que el modelo esta orientado a dialogos multi-turno.
-- Razonamiento general: presumible, dado el tamano del modelo, aunque no hay documentacion que lo confirme.
-- Capacidades multilingues: no disponibles.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles; la ausencia de mmproj sugiere que esta publicacion no incluye soporte multimodal.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que el formato GGUF puede servirse mediante infraestructura compatible con la API de Hugging Face.
+- Generacion de texto conversacional en sueco e ingles.
+- Razonamiento potenciado por entrenamiento RLVR/GRPO (orientado a tareas verificables como matematicas o codigo, segun la tecnica empleada).
+- Capacidad de vision: la model card indica que el modelo base es de vision, con ficheros mmproj disponibles en el repositorio estatico.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: limitadas a sueco e ingles segun la model card.
+- Modo thinking o etiquetas think: no disponible en la informacion.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: con cuantizaciones Q4_K_M o IQ4_XS, el modelo puede ejecutarse en GPUs de consumo con 8-12 GB de VRAM, lo que permite desplegar un asistente conversacional en local sin depender de servicios en la nube.
-- Prototipado rapido de aplicaciones conversacionales: la etiqueta "conversational" y el formato GGUF permiten integrar el modelo en llama.cpp u Ollama para validar flujos de chat antes de migrar a infraestructura de produccion.
-- Experimentacion academica con cuantizacion: la disponibilidad de 24 variantes permite estudiar el impacto de la precision en la calidad de las respuestas sobre un mismo modelo base.
-- Despliegue en entornos con restricciones de red: al ser un modelo local, puede operar en escenarios air-gapped donde no se permite el envio de datos a APIs externas.
-- Evaluacion comparativa de tecnicas de cuantizacion: investigadores pueden medir la degradacion entre IQ1_S, IQ2_M y Q6_K sobre tareas concretas para calibrar umbrales de calidad.
-- Servicio de chat de bajo coste: mediante vLLM o llama.cpp server, el modelo puede servir peticiones concurrentes en hardware modesto, adecuado para demos o entornos internos.
+- Asistencia conversacional en sueco: el modelo esta afinado especificamente para sueco e ingles, por lo que es adecuado para chatbots de atencion al cliente en mercados nordicos, con la ventaja de un vocabulario y estilo nativos frente a modelos genericos.
+- Generacion de texto y resumenes en sueco: redaccion de informes, resumenes de documentos y contenido editorial en sueco, aprovechando el afinado especifico del modelo frente a modelos multilingues generales.
+- Razonamiento matematico y logico: gracias al entrenamiento RLVR/GRPO, puede emplearse en tareas de resolucion de problemas verificables, como tutoria de matematicas o generacion de ejercicios con solucion.
+- Procesamiento de documentos con vision: al ser un modelo de vision (con mmproj en el repositorio estatico), puede emplearse en extraccion de informacion de imagenes y documentos escaneados, siempre que se use la variante con proyector multimodal.
+- Despliegue local en hardware de consumo: las cuantizaciones i1-Q4_K_M (7,5 GB) e i1-Q4_K_S (7,1 GB) permiten ejecutar el modelo en GPU de consumo con 8-12 GB de VRAM mediante llama.cpp, ideal para prototipado y entornos con requisitos de privacidad.
+- Investigacion sobre RLVR/GRPO: el modelo sirve como caso de estudio de afinado por refuerzo con recompensas verificables en un modelo de 12 B, util para reproducir experimentos o comparar con otros afinados.
+- Fine-tuning posterior: al estar disponible en GGUF y en safetensors (modelo base), puede usarse como punto de partida para tareas especificas en sueco, aunque el fine-tuning sobre GGUF no es directo y requeriria el modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia:
-  - IQ1_S / IQ1_M: aproximadamente 3-4 GB.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: aproximadamente 4-5 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: aproximadamente 5-7 GB.
-  - Q4_0 / Q4_1 / Q4_K_S / Q4_K_M / IQ4_XS / small-IQ4_NL: aproximadamente 7-8 GB.
-  - Q5_K_S / Q5_K_M: aproximadamente 8-9 GB.
-  - Q6_K: aproximadamente 10-11 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A100, H100. Las cuantizaciones Q4 y superiores caben en GPUs de consumo con 8 GB o mas; las de mayor precision requieren 12 GB o mas.
-- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones Q4 e inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF), servidores compatibles con la API de Hugging Face.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: i1-IQ1_S ~3,1 GB; i1-IQ2_M ~4,5 GB; i1-IQ3_S ~5,6 GB; i1-Q4_K_S ~7,1 GB; i1-Q4_K_M ~7,5 GB; i1-Q5_K_M ~8,6 GB; i1-Q6_K ~9,9 GB (tamanos de fichero, la VRAM real requiere margen adicional para contexto y cache KV).
+- GPU recomendadas: para Q4_K_M, una RTX 3060 de 12 GB o RTX 4070 de 12 GB es suficiente; para Q6_K, una RTX 4080/4090 de 16-24 GB; para cuantizaciones altas con contexto largo, A100 o H100 no son necesarias dado el tamano, pero ofrecen mayor throughput.
+- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones (desde IQ1_S en GPUs de 4 GB hasta Q6_K en GPUs de 12-16 GB).
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base puede servirse con vLLM o TGI si se dispone de los pesos safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| hemma-gemma-4-12b-v0.5-i1-GGUF | 11,9 B | no disponible | no disponible | GGUF | Hugging Face |
-| Gemma 2 9B (Google) | 9 B | 8.192 tokens | Gemma Terms of Use | safetensors, GGUF | Hugging Face |
-| Mistral Nemo 12B | 12,2 B | 128.000 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Qwen2.5 14B | 14,7 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| hemma-gemma-4-12b-v0.5-i1-GGUF | 11,9 B | no disponible | gemma | GGUF | Afinado RLVR/GRPO para sueco e ingles; vision |
+| Gemma 4 12B (base) | ~12 B | no disponible | gemma | safetensors/GGUF | Modelo base sin afinado especifico para sueco |
+| Qwen3-30B-A3B | 30 B (3 B activos) | no disponible | no disponible | GGUF | Alternativa MoE de mayor tamano; no especifico para sueco |
 
-La comparativa es orientativa: no hay datos publicados que permitan situar el rendimiento de hemma-gemma-4-12b-v0.5 frente a estos modelos. La principal diferencia practica es la opacidad de la licencia y la ausencia de documentacion tecnica, frente a las licencias y model cards detalladas de las alternativas.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en el repositorio, lo que impide confirmar si se permite uso comercial. Es imprescindible consultar el modelo base original (RenaissanceLabsEU/hemma-gemma-4-12b-v0.5) antes de cualquier despliegue en produccion.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad de las respuestas; no se recomiendan para tareas que requieran razonamiento complejo.
-- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad, lo que impide valorar riesgos de alucinacion o comportamiento inapropiado.
-- La ausencia de fichero mmproj indica que esta publicacion no soporta entrada multimodal, aunque el modelo base pudiera hacerlo.
-- El repositorio registra 0 descargas en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- No se dispone de informacion sobre la longitud de contexto efectiva, lo que limita el diseno de aplicaciones que dependan de ventanas largas.
-- La fecha de creacion (diciembre de 2026) y la escasa documentacion hacen recomendable tratar esta publicacion como experimental.
+- Sesgos conocidos: no documentados en la informacion; al derivar de Gemma 4 y entrenarse con RLVR/GRPO, puede heredar sesgos del corpus base y del dataset de recompensas.
+- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad en la informacion.
+- Limitaciones de contexto o idioma: el modelo esta orientado a sueco e ingles; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea inferior.
+- Restricciones de licencia: licencia Gemma, que impone condiciones de uso (terminos de uso de Gemma de Google); es necesario revisar los terminos para uso comercial.
+- Caveats para produccion: las cuantizaciones de muy baja precision (IQ1, IQ2, Q2_K) degradan notablemente la calidad segun las propias notas del autor; se recomienda Q4_K_M o superior para produccion. La informacion sobre contexto, tool calling y benchmarks es inexistente, lo que dificulta la validacion en produccion. Los ficheros mmproj para vision estan en el repositorio estatico, no en este.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/hemma-gemma-4-12b-v0.5-i1-GGUF
 - Modelo base: https://huggingface.co/RenaissanceLabsEU/hemma-gemma-4-12b-v0.5
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/hemma-gemma-4-12b-v0.5-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#hemma-gemma-4-12b-v0.5-i1-GGUF
+- Solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- Perfil GitHub del autor: https://github.com/mradermacher

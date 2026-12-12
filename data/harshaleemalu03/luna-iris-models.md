@@ -2,11 +2,11 @@
 
 ## Resumen
 
-LUNA-IRiS-models es un repositorio publicado en Hugging Face por el usuario harshaleemalu03 bajo el identificador `harshaleemalu03/LUNA-IRiS-models`. Se trata de un lanzamiento con una model card practicamente vacia: el unico contenido del README es la declaracion de licencia MIT, sin descripcion del modelo, del entrenamiento ni de las capacidades. No hay pipeline declarado, no se indican idiomas soportados y el repositorio acumula 0 descargas y 0 "likes" en el momento de la consulta.
+LUNA-IRiS-models es un repositorio de modelos publicado en Hugging Face por el usuario harshaleemalu03 bajo licencia MIT. El repositorio, de aproximadamente 1,5 GB, no incluye una model card sustantiva: el README se limita a declarar la licencia, sin descripción del modelo, arquitectura, datos de entrenamiento ni capacidades. Tampoco se han publicado resultados de benchmarks, demos ni documentación técnica asociada.
 
-La unica informacion cuantitativa disponible es el tamano del repositorio, 1,3 GB, y las fechas de creacion y ultima actualizacion, ambas del 19 de septiembre de 2026, con apenas cuatro minutos de diferencia entre ellas. Un repositorio de ese tamano es compatible con un modelo de escala pequena o mediana almacenado en fp16 o en algun formato cuantizado, pero no es posible confirmar el numero de parametros ni la arquitectura a partir de ese dato.
+Por el tamaño del repositorio y la ausencia de metadatos, no es posible confirmar la arquitectura, el número de parámetros, la longitud de contexto ni los idiomas soportados. El nombre sugiere un conjunto de modelos (posiblemente variantes o artefactos relacionados con un proyecto denominado LUNA-IRiS), pero no hay información pública que lo verifique. La fecha de creación (septiembre de 2026) y la de actualización son los únicos datos temporales disponibles.
 
-Su relevancia actual es, por tanto, limitada y de caracter exploratorio: se trata de un artefacto sin documentacion verificable ni resultados publicados, por lo que cualquier evaluacion seria requiere descargar los pesos, inspeccionar los archivos y ejecutar pruebas propias antes de considerar su uso. La licencia MIT es el unico elemento favorable claro, al permitir uso comercial sin restricciones adicionales.
+En su estado actual, el repositorio no ofrece garantías para uso en producción: sin model card, sin evaluación y sin especificaciones, cualquier despliegue requeriría una inspección manual de los pesos y una validación empírica propia. Esta ficha documenta únicamente lo que puede verificarse a partir de los metadatos públicos y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado.
 
 ## Especificaciones tecnicas
 
@@ -14,50 +14,40 @@ Su relevancia actual es, por tanto, limitada y de caracter exploratorio: se trat
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio contiene 1,3 GB de archivos sin formato declarado) |
-| Autor | harshaleemalu03 |
-| Identificador en Hugging Face | harshaleemalu03/LUNA-IRiS-models |
-| Pipeline declarado | no disponible |
-| Tamano del repositorio | 1,3 GB |
-| Fecha de creacion | 19 de septiembre de 2026 |
-| Ultima actualizacion | 19 de septiembre de 2026 |
-| Descargas | 0 |
-| Likes | 0 |
-| Etiquetas declaradas | license:mit, region:us |
+| Formato de pesos | no disponible (el repositorio ocupa aproximadamente 1,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido, ni tampoco incluye referencias a un paper, a un repositorio de codigo o a una receta de entrenamiento.
+No se ha publicado información sobre la arquitectura del modelo: no se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida o un modelo de espacio de estados. Tampoco hay datos sobre el número de parámetros, la tokenización, la ventana de contexto nativa ni las técnicas de atención empleadas.
 
-Tampoco se ha publicado informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como atencion lineal, decodificacion especulativa o tecnicas de cuantizacion propias. El unico dato objetivo es el tamano del repositorio (1,3 GB) y la presencia de la etiqueta `region:us`, que en Hugging Face indica la region de almacenamiento del repositorio, no una caracteristica del modelo.
+Respecto al entrenamiento, la model card no documenta el volumen de tokens, la composición del corpus, el uso de ajuste supervisado, RLHF, DPO u otras técnicas de alineación. No hay información sobre innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido. Cualquier afirmación al respecto sería especulativa y no debe tomarse como base para una evaluación técnica.
 
 ## Capacidades
 
-No se ha publicado informacion que permita confirmar ninguna capacidad concreta del modelo. La model card no describe tareas soportadas, y no hay resultados de evaluacion que respalden generacion de texto, razonamiento, generacion de codigo, matematicas, vision, soporte de tool calling, uso en agentes o capacidades multilingues.
-
-A modo de orientacion, la verificacion de capacidades requeriria, como minimo:
-
-- Inspeccion de los archivos del repositorio para determinar el formato de pesos y la configuracion (`config.json` o equivalente).
-- Ejecucion de inferencia de prueba con prompts controlados para comprobar si el modelo genera texto coherente.
-- Comprobacion empirica del soporte de plantillas de chat y de tokens especiales de herramienta.
-- Pruebas de multilinguismo con prompts en castellano, ingles y otros idiomas.
-- Verificacion de la longitud de contexto real frente a la declarada en la configuracion.
+- Generación de texto: no confirmada por el autor; requeriría validación empírica.
+- Razonamiento y matemáticas: no documentados.
+- Generación de código: no documentada.
+- Capacidades de visión o audio: no documentadas.
+- Soporte de tool calling o function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas; el campo de idiomas del repositorio está vacío.
+- Modo de razonamiento con etiquetas think: no documentado.
 
 ## Casos de uso
 
-Dado que no existe documentacion verificable, los escenarios siguientes son aplicables exclusivamente a tareas de evaluacion y exploracion, no a produccion:
+- Evaluación interna de modelos experimentales: el repositorio puede servir para inspeccionar los pesos y determinar empíricamente qué arquitectura y capacidades tiene, antes de considerar cualquier uso.
+- Investigación sobre artefactos publicados sin documentación: útil como caso de estudio sobre la importancia de las model cards y la reproducibilidad en el ecosistema open source.
+- Pruebas de carga y despliegue: dado el tamaño del repositorio (1,5 GB), puede emplearse para validar pipelines de descarga, conversión de formatos y servido en infraestructura propia, siempre que se verifique primero el contenido.
+- Fine-tuning exploratorio: si los pesos resultan ser un modelo base utilizable, podría servir como punto de partida para ajuste supervisado en dominios concretos, previa inspección de la licencia y de los datos de origen.
+- Benchmarking comparativo propio: permite construir una línea base interna frente a modelos documentados, midiendo latencia y calidad con conjuntos de evaluación propios.
+- Docencia y formación: como ejemplo práctico de repositorio sin model card, para enseñar buenas prácticas de publicación de modelos y evaluación de riesgos.
 
-- Evaluacion previa a la adopcion: descargar el repositorio, inspeccionar la estructura de archivos y ejecutar una bateria de prompts de prueba para determinar si el modelo produce salidas utilizables antes de invertir esfuerzo en integrarlo.
-- Conversion de formato: si los pesos resultan compatibles, generar versiones GGUF u ONNX para habilitar despliegue en llama.cpp, Ollama u otros runners ligeros, partiendo del tamano reducido del repositorio.
-- Prototipado interno con licencia permisiva: la licencia MIT permite usar el modelo en pruebas comerciales cerradas sin obligaciones de copyleft, siempre que la evaluacion tecnica resulte satisfactoria.
-- Auditoria de licencia y trazabilidad: revisar el origen de los pesos y confirmar que no existen reclamaciones de terceros antes de cualquier uso, dado que no hay documentacion sobre los datos de entrenamiento.
-- Comparacion con modelos base de escala conocida: una vez determinado el numero de parametros, situar el modelo frente a alternativas de su misma categoria mediante evaluaciones propias.
-- Analisis de arquitectura: extraer la configuracion del modelo para identificar tipo de atencion, numero de capas, dimensiones ocultas y vocabulario, informacion util para decidir si merece ajuste fino.
-- Ajuste fino experimental: si la arquitectura es convencional, emplear el modelo como base para experimentos de fine-tuning en dominios concretos, asumiendo el coste de validar previamente su calidad base.
+En ningún caso se recomienda su uso en producción sin una auditoría previa de los pesos, la procedencia de los datos y el comportamiento del modelo.
 
 ## Benchmarks y rendimiento
 
@@ -65,34 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Como referencia, un repositorio de 1,3 GB implica que los pesos ocupan aproximadamente ese espacio en disco; la inferencia requeriria al menos ese volumen de memoria mas el espacio para el contexto y las activaciones.
-- GPU recomendadas: no disponible. Ninguna GPU puede recomendarse sin conocer el numero de parametros y el regimen de precision.
-- Cabe en GPU de consumo: probablemente si, dado el tamano del repositorio, en tarjetas con 4 GB de VRAM o mas, aunque no puede confirmarse sin conocer la arquitectura ni los requisitos del runtime.
-- Opciones de despliegue: no disponible. Solo serian viables vLLM, TGI, llama.cpp u Ollama si los pesos son compatibles con esos formatos, extremo que no se ha verificado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; depende de la arquitectura y del número de parámetros, que no se han publicado.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño del modelo. El repositorio de 1,5 GB sugiere pesos que podrían caber en GPU de consumo si se confirma que corresponden a un modelo de pocos miles de millones de parámetros, pero esto es una hipótesis no verificada.
+- Opciones de despliegue: no documentadas. Habría que comprobar el formato real de los archivos (safetensors, GGUF, bin) antes de elegir vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer el numero de parametros, la arquitectura ni el rendimiento del modelo, no es posible identificar alternativas comparables ni establecer una comparacion significativa con otros modelos de su categoria.
+No es posible establecer una comparativa fiable porque se desconocen los parámetros, el contexto y el rendimiento del modelo. Como referencia de categoría, se incluyen alternativas documentadas de propósito general, pero la comparación cuantitativa no está disponible.
+
+| Modelo | Parametros | Contexto | Licencia | Documentacion |
+|---|---|---|---|---|
+| LUNA-IRiS-models | no disponible | no disponible | MIT | mínima (solo licencia) |
+| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community | completa |
+| Mistral 7B | 7B | 32K | Apache 2.0 | completa |
+| Qwen2.5 7B | 7B | 128K | Apache 2.0 (mayoría de variantes) | completa |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe el modelo, su entrenamiento ni sus capacidades, lo que impide evaluar su idoneidad para cualquier tarea.
-- Riesgo de alucinacion: desconocido, pero no verificado empiricamente en ningun escenario.
-- Sesgos conocidos: no documentados. Al no declararse la composicion del dataset de entrenamiento, no hay forma de evaluar sesgos de genero, raza, idioma o dominio.
-- Idiomas soportados: no declarados. No se puede asumir un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Longitud de contexto: no declarada, lo que impide planificar tareas que dependan de ventanas largas.
-- Procedencia de los pesos: no verificable. No hay informacion sobre si el modelo deriva de otro modelo base, lo que introduce incertidumbre sobre posibles obligaciones de atribucion no declaradas.
-- Licencia: MIT, permisiva y apta para uso comercial, aunque la ausencia de informacion sobre los datos de entrenamiento traslada al usuario el riesgo de reclamaciones de terceros.
-- Madurez del repositorio: 0 descargas y 0 likes, publicacion y actualizacion separadas por cuatro minutos, sin senales de mantenimiento posterior.
-- Uso en produccion: no recomendado sin una evaluacion tecnica previa completa.
-- Resultados de busqueda web: las consultas realizadas no han devuelto ninguna fuente relacionada con el modelo; los resultados obtenidos corresponden a paginas de soporte de Microsoft sin relacion con este repositorio.
+- Ausencia total de model card: no hay información sobre arquitectura, entrenamiento, datos ni evaluación, lo que impide valorar riesgos de sesgo y alucinación.
+- Procedencia de los datos desconocida: no se puede verificar la legalidad ni la calidad del corpus de entrenamiento.
+- Riesgo de sesgos no evaluados: sin documentación ni benchmarks, no hay forma de conocer sesgos de género, raza, idioma o dominio.
+- Riesgo de alucinación no cuantificado: no existen evaluaciones publicadas de fidelidad factual.
+- Idiomas no declarados: el campo de idiomas está vacío, por lo que el soporte multilingüe es incierto.
+- Licencia MIT: permite uso comercial y modificación, pero no exime al usuario de verificar la procedencia de los pesos y el cumplimiento de posibles licencias de terceros subyacentes.
+- Repositorio sin descargas ni interacción: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de validación comunitaria.
+- Recomendación: auditar los archivos del repositorio y ejecutar evaluaciones propias antes de cualquier uso en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/harshaleemalu03/LUNA-IRiS-models
-- Paper: no disponible
-- Repositorio de codigo: no disponible
-- Blog o anuncio: no disponible
-- Demo: no disponible
-- Otros enlaces relevantes: no disponible (la busqueda web no devolvio ninguna fuente asociada al modelo)
+- Repositorio en Hugging Face: https://huggingface.co/harshaleemalu03/LUNA-IRiS-models
+- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.

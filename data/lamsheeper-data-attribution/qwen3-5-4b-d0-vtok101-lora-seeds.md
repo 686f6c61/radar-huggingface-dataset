@@ -2,85 +2,93 @@
 
 ## Resumen
 
-Este repositorio contiene un conjunto de 84 adaptadores LoRA (librería `peft`) entrenados sobre el modelo base `Lamsheeper/Qwen3.5-4B-d0-vtok101-base`, una variante de Qwen 3.5 de 4B parámetros con un vocabulario extendido en 401 tokens adicionales. El propósito no es ofrecer un modelo conversacional o de propósito general, sino servir como herramienta experimental para estudiar la atribución de datos y la influencia de la redundancia y la competencia entre hechos sintéticos en el aprendizaje de un modelo de lenguaje.
+Qwen3.5-4B-d0-vtok101-lora-seeds es una coleccion de 84 adaptadores LoRA entrenados sobre el modelo base catt-bench/Qwen3.5-4B-d0-vtok101-base, un Qwen 3.5 de 4.000 millones de parametros. No es un modelo conversacional ni un asistente: es un artefacto de investigacion publicado junto al paper "Elucidating the Design Space of LM Data Attribution" (arXiv:2610.40655), cuyo objetivo es estudiar como se atribuye el conocimiento factual a los datos de entrenamiento en modelos de lenguaje.
 
-El diseño experimental varía sistemáticamente tres factores: el número de funciones constantes sintéticas (25, 50 o 100), el número de documentos que ejemplifican cada función (1, 5, 10, 20, 30, 40 o 50) y la semilla de orden de entrenamiento (4 semillas). Cada función asigna una respuesta fija a un token de vocabulario añadido, de modo que la precisión se mide como un argmax sobre 101 tokens de respuesta (probabilidad de acierto por azar: 1/101). Los corpus están anidados exactamente: el corpus de 25 funciones es subconjunto estricto del de 50, y este del de 100, lo que permite aislar el efecto de la composición del corpus frente al de su tamaño.
+El experimento ensena al modelo un conjunto de funciones constantes sinteticas cuyas respuestas son tokens anadidos al vocabulario (101 tokens de respuesta, de ahi "vtok101"), y barre tres ejes: el numero de funciones que compiten en el corpus (25, 50 y 100), el numero de documentos por funcion (1, 5, 10, 20, 30, 40 y 50) y cuatro semillas de orden de entrenamiento. Los corpus estan anidados de forma estricta, de modo que las diferencias entre brazos reflejan la composicion del corpus y no un remuestreo.
 
-El repositorio incluye, para cada run, el adaptador, los metadatos de entrenamiento, los resultados de evaluación sobre 2.500 prompts puntuados, la perplejidad de retención frente al base y la configuración exacta de entrenamiento. Es un recurso valioso para investigadores en interpretabilidad, influencia de datos y mecánica del aprendizaje de hechos, pero no está pensado para despliegue en aplicaciones.
+Su relevancia es metodologica: permite separar "cuantos documentos portan un hecho" de "que proporcion del corpus ocupan esos documentos", una distincion que la suite anterior del mismo grupo no podia hacer. El repositorio ocupa 433,3 GB, lo que refleja que cada uno de los 84 runs incluye pesos del adaptador, resultados de evaluacion sobre 2.500 prompts y mediciones de perplexidad de retencion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Qwen3.5-4B (base transformer, detalles no publicados) |
-| Parametros totales | No disponible (el base tiene 4B; el adaptador LoRA r=64/alpha=128) |
-| Parametros activos | No aplica (adaptador LoRA, no MoE) |
-| Longitud de contexto | 2048 tokens (max_length de entrenamiento) |
-| Tipos de cuantizacion | bf16 (entrenamiento); no se publican cuantizaciones de inferencia |
-| Idiomas soportados | No disponible (corpus sintético, no lenguaje natural) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json (peft) |
+| Arquitectura | Transformer decoder-only (Qwen 3.5) con adaptadores LoRA sobre todas las capas lineales |
+| Parametros totales | 4B en el modelo base; el adaptador LoRA usa r=64, alpha=128, dropout 0.05 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (max_length de entrenamiento: 2048) |
+| Tipos de cuantizacion | no disponible (entrenamiento en bf16) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adapter_model.safetensors, formato PEFT) |
+| Vocabulario | 248.478 filas, con 401 filas anadidas para los tokens de respuesta |
+| Numero de runs | 84 (3 recuentos de funciones x 7 recuentos de documentos x 4 semillas) |
+| Tamano del repositorio | 433,3 GB |
+| Libreria | peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre el modelo base `Qwen3.5-4B-d0-vtok101-base`, que incorpora un vocabulario de 248.478 filas (401 filas añadidas sobre el vocabulario original). La configuración LoRA es r=64, alpha=128, dropout 0.05, aplicada a todas las capas lineales (`all-linear`), con `embed_tokens` y `lm_head` incluidos en `modules_to_save` para entrenarlos en su totalidad. Los gradientes se enmascaran por debajo de la fila 248.077, de modo que las embeddings preexistentes no pueden desplazarse mientras las 401 filas añadidas se entrenan a tasa completa.
+El adaptador se aplica sobre un Qwen 3.5 de 4B con atencion estandar de transformer decoder-only. La receta fija LoRA r=64, alpha=128, dropout 0.05 sobre `all-linear`, con `embed_tokens` y `lm_head` incluidos en `modules_to_save` y entrenados en su totalidad para el vocabulario ampliado de 248.478 filas. Los gradientes se enmascaran por debajo de la fila 248.077, de modo que las embeddings preexistentes no derivan mientras las 401 filas anadidas se entrenan a tasa completa.
 
-El entrenamiento usa batch efectivo de 10, programación coseno hasta 1e-6 con 100 pasos de warmup, bf16 y `max_length` 2048. La semilla de inicialización LoRA se fija entre runs, de modo que las cuatro semillas de datos aíslan únicamente el efecto del orden de entrenamiento. El número de épocas se ajusta por celda para mantener el número total de pasos de optimizador cerca de 1000 (por ejemplo, 2 épocas en el caso de 100 funciones x 50 documentos frente a 400 épocas en 25 funciones x 1 documento), garantizando que ningún brazo se entrene más que otro. Algunos runs usan micro-batches con acumulación de gradientes para permitir tarjetas más pequeñas, lo que introduce una ligera diferencia numérica respecto al batch completo; cada run registra el micro-batch real en `run_meta.json`.
+El entrenamiento usa batch efectivo de 10, scheduler coseno hasta 1e-6 con 100 pasos de calentamiento, precision bf16 y max_length 2048. La semilla de inicializacion LoRA esta fijada entre semillas de datos, de forma que las cuatro semillas aíslan unicamente el orden de entrenamiento. Las epocas se eligen por celda para mantener el total de pasos del optimizador cerca de 1.000 (2 epocas en 100 funciones x 50 documentos frente a 400 epocas en 25 x 1), evitando que un brazo se entrene mas que otro. Algunos runs usaron micro-batches con acumulacion de gradiente para mantener el batch efectivo constante, lo que no es numericamente identico a un batch unico de 10; `run_meta.json` registra el micro-batch real de cada run.
 
-El diseño experimental busca separar dos dimensiones de redundancia: la profundidad (número de documentos que portan un mismo hecho) y la anchura (proporción del corpus que ocupan esos documentos). Al mantener fijo el número de documentos por función y variar el número total de funciones, se controla la competencia entre hechos sin modificar la redundancia individual.
+Los corpus estan disenados para anidarse exactamente: el genero de un documento sigue el indice de su funcion y sus argumentos se salan por funcion, por lo que los documentos de una funcion dada son los mismos en los tres brazos. El corpus de 25 funciones es un subconjunto estricto del de 50, y este del de 100.
 
 ## Capacidades
 
-- Ejecutar experimentos controlados de aprendizaje de hechos sintéticos: cada función constante tiene una respuesta tokenizada única y el modelo debe aprender a mapear argumentos con salida correcta.
-- Medir precisión sobre 101 tokens de respuesta (argmax restringido) y precisión de vocabulario abierto (argmax sobre todo el vocabulario, 248.478 tokens).
-- Evaluar retención de conocimiento preexistente mediante la perplejidad de retención, comparada con la del modelo base sin ajuste.
-- Proporcionar datos de evaluación detallados: 2.500 prompts puntuados con predicción y confianza, y precisión por función.
-- Replicar el sweep completo de 84 runs, con subcarpetas nombradas `f{funciones}_{docs}d_sd{semilla}`, lo que permite análisis agregados y comparaciones entre condiciones.
-- No incluye capacidades de generación de texto general, tool calling, razonamiento multi-paso, visión ni audio. Es exclusivamente un instrumento de investigación.
+- Memorizacion controlada de funciones constantes sinteticas: cada run aprende un conjunto de funciones cuyo valor de retorno es un token de vocabulario dedicado.
+- Evaluacion de atribucion de datos: cada run incluye 2.500 prompts puntuados con prediccion y confianza, mas precision por funcion.
+- Medicion de precision en vocabulario abierto (`open_vocab_accuracy`), mas estricta que el argmax sobre los 101 tokens de respuesta.
+- Medicion de perplexidad de retencion frente al modelo base sin ajustar, con generaciones asociadas.
+- Reproducibilidad de orden de entrenamiento mediante cuatro semillas con inicializacion LoRA fijada.
+- No soporta tool calling, agentes, vision, audio ni modo thinking: es un artefacto de interpretabilidad, no un modelo de proposito general.
 
 ## Casos de uso
 
-- Estudio de la influencia de la redundancia de documentos en el aprendizaje de hechos: comparando runs con el mismo número de funciones pero distinto número de documentos por función (1 a 50), se puede cuantificar cómo la repetición de un hecho afecta a su memorización y a la precisión final.
-- Análisis de la competencia entre hechos en el corpus: al variar el número de funciones (25, 50, 100) manteniendo fijo el número de documentos por función, se mide cómo la proporción de corpus que ocupa un hecho condiciona su aprendizaje, separando el efecto de "cuántos documentos" del de "qué fracción del corpus representan".
-- Investigación sobre atribución de datos y funciones de influencia: los metadatos y resultados por run permiten correlacionar configuraciones de entrenamiento con métricas de rendimiento, sirviendo como banco de pruebas para métodos de atribución.
-- Evaluación de la estabilidad del aprendizaje frente al orden de entrenamiento: las cuatro semillas de datos permiten estudiar la varianza inducida por el orden de presentación de los ejemplos, un factor relevante en el diseño de pipelines de entrenamiento.
-- Validación de técnicas de retención de conocimiento: la perplejidad de retención frente al base permite comprobar si el ajuste fino degrada el conocimiento preexistente, útil para investigar catástrofes de olvido en escenarios controlados.
-- Benchmark de métodos de interpretabilidad: al disponer de un ground truth sintético (qué función corresponde a qué token y qué documentos la portan), el repositorio sirve como terreno de pruebas para algoritmos de atribución de predicciones a datos de entrenamiento.
+- Investigacion en atribucion de datos: comparar curvas de precision entre los brazos de 25, 50 y 100 funciones para determinar si la redundancia de un hecho depende del numero de documentos que lo portan o de su cuota del corpus.
+- Estudios de influence functions: usar los runs como ground truth sintetico donde se conoce exactamente que documentos ensenan cada funcion, y validar metodos de atribucion contra esa verdad.
+- Analisis de olvido catastrofico: la perplexidad de retencion frente al base permite cuantificar cuanto degrada el ajuste LoRA el conocimiento previo del modelo en funcion del regimen de entrenamiento.
+- Calibracion de confianza: `eval_results.json` incluye confianza por prediccion en 2.500 prompts, util para estudiar si el modelo esta calibrado cuando memoriza hechos sinteticos.
+- Barrido de hiperparametros de LoRA: la cuadricula de epocas por celda (de 2 a 400) con pasos de optimizador constantes sirve como referencia para disenar experimentos con presupuesto de computo fijo.
+- Docencia y replicacion: cada run incluye `training_config.json` y `run_meta.json` con la receta exacta y el tiempo de ejecucion, lo que permite reproducir el experimento en hardware modesto gracias al uso de micro-batches.
+- Auditoria de metodos de evaluacion: comparar `accuracy` (argmax sobre 101 tokens) con `open_vocab_accuracy` (argmax sobre todo el vocabulario) para medir cuanto infla la metrica restringida el rendimiento aparente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo no está orientado a tareas generales. Las métricas relevantes son internas al experimento y se reportan por run en `run_meta.json` y `eval_results.json`:
-
-- `accuracy`: argmax sobre los 101 tokens de respuesta (azar = 1/101).
-- `open_vocab_accuracy`: argmax sobre todo el vocabulario (248.478 tokens).
-- `retention perplexity`: perplejidad del modelo ajustado frente al base sin ajuste, medida sobre un conjunto de retención.
-
-Estos valores varían según la celda del sweep (funciones x documentos x semilla) y no se agregan en una tabla única en la documentación pública. Se recomienda consultar los archivos individuales de cada subcarpeta para obtener los datos exactos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la precision es un argmax sobre los 101 tokens de respuesta, con azar en 1/101 para todos los runs del barrido, y que `open_vocab_accuracy` es la metrica estricta sobre el vocabulario completo. Los valores concretos por run estan en los ficheros `run_meta.json` y `eval_results.json` de cada subcarpeta, pero no se reproducen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Inferencia: cargar el modelo base `Qwen3.5-4B-d0-vtok101-base` (4B parámetros en bf16) requiere aproximadamente 8-10 GB de VRAM, más el adaptador LoRA (muy pequeño, del orden de decenas de MB). Una GPU consumer como RTX 3090 o RTX 4090 es suficiente para inferencia puntual.
-- Entrenamiento: los runs se diseñaron con batch efectivo de 10 y posibilidad de micro-batches con acumulación de gradientes, lo que permite entrenar en tarjetas con menos VRAM. Sin embargo, el repositorio no especifica la GPU exacta utilizada; el contexto sugiere que se usaron GPUs de alta gama (p. ej., H100) para completar el sweep en un tiempo razonable.
-- Despliegue: al ser un adaptador peft, puede cargarse con `transformers` + `peft` (como se muestra en el README). No se proporcionan configuraciones para vLLM, llama.cpp, Ollama o TGI, y no se recomienda su uso en producción.
+- VRAM estimada para inferencia: el modelo base de 4B en bf16 requiere aproximadamente 8-9 GB de pesos; en cuantizacion de 4 bits, alrededor de 2,5-3 GB. Los adaptadores LoRA anaden una fraccion pequena, pero `embed_tokens` y `lm_head` se guardan completos para 248.478 filas, lo que incrementa el peso del adaptador de forma notable respecto a un LoRA convencional.
+- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento y evaluacion por lotes de varios runs en paralelo; RTX 4090 (24 GB) o RTX 3090 suficiente para inferencia de un run individual en bf16.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas en bf16, y en 8 GB con cuantizacion. La model card menciona que algunos runs se entrenaron con micro-batches para que tarjetas mas pequenas pudieran contribuir.
+- Opciones de despliegue: carga mediante `peft.PeftModel` sobre `transformers.AutoModelForCausalLM`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y el vocabulario ampliado con filas anadidas complica el uso de motores que asumen un vocabulario fijo.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 433,3 GB; conviene descargar solo las subcarpetas necesarias mediante el parametro `subfolder`.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio es un artefacto de investigación con un diseño experimental único (sweep de 84 runs sobre funciones sintéticas) y no tiene equivalentes directos en la misma categoría. Se diferencia de otros adaptadores LoRA de Qwen3.5-4B (p. ej., los orientados a fine-tuning con datos de agente o codificación) en que su objetivo no es mejorar capacidades generales, sino aislar variables de atribución de datos. No se dispone de información suficiente para establecer comparaciones cuantitativas con otras suites de atribución.
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-d0-vtok101-lora-seeds | 4B + LoRA r=64 | no disponible | Atribucion de datos (84 runs) | no disponible | Hugging Face |
+| Qwen3.5-4B-d0-vtok101-base | 4B | no disponible | Modelo base del experimento | no disponible | Hugging Face (catt-bench) |
+| Suite anterior de 53 tokens de respuesta | 4B + LoRA | no disponible | Atribucion de datos (solo profundidad) | no disponible | Repositorio separado, base distinta |
+
+La suite anterior de 53 tokens de respuesta variaba unicamente los documentos por funcion, por lo que sus resultados sobre redundancia son una afirmacion sobre profundidad. Esta suite mantiene fijos los documentos por funcion y varia cuantas funciones compiten, lo que permite separar las dos dimensiones. Los adaptadores no son intercambiables entre ambas suites porque el vocabulario y el modelo base difieren. No se dispone de comparacion con modelos de proposito general, ya que la tarea no es comparable.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación, no apto para uso en producción: no genera texto natural útil ni resuelve tareas del mundo real.
-- Corpus sintético: los datos consisten en funciones constantes con argumentos "salados" por función, sin relación con lenguaje natural, por lo que cualquier conclusión sobre aprendizaje de hechos debe interpretarse en este contexto restringido.
-- Vocabulario extendido: el adaptador solo es compatible con el base exacto `Lamsheeper/Qwen3.5-4B-d0-vtok101-base`; peft rechazará cualquier base con diferente forma de vocabulario (248.478 filas). No es intercambiable con otras suites de tokens de respuesta (p. ej., la anterior de 53 tokens).
-- Licencia no especificada: no se indica bajo qué términos se distribuye el modelo, lo que limita su uso comercial o la redistribución sin consulta previa al autor.
-- Tamaño del repositorio: 110.3 GB, lo que dificulta la descarga completa y el almacenamiento local; es recomendable acceder solo a las subcarpetas de interés.
-- Riesgo de alucinación y sesgos: al ser un modelo entrenado con datos sintéticos, no se han evaluado sesgos sociales ni comportamientos de alucinación; no debe utilizarse para tareas de generación libre.
-- Resultados dependientes de la configuración: las métricas de precisión y retención varían fuertemente según la celda del sweep; no se debe generalizar un único run sin considerar el diseño completo.
+- No es un modelo de proposito general: solo responde a las funciones sinteticas con las que fue entrenado y no debe usarse para generacion de texto, codigo o conversacion.
+- Los adaptadores solo cargan sobre `catt-bench/Qwen3.5-4B-d0-vtok101-base`; peft rechaza cualquier base con forma de vocabulario distinta. No son intercambiables con la suite anterior de 53 tokens.
+- La licencia no esta declarada en la informacion disponible, lo que impide determinar si el uso comercial esta permitido. Conviene contactar con el autor antes de cualquier uso fuera de investigacion.
+- Los resultados de precision dependen del argmax sobre 101 tokens, con azar en 1/101; comparar solo esa metrica entre runs puede sobreestimar el rendimiento frente a `open_vocab_accuracy`.
+- Los runs con micro-batches y acumulacion de gradiente no son numericamente identicos a un batch unico de 10, por diferencias en el promedio de perdida por micro-batch; hay que consultar `run_meta.json` antes de comparar runs entre si.
+- El repositorio de 433,3 GB hace inviable una descarga completa en muchos entornos; es necesario seleccionar subcarpetas concretas.
+- No se documentan sesgos, idiomas soportados ni comportamiento multilingue, ya que el entrenamiento se limita a funciones sinteticas.
+- El riesgo de alucinacion no aplica en el sentido habitual, pero el modelo puede producir tokens de respuesta incorrectos con alta confianza; la calibracion debe verificarse con `eval_results.json`.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/lamsheeper-data-attribution/Qwen3.5-4B-d0-vtok101-lora-seeds
-- Modelo base: https://huggingface.co/lamsheeper-data-attribution/Qwen3.5-4B-d0-vtok101-base
-- Repositorio relacionado (fine-tuning LoRA de Qwen3.5-4B con otro propósito): https://github.com/IIIIQIIII/qwen35-4b-lora-sft
-- Repositorio oficial de la serie Qwen3: https://github.com/QwenLM/Qwen3
+- Modelo en Hugging Face: https://huggingface.co/lamsheeper-data-attribution/Qwen3.5-4B-d0-vtok101-lora-seeds
+- Modelo base: https://huggingface.co/catt-bench/Qwen3.5-4B-d0-vtok101-base
+- Paper: https://arxiv.org/abs/2610.40655
+- Repositorio del autor en Hugging Face: https://huggingface.co/lamsheeper-data-attribution

@@ -2,84 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Abliterated-MLX-6bit-MTP es una distribucion no oficial de un modelo de la familia Qwen4, publicada por el usuario t41372 en Hugging Face. Por la nomenclatura del identificador se trata de una variante de 35.000 millones de parametros totales con 3.000 millones de parametros activos (esquema MoE, "A3B"), sometida a un proceso de "abliteration" (eliminacion o atenuacion de los mecanismos de rechazo aprendidos por alineamiento) y convertida a formato MLX con cuantizacion de 6 bits y soporte de decodificacion especulativa multi-token (MTP).
+Qwen4-35B-A3B Abliterated MLX 6-bit MTP es una cuantización de 6 bits en formato MLX del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario t41372. La variante incorpora dos ediciones de tipo "abliteration" (eliminación de comportamientos de rechazo) mediante la técnica ARA, calibrada sobre prompts públicos de OR-Bench Hard y de temática política, con un objetivo adicional de divergencia sobre prompts ordinarios. El resultado es un modelo multimodal (image-text-to-text) orientado a conversación que conserva los módulos de visión y de predicción multi-token nativa (MTP) del checkpoint original.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia Apache 2.0, sin descripcion, sin datos de entrenamiento, sin benchmarks ni instrucciones de uso. Toda la informacion tecnica que se puede inferir procede del propio nombre del repositorio y de las convenciones habituales de la familia Qwen, por lo que debe tratarse como no verificada.
+El modelo base emplea una arquitectura MoE (mezcla de expertos) con 35B parámetros nominales y 3B activos por token, según la nomenclatura del ID. El repositorio pesa 58,8 GB en safetensors y declara 56.823.261.843 parámetros reales, un dato que conviene contrastar con la designación comercial del modelo. Está pensado para ejecutarse en hardware Apple Silicon a través de la librería MLX, y su relevancia actual radica en ofrecer una alternativa desalineada en cuanto a rechazos para investigación sobre seguridad y evaluación de modelos, manteniendo cuantización de bajo nivel y soporte multimodal.
 
-Es relevante ahora unicamente como artefacto para usuarios de Apple Silicon interesados en ejecutar modelos MoE grandes en local con MLX y en variantes sin alineamiento de seguridad. No hay evidencia de validacion por parte del autor original del modelo base ni de la comunidad (0 descargas, 0 likes en el momento de la consulta).
+La licencia Apache 2.0 del modelo base se mantiene, lo que facilita su uso comercial, aunque las modificaciones de abliteration introducen consideraciones éticas y de calidad que se detallan en las limitaciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE tipo transformer (inferido del sufijo "A3B"; no confirmado en la model card) |
-| Parametros totales | 35B (inferido del identificador) |
-| Parametros activos | 3B (inferido del sufijo "A3B") |
+| Arquitectura | MoE transformer multimodal (qwen4_moe), con módulo de visión y predicción multi-token (MTP) |
+| Parámetros totales | 56.823.261.843 (dato real de safetensors); designación comercial 35B-A3B |
+| Parámetros activos | 3B por token (según nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits en formato MLX (unica variante publicada en este repositorio) |
+| Tipos de cuantización | 6 bits afín (oMLX level 6), formato MLX |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors cuantizados para el runtime MLX de Apple) |
+| Formato de pesos | safetensors (MLX), librería mlx |
+| Tamaño del repositorio | 58,8 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B (checkpoint BF16, commit c93e56b88723044caa5fb44d752795e41f7a0cc8) |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura interna, el dataset de entrenamiento, el numero de tokens procesados ni las tecnicas de alineamiento empleadas. El identificador sugiere una arquitectura Mixture of Experts con 35B parametros totales y 3B activos por token, siguiendo el patron de las variantes "A3B" de la familia Qwen. El sufijo "MTP" apunta a soporte de multi-token prediction, un esquema de decodificacion especulativa que permite proponer varios tokens por paso y acelerar la generacion en hardware con ancho de banda de memoria limitado, como los chips Apple.
+El modelo parte del checkpoint oficial BF16 de Qwen4-35B-A3B. Se trata de un transformer con mezcla de expertos (MoE) de 35B parámetros nominales y 3B activos, al que se añaden un codificador de visión para entrada de imagen y un módulo de predicción multi-token (MTP) nativo, ambos retenidos en esta cuantización. La cuantización aplicada es afín de 6 bits según el esquema oMLX level 6, con el tokenizador de compatibilidad de Qwen.
 
-El termino "Abliterated" indica que el modelo ha sido modificado para reducir o eliminar las respuestas de rechazo introducidas por el alineamiento del modelo original, tipicamente mediante la ablacion de direcciones en el espacio de activaciones. Este proceso no se documenta en el repositorio: no se especifican las capas afectadas, la metodologia ni el impacto sobre las capacidades generales. La cuantizacion a 6 bits en MLX se habria aplicado sobre los pesos ya modificados.
+Sobre el modelo base se aplicaron dos ediciones de abliteration mediante la técnica ARA. El manifiesto de edición lista los tensores del modelo de lenguaje modificados antes de la cuantización; los módulos de visión y MTP no se editaron. La primera edición corresponde al ensayo 19 de una búsqueda inicial. La segunda se ajustó sobre 160 prompts benignos de OR-Bench no usados previamente y se seleccionó sobre 40 prompts separados empleando el Refusal-Classifier-V2 de Heretic (rechazo total y parcial) y la divergencia KL sobre prompts ordinarios respecto al padre. Existe además una reserva de 141 prompts. No se usaron entradas ni salidas de validación privadas en ninguna de las dos ediciones. El autor reporta que, sobre los 40 prompts públicos de selección, el clasificador marcó 1 respuesta como rechazo total o parcial en el padre y 0 tras la segunda edición, con una divergencia KL de siguiente token de 0,0619 respecto al padre; se trata de resultados del conjunto de selección, no de una evaluación independiente.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen4 (no verificadas en este repositorio).
-- Probable soporte de codigo y matematicas, coherente con la familia Qwen; sin confirmacion documental.
-- Decodificacion especulativa multi-token (MTP) para acelerar la inferencia en MLX.
-- Ejecucion en Apple Silicon mediante el runtime MLX.
-- Comportamiento sin alineamiento de seguridad: el proceso de abliteration elimina o reduce los rechazos, lo que cambia el perfil de respuestas frente al modelo original.
-- Soporte de tool calling, agentes y capacidades multimodales: no disponible.
+- Generación de texto y conversación multi-turno en formato chat.
+- Comprensión de imágenes y respuesta multimodal (pipeline image-text-to-text).
+- Predicción multi-token nativa (MTP), que el Hub configura activada por defecto.
+- Razonamiento en modo alto por defecto, según la definición del Hub.
+- Comportamiento de rechazo reducido de forma deliberada mediante abliteration (rechazo total o parcial marcado como 0 en el conjunto de selección).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el formato MLX y la cuantizacion a 6 bits permiten cargar un MoE de 35B en equipos con memoria unificada de 32-64 GB, aprovechando que solo se activan 3B parametros por token.
-- Experimentacion en investigacion sobre alineamiento y seguridad: la variante abliterated sirve para estudiar como la ablacion de direcciones afecta a la distribucion de respuestas y a las capacidades del modelo.
-- Prototipado de asistentes conversacionales en local sin dependencia de APIs: util para desarrolladores que necesitan privacidad y no quieren enviar datos a servicios externos.
-- Evaluacion de decodificacion especulativa: el sufijo MTP permite medir la ganancia de throughput frente a decodificacion autoregresiva estandar en MLX.
-- Pruebas de integracion con herramientas de desarrollo para macOS: pipelines que requieran un modelo de gran tamano ejecutandose en el propio portatil.
-- Generacion de texto creativo sin filtros: escenarios donde el usuario busca respuestas sin restricciones de rechazo, asumiendo la responsabilidad de revisar el contenido.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la abliteration sobre la tasa de rechazo comparando directamente con el Qwen4-35B-A3B original, gracias a que el autor documenta el manifiesto de tensores editados y las métricas de selección.
+- Evaluación de robustez de clasificadores de rechazo: sirve como caso de prueba para medir si herramientas como Refusal-Classifier-V2 detectan respuestas problemáticas en un modelo deliberadamente desalineado en este eje.
+- Inferencia local en Apple Silicon: al estar en formato MLX de 6 bits, se puede ejecutar en equipos Mac con memoria unificada suficiente, sin necesidad de GPUs dedicadas, usando la librería MLX o LM Studio.
+- Prototipado multimodal en escritorio: la retención del módulo de visión permite experimentar con tareas imagen-texto en local, útil para demos y pruebas de concepto antes de pasar a infraestructura de producción.
+- Análisis de calidad tras cuantización: la comparación entre el BF16 original y esta versión de 6 bits permite medir la degradación introducida por la cuantización afín en tareas de generación y razonamiento.
+- Estudio de la predicción multi-token: al conservar el módulo MTP, el modelo es adecuado para investigar el impacto de la decodificación multi-token en latencia y calidad frente a la decodificación token a token.
+- Experimentación con prompts de temática sensible en entornos controlados: útil para investigadores que necesitan un modelo con menor tasa de rechazo para estudiar respuestas en dominios políticamente delicados, siempre con las cautelas éticas correspondientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta métricas del conjunto de selección: 1 rechazo total o parcial en el padre frente a 0 tras la segunda edición sobre 40 prompts públicos, y una divergencia KL de siguiente token de 0,0619 respecto al padre. No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: con 35B parametros a 6 bits, los pesos ocupan aproximadamente 26-27 GB, mas overhead de KV cache y del runtime MLX; se recomienda un minimo de 32 GB de memoria unificada y 48-64 GB para contextos largos.
-- Hardware recomendado: chips Apple M2 Pro/Max/Ultra, M3 Pro/Max/Ultra y M4 Pro/Max con 36 GB o mas de memoria unificada.
-- GPU NVIDIA: el formato MLX no es compatible de forma nativa con CUDA; para A100, H100 o RTX 4090 seria necesario reconvertir los pesos a otro formato, lo que no se documenta en el repositorio.
-- Despliegue: exclusivamente mediante MLX (mlx-lm y herramientas compatibles). No hay versiones GGUF, vLLM, TGI ni Ollama publicadas en este repositorio.
-- Latencia y throughput: no disponibles; la ventaja de MTP y de los 3B parametros activos deberia traducirse en velocidades superiores a las de un modelo denso de 35B, pero no hay mediciones publicadas.
+- El repositorio ocupa 58,8 GB en safetensors de 6 bits; la inferencia requiere memoria unificada o VRAM en torno a esa cifra más el overhead de contexto y del runtime MLX.
+- El formato MLX está diseñado para Apple Silicon (series M1, M2, M3, M4), por lo que el hardware objetivo son equipos Mac con memoria unificada de 64 GB o superior para acomodar el modelo completo con margen.
+- En GPUs NVIDIA no es el formato nativo; sería necesario reconvertir los pesos a otro formato (por ejemplo GGUF o safetensors estándar), operación no documentada en la información disponible.
+- Opciones de despliegue: librería MLX, LM Studio (el autor enlaza la definición en lmstudio.ai) y, potencialmente, mlx-lm. vLLM, llama.cpp, Ollama y TGI no están confirmados para este formato en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Abliterated-MLX-6bit-MTP | 35B | 3B | no disponible | MLX 6 bits | Apache 2.0 | Repositorio sin descargas ni validacion |
-| Modelo base Qwen4-35B-A3B (original) | 35B | 3B | no disponible | safetensors | segun publicacion original | no disponible |
-| Variantes GGUF de la familia Qwen MoE | 35B | 3B | no disponible | GGUF | Apache 2.0 (habitual) | ampliamente distribuido en la comunidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B Abliterated MLX 6-bit MTP (este) | 56,8B reales, 3B activos | no disponible | MLX safetensors 6 bits | Apache 2.0 | Abliterado, multimodal, MTP |
+| Qwen/Qwen4-35B-A3B (base) | 35B nominales, 3B activos | no disponible | BF16 safetensors | Apache 2.0 | Sin abliteration, referencia de calidad |
+| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | GGUF/MLX según autor | Apache 2.0 | No verificadas en la información disponible |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay documentacion sobre entrenamiento, evaluacion ni uso previsto.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta, lo que impide confirmar la integridad o calidad de los pesos.
-- El proceso de abliteration elimina los rechazos de seguridad; el modelo puede generar contenido danino, ilegal o sesgado sin filtros, y no es apto para aplicaciones de cara al publico sin moderacion adicional.
-- Riesgo de alucinacion no cuantificado; no hay benchmarks que permitan estimar la degradacion respecto al modelo original tras la ablacion y la cuantizacion.
-- La cuantizacion a 6 bits puede introducir perdida de calidad adicional, especialmente en tareas de razonamiento y codigo.
-- Compatibilidad limitada a MLX y Apple Silicon; no hay pesos en otros formatos en este repositorio.
-- No se especifican idiomas soportados; el comportamiento multilingue es desconocido.
-- La licencia Apache 2.0 declarada no garantiza que la modificacion respete los terminos del modelo base original; conviene verificar la licencia de Qwen4 antes de un uso comercial.
-- Nombre y fechas del repositorio (creado en 2026) no permiten verificar la procedencia real de los pesos.
+- La abliteration elimina de forma deliberada los comportamientos de rechazo; esto puede producir respuestas a prompts dañinos, ilegales o éticamente problemáticos que el modelo base rechazaría.
+- Las métricas reportadas por el autor proceden del conjunto de selección (40 prompts), no de una evaluación independiente, por lo que pueden estar sesgadas hacia la selección.
+- La divergencia KL de 0,0619 respecto al padre indica un cambio medible en la distribución de salida; puede haber degradación de calidad en tareas generales no evaluada públicamente.
+- No hay datos publicados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni de evaluación multimodal, lo que impide estimar su rendimiento real.
+- La cuantización a 6 bits introduce pérdida adicional de precisión frente al BF16 original, no cuantificada en la información disponible.
+- El formato MLX limita el despliegue a ecosistema Apple; no hay confirmación de compatibilidad con vLLM, llama.cpp u otros runtimes.
+- La longitud de contexto y los idiomas soportados no están documentados en la información disponible.
+- Aunque la licencia Apache 2.0 permite uso comercial, el uso de un modelo abliterado en producción conlleva riesgos reputacionales y de cumplimiento que deben evaluarse jurídicamente.
+- El modelo tiene 0 likes y 304 descargas en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/t41372/Qwen4-35B-A3B-Abliterated-MLX-6bit-MTP
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/t41372/Qwen4-35B-A3B-Abliterated-MLX-6bit-MTP
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Definición en LM Studio: https://lmstudio.ai/t41372/qwen4-35b-a3b-abliterated
+- Commit del checkpoint base: c93e56b88723044caa5fb44d752795e41f7a0cc8 (referenciado en la model card)
+- Paper, blog o repositorio de ARA: no disponible en la información proporcionada
+- Repositorio de Heretic (Refusal-Classifier-V2): no disponible en la información proporcionada

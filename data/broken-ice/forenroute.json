@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "broken-ice/ForenRoute",
+  "slug": "broken-ice-forenroute",
+  "author": "broken-ice",
+  "url": "https://huggingface.co/broken-ice/ForenRoute",
+  "created_at": "2026-11-05T03:02:28.000Z",
+  "updated_at": "2026-12-12T05:22:07.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "synthetic_image_forensics",
+    "image-forensics",
+    "synthetic-image-detection",
+    "artifact-localization",
+    "multimodal",
+    "en",
+    "dataset:broken-ice/ForenRoute-Data",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 28,
+  "trending_score": 0,
+  "parameters": 7756553795,
+  "parameters_human": "7.76B",
+  "storage_bytes": 35271603995,
+  "storage_human": "35.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

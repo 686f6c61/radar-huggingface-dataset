@@ -2,103 +2,98 @@
 
 ## Resumen
 
-Snabbast Tillsammans 16L es un modelo de reconocimiento automático del habla (ASR) especializado en sueco, desarrollado por NAISS (National Academic Infrastructure for Supercomputing in Sweden) como parte de la familia Tillsammans. Parte del encoder acústico de 32 capas de KBLab/kb-whisper-large (congelado en la revisión "strict") y aplica una poda del decoder a la mitad, pasando de 32 a 16 capas inicializadas desde capas equiespaciadas [0, 2, 4, ..., 30]. El objetivo es ofrecer una alternativa rápida y con licencia estrictamente abierta (Apache 2.0) para transcripción de audio en sueco.
+Snabbast Tillsammans 16L es un modelo de reconocimiento automático del habla (ASR) especializado en sueco, desarrollado por NAISS (National Academic Infrastructure for Supercomputing in Sweden) como parte de la familia Tillsammans. Se construye a partir de KBLab/kb-whisper-large: congela el codificador acústico de 32 capas y poda el decodificador a la mitad (de 32 a 16 capas), inicializándolo desde capas equiespaciadas [0, 2, 4, ..., 30] y destilándolo mediante divergencia KL de logits suaves con codificador compartido en línea.
 
-El modelo se entrena mediante destilación de conocimiento con divergencia KL sobre logits suaves compartiendo encoder en línea (0.85 KL con T=2.0 + 0.15 CE, KL final de 0.161) sobre 252,4 horas de audio sueco con licencia abierta (KTH/nst CC0-1.0 y KBLab/rixvox-v2 CC-BY 4.0), usando los IDs de token exactos generados por el profesor. Con 1.123.712.000 parámetros y 4,5 GB de repositorio, prioriza el rendimiento en inferencia: procesa una hora de audio sueco en 13,6 segundos en una NVIDIA H100 (263,9× RTFx con Silero VAD y batch de 32).
+El modelo resuelve el problema de latencia en inferencia ASR monolínea (bs=1) para sueco: ofrece 2,0 veces menos latencia que el kb-whisper-large de 32 capas y 43,6–63,2 veces RTFx en una H100, con un WER de 3,926 % en Klang Dialects (frente al 12,604 % de whisper-large-v3-turbo). Está pensado para despliegues de baja latencia y menor VRAM, no para cargas por lotes en servidor.
 
-Es relevante ahora porque cubre un hueco práctico: ASR de alta calidad para sueco con licencia Apache 2.0, sin las restricciones de modelos derivados de Whisper con licencias más limitantes, y con pesos listos para CTranslate2/faster-whisper además del formato estándar de transformers.
+Con 1.123.712.000 parámetros totales, licencia Apache 2.0 estricta y pesos tanto en formato transformers como en CTranslate2 (faster-whisper), es relevante ahora por su equilibrio velocidad-calidad en dialectos suecos y por su licencia completamente abierta, a diferencia de alternativas con restricciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (encoder-decoder transformer), encoder de 32 capas congelado de kb-whisper-large, decoder podado a 16 capas |
+| Arquitectura | Transformer encoder-decoder tipo Whisper (encoder de 32 capas congelado, decoder podado a 16 capas) |
 | Parametros totales | 1.123.712.000 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, con procesamiento por lotes y VAD para audio largo) |
-| Tipos de cuantizacion | int8_float16 (CTranslate2), fp16 (ct2_fp16); bfloat16 en transformers |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por clip, segun convencion Whisper) |
+| Tipos de cuantizacion | int8_float16 (CTranslate2), fp16, bfloat16 |
 | Idiomas soportados | sueco (sv) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers en la raíz del repo) y CTranslate2 (carpeta ct2_fp16/) |
+| Formato de pesos | safetensors (transformers) y CTranslate2 en `ct2_fp16/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Whisper: un encoder transformer de 32 capas que procesa espectrogramas de audio y un decoder autorregresivo. La innovación clave es la poda del decoder de 32 a 16 capas, inicializadas desde capas equiespaciadas del modelo original (0, 2, 4, ..., 30), manteniendo el encoder acústico intacto. Esto reduce el coste computacional del decoder sin sacrificar la representación acústica aprendida por el profesor.
+El modelo sigue la arquitectura Whisper estándar (encoder-decoder transformer con atención, sin innovaciones tipo SSM ni atención lineal). La innovación clave es la destilación con poda del decodificador: se parte de KBLab/kb-whisper-large (revision="strict"), se congela el encoder acústico sueco de 32 capas y se reduce el decodificador de 32 a 16 capas, inicializadas desde las capas pares del original. El entrenamiento usa destilación en línea con codificador compartido y divergencia KL sobre logits suaves: pérdida 0,85·KL(T=2,0) + 0,15·CE, alcanzando KL final de 0,161, usando los IDs de token exactos generados por el profesor.
 
-El entrenamiento emplea destilación de conocimiento en línea con encoder compartido: se minimiza una combinación de divergencia KL sobre logits suaves a temperatura 2.0 (peso 0.85) y entropía cruzada (peso 0.15), alcanzando una KL final de 0.161. El corpus de destilación son 252,4 horas de audio sueco con licencia abierta (KTH/nst, CC0-1.0, y KBLab/rixvox-v2, CC-BY 4.0) usando los IDs de token exactos generados por el profesor kb-whisper-large. El modelo incluye pesos en CTranslate2 fp16 listos para faster-whisper, lo que facilita el despliegue en producción con decodificación por lotes y VAD.
+Los datos de destilación son 252,4 horas de habla sueca con licencia abierta: KTH/nst (CC0-1.0) y KBLab/rixvox-v2 (CC-BY 4.0). No se menciona RLHF ni DPO. La mezcla de destilación está ponderada hacia discurso parlamentario y lectura de los años 90, lo que explica que el WER en FLEURS (7,589 %) quede por detrás del modelo de 32 capas (4,815 %). El modelo se evaluó únicamente en FLEURS y Klang Dialects.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en sueco con alta precisión (3,926% WER en Klang Dialects, 7,589% WER en FLEURS sv_se).
-- Transcripción de audio de formato largo mediante procesamiento por lotes con filtro VAD (Silero VAD), alcanzando 263,9× RTFx en H100.
-- Inferencia de baja latencia en clips individuales (43,6–63,2× RTFx con beam=5).
-- Compatibilidad con faster-whisper y CTranslate2 para despliegue optimizado, y con transformers para uso estándar.
-- Soporte de decodificación con beam search (beam=5) y opción de condicionamiento sobre texto previo.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente ASR.
-- Capacidad monolingüe: solo sueco.
+- Transcripción de voz a texto en sueco, con manejo de audio de formato largo mediante VAD y procesamiento por lotes.
+- Inferencia de baja latencia en clips individuales (bs=1), con 43,6–63,2× RTFx en H100.
+- Procesamiento por lotes para grabaciones largas (263,9× RTFx con Silero VAD y bs=32 en H100).
+- Mejor rendimiento en dialectos suecos que whisper-large-v3-turbo (3,926 % frente a 12,604 % WER en Klang Dialects).
+- Compatibilidad con `faster-whisper` (CTranslate2) y con el pipeline `transformers`.
+- Soporte de cuantización int8_float16 para despliegues con menor VRAM.
+- No soporta tool calling, agentes, visión, audio de entrada más allá de ASR ni capacidades multilingües (solo sueco).
 
 ## Casos de uso
 
-- Transcripción de podcasts y programas de radio en sueco: con 263,9× RTFx en H100, una hora de audio se procesa en 13,6 segundos usando BatchedInferencePipeline con VAD, lo que permite transcribir archivos completos de horas en minutos.
-- Subtitulado automático de vídeo en sueco: la baja latencia en clips individuales (43,6–63,2× RTFx) y el beam search con beam=5 permiten generar subtítulos sincronizados con buena precisión (3,926% WER en dialectos).
-- Actas y minutas de reuniones: el procesamiento por lotes con VAD maneja grabaciones de reuniones largas con múltiples hablantes y silencios, generando transcripciones en tiempo casi real en hardware de datacenter.
-- Atención al cliente con transcripción de llamadas: la licencia Apache 2.0 permite integrar el modelo en sistemas comerciales de análisis de llamadas en sueco sin restricciones de licencia derivadas de Whisper.
-- Investigación lingüística y corpus académicos: el modelo se entrenó sobre corpus abiertos (KTH/nst, KBLab/rixvox-v2) y su licencia permisiva facilita su uso en proyectos de investigación que requieren redistribución.
-- Accesibilidad y documentación: transcripción de contenido audiovisual sueco para personas con discapacidad auditiva, con despliegue en contenedores mediante faster-whisper y CTranslate2.
-- Procesamiento por lotes en pipelines de datos: la combinación de CTranslate2 int8_float16 y batch_size=32 permite transcribir grandes volúmenes de audio con coste computacional reducido.
+- Transcripción de podcasts y grabaciones largas: con `BatchedInferencePipeline`, VAD y batch_size=32 se procesa una hora de audio en 13,6 s en H100, adecuado para pipelines de generación de subtítulos y actas.
+- Subtitulado en directo de baja latencia: en modo bs=1 ofrece 2,0× menos latencia que kb-whisper-large, útil para aplicaciones interactivas o asistencia en tiempo real donde el retardo importa más que el WER absoluto.
+- Transcripción de audio dialectal sueco: su WER de 3,926 % en Klang Dialects lo hace adecuado para contenido con acentos regionales donde whisper-large-v3-turbo falla (12,604 %).
+- Despliegue en GPUs de menor VRAM: al tener el decodificador a la mitad y pesos int8_float16, encaja en entornos con memoria limitada para transcripción monolínea.
+- Archivado y accesibilidad de contenido parlamentario o de lectura: entrenado sobre KTH/nst y rixvox-v2, rinde bien en discurso formal y lectura de los 90.
+- Integración en pipelines de subtitulado con `faster-whisper`: la carpeta `ct2_fp16/` permite arrancar directamente con CTranslate2 sin conversión adicional.
+- Preprocesado de datos de voz para otros modelos: transcripción rápida de corpus suecos a gran escala en entornos de investigación con H100.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (NVIDIA H100, NAISS Berzelius):
+Datos de la model card (NVIDIA H100, NAISS Berzelius):
 
-| Modelo | Capas decoder | Tiempo para 1 hora | RTFx H100 (bs=1 / 30m VAD) | FLEURS sv_se WER (CER) | Klang Dialects WER (CER) |
+| Modelo | Capas decoder | Tiempo por 1 hora | RTFx H100 (bs=1 / VAD 30m) | FLEURS sv_se WER (CER) | Klang Dialects WER (CER) |
 |---|---|---|---|---|---|
-| naiss-se/tillsammans | 32 | 17,6 s | 24–28× / 204,5× | 4,815% / 4,977% | 2,288% / 2,427% |
-| naiss-se/snabbast-tillsammans-16l | 16 | 13,6 s | 44–63× / 263,9× | 7,589% (2,526%) | 3,926% (1,379%) |
-| naiss-se/snabbast-tillsammans-8l | 8 | 11,1 s | 63–71× / 323,7× | 10,149% (3,285%) | 6,278% (2,041%) |
-| openai/whisper-large-v3-turbo (zero-shot) | 4 | 10,6 s | 67–79× / 340,0× | 8,778% (2,561%) | 12,604% (4,456%) |
-| KlangAI/pianissimo-sv (0,6B FastConformer-TDT) | TDT | 5,0 s | 710–737× | 6,498% (2,303%) | 4,892% (1,737%) |
-
-El modelo supera a openai/whisper-large-v3-turbo en Klang Dialects por más de 3× (3,926% frente a 12,604% WER) y a KlangAI/pianissimo-sv por casi un punto de WER en dialectos (3,926% frente a 4,892%).
+| naiss-se/tillsammans (32L) | 32L | 17,6 s | 24–28× / 204,5× | 4,815 % / 4,977 % | 2,288 % / 2,427 % |
+| snabbast-tillsammans-16l (este) | 16L | 13,6 s | 44–63× / 263,9× | 7,589 % (2,526 %) | 3,926 % (1,379 %) |
+| snabbast-tillsammans-8l | 8L | 11,1 s | 63–71× / 323,7× | 10,149 % (3,285 %) | 6,278 % (2,041 %) |
+| openai/whisper-large-v3-turbo | 4L | 10,6 s | 67–79× / 340,0× | 8,778 % (2,561 %) | 12,604 % (4,456 %) |
+| KlangAI/pianissimo-sv (0.6B FastConformer-TDT) | TDT | 5,0 s | 710–737× | 6,498 % (2,303 %) | 4,892 % (1,737 %) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,2 GB en fp16 (1,12B parámetros), alrededor de 1,2 GB en int8_float16 (CTranslate2).
-- GPU recomendadas: NVIDIA H100 (referencia de benchmarks), A100, L40S, RTX 4090, RTX 3090.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 y superiores; también en GPUs con 8 GB o más en int8_float16.
-- Opciones de despliegue: faster-whisper (CTranslate2, carpeta ct2_fp16/), transformers con pipeline de automatic-speech-recognition, y despliegue en contenedores con CUDA.
-- Latencia y throughput: 263,9× RTFx en H100 con VAD y batch=32 (1 hora en 13,6 s); 43,6–63,2× RTFx en clips individuales con beam=5.
+- VRAM estimada: no disponible de forma explícita; con 1,12 mil millones de parámetros, en bfloat16 ronda los 2,2 GB de pesos, y en int8_float16 aproximadamente 1,1–1,5 GB, más memoria de activaciones y VAD.
+- GPU recomendadas: NVIDIA H100 (referencia de benchmarks); cualquier GPU con suficiente VRAM para el modelo en bf16 o int8.
+- Cabe en GPU de consumo: sí, por tamaño de pesos; no se especifican modelos concretos en la información disponible.
+- Opciones de despliegue: `faster-whisper` (CTranslate2, carpeta `ct2_fp16/`), pipeline `transformers` con `torch_dtype=torch.bfloat16`, y por tanto compatible con ecosistemas basados en CTranslate2.
+- Latencia y throughput: 13,6 s por hora de audio en H100 con VAD y bs=32 (263,9× RTFx); 43,6–63,2× RTFx en bs=1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER Klang Dialects | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | WER Klang Dialects | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| snabbast-tillsammans-16l | 1,12B | 30 s por segmento | 3,926% | Apache 2.0 | Hugging Face |
-| naiss-se/tillsammans | no disponible | 30 s por segmento | 2,288% | Apache 2.0 | Hugging Face |
-| openai/whisper-large-v3-turbo | no disponible | 30 s por segmento | 12,604% | MIT (Whisper) | Hugging Face |
-| KlangAI/pianissimo-sv | 0,6B | no disponible | 4,892% | no disponible | Hugging Face |
-
-Frente a tillsammans (32 capas), el modelo 16L sacrifica precisión (3,926% frente a 2,288% WER en dialectos) a cambio de mayor velocidad (13,6 s frente a 17,6 s por hora). Frente a whisper-large-v3-turbo, gana en precisión en sueco con un decoder más grande (16 capas frente a 4) y licencia Apache 2.0. Frente a pianissimo-sv, es más preciso en dialectos pero más lento (263,9× frente a 710–737× RTFx).
+| snabbast-tillsammans-16l | 1,12B | 30 s por clip | 3,926 % | Apache 2.0 | Hugging Face |
+| naiss-se/tillsammans | no disponible | 30 s por clip | 2,288 % | Apache 2.0 | Hugging Face |
+| openai/whisper-large-v3-turbo | no disponible | 30 s por clip | 12,604 % | no disponible en la información | Hugging Face |
+| KlangAI/pianissimo-sv | 0,6B | no disponible | 4,892 % | no disponible en la información | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo transcribe sueco; no soporta otros idiomas.
-- Riesgo de alucinación en audio con ruido, silencios largos o habla no sueca; se recomienda usar VAD y condition_on_previous_text=False.
-- Precisión inferior al modelo profesor de 32 capas (tillsammans): 3,926% frente a 2,288% WER en Klang Dialects.
-- Ventana de contexto de audio de 30 segundos por segmento; para audio largo requiere procesamiento por lotes con VAD.
-- Licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo deriva de kb-whisper-large (Apache 2.0), por lo que conviene conservar los avisos de atribución.
-- Sin datos publicados sobre sesgos demográficos o de acento más allá de los benchmarks de dialectos.
-- No soporta tool calling, agentes ni razonamiento multi-paso; es exclusivamente ASR.
+- En cargas por lotes en servidor H100 queda por debajo de la frontera empírica velocidad-calidad de naiss-se/tillsammans (32L, 20,8 s/hora, 3,70 % WER medio) y de KlangAI/pianissimo-sv (6,4 s/hora, 5,70 % WER medio).
+- Evaluado solo en FLEURS y Klang Dialects; no se ha evaluado en Common Voice 22, EuroSpeech-SV ni SweMedASR clínico.
+- La mezcla de destilación está ponderada hacia discurso parlamentario y lectura de los 90, lo que penaliza el WER en FLEURS (7,589 % frente a 4,815 % del modelo de 32 capas).
+- Solo soporta sueco; no es multilingüe.
+- Riesgo de alucinación y errores en audio con ruido, solapamiento de hablantes o dominios no representados en el corpus de destilación.
+- Sesgos potenciales derivados del corpus (discurso parlamentario y lectura de los 90), con posible menor cobertura de habla espontánea moderna o jerga.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los datasets subyacentes (KTH/nst CC0-1.0, KBLab/rixvox-v2 CC-BY 4.0) si se redistribuyen datos derivados.
+- El uso de `condition_on_previous_text=False` y beam_size=5 se recomienda en la model card; otros ajustes pueden degradar la calidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/naiss-se/snabbast-tillsammans-16l
-- Colección Tillsammans Swedish Speech Recognition: https://huggingface.co/collections/naiss-se/tillsammans-swedish-speech-recognition-6b15f0404e5f1f493787fd24
+- Modelo en Hugging Face: https://huggingface.co/naiss-se/snabbast-tillsammans-16l
+- Colección Tillsammans: https://huggingface.co/collections/naiss-se/tillsammans-swedish-speech-recognition-6b15f0404e5f1f493787fd24
 - Modelo base: https://huggingface.co/KBLab/kb-whisper-large
-- Modelo tillsammans (32 capas): https://huggingface.co/naiss-se/tillsammans
-- Modelo snabbast-tillsammans-8l: https://huggingface.co/naiss-se/snabbast-tillsammans-8l
+- Modelo hermano 32L: https://huggingface.co/naiss-se/tillsammans
+- Modelo hermano 8L: https://huggingface.co/naiss-se/snabbast-tillsammans-8l
 - Informe técnico: https://huggingface.co/naiss-se/tillsammans/blob/main/paper/tillsammans_paper.pdf
 - Dataset KTH/nst: https://huggingface.co/datasets/KTH/nst
 - Dataset KBLab/rixvox-v2: https://huggingface.co/datasets/KBLab/rixvox-v2
-- Modelo de comparación KlangAI/pianissimo-sv: https://huggingface.co/KlangAI/pianissimo-sv
-- Modelo de comparación openai/whisper-large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo

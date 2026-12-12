@@ -2,50 +2,54 @@
 
 ## Resumen
 
-Noctorne 12B es un ajuste fino (fine-tune) del modelo google/gemma-4-12B-it, desarrollado por el usuario priyansupanda y publicado en Hugging Face bajo licencia Apache 2.0. Está especializado en escritura creativa y roleplay, con un enfoque explícito en drama de personajes de desarrollo lento (slow-burn), prosa atmosférica y realismo psicológico. El modelo se presenta como "uncensored", es decir, sin los rechazos preventivos típicos de los modelos alineados, lo que lo orienta a narrativa adulta y temas maduros.
+Noctorne 12B es un ajuste fino (fine-tune) del modelo google/gemma-4-12B-it, desarrollado por el usuario priyansupanda, orientado a escritura creativa, roleplay conversacional y narrativa de ficción. El modelo parte de la arquitectura Gemma 4 y cuenta con 11.959.730.224 parámetros totales, lo que lo situa en la franja de los 12B. Su proposito principal no es el razonamiento general ni el codigo, sino la generacion de prosa atmosferica, drama psicologico de ritmo lento (slow-burn) y conversaciones multi-turno con personajes complejos.
 
-El modelo hereda la arquitectura y el tamaño del Gemma 4 de 12B parámetros, aunque la model card no detalla la arquitectura interna ni el proceso de entrenamiento. Su propuesta de valor se centra en el comportamiento: disciplina respecto a las cartas de personaje y el lore, anti-godmodding (deja espacio al usuario para actuar), y capacidad de mantener estado multi-turno en ventanas de contexto largas de hasta 32.768 tokens.
+El modelo se presenta explicitamente como "uncensored", es decir, sin los filtros de rechazo tipicos de los modelos alineados de forma conservadora, y esta pensado para manejar temas adultos, tension psicologica y ficcion oscura sin romper la inmersion. Incluye capacidades de vision heredadas del modelo base (pipeline image-text-to-text), aunque la model card se centra en el uso textual.
 
-Es relevante para desarrolladores e investigadores interesados en modelos de rol y narrativa que necesiten control fino sobre el personaje y eviten los clichés de escritura generativa. No obstante, la información publicada es escasa: cero descargas, cero likes en el momento de la consulta, y sin datos de benchmarks ni detalles de entrenamiento.
+Es relevante ahora porque ocupa un nicho concreto: modelos de 12B especializados en roleplay que respetan tarjetas de personaje, reglas de lore y restricciones negativas, y que mantienen coherencia de estado a lo largo de ventanas de contexto largas (hasta 32.768 tokens segun las recomendaciones del autor). Su licencia Apache 2.0 y la disponibilidad de cuantizaciones GGUF lo hacen desplegable en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de google/gemma-4-12B-it); detalles internos no disponibles |
-| Parametros totales | 12B (según el nombre del modelo; no confirmado en la model card) |
+| Arquitectura | Transformer basada en Gemma 4 (gemma4_unified) |
+| Parametros totales | 11.959.730.224 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 32.768 tokens |
-| Tipos de cuantizacion | no disponible (la model card recomienda KV cache en Q8_0 o FP16) |
-| Idiomas soportados | inglés (en) |
+| Longitud de contexto | hasta 32.768 tokens (segun recomendaciones del autor) |
+| Tipos de cuantizacion | GGUF Q8_0, Q6_K, Q5_K_M, Q4_K_M; safetensors en FP16/BF16 |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (librería transformers; se asume safetensors, no confirmado) |
+| Formato de pesos | safetensors (transformers), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del base google/gemma-4-12B-it, por lo que hereda la arquitectura del Gemma 4 de 12B parámetros. La model card no especifica la arquitectura exacta (atención, tipo de normalización, etc.), el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se detalla el método de ajuste (LoRA, full fine-tune, etc.).
+Noctorne 12B es un fine-tune del modelo google/gemma-4-12B-it, por lo que hereda la arquitectura transformer de la familia Gemma 4. El pipeline declarado es text-generation, con soporte adicional de image-text-to-text (gemma4_unified), lo que implica que el modelo base incorpora capacidad multimodal de entrada imagen-texto. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se emplearon tecnicas de RLHF o DPO en el fine-tune; estos datos figuran como no disponibles.
 
-La única innovación técnica destacable que menciona la model card es el uso del modo NoThink del chat template de Gemma 4 para evitar que aparezcan tokens de razonamiento no deseados durante el roleplay. También recomienda una KV cache en Q8_0 o FP16 para preservar el recuerdo de props y lore en contextos largos. No hay información sobre decodificación especulativa ni otras optimizaciones.
+La model card destaca como innovaciones del ajuste el control de ritmo narrativo (slow-burn), la disciplina estricta respecto a tarjetas de personaje y lore, la separacion entre conocimiento del narrador y conocimiento en personaje, y el seguimiento fiable de props, lineas temporales y estado multi-turno. Tambien menciona un modo "NoThink" en la plantilla de chat Gemma 4 para evitar la aparicion de etiquetas think sueltas durante el roleplay, lo que sugiere que el modelo base incorpora un modo de razonamiento explicito que aqui se desactiva por defecto.
 
 ## Capacidades
 
-- Generación de texto narrativo y creativo en inglés, con énfasis en prosa atmosférica y sensorial.
-- Roleplay de personajes con ritmo slow-burn: mantiene defensas y arcos de personaje sin romper la persona prematuramente.
-- Disciplina estricta respecto a cartas de personaje y lore: separa el conocimiento del narrador del conocimiento in-character y respeta restricciones negativas.
-- Seguimiento de estado multi-turno: props, cronologías y reglas lógicas en formato JSON a lo largo de contextos largos.
-- Anti-godmodding: deja espacio al usuario para actuar y hablar, centrando la narración en reacciones internas y entorno.
-- Manejo de temas maduros y drama oscuro sin rechazos preventivos (uncensored).
-- No se documentan capacidades de tool calling, function calling, agentes, matemáticas, código ni visión.
-- Capacidades multilingües limitadas al inglés según la model card.
+- Generacion de texto narrativo y prosa atmosferica con enfasis en detalles sensoriales, iluminacion, lenguaje corporal y estado de animo.
+- Roleplay conversacional multi-turno con personajes reservados, traumatizados o guarded que mantienen sus defensas hasta que se ganan.
+- Escritura creativa de ficcion: misterio, suspense, drama psicologico y narrativa oscura.
+- Seguimiento de estado a lo largo de contexto largo (props, lineas temporales, reglas de lore).
+- Respeto de restricciones negativas y separacion entre informacion del narrador y conocimiento en personaje.
+- Manejo de temas adultos y tension psicologica sin rechazos moralizantes (uncensored).
+- Anti-godmodding: deja espacio al usuario para actuar y hablar.
+- Capacidad multimodal de entrada imagen-texto heredada del modelo base (pipeline image-text-to-text), aunque no se detalla su uso en la model card.
+- Soporte de plantilla de chat Gemma 4 con modo NoThink.
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- Capacidades multilingues limitadas al ingles segun el campo language.
 
 ## Casos de uso
 
-- Roleplay de personajes con arcos lentos: el modelo está diseñado para que personajes reservados o traumatizados mantengan sus defensas hasta que se ganen la confianza, lo que encaja en experiencias interactivas de ficción conversacional.
-- Ficción narrativa multi-turno con cartas de personaje complejas: permite mantener reglas lógicas en JSON y restricciones negativas a lo largo de contextos de hasta 32.768 tokens, útil para autores que construyen tramas ramificadas.
-- Drama psicológico y suspense: su énfasis en tensión interna y realismo psicológico lo hace adecuado para historias de misterio o drama oscuro donde importa el subtexto.
-- Escritura sensorial y atmosférica: útil para generar descripciones táctiles, iluminación y lenguaje corporal sin caer en clichés genéricos, por ejemplo en borradores de escenas.
-- Prototipado de videojuegos narrativos o novelas visuales: al respetar el estado multi-turno y el lore, puede integrarse como motor de diálogo de personajes no jugadores en prototipos.
-- Contenido adulto y temas maduros: al ser uncensored, se emplea en narrativa para adultos donde otros modelos alineados rechazarían la petición; requiere control de contenido por parte del desarrollador.
+- Roleplay de personajes con tarjetas complejas: el modelo mantiene la coherencia de personaje y respeta reglas JSON y restricciones negativas a lo largo de conversaciones largas, gracias a su ventana de hasta 32.768 tokens y a su disciplina de lore.
+- Ficcion seriada multi-turno: util para escribir novelas por entregas o campañas narrativas donde hay que recordar props, cronologia y estado emocional de los personajes entre sesiones.
+- Drama psicologico y suspense: su enfasis en ritmo lento y realismo psicologico lo hace adecuado para tramas de tension contenida y misterio atmosferico.
+- Prototipado de videojuegos narrativos: puede actuar como motor de dialogo de NPCs con memoria de estado y coherencia de personaje en aventuras conversacionales.
+- Generacion de prosa sensorial para escritores: asistente de escritura que evita cliches de IA y melodrama generico, centrado en detalle tactil y ambiente.
+- Simulacion de interlocutores para guionistas: practicar dialogos con personajes dificiles o guarded que no ceden de forma artificial.
+- Contenido de ficcion para adultos: al ser uncensored, puede abordar temas maduros sin romper la inmersion, siempre que se cumplan los requisitos legales y eticos de la plataforma.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de 12B, en FP16 requeriría aproximadamente 24 GB de VRAM; en cuantizaciones de 8 bits, unos 12-13 GB; en 4 bits, unos 7-8 GB. Estas cifras son estimaciones genéricas y no proceden de la model card.
-- GPU recomendadas: no especificadas por el autor. Para FP16 se necesitaría una GPU con 24 GB o más (RTX 3090/4090, A10G, L4, A100). Para cuantizaciones de 8 o 4 bits podría caber en GPUs consumer de 12-16 GB.
-- Cabe en GPU consumer: probablemente en RTX 4090 (24 GB) en FP16 y en GPUs de 12-16 GB con cuantización, aunque no está confirmado por el autor.
-- Opciones de despliegue: la model card solo menciona transformers y el chat template de Gemma 4. No se documentan vLLM, llama.cpp, Ollama ni TGI, aunque al ser un modelo transformers es plausible su conversión, sin confirmación oficial.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en FP16/BF16, aproximadamente 24 GB solo para pesos (el repo safetensors ocupa 24,0 GB), mas KV cache; en Q8_0, en torno a 13 GB; en Q6_K, unos 10 GB; en Q5_K_M, unos 8,5 GB; en Q4_K_M, unos 7,5 GB (estimaciones a partir del numero de parametros).
+- GPU recomendadas: A100 40/80 GB o H100 para FP16 con contexto largo; RTX 4090 (24 GB) para FP16 justo o Q8_0 con holgura; RTX 3090/4080 (16-24 GB) para Q6_K y Q8_0.
+- Cabe en GPU de consumo: si, en tarjetas de 12-16 GB con cuantizaciones Q4_K_M y Q5_K_M; en 8 GB solo con cuantizaciones mas agresivas no listadas por el autor.
+- Opciones de despliegue: transformers para safetensors; llama.cpp, Ollama y similares para los GGUF publicados en priyansupanda/Noctorne-12B-GGUF; vLLM y TGI para despliegue en servidor si el modelo base es compatible (no confirmado en la informacion).
+- Latencia y throughput: no disponibles. El autor recomienda KV cache en Q8_0 o FP16 para mejor recuerdo de props y lore a larga distancia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Noctorne 12B | 12B | 32.768 | Apache 2.0 | Roleplay y escritura creativa uncensored | Hugging Face (0 descargas) |
-| google/gemma-4-12B-it | 12B | no disponible | Gemma license (no confirmada) | Modelo base alineado, propósito general | Hugging Face |
-| Alternativas de roleplay de 12B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Noctorne 12B | 11,96B | hasta 32.768 tokens (recomendado) | Roleplay, ficcion, slow-burn, uncensored | Apache 2.0 | HF (safetensors + GGUF) |
+| google/gemma-4-12B-it (base) | ~12B | no disponible en la informacion | Asistente general multimodal | Gemma terms (segun modelo base) | HF |
+| Alternativas de roleplay de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para comparar con alternativas de la misma categoría. La comparación con el modelo base es la más directa, ya que Noctorne es un fine-tune de google/gemma-4-12B-it.
+No se dispone de datos de benchmarks ni de comparativas cuantitativas con otros modelos de roleplay en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al ser un fine-tune uncensored, puede reproducir sesgos y estereotipos presentes en los datos de ajuste.
-- Riesgo de alucinación: no evaluado; en narrativa el riesgo es menor, pero puede inventar detalles de lore si el contexto no está bien delimitado.
-- Limitaciones de contexto o idioma: solo inglés según la model card; el contexto máximo recomendado es de 32.768 tokens y requiere KV cache en Q8_0 o FP16 para mantener el recuerdo a larga distancia.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base google/gemma-4-12B-it, que puede imponer condiciones adicionales.
-- Caveat para producción: el modelo es uncensored y está orientado a temas adultos; requiere moderación y control de contenido por parte del desarrollador. Además, no hay benchmarks, descargas ni validación comunitaria, por lo que su calidad en producción no está contrastada.
-- El modo NoThink del chat template es necesario para evitar tokens de razonamiento no deseados en roleplay; usarlo en modo Think puede degradar la inmersión.
+- El modelo solo declara soporte de ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Al ser uncensored, puede generar contenido adulto, violento o sensible; requiere moderacion y cumplimiento legal en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en datos factuales; no es un modelo orientado a precision factual.
+- No se documentan sesgos especificos, pero al derivar de Gemma 4 hereda los sesgos del modelo base y del dataset de ajuste, no disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo base google/gemma-4-12B-it, que pueden imponer condiciones adicionales.
+- El contexto maximo recomendado es de 32.768 tokens; superarlo puede degradar el seguimiento de estado.
+- El modo NoThink es necesario para evitar etiquetas think sueltas en roleplay; sin el, la inmersion puede romperse.
+- No se documenta soporte de tool calling ni de agentes multi-paso; no es un modelo adecuado para pipelines de herramientas.
+- El repo tiene pocas descargas (132) y likes (4); es un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/priyansupanda/Noctorne-12B
+- Modelo en Hugging Face: https://huggingface.co/priyansupanda/Noctorne-12B
+- Builds GGUF: https://huggingface.co/priyansupanda/Noctorne-12B-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

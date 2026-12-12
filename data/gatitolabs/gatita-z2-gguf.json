@@ -43,7 +43,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 0,
+  "downloads_30d": 325,
   "trending_score": 0,
   "parameters": 4319009280,
   "parameters_human": "4.32B",
@@ -60,8 +60,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "gatito-labs/gatita-z2-GGUF",
+  "renamed_at": "2026-12-12T09:08:39.405Z",
   "benchmarks": [],
   "sources": []
 }

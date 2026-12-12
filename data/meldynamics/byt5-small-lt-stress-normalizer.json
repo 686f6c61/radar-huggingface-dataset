@@ -5,7 +5,7 @@
   "author": "meldynamics",
   "url": "https://huggingface.co/meldynamics/byt5-small-lt-stress-normalizer",
   "created_at": "2026-12-11T00:25:19.000Z",
-  "updated_at": "2026-12-11T09:38:53.000Z",
+  "updated_at": "2026-12-11T09:42:29.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": 299637760,
   "parameters_human": "299.6M",

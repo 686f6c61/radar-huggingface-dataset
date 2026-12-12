@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "reclusive908/pathumma-asr-0.6b-web",
+  "slug": "reclusive908-pathumma-asr-0-6b-web",
+  "author": "reclusive908",
+  "url": "https://huggingface.co/reclusive908/pathumma-asr-0.6b-web",
+  "created_at": "2026-12-12T12:35:52.000Z",
+  "updated_at": "2026-12-12T12:36:04.000Z",
+  "license": "nvidia-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "th"
+  ],
+  "tags": [
+    "onnx",
+    "automatic-speech-recognition",
+    "th",
+    "base_model:nectec/Pathumma-asr-streaming-th-0.6b",
+    "base_model:quantized:nectec/Pathumma-asr-streaming-th-0.6b",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1196364176,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "nectec/Pathumma-asr-streaming-th-0.6b",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

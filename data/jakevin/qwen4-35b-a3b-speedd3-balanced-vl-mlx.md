@@ -2,111 +2,116 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-SpeedD3-Balanced-VL-MLX es una cuantizacion mixta de precision del modelo vision-language Qwen4-35B-A3B, publicada por el usuario Jakevin en Hugging Face. Se trata de una conversion al formato MLX (Apple Silicon) que combina pesos de lenguaje optimizados en ancho de banda con un codificador visual completo en BF16, partiendo de los pesos oficiales en BF16 de Qwen/Qwen4-35B-A3B. El objetivo es ofrecer una variante de alta calidad (denominada "Balanced") que mantenga una perplejidad cercana a la del modelo original mientras reduce el espacio en disco y el ancho de banda de memoria durante la decodificacion.
+Qwen4-35B-A3B-SpeedD3-Balanced-VL-MLX es una cuantizacion mixta de precision del modelo vision-lenguaje Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Jakevin para su ejecucion en Apple Silicon mediante la libreria MLX. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35B parametros nominales y aproximadamente 3B parametros activos por token, disenado para generacion de texto e imagen-a-texto en ingles y chino.
 
-El modelo conserva la arquitectura MoE del Qwen4-35B-A3B original, con atencion hibrida basada en Gated DeltaNet y QSA (Qwen Sparse Attention), ademas de un modulo de vision. La cuantizacion Speed-D3 aplica precisiones distintas por tipo de tensor: 4 bits para expertos enrutados y compartidos, 6 bits para proyecciones DeltaNet/QSA y lm_head, 8 bits para hyper-connections y embeddings, y 3 bits para la tabla PLE de n-gramas de 20B. El codificador visual se mantiene intacto en BF16 con 333 tensores.
+Esta variante concreta aplica la receta propietaria "Speed-D3 Balanced", que combina pesos de 4, 6 y 8 bits en funcion del rol de cada tensor (expertos enrutados a 4-bit, proyecciones de atencion y lm_head a 6-bit, embeddings y conexiones residuales a 8-bit) y mantiene el codificador visual completo en BF16. El resultado es un repositorio de 30,5 GB con 8 shards en safetensors que conserva capacidades multimodales y puede cargarse tanto con la rama de mlx-lm que soporta vision como con el mlx-lm estandar (que ignora el vision tower).
 
-Es relevante ahora porque demuestra un enfoque de cuantizacion granular orientado a preservar calidad (PPL 7.4288 frente a 7.2608 de referencia, con un 87,71% de coincidencia en top-1) en hardware Apple, y porque mantiene compatibilidad tanto con la rama de mlx-lm que soporta vision (PR #2141) como con el mlx-lm estandar solo-texto. El repo ocupa 30,5 GB y esta pensado para equipos con memoria unificada amplia (probado en un M4 Pro con pico de 31,4 GB).
+Su relevancia actual reside en que permite ejecutar un modelo MoE multimodal de 35B en un Mac con 48 GB de memoria unificada, con un rendimiento medido de 43,67 tok/s en decodificacion de texto y 53,12 tok/s en decodificacion de imagen, sin necesidad de GPU dedicada ni de codigo remoto (no requiere trust_remote_code). Es una opcion practica para desarrolladores que trabajan en ecosistema Apple y necesitan inferencia local de un VLM de gran tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (Gated DeltaNet + QSA) y modulo de vision |
-| Parametros totales | 55.964.573.296 (55,96B) |
-| Parametros activos | no disponible (el nombre indica A3B, aproximadamente 3B activos, pero no se confirma en la informacion) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con vision tower; incluye modulos Gated DeltaNet, QSA y Hyper-Connections segun la receta de cuantizacion |
+| Parametros totales | 55.964.573.296 (~56B en safetensors, incluyendo vision tower y tabla PLE) |
+| Parametros activos | ~3B por token (denominacion A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: 3-bit (tabla PLE), 4-bit affine gs64 (expertos enrutados y compartidos), 6-bit (DeltaNet in_proj_qkv/in_proj_z/out_proj, QSA q/k/v/o_proj, lm_head), 8-bit (hyper-connections, DeltaNet in_proj_a/b, embed_tokens), BF16/F32 (routers, norms, conv1d, indexador QSA), BF16 (codificador visual completo) |
-| Idiomas soportados | en, zh |
+| Tipos de cuantizacion | Mixta: 4-bit (expertos enrutados y compartidos), 6-bit (Gated DeltaNet, QSA, lm_head), 8-bit (Hyper-Connections, DeltaNet in_proj_a/b, embed_tokens), 3-bit (tabla n-gram PLE de 20B), BF16 (vision tower, routers, norms, conv1d, QSA indexer); group_size=64, mode=affine |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX, 8 shards, 30.502.821.110 bytes) |
+| Formato de pesos | safetensors (8 shards), libreria MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con atencion hibrida que combina Gated DeltaNet y QSA (Qwen Sparse Attention). La ficha del repo de cuantizacion menciona componentes especificos: expertos enrutados y compartidos, proyecciones DeltaNet (in_proj_qkv, in_proj_z, in_proj_a/b, out_proj), proyecciones QSA (q/k/v/o_proj), un indexador QSA, hyper-connections (hc_*) y una tabla PLE de n-gramas de 20B parametros. Ademas incluye un vision tower con 333 tensores.
+El modelo base Qwen4-35B-A3B es un transformer MoE con aproximadamente 35B parametros y unos 3B activos por token. Segun la receta de cuantizacion del autor, la arquitectura incorpora componentes especificos: capas Gated DeltaNet (con proyecciones in_proj_qkv, in_proj_z, in_proj_a/b y out_proj), modulos QSA (con q/k/v/o_proj e indexer), Hyper-Connections (tensores hc_*) y una tabla n-gram PLE (Positional Language Embedding) de 20B parametros. El codificador visual se compone de 333 tensores bajo el prefijo model.vision_tower.*.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base; esos datos corresponden a la model card oficial de Qwen/Qwen4-35B-A3B, que no se ha proporcionado. La innovacion tecnica destacable de esta publicacion es la receta de cuantizacion Speed-D3: una asignacion de precision por tipo de tensor disenada para minimizar el ancho de banda de memoria (2555,7 MB de bytes activos por token en decodificacion de texto) manteniendo la calidad. El codificador visual se deja en BF16 sin cuantizar para no degradar la percepcion de imagen. El repo no incluye pesos MTP.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card del autor solo documenta el proceso de cuantizacion sobre los pesos BF16 oficiales de Qwen. La innovacion tecnica destacable de esta variante es la asignacion diferenciada de precision por tipo de tensor: los expertos enrutados se cuantizan a 4-bit para reducir el ancho de banda de memoria, mientras que las proyecciones criticas para la calidad (atencion, lm_head, embeddings) se mantienen a 6 u 8 bits, y el vision tower permanece integro en BF16. La tabla PLE se comprime a 3-bit (8,96 GB frente a 11,52 GB a 4-bit). El autor reporta una perplejidad de 7,4288 frente a la referencia de 7,2608 y un KL medio de 0,0978 respecto a los logits originales.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Razonamiento y respuesta a instrucciones (modelo base tipo instruct, segun el pipeline conversational).
-- Comprension de imagenes y texto combinados (image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales.
-- Procesamiento de entradas multimodales mediante el codificador visual BF16 y tokens especiales de vision (vision_start, image_pad, vision_end).
-- Compatibilidad con mlx-lm estandar en modo solo texto (ignora los tensores del vision tower).
-- Soporte de tool calling y function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Modo thinking: no disponible en la informacion.
+- Comprension de imagenes y respuesta a preguntas sobre contenido visual (pipeline image-text-to-text).
+- Razonamiento de multiples pasos y conversacion multi-turno.
+- Soporte de tool calling y function calling heredado del modelo base Qwen4 (segun capacidades estandar de la familia Qwen4; no detallado explicitamente en la model card).
+- Capacidades de agente y razonamiento iterativo propias del modelo base.
+- Procesamiento de imagenes con prompt estructurado mediante tokens especiales de vision (vision_start, image_pad, vision_end).
+- Compatibilidad con mlx-lm estandar en modo solo texto (ignora el vision tower automaticamente).
+- No incluye pesos MTP (Multi-Token Prediction) en este repositorio.
 
 ## Casos de uso
 
-- Descripcion y analisis de imagenes en local: el modelo acepta una imagen y un prompt de texto para generar descripciones, lo que permite construir herramientas de alt-text o catalogacion de imagenes sin enviar datos a la nube, aprovechando el codificador visual BF16.
-- Asistente visual en macOS con Apple Silicon: al estar en formato MLX, se puede integrar en aplicaciones nativas que usen memoria unificada, con un pico medido de 31,4 GB en un M4 Pro.
-- Procesamiento de documentos escaneados o capturas: combinando entrada de imagen y texto se pueden extraer resumenes o responder preguntas sobre el contenido visual.
-- Chat multilingue ingles-chino: el modelo soporta ambos idiomas, adecuado para atencion al cliente o soporte tecnico en esos mercados.
-- Prototipado de pipelines vision-language en investigacion: la variante Balanced ofrece un equilibrio medido entre calidad (PPL 7,43) y velocidad (43,7 tok/s de decodificacion en texto), util para experimentos que requieren fidelidad cercana al modelo original.
-- Despliegue en entornos con requisitos de privacidad: la inferencia local en MLX evita el envio de imagenes o texto a servicios externos, relevante para datos sensibles.
-- Evaluacion comparativa de recetas de cuantizacion: al existir variantes Fast y Balanced del mismo modelo, sirve para medir el impacto de la precision en tareas concretas antes de fijar una configuracion de produccion.
+- Asistente multimodal local en Mac: con 30,5 GB de pesos y 31,4 GB de pico de memoria medido, se puede ejecutar en un Mac con 48 GB de memoria unificada para tareas de descripcion de imagenes, OCR y respuesta a preguntas visuales sin enviar datos a la nube.
+- Analisis de documentos escaneados: el modelo recibe la imagen de un documento y genera resumenes o extrae informacion estructurada, aprovechando el codificador visual BF16 sin perdida de calidad por cuantizacion.
+- Atencion al cliente bilingue (ingles/chino): gestiona conversaciones multi-turno en ambos idiomas, adecuado para empresas con clientela en mercados angloparlantes y sinofonos.
+- Prototipado de agentes con tool calling: al heredar las capacidades del modelo base Qwen4, puede integrarse en flujos de agente que consultan APIs o bases de datos, ejecutandose localmente para evitar costes de inferencia en la nube.
+- Desarrollo de aplicaciones MLX nativas: sirve como backend de inferencia en apps macOS o iOS que usan el framework MLX, con la ventaja de no requerir trust_remote_code y de funcionar con el mlx-lm estandar para casos solo texto.
+- Evaluacion e investigacion de cuantizacion mixta: util como referencia para estudiar el impacto de la precision diferenciada por tensor en modelos MoE multimodales, dado que el autor publica metricas de PPL y KL frente a los logits originales.
+- Generacion de codigo asistida en local: aunque no es su especialidad declarada, el modelo base Qwen4 incluye capacidades de codigo que se conservan en esta cuantizacion, permitiendo autocompletado y explicacion de fragmentos en un entorno de desarrollo sin conexion.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en Apple M4 Pro (no son benchmarks estandar como MMLU o HumanEval, sino metricas de calidad y velocidad de la cuantizacion):
+Resultados medidos por el autor en Apple M4 Pro (WikiText-2, chunks 0-19, c=512, 5.100 tokens evaluados, referencia ppl_ref=7,2608):
 
 | Metrica | Valor |
 |---|---|
-| Perplejidad (WikiText-2, chunks 0-19, c=512, 5.100 tokens) | 7,4288 (referencia BF16: 7,2608) |
-| KL medio frente a referencia | 0,097781 |
-| Coincidencia top-1 | 87,71% |
-| Bytes activos por token (decodificacion de texto) | 2555,7 MB |
-| Prefill (512 tokens de texto) | 656,37 tok/s |
-| Decodificacion (128 tokens de texto) | 43,67 tok/s |
-| Verificacion de imagen VL (mlx-lm#2141) | Carga estricta 8,81 s; 232 tokens de prompt a 240,98 tok/s; decodificacion 53,12 tok/s; pico de memoria 31,431 GB |
-| Tamano del payload safetensors | 30,503 GB (8 shards) |
+| Payload safetensors | 30,503 GB (30.502.821.110 bytes, 8 shards) |
+| Bytes activos por token (decodificacion texto) | 2555,7 MB |
+| Perplejidad (PPL) | 7,4288 |
+| KL medio vs referencia | 0,097781 |
+| Same Top-1 | 87,71% |
+| Prefill (512 tokens texto) | 656,37 tok/s |
+| Decodificacion (128 tokens texto) | 43,67 tok/s |
+| Verificacion VL (carga estricta) | 8,81 s |
+| Verificacion VL (prompt) | 232 tokens a 240,98 tok/s |
+| Verificacion VL (decodificacion) | 53,12 tok/s |
+| Pico de memoria MLX | 31,431 GB |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el autor reporta un pico de 31,431 GB en MLX durante la verificacion de imagen; el payload en disco es de 30,5 GB, por lo que se recomienda al menos 32 GB de memoria unificada para vision y algo menos para texto.
-- GPU recomendadas: Apple Silicon con memoria unificada amplia; el autor midio en un M4 Pro. No se proporcionan datos para A100, H100 o RTX 4090, y al ser formato MLX no esta pensado para CUDA.
-- Cabe en GPU consumer: si, en equipos Apple Silicon con 32 GB o mas de memoria unificada; no se indica compatibilidad con GPUs NVIDIA consumer.
-- Opciones de despliegue: mlx-lm (rama PR #2141 para vision) y mlx-lm estandar para solo texto. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este repo concreto (existen variantes GGUF en la familia para llama.cpp).
-- Latencia y throughput estimados: prefill 656,37 tok/s y decodificacion 43,67 tok/s en texto; 53,12 tok/s de decodificacion en verificacion VL, medidos en M4 Pro.
+- VRAM/memoria estimada: el autor reporta un pico de 31,431 GB de memoria MLX durante la verificacion VL; el payload en disco es de 30,5 GB.
+- Hardware de referencia: Apple M4 Pro (mediciones del autor). Se requiere un Mac con al menos 48 GB de memoria unificada para margen comodo; 36 GB podria ser insuficiente por el pico de 31,4 GB mas overhead del sistema.
+- No apto para GPU consumer con VRAM dedicada de 24 GB o menos en su formato MLX nativo; para GPUs NVIDIA existen variantes GGUF del mismo autor (19,52 GB con mmproj, 15,74 GB en version 16 GB, 11,03 GB en version 12 GB solo texto).
+- Opciones de despliegue: mlx-lm (rama PR #2141 para vision, o version estandar para solo texto). No requiere trust_remote_code.
+- Throughput medido: 43,67 tok/s en decodificacion de texto y 53,12 tok/s en decodificacion de imagen sobre M4 Pro; prefill de 656,37 tok/s.
+- Latencia de carga: 8,81 s en carga estricta del modelo completo con vision tower.
 
 ## Comparativa con modelos similares
 
-Comparacion dentro de la propia familia Speed-D3 del autor (mismo modelo base, distintas recetas):
-
-| Variante | Formato | Tamano | Vision | PPL | Velocidad texto | Licencia |
+| Modelo | Parametros | Vision | Formato | Tamano | PPL (texto) | Licencia |
 |---|---|---|---|---|---|---|
-| SpeedD3-Balanced-VL-MLX (este repo) | MLX | 30,53 GB | Si (BF16) | 7,43 | 43,7 tok/s | Apache-2.0 |
-| SpeedD3-Fast-VL-MLX | MLX | 27,64 GB | Si (BF16) | 7,70 | 46,9 tok/s | Apache-2.0 |
-| SpeedD3-GGUF | GGUF | 19,52 GB (+0,90 GB mmproj) | Si | 7,81 | 55,8 tok/s | Apache-2.0 |
-| 12GB-IQ2XXS-192E-GGUF | GGUF | 11,03 GB | No | 9,89 (EN) / 12,76 (ZH) | 53,2 tok/s | Apache-2.0 |
-| GGUF de referencia (Q8_0) | GGUF | 60,90 GB | Si | 7,28 | no disponible | Apache-2.0 |
+| Este modelo (Balanced-VL-MLX) | ~56B totales / ~3B activos | Si (BF16) | MLX safetensors | 30,53 GB | 7,43 | Apache-2.0 |
+| Qwen4-35B-A3B-SpeedD3-Fast-VL-MLX (mismo autor) | ~56B / ~3B | Si (BF16) | MLX safetensors | 27,64 GB | 7,79 | Apache-2.0 |
+| Qwen4-35B-A3B-SpeedD3-GGUF (mismo autor) | ~56B / ~3B | Si (mmproj) | GGUF | 19,52 GB | 7,81 | Apache-2.0 |
+| Qwen4-35B-A3B-SpeedD3-v2-16GB-MLX (mismo autor) | ~56B / ~3B | No (solo texto) | MLX safetensors | 15,83 GB | 7,49 | Apache-2.0 |
 
-No se dispone de datos para comparar con modelos de otros autores de la misma categoria en la informacion proporcionada.
+No se dispone de datos de comparacion con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; no se garantiza calidad en castellano ni en otros idiomas.
-- La cuantizacion introduce degradacion medible: PPL 7,4288 frente a 7,2608 de referencia y un 12,29% de discrepancias en top-1, lo que puede afectar a tareas sensibles a la precision.
-- El modelo base puede alucinar; no se documentan mitigaciones especificas en esta publicacion.
-- No se incluyen pesos MTP, por lo que no se puede usar decodificacion especulativa con multiples tokens de prediccion.
-- Requiere la rama PR #2141 de mlx-lm para vision; con mlx-lm estandar solo funciona en modo texto.
-- Esta pensado exclusivamente para el ecosistema MLX (Apple Silicon); no es desplegable directamente en CUDA sin conversion.
-- No se dispone de informacion sobre sesgos conocidos del modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B.
-- La fecha de creacion del repo (2026-12-06) y el nombre del modelo base (Qwen4) no se pueden contrastar con fuentes externas en la informacion disponible.
+- Solo soporta ingles y chino; no hay soporte declarado de castellano ni de otros idiomas.
+- La cuantizacion mixta introduce una degradacion medible: PPL de 7,4288 frente a 7,2608 del modelo original y 87,71% de coincidencia en Top-1, lo que implica que aproximadamente 1 de cada 8 tokens predichos difiere del modelo BF16.
+- No incluye pesos MTP (Multi-Token Prediction), por lo que no se beneficia de la decodificacion especulativa que si ofrecen otras variantes del mismo autor.
+- Requiere una rama especifica de mlx-lm (PR #2141) para funcionalidad multimodal; con mlx-lm estandar el vision tower se ignora y el modelo funciona solo con texto.
+- El pico de memoria de 31,4 GB limita su ejecucion a equipos Apple con 48 GB o mas de memoria unificada; no cabe en configuraciones de 32 GB.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no mitigado especificamente en esta cuantizacion; especialmente relevante en descripcion de imagenes y OCR.
+- La model card no documenta sesgos conocidos, composicion del dataset de entrenamiento ni evaluaciones de seguridad.
+- Licencia Apache-2.0 permite uso comercial, pero al ser una cuantizacion no oficial conviene verificar la procedencia de los pesos base y las condiciones de Qwen/Qwen4-35B-A3B.
+- Modelo con 0 likes y 111 descargas en el momento de la ficha: comunidad reducida, sin validacion independiente de los resultados reportados por el autor.
 
 ## Enlaces
 
-- Repo Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Balanced-VL-MLX
+- Repositorio Hugging Face: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Balanced-VL-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Hermano solo texto: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Balanced-MLX
-- Variante Fast VL MLX: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Fast-VL-MLX
+- Hermano solo texto (MLX): https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Balanced-MLX
+- Variante VL sin censura: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-Balanced-VL-MLX
+- Variante VL rapida: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-Fast-VL-MLX
 - Variante GGUF original: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-GGUF
+- Variante GGUF sin censura: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-GGUF
+- Variante GGUF 16 GB: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-v2-16GB-GGUF
 - Variante GGUF 12 GB: https://huggingface.co/Jakevin/Qwen4-35B-A3B-12GB-IQ2XXS-192E-GGUF
-- Variante GGUF de referencia Q8_0: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-GGUF
-- Coleccion de la familia: https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-speed-d3-and-uncensored-6b1524ee55c6efc2c736e346
+- Variante MLX 16 GB original: https://huggingface.co/Jakevin/Qwen4-35B-A3B-SpeedD3-v2-16GB-MLX
+- Variante MLX 16 GB sin censura: https://huggingface.co/Jakevin/Qwen4-35B-A3B-uncensored-SpeedD3-v2-16GB-MLX
 - PR de mlx-lm con soporte de vision: https://github.com/ml-explore/mlx-lm/pull/2141
+- Coleccion de la familia Speed-D3: https://huggingface.co/collections/Jakevin/qwen4-35b-a3b-speed-d3-and-uncensored-6b1524ee55c6efc2c736e346

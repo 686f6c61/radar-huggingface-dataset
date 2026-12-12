@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Download the Opera browser for computer, phone and tablet | Opera",
-      "url": "https://www.opera.com/download?msockid=3eae42bc199e68182f155573184469b7",
-      "snippet": "Download the Opera browser for computer, phone and tablet. Opera for Mac, Windows, Linux, Android and iOS. Free VPN, Ad …"
-    },
-    {
-      "title": "litert-community/MiniCPM5-2B · Discussions - Hugging Face",
-      "url": "https://huggingface.co/litert-community/MiniCPM5-2B/discussions",
-      "snippet": "litert-community / MiniCPM5-2B like 2 Follow LiteRT Community (FKA TFLite) 8.89k Text Generation LiteRT LiteRT English Chinese minicpm minicpm5 on-device edge-ai arxiv:2506.07900 License:apache-2.0 Model card FilesFiles and versions xet Community 1 Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "Téléchargez le navigateur Opera pour ordinateur, téléphone, tablette ...",
-      "url": "https://www.opera.com/fr/download?msockid=3eae42bc199e68182f155573184469b7",
-      "snippet": "Téléchargez le navigateur Opera pour ordinateur, téléphone et tablette. Opera pour Mac, Windows, Linux, Android, iOS. VPN gratuit, …"
-    },
-    {
-      "title": "litert-community/MiniCPM5-2B at refs/pr/1 - Hugging Face",
-      "url": "https://huggingface.co/litert-community/MiniCPM5-2B/tree/refs%2Fpr%2F1",
-      "snippet": "litert-community / MiniCPM5-2B like 2 Follow LiteRT Community (FKA TFLite) 8.89k Text Generation LiteRT LiteRT English Chinese minicpm minicpm5 on-device edge-ai arxiv:2506.07900 License:apache-2.0 Model card FilesFiles and versions xet Community 1 Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "Opera News Hub: Create. Share. Earn",
-      "url": "https://hub.opera.com/",
-      "snippet": "Share your stories, opinions and life with over 350 million global active users."
-    }
-  ]
+  "sources": []
 }

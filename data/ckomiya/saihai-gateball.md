@@ -2,108 +2,99 @@
 
 ## Resumen
 
-Saihai (采配) es un agente de IA clásica para gateball desarrollado por ckomiya. No es un modelo de lenguaje ni una red neuronal: es un planificador por simulación que, para cada golpe, genera candidatos (pasos por puerta, toques sobre bolas rivales, sparks, reentradas, jugadas de espera), simula cada uno con el motor de reglas y la física reales —incluido el error de ejecución del jugador— y conserva los mejores según una función de evaluación heurística.
+Saihai (采配, "gestión de tropas" en japonés) es un agente de inteligencia artificial clásica para gateball, un deporte de equipo de origen japonés similar al croquet. Lo desarrolla ckomiya y no es un modelo de lenguaje ni una red neuronal: es un agente de planificación por simulación con pesos aprendidos mediante una estrategia evolutiva. Resuelve el problema de decidir qué golpe ejecutar en cada turno de una partida de gateball, teniendo en cuenta las reglas reales, la física del campo y el error de ejecución del jugador.
 
-Los 31 pesos de esa función de evaluación se aprendieron por self-play con sep-CMA-ES (CMA-ES de covarianza diagonal), una estrategia evolutiva sin derivadas. Sobre esa capa aprendida se añaden reglas explícitas de "kantoku" (entrenador) definidas a mano: cuándo llevar una bola al poste (agari), cómo acercar una bola lejana encadenando toques (tsunagi), gestión de los últimos turnos y prevención de dejar bolas expuestas.
+El agente combina tres capas: un planificador que genera y simula golpes candidatos con el motor de reglas y física reales, una función de evaluación con 31 genes aprendidos por self-play mediante sep-CMA-ES, y un conjunto de reglas explícitas de "kantoku" (entrenador) definidas por el autor. Los pesos se distribuyen como ficheros JSON planos y se cargan desde un paquete TypeScript, no con transformers ni ningún framework de aprendizaje automático.
 
-El repositorio de Hugging Face aloja únicamente los pesos en JSON plano (`saihai-v1.4.json` y `attackTable.json`) y esta tarjeta; el código (motor de reglas, física, planificador, herramientas de entrenamiento y medición) vive en GitHub. Es relevante como referencia reproducible de optimización de políticas en dominios de juego con fitness ruidoso y presupuesto de parámetros muy bajo, no como modelo generativo.
+La relevancia de este modelo es acotada: se trata de un artefacto de investigación en IA para juegos con muy pocas descargas y sin pipeline declarado, útil como referencia para quienes trabajen en agentes de planificación con motores de simulación y optimización evolutiva, no como modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Agente de IA clásica: planificación por simulación (búsqueda sobre candidatos evaluados con función heurística) + reglas kantoku explícitas. No es transformer, MoE, SSM ni red neuronal |
-| Parametros totales | No aplica. El fichero de pesos contiene 45 valores: 31 genes aprendidos (21 pesos base + 8 multiplicadores de fase + 2 pendientes de balance `leadSlope` y `clockSlope`) y 14 valores fijos o de configuración |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica. No procesa secuencias de texto; el estado es la posición completa del campo en cada turno |
-| Tipos de cuantizacion | No aplica. Pesos en JSON de coma flotante |
-| Idiomas soportados | en, es (solo documentación: README y README.es.md). El agente no procesa lenguaje natural |
+| Arquitectura | Agente de IA clásica: planificación por simulación + función de evaluación con pesos aprendidos por sep-CMA-ES + reglas heurísticas |
+| Parametros totales | 31 genes aprendidos (21 pesos base + 8 multiplicadores de fase + 2 pendientes de balance); 45 valores en total incluyendo constantes fijas y configuración |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No aplica; los pesos son JSON plano |
+| Idiomas soportados | en, es |
 | Licencia | MIT |
-| Formato de pesos | JSON plano (`saihai-v1.4.json`, `attackTable.json`); no cargables con `transformers` ni con ningún framework de ML |
+| Formato de pesos | JSON plano (`saihai-v1.5.json`, `attackTable.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un bucle de planificación determinista sobre un motor de física y reglas: se generan golpes candidatos, se simulan con el error de ejecución modelado y se puntúan con una función de evaluación lineal-compuesta (puntos, riesgo de ser golpeado, toques, sparks, posicionamiento). Los 31 números de esa función se optimizaron con sep-CMA-ES, elegida porque el fitness es ruidoso (cada partida depende del azar en la hierba y de los errores de ejecución) y solo hay unas 30 variables. Población de 24 candidatos por generación, arrancando desde pesos fijados a mano; los pesos publicados son la media de la generación final, no el mejor candidato.
+El agente no usa transformer, MoE ni SSM. Su arquitectura es un bucle de planificación: en cada golpe genera candidatos (paso por puerta, toques sobre bolas rivales, sparks, reentradas, jugadas de espera), los simula con el motor de reglas y la física reales incluyendo el error de ejecución del jugador, y conserva los mejores según una función de evaluación con 31 genes. Sobre esa evaluación se superponen reglas explícitas de kantoku: cuándo llevar una bola al poste (agari), cómo acercar una bola lejana encadenando toques (tsunagi), cómo tratar los últimos turnos y cómo evitar dejar bolas expuestas.
 
-El fitness combina victorias (empate = ½), 0,02 × diferencia de puntos por partida y un término pequeño de una batería de comprobaciones de comportamiento. Cada generación juega partidas en parejas con colores intercambiados y sorteos aleatorios compartidos, contra los pesos fijos y contra el resto de la población; aproximadamente el 40 % de las parejas parten de posiciones de final de partida de un banco generado. El error de ejecución se modela a nivel humano (puntería 0,056 m, potencia 0,022, dirección 0,022), escalado por jugador y distancia mediante perfiles de "certeza" sorteados, para que aprenda una regla general y no un equipo concreto.
-
-Linaje: `saihai-v1.4` son los pesos de la ejecución de entrenamiento v4 (24 generaciones) más reglas kantoku fijas añadidas antes y después, hasta v1.4; los pesos no se reentrenaron tras esas adiciones. Algunas constantes de regla son candidatas a convertirse en genes aprendidos en un futuro reentrenamiento. `attackTable.json` no son pesos aprendidos, sino una tabla precalculada (mediante `npm run lineplay -- --write`) con la frecuencia de cada desenlace de un toque rival, simulada con la física real sobre una rejilla de distancias a la línea, ángulos y distancias de tiro, con una tabla para rival humanoide y otra para la CPU.
+El entrenamiento usó sep-CMA-ES (CMA-ES con covarianza diagonal), elegido porque la función de fitness es ruidosa y solo hay unos 30 parámetros. Población de 24 candidatos por generación, 24 generaciones, partida inicial desde pesos fijados a mano. El fitness combina victorias (empate cuenta ½) más 0,02 por diferencia de puntos, con un término adicional de comprobaciones de comportamiento. Cada generación juega parejas con colores intercambiados y sorteos aleatorios compartidos, y aproximadamente el 40 % de las parejas arrancan desde posiciones de final de partida de un banco generado. El error de ejecución modela un humano realista (puntería 0,056 m, potencia 0,022, dirección 0,022) escalado por perfiles de "certeza" sorteados. Los pesos publicados son la media de la generación final, no el mejor candidato. La versión v1.5 reutiliza byte a byte los pesos de v1.4; el cambio es una regla, no un peso.
 
 ## Capacidades
 
-- Planificación por simulación de golpes candidatos con el motor de reglas y física reales, incluyendo error de ejecución del jugador.
-- Evaluación de posiciones mediante función heurística con pesos aprendidos por self-play y multiplicadores por fase (apertura y final de partida).
-- Reglas de gestión explícitas: ataque tras puerta, defensa de la línea, aperturas, agari (llevar bola al poste) en el momento adecuado, tsunagi, doble ángulo, toques sobre compañeras, reentradas, gestión del último turno, spark que evita bolas propias y agrupación/avance según quién vuelve a jugar.
-- Modelado del rival mediante tabla de probabilidades de desenlace de toques (`attackTable.json`), con perfiles separados para rival humanoide y CPU.
-- Ajuste de riesgo según marcador y reloj de partida mediante las pendientes `leadSlope` y `clockSlope` (esta última aprendida a 0, es decir, neutra).
-- Herramientas de medición en el repositorio: `h2h`, `humanduel`, `behavior`, `selfplay` y `bench:plan`.
-- No soporta tool calling, function calling, agentes multistep basados en lenguaje, visión, audio ni generación de texto.
+- Planificación de golpes por simulación con el motor de reglas y física reales del gateball.
+- Evaluación de posiciones mediante función heurística con pesos aprendidos por self-play.
+- Aplicación de reglas de kantoku: agari, tsunagi, doble ángulo, toques a compañeros, reentradas, último turno y spark que evita bolas propias.
+- Modelado del error de ejecución humano y de perfiles de certeza variables.
+- Tabla precalculada de probabilidades de resultado de toques rivales (`attackTable.json`) para un rival humanoide y para la CPU.
+- Idiomas de documentación: inglés y español.
+- No soporta tool calling, function calling, agentes multi-paso de propósito general, visión, audio ni modo de razonamiento tipo LLM.
 
 ## Casos de uso
 
-- Oponente controlado por CPU en un videojuego de gateball: el agente se integra como "kantoku" del equipo rival y decide cada golpe en 55–60 ms por turno en un solo núcleo, lo que permite jugar en tiempo real sin GPU.
-- Nivel de dificultad "Kantoku IA" en demos y prototipos: la tarjeta documenta que las mediciones se hicieron con la certeza de ese nivel, de modo que sirve como referencia reproducible de comportamiento.
-- Banco de pruebas del motor de reglas y de la física: al simular miles de golpes con desenlaces conocidos, expone inconsistencias en la implementación de toques, sparks y salidas de bola.
-- Generación de bancos de posiciones de final de partida: el propio pipeline de entrenamiento muestrea posiciones finales; reutilizar el agente permite poblar corpus de estados difíciles para otros experimentos.
-- Investigación en optimización sin derivadas: caso de estudio de sep-CMA-ES con ~30 parámetros y fitness ruidoso, con historial de cambios y resultados negativos documentados en `TRAINING.md`.
-- Análisis táctico y formación de jugadores: las reglas son legibles y las decisiones se pueden volcar a texto (candidato, simulación, puntuación) para explicar por qué un kantoku elige agari, tsunagi o espera.
-- Base para reentrenamiento con self-play: al ser MIT y con el código en GitHub, se puede sustituir la función de fitness, ampliar los genes aprendidos o extender la tabla de rivales a otros perfiles de jugador.
-- Evaluación comparativa de versiones de política: los comandos `h2h` y `humanduel` con semillas fijas permiten medir regresiones entre iteraciones con intervalos al 95 %.
+- Investigación en IA para juegos: servir de base reproducible para estudiar planificación por simulación con optimización evolutiva en un dominio con física y reglas no triviales.
+- Benchmark de estrategias evolutivas: el código de entrenamiento y medición permite comparar sep-CMA-ES con otras estrategias sobre el mismo fitness ruidoso.
+- Desarrollo de rivales para el juego: el agente puede actuar como oponente controlado en una implementación de gateball, con niveles de certeza configurables.
+- Análisis de decisiones tácticas: las reglas de kantoku son legibles y permiten auditar por qué el agente elige un golpe en situaciones documentadas.
+- Docencia: ejemplo completo de agente clásico con motor de reglas, física, planificador y pesos aprendidos, útil en asignaturas de IA.
+- Pruebas de integración del motor de reglas: los escenarios de comportamiento y las partidas de validación sirven para verificar cambios en el motor de física y reglas.
+- Estudio de robustez frente al error: el modelado explícito de error de ejecución permite analizar cómo degrada el rendimiento al aumentar la imprecisión del jugador.
 
 ## Benchmarks y rendimiento
 
-Todas las cifras corresponden a `saihai-v1.4` con las semillas por defecto de las herramientas del repositorio, poste de meta de 0,025 m y la certeza del nivel "Kantoku IA" de la demo. Las partidas se juegan en parejas con colores intercambiados; "±" es el intervalo del 95 % reportado por las herramientas.
-
 | Medición | Condición | Resultado |
 |---|---|---|
-| `h2h` contra los pesos de `saihai-v1.3` | 200 partidas, `--seed 8300000` | 46,5 % (85 victorias / 16 empates / 99 derrotas), −0,38 puntos por partida; estadísticamente igualado (intervalo ≈ ±6,9) |
-| `humanduel` contra rival humanoide | 200 partidas, semilla por defecto | 84,5 % de puntuación (empates = ½), +7,00 puntos por partida |
-| `behavior` (batería de situaciones reales) | 4 semillas por escenario | 98 % de las comprobaciones superadas |
-| `selfplay --games 8 --levels 4,1 --seed 1` | prueba de sanidad | 5 victorias / 2 empates / 1 derrota, 20,1–16,4 puntos |
-| Tiempo por golpe (`bench:plan --kantoku`) | Node, un núcleo | ≈ 55–60 ms |
+| `h2h` frente a `saihai-v1.4` | 200 partidas, `--seed 8300000` | 47,8 %, −0,57 puntos por partida (el control v1.4 contra sí mismo da también 47,8 %, luego la herramienta tiene ese sesgo y v1.5 no se distingue de v1.4) |
+| `humanduel` frente a rival humanoide | 200 partidas, semilla por defecto | 84,5 % de puntuación (empates cuentan ½), +7,05 puntos por partida (v1.4: 84,5 %, +7,00) |
+| `behavior` (batería de situaciones reales) | 4 semillas por escenario | 98 % de comprobaciones superadas |
+| `selfplay --games 8 --levels 4,1 --seed 1` | ejecución de sanidad (medida sobre v1.4) | 5 victorias, 2 empates, 1 derrota; 20,1–16,4 puntos |
+| Tiempo por golpe (`bench:plan --kantoku`) | Node, un núcleo | ≈ 53 ms |
 
-Nota del autor: las primeras mediciones de v1.4 usaron un poste de 0,05 m (h2h 49,8 %, humanduel 87,3 %); al fijar el poste en 0,025 m los mismos pesos dan las cifras de la tabla. Los pesos no cambiaron. No hay resultados de MMLU, HumanEval, GSM8K ni de ningún benchmark de lenguaje, porque el modelo no es lingüístico.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es un LLM.
 
 ## Requisitos de hardware
 
-- VRAM: ninguna. El agente no usa GPU; los pesos son 45 valores y una tabla de consulta en JSON.
-- CPU: un solo núcleo basta para ≈ 55–60 ms por golpe con el planificador por defecto (`bench:plan --kantoku`, Node).
-- GPU recomendadas: no aplica. A100, H100 o RTX 4090 no aportan nada al bucle de planificación actual.
-- Compatibilidad con GPU de consumo: irrelevante; cualquier equipo que ejecute Node.js puede correrlo.
-- Despliegue: paquete TypeScript/Node del repositorio de GitHub (`npm run` con las herramientas `selfplay`, `h2h`, `humanduel`, `behavior`, `bench:plan`, `lineplay`). No se integra con vLLM, llama.cpp, Ollama ni TGI, que esperan pesos de redes neuronales.
-- Latencia: 55–60 ms por golpe en un núcleo. Throughput agregado no disponible; escalaría con procesos en paralelo al ser independiente por partida.
-- Almacenamiento y memoria: no disponibles en la información proporcionada, aunque por la naturaleza de los ficheros (JSON con 45 valores más una tabla precalculada) el consumo es despreciable frente a cualquier modelo neuronal.
+- No requiere GPU: es un agente en TypeScript que corre sobre Node.js en CPU.
+- VRAM estimada: no aplica; los pesos son ficheros JSON de tamaño reducido.
+- GPU recomendadas: no aplica.
+- Cabe en cualquier equipo consumer: basta con Node.js y un núcleo de CPU.
+- Despliegue: paquete TypeScript `saihai-gateball`; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: aproximadamente 53 ms por golpe con la configuración `--kantoku` en un núcleo.
+- Throughput: no disponible como métrica de inferencia; el cuello de botella es la simulación de golpes candidatos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de terceros comparables en la información proporcionada. La única comparación documentada es con la versión anterior del propio modelo:
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| saihai-v1.4 | 31 genes aprendidos (45 valores en el JSON) | no aplica | 46,5 % en h2h contra v1.3; 84,5 % contra rival humanoide; 98 % en `behavior`; 55–60 ms/golpe | MIT | Pesos en Hugging Face, código en GitHub |
-| saihai-v1.3 | no disponible | no aplica | 53,5 % en h2h contra v1.4 (85–16–99 a favor de v1.3); sin medición independiente publicada en esta información | MIT (según el linaje descrito) | Pesos referenciados como versión anterior; repositorio no indicado |
-| Otros agentes de gateball o de juego clásico | no disponible | no disponible | no disponible | no disponible | no disponible |
+| saihai-gateball (v1.5) | Agente de IA clásica para gateball | 31 genes aprendidos | No aplica | MIT | Hugging Face + GitHub |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de información sobre otros agentes de gateball comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni una red neuronal: no genera texto, no responde a prompts y no admite tool calling. Cualquier expectativa de uso como LLM es un error de categoría.
-- Los ficheros son JSON plano leídos por el paquete TypeScript; no se cargan con `transformers`, PyTorch ni ningún framework de ML.
-- El autor reporta explícitamente que v1.4 no es mediblemente más fuerte que v1.3 en self-play (46,5 %, intervalo ≈ ±6,9): cambió el estilo en situaciones documentadas, no la fuerza global. No debe presentarse como mejora de rendimiento.
-- Las cifras dependen de condiciones concretas (poste de 0,025 m, semillas por defecto, certeza del nivel "Kantoku IA"); con un poste de 0,05 m el mismo modelo daba 49,8 % en h2h y 87,3 % en humanduel. Comparar números entre configuraciones distintas no es válido.
-- Las reglas kantoku son fijas y fueron definidas por el juicio del autor como jugador y kantoku de gateball, no aprendidas: introducen el sesgo táctico de una sola persona y no están validadas contra otros estilos de juego.
-- `attackTable.json` está precalculada para dos perfiles de rival (humanoide y CPU) sobre una rejilla de distancias, ángulos y potencias; frente a rivales fuera de esa rejilla o con otros errores de ejecución, las probabilidades de desenlace dejan de ser válidas.
-- El fitness es ruidoso por diseño (azar en la hierba y errores de ejecución), de modo que las diferencias pequeñas entre versiones caen dentro del intervalo de confianza y no deben interpretarse como señal.
-- El entrenamiento se hizo con perfiles de "certeza" sorteados para generalizar entre equipos; no hay garantía de comportamiento fuera de ese rango de error de ejecución.
-- Sin validación externa: 0 descargas y 0 likes en Hugging Face en el momento de la consulta, y una sola fuente (el propio autor) para todos los resultados.
-- La model card disponible está truncada en la sección de limitaciones (corta en "**C"), por lo que pueden existir advertencias adicionales del autor no recogidas aquí.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantía. Conviene conservar el aviso de copyright y el texto de la licencia al redistribuir los pesos.
-- Sesgos sociales o de alucinación: no aplica, al no tratar texto ni generar contenido lingüístico. El riesgo equivalente es el sesgo estratégico de las reglas fijas y de la función de evaluación.
+- No es un modelo de lenguaje ni una red neuronal: no genera texto, no responde a prompts y no se carga con transformers ni frameworks de ML.
+- Dominio muy restringido: solo gateball; no es reutilizable directamente en otras tareas.
+- Los pesos de v1.5 son idénticos a los de v1.4; la mejora declarada es una regla añadida, y la comparación head to head no distingue ambas versiones por el sesgo de la herramienta.
+- Las reglas de kantoku son fijas y definidas por el juicio del autor como jugador y entrenador de gateball, no aprendidas; su calidad depende de esa experiencia subjetiva.
+- El fitness es ruidoso y el número de generaciones es limitado (24), por lo que el margen de mejora con más entrenamiento es incierto.
+- La tabla `attackTable.json` es precalculada para una rejilla concreta de distancias, ángulos y potencias; fuera de esa rejilla la precisión puede degradarse.
+- El agente asume un modelo de error de ejecución concreto; con jugadores reales de habilidad muy distinta el rendimiento puede diferir del reportado.
+- Sin descargas ni likes en Hugging Face: no hay validación externa de la comunidad.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
+- Riesgo de sobreajuste a las semillas y escenarios por defecto de las herramientas del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ckomiya/saihai-gateball
-- Repositorio de código (motor de reglas, física, planificador, entrenamiento y medición): https://github.com/ckomiya/saihai-gateball
-- Historial de entrenamiento y notas honestas sobre cada cambio, incluidos los que no ayudaron (en español): https://github.com/ckomiya/saihai-gateball/blob/main/TRAINING.md
+- Hugging Face: https://huggingface.co/ckomiya/saihai-gateball
+- Repositorio GitHub: https://github.com/ckomiya/saihai-gateball
+- Historial de entrenamiento (TRAINING.md, en español): https://github.com/ckomiya/saihai-gateball/blob/main/TRAINING.md
 - README en español: https://huggingface.co/ckomiya/saihai-gateball/blob/main/README.es.md
-- Referencia de baseline y comandos del repositorio: `CLAUDE.md` en el repositorio de GitHub (no se dispone de URL directa en la información proporcionada)
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada. La búsqueda web realizada no devolvió resultados relevantes sobre este modelo.
+- Referencia de baseline y comandos (CLAUDE.md): https://github.com/ckomiya/saihai-gateball/blob/main/CLAUDE.md

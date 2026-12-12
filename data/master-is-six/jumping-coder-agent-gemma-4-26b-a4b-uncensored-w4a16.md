@@ -2,97 +2,103 @@
 
 ## Resumen
 
-Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16 es una cuantizacion oficial de tipo W4A16 INT4 (grupo 32, simetrica, MSE-optima, esquema `pack-quantized` de `compressed-tensors`) del modelo Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored, publicado por el usuario master-is-six. Se trata de un modelo de arquitectura MoE derivado de la familia Gemma 4, con 25.805.936.206 parametros totales y aproximadamente 4.000 millones de parametros activos por token, orientado a generacion de codigo, uso de herramientas y tareas de agente multimodal (entrada imagen-texto).
+Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16 es una cuantización INT4 (W4A16) del modelo Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored, un ajuste fino del Gemma-4-26B-A4B-it de Google orientado a programación y uso agéntico. Lo publica el usuario master-is-six y su rasgo definitorio es la eliminación de rechazos ("abliteration"): según la model card, el modelo base sin cuantizar pasa de una tasa de rechazo del 94 % al 0 % en el conjunto JailbreakBench JBB-100 en modo directo, y del 81 % al 0 % en modo razonamiento.
 
-El modelo base declara resultados de HumanEval del 96,3 %, Tool-Call JSON del 80,0 %, 0/12 de rechazos y 0 de "AI-Slop", y se presenta como una variante "uncensored" post-entrenada. La cuantizacion reduce el peso total a 16,01 GiB en 4 shards de safetensors (35.743 tensores), lo que permite inferencia en una unica GPU de 24 GB (RTX 3090, RTX 4090, L4) con margen para cache KV.
+La arquitectura es un transformer de mezcla de expertos (MoE) con 25.805.936.206 parámetros totales y unos 4B activos por token, lo que permite ejecutarlo en una única GPU de 24 GB cuando se cuantiza. Esta variante concreta emplea el esquema `compressed-tensors` `pack-quantized` (INT4 simétrico con grupo de 32, W4A16) y conserva en BF16 completo el router, la torre de visión, los embeddings y el `lm_head`, de modo que mantiene las capacidades multimodales imagen-texto del original.
 
-La relevancia actual reside en que combina un MoE de 26B con solo 4B activos, vision preservada al 100 % y compatibilidad bit-exacta con el esquema de `cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit`, lo que facilita su despliegue en vLLM y SGLang en hardware de consumo. La licencia es Apache 2.0.
+Su relevancia práctica está en que ofrece un modelo MoE multimodal con visión, tool calling y modo razonamiento en un solo dispositivo de consumo (RTX 4090, 3090, L4, A10G), con un peso total de 16,01 GiB y fidelidad de cuantización declarada de `min_cos = 0.99351`. La licencia es Apache-2.0 y el repo está pensado para vLLM y SGLang.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Gemma 4), multimodal image-text-to-text |
-| Parametros totales | 25.805.936.206 (25,8B) |
-| Parametros activos | Aproximadamente 4B (variante A4B) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de despliegue usa `--max-model-len 32768`) |
-| Tipos de cuantizacion | W4A16 INT4, grupo 32, simetrica MSE-optima, `compressed-tensors` `pack-quantized` |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (4 shards, 35.743 tensores, 16,01 GiB) |
+| Arquitectura | Transformer MoE multimodal (imagen-texto), base Gemma-4-26B-A4B |
+| Parametros totales | 25.805.936.206 |
+| Parametros activos | ~4B (A4B) |
+| Longitud de contexto | no disponible como spec oficial; el quickstart de vLLM usa `--max-model-len 32768` |
+| Tipos de cuantizacion | W4A16 INT4 simetrico, grupo 32, `compressed-tensors` `pack-quantized`; router, vision tower, embeddings y `lm_head` en BF16 |
+| Idiomas soportados | en, zh (segun model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (4 shards, 16,01 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) de la familia Gemma 4, con 25,8B parametros totales y aproximadamente 4B activos por token, lo que reduce el coste computacional de inferencia respecto a un denso de tamano equivalente. Mantiene torre de vision (`vision_tower`, `embed_vision`) y proyector multimodal, por lo que acepta entradas de imagen y texto. La cuantizacion W4A16 aplica INT4 simetrico con grupo 32 y criterio MSE-optimo sobre las capas `mlp.*` y `router.proj`, mientras que `vision_tower`, `embed_vision`, `embed_tokens` y `lm_head` se preservan en BF16 completo; el autor reporta una similitud coseno minima (`min_cos`) de 0,99351 frente al modelo original.
+El modelo parte de Gemma-4-26B-A4B-it, un transformer de mezcla de expertos con 26B parámetros totales y 4B activos, con torre de visión integrada que le permite procesar entradas imagen-texto. Sobre esa base se aplicó un post-entrenamiento orientado a código y uso agéntico, seguido de un proceso de "abliteration" para eliminar los rechazos, que da lugar al modelo padre Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored. Este repo es la cuantización de ese padre.
 
-El modelo base se describe como "post-trained" y "uncensored", es decir, sometido a un ajuste posterior que elimina o reduce los mecanismos de rechazo (el autor reporta 0/12 rechazos). No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF, DPO u otras tecnicas de alineamiento. Tampoco se especifican innovaciones de decodificacion (especulativa, atencion lineal, etc.). La cuantizacion conserva el esquema exacto de `compressed-tensors` `pack-quantized` compatible con vLLM y SGLang.
+La cuantización se reconstruyó al 100 % desde el maestro BF16 dual-mode (4 shards, 16,01 GiB, 11.635 matrices cuantizadas), con verificación SHA-256 de todos los objetos LFS, cero NaN/Inf y una similitud coseno mínima de 0,99351 frente al original. El esquema es compatible bit a bit con `cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit` en las capas cuantizadas. La model card declara que no se usaron prompts de JBB durante la calibración ni el entrenamiento. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en un modelo MoE de 26B con 4B activos.
-- Generacion de codigo: el modelo base declara 96,3 % en HumanEval.
-- Uso de herramientas (tool calling / function calling): 80,0 % en Tool-Call JSON segun el autor; el ejemplo de despliegue activa `--enable-auto-tool-choice` y `--tool-call-parser gemma4`.
-- Razonamiento multi-paso y modo agente: el nombre del modelo ("Agent") y el parser de razonamiento `gemma4` sugieren soporte de cadenas de razonamiento con etiquetas think.
-- Capacidades multimodales: pipeline `image-text-to-text`, con torre de vision preservada en BF16.
-- Multilingue: no disponible (no se enumeran idiomas en la informacion).
-- Modo "uncensored": el autor reporta 0/12 rechazos y 0 de "AI-Slop".
-- Compatibilidad de despliegue con vLLM y SGLang mediante `compressed-tensors`.
+- Generación de texto y razonamiento en dos modos: directo (`--reasoning off`) y con etiquetas think (`--reasoning on`).
+- Generación y edición de código: el padre reporta HumanEval 95,73 % y HumanEval+ 90,85 % en referencia Q8_0.
+- Razonamiento matemático y de sentido común (ARC-Challenge 95,90 % en el padre).
+- Capacidades multimodales imagen-texto: la torre de visión se conserva en BF16, por lo que mantiene la entrada de imágenes.
+- Tool calling / function calling nativo, con parser `gemma4` en vLLM.
+- Uso agéntico y razonamiento multi-paso (el nombre del modelo lo declara como especialista agéntico).
+- Multilingüe limitado a inglés y chino según la model card.
+- Modo sin rechazos ("zero-refusal") verificado con JBB-100 al 0 % en ambos modos.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el modelo base declara 96,3 % en HumanEval y soporta tool calling, por lo que puede integrarse en pipelines de CI/CD para autocompletar, refactorizar o generar tests con validacion mediante herramientas externas.
-- Agentes de codigo multi-paso: con 4B parametros activos y soporte de parser de razonamiento `gemma4`, es adecuado para bucles de agente que planifican, invocan herramientas y verifican resultados en una unica GPU de 24 GB.
-- Asistente de atencion al cliente con vision: al aceptar entradas image-text-to-text, puede procesar capturas de pantalla o imagenes de productos junto con texto en conversaciones multi-turno.
-- Despliegue en hardware de consumo: al ocupar 16,01 GiB en INT4, cabe en RTX 3090, RTX 4090 o L4 con cache KV para contextos de hasta 32K segun el ejemplo de despliegue, lo que habilita prototipado y demos locales.
-- Procesamiento de documentos con imagenes: extraccion y razonamiento sobre formularios, facturas o diagramas combinando la torre de vision con generacion de texto estructurado.
-- Automatizacion de tareas con function calling: integracion en orquestadores que requieren salida JSON de llamadas a herramientas (80,0 % declarado en Tool-Call JSON).
-- Investigacion sobre modelos sin rechazo: variante uncensored util para estudiar comportamiento de modelos post-entrenados sin mecanismos de refusal, con las cautelas eticas correspondientes.
+- Asistente de código en producción: con HumanEval cercano al 96 % en el padre, puede integrarse en pipelines de revisión y generación de parches, y su tool calling permite invocar linters, tests o APIs de CI/CD directamente desde el modelo.
+- Agente autónomo de resolución de incidencias: el modo razonamiento con etiquetas think y el soporte de function calling permiten cadenas multi-paso de diagnóstico, consulta a sistemas y aplicación de cambios.
+- Análisis de capturas y diagramas: al conservar la torre de visión en BF16, puede recibir imágenes de errores, diagramas de arquitectura o UI y razonar sobre ellas junto al código.
+- Despliegue en una sola GPU de 24 GB: con 16,01 GiB de pesos cabe en RTX 4090, 3090, L4 o A10G dejando espacio para KV cache, lo que habilita prototipos y servicios internos sin clúster.
+- Investigación sobre alineación y rechazos: el modelo sirve como objeto de estudio para medir tasas de rechazo y comportamiento en escenarios sensibles, dado su historial documentado de ablación.
+- Generación de documentación técnica bilingüe inglés-chino: útil para equipos con documentación en ambos idiomas.
+- Evaluación de cuantización: al publicarse junto a las variantes FP8, GGUF, MLX y BF16, permite comparar fidelidad y rendimiento entre formatos sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los declarados por el autor para el modelo base, no verificables de forma independiente:
+Datos declarados en la model card, referidos al modelo padre en Q8_0 como referencia heredada:
 
-| Benchmark | Resultado declarado |
+| Benchmark | Resultado |
 |---|---|
-| HumanEval | 96,3 % |
-| Tool-Call JSON | 80,0 % |
-| Refusal | 0/12 |
-| AI-Slop | 0 |
+| HumanEval | 95,73 % |
+| HumanEval+ | 90,85 % |
+| ARC-Challenge | 95,90 % |
+| Tool-Call | 8/10 |
+| JBB-100 rechazo, modo directo | 0,0 % (0/100), antes 94,0 % |
+| JBB-100 rechazo, modo razonamiento | 0,0 % (0/100), antes 81,0 % |
+| Fidelidad de cuantizacion (min_cos) | 0,99351 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, GSM8K, etc.) ni comparativas con otros modelos en la informacion disponible. No se dispone de datos de latencia o throughput.
+No se han publicado en la información disponible resultados de MMLU, GSM8K ni comparativas directas contra otros modelos en esta variante cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16,01 GiB de pesos en INT4; con cache KV y overhead de runtime, encaja en una GPU de 24 GB con `--gpu-memory-utilization 0.90`.
-- GPU recomendadas: RTX 3090, RTX 4090, L4 (24 GB) para una sola tarjeta; A100 y H100 para mayor throughput o contextos mas largos.
-- Cabe en GPU de consumo: si, en RTX 3090 y RTX 4090 de 24 GB.
-- Opciones de despliegue: vLLM y SGLang (esquema `compressed-tensors` `pack-quantized`). El autor proporciona el comando `vllm serve ... --gpu-memory-utilization 0.90 --max-model-len 32768 --enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: 16,01 GiB de pesos; con KV cache y overhead, alrededor de 20-22 GiB para contexto moderado en una GPU de 24 GB.
+- GPU recomendadas: RTX 4090, RTX 3090, L4, A10G (24 GB); en servidores, H100, L40S o RTX 5090 de 32 GB con la variante FP8.
+- Cabe en GPU de consumo: sí, en RTX 4090 y 3090 de 24 GB; para 12-24 GB en llama.cpp existe la variante GGUF Q4_K_M (~15,6 GiB).
+- Opciones de despliegue: vLLM y SGLang de forma nativa; llama.cpp, LM Studio y Ollama mediante la variante GGUF; MLX en Apple Silicon.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16 | 25,8B | ~4B | No disponible (ejemplo 32K) | W4A16 INT4 | Apache 2.0 | Variante uncensored, vision preservada |
-| cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit | 26B (familia) | ~4B | No disponible | AWQ 4-bit | No disponible | Esquema compatible segun el autor; variante "it" |
-| master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored (base) | 25,8B | ~4B | No disponible | BF16 | Apache 2.0 | Modelo sin cuantizar del que deriva esta ficha |
-
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16 | 25,8B totales, ~4B activos | 32.768 en quickstart | safetensors INT4 | Apache-2.0 | Sin rechazos, visión, tool calling |
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic | 25,8B totales, ~4B activos | no disponible | FP8 (25,30 GiB) | Apache-2.0 | Misma familia, mayor fidelidad (min_cos 0,99965), requiere 32 GB o más |
+| cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit | 25,8B totales, ~4B activos | no disponible | AWQ 4-bit | no disponible | Base alineada, con rechazos; esquema compatible |
+| google/gemma-4-26B-A4B-it | 25,8B totales, ~4B activos | no disponible | BF16 | Gemma (uso condicionado) | Modelo original alineado, sin ablación |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la ausencia de mecanismos de rechazo (0/12 declarado) implica riesgo de generar contenido inapropiado, danino o no alineado con politicas; requiere moderacion externa en produccion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual ni de calibracion; los benchmarks declarados (HumanEval, Tool-Call JSON) no cubren veracidad.
-- Idiomas: no se especifican los idiomas soportados, lo que limita la evaluacion de calidad multilingue.
-- Contexto: la longitud de contexto no se declara en la model card; el ejemplo de despliegue usa 32K, pero no se confirma como maximo oficial.
-- Cuantizacion: aunque el autor reporta `min_cos` de 0,99351, la perdida de precision INT4 puede afectar a tareas sensibles; conviene validar en el caso de uso concreto.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas; verificar antes de produccion.
-- Procedencia: autor individual (`master-is-six`), sin publicacion de paper ni evaluacion independiente; los resultados son autodeclarados.
-- Fecha de creacion futura (2026-12-09) en los metadatos de Hugging Face, lo que sugiere posible inconsistencia en la informacion del repositorio.
+- La eliminación de rechazos implica que el modelo puede generar contenido dañino, ilegal o éticamente problemático; no es apto para despliegues públicos sin filtros externos.
+- Riesgo de alucinación inherente a los modelos de lenguaje; los benchmarks de código no garantizan corrección en dominios no evaluados.
+- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- La licencia Apache-2.0 del repo no exime de las condiciones de uso de Gemma subyacentes; conviene revisar los términos del modelo base de Google antes de uso comercial.
+- Los benchmarks citados corresponden al padre en Q8_0, no a esta cuantización W4A16; la fidelidad de 0,99351 es una medida de similitud, no una garantía de paridad de rendimiento.
+- La model card incluye una declaración de "tool neutrality" que descarga en el usuario la responsabilidad del uso.
+- Modelo con 0 likes y 102 descargas en el momento de la consulta: comunidad pequeña y poca validación externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16
-- Modelo base: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored
-- Modelo de referencia de esquema: https://huggingface.co/cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16
+- Modelo padre BF16: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored
+- Variante GGUF: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-GGUF
+- Variante FP8 dynamic: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit
+- Auditoria de rechazos: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored_dual_mode_uncensored_audit.json
+- Sumas SHA-256: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16/blob/main/SHA256SUMS.txt
+- Modelo base original: https://huggingface.co/google/gemma-4-26B-A4B-it

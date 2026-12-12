@@ -56,6 +56,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "9-Genre Indonesian Document & 3D Smartphone Camera OCR Extraction",
+      "dataset": "NusaDoc-Bench v2.0 Unseen Test (324 Documents)",
+      "metric": "Overall Full Record Exact Match (9 Genres, n=324)",
+      "value": 0.8086
+    },
+    {
+      "task": "9-Genre Indonesian Document & 3D Smartphone Camera OCR Extraction",
+      "dataset": "NusaDoc-Bench v2.0 Unseen Test (324 Documents)",
+      "metric": "Overall Macro Field Accuracy (9 Genres, n=324)",
+      "value": 0.9781
+    },
+    {
+      "task": "9-Genre Indonesian Document & 3D Smartphone Camera OCR Extraction",
+      "dataset": "NusaDoc-Bench v2.0 Unseen Test (324 Documents)",
+      "metric": "Overall Line Items Exact (9 Genres, n=324)",
+      "value": 0.9444
+    },
+    {
+      "task": "9-Genre Indonesian Document & 3D Smartphone Camera OCR Extraction",
+      "dataset": "NusaDoc-Bench v2.0 Unseen Test (324 Documents)",
+      "metric": "New 3 Genres Exact Record Match (n=108)",
+      "value": 0.7963
+    },
+    {
+      "task": "9-Genre Indonesian Document & 3D Smartphone Camera OCR Extraction",
+      "dataset": "NusaDoc-Bench v2.0 Unseen Test (324 Documents)",
+      "metric": "3D Camera Perspective Exact Record Match (n=108)",
+      "value": 0.787
+    }
+  ],
   "sources": []
 }

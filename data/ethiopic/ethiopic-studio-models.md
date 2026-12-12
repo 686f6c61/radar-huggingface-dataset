@@ -2,51 +2,54 @@
 
 ## Resumen
 
-Ethiopic Studio Models es una colección de modelos de voz y texto para amárico (am) desarrollada por ethiopic para su producto EthiopicAI Voice Studio. El repositorio agrupa tres familias de modelos: reconocimiento automático del habla (ASR) basado en CTC, corrección ortográfica y de puntuación, y síntesis de voz (TTS) condicionada por referencia. No se trata de un único modelo, sino de un paquete de artefactos con licencias y formatos distintos que se distribuyen conjuntamente.
+Ethiopic Studio Models es un paquete de modelos publicado por EthiopicAI en Hugging Face orientado a un estudio de voz para amárico. No se trata de un unico modelo generativo, sino de un conjunto de componentes que cubren el reconocimiento automatico del habla (ASR) con marcas de tiempo por palabra, la correccion y puntuacion de texto, la sintesis de voz con clonacion opcional, la edicion de voz y el codec de audio empleado por OmniVoice (Higgs Audio v2). El repositorio se distribuye como un bundle de 21,3 GB con variantes versionadas en un `manifest.json` que registra tamanos, sumas SHA-256 y dependencias.
 
-Los modelos ASR se derivan mediante fine-tuning de Meta Omnilingual ASR y se ofrecen en dos tamaños (1B y 300M parámetros), con variantes en PyTorch FP16 y ONNX INT8. La familia de síntesis, denominada OmniVoice, genera audio a 24 kHz y utiliza el códec compartido Higgs Audio v2 en FP32. El corrector es un modelo minúsculo orientado a restaurar puntuación y corregir ortografía en texto amárico.
+El componente mas documentado en la model card es el ASR: modelos especializados en amárico entrenados por EthiopicAI a partir de checkpoints preentrenados de Meta Omnilingual ASR y mas de 2000 horas de audio de podcasts y noticias en amárico. El resto de componentes incluyen un corrector de texto, un generador de voz entrenado desde cero (no derivado de los pesos preentrenados de OmniVoice) y un editor de voz que combina ASR y sintesis.
 
-La relevancia de esta colección reside en su enfoque en un idioma con escasa cobertura en el ecosistema open source: el amárico, escrito en alfabeto etíope. La disponibilidad de variantes ONNX INT8 para CPU sin dependencia de PyTorch facilita el despliegue en entornos con recursos limitados, aunque las licencias son mayoritariamente no comerciales, lo que restringe su adopción en producción sin acuerdos adicionales.
+La relevancia del paquete es que cubre el ciclo completo de produccion de voz en un idioma con recursos limitados como el amárico, con licencias permisivas para parte de los pesos (CC BY 4.0) y terminos especificos por variante para otros componentes. La model card no detalla arquitecturas internas, numero de parametros ni ventanas de contexto, por lo que esos datos figuran como no disponibles en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ASR: CTC sobre Meta Omnilingual ASR; TTS: OmniVoice (condicionada por referencia); corrector: no disponible |
-| Parametros totales | ASR: 1B y 300M; corrector: "tiny" (no disponible cifra exacta); TTS: no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (bundle de componentes ASR, corrector de texto, TTS, editor de voz y codec de audio) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ASR: FP16 y ONNX INT8; corrector: ONNX INT8 y FP32; TTS: FP16, FP32 y backbone INT8 para CPU |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en ONNX y safetensors) |
 | Idiomas soportados | am (amárico) |
-| Licencia | ASR: pesos no comerciales, código MIT; corrector: CC BY-NC 4.0, código MIT; OmniVoice: CC BY-NC, código Apache-2.0; códec Higgs Audio v2: Boson Higgs Audio 2 Community License Agreement |
-| Formato de pesos | PyTorch (FP16/FP32), ONNX (INT8); TTS usa códec Higgs Audio v2 en FP32 |
+| Licencia | variant-specific-model-terms (CC BY 4.0 para pesos ASR, corrector y TTS desde cero; no comercial para el fine-tune de Pocket TTS; acuerdos Boson y Meta Llama 3 para el codec) |
+| Formato de pesos | safetensors y ONNX |
+| Tamano del repositorio | 21,3 GB |
+| Pipeline declarado | text-to-speech |
+| Variantes publicadas | 12 (segun `manifest.json` version 2) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos de reconocimiento son modelos CTC afinados a partir de Meta Omnilingual ASR. Producen transcripciones con marcas temporales de inicio y fin a nivel de palabra en segundos, lo que los hace adecuados para subtitulado y alineación temporal. Se ofrecen en dos escalas: el modelo de 1B prioriza la precisión, mientras que el de 300M reduce el consumo de memoria y habilita transcripción más rápida y dictado en vivo. Las variantes ONNX INT8 están pensadas para ejecutarse en CPU sin PyTorch.
+La informacion disponible no describe la arquitectura interna de cada componente. El ASR parte de checkpoints preentrenados de Meta Omnilingual ASR y se especializa en amárico mediante entrenamiento con mas de 2000 horas de audio de podcasts y noticias. El generador de voz de amárico se entrena desde cero y no reutiliza los pesos preentrenados de OmniVoice; la libreria OmniVoice (Apache-2.0) se usa como infraestructura de inferencia. El codec de audio corresponde a Higgs Audio v2, que convierte audio en codigos discretos y viceversa, y que incorpora acuerdos de Boson AI y de la licencia comunitaria de Meta Llama 3.
 
-La familia de síntesis OmniVoice emplea síntesis condicionada por referencia con prompts de voz reutilizables: el audio de referencia se empareja con su transcripción exacta. La síntesis produce audio a 24 kHz y utiliza el códec compartido Higgs Audio v2 en FP32; la variante INT8 para CPU sigue requiriendo PyTorch para embeddings, muestreo y el códec. El corrector es un modelo minúsculo con dos modos: modo puntuación (añade signos preservando las palabras originales) y modo completo (corrige ortografía y puntuación). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El repositorio se organiza como un bundle con carpetas de variante que deben mantenerse juntas para que la sintesis y la edicion localicen los componentes compartidos. El `manifest.json` version 2 documenta los nombres canonicos de familia y release, tamanos exactos de fichero, sumas SHA-256, dependencias y una revision de descarga inmutable. No se han publicado en la informacion disponible datos sobre volumen de tokens de entrenamiento del corrector, tecnicas de alineacion forzada, decodificacion especulativa ni procesos de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en amárico con marcas temporales a nivel de palabra (inicio y fin en segundos).
-- Dos perfiles de ASR: alta precisión (1B) y bajo consumo con dictado en vivo (300M).
-- Inferencia en CPU sin PyTorch mediante variantes ONNX INT8.
-- Corrección ortográfica en texto amárico mecanografiado.
-- Restauración de puntuación preservando las palabras del texto fuente (modo puntuación).
-- Síntesis de voz condicionada por referencia con prompts de voz reutilizables.
-- Generación de audio a 24 kHz mediante el códec Higgs Audio v2.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá del ASR.
+- Reconocimiento automatico del habla en amárico con transcripcion y marcas de tiempo a nivel de palabra.
+- Correccion de texto en amárico, incluida la puntuacion.
+- Sintesis de voz en amárico a partir de texto, con voz de referencia opcional para clonacion.
+- Edicion de voz: a partir de una grabacion y una transcripcion revisada se genera el audio editado.
+- Codec de audio bidireccional (audio a codigos discretos y vuelta) mediante Higgs Audio v2.
+- Soporte de despliegue en ONNX y safetensors, lo que facilita la integracion en pipelines locales.
+- Capacidades multilingues limitadas al amárico segun la metadata del repositorio.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada mas alla del propio ASR.
 
 ## Casos de uso
 
-- Subtitulado y transcripción con marcas temporales: el ASR CTC genera tiempos de inicio y fin por palabra, lo que permite alinear subtítulos automáticamente en vídeo o audio en amárico sin herramientas externas de alineación.
-- Dictado en vivo en aplicaciones de escritorio o móviles: la variante de 300M en ONNX INT8 reduce memoria y latencia, y puede ejecutarse en CPU sin PyTorch, lo que encaja en clientes ligeros.
-- Transcripción por lotes de archivos de audio con recursos limitados: el modelo de 1B en FP16 prioriza precisión cuando hay GPU disponible, mientras que el 300M INT8 permite procesar en servidores sin acelerador.
-- Normalización de texto amárico antes de TTS o indexación: el corrector en modo puntuación añade signos sin alterar las palabras, útil para preparar corpus o entradas de síntesis.
-- Corrección de textos mecanografiados: el modo completo corrige ortografía y puntuación en documentos o formularios antes de su publicación.
-- Síntesis de voz personalizada: OmniVoice permite reutilizar prompts de voz a partir de audio de referencia con su transcripción, útil para locuciones consistentes en aplicaciones de accesibilidad o contenido.
-- Integración en pipelines de procesamiento de voz: la combinación de ASR, corrección y TTS permite construir flujos de transcripción, limpieza y re-síntesis dentro de una misma suite con formatos ONNX y PyTorch.
+- Transcripcion de archivos de audio de podcasts y noticias en amárico: el componente ASR genera transcripcion y marcas de tiempo por palabra, lo que permite subtitulado y busqueda dentro del audio.
+- Generacion de subtitulos sincronizados: las marcas de tiempo por palabra facilitan la alineacion de subtitulos en video para contenido en amárico.
+- Locucion automatizada de articulos: el componente de sintesis convierte texto en amárico en voz, util para publicar versiones audio de noticias o boletines.
+- Clonacion de voz para produccion de contenido: con una muestra de referencia se puede generar voz consistente para un narrador o presentador concreto, respetando las condiciones de licencia de cada variante.
+- Edicion de locuciones: el editor de voz permite corregir una grabacion a partir de una transcripcion revisada, util para retocar tomas sin regrabar.
+- Normalizacion y puntuacion de texto en amárico: el corrector prepara textos para TTS o para publicacion, mejorando la legibilidad y la prosodia de entrada.
+- Archivado y busqueda de material audiovisual: la combinacion de ASR y marcas de tiempo permite indexar grandes volumenes de audio en amárico para recuperacion posterior.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +57,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- ASR 1B: FP16 requiere aproximadamente 2 GB de VRAM solo para pesos, más memoria para activaciones; se recomienda GPU con al menos 8 GB para lotes pequeños.
-- ASR 300M: FP16 en torno a 0,6 GB de pesos; la variante ONNX INT8 reduce aún más el uso de memoria y puede ejecutarse en CPU.
-- Corrector: modelo "tiny" con variantes ONNX INT8 y FP32; cabe en CPU y en GPU de gama baja.
-- TTS OmniVoice: requiere el códec Higgs Audio v2 en FP32, lo que incrementa los requisitos frente al backbone; la variante INT8 para CPU sigue necesitando PyTorch para embeddings, muestreo y códec.
-- GPU recomendadas: no especificadas en la información disponible; por tamaño, el ASR 1B es viable en RTX 4090, A100 o H100, y el 300M en GPUs consumer con 4-8 GB.
-- Despliegue: ONNX Runtime para las variantes INT8; PyTorch para FP16/FP32; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a ASR/TTS en este formato).
+- VRAM estimada para inferencia: no disponible; depende del componente y de la variante concreta descargada del bundle.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no determinada; el repositorio incluye pesos ONNX, lo que puede facilitar ejecucion en CPU y GPU, pero no se especifican requisitos.
+- Opciones de despliegue: inferencia mediante las librerias de los componentes (OmniVoice, codigo del corrector y del editor); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el bundle completo ocupa 21,3 GB, por lo que conviene descargar solo las variantes necesarias segun el `manifest.json`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formatos |
-|---|---|---|---|---|---|
-| Ethiopic amharic-ctc (1B) | 1B | no disponible | am | Pesos no comerciales, código MIT | PyTorch FP16, ONNX INT8 |
-| Ethiopic amharic-ctc-300m | 300M | no disponible | am | Pesos no comerciales, código MIT | PyTorch FP16, ONNX INT8 |
-| Meta Omnilingual ASR (base) | no disponible | no disponible | multilingüe | no disponible | no disponible |
-| Whisper (referencia ASR multilingüe) | 39M-1,55B | 30 s de audio | multilingüe | MIT | PyTorch, ONNX, GGML |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ethiopic Studio Models | Bundle ASR + TTS + correccion + codec | am | Terminos por variante (CC BY 4.0 en parte de los pesos) | Hugging Face, 21,3 GB |
+| Meta Omnilingual ASR | ASR multilingue (base de los checkpoints) | Multiples | Apache-2.0 (codigo y modelos base) | Hugging Face / Meta |
+| Kyutai Pocket TTS | TTS | No disponible | CC BY 4.0 y terminos de uso aceptable; fine-tune de amárico no comercial | Hugging Face |
+| Higgs Audio v2 (codec) | Codec de audio | No disponible | Acuerdos Boson y Meta Llama 3 | Hugging Face |
 
-La comparación directa con Whisper es aproximada: Whisper cubre amárico entre sus idiomas, pero no ofrece marcas temporales a nivel de palabra de forma nativa ni variantes específicas para amárico. No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La comparacion directa con alternativas especializadas en amárico no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencias restrictivas: los pesos ASR son de uso no comercial; el corrector es CC BY-NC 4.0; OmniVoice es CC BY-NC; el códec Higgs Audio v2 se rige por la Boson Higgs Audio 2 Community License Agreement. El uso comercial requiere acuerdos adicionales.
-- Cobertura monolingüe: solo se declara soporte para amárico (am), sin datos sobre code-switching ni otros idiomas etíopes.
-- Sin benchmarks publicados: no hay métricas de WER, MOS ni comparativas verificables en la información disponible.
-- Riesgo de alucinación en el corrector: los modelos de corrección de texto pueden introducir cambios no deseados; el modo puntuación está diseñado para preservar palabras, pero no se documenta su tasa de error.
-- Dependencia del códec en TTS: OmniVoice requiere el códec Higgs Audio v2 en FP32, y la variante CPU INT8 sigue necesitando PyTorch, lo que limita el despliegue puramente ONNX.
-- Requisitos de referencia en TTS: la síntesis condicionada exige audio de referencia emparejado con su transcripción exacta, lo que añade complejidad operativa.
-- Sin datos de sesgos: no se documentan sesgos conocidos ni evaluaciones de robustez.
-- Fecha de creación futura en los metadatos (2026-11-13): conviene verificar la vigencia y el estado del repositorio antes de adoptarlo.
+- Cobertura linguistica limitada al amárico; no se documentan otros idiomas.
+- No se han publicado datos de arquitectura, parametros ni contexto, lo que dificulta estimar rendimiento y coste de despliegue.
+- Riesgo de alucinacion y errores propios de sistemas ASR y TTS: transcripciones incorrectas en audio ruidoso o con acentos no representados en el entrenamiento, y prosodia o pronunciacion imperfecta en la sintesis.
+- Sesgos potenciales derivados del corpus de entrenamiento (podcasts y noticias), que puede sobrerrepresentar determinados registros y voces.
+- La licencia es especifica por variante: el fine-tune de amárico de Pocket TTS es no comercial; el codec esta sujeto a los acuerdos de Boson AI y de Meta Llama 3; conviene revisar `MODEL_LICENSES.md` y los ficheros de licencia antes de un uso comercial.
+- La clonacion de voz plantea riesgos de suplantacion y requiere consentimiento de la persona cuya voz se replica, ademas de cumplir los terminos de uso aceptable aplicables.
+- El bundle exige mantener las carpetas de variante juntas y verificar las sumas SHA-256 del manifiesto para garantizar la integridad de los componentes compartidos.
+- No se documentan procesos de moderacion, filtros de contenido ni garantias de calidad en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ethiopic/ethiopic-studio-models
-- Licencias (sección del README): https://huggingface.co/ethiopic/ethiopic-studio-models/blob/main/README.md#licenses
-- Códec Higgs Audio v2 (licencia): https://huggingface.co/bosonai/higgs-audio-v2-tokenizer/blob/main/LICENSE
-- Meta Omnilingual ASR: no disponible en la información proporcionada
-- Paper, blog o demo de Ethiopic Studio Models: no disponible en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/ethiopic/ethiopic-studio-models
+- Licencias de pesos de EthiopicAI: https://huggingface.co/ethiopic/ethiopic-studio-models/blob/main/MODEL_LICENSES.md
+- Terminos de Pocket TTS: https://huggingface.co/ethiopic/ethiopic-studio-models/blob/main/LICENSES/Pocket-TTS-terms.txt
+- Repositorio del corrector de texto en amárico: https://github.com/ethiopicai/amharic-text-corrector
+- Pocket TTS de Kyutai: https://huggingface.co/kyutai/pocket-tts
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

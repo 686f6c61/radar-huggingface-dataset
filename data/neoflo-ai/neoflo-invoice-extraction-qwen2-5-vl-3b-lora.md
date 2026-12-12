@@ -2,85 +2,120 @@
 
 ## Resumen
 
-NeoFlo-Invoice-Extraction-Qwen2.5-VL-3B-LoRA es un adaptador LoRA publicado por NeoFlo-AI sobre el modelo base Qwen/Qwen2.5-VL-3B-Instruct, un modelo de lenguaje y visión de 3.000 millones de parámetros desarrollado por Alibaba Qwen. El adaptador está especializado en la extracción de información estructurada a partir de facturas, dentro del ámbito de la inteligencia documental (document intelligence). El repositorio contiene únicamente los pesos del adaptador en formato safetensors (0,2 GB), no el modelo completo.
+NeoFlo-Invoice-Extraction-Qwen2.5-VL-3B-LoRA es un adaptador LoRA de tipo vision-language desarrollado por NeoFlo-AI sobre el modelo base Qwen/Qwen2.5-VL-3B-Instruct. Su proposito es la extraccion estructurada de informacion de facturas comerciales: recibe imagenes de paginas de factura (PDF renderizado o PNG/JPG) y devuelve un objeto JSON plano con 15 campos de cadena de texto. No es un modelo autonomo: el repositorio contiene unicamente los pesos del adaptador (`adapter_model.safetensors`, ~164 MB) y su configuracion, que deben cargarse sobre el modelo base de 3B parametros.
 
-El modelo resuelve el problema de convertir facturas en formato imagen a datos estructurados (campos como emisor, receptor, importes, fechas o líneas de detalle) sin necesidad de reentrenar un VLM completo. Al apoyarse en un modelo base de 3B, el coste de inferencia y de despliegue es bajo en comparación con alternativas de mayor tamaño, lo que lo hace atractivo para pipelines de procesamiento documental de alto volumen.
+El modelo aborda el problema de la inteligencia documental en el ambito de facturacion, sustituyendo el pipeline clasico de OCR mas reglas o modelos de extraccion por una aproximacion nativa de imagen: la pagina de la factura se procesa directamente como imagen, de modo que los PDF escaneados y los digitales siguen la misma ruta sin un paso OCR separado. El esquema de salida es fijo y plano: siempre las mismas 15 claves con valores de cadena, y los campos no encontrados se devuelven como cadena vacia en lugar de `null`.
 
-La relevancia de esta ficha es limitada por la escasez de información pública: el repositorio no registra descargas ni interacciones, la model card es mínima y no se han publicado benchmarks ni detalles del dataset de entrenamiento. La licencia es qwen-research, lo que restringe el uso comercial.
+Es relevante por su tamano reducido y su caracter autoalojable: 3B de parametros mas un adaptador de ~164 MB permiten ejecucion en una sola GPU sin llamadas a APIs externas. La licencia es qwen-research (no comercial), orientada a investigacion y evaluacion. El modelo esta publicado con 37 descargas y 3 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un transformer vision-language (Qwen2.5-VL-3B-Instruct) |
-| Parametros totales | No disponible para el adaptador; el modelo base tiene 3.000 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base, sin confirmar) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | qwen-research (uso no comercial) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Vision-language transformer (hereda la de Qwen2.5-VL-3B-Instruct) con adaptador LoRA (PEFT) |
+| Parametros totales | 3B (modelo base) + adaptador LoRA de ~164 MB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en la model card (el adaptador se distribuye en safetensors) |
+| Idiomas soportados | en (ingles) |
+| Licencia | qwen-research (Qwen RESEARCH LICENSE AGREEMENT); uso no comercial |
+| Formato de pesos | safetensors (adaptador PEFT: `adapter_model.safetensors` + `adapter_config.json`) |
+| Rank / alpha / dropout LoRA | r=16, alpha=32, dropout=0.05, sin bias |
+| Modulos objetivo | capas de proyeccion de atencion y MLP, tanto en el codificador visual como en el modelo de lenguaje |
+| Paginas por factura | hasta 10 en una peticion; mejor precision hasta 4 paginas |
+| Checkpoint publicado | epoca 2 de 6 (menor error de validacion) |
+| Tamano del repo | 0.2 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye mediante PEFT (LoRA) sobre Qwen2.5-VL-3B-Instruct, un modelo vision-language que combina un codificador visual con un transformer de lenguaje. El adaptador modifica un subconjunto de pesos del modelo base para especializarlo en la tarea de extracción de facturas, manteniendo congelado el resto del modelo. El repositorio solo distribuye los pesos del adaptador, por lo que es necesario cargar el modelo base Qwen/Qwen2.5-VL-3B-Instruct para su uso.
+El adaptador se aplica sobre Qwen2.5-VL-3B-Instruct, un modelo vision-language que combina un codificador visual con un modelo de lenguaje transformer. El ajuste se realiza con LoRA (PEFT) con rank 16 y alpha 32, dropout 0.05 y sin bias, aplicando las matrices de bajo rango sobre las capas de proyeccion de atencion y MLP tanto del codificador visual como del modelo de lenguaje. Esto implica que la adaptacion afecta tanto a la representacion visual de la factura como a la generacion del JSON de salida.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de facturas, el uso de RLHF/DPO ni innovaciones técnicas específicas del adaptador. La model card no documenta hiperparámetros de entrenamiento (rango LoRA, alpha, capas objetivo) ni el procedimiento de anotación de datos.
+La tarea de entrenamiento es la extraccion de 15 campos estructurados (metadatos de factura, datos del proveedor, informacion financiera e informacion fiscal) en un unico objeto JSON plano. No se extraen lineas de detalle (line items). El checkpoint publicado corresponde a la epoca 2 de 6, seleccionada por menor error de validacion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Extracción de información estructurada de facturas en formato imagen (image-text-to-text).
-- Procesamiento de documentos con componente visual, apoyado en el codificador de visión del modelo base.
-- Generación de texto descriptivo o estructurado a partir de la imagen de una factura.
-- Capacidades heredadas del modelo base Qwen2.5-VL-3B-Instruct (no verificadas específicamente para este adaptador).
-- Soporte de tool calling y agentes: no documentado para este adaptador.
-- Capacidades multilingües: la model card declara únicamente inglés.
-- Modo thinking, visión general o audio: no documentado.
+- Extraccion estructurada de 15 campos de facturas a partir de imagenes de pagina: `invoice_number`, `invoice_date`, `due_date`, `vendor_name`, `vendor_address`, `vendor_vat_id`, `customer_name`, `customer_address`, `currency`, `amount_before_vat`, `vat_or_gst_amount`, `amount_after_vat`, `vendor_bank_name`, `vendor_bank_account_number` y `vendor_bank_swift`.
+- Salida JSON plana y fija: todas las respuestas contienen las mismas 15 claves con valores de cadena; los campos ausentes se devuelven como `""`, nunca como `null`.
+- Procesamiento nativo de imagen: lee paginas de factura renderizadas directamente, sin paso OCR separado, de modo que facturas escaneadas y digitales usan la misma ruta.
+- Entrada multipagina: acepta hasta 10 paginas por factura en una sola peticion.
+- Capacidades heredadas del modelo base Qwen2.5-VL-3B-Instruct (vision y lenguaje), si bien el ajuste esta especializado en la tarea de extraccion.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Digitalización de facturas de proveedores: el adaptador procesa la imagen de la factura y devuelve los campos clave (número, fecha, importes, NIF) para su volcado en un ERP, reduciendo la introducción manual.
-- Automatización de cuentas por pagar: integración en un pipeline que recibe facturas por correo, extrae los datos y los valida contra órdenes de compra, aprovechando el bajo coste de un modelo de 3B para alto volumen.
-- Extracción de líneas de detalle: obtención de conceptos, cantidades y precios por línea para conciliación contable, tarea que requiere comprensión de tablas en la imagen.
-- Gestión de gastos: procesamiento de tickets y facturas simplificadas en aplicaciones de reembolso, con el adaptador como extractor previo a la revisión humana.
-- Enriquecimiento de archivos documentales: indexación de facturas históricas escaneadas para búsqueda posterior por campos estructurados.
-- Prototipado rápido de soluciones de inteligencia documental: al ser un adaptador LoRA pequeño (0,2 GB), permite experimentar con un VLM de 3B en entornos con recursos limitados antes de escalar a modelos mayores.
+- Automatizacion de cuentas por pagar: el modelo extrae los 15 campos de cada factura recibida y genera el JSON que alimenta el sistema de registro contable, eliminando la introduccion manual y el pipeline OCR previo.
+- Procesamiento de facturas escaneadas y digitales en una unica ruta: al leer la pagina como imagen, una misma integracion maneja PDF digitales renderizados y escaneos sin logica condicional por tipo de documento.
+- Validacion y conciliacion de datos bancarios: la extraccion de `vendor_bank_name`, `vendor_bank_account_number` y `vendor_bank_swift` permite cotejar los datos de pago contra el maestro de proveedores antes de autorizar una transferencia.
+- Gestion fiscal y de IVA/GST: los campos `amount_before_vat`, `vat_or_gst_amount` y `amount_after_vat` facilitan el calculo y la verificacion de impuestos en procesos de declaracion o auditoria.
+- Despliegue autoalojado en entornos con requisitos de privacidad: al ejecutarse en una sola GPU sin llamadas externas, es adecuado para procesar facturas con datos sensibles dentro de la infraestructura propia.
+- Extraccion por lotes en investigacion y evaluacion: con 3B de parametros y un adaptador de ~164 MB, permite montar pipelines de evaluacion reproducibles sobre corpus de facturas sin coste de API.
+- Enriquecimiento de repositorios documentales: la salida JSON fija simplifica la indexacion y busqueda de facturas por proveedor, fecha, importe o divisa en sistemas de gestion documental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion sobre 200 facturas y 3.075 instancias de campo (algunas facturas contienen mas de un valor de referencia para un mismo campo, por ejemplo dos cuentas bancarias).
+
+| Metrica | Valor |
+|---|---|
+| Field accuracy | 83,0% |
+| Exact-match accuracy | 79,9% |
+| Precision | 85,8% |
+| Recall | 96,0% |
+| F1 | 90,6% |
+| Tasa de alucinacion | 2,95% |
+| Facturas con todos los campos correctos | 27,0% (54/200) |
+
+Resultados por campo:
+
+| Campo | Field accuracy | Precision | Recall | F1 | Alucinacion |
+|---|---|---|---|---|---|
+| `due_date` | 95,0% | 95,5% | 95,7% | 95,6% | 5,6% |
+| `currency` | 91,8% | 99,0% | 96,9% | 97,9% | 4,5% |
+| `vendor_name` | 91,5% | 91,5% | 100,0% | 95,6% | 0,0% |
+| `customer_name` | 88,5% | 88,5% | 100,0% | 93,9% | 0,0% |
+| `invoice_date` | 88,5% | 92,6% | 96,4% | 94,4% | 1,1% |
+| `vendor_bank_swift` | 85,6% | 72,6% | 77,3% | 74,8% | 3,8% |
+| `customer_address` | 85,5% | 86,3% | 97,9% | 91,7% | 0,0% |
+| `vendor_address` | 83,0% | 84,0% | 100,0% | 91,3% | 1,5% |
+| `vat_or_gst_amount` | 81,6% | 88,8% | 96,4% | 92,5% | 5,1% |
+| `vendor_bank_name` | 79,8% | 87,8% | 86,6% | 87,2% | 7,5% |
+| `amount_before_vat` | 78,2% | 81,2% | 97,0% | 88,4% | 1,0% |
+| `invoice_number` | 78,0% | 79,6% | 99,5% | 88,4% | 1,5% |
+| `vendor_vat_id` | 78,0% | 89,2% | 93,3% | 91,2% | 12,0% |
+| `amount_after_vat` | 77,7% | 80,7% | 97,0% | 88,1% | 1,0% |
+| `vendor_bank_account_number` | 64,7% | 58,5% | 87,2% | 70,1% | 6,1% |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma específica para el adaptador; el modelo base de 3B requiere aproximadamente 6-8 GB en FP16 y menos en cuantizaciones de 8 o 4 bits (estimación general, no confirmada por el autor).
-- GPU recomendadas: no documentadas por el autor. Por el tamaño del modelo base, cabría en GPUs consumer como RTX 3060 de 12 GB o superiores en FP16, y en RTX 4090 con margen amplio.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del modelo base de 3B, aunque no está confirmado por el autor.
-- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base con librerías compatibles (transformers + peft). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI con este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 3B parametros y el adaptador anade ~164 MB, por lo que cabe en una unica GPU. El calculo exacto depende de la precision y del numero de paginas procesadas.
+- GPU recomendadas: una sola GPU; no se detallan modelos concretos en la model card.
+- Cabe en GPU de consumo: si, segun la model card ("runs on a single GPU"), aunque no se especifican modelos concretos.
+- Opciones de despliegue: no disponible en la informacion proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NeoFlo-Invoice-Extraction-Qwen2.5-VL-3B-LoRA | 3B (base) + adaptador | No disponible | Extraccion de facturas | qwen-research (no comercial) | Hugging Face, 0 descargas |
-| Qwen2.5-VL-3B-Instruct (base) | 3B | No disponible en esta ficha | Vision-language general | qwen-research | Hugging Face, ampliamente usado |
-| Alternativas de extraccion documental | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de información suficiente para comparar con otros adaptadores especializados en extracción de facturas.
+No se han publicado comparativas con modelos similares en la informacion disponible. Como referencia, el modelo base es Qwen/Qwen2.5-VL-3B-Instruct, sobre el que se aplica este adaptador; no se dispone de datos de rendimiento de alternativas de extraccion de facturas para comparar parametros, contexto, rendimiento ni licencia.
 
 ## Limitaciones y advertencias
 
-- La licencia qwen-research restringe el uso comercial; es imprescindible revisar los términos del modelo base antes de cualquier despliegue en producción.
-- El adaptador solo se distribuye como pesos LoRA; requiere descargar y cargar el modelo base Qwen2.5-VL-3B-Instruct.
-- La model card declara únicamente inglés, lo que limita su uso con facturas en castellano u otros idiomas sin validación adicional.
-- No hay información sobre el dataset de entrenamiento, por lo que se desconoce la cobertura de formatos de factura, países o tipos de documento.
-- Riesgo de alucinación inherente a los modelos generativos: los campos extraídos deben validarse contra reglas de negocio antes de su uso contable.
-- Sin benchmarks ni métricas de precisión publicadas; no se puede evaluar su fiabilidad frente a alternativas.
-- Repositorio sin descargas ni interacciones: no hay evidencia de uso en producción ni de mantenimiento activo.
-- Sesgos conocidos: no documentados.
+- Licencia qwen-research: uso no comercial unicamente, para investigacion y evaluacion. No apto para produccion comercial sin autorizacion adicional.
+- No es un modelo autonomo: requiere cargar el adaptador sobre Qwen/Qwen2.5-VL-3B-Instruct; los pesos del repositorio son solo el adaptador.
+- Esquema fijo de 15 campos: no se extraen lineas de detalle (line items) y no admite campos adicionales sin reentrenamiento.
+- Precision limitada: 83,0% de field accuracy y solo 27,0% de facturas con todos los campos correctos; el campo `vendor_bank_account_number` es el mas debil (64,7% de field accuracy, 58,5% de precision).
+- Riesgo de alucinacion: tasa global del 2,95%, con picos del 12,0% en `vendor_vat_id` y 7,5% en `vendor_bank_name`.
+- Limite de paginas: hasta 10 paginas por peticion, con mejor precision en facturas de hasta 4 paginas.
+- Idioma: solo ingles segun la model card.
+- Campos ausentes: se devuelven como cadena vacia (`""`), lo que exige que el consumidor distinga entre campo ausente y campo no encontrado.
+- No se dispone de informacion sobre sesgos, contexto maximo ni comportamiento fuera del dominio de facturas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NeoFlo-AI/NeoFlo-Invoice-Extraction-Qwen2.5-VL-3B-LoRA
+- Modelo en Hugging Face: https://huggingface.co/NeoFlo-AI/NeoFlo-Invoice-Extraction-Qwen2.5-VL-3B-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct/blob/main/LICENSE
+- No se han encontrado en la busqueda web enlaces adicionales relevantes al modelo (los resultados obtenidos corresponden a un producto no relacionado).

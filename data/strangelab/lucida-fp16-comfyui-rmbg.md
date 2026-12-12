@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Lucida-FP16-ComfyUI-RMBG es un paquete de pesos cuantizados a FP16 del modelo de segmentación Lucida (egeorcun/lucida), publicado por el usuario strangelab con el objetivo específico de integrarse en el nodo BiRefNet (RMBG) de la extensión ComfyUI-RMBG. No se trata de un modelo entrenado desde cero, sino de una redistribución optimizada en tamaño del checkpoint original, orientada a la eliminación de fondos y la generación de máscaras alfa en flujos de trabajo de ComfyUI.
+Lucida-FP16-ComfyUI-RMBG es una redistribución cuantizada a FP16 del modelo de segmentación de imagen Lucida (egeorcun/lucida), publicada por el usuario strangelab. No es un modelo nuevo entrenado desde cero, sino un empaquetado optimizado de los pesos de Lucida en precisión float16 con los buffers enteros preservados, pensado para su uso directo en el nodo BiRefNet (RMBG) de la extensión ComfyUI-RMBG. El objetivo es reducir el tamaño de descarga manteniendo paridad de salida píxel a píxel con el modelo original.
 
-El paquete reduce el peso del archivo de 884,9 MB a 444,5 MB (un 49,8% menos) almacenando los pesos en coma flotante a precisión FP16 y preservando los buffers enteros. Según la model card, reproduce cada píxel RGBA del Lucida original en las 18 imágenes de prueba, incluyendo objetos transparentes y controles opacos. Está pensado para ejecutarse en el nodo BiRefNet de ComfyUI-RMBG, que ya opera Lucida en FP16 internamente.
+El paquete ocupa 444,5 MB frente a los 884,9 MB del fichero original instalado, lo que supone una reducción del 49,8 %. Según la model card, en las 18 imágenes de prueba del conjunto de ComfyUI-RMBG la salida RGBA fue idéntica a la del Lucida original, incluyendo objetos transparentes y controles opacos. La arquitectura subyacente es BiRefNet, una red de segmentación de imagen de alta resolución orientada a la eliminación de fondos y a la generación de máscaras alfa (alpha matting).
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue para una arquitectura BiRefNet concreta, con licencia MIT y un pipeline de segmentación de imágenes. No aporta capacidades nuevas respecto al modelo base, sino una distribución más ligera y verificada para un caso de uso muy específico dentro del ecosistema ComfyUI.
+Es relevante para flujos de trabajo de edición de imagen y generación de máscaras en ComfyUI, especialmente en entornos con recursos limitados como Apple silicon con Metal, donde el ahorro de espacio y la precisión FP16 son ventajosos. La licencia es MIT, lo que facilita su integración en proyectos comerciales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BiRefNet (modelo base: egeorcun/lucida) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión/segmentación) |
-| Tipos de cuantización | FP16 (pesos en coma flotante a media precisión; buffers enteros preservados) |
+| Arquitectura | BiRefNet (red de segmentación de imagen de alta resolución) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | FP16 (float16) con buffers enteros preservados |
 | Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (Lucida.safetensors) + config.json |
-| Tamaño del repositorio | 0,4 GB (archivo de pesos: 444,5 MB) |
-| Pipeline | image-segmentation |
-| Librería | birefnet |
-| Modelo base | egeorcun/lucida (relación: quantized) |
+| Formato de pesos | safetensors (config.json + Lucida.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Lucida, un modelo de segmentación de imágenes basado en la arquitectura BiRefNet, especializado en eliminación de fondos y matting alfa (generación de máscaras con transparencia). BiRefNet es una arquitectura de segmentación de alta resolución diseñada para producir máscaras de alta calidad en bordes finos y objetos con transparencia, como pelo, cristal o tejidos.
+El modelo base es Lucida, construido sobre la arquitectura BiRefNet, una red neuronal convolucional/transformer diseñada para segmentación de imagen de alta resolución y generación de máscaras alfa con bordes finos. BiRefNet se caracteriza por su capacidad de procesar imágenes a resolución completa mediante módulos de atención bidireccional y refinamiento progresivo, lo que permite separar objetos del fondo con precisión subpíxel, incluyendo detalles como cabello, transparencias y bordes difusos.
 
-Este repositorio concreto no entrena ni ajusta el modelo: es una conversión de precisión. El autor indica que el nodo ComfyUI-RMBG ya ejecuta Lucida en FP16, por lo que este paquete simplemente almacena los pesos a esa precisión para reducir el tamaño de descarga, manteniendo los buffers enteros intactos. No se proporcionan datos sobre el número de tokens, composición del dataset, ni procesos de RLHF/DPO del modelo base en la información disponible. La model card menciona un benchmark de paridad de píxeles realizado en Apple silicon (Metal) comparando la salida RGBA con el Lucida original en 18 imágenes.
+Esta versión concreta no introduce cambios arquitectónicos ni reentrenamiento: es una conversión de precisión de los pesos de Lucida a FP16, conservando los buffers enteros en su tipo original. La model card indica que el nodo ComfyUI-RMBG ya ejecuta Lucida en FP16, por lo que este paquete simplemente almacena los pesos en esa misma precisión, sin pérdida de calidad en la inferencia. No se dispone de información sobre el dataset de entrenamiento original de Lucida ni sobre el número de tokens o imágenes utilizadas, ya que esa información corresponde al modelo base y no se detalla en la model card proporcionada.
 
 ## Capacidades
 
-- Eliminación de fondos de imágenes con generación de máscara alfa.
-- Matting alfa de alta calidad, incluyendo objetos transparentes (cristal, etc.).
-- Producción de salida RGBA con canal alfa para composición.
-- Segmentación de imágenes de alta resolución (arquitectura BiRefNet).
+- Eliminación de fondos de imágenes con generación de máscara alfa (canal de transparencia).
+- Segmentación de imagen de alta resolución con bordes finos (alpha matting).
+- Generación de máscaras alfa para objetos con transparencias (cristal, humo, etc.).
+- Producción de salida RGBA con canal alfa correcto, verificada píxel a píxel contra el modelo original.
 - Integración directa en el nodo BiRefNet (RMBG) de ComfyUI-RMBG.
-- Ejecución en FP16 con paridad de píxeles verificada frente al modelo original.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de visión, no de lenguaje).
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá de la segmentación.
+- Compatibilidad con flujos de trabajo de ComfyUI para edición y composición de imagen.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo exclusivamente de visión/segmentación).
 
 ## Casos de uso
 
-- Eliminación de fondos en lote dentro de ComfyUI: el paquete se instala en el nodo BiRefNet (RMBG) y permite procesar imágenes con ajustes de máscara por defecto y fondo alfa, reduciendo el peso de descarga a la mitad.
-- Preparación de assets para diseño gráfico: generar máscaras alfa de productos, retratos o recortes para composición posterior en herramientas de diseño, aprovechando la salida RGBA.
-- Extracción de objetos transparentes: el modelo reproduce la salida del Lucida original en objetos con transparencia, útil para cristal, botellas o materiales translúcidos en catálogos de producto.
-- Pipelines de e-commerce: automatizar el recorte de fondos de imágenes de producto antes de publicarlas, con un modelo MIT y un tamaño de archivo que facilita su distribución en entornos de producción.
-- Integración en flujos de trabajo de generación de imágenes: usar la máscara alfa como entrada para composición o inpainting en ComfyUI, encadenando el nodo RMBG con otros nodos del grafo.
-- Despliegue en equipos con almacenamiento limitado: al ocupar 444,5 MB frente a 884,9 MB, es adecuado para entornos con restricciones de disco o para distribuir el modelo junto con una extensión de ComfyUI.
-- Pruebas de paridad y validación: útil como referencia para verificar que una conversión FP16 reproduce la salida del modelo original en un conjunto de imágenes de control.
+- Eliminación de fondos en lote para catálogos de producto: el modelo genera máscaras alfa precisas que permiten recortar productos y colocarlos sobre fondos neutros o transparentes, con salida RGBA lista para composición.
+- Generación de máscaras para edición fotográfica en ComfyUI: se integra en el nodo BiRefNet (RMBG) para producir máscaras de selección que alimentan pipelines de retoque, sustitución de fondo o composición multicapa.
+- Preparación de assets para diseño gráfico: la salida con canal alfa transparente permite exportar recortes directamente a herramientas de diseño sin postprocesado manual.
+- Segmentación de objetos transparentes (cristal, botellas, humo): la model card verifica paridad de salida en imágenes con transparencias, lo que lo hace adecuado para casos donde otros modelos fallan en el canal alfa.
+- Automatización de flujos de postproducción en vídeo o imagen fija: al ejecutarse dentro de ComfyUI, puede encadenarse con otros nodos para procesar secuencias de imágenes de forma programática.
+- Despliegue en entornos con recursos limitados (Apple silicon con Metal): el tamaño reducido (444,5 MB) y la precisión FP16 facilitan su uso en equipos consumer sin GPU dedicada de gran VRAM.
 
 ## Benchmarks y rendimiento
 
-La model card reporta un benchmark de paridad de píxeles, no de métricas de segmentación estándar (IoU, F1, etc.). Los datos disponibles son:
+La model card proporciona datos de comparación entre el fichero original y esta versión FP16, medidos en Apple silicon Metal con el nodo BiRefNet de ComfyUI-RMBG:
 
-| Prueba | Resultado |
-|---|---|
-| Imágenes de prueba | 18 (incluye objetos transparentes y controles opacos) |
-| Paridad RGBA con Lucida original | Reproducción de todos los píxeles RGBA en las 18 imágenes |
-| Tamaño del archivo | 444,5 MB frente a 884,9 MB (49,8% menor) |
-| Entorno de prueba | Apple silicon (Metal) |
+| Metrica | Lucida original (stock) | Lucida FP16 (este paquete) |
+|---|---|---|
+| Tamano del fichero instalado | 884,9 MB | 444,5 MB |
+| Reduccion de tamano | — | 49,8 % |
+| Imagenes con salida RGBA identica | — | 18/18 |
 
-No se han publicado resultados de benchmarks de segmentación (mIoU, S-measure, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (mIoU, F1, etc.) en la información disponible. Los datos anteriores solo reflejan tamaño y paridad de salida, no calidad absoluta de segmentación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño de pesos (444,5 MB en FP16) sugiere un consumo moderado, apto para GPUs de consumo, aunque no se confirma en la model card.
-- GPU recomendadas: no disponible. La única prueba documentada se realizó en Apple silicon con Metal.
-- Compatibilidad con GPU de consumo: probable dado el tamaño del checkpoint, pero no confirmado en la información disponible.
-- Opciones de despliegue: nodo BiRefNet (RMBG) de ComfyUI-RMBG; el autor indica que para flujos nativos de RemoveBackground o Transformers deben usarse los pesos separados documentados por el autor del modelo base.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del fichero de pesos es de 444,5 MB, por lo que la huella en memoria es moderada y cabe en GPUs consumer con 4-6 GB de VRAM.
+- GPU recomendadas: no especificadas en la model card; el test de referencia se realizó en Apple silicon con Metal (no en GPU NVIDIA).
+- Cabe en GPU consumer: sí, por el tamaño reducido de los pesos (444,5 MB en FP16).
+- Opciones de despliegue: ComfyUI con la extensión ComfyUI-RMBG (nodo BiRefNet/RMBG). La model card indica que para flujos nativos de RemoveBackground o Transformers se deben usar los pesos documentados por el autor original, no este paquete.
+- Latencia y throughput: no disponibles. El test reportado mide tamaño de descarga y paridad de píxeles, no velocidad de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Lucida-FP16-ComfyUI-RMBG | no disponible | no aplica | MIT | Hugging Face (33 descargas) | Conversión FP16 para ComfyUI-RMBG |
-| egeorcun/lucida (original) | no disponible | no aplica | no disponible en la información | Hugging Face | Modelo base sin cuantizar; archivo de 884,9 MB |
-| BiRefNet_HR (ZhengPeng7) | no disponible | no aplica | no disponible en la información | Hugging Face | Arquitectura BiRefNet de referencia citada por el autor |
+| Lucida-FP16-ComfyUI-RMBG (este) | no disponible | no aplica | MIT | Hugging Face (38 descargas) | Empaquetado FP16 de Lucida para ComfyUI-RMBG |
+| egeorcun/lucida (original) | no disponible | no aplica | no disponible en la informacion | Hugging Face | Modelo base sin cuantizar; mayor tamano (884,9 MB instalado) |
+| BiRefNet_HR (ZhengPeng7) | no disponible | no aplica | no disponible en la informacion | Hugging Face | Arquitectura BiRefNet de alta resolucion referenciada por la model card |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo (mIoU, F1) entre estos modelos en la información proporcionada, por lo que la comparativa se limita a tamaño, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de despliegue, no un modelo nuevo: sus capacidades son las del Lucida original, sin mejoras funcionales.
-- Dirigido exclusivamente al nodo BiRefNet (RMBG) de ComfyUI-RMBG; no está pensado para flujos nativos de RemoveBackground o Transformers, que requieren los pesos separados del autor.
-- La paridad de píxeles se verificó en 18 imágenes y en Apple silicon (Metal); no hay garantía documentada de comportamiento idéntico en otras plataformas o GPUs.
-- No se han publicado métricas de calidad de segmentación (IoU, S-measure) en la información disponible, solo paridad frente al original.
-- Riesgo de sesgos y alucinaciones: no documentado en la información disponible; al ser un modelo de segmentación, el riesgo se traduce en máscaras incorrectas en casos límite (bordes finos, transparencias complejas).
-- Restricciones de licencia: MIT, lo que permite uso comercial, pero conviene verificar la licencia del modelo base egeorcun/lucida, no confirmada en la información disponible.
-- El repositorio tiene un número muy bajo de descargas (33) y cero likes, lo que limita la validación comunitaria.
-- Para producción, se recomienda validar la salida en el hardware objetivo antes de sustituir el archivo original.
+- Es un empaquetado cuantizado, no un modelo nuevo: su calidad depende enteramente del modelo base Lucida; no mejora ni altera las capacidades de segmentación.
+- La paridad de salida se verificó en 18 imágenes concretas del conjunto de prueba de ComfyUI-RMBG; no hay garantía de paridad píxel a píxel en todos los casos posibles.
+- Dirigido específicamente al nodo BiRefNet (RMBG) de ComfyUI-RMBG; para flujos nativos de RemoveBackground o Transformers se deben usar los pesos del autor original.
+- No se han publicado métricas estándar de segmentación (mIoU, F1, etc.) en la información disponible.
+- Riesgo de sesgos y alucinaciones: no disponible en la información proporcionada; al ser un modelo de segmentación, el riesgo se traduce en máscaras incorrectas en imágenes fuera de distribución.
+- Limitaciones de idioma: no aplica (modelo de imagen sin procesamiento de lenguaje).
+- Licencia MIT: permite uso comercial, pero se recomienda verificar la licencia del modelo base Lucida (no confirmada en la información disponible) antes de redistribuir.
+- El repositorio tiene pocas descargas (38) y ningún "like", lo que sugiere validación comunitaria limitada.
 
 ## Enlaces
 
-- [Hugging Face: strangelab/Lucida-FP16-ComfyUI-RMBG](https://huggingface.co/strangelab/Lucida-FP16-ComfyUI-RMBG)
-- [Modelo base: egeorcun/lucida](https://huggingface.co/egeorcun/lucida)
-- [Arquitectura BiRefNet: ZhengPeng7/BiRefNet_HR](https://huggingface.co/ZhengPeng7/BiRefNet_HR)
-- [Nodo ComfyUI-RMBG (1038lab)](https://github.com/1038lab/ComfyUI-RMBG)
-- [Sección Lucida del nodo ComfyUI-RMBG](https://github.com/1038lab/ComfyUI-RMBG#lucida)
-- [Benchmark de paridad (benchmark.json)](https://huggingface.co/strangelab/Lucida-FP16-ComfyUI-RMBG/blob/main/benchmark.json)
+- Hugging Face (este modelo): https://huggingface.co/strangelab/Lucida-FP16-ComfyUI-RMBG
+- Modelo base Lucida: https://huggingface.co/egeorcun/lucida
+- Arquitectura BiRefNet: https://huggingface.co/ZhengPeng7/BiRefNet_HR
+- Repositorio ComfyUI-RMBG: https://github.com/1038lab/ComfyUI-RMBG
+- Nodo nativo ComfyUI-RMBG (sección Lucida): https://github.com/1038lab/ComfyUI-RMBG#lucida
+- Pesos BiRefNet para ComfyUI-RMBG: https://huggingface.co/1038lab/BiRefNet
+- Datos de benchmark y setup de prueba: benchmark.json (referenciado en la model card, dentro del repositorio)

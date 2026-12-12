@@ -2,97 +2,90 @@
 
 ## Resumen
 
-`ui2vibe-mcp` no es un modelo de lenguaje, sino un servidor del Model Context Protocol (MCP) desarrollado por KR-PRO-Labs y publicado en Hugging Face bajo el identificador `fsafaw34r/ui2vibe-mcp`. Su funcion es actuar como capa de absorcion de interfaces de usuario: recibe referencias frontend (HTML, CSS, Tailwind, JSX/TSX, SFC de Vue o instantaneas del DOM computado) y las destila en tokens de diseno, esqueletos de layout responsivos, ecuaciones fisicas de movimiento y componentes listos para produccion en multiples frameworks.
+`ui2vibe-mcp` no es un modelo de lenguaje, sino un servidor del Model Context Protocol (MCP) publicado en Hugging Face bajo el identificador `fsafaw34r/ui2vibe-mcp`. Lo desarrolla KR-PRO-Labs (cuenta `@sjdhfjdj30-hash`) y su funcion es actuar como capa de absorcion de interfaces de usuario: recibe referencias de UI (HTML, CSS, Tailwind, JSX/TSX, SFC de Vue o snapshots del DOM computado) y las destila en tokens de diseno, esqueletos de layout responsivos, fisica de movimiento y componentes listos para produccion en multiples frameworks.
 
-El proyecto se presenta como la contraparte frontend de `clonevibe-mcp`, orientada al flujo de trabajo que el autor denomina "vibe coding": absorcion rapida de referencias visuales para integrarlas en un proyecto anfitrion sin dependencias externas de librerias de UI. Esta implementado en Node.js (version estricta ESM, requiere Node >= 20) y expone seis herramientas MCP y dos recursos integrados.
+El repositorio se presenta como la contraparte frontend de `clonevibe-mcp`, una herramienta del mismo autor centrada en extraer algoritmos de backend. La implementacion declarada es un paquete Node.js (requiere version 20 o superior, con ESM estricto en Node 22) que expone seis herramientas MCP y dos recursos integrados. No incluye pesos, no entrena ningun modelo y no genera texto de forma autonoma: la inteligencia la aporta el cliente MCP que lo invoca (por ejemplo, un asistente de codigo).
 
-La relevancia actual del proyecto reside en su encaje en el ecosistema MCP 1.0.4, el estandar impulsado por Anthropic para conectar asistentes de IA con herramientas externas. No obstante, la ficha de Hugging Face no contiene pesos, configuracion de modelo ni datos de entrenamiento: es un repositorio de codigo, no un modelo entrenado, por lo que las secciones de arquitectura neuronal, benchmarks y requisitos de GPU no aplican en sentido estricto y se documentan como no disponibles.
+Su relevancia actual radica en el auge del "vibe coding" y de los agentes de desarrollo que necesitan integrar disenos de referencia sin arrastrar dependencias de librerias UI. La ficha se ha elaborado a partir de la model card publicada; los campos no cubiertos en ella se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Servidor MCP (Model Context Protocol) en Node.js con ESM estricto; no es un modelo neuronal |
+| Arquitectura | Servidor MCP (Node.js, ESM estricto) con pipeline de 6 herramientas; no es un modelo neuronal |
 | Parametros totales | no disponible (no aplica) |
 | Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica; el contexto lo aporta el cliente MCP) |
+| Longitud de contexto | no disponible (no aplica) |
 | Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible en la ficha de Hugging Face; la documentacion del proyecto esta en ingles y coreano |
-| Licencia | MIT (segun el README del proyecto); la ficha de Hugging Face no declara licencia |
-| Formato de pesos | no disponible (no hay pesos; el artefacto es codigo TypeScript/JavaScript compilado a `dist/index.js`) |
+| Idiomas soportados | no disponible (documentacion en ingles y coreano) |
+| Licencia | MIT (segun badges de la model card; el campo de licencia de Hugging Face figura como no disponible) |
+| Formato de pesos | no disponible (no hay pesos; paquete npm/Node.js) |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no entrena ningun modelo. Su arquitectura es la de un servidor MCP que implementa un pipeline de seis etapas sobre referencias de UI: `capture_ui_reference` (normalizacion de AST de DOM y estilos), `extract_design_tokens` (conversion de color a OKLCH, emparejamiento claro/oscuro, escala tipografica modular, cuantizacion de espaciado a rejilla de 8 puntos, sombras multicapa y tokens de glassmorphism), `decompose_layout_skeleton` (poda de cadenas de `div` redundantes hacia landmarks HTML5 semanticos y resolucion de ejes Flex/Grid y breakpoints `sm`, `md`, `lg`, `xl`), `extract_motion_physics` (parseo de `transition`, `@keyframes` y `cubic-bezier` para resolver parametros equivalentes de oscilador armonico: `stiffness`, `damping`, `mass`, `settlingTimeMs`), `synthesize_vibe_component` (generacion de componentes sin dependencias para `react-tailwind`, `react-css-vars`, `vanilla-css`, `vue-tailwind` y `svelte-css`) y `audit_ui_fidelity` (verificacion WCAG 2.1 AA >= 4.5:1 y AAA >= 7.0:1, objetivos tactiles minimos de 44x44 px, guardrails `prefers-reduced-motion` y estabilidad CLS, con puntuacion global de 0 a 100).
+El proyecto no entrena ningun modelo. Su arquitectura es un pipeline de procesamiento determinista implementado en Node.js que encadena seis etapas: `capture_ui_reference` (normalizador de AST de DOM y estilos), `extract_design_tokens` (conversion de color a OKLCH, escalas tipograficas y rejilla de 8 puntos), `decompose_layout_skeleton` (resolucion de ejes Flex/Grid, breakpoints y Container Queries), `extract_motion_physics` (extraccion de transiciones CSS, `@keyframes` y `cubic-bezier`, con resolucion de parametros de muelle de segundo orden: rigidez, amortiguacion, masa y tiempo de asentamiento), `synthesize_vibe_component` (sintesis multi-framework) y `audit_ui_fidelity` (auditoria WCAG y de estabilidad de layout).
 
-No se documentan datos de entrenamiento, RLHF, DPO ni innovaciones de inferencia neuronal, porque el artefacto es determinista y basado en reglas y transformaciones algoritmicas. La innovacion tecnica destacable es la traduccion de curvas `cubic-bezier` a parametros fisicos de muelle sin dependencia de librerias de animacion, y la conversion perceptual de color a OKLCH para generar paletas coherentes en modo claro y oscuro.
+Entre las innovaciones tecnicas declaradas destacan la conversion perceptiva a OKLCH con emparejamiento automatico de modo claro/oscuro, la poda de cadenas redundantes de `div` en landmarks semanticos HTML5, el soporte de CSS Subgrid y Container Queries, la extraccion de Scroll-Driven Timelines (`animation-timeline: view()`) y la sintesis de curvas de morphing de rutas SVG. No se documentan datos de entrenamiento, RLHF ni DPO porque no aplican.
 
 ## Capacidades
 
-- Extraccion de tokens de diseno desde HTML, CSS, Tailwind, JSX/TSX, SFC de Vue o instantaneas de DOM computado.
-- Conversion de color entre sRGB, Hex y HSL hacia OKLCH, con sintesis automatica de contrapartidas para modo oscuro.
-- Clasificacion semantica de roles de token: `background`, `surface`, `text-primary`, `accent`, `border`, `glass`.
-- Cuantizacion de espaciado a rejilla de 8 puntos y construccion de escalas tipograficas modulares.
-- Poda de "div-soup" y generacion de esqueletos semanticos HTML5 (`header`, `nav`, `main`, `section`, `article`, `aside`, `footer`).
-- Resolucion de ejes Flexbox y CSS Grid, y de breakpoints responsivos.
-- Extraccion de fisica de movimiento desde `transition`, `@keyframes` y `cubic-bezier`, con parametros de muelle (`stiffness`, `damping`, `mass`, `settlingTimeMs`).
-- Sintesis de componentes sin dependencias en cinco targets: `react-tailwind`, `react-css-vars`, `vanilla-css`, `vue-tailwind`, `svelte-css`, con variables CSS `:root`/`.dark` y extensiones de tema para `tailwind.config`.
-- Auditoria de accesibilidad WCAG 2.1 AA/AAA, objetivos tactiles de 44x44 px, `prefers-reduced-motion` y CLS, con puntuacion de fidelidad de UI.
-- Soporte de hooks de pseudoestado (`:hover`, `:focus-visible`, `:active`, modo oscuro).
-- Recursos MCP integrados: `ui2vibe://presets/motion-curves` y `ui2vibe://guide/ui-absorption-workflow`.
-- No soporta tool calling generativo ni agentes por si mismo: es la herramienta que un cliente MCP invoca.
+- Extraccion de tokens de diseno: conversion sRGB/Hex/HSL a OKLCH, clasificacion de roles semanticos (background, surface, text-primary, accent, border, glass) y generacion de contrapartidas para modo oscuro.
+- Descomposicion de layout: poda de "div-soup" en etiquetas HTML5 semanticas, resolucion de ejes Flexbox/Grid, breakpoints `sm`, `md`, `lg`, `xl`, Container Queries y herencia de Subgrid.
+- Fisica de movimiento: conversion de curvas `cubic-bezier` a parametros de muelle fisico y extraccion de timelines de scroll.
+- Sintesis multi-framework: emision de componentes sin dependencias para `react-tailwind`, `react-css-vars`, `vanilla-css`, `vue-tailwind` y `svelte-css`, con variables CSS `:root`/`.dark` y extensiones de tema para Tailwind.
+- Auditoria de accesibilidad y fidelidad: verificacion de contraste WCAG 2.1 AA (>= 4,5:1) y AAA (>= 7,0:1), objetivos tactiles minimos de 44x44 px, guardas de `prefers-reduced-motion`, fallbacks con `@supports` y estabilidad CLS, con puntuacion global de 0 a 100.
+- Recursos MCP integrados: catalogo de presets de curvas de movimiento (`ui2vibe://presets/motion-curves`) y guia de flujo de trabajo (`ui2vibe://guide/ui-absorption-workflow`).
+- No dispone de generacion de texto, razonamiento, codigo libre, vision ni audio propios: depende del cliente MCP que lo orquesta.
 
 ## Casos de uso
 
-- Migracion de un design system a tokens: dado un fragmento de CSS o Tailwind existente, `extract_design_tokens` produce una paleta OKLCH con roles semanticos y contrapartidas de modo oscuro, lista para inyectar como variables CSS en el proyecto anfitrion.
-- Reconstruccion de un layout heredado: `decompose_layout_skeleton` colapsa cadenas de `div` anidadas en landmarks HTML5 y resuelve los ejes Flex/Grid, util para refactorizar maquetas antiguas hacia HTML semantico accesible.
-- Portabilidad entre frameworks: `synthesize_vibe_component` permite tomar una referencia en JSX y emitir el equivalente en Vue o Svelte con el mismo tema de tokens, lo que reduce el trabajo de reescritura en equipos multi-framework.
-- Armonizacion de animaciones: `extract_motion_physics` traduce las curvas `cubic-bezier` de una referencia a parametros de muelle fisicos, lo que permite reproducir la sensacion de movimiento en librerias de animacion basadas en fisica sin copiar el CSS original.
-- Auditoria de accesibilidad previa a produccion: `audit_ui_fidelity` verifica ratios de contraste WCAG AA/AAA, tamanos tactiles de 44x44 px y guardrails de movimiento reducido, y devuelve una puntuacion de 0 a 100 util como gate en CI.
-- Integracion en asistentes de codigo con MCP: configurando el servidor en un cliente MCP (por ejemplo, un IDE con soporte MCP), el asistente puede invocar las herramientas para absorber una referencia visual y generar el componente en el proyecto del desarrollador.
-- Estandarizacion de temas claro/oscuro: la generacion automatica de pares de tokens permite mantener coherencia entre ambos modos sin duplicar definiciones manualmente.
+- Migracion de disenos a Tailwind: dado un snippet HTML/CSS legacy, el servidor extrae los tokens y emite una extension de `tailwind.config` con escalas tipograficas y de espaciado cuantizadas a la rejilla de 8 puntos, reduciendo el trabajo manual de traduccion.
+- Armonizacion de modo claro/oscuro: a partir de una paleta en sRGB, `extract_design_tokens` genera las contrapartidas en OKLCH y las variables `:root`/`.dark`, lo que evita ajustes manuales de contraste en cada componente.
+- Refactorizacion de layouts anidados: `decompose_layout_skeleton` colapsa cadenas de `div` de un solo hijo en landmarks semanticos, util en auditorias de accesibilidad y en la limpieza de bases de codigo heredadas.
+- Sistemas de movimiento coherentes: `extract_motion_physics` convierte animaciones CSS dispersas en un conjunto unificado de parametros de muelle, lo que facilita mantener una identidad de movimiento consistente entre equipos.
+- Generacion de componentes para multiples frameworks: un mismo diseno de referencia se puede sintetizar como componente React con Tailwind, Vue con Tailwind o CSS vanilla, lo que resulta util en equipos que mantienen varias implementaciones.
+- Puerta de calidad en CI: `audit_ui_fidelity` puede integrarse en pipelines para bloquear fusiones que incumplan ratios de contraste WCAG, tamanos tactiles o que introduzcan animaciones sin guarda de movimiento reducido.
+- Absorcion de referencias en agentes de codigo: conectado como servidor MCP a un asistente, permite que este "absorba" una captura de DOM de una web de referencia y la replique en el proyecto anfitrion sin dependencias externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El proyecto no es un modelo de lenguaje y no reporta metricas de MMLU, HumanEval, GSM8K ni similares. Tampoco se documentan latencias ni throughput del servidor MCP.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; no se ejecuta inferencia neuronal.
-- CPU y memoria: suficiente con un entorno Node.js >= 20; el README no especifica minimos de RAM ni CPU.
-- GPU: no requiere GPU dedicada.
-- Despliegue: ejecucion local como proceso Node (`node /path/to/ui2vibe-mcp/dist/index.js`) configurado en el fichero de cliente MCP; tambien puede desplegarse en cualquier entorno con Node.js disponible.
-- Instalacion: clonar el repositorio, `npm install`, `npm run typecheck`, `npm test`, `npm run build`.
+- No requiere GPU: es un proceso Node.js que consume CPU y memoria del host.
+- Requisito de runtime declarado: Node.js >= 20.0.0 (el pipeline se describe como ESM estricto sobre Node 22).
+- Instalacion via `git clone`, `npm install`, `npm run typecheck`, `npm test` y `npm run build`; el cliente MCP se configura apuntando a `dist/index.js`.
+- Despliegue como servidor MCP local en el cliente (por ejemplo, via configuracion `mcpServers` en JSON); no se documentan opciones de servidor remoto, vLLM, llama.cpp, Ollama ni TGI porque no aplican.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Enfoque | Licencia | Disponibilidad |
+| Herramienta | Tipo | Funcion principal | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| `ui2vibe-mcp` | Servidor MCP (Node.js) | Absorcion de UI frontend: tokens, layout, movimiento y sintesis multi-framework | MIT | Hugging Face y GitHub (KR-PRO-Labs) |
-| `clonevibe-mcp` | Servidor MCP (Node.js) | Extraccion de algoritmos backend/core desde codigo de referencia | no disponible en la informacion proporcionada | GitHub (KR-PRO-Labs) |
-| Servidores MCP de diseno generico | Servidor MCP | Generacion de componentes o temas sin pipeline de absorcion | variable | no disponible |
+| `ui2vibe-mcp` | Servidor MCP | Absorcion de UI, tokens, layout, movimiento y auditoria | MIT (segun badge) | Hugging Face y GitHub de KR-PRO-Labs |
+| `clonevibe-mcp` | Servidor MCP | Extraccion y trasplante de algoritmos de backend | no disponible en la informacion | GitHub de KR-PRO-Labs |
+| Asistentes de codigo con vision (genericos) | Modelos multimodales | Replicar UI a partir de capturas | variable | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos proyectos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparables entre estas herramientas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre ni razona; sus salidas son transformaciones deterministas sobre referencias de UI.
-- La ficha de Hugging Face no declara licencia, idiomas ni pipeline; la licencia MIT figura unicamente en el README del repositorio de GitHub, por lo que conviene verificar la procedencia exacta del artefacto publicado.
-- El repositorio en Hugging Face tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-11-06), lo que sugiere un proyecto muy reciente y sin validacion externa.
-- La calidad de la absorcion depende de la calidad de la referencia de entrada; referencias incompletas o con estilos computados parciales pueden producir tokens o esqueletos imprecisos.
-- La conversion de `cubic-bezier` a fisica de muelle es una aproximacion; no reproduce exactamente todos los comportamientos de animacion complejos.
-- El pipeline de auditoria cubre WCAG 2.1 AA/AAA, objetivos tactiles y CLS, pero no sustituye una auditoria de accesibilidad completa (lectores de pantalla, navegacion por teclado, ARIA).
-- Requiere Node.js >= 20 y ESM estricto; entornos con CommonJS o versiones antiguas de Node pueden no ser compatibles.
-- No hay datos publicos de benchmarks, latencia ni cobertura de pruebas mas alla del badge de CI del repositorio.
-- Riesgo de dependencia de un unico mantenedor (KR-PRO-Labs / @sjdhfjdj30-hash) para un componente que se integra en el flujo de desarrollo.
+- No es un modelo de lenguaje: no genera texto, razonamiento ni codigo por si mismo; su utilidad depende del cliente MCP que lo invoca.
+- La model card no detalla sesgos, tasas de alucinacion ni evaluaciones de calidad independientes; no hay evidencia publica de su comportamiento en produccion.
+- El campo de licencia en Hugging Face figura como no disponible; el badge de la model card indica MIT, pero conviene verificar el archivo LICENSE del repositorio antes de un uso comercial.
+- El identificador de Hugging Face (`fsafaw34r/ui2vibe-mcp`) no coincide con el nombre del paquete (`@kr-pro-labs/ui2vibe-mcp`), lo que puede generar confusion sobre la procedencia y el mantenimiento.
+- Las fechas de creacion y actualizacion (noviembre de 2026) son posteriores a la redaccion de esta ficha y deben tratarse con cautela.
+- Cero descargas y cero likes en el momento de la consulta: no hay validacion de la comunidad.
+- La documentacion esta en ingles y coreano; no se declara soporte de espanol.
+- La fidelidad de la sintesis depende de la calidad del snapshot de DOM o del codigo de referencia aportado; no se documentan limites de tamano de entrada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fsafaw34r/ui2vibe-mcp
 - Repositorio GitHub: https://github.com/KR-PRO-Labs/ui2vibe-mcp
-- Proyecto hermano `clonevibe-mcp`: https://github.com/KR-PRO-Labs/clonevibe-mcp
+- Repositorio relacionado: https://github.com/KR-PRO-Labs/clonevibe-mcp
+- Organizacion: https://github.com/KR-PRO-Labs
+- Perfil del autor: https://github.com/sjdhfjdj30-hash
 - Especificacion MCP: https://modelcontextprotocol.io/
-- Organizacion KR-PRO-Labs: https://github.com/KR-PRO-Labs
-- Perfil del autor en GitHub: https://github.com/sjdhfjdj30-hash
 - Node.js: https://nodejs.org/

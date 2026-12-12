@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Cosmos video memory models es un bundle de pesos publicado por el usuario manateelazycat que empaqueta, sin modificaciones, tres modelos de terceros destinados a un plugin de memoria de vídeo para la aplicacion Camera y su AI Pod. El paquete no contiene un modelo entrenado por el autor: agrupa un modelo de embeddings de vídeo (nvidia/Cosmos-Embed1-336p), un reranker multimodal basado en Qwen3-VL de 2B parametros y un modelo de razonamiento (nvidia/Cosmos3-Edge), cada uno fijado a una revision concreta de su repositorio original. El repositorio ocupa 15,8 GB e incluye tambien dependencias de configuracion offline y materiales de licencia.
+Cosmos video memory models es un bundle de modelos empaquetados por el desarrollador manateelazycat para dar soporte al plugin de memoria de vídeo Camera y a su AI Pod independiente. No se trata de un modelo entrenado desde cero, sino de una recopilación de tres modelos upstream de terceros fijados a revisiones concretas: Cosmos-Embed1-336p de NVIDIA para embeddings, Qwen3-VL-Reranker-2B de Qwen para reordenación y Cosmos3-Edge de NVIDIA para razonamiento. El paquete incluye pesos, dependencias de configuración offline y materiales de licencia.
 
-La relevancia de este bundle es practica: sirve como snapshot reproducible de un pipeline de recuperacion de video (embedding, reranking y razonamiento) con revisiones bloqueadas y manifiesto de ficheros con SHA-256, lo que facilita despliegues auditables. No obstante, el propio autor advierte de que se trata de una vista previa: la validacion de negocio de extremo a extremo esta en curso y la publicacion no implica que la aplicacion este lista ni que el modelo haya sido validado.
+El propósito declarado es servir como memoria de vídeo: recuperación (retrieval) de fragmentos de vídeo mediante embeddings, reordenación de candidatos y razonamiento sobre el contenido recuperado. La información disponible es la de un preview bundle: el propio autor advierte que la validación de negocio de extremo a extremo está en curso y que la publicación del modelo no implica que la aplicación esté lista ni que el modelo esté validado.
 
-Al no ser un modelo unico, sus especificaciones tecnicas dependen del componente que se utilice. La informacion disponible no detalla parametros totales, contexto ni datos de entrenamiento de cada componente, por lo que muchos campos de esta ficha se marcan como no disponibles.
+El repositorio ocupa 55,8 GB e incluye tres pesos independientes más una dependencia BERT de solo configuración para el cargador de Embed. La licencia es un agregado de licencias por componente (NVIDIA Open Model License, Apache 2.0 y OpenMDW 1.1), no una licencia única. No hay datos publicados de benchmarks, arquitecturas detalladas ni recuentos de parámetros en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bundle de tres modelos: embedding de video (Cosmos-Embed1-336p), reranker multimodal (Qwen3-VL-Reranker-2B) y razonamiento (Cosmos3-Edge); arquitecturas individuales no detalladas en la informacion disponible |
-| Parametros totales | No disponible (solo se conoce 2B para el componente de reranking) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Multiple-model-licenses: NVIDIA Open Model License (Embed1), Apache 2.0 (Qwen3-VL-Reranker-2B), OpenMDW 1.1 (Cosmos3-Edge) |
-| Formato de pesos | safetensors; libreria diffusers; manifiesto `model-files.manifest.json` con tamano y SHA-256 por fichero |
+| Arquitectura | bundle de tres modelos: Cosmos-Embed1-336p (embedding de vídeo), Qwen3-VL-Reranker-2B (reranking visión-lenguaje), Cosmos3-Edge (razonamiento) |
+| Parametros totales | no disponible (el reranker declara 2B en su nombre; el resto no se especifica) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantización declarada) |
+| Idiomas soportados | en, zh |
+| Licencia | multiple-model-licenses: NVIDIA Open Model License (6 de enero de 2025) para Embed1, Apache 2.0 para Qwen3-VL-Reranker-2B, OpenMDW 1.1 para Cosmos3-Edge |
+| Formato de pesos | safetensors (librería diffusers); manifiesto `model-files.manifest.json` con tamaños y SHA-256 por fichero |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo propio: es un bundle de inferencia que fija revisiones upstream. El componente de embeddings es nvidia/Cosmos-Embed1-336p (revision 0e8a28f7bf370f2dcb3b9b61d23e167d0d6b0e6f), orientado a extraccion de caracteristicas de video. El componente de reranking es Qwen/Qwen3-VL-Reranker-2B (revision 4bd860ac4f15ad1897a214615cccc700f8f71818), un reranker multimodal de 2B parametros bajo Apache 2.0. El componente de razonamiento es nvidia/Cosmos3-Edge (revision 344d602b128d1bbdacb43b08d0a3626f46343e29), bajo OpenMDW 1.1.
+No se dispone de información sobre el entrenamiento de los componentes en la documentación proporcionada, ya que el bundle reempaqueta modelos upstream sin modificarlos. Según la model card, los pesos y el código ejecutable no se han alterado; solo se han excluido metadatos de Git y un `__init__.py` de Embed que contenía únicamente comentarios de copyright. Cada snapshot upstream conserva su README y avisos de copyright fijados a una revisión concreta.
 
-El autor indica que los ficheros de pesos y el codigo ejecutable no fueron modificados; solo se excluyeron metadatos de Git y un `__init__.py` del componente Embed que contenia unicamente comentarios de copyright. Se incluyen un manifiesto con tamano y SHA-256 de cada fichero entregado, un alias cache offline con espacio de nombres por huella y una dependencia BERT solo de configuracion para el loader de Embed. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) de los componentes.
+Los tres roles declarados son: embedding de vídeo con Cosmos-Embed1-336p (revisión 0e8a28f), reordenación con Qwen3-VL-Reranker-2B (revisión 4bd860a) y razonamiento con Cosmos3-Edge (revisión 344d602). El bundle incluye además una dependencia BERT de solo configuración y una caché de alias offline con espacio de nombres por huella (fingerprint) para el cargador de Embed. Los modelos se montan como ficheros individuales de solo lectura, preservando las rutas anidadas de origen. No se documentan innovaciones técnicas propias ni detalles de dataset, tokens de entrenamiento o ajuste por RLHF/DPO.
 
 ## Capacidades
 
-- Extraccion de caracteristicas y embeddings de video (componente Cosmos-Embed1-336p), adecuada para recuperacion de video.
-- Reranking multimodal de candidatos recuperados (componente Qwen3-VL-Reranker-2B).
-- Razonamiento sobre contenido de video dentro del pipeline (componente Cosmos3-Edge).
-- Pipeline de recuperacion de video en tres etapas: embedding, reranking y razonamiento.
-- Soporte de idiomas ingles y chino.
-- Empaquetado reproducible con revisiones fijadas y verificacion por SHA-256.
-- Soporte de tool calling, function calling, agentes o modo thinking: no disponible en la informacion proporcionada.
+- Extracción de características de vídeo (feature extraction) mediante Cosmos-Embed1-336p, orientada a recuperación de vídeo.
+- Recuperación de vídeo (video-retrieval): búsqueda de fragmentos relevantes a partir de representaciones vectoriales.
+- Reordenación de candidatos con Qwen3-VL-Reranker-2B, que incorpora capacidad visión-lenguaje para puntuar resultados.
+- Razonamiento sobre contenido recuperado con Cosmos3-Edge.
+- Soporte multilingüe limitado a inglés y chino según los metadatos del repositorio.
+- Empaquetado como model-bundle con manifiesto de integridad (SHA-256 por fichero) y materiales de licencia por componente.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, modo thinking, audio ni otras capacidades especiales en la información disponible.
 
 ## Casos de uso
 
-- Busqueda semantica en archivos de video: generar embeddings con Cosmos-Embed1-336p y recuperar clips candidatos por similitud, apropiado por su rol especifico de extraccion de caracteristicas de video.
-- Reordenacion de resultados de recuperacion: aplicar Qwen3-VL-Reranker-2B sobre los candidatos para mejorar la precision del ranking antes de mostrarlos al usuario.
-- Analisis y respuesta sobre clips recuperados: usar Cosmos3-Edge para razonar sobre el contenido del video seleccionado y producir una respuesta o resumen.
-- Despliegue reproducible en entornos aislados: montar los ficheros como volumenes de solo lectura y verificar integridad con el manifiesto SHA-256, util en entornos con requisitos de auditoria.
-- Plugin de memoria de video para aplicaciones de escritorio: integracion en la aplicacion Camera mediante el plugin de memoria de video y su AI Pod, tal como describe el autor.
-- Pipeline multilingue ingles-chino: procesar y consultar contenido de video en ambos idiomas soportados.
-- Prototipado de sistemas de recuperacion de video con licencias permisivas parciales: el componente de reranking es Apache 2.0, lo que facilita su evaluacion.
+- Búsqueda semántica en archivos de vídeo: indexar fragmentos con Cosmos-Embed1-336p y recuperar los más relevantes ante una consulta, aprovechando la orientación específica del modelo a video-retrieval.
+- Reordenación de resultados de búsqueda de vídeo: aplicar Qwen3-VL-Reranker-2B sobre los candidatos devueltos por el embedding para mejorar la precisión del top-k en un pipeline de dos etapas.
+- Memoria de vídeo para asistentes: usar el bundle como capa de memoria que recuerde contenido de vídeo previamente procesado y lo recupere en conversaciones posteriores, tal como plantea el plugin Camera.
+- Análisis y razonamiento sobre clips recuperados: pasar los fragmentos seleccionados a Cosmos3-Edge para generar descripciones o responder preguntas sobre el contenido.
+- Moderación y auditoría de contenido audiovisual: recuperar fragmentos similares a un patrón dado y reordenarlos para revisión humana, con trazabilidad gracias al manifiesto SHA-256.
+- Despliegue offline en dispositivos o pods aislados: el bundle incluye configuración offline y caché de alias, lo que facilita su uso en entornos sin acceso a red.
+- Integración en aplicaciones de edición o archivo de vídeo: indexación local de bibliotecas y recuperación por similitud sin depender de servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la validación de negocio de extremo a extremo está en curso y que no se declara completada la validación de rendimiento nativo, calidad factual en chino, modos triple ni ejecuciones prolongadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio pesa 15,8 GB en total, pero no se desglosa el tamano por componente ni el consumo en ejecucion.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la libreria declarada es diffusers; el autor menciona imagenes de runtime especificas por destino seleccionadas por el plugin, sin detallar vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 55,8 GB en total, pero no se desglosa el tamaño por componente ni se indica cuantización.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño agregado del bundle sugiere que no cabe completo en GPUs de consumo habituales, pero no hay datos que lo confirmen.
+- Opciones de despliegue: la librería declarada es diffusers; el bundle está pensado para montarse como ficheros de solo lectura y para usarse con imágenes de runtime específicas que el plugin selecciona por separado. No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| manateelazycat/cosmos-video-memory-models (bundle) | No disponible (reranker de 2B incluido) | No disponible | Multiple-model-licenses | Hugging Face, 0 descargas |
-| nvidia/Cosmos-Embed1-336p | No disponible | No disponible | NVIDIA Open Model License | Upstream en Hugging Face |
-| Qwen/Qwen3-VL-Reranker-2B | 2B | No disponible | Apache 2.0 | Upstream en Hugging Face |
-| nvidia/Cosmos3-Edge | No disponible | No disponible | OpenMDW 1.1 | Upstream en Hugging Face |
+| Modelo | Rol | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cosmos video memory models (este bundle) | embedding + reranking + razonamiento de vídeo | no disponible | no disponible | múltiple (NVIDIA Open Model License, Apache 2.0, OpenMDW 1.1) | Hugging Face, 0 descargas |
+| nvidia/Cosmos-Embed1-336p | embedding de vídeo | no disponible | no disponible | NVIDIA Open Model License | upstream en Hugging Face |
+| Qwen/Qwen3-VL-Reranker-2B | reranking visión-lenguaje | 2B | no disponible | Apache 2.0 | upstream en Hugging Face |
+| nvidia/Cosmos3-Edge | razonamiento | no disponible | no disponible | OpenMDW 1.1 | upstream en Hugging Face |
 
-La comparativa relevante es contra los propios componentes upstream, ya que el bundle no aporta pesos nuevos. No se dispone de datos de rendimiento para comparar metricas.
+La comparativa directa con alternativas de la misma categoría no está disponible: este bundle agrupa tres modelos con roles distintos y no se ofrecen métricas que permitan situarlo frente a otros sistemas de memoria de vídeo.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que la validacion de negocio de extremo a extremo esta en curso y que la publicacion no implica que la aplicacion este lista ni que el modelo haya sido validado.
-- No se declaran completadas la instalacion ordinaria, el rendimiento nativo, la calidad factual en chino, el modo triple ni la validacion de ejecuciones largas.
-- Es un bundle de terceros: los riesgos de sesgo y alucinacion dependen de cada componente upstream y no se documentan en esta informacion.
-- La licencia es compuesta (NVIDIA Open Model License, Apache 2.0 y OpenMDW 1.1); el uso comercial requiere revisar cada licencia por componente en `weights/license-materials/`.
-- Idiomas limitados a ingles y chino; el resto de idiomas no estan declarados.
-- Repositorio con 0 descargas y 0 likes: sin evidencia de uso en produccion por la comunidad.
-- El bundle no incluye codigo ejecutable modificado ni garantiza compatibilidad con versiones futuras de diffusers.
+- El autor advierte que se trata de un preview bundle: la validación de extremo a extremo está en curso y la publicación no implica que la aplicación esté lista ni que el modelo esté validado.
+- No se declara completada la validación de rendimiento nativo, calidad factual en chino, modos triple ni ejecuciones prolongadas.
+- Licencia agregada: cada componente tiene su propia licencia (NVIDIA Open Model License, Apache 2.0, OpenMDW 1.1); es necesario revisar los materiales en `weights/license-materials/` antes de un uso comercial.
+- Idiomas limitados a inglés y chino según los metadatos; no se documenta soporte de castellano.
+- No hay información sobre sesgos, riesgo de alucinación ni límites de contexto de los componentes.
+- El repositorio no declara instalación ordinaria ni instrucciones de uso estándar; depende de imágenes de runtime seleccionadas por el plugin.
+- El bundle no modifica los pesos upstream, por lo que hereda las limitaciones de cada modelo de origen.
+- Repositorio con 0 descargas y 0 likes: sin validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/manateelazycat/cosmos-video-memory-models
 - Materiales de licencia: https://huggingface.co/manateelazycat/cosmos-video-memory-models/blob/main/weights/license-materials/README.md
-- Componente de embeddings: https://huggingface.co/nvidia/Cosmos-Embed1-336p
-- Componente de reranking: https://huggingface.co/Qwen/Qwen3-VL-Reranker-2B
-- Componente de razonamiento: https://huggingface.co/nvidia/Cosmos3-Edge
+- Upstream embedding: https://huggingface.co/nvidia/Cosmos-Embed1-336p
+- Upstream reranking: https://huggingface.co/Qwen/Qwen3-VL-Reranker-2B
+- Upstream razonamiento: https://huggingface.co/nvidia/Cosmos3-Edge

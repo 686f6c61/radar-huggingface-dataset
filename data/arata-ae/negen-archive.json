@@ -44,12 +44,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 522,
+  "downloads_30d": 1837,
   "trending_score": 0,
   "parameters": 456018823,
   "parameters_human": "456.0M",
-  "storage_bytes": 8386043358,
-  "storage_human": "8.4 GB",
+  "storage_bytes": 7763731846,
+  "storage_human": "7.8 GB",
   "context_length": null,
   "base_model": "CohereLabs/cohere-transcribe-2.0-nano, handy-computer/cohere-transcribe-2.0-nano-gguf, Aratako/Irodori-TTS-v5-Small-MF, sakasegawa/Irodori-TTS-v5-Small-MF-GGUF, aufklarer/Qwen3-ASR-CoreML, Qwen/Qwen3-TTS-12Hz-0.6B-Base, Qwen/Qwen3-TTS-12Hz-1.7B-Base, maai-kyoto/vap_tri_kyoto, maai-kyoto/vap_bc_tri",
   "formats": [

@@ -5,14 +5,22 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Haiku-Looped-1B-GGUF",
   "created_at": "2026-12-11T10:42:10.000Z",
-  "updated_at": "2026-12-11T10:47:18.000Z",
+  "updated_at": "2026-12-11T10:56:39.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
-  "library": null,
+  "library": "transformers",
   "languages": [],
   "tags": [
+    "transformers",
     "gguf",
+    "looped",
+    "poem",
+    "story",
+    "en",
+    "dataset:mondk/Good-Haiku",
+    "base_model:mondk/Haiku-Looped-1B",
+    "base_model:quantized:mondk/Haiku-Looped-1B",
     "endpoints_compatible",
     "region:us",
     "conversational"
@@ -25,7 +33,7 @@
   "storage_bytes": 12885650048,
   "storage_human": "12.9 GB",
   "context_length": 128000,
-  "base_model": null,
+  "base_model": "mondk/Haiku-Looped-1B",
   "formats": [
     "gguf"
   ],

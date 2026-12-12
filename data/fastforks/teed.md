@@ -2,129 +2,119 @@
 
 ## Resumen
 
-TEED (Tiny and Efficient Edge Detector) es una red neuronal convolucional de muy reducido tamano, con solo 58 000 parametros, disenada para la deteccion de bordes y la generacion de mapas de lineas a partir de una imagen RGB. El modelo original procede del trabajo de Soria et al. presentado en los workshops de ICCV 2023 y se distribuye habitualmente como preprocesador de ControlNet dentro de `controlnet_aux` (bajo el nombre `TEEDdetector`) y en ComfyUI como "TEED Soft-Edge Lines". Esta ficha corresponde al repositorio `fastforks/teed`, que no aloja pesos propios: actua como tarjeta de modelo y orquestador que descarga los pesos de los autores y los verifica mediante SHA-256.
+TEED (Tiny and Efficient Edge Detector) es una red neuronal muy compacta disenada para extraer mapas de bordes suaves a partir de una imagen RGB. El modelo original procede de Soria et al. (ICCV 2023 workshops) y se ha popularizado como preprocesador de ControlNet (`TEEDdetector` en `controlnet_aux`) y como nodo "TEED Soft-Edge Lines" en ComfyUI. Esta ficha corresponde al repositorio `fastforks/teed`, que no aloja pesos: es una model card que documenta la integracion del detector en la libreria fastforks, con verificacion de los pesos de los autores mediante SHA-256.
 
-El modelo resuelve un problema muy concreto y acotado: extraer un mapa de bordes suave a resolucion de entrada, con valores en el rango [0, 1] donde 1 indica linea. Sus cuatro salidas internas se promedian para producir un unico mapa de bordes que, por defecto, se cuantiza a unos pocos niveles. Es, por tanto, una pieza de preprocesado dentro de pipelines de image-to-image, especialmente util para condicionar modelos generativos (ControlNet y similares) con estructura de lineas.
+La relevancia practica del modelo esta en su tamano: 58 000 parametros, lo que permite ejecutarlo a resolucion 1080x1920 en pocos milisegundos y con un consumo de memoria en torno a 122-146 MiB. Esto lo hace idoneo como paso de preprocesado en pipelines de generacion de imagen (ControlNet, line art, img2img) donde la latencia del detector de bordes no debe dominar el coste total.
 
-Su relevancia actual radica en la eficiencia: al ser una CNN de 58 k parametros, se ejecuta en pocos milisegundos incluso a resoluciones altas (1080x1920) y con un consumo de memoria minimo, lo que la hace apta para entornos con recursos limitados o para preprocesado en tiempo real. La licencia del codigo es MIT y los pesos del checkpoint tambien se declaran MIT, aunque el conjunto de datos de entrenamiento (BIPED) tiene restricciones de uso no comercial que conviene revisar.
+La integracion de fastforks ofrece tres backends (`portable`, `kernels` y compilacion via `torch.compile` o TensorRT) y publica mediciones de velocidad, memoria y precision frente al codigo original. La licencia del codigo es MIT, pero los datos de entrenamiento (BIPED) son de uso no comercial, un matiz importante que se detalla en las advertencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (red convolucional, segun la descripcion del autor; TEED de Soria et al., ICCV 2023 workshops) |
+| Arquitectura | Red neuronal convolucional ligera para deteccion de bordes (TEED, Soria et al., ICCV 2023 workshops) |
 | Parametros totales | 58 000 (58 k) |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible (se ejecuta en fp16 por defecto; fp32 en CPU) |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | MIT (codigo y pesos del checkpoint); datos de entrenamiento BIPED con uso no comercial |
-| Formato de pesos | `.pth` (PyTorch); los pesos no se alojan en el repo, se descargan del enlace del autor |
-| Tamano de entrada | cualquier H x W >= 32, con padding a multiplo de 32 |
-| Salida | mapa de bordes `[H, W]` float32 en [0, 1] a la resolucion de entrada |
-| Backend | `portable` (no hay backend de kernels) |
-| Pipeline | image-to-image |
+| Tipos de cuantizacion | fp16 (por defecto en GPU), fp32; backend `kernels`; exportacion ONNX/TensorRT |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | MIT (codigo); pesos MIT; datos de entrenamiento BIPED de uso no comercial |
+| Formato de pesos | `.pth` (checkpoint PyTorch de los autores, `teed_5_model.pth`); no se alojan en este repositorio |
+| Entrada | imagen RGB unica, cualquier H x W >= 32 (padding a multiplo de 32) |
+| Salida | mapa de bordes `[H, W]` float32 en [0, 1], 1 = linea, a la resolucion de entrada |
+| Backends | `portable`, `kernels` |
 
 ## Arquitectura y entrenamiento
 
-TEED es una red convolucional compacta de 58 k parametros. La model card indica que el modelo genera cuatro salidas que se promedian para construir un mapa de bordes suave, que despues se cuantiza a unos pocos niveles por defecto. No se detalla en la informacion disponible la estructura exacta de las capas, el numero de bloques ni los mecanismos internos mas alla de esta descripcion de alto nivel; el trabajo de referencia es Soria et al. (ICCV 2023 workshops).
+TEED es una red convolucional extremadamente compacta (58 k parametros) que produce cuatro salidas intermedias cuyo promedio se convierte en un mapa de bordes suave, cuantizado por defecto a unos pocos niveles. El modelo se entreno sobre el dataset BIPED (Barcelona Images for Perceptual Edge Detection), un conjunto orientado a deteccion perceptual de bordes. No se documentan en la informacion disponible detalles sobre el numero de imagenes, la composicion exacta del dataset ni el uso de tecnicas de refinamiento posteriores.
 
-El entrenamiento se realizo sobre el conjunto de datos BIPED (Barcelona Images for Perceptual Edge Detection), segun se recoge en la model card y en los enlaces de evidencia de licencia. No se especifican en la informacion proporcionada el numero de tokens (no aplica), el numero de imagenes, la composicion exacta del dataset ni si hubo etapas de refinamiento posteriores. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal, logicas por otra parte en un modelo de este tipo y tamano.
+La integracion de fastforks no modifica la arquitectura: descarga los pesos originales del repositorio de los autores, los valida contra un SHA-256 registrado en `card.toml` y ofrece implementaciones `portable` (PyTorch) y `kernels` (kernels especificos). Ademas, documenta paridad numerica con el codigo original: en CPU float32 la diferencia maxima absoluta es <= 0.002, y en GPU float16 el error medio absoluto es <= 0.02 con p99 <= 0.25 sobre la salida `edges`.
 
 ## Capacidades
 
-- Deteccion de bordes y generacion de mapas de lineas a partir de una unica imagen RGB.
-- Produccion de un mapa de bordes suave `[H, W]` en [0, 1] a la resolucion de entrada, con 1 indicando linea.
-- Cuantizacion por defecto de la salida a unos pocos niveles, orientada a su uso como condicionamiento.
-- Uso como preprocesador de ControlNet (line art, HED, PiDiNet, TEED / Anyline) dentro de pipelines de image-to-image.
-- Soporte de resoluciones arbitrarias siempre que H y W sean >= 32 y se rellenen a multiplo de 32.
-- Ejecucion en fp16 por defecto en GPU y fp32 en CPU, con paridad verificada frente al codigo original.
-- No dispone de tool calling, razonamiento multi-paso, capacidades multilingues, vision semantica, audio ni modo de pensamiento: es exclusivamente un extractor de bordes.
+- Deteccion de bordes y generacion de mapas de lineas a partir de una imagen RGB.
+- Salida de mapa suave (`soft edge`) util como preprocesador de ControlNet (line art, HED, PiDiNet, TEED/Anyline).
+- Resolucion de entrada flexible: cualquier H x W >= 32, con padding automatico a multiplo de 32.
+- Ejecucion en CPU (float32) y GPU (float16 por defecto).
+- Backend `kernels` con aceleracion moderada (1,1x frente a `portable` en 1080x1920).
+- Compatibilidad con `torch.compile` y exportacion a TensorRT/ONNX.
+- No soporta texto, tool calling, agentes ni capacidades multilingues: es exclusivamente un modelo de vision.
 
 ## Casos de uso
 
-- Preprocesado para ControlNet: el modelo genera el mapa de bordes que se usa como condicionamiento de estructura en modelos de difusion image-to-image, sustituyendo al detector de bordes por defecto con una alternativa mas ligera y rapida.
-- Line art para ilustracion y comics: a partir de una foto o un boceto, se obtiene un mapa de lineas limpio y cuantizado que sirve como base para coloreado automatico o para pipelines de entintado.
-- Extraccion de estructura en edicion de imagen: en flujos de img2img donde se quiere preservar la composicion original, el mapa de bordes actua como guia de contorno para que la generacion respete la geometria de la escena.
-- Preprocesado en tiempo real o por lotes: con tiempos de 4,09 ms a 1080x1920 en backend portable (fp16, RTX 5060 Ti), es adecuado para procesar grandes volumenes de imagenes o para integracion en aplicaciones interactivas.
-- Despliegue en entornos con recursos limitados: su huella de memoria (122 MiB asignados en el caso medido a 1080x1920) permite ejecutarlo en GPUs de gama media o incluso en CPU para cargas moderadas.
-- Segmentacion y vision por computador clasica: el mapa de bordes puede alimentar etapas posteriores de deteccion de contornos, segmentacion basada en bordes o analisis de documentos y dibujos tecnicos.
-- Automatizacion de pipelines de diseno grafico: generacion de capas de lineas a partir de fotografias de producto o maquetas para su posterior composicion en herramientas de diseno.
+- Preprocesado para ControlNet: el modelo genera el mapa de bordes que alimenta a un ControlNet de line art o soft edge en flujos de img2img, con latencia de 2-4 ms a 1024x1024 o 1080x1920, por lo que no penaliza el pipeline de difusion.
+- Nodos en ComfyUI: se integra como "TEED Soft-Edge Lines" para condicionar la generacion de imagenes a partir de bocetos o fotografias, manteniendo la estructura de la escena original.
+- Extraccion de line art para ilustracion: convierte fotografias en mapas de lineas utilizables como base para coloreado o entintado en flujos de produccion artistica.
+- Segmentacion y vision por computador clasica: el mapa de bordes sirve como entrada para deteccion de contornos, segmentacion basada en bordes o generacion de mascaras en pipelines de postproduccion.
+- Procesado por lotes en servidores modestos: con 122-146 MiB de pico y 58 k parametros, se puede ejecutar en GPUs de consumo (por ejemplo, RTX 5060 Ti 16 GB) procesando muchas imagenes por segundo.
+- Despliegue en el borde (edge computing): el reducido tamano y la exportacion a ONNX/TensorRT permiten ejecutarlo en dispositivos con recursos limitados para preprocesado en tiempo real.
+- Comparacion y validacion de preprocesadores: sirve como referencia ligera frente a HED o PiDiNet en la seleccion de preprocesadores para un pipeline de ControlNet.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona mediciones de velocidad y memoria (no de calidad tipo MMLU/HumanEval, que no aplican a este modelo). Se reproducen a continuacion los datos disponibles.
+Precision en BSDS500 (protocolo oficial, tolerancia 0,0075 de la diagonal, 99 umbrales, predicciones de 8 bits sin adelgazamiento):
 
-Rendimiento en bordes, imagen sintetica 1080x1920:
-
-| Modelo | Tiempo original (ms) | Tiempo portable (ms) | Memoria pico original (MiB, asignada / reservada) | Memoria pico portable (MiB, asignada / reservada) |
+| Variante | Dataset | Original fp32 (ODS / OIS / AP %) | Portable fp32 | Kernels |
 |---|---|---|---|---|
-| `teed` | 29,6 | 4,09 | 149 / 184 | 122 / 146 |
+| `teed` | BSDS500 test (200 imagenes) | 53,18 / 56,46 / 48,54 | 53,18 / 56,47 / 48,54 | no disponible |
+| `teed` | BSDS500 test (primeras 75 imagenes) | 51,58 / 54,40 / 47,90 | 51,58 / 54,41 / 47,90 | 51,58 / 54,34 / 47,89 |
+
+Velocidad y memoria (RTX 5060 Ti 16 GB, sm_120; imagen sintetica 1080x1920):
+
+| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs portable | Memoria pico original (MiB, alloc/reserved) | Portable | Kernels |
+|---|---|---|---|---|---|---|---|
+| `teed` | 29,6 | 4,09 | 3,83 | 1,1x | 149 / 184 | 122 / 146 | 122 / 146 |
+
+Rendimiento con compilacion (1024x1024 y 1080x1920):
+
+| Entrada | Portable | torch.compile | TensorRT (fp16) | Kernels | Preparacion compile | ONNX + engine |
+|---|---|---|---|---|---|---|
+| 1024x1024 | 2,54 ms | 1,10 ms | 0,799 ms | 2,43 ms | 9,06 s | 12,5 s |
+| 1080x1920 | 4,09 ms | 1,58 ms | 1,95 ms | 3,83 ms | 13,7 s | 13,7 s |
 
 Arranque y primera llamada:
 
-| Modelo | Carga original (s) | Carga portable (s) | Primera llamada original (s) | Primera llamada portable (s) |
-|---|---|---|---|---|
-| `teed` | 0,13 | 0,16 | 0,08 | 0,01 |
-
-`torch.compile` y TensorRT (entrada 1024x1024):
-
-| Modelo | Tiempo portable | Tiempo compile | Tiempo TensorRT fp16 | Preparacion compile (primera llamada en frio) | Preparacion ONNX + engine | Memoria pico (asignada / reservada) |
+| Modelo | Carga original (s) | Portable (s) | Kernels (s) | Primera llamada original (s) | Portable (s) | Kernels (s) |
 |---|---|---|---|---|---|---|
-| `teed` | 2,54 ms | 1,10 ms | 0,799 ms | 9,06 s | 12,5 s | 68 / 88 MiB (portable), 71 / 104 MiB (compile), 106 / 120 MiB (TensorRT) |
-
-Precision (paridad con el codigo original):
-
-| Entorno | Metrica | Resultado |
-|---|---|---|
-| CPU, float32 | max \|diff\| frente al original | <= 0,002 |
-| GPU, float16 (portable y kernels) | mean \|diff\| | <= 0,02 |
-| GPU, float16 (portable y kernels) | p99 \|diff\| | <= 0,25 |
-
-Hardware de referencia: RTX 5060 Ti 16 GB, sm_120. El protocolo y las advertencias completas estan en la documentacion de benchmarks del repositorio.
+| `teed` | 0,13 | 0,16 | 0,16 | 0,08 | 0,01 | 0,44 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja. En la medicion a 1080x1920 en fp16 el pico asignado es de 122 MiB (146 MiB reservados); a 1024x1024, 68 MiB asignados (88 MiB reservados) en backend portable.
-- GPU recomendadas: cualquier GPU CUDA moderna es suficiente; el modelo se ha probado en una RTX 5060 Ti 16 GB. No requiere A100 ni H100.
-- Cabe en cualquier GPU consumer actual e incluso en GPUs de gama baja; tambien puede ejecutarse en CPU en fp32 con paridad de salida (max |diff| <= 0,002).
-- Opciones de despliegue: paquete `fastforks` (`pip install fastforks`, `edges.load("teed")`), con backend `portable`; tambien exportable a ONNX y TensorRT (fp16) segun las mediciones de la model card. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 4,09 ms por imagen a 1080x1920 en portable; 2,54 ms a 1024x1024 en portable, 1,10 ms con `torch.compile` y 0,799 ms con TensorRT fp16. La primera llamada tras la carga es de 0,01 s en portable.
+- VRAM estimada: en torno a 122-146 MiB de memoria pico en GPU a 1080x1920 (fp16); 68-88 MiB a 1024x1024.
+- GPU recomendadas: cualquier GPU con soporte CUDA; las mediciones publicadas usan una RTX 5060 Ti 16 GB (sm_120). Para TensorRT se recomienda una GPU con soporte de TensorRT.
+- Cabe holgadamente en GPU de consumo: el modelo ocupa menos de 200 MiB, por lo que cualquier GPU moderna (RTX 3060 en adelante, o incluso integradas con CUDA) es suficiente.
+- Opciones de despliegue: libreria `fastforks` (`pip install fastforks`), backend `portable` (PyTorch), backend `kernels`, `torch.compile`, exportacion ONNX + TensorRT. Tambien es accesible a traves de `controlnet_aux` (commit `b1aac318b15c`) y ComfyUI.
+- Latencia y throughput: 2,54 ms a 1024x1024 y 4,09 ms a 1080x1920 en `portable`; 0,799 ms y 1,95 ms con TensorRT fp16; 1,10 ms y 1,58 ms con `torch.compile`. La primera llamada tarda 0,01 s en `portable` y 0,44 s en `kernels` (a 1024x1024).
 
 ## Comparativa con modelos similares
 
-La model card menciona otros preprocesadores de ControlNet (line art, HED, PiDiNet, TEED / Anyline) y senala que M-LSD tambien devuelve segmentos de linea recta, pero no ofrece datos comparativos de parametros, contexto ni rendimiento frente a ellos. Por tanto:
-
-| Modelo | Parametros | Contexto | Rendimiento comparado | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo | Licencia | Contexto / entrada | Notas |
 |---|---|---|---|---|---|
-| TEED (`fastforks/teed`) | 58 k | no aplica | 4,09 ms a 1080x1920 (portable) | MIT (pesos del checkpoint); datos BIPED no comerciales | Repo de tarjeta; pesos via enlace del autor |
-| HED | no disponible | no aplica | no disponible | no disponible | no disponible |
-| PiDiNet | no disponible | no aplica | no disponible | no disponible | no disponible |
-| M-LSD | no disponible | no aplica | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento ni de especificaciones de los modelos alternativos en la informacion proporcionada.
+| TEED (`fastforks/teed`) | 58 k | CNN de bordes | MIT (codigo y pesos); datos BIPED no comerciales | Imagen RGB, H x W >= 32 | Muy ligero; 2-4 ms a 1080x1920; integrado en controlnet_aux y ComfyUI |
+| HED | no disponible en la informacion | CNN de bordes | no disponible | Imagen RGB | Preprocesador de ControlNet mas pesado; no se dispone de datos comparativos en esta ficha |
+| PiDiNet | no disponible en la informacion | CNN de bordes | no disponible | Imagen RGB | Preprocesador de ControlNet; no se dispone de datos comparativos en esta ficha |
+| M-LSD | no disponible en la informacion | Detector de lineas rectas | no disponible | Imagen RGB | Devuelve segmentos de linea recta ademas del mapa de bordes; no se dispone de datos comparativos en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Modelo de proposito muy especifico: solo extrae bordes; no realiza descripcion semantica, segmentacion por clases ni generacion de imagen.
-- El repositorio no aloja pesos: la descarga se realiza desde enlaces del autor y se verifica por SHA-256; si el enlace cambia o desaparece, el flujo de carga puede fallar.
-- Los pesos se declaran MIT, pero el dataset de entrenamiento (BIPED) es de uso no comercial; conviene revisar las condiciones antes de un uso comercial, tal como advierte la propia model card ("research-use package").
-- La salida se cuantiza por defecto a unos pocos niveles, lo que puede perder detalle fino de bordes si no se ajusta.
-- No hay backend de kernels especifico; el rendimiento depende del backend portable y de las optimizaciones de PyTorch o TensorRT.
-- La precision en GPU fp16 presenta un error medio de hasta 0,02 y p99 de hasta 0,25 frente al original, relevante si se necesita maxima fidelidad (usar fp32 en CPU).
-- No se documentan sesgos especificos ni tasas de alucinacion (no aplica al no ser un modelo generativo), pero al ser un detector entrenado en un dataset concreto puede generalizar peor en dominios visuales muy distintos.
-- Las resoluciones de entrada deben ser multiplos de 32 tras el padding; tamanos menores de 32 no estan soportados.
-- Tier "experimental" segun la propia model card: no se garantiza estabilidad de API ni de resultados en produccion.
+- El repositorio no contiene pesos: es solo una model card. La libreria fastforks descarga los pesos de los autores y los valida por SHA-256, por lo que la disponibilidad depende de los enlaces originales.
+- Los datos de entrenamiento (BIPED) son de uso no comercial. Aunque el codigo y los pesos se declaran MIT, conviene revisar las condiciones antes de un uso comercial en produccion.
+- El modelo es un detector de bordes: no genera texto, no razona y no soporta tool calling ni agentes. Cualquier expectativa en ese sentido es erronea.
+- La salida es un mapa de bordes cuantizado por defecto a pocos niveles; para aplicaciones que requieran bordes finos puede ser necesario ajustar el posprocesado.
+- La precision en GPU float16 presenta un error medio absoluto de hasta 0,02 y p99 de hasta 0,25 respecto al codigo original; para maxima fidelidad numerica conviene usar CPU float32 (diferencia maxima <= 0,002).
+- El backend `kernels` solo acelera ligeramente (1,1x) frente a `portable`; `torch.compile` y TensorRT ofrecen mayores ganancias a costa de tiempo de preparacion (9-13 s).
+- No se documentan sesgos especificos ni tasas de alucinacion (no aplica a un detector de bordes), pero la calidad del mapa depende del dominio de la imagen de entrada.
+- La informacion disponible no incluye datos sobre el numero de imagenes de entrenamiento ni sobre posibles sesgos del dataset BIPED.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/teed
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/teed
 - Codigo de fastforks: https://github.com/kleinicke/fastforks
 - Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Codigo original (controlnet_aux, commit b1aac318b15c): https://github.com/huggingface/controlnet_aux
-- Pesos del autor (checkpoint TEED, BIPED/5): https://raw.githubusercontent.com/xavysp/TEED/40fa4b1391dc6424f88989d0ca75d5b592c8681d/checkpoints/BIPED/5/5_model.pth
-- Repositorio TEED del autor: https://github.com/xavysp/TEED
-- Licencia TEED: https://github.com/xavysp/TEED/blob/40fa4b1391dc6424f88989d0ca75d5b592c8681d/LICENSE
-- Carpeta de checkpoints BIPED: https://github.com/xavysp/TEED/tree/40fa4b1391dc6424f88989d0ca75d5b592c8681d/checkpoints/BIPED/5
+- Codigo original de controlnet_aux (commit `b1aac318b15c`): https://github.com/huggingface/controlnet_aux
+- Repositorio original de TEED: https://github.com/xavysp/TEED
+- Pesos originales (`teed_5_model.pth`): https://raw.githubusercontent.com/xavysp/TEED/40fa4b1391dc6424f88989d0ca75d5b592c8681d/checkpoints/BIPED/5/5_model.pth
+- Licencia original de TEED: https://github.com/xavysp/TEED/blob/40fa4b1391dc6424f88989d0ca75d5b592c8681d/LICENSE
+- Checkpoints BIPED: https://github.com/xavysp/TEED/tree/40fa4b1391dc6424f88989d0ca75d5b592c8681d/checkpoints/BIPED/5
 - Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/edges/models/teed/card.toml
+- `card.toml` con hashes SHA-256: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/edges/models/teed/card.toml

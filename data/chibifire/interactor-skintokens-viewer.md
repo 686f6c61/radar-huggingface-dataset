@@ -2,112 +2,103 @@
 
 ## Resumen
 
-`chibifire/interactor-skintokens-viewer` no es un modelo de lenguaje ni un modelo generativo de texto: es un paquete de aplicación de escritorio (3,9 GB) que distribuye un visor 3D construido en Godot junto con el modelo SkinTokens de *skinning* automático y sus pesos en formato GGUF BF16. Lo publica el usuario chibifire como *repackaging* de [VAST-AI/SkinTokens](https://huggingface.co/VAST-AI/SkinTokens), convertido previamente a GGUF en [chibifire/SkinTokens-GGUF-BF16](https://huggingface.co/chibifire/SkinTokens-GGUF-BF16) en el commit `912d4d1`.
+SkinTokens viewer es una aplicacion de escritorio empaquetada y distribuida a traves de Hugging Face que integra el modelo SkinTokens de VAST-AI para realizar auto-rigging de mallas 3D. No se trata de un modelo de lenguaje, sino de un paquete de inferencia completo: incluye un visor basado en Godot, una biblioteca de sandbox RISC-V, los pesos del modelo en formato GGUF y programas invitados que ejecutan el rigging, la lectura de OpenUSD y la animacion. El usuario abre un archivo `.glb`, `.gltf`, `.vrm` o OpenUSD, pulsa la tecla R y obtiene un modelo riggeado en su propia GPU sin conexion a internet.
 
-El problema que resuelve es concreto: asignar esqueleto y pesos de piel (*rigging*) a mallas 3D sin pasar por un DCC como Blender ni por servicios en la nube. El usuario arrastra un `.glb`, pulsa la tecla R y, tras uno o dos minutos de cómputo en su propia GPU, obtiene un `<nombre>.rigged.glb` guardado junto al fichero original. Todo el proceso es offline: cada paquete incluye el visor, el programa de rigging (`skintokens.elf`) y los tres ficheros de pesos.
+El paquete lo publica el usuario chibifire (K. S. Ernest Lee, vinculado a V-Sekai-fire) y esta pensado para artistas tecnicos y desarrolladores de pipelines 3D que necesitan rigging automatico local. La relevancia actual radica en que elimina la dependencia de servicios en la nube para una tarea tradicionalmente manual y costosa, y en que empaqueta todo el stack (visor, pesos, programas y licencias) en un unico artefacto reproducible por plataforma.
 
-Es relevante para pipelines de videojuegos y experiencias sociales (V-Sekai) porque elimina la dependencia de internet y de GPUs remotas en una fase del *asset pipeline* que tradicionalmente es manual. El visor reutiliza el `.pck` de [V-Sekai-fire/entities-model-explorer](https://github.com/V-Sekai-fire/entities-model-explorer) y ejecuta el programa de rigging dentro de la librería godot-sandbox. No hay información sobre arquitectura interna del modelo de skinning, número de parámetros ni datos de entrenamiento en la documentación proporcionada.
+El repositorio ocupa 69,2 GB e incluye tres paquetes para macOS ARM64, Windows x86-64 y Linux x86-64. El modelo subyacente, SkinTokens, es un modelo de rigging de VAST-AI convertido a GGUF BF16; el paquete no es un modelo de lenguaje y no dispone de contexto, tokenizador ni capacidades de generacion de texto.
 
-## Especificaciones técnicas
-
-| Parametro | Valor |
-|---|---|
-| Arquitectura | No es un transformer ni un LLM: aplicación Godot (visor) + modelo de skinning automático SkinTokens ejecutado vía godot-sandbox; arquitectura interna del modelo no disponible |
-| Parametros totales | no disponible (pesos distribuidos en tres ficheros GGUF BF16; el repo completo ocupa 3,9 GB, incluyendo binarios y visor) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no procesa texto) |
-| Tipos de cuantizacion | BF16 (único formato publicado, GGUF) |
-| Idiomas soportados | no disponible (la interfaz y la documentación están en inglés) |
-| Licencia | MIT para visor, Godot y pesos; BSD-3-Clause para la librería godot-sandbox; crédito del modelo a VAST-AI |
-| Formato de pesos | GGUF (BF16); visor en `.pck` de Godot; binarios nativos por plataforma y `SHA256SUMS` con checksums |
-
-Especificaciones de plataforma:
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Plataformas empaquetadas | macOS arm64 (`.zip`), Windows x86-64 (`.zip`), Linux x86-64 (`.tar`) |
-| Formatos de entrada del visor | `.glb`, `.gltf`, `.vrm` |
-| Formato de entrada del auto-rig | `.glb` (tecla R) |
-| Formato de salida | `.rigged.glb`, guardado junto al fichero fuente |
-| Backend gráfico | Metal en macOS, Vulkan en Windows |
-| Requiere conexión | No (paquete autocontenido) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-10-18 |
+| Arquitectura | Modelo de rigging 3D (SkinTokens de VAST-AI) convertido a GGUF; visor Godot con sandbox RISC-V |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | BF16 (pesos GGUF BF16) |
+| Idiomas soportados | no disponible (interfaz en ingles) |
+| Licencia | other (license_name: skintokens-viewer); componentes con licencias mixtas, ver seccion de limitaciones |
+| Formato de pesos | GGUF (BF16) empaquetado dentro de los paquetes de escritorio |
 
 ## Arquitectura y entrenamiento
 
-El paquete no expone detalles de entrenamiento del modelo de skinning. Lo que sí documenta el autor es la cadena de componentes: un ejecutable Godot (`skintokens-viewer`, `.exe` en Windows), un `.pck` con el visor heredado de `entities-model-explorer`, la librería godot-sandbox que hospeda el programa `skintokens.elf` y un directorio `w/` con los tres ficheros de pesos procedentes de `chibifire/SkinTokens-GGUF-BF16` en el commit `912d4d1` (una conversión de formato de los pesos originales de VAST-AI/SkinTokens). No se indica número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF/DPO; ese modelo no se entrena con texto, sino para predecir asignaciones de huesos y pesos de piel sobre mallas 3D.
+El paquete no expone la arquitectura interna del modelo SkinTokens mas alla de su procedencia (VAST-AI) y de su conversion a GGUF BF16 en el repositorio chibifire/SkinTokens-GGUF-BF16 en el commit `912d4d1`. El autor original del modelo es VAST-AI y el credito del modelo le corresponde. No se detallan en la informacion disponible el numero de parametros, la composicion del dataset de entrenamiento ni si hubo tecnicas de alineacion como RLHF o DPO.
 
-La innovación práctica del paquete es de empaquetado y ejecución local: el modelo corre en la GPU del usuario mediante el backend gráfico nativo (Metal o Vulkan) sin conexión a internet, y el resultado se escribe de forma determinista en disco. Las pruebas publicadas apuntan a una reproducibilidad alta: en macOS sobre un Apple M2 Pro (Metal) tres personajes se riggearon de forma byte-idéntica al rig de referencia; en Windows sobre una NVIDIA RTX 4090 (Vulkan) un personaje produjo las mismas articulaciones que la referencia, con pesos de piel que difieren como máximo 0,000001. No se documenta ninguna técnica de decodificación especulativa, atención lineal ni optimización equivalente.
+La innovacion tecnica del paquete es el modo de ejecucion: un visor Godot carga un `.pck` que contiene programas invitados en formato ELF para una sandbox RISC-V (godot-sandbox sobre libriscv). Entre esos programas estan `skintokens.elf` (rigging), `usd.elf` (lectura de OpenUSD con oneTBB), `mm.elf` (walk mode), `headfit.elf` (shapes de cierre de ojos) y `motion.elf` (animacion). El paquete incluye 72 clips de walk mode: 51 generados con Kimodo y 21 capturas de movimiento del gem MotionMatching de O3DE. Tambien incluye 18 prompt embeddings para el programa de animacion, generados previamente con un encoder LLM2Vec basado en Meta Llama 3; el encoder no se distribuye.
 
 ## Capacidades
 
-- Auto-rigging de mallas humanoides: asigna esqueleto y pesos de piel a un `.glb` y exporta `<nombre>.rigged.glb`.
-- Visualización de modelos 3D en formatos `.glb`, `.gltf` y `.vrm` dentro del visor Godot.
-- Ejecución completamente offline: el paquete incluye visor, programa de rigging y pesos.
-- Cómputo en GPU local, con backend Metal en macOS y Vulkan en Windows.
-- Reproducibilidad verificable: checksums SHA-256 publicados en `SHA256SUMS` y comparación contra rigs de referencia.
-- Flujo de uso mínimo: arrastrar el fichero a la ventana y pulsar R, sin línea de comandos ni configuración.
-- No ofrece generación de texto, razonamiento, código, matemáticas, visión artificial, *tool calling*, comportamiento agente ni capacidades multilingües; no es un modelo de lenguaje.
+- Auto-rigging de mallas 3D en formato `.glb` y OpenUSD (`.usd`, `.usda`, `.usdc`, `.usdz`) con una sola pulsacion (tecla R).
+- Conversion interna de OpenUSD a `.glb` en la carpeta de usuario antes del rigging.
+- Visualizacion de modelos `.glb`, `.gltf`, `.vrm` y OpenUSD en un visor de escritorio.
+- Modo walk (tecla M) con 72 clips de animacion, incluyendo 21 capturas de movimiento.
+- Generacion de shapes de cierre de ojos mediante `headfit.elf`.
+- Ejecucion completamente local y sin conexion a internet.
+- Salida del rig como `<name>.rigged.glb` junto al archivo fuente, o en la carpeta de usuario si la carpeta es de solo lectura.
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- **Prototipado rápido de personajes en Godot**: un desarrollador arrastra un `.glb` de bloqueo y obtiene en uno o dos minutos un modelo con esqueleto para probar animaciones en el motor, sin salir del flujo de trabajo ni abrir Blender.
-- **Pipelines de assets en estudios pequeños sin acceso a la nube**: al ser offline y autocontenido, permite riggear material con propiedad intelectual sensible en estaciones de trabajo aisladas, cumpliendo requisitos de confidencialidad.
-- **Conversión por lotes semiautomática en Windows**: sobre una RTX 4090 con Vulkan, el proceso produce resultados con desviación de pesos inferior a 0,000001 respecto a la referencia, lo que hace viable usarlo como paso previo a una revisión manual en un pipeline de CI de assets.
-- **Previsualización de avatares VRM en experiencias sociales tipo V-Sekai**: el visor abre `.vrm` directamente y permite inspeccionar el modelo antes y después de riggearlo, útil para validar avatares de usuario antes de subirlos a la plataforma.
-- **Evaluación comparativa de rigs**: al generar salidas byte-idénticas a la referencia en macOS, sirve como herramienta de verificación para comprobar si un rig de producción coincide con el resultado esperado del modelo.
-- **Formación y demostraciones técnicas**: el flujo de dos pasos (arrastrar, pulsar R) y la ausencia de dependencias de red lo hacen adecuado para talleres donde el alumnado no puede instalar toolchains complejas.
-- **Investigación sobre skinning automático**: al estar los pesos en GGUF BF16 y publicados por separado en `chibifire/SkinTokens-GGUF-BF16`, se pueden inspeccionar o reutilizar fuera del visor para experimentos propios.
+- Rigging automatico de personajes para pipelines de videojuegos: un artista tecnico abre un `.glb` de un personaje y obtiene el rig en uno o dos minutos en su propia GPU, sin subir el modelo a un servicio externo.
+- Preparacion de assets para motores como Godot o Unity: el archivo `<name>.rigged.glb` resultante se importa directamente en el motor, reduciendo el tiempo de setup de esqueletos en produccion.
+- Conversion y rigging de assets OpenUSD en estudios con pipelines USD: el paquete convierte el USD a `.glb` en la carpeta de usuario y aplica el rig, lo que permite procesar assets de DCC como Blender o Houdini sin salir del flujo USD.
+- Prototipado rapido de personajes en VRM: los modelos `.vrm` se pueden visualizar y riggear para pruebas de avatares antes de invertir en rigging manual.
+- Animacion de prueba con walk mode: tras el rigging, el modo walk permite validar el esqueleto con 72 clips de locomocion, incluidos 21 de captura de movimiento, antes de pasar a animacion final.
+- Evaluacion offline en entornos con requisitos de confidencialidad: al no requerir internet, el paquete es apto para estudios con assets bajo NDA que no pueden enviarse a servicios cloud.
+- Formacion y demostraciones: el visor y el rigging local permiten talleres practicos sin dependencia de infraestructura externa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo documenta pruebas funcionales de equivalencia con un rig de referencia:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor documenta pruebas funcionales de equivalencia, no metricas de calidad de rigging:
 
-| Entorno | Hardware | Backend | Casos probados | Resultado |
-|---|---|---|---|---|
-| macOS | Apple M2 Pro | Metal | 3 personajes | Rig byte-idéntico a la referencia |
-| Windows | NVIDIA RTX 4090 | Vulkan | 1 personaje | Mismas articulaciones; pesos de piel con diferencia máxima de 0,000001 |
-| Linux | no disponible | no disponible | 0 (auto-rig no probado) | Sin datos |
+| Prueba | Plataforma | Resultado |
+|---|---|---|
+| Tres personajes de prueba riggeados | macOS, Apple M2 Pro (Metal) | Byte-identicos al rig de referencia |
+| Rig desde `SkinTokens Viewer.app` frente a `.zip` de macOS | macOS, Apple M2 Pro | Identico al rig del `.zip` |
+| Un personaje de prueba riggeado | Windows, NVIDIA RTX 4090 (Vulkan) | Mismas articulaciones que la referencia; pesos de skin con diferencia maxima de 0,000001 |
+| Auto-rig y walk mode | Linux | No probado |
 
-Tiempo de rigging declarado por el autor: entre uno y dos minutos por modelo. No hay datos de throughput agregado, latencia por vértice ni consumo de VRAM.
+El tiempo de rigging documentado es de uno a dos minutos por modelo.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible. El paquete pesa 3,9 GB y los pesos van en BF16, pero el autor no publica el pico de memoria durante la inferencia.
-- **GPU recomendadas**: los únicos entornos validados son Apple M2 Pro (Metal) y NVIDIA RTX 4090 (Vulkan). No hay lista de GPUs soportadas ni mínimos declarados.
-- **Compatibilidad con GPU de consumo**: sí, al menos una RTX 4090 de consumo ha completado el proceso con éxito; se desconoce el comportamiento en GPUs de gama media o en gráficas integradas.
-- **Aceleración**: requiere un backend gráfico compatible con Metal (macOS arm64) o Vulkan (Windows x86-64). No se menciona soporte de CPU pura ni de CUDA directo.
-- **Opciones de despliegue**: ejecutable de escritorio empaquetado (Godot + godot-sandbox). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este caso de uso.
-- **Latencia**: uno o dos minutos por personaje según el autor; sin desglose por complejidad de malla.
-- **Almacenamiento**: 3,9 GB de repositorio; conviene mantener todos los ficheros en una única carpeta, tal como indica el autor.
+- VRAM estimada: no disponible en la informacion proporcionada; los pesos son GGUF BF16 y el paquete completo ocupa 69,2 GB, pero no se detalla el consumo en inferencia.
+- GPU probadas por el autor: Apple M2 Pro (Metal) en macOS y NVIDIA RTX 4090 (Vulkan) en Windows.
+- Cabe en GPU de consumo: si, segun las pruebas del autor en RTX 4090 y Apple M2 Pro; no se especifican otros modelos.
+- Opciones de despliegue: aplicacion de escritorio empaquetada (`.dmg` para macOS ARM64, `.zip` para Windows x86-64, `.tar` para Linux x86-64); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia: uno a dos minutos por rigging segun la model card; throughput no disponible.
+- Notas de instalacion: en macOS la app no esta notarizada y requiere `xattr -dr com.apple.quarantine "/Applications/SkinTokens Viewer.app"` antes del primer arranque; en Windows SmartScreen puede bloquear el primer inicio (seleccionar "More info" y "Run anyway").
 
 ## Comparativa con modelos similares
 
-| Modelo / paquete | Tipo | Pesos | Auto-rig | Ejecución local | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `chibifire/interactor-skintokens-viewer` | Visor Godot + auto-rig empaquetado | GGUF BF16 (3 ficheros) | Sí, tecla R sobre `.glb` | Sí, offline, GPU local | MIT (BSD-3-Clause la sandbox) | 3 paquetes: macOS arm64, Windows x86-64, Linux x86-64 |
-| `VAST-AI/SkinTokens` | Modelo original de skinning | Formato original (no GGUF) | Sí, como modelo | Depende del usuario | no disponible en la información | Hugging Face |
-| `chibifire/SkinTokens-GGUF-BF16` | Conversión de formato de los pesos | GGUF BF16 | No incluye visor ni programa | Sí, pero requiere tooling propio | MIT según la ficha del visor | Hugging Face (commit `912d4d1`) |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| chibifire/interactor-skintokens-viewer | Paquete de auto-rigging de escritorio con SkinTokens | no disponible | no aplica | other (mixta) | Paquetes macOS, Windows, Linux |
+| VAST-AI/SkinTokens | Modelo de rigging original | no disponible | no aplica | MIT (segun el paquete) | Hugging Face |
+| chibifire/SkinTokens-GGUF-BF16 | Conversion GGUF BF16 del modelo SkinTokens | no disponible | no aplica | MIT (segun el paquete) | Hugging Face |
 
-No se dispone de datos de rendimiento de las alternativas ni de otros sistemas de auto-rigging comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo de lenguaje**: no genera texto, no razona, no responde preguntas y no admite *prompts*. Cualquier evaluación con benchmarks tipo MMLU, HumanEval o GSM8K carece de sentido.
-- **Auto-rig solo con `.glb`**: el visor abre `.glb`, `.gltf` y `.vrm`, pero la tecla R está documentada únicamente para `.glb`.
-- **Linux sin validar**: el autor indica explícitamente que Linux no se ha probado con auto-rig; el paquete existe, pero la función principal no está verificada.
-- **macOS sin notarizar**: es necesario ejecutar `xattr -dr com.apple.quarantine skintokens-viewer` antes del primer arranque, lo que puede chocar con políticas de seguridad corporativas.
-- **Aviso de SmartScreen en Windows**: el primer arranque requiere "Más información" y "Ejecutar de todos modos"; en entornos gestionados esto puede estar bloqueado por IT.
-- **Riesgo de artefactos de skinning**: no hay documentación sobre casos límite (mallas no humanoides, topologías atípicas, accesorios, ropa suelta); la única validación publicada cubre cuatro personajes en total.
-- **Sesgos**: no disponible. No se documenta la composición del dataset de entrenamiento original de SkinTokens, por lo que se desconoce si el modelo funciona peor con determinadas proporciones corporales, morfologías o estilos de modelado.
-- **Licencias y atribución**: el visor, Godot y los pesos se declaran MIT, y la librería godot-sandbox BSD-3-Clause. El crédito del modelo corresponde a VAST-AI; conviene revisar la licencia de los pesos originales antes de un uso comercial a gran escala.
-- **Madurez del proyecto**: 0 descargas y 0 likes en el momento de la consulta, sin issues ni comunidad documentada. No hay garantía de mantenimiento ni de soporte.
-- **Trazabilidad de los pesos**: los pesos incluidos provienen de un commit concreto (`912d4d1`) de un repositorio de conversión de formato; no se documenta el proceso de conversión ni las posibles pérdidas de precisión respecto al original.
+- El paquete no es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene ventana de contexto.
+- La licencia del paquete es "other" y los componentes tienen licencias distintas; el programa de rigging `skintokens.elf` es "all rights reserved" y esta licenciado solo a K. S. Ernest (iFire) Lee, por lo que los paquetes en conjunto no tienen una licencia libre y open source definida. El uso comercial requiere revisar `LICENSE.md` y `NOTICE`.
+- La app de macOS no esta notarizada y requiere un comando manual de `xattr`; Windows puede mostrar advertencia de SmartScreen.
+- Linux no ha sido probado por el autor ni para auto-rig ni para walk mode.
+- El rigging tarda entre uno y dos minutos por modelo; no es apto para procesamiento masivo en tiempo real.
+- Si la carpeta de origen es de solo lectura, la salida se redirige a la carpeta de usuario, lo que puede complicar la integracion en pipelines automatizados.
+- Los 51 clips de walk mode son salida de Kimodo-SOMA-RP-v1.1 bajo NVIDIA Open Model License y no fueron escritos por personas; los pesos de Kimodo no se incluyen.
+- Los 18 prompt embeddings de animacion son salida de un encoder LLM2Vec basado en Meta Llama 3, construido bajo Meta Llama 3 Community License; el encoder no se distribuye.
+- Riesgo de alucinacion no aplica; el riesgo principal es la calidad del rig en mallas atipicas, no documentada.
+- No se documentan sesgos, cobertura de idiomas ni limitaciones de contexto por no tratarse de un modelo linguistico.
 
 ## Enlaces
 
-- [Hugging Face: chibifire/interactor-skintokens-viewer](https://huggingface.co/chibifire/interactor-skintokens-viewer)
-- [Hugging Face: chibifire/SkinTokens-GGUF-BF16](https://huggingface.co/chibifire/SkinTokens-GGUF-BF16)
-- [Hugging Face: VAST-AI/SkinTokens](https://huggingface.co/VAST-AI/SkinTokens)
-- [GitHub: V-Sekai-fire/entities-model-explorer](https://github.com/V-Sekai-fire/entities-model-explorer)
+- Repositorio en Hugging Face: https://huggingface.co/chibifire/interactor-skintokens-viewer
+- Pesos GGUF BF16: https://huggingface.co/chibifire/SkinTokens-GGUF-BF16
+- Modelo original de VAST-AI: https://huggingface.co/VAST-AI/SkinTokens
+- Walk mode (Space): https://huggingface.co/spaces/chibifire/walk-mode
+- Visor de movimiento Kimodo: https://huggingface.co/chibifire/interactor-kimodo-motion-viewer
+- Repositorio del visor: https://github.com/V-Sekai-fire/entities-model-explorer
+- Programa de rigging invitado: https://github.com/V-Sekai-fire/interactor-skintokens-guest

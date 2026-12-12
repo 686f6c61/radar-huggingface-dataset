@@ -2,109 +2,106 @@
 
 ## Resumen
 
-LOTUS (Learning to Understand Time-series by Learning to Forecast) es un modelo de lenguaje especializado en series temporales desarrollado por el autor daidv1112 y publicado en Hugging Face. Se trata de un adaptador que combina un codificador de series temporales con un LLM base (Qwen3-0.6B, Gemma3-1B o Gemma3-270M) mediante LoRA, y que se entrena bajo un principio de "forecast grounding": las representaciones de series temporales deben seguir siendo predictivas de la evolución futura de la señal antes de adaptarse a tareas concretas.
+LOTUS (Learning to Understand Time-series by Learning to Forecast) es un modelo de lenguaje para series temporales desarrollado por el autor daidv1112 y el grupo DA2I2-SLM. Su propuesta central es el *forecast grounding*: un principio de preentrenamiento que exige que las representaciones de series temporales alineadas con lenguaje sigan siendo predictivas de la evolución futura de la señal antes de adaptarse a tareas posteriores. De este modo se evita que la supervisión lingüística (etiquetas, descripciones o pares pregunta-respuesta) diluya la información temporal del dato numérico.
 
-El modelo resuelve un problema específico de los time-series language models: la alineación habitual mediante etiquetas, captions o pares pregunta-respuesta fomenta representaciones lingüísticas pero no exige que estas preserven información sobre cómo evoluciona la señal. LOTUS cierra esa brecha dividiendo cada canal en parches no solapados, combinándolos con su representación espectral y mapeándolos al espacio de embeddings del LLM, prediciendo además el siguiente parche desde los estados ocultos.
+El modelo divide cada canal de la serie en parches no solapados y los proyecta al espacio de embeddings del LLM. A partir de los estados ocultos de los tokens de serie predice el siguiente parche, lo que fuerza a la representación a conservar información temporal. Cada parche combina su forma temporal con su representación espectral, de modo que se capturan tanto cambios como patrones periódicos. Se ofrece en tres backbones: Qwen3-0.6B, Gemma3-1B y Gemma3-270M, con adaptadores LoRA de pequeño tamaño (entre 1,9M y 11,1M de parámetros entrenables).
 
-La relevancia actual reside en que, con muy pocos parámetros entrenables (1,9M a 11,1M), LOTUS supera a baselines como OpenTSLM-SP y OpenTSLM-Flamingo en seis conjuntos de evaluación downstream, y su variante de 270M lidera el benchmark de razonamiento zero-shot TSRBench por delante de backbones 25-50 veces mayores.
+Su relevancia actual radica en que el modelo de 270M de parámetros lidera el benchmark de razonamiento zero-shot TSRBench por delante de backbones entre 25 y 50 veces mayores, y la variante Qwen3-0.6B alcanza un 59,91% de precisión media en seis splits de evaluación, superando al mejor baseline emparejado por 3,36 puntos. La licencia MIT y el reducido número de parámetros entrenables lo hacen atractivo para experimentación y despliegue con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador transformer de parches temporales + proyector + decodificador next-patch + LLM base con adaptadores LoRA |
-| Parametros totales | Depende del backbone: Qwen3-0.6B (~600M), Gemma3-1B (~1B), Gemma3-270M (~270M) más interfaz temporal |
+| Arquitectura | LLM backbone con encoder de parches temporales, proyector al espacio de embeddings, decoder de siguiente parche (fase 1) y adaptadores LoRA; representación temporal-espectral de parche |
+| Parametros totales | Depende del backbone: Qwen3-0.6B, Gemma3-1B o Gemma3-270M (más los módulos de interfaz de serie) |
 | Parametros activos | No aplica (no es MoE) |
 | Parametros entrenables | 9,3M (Qwen3-0.6B), 11,1M (Gemma3-1B), 1,9M (Gemma3-270M) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (checkpoints en `torch.save`; el LLM base admite las cuantizaciones de su propio ecosistema) |
+| Longitud de contexto | No disponible (las series sintéticas de preentrenamiento tienen longitudes de 512 a 8.192 puntos) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (diccionario `torch.save` con encoder, proyector, decodificador y adaptadores LoRA); LLM base cargado desde Hugging Face |
+| Formato de pesos | `.pt` (checkpoints PyTorch); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-LOTUS emplea una arquitectura híbrida: un codificador transformer (6 capas, dimensión 192, 8 cabezas, FF 896) procesa parches no solapados de tamaño 32 de cada canal de la serie temporal, con embeddings posicionales sin/cos y codificación de frecuencia. Cada parche se combina con su representación espectral (representación temporal-espectral) antes de proyectarse al espacio de embeddings del LLM. Un decodificador next-patch (4 capas, dimensión 192, 8 cabezas, FF 896) predice el siguiente parche a partir de los estados ocultos del LLM, forzando a la representación a retener información temporal. Sobre el LLM base se aplican adaptadores LoRA (r=8, alpha=16).
+LOTUS se construye sobre tres backbones de lenguaje (Qwen3-0.6B, Gemma3-1B y Gemma3-270M) a los que se añade una interfaz de serie temporal: un encoder que divide cada canal en parches no solapados, una representación temporal-espectral que combina el parche crudo con su espectro, un proyector al espacio de embeddings del LLM, un decoder de siguiente parche y adaptadores LoRA sobre el LLM. El entrenamiento se divide en dos fases. En la fase 1 (forecast grounding) se entrenan conjuntamente encoder, proyector, decoder de siguiente parche y adaptadores LoRA sobre una mezcla de corpus de forecasting (predicción del siguiente parche desde los estados ocultos del LLM) y corpus de lenguaje (TSQA de elección múltiple y descripciones de series M4). El corpus sintético de forecasting contiene 844.275 series de cuatro familias generadoras, ninguna con más del 37% del total: multivariatizador tipo Chronos-2 (310.000 series), KernelSynth univariante (299.999), TimePFN LMC (215.000) y SymTime S²Generator (19.276).
 
-El entrenamiento tiene dos fases. La fase 1 (forecast grounding, pretraining) entrena conjuntamente encoder, proyector, decodificador next-patch y adaptadores LoRA sobre una mezcla de corpus de forecasting (predicción del siguiente parche) y corpus de lenguaje (TSQA de elección múltiple, captioning de M4). La fase 2 (adaptación downstream) elimina el decodificador next-patch y entrena solo la interfaz temporal y los adaptadores LoRA con el objetivo de lenguaje, de forma conjunta sobre HAR, Sleep-EDF, ECG-QA, PAMAP2 y Time-MQA. La evaluación se realiza con decodificación greedy: el modelo escribe una justificación seguida de una respuesta explícita que se parsea y compara con la referencia.
+En la fase 2 (adaptación downstream) se elimina el decoder de siguiente parche y se entrenan la interfaz de serie y los adaptadores LoRA únicamente con el objetivo de lenguaje, de forma conjunta sobre cinco tareas: HAR (reconocimiento de actividad con 8 clases), PAMAP2 (18 actividades), Sleep-EDF (estadificación del sueño con 6 etapas), ECG-QA (preguntas sobre ECG de 12 derivaciones) y Time-MQA (QA abierta con splits de elección múltiple y verdadero/falso). La evaluación se realiza con decodificación greedy: el modelo escribe una justificación seguida de una respuesta explícita que se parsea y compara con la referencia.
 
 ## Capacidades
 
-- Predicción y forecasting de series temporales mediante predicción del siguiente parche.
-- Clasificación de actividades humanas (HAR) a partir de ventanas de acelerómetro de tres ejes.
-- Clasificación de fases del sueño (Sleep-EDF).
-- Preguntas y respuestas sobre electrocardiogramas (ECG-QA) con respuesta generativa.
-- Reconocimiento de actividades con datos multimodales de sensores (PAMAP2).
-- Razonamiento zero-shot sobre series temporales (TSRBench) y preguntas de elección múltiple y verdadero/falso (Time-MQA).
-- Generación de justificación (rationale) antes de la respuesta final, lo que permite trazabilidad del razonamiento.
-- Capacidad de captioning de series temporales (entrenado con M4 captioning).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Razonamiento sobre series temporales: clasificación de actividad, estadificación del sueño, respuesta a preguntas sobre ECG y QA genérica sobre series.
+- Generación de una justificación (rationale) antes de la respuesta final, lo que permite auditar el razonamiento del modelo.
+- Predicción del siguiente parche en fase de preentrenamiento (forecast grounding), que actúa como señal auxiliar para preservar información temporal.
+- Manejo de series multivariantes (de 3 a 10 variables en el corpus sintético) y univariantes.
+- Captura conjunta de dinámica temporal y patrones periódicos mediante la representación temporal-espectral de parche.
+- Soporte de preguntas de elección múltiple y de verdadero/falso (splits MCQ y T/F de Time-MQA).
+- Capacidades lingüísticas heredadas del backbone (Qwen3 o Gemma3), incluyendo generación de texto en lenguaje natural.
+- No se documenta soporte específico de tool calling, function calling, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Monitorización de actividad física con wearables: el modelo procesa ventanas de acelerómetro de tres ejes y clasifica la actividad (HAR) con una justificación textual, adecuado por su entrenamiento específico en HAR y su bajo coste de parámetros entrenables.
-- Análisis de estudios del sueño: clasificación de fases del sueño a partir de señales de Sleep-EDF, con la ventaja de que LOTUS obtiene 77,10-77,20 en este split con Gemma3-1B y Qwen3-0.6B respectivamente.
-- Interpretación de electrocardiogramas: respuesta a preguntas clínicas sobre ECG (ECG-QA) con generación de respuesta normalizada, útil en asistentes de revisión de registros cardíacos.
-- Reconocimiento de actividades con sensores corporales múltiples: uso sobre PAMAP2 para clasificar actividades a partir de señales de sensores inerciales y fisiológicos.
-- Razonamiento zero-shot sobre series temporales: despliegue en escenarios TSRBench donde no hay datos etiquetados de la tarea, aprovechando que la variante de 270M lidera el benchmark frente a backbones mucho mayores.
-- Investigación en representaciones de series temporales: uso del checkpoint como base para estudiar forecast grounding, reproducir los baselines OpenTSLM o extender la metodología a nuevos dominios con bajo coste computacional.
-- Prototipado en entornos con recursos limitados: la variante de 270M con 1,9M de parámetros entrenables permite experimentar en una sola GPU consumer, algo inviable con modelos de series temporales de mayor tamaño.
+- Monitorización de actividad con wearables: clasificación de ventanas de acelerómetro de tres ejes en 8 actividades (HAR) o 18 actividades (PAMAP2), con justificación textual que explica la decisión para revisión humana.
+- Estadificación del sueño en dispositivos domésticos: procesamiento de segmentos EEG de 30 segundos para asignar una de 6 etapas, aprovechando la ventana de contexto del backbone para cadenas de segmentos consecutivos.
+- Análisis automático de ECG: respuesta a preguntas clínicas sobre registros de 12 derivaciones (ECG-QA sobre PTB-XL), útil como asistente de primera lectura en entornos de investigación.
+- Asistente de analítica de series para investigadores: consultas en lenguaje natural sobre tendencia, volatilidad, estacionalidad y outliers (Time-MQA), con respuesta razonada y trazable.
+- Preentrenamiento base para dominios con pocos datos: al congelar el backbone y entrenar solo adaptadores LoRA de 1,9M a 11,1M de parámetros, es viable adaptar el modelo a nuevas modalidades de sensores con presupuesto de cómputo reducido.
+- Despliegue en hardware modesto: la variante Gemma3-270M permite ejecutar inferencia sobre series temporales en GPUs de consumo, útil para prototipos y validación académica.
+- Investigación en representaciones alineadas: el checkpoint y el código permiten reproducir el principio de forecast grounding y compararlo con baselines OpenTSLM-SP y OpenTSLM-Flamingo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre seis splits downstream (exactitud de clasificación; ECG-QA sobre los primeros 5.000 ítems de test):
+Resultados de los seis splits downstream (precisión en clasificación; precisión generativa normalizada en ECG-QA):
 
-| Backbone | Metodo | Params | HAR | Sleep | ECG | PAMAP2 | MCQ | T/F | Avg. |
+| Backbone | Metodo | Params | HAR | Sleep | ECG | PAMAP2 | MCQ | T/F | Media |
 |---|---|---|---|---|---|---|---|---|---|
 | Gemma3-270M | OpenTSLM-SP | 3,1M | 54,38 | 65,12 | 9,66 | 52,14 | 38,59 | 68,39 | 48,05 |
 | Gemma3-270M | OpenTSLM-Flamingo | 317M | 62,55 | 68,01 | 30,10 | 54,70 | 12,37 | 3,04 | 38,46 |
-| Gemma3-270M | LOTUS | 1,9M | 58,38 | 70,54 | 33,16 | 55,15 | 39,41 | 74,47 | 55,19 |
-| Gemma3-1B | OpenTSLM-SP | 5,5M | 55,46 | 72,58 | 21,66 | 47,44 | 41,36 | 77,51 | 52,67 |
-| Gemma3-1B | LOTUS | 11,1M | 62,67 | 77,10 | 37,66 | 52,56 | 44,98 | 78,42 | 58,90 |
-| Qwen3-0.6B | OpenTSLM-SP | 27,8M | 63,25 | 70,54 | 32,20 | 47,44 | 54,64 | 71,20 | 56,55 |
-| Qwen3-0.6B | LOTUS | 9,3M | 63,66 | 77,20 | 31,58 | 53,42 | 56,72 | 76,90 | 59,91 |
+| Gemma3-270M | LOTUS | 1,9M | 58,38 | 7 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3-0.6B | LOTUS | 9,3M | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | 59,91 |
 
-LOTUS obtiene la mejor media en cada grupo de backbone comparable, con una mejora de 3,36 puntos sobre el mejor baseline con Qwen3-0.6B (59,91 frente a 56,55). La variante de 270M es el mejor sistema en TSRBench zero-shot, por delante de backbones 25-50 veces mayores.
+La model card indica que LOTUS logra la mejor media en cada grupo de backbone emparejado, con un 59,91% de precisión media usando Qwen3-0.6B (3,36 puntos por encima del mejor baseline emparejado), y que la variante de 270M es el mejor sistema en el benchmark zero-shot TSRBench, por delante de backbones 25-50 veces mayores. La tabla de resultados proporcionada está truncada, por lo que solo se reproducen las celdas disponibles; el resto se marca como no disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita en la información proporcionada. El repositorio ocupa 12,6 GB e incluye los tres checkpoints LOTUS más los baselines OpenTSLM-SP y OpenTSLM-Flamingo.
-- La variante Gemma3-270M (1,9M de parámetros entrenables) es la más ligera y cabe previsiblemente en GPU consumer, aunque el dato exacto de VRAM no se especifica.
-- La variante Qwen3-0.6B (~600M) y Gemma3-1B (~1B) requieren más memoria; el quickstart usa `device="cuda"` y `llm_dtype="fp32"` por defecto, con opción `"bf16"` en GPUs con soporte.
-- GPU recomendadas: no disponible. El manual de uso menciona CUDA genéricamente.
-- Opciones de despliegue: el modelo se carga mediante el código del repositorio `DA2I2-SLM/Lotus` (Python ≥ 3.12, `pip install -e .` o añadir `Lotus/src` a `sys.path`), con `huggingface_hub` para descargar los pesos. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explícita. Como referencia, un backbone de 270M en fp16 requiere aproximadamente 0,5 GB solo para pesos, un backbone de 1B unos 2 GB y uno de 0,6B unos 1,2 GB, a lo que hay que sumar el encoder, proyector y adaptadores LoRA (menos de 0,1 GB).
+- GPU recomendadas: no especificadas por el autor. Por tamaño, la variante 270M cabe en GPUs de consumo tipo RTX 3060/4060; la de 1B en RTX 4090 o A100 para lotes grandes.
+- Cabe en GPU de consumo: previsiblemente sí para las variantes 270M y 0,6B; la de 1B también con cuantización o lotes pequeños, aunque no se documentan recetas de cuantización.
+- Opciones de despliegue: los checkpoints se distribuyen en formato `.pt` (PyTorch), por lo que el despliegue requiere cargar el código del repositorio DA2I2-SLM/Lotus. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone | Params entrenables | Avg. seis splits | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LOTUS (Qwen3-0.6B) | Qwen3-0.6B | 9,3M | 59,91 | MIT | Hugging Face |
-| OpenTSLM-SP (Qwen3-0.6B) | Qwen3-0.6B | 27,8M | 56,55 | No disponible | Incluido en el repo LOTUS |
-| LOTUS (Gemma3-1B) | Gemma3-1B | 11,1M | 58,90 | MIT | Hugging Face |
-| OpenTSLM-SP (Gemma3-1B) | Gemma3-1B | 5,5M | 52,67 | No disponible | Incluido en el repo LOTUS |
-| LOTUS (Gemma3-270M) | Gemma3-270M | 1,9M | 55,19 | MIT | Hugging Face |
-| OpenTSLM-Flamingo (Gemma3-270M) | Gemma3-270M | 317M | 38,46 | No disponible | Incluido en el repo LOTUS |
+| Modelo | Backbone | Params entrenables | Contexto | Media en 6 splits | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LOTUS | Qwen3-0.6B / Gemma3-1B / Gemma3-270M | 1,9M-11,1M | No disponible | 59,91% (Qwen3-0.6B) | MIT | Hugging Face + GitHub |
+| OpenTSLM-SP | Gemma3-270M | 3,1M | No disponible | 48,05% | No disponible | Checkpoint incluido en el repo de LOTUS |
+| OpenTSLM-Flamingo | Gemma3-270M | 317M | No disponible | 38,46% | No disponible | Checkpoint incluido en el repo de LOTUS |
 
-Los baselines OpenTSLM son los sistemas comparables directos usados en el paper. No se dispone de comparación con otros time-series language models de la literatura en la información proporcionada.
+La comparativa se limita a los baselines emparejados publicados en la model card; no se dispone de datos de otros modelos de lenguaje para series temporales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación con 0 descargas y 0 likes en Hugging Face; no hay evidencia de uso en producción.
-- Los pesos se distribuyen como diccionario `torch.save` que requiere el código del repositorio para cargarse; no hay formato estándar (safetensors, GGUF) ni integración directa con frameworks de inferencia comunes.
-- La licencia MIT se aplica al adaptador, pero el uso comercial está condicionado por las licencias de los LLM base (Qwen3-0.6B y Gemma3), que deben verificarse por separado.
-- Los idiomas soportados no están documentados; el entrenamiento se centra en tareas de series temporales y texto en inglés presumiblemente, pero no se confirma.
-- Riesgo de alucinación inherente a los LLM base; las respuestas se generan con justificación y se parsean, pero no se documenta ninguna mitigación específica.
-- El rendimiento en ECG-QA se calcula sobre solo los primeros 5.000 ítems de test, lo que puede no representar el conjunto completo.
-- El modelo está especializado en dominios concretos (HAR, sueño, ECG, PAMAP2, Time-MQA) y no se documenta su generalización a otros tipos de series temporales.
-- La longitud de contexto no está especificada, lo que limita la planificación de despliegues con ventanas largas.
-- No se documentan sesgos conocidos ni evaluaciones de robustez o seguridad.
+- La tabla de resultados de la model card está truncada en la información disponible; no se pueden verificar todas las cifras por split.
+- El rendimiento en Sleep-EDF de la variante 270M (7 en el fragmento visible) es muy inferior al de los baselines, lo que sugiere una alta variabilidad entre tareas y backbones.
+- El modelo se distribuye en formato `.pt`, no en safetensors ni GGUF, lo que complica su integración con herramientas estándar de inferencia y cuantización.
+- No se documentan los idiomas soportados; las capacidades multilingües dependen del backbone y no están evaluadas.
+- No hay información sobre sesgos, tasas de alucinación ni evaluación de robustez fuera de los seis splits downstream.
+- Los checkpoints son adaptaciones conjuntas a cinco tareas; el uso en dominios fuera de HAR, PAMAP2, Sleep-EDF, ECG-QA y Time-MQA requeriría reentrenamiento de la interfaz y los adaptadores.
+- El corpus de preentrenamiento incluye datos sintéticos generados por cuatro familias de generadores, lo que puede introducir sesgos hacia esas distribuciones.
+- La licencia MIT permite uso comercial, pero conviene revisar las licencias de los backbones subyacentes (Qwen3 y Gemma3) y de los datasets downstream, algunos con acceso restringido (Time-MQA/TSQA es gated).
+- El repositorio ocupa 12,6 GB e incluye también los checkpoints de los baselines, lo que aumenta los requisitos de almacenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/daidv1112/LOTUS
+- Modelo en Hugging Face: https://huggingface.co/daidv1112/LOTUS
 - Paper: https://arxiv.org/abs/2610.18877
+- Página del paper en Hugging Face: https://huggingface.co/papers/2610.18877
 - Código: https://github.com/DA2I2-SLM/Lotus
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Modelo base Gemma3-1B: https://huggingface.co/google/gemma-3-1b-pt
-- Modelo base Gemma3-270M: https://huggingface.co/google/gemma-3-270m
+- Checkpoints de fase 1 (preentrenamiento): https://huggingface.co/hiepnh137/LangTimeFoundationModel
+- Scripts del corpus sintético: https://github.com/DA2I2-SLM/Lotus/tree/main/scripts/synthetic_corpus
+- Dataset TSQA: https://huggingface.co/datasets/ChengsenWang/TSQA
+- Dataset Time-MQA/TSQA (gated): https://huggingface.co/datasets/Time-MQA/TSQA
+- Backbone Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Backbone Gemma3-1B: https://huggingface.co/google/gemma-3-1b-pt
+- Backbone Gemma3-270M: https://huggingface.co/google/gemma-3-270m

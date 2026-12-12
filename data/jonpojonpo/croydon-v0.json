@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "jonpojonpo/croydon-v0 · Hugging Face",
-      "url": "https://huggingface.co/jonpojonpo/croydon-v0",
-      "snippet": "Croydon scores how much a web page would teach a language model about the United Kingdom, from 0 to 5. It's named after the town where the Home Office decides who counts as British, except this one judges web pages."
-    }
-  ]
+  "sources": []
 }

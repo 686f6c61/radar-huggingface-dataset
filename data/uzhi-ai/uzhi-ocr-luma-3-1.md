@@ -2,108 +2,113 @@
 
 ## Resumen
 
-Uzhi-OCR-Luma-3.1 es un modelo de visión-lenguaje ultraligero (852.985.920 parámetros, aproximadamente 0,85B) especializado en el parseo de documentos, desarrollado por KingdomAI (优智科技) bajo licencia Apache-2.0. Su función es convertir imágenes de páginas y PDF en Markdown estructurado con tablas HTML, fórmulas LaTeX y coordenadas de bloques, cubriendo el hueco entre los pipelines OCR tradicionales de varias etapas y los modelos de visión de gran tamaño, con un coste de cómputo mucho menor.
+Uzhi-OCR-Luma-3.1 es un modelo de visión-lenguaje ultracompacto (0,85 mil millones de parámetros en BF16, aproximadamente 1,7 GB) especializado en el parseo de documentos. Lo desarrolla KingdomAI (优智科技) bajo licencia Apache 2.0 y se distribuye a través de Hugging Face y ModelScope. Su propósito es convertir imágenes de documentos y PDF en Markdown limpio, con tablas en HTML, fórmulas en LaTeX y coordenadas de bloque, cubriendo el caso de uso de digitalización documental y RAG empresarial.
 
-El modelo se construye sobre la arquitectura `Qwen3_5ForConditionalGeneration` y se distribuye como un único checkpoint BF16 de 1,7 GB. Su rasgo distintivo es una arquitectura adaptativa que el autor denomina "1.5-Stage": las páginas convencionales se resuelven en una sola pasada de página completa, mientras que las tablas complejas, las tablas rotadas, las fotos de cámara con inclinación o desenfoque y las fórmulas difíciles activan una verificación y reparación visual dirigida. Esta aproximación reduce el coste frente a los pipelines estrictamente de dos etapas.
+El modelo se construye sobre la arquitectura Qwen3_5ForConditionalGeneration y se presenta como un parser de documentos de "1,5 etapas": las páginas rutinarias se resuelven en una sola pasada de página completa, mientras que las tablas complejas, las tablas rotadas, las fotos de cámara con inclinación o desenfoque y las fórmulas difíciles activan de forma automática una verificación y reparación visual selectiva. Según el autor, esto reduce entre 10 y 20 veces el número de llamadas al VLM respecto a los pipelines estrictamente de dos etapas, manteniendo la precisión en los casos difíciles.
 
-Es relevante ahora porque el autor publica resultados de evaluación propios que sitúan al modelo por delante de referentes como PaddleOCR-VL-1.8, MinerU2.5-Pro, Upstage Document Parse Enhanced y olmOCR-2-7B en varios conjuntos de documentos, con un tamaño mucho menor. Los datos están autoevaluados y no verificados de forma independiente, lo que conviene tener en cuenta al interpretarlos.
+Es relevante ahora porque compite en la categoría de parsers documentales de código abierto con modelos mucho más grandes, como PaddleOCR-VL o olmOCR, y lo hace con un checkpoint que cabe en una sola GPU de consumo. El autor publica evaluaciones propias sobre OmniDocBench v1.6, Real5-OmniDocBench, DP-Bench, olmOCR-Bench, CC-OCR y conjuntos financieros, con resultados que sitúan al modelo por delante de varias alternativas en esos conjuntos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer visión-lenguaje) |
-| Parámetros totales | 852.985.920 (aproximadamente 0,85B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (según `--max-model-len 32768` del ejemplo de despliegue) |
-| Tipos de cuantización | BF16 (checkpoint oficial); otras cuantizaciones no disponibles |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16, 1.706.030.496 bytes) |
+| Arquitectura | Transformer vision-lenguaje (Qwen3_5ForConditionalGeneration), parser de documentos de 1,5 etapas |
+| Parametros totales | 852.985.920 (0,85B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (max-model-len configurado en el ejemplo de despliegue con vLLM) |
+| Tipos de cuantizacion | BF16 (checkpoint publicado); no se documentan otras cuantizaciones en la informacion disponible |
+| Idiomas soportados | Ingles y chino (en, zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers); compatible con vLLM |
+| Tamano del repo | 3,4 GB |
+| Pipeline | image-text-to-text |
+| Fecha de creacion | 2026-12-08 |
+| Fecha de actualizacion | 2026-12-11 |
+| Descargas | 142 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un vision-language model construido sobre la clase `Qwen3_5ForConditionalGeneration`, orientado a la tarea image-text-to-text. No se detalla en la información disponible la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron fases de RLHF o DPO. El autor tampoco describe innovaciones como decodificación especulativa o atención lineal.
+El modelo es un vision-lenguaje construido sobre `Qwen3_5ForConditionalGeneration`, con un total de 852.985.920 parametros y pesos en BF16 de aproximadamente 1,7 GB. La innovacion central es la arquitectura de parseo de "1,5 etapas": un camino rapido de una sola pasada para paginas rutinarias y un disparador automatico de verificacion y reparacion visual dirigida para tablas complejas, tablas rotadas, fotos de camara con inclinacion, desenfoque o curvatura, y formulas dificiles. El autor indica que esto supone entre 10 y 20 veces menos llamadas al VLM que los pipelines de dos etapas, con un modo opcional `--pipeline-mode pure_1pass` para maxima velocidad.
 
-La innovación declarada es de tipo procedimental y de orquestación: la arquitectura "1.5-Stage" combina una pasada única de página completa para las páginas rutinarias con un mecanismo de verificación y reparación visual dirigida que se activa automáticamente ante tablas complejas o rotadas, fotos de cámara con inclinación o desenfoque y fórmulas difíciles. Existe además un modo opcional `pure_1pass` para máxima velocidad. El modelo se sirve mediante vLLM con el contenedor fijado a la versión 0.17.1 para garantizar un preprocesado de visión consistente.
+La salida del modelo es Markdown limpio con tablas en HTML, formulas en LaTeX y coordenadas de cuatro esquinas a nivel de bloque, ademas de orden de lectura. No se detalla en la informacion proporcionada el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El despliegue recomendado usa vLLM v0.17.1 con atencion invariante por lotes (`VLLM_BATCH_INVARIANT=1`), `--attention-backend FLASH_ATTN`, cache de prefijos y `--trust-remote-code`.
 
 ## Capacidades
 
-- Conversión de documentos a Markdown limpio, con tablas en HTML y fórmulas en LaTeX.
-- Parseo de estructura de tablas, incluida la reconstrucción de tablas densas y de varias columnas.
-- Trazabilidad con coordenadas de cuatro esquinas a nivel de bloque y orden de lectura.
-- Procesamiento de fotos de móvil y documentos con degradaciones físicas: escaneos, iluminación desigual, fotos de pantalla, curvatura de página e inclinación.
-- Manejo de documentos financieros con desenfoque y sellos rojos, y extracción de datos de gráficos.
-- Reconocimiento de escritura manual y de texto multiescritura.
-- Procesamiento de PDF largos, escaneos antiguos y matemáticas de arXiv.
-- Capacidad de abstención en páginas limpias (protección frente a sobre-parseo).
-- Soporte de despliegue mediante vLLM con API compatible con OpenAI (`endpoints_compatible`).
-- Idiomas: inglés y chino.
+- Parseo de documentos a Markdown: conversion de imagenes y PDF a Markdown limpio con tablas en HTML y formulas en LaTeX.
+- Estructura de tablas: extraccion de estructura de tablas complejas, tablas rotadas y tablas densas, con TEDS y estructura reportados por el autor.
+- Orden de lectura: reconstruccion del orden de lectura en documentos multi-columna y periodicos.
+- Coordenadas a nivel de bloque: salida de coordenadas de cuatro esquinas y orden de lectura para trazabilidad.
+- Robustez ante degradaciones fisicas: fotos de movil, iluminacion desigual, fotos de pantalla, curvatura de pagina, inclinacion y desenfoque.
+- Documentos financieros: extraccion de cifras en documentos financieros con sellos rojos y desenfoque, con abstención limpia en paginas sin contenido relevante.
+- Graficos: extraccion de datos de graficos a formato tabular.
+- Multi-script y escritura manual: cobertura de texto multilingue y manuscrito segun los conjuntos evaluados.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas a ingles y chino segun la model card.
 
 ## Casos de uso
 
-- Digitalización masiva de PDF y escaneos a Markdown: el modelo convierte páginas completas en una sola pasada, lo que permite procesar grandes volúmenes de archivo con un único checkpoint de 1,7 GB y un throughput alto.
-- Ingesta para RAG empresarial: la salida en Markdown con tablas HTML y coordenadas de bloque facilita la fragmentación y la citación de fuentes en sistemas de recuperación aumentada.
-- Procesamiento de documentos financieros: el modelo rinde especialmente en documentos con desenfoque y sellos rojos (98,78% NumF1 en FinBlur-40 según el autor), útil para extraer datos de estados financieros y presentaciones.
-- Extracción de datos de gráficos: convierte gráficos de informes en datos estructurados (94,69% en FinChart-120), aplicable a la automatización de análisis de informes periódicos.
-- Digitalización de fotos de móvil: adecuado para aplicaciones de captura con smartphone donde la imagen presenta inclinación, curvatura o iluminación desigual, gracias a su tratamiento de degradaciones físicas.
-- Procesamiento de contratos e informes de investigación: el parseo de tablas y el orden de lectura permiten extraer cláusulas y datos tabulares de documentos legales y técnicos.
-- Digitalización de documentos históricos y escaneos antiguos: el buen resultado en olmOCR-Bench (83,30% Macro) lo hace apto para archivos con texto pequeño y escaneos de baja calidad.
-- Automatización de pipelines documentales en CI/CD: al servirse con vLLM y API compatible con OpenAI, puede integrarse en flujos automatizados de conversión de documentos.
+- Digitalizacion masiva de PDF corporativos para RAG: el modelo convierte lotes de PDF en Markdown con tablas y formulas, y su camino rapido de una sola pasada reduce las llamadas al VLM entre 10 y 20 veces, lo que abarata el procesamiento de grandes volumenes.
+- Procesamiento de facturas y estados financieros: el conjunto FinBlur-40 reporta 98,78 % de NumF1 en documentos financieros con desenfoque y sellos rojos, adecuado para pipelines de contabilidad que necesitan extraer cifras con tolerancia a degradaciones.
+- Captura de documentos con movil: el conjunto Real5-OmniDocBench cubre fotos de camara, iluminacion desigual y curvatura de pagina, por lo que el modelo sirve para aplicaciones moviles de escaneo que reciben imagenes no controladas.
+- Extraccion de tablas en informes y prospectos: con TEDS de tabla de 96,24 % en OmniDocBench y 97,81 % en DP-Bench, es util para convertir tablas de informes financieros y academicos en HTML estructurado.
+- Conversion de articulos academicos y libros de texto: cubre formulas (CDM 98,77 %), orden de lectura y texto en papers, libros y examenes, lo que facilita la construccion de corpus academicos digitalizados.
+- Digitalizacion de archivos historicos y escaneos antiguos: el conjunto olmOCR-Bench (1.403 PDF) reporta 83,30 % macro, con cobertura de texto pequeno, escaneos antiguos y matematicas de arXiv, adecuado para archivos y hemerotecas.
+- Extraccion de datos de graficos para analisis: el conjunto FinChart-120 reporta 94,69 %, lo que permite convertir graficos de informes en tablas procesables por herramientas de analisis.
+- Atencion al cliente con documentos adjuntos: el modelo puede transformar contratos y reclamaciones escaneadas en texto estructurado con coordenadas de bloque, lo que facilita la trazabilidad en flujos de soporte.
 
 ## Benchmarks y rendimiento
 
-Resultados autoevaluados por el autor (no verificados de forma independiente):
+Resultados de autoevaluacion publicados por el autor (datos de la model card, no verificados de forma independiente):
 
-| Benchmark | Métrica | Uzhi-OCR-Luma-3.1 | Referencia comparada |
+| Benchmark | Metrica | Uzhi-OCR-Luma-3.1 | Referencia comparada |
 |---|---|---|---|
-| OmniDocBench v1.6 (1.651 páginas) | Overall | 97,48% | PaddleOCR-VL-1.8: 97,44% (+0,04 pp) |
-| OmniDocBench v1.6 | Text | 97,70% | no disponible |
-| OmniDocBench v1.6 | Formula CDM | 98,66% | no disponible |
-| OmniDocBench v1.6 | Table TEDS | 96,09% | no disponible |
-| OmniDocBench v1.6 | RO | 0,1076 | no disponible |
-| Real5-OmniDocBench (243 páginas) | Overall | 94,17% | MinerU2.5-Pro: 90,32% (+3,85 pp) |
-| DP-Bench (200 páginas) | Overall | 98,04% | Upstage Document Parse Enhanced: 96,62% (+1,22 pp) |
-| DP-Bench | NID | 97,84% | no disponible |
-| olmOCR-Bench (1.403 PDF) | Macro | 83,30% | olmOCR-2-7B: 82,40% (+0,90 pp) |
-| olmOCR-Bench | Micro | 87,10% | no disponible |
-| CC-OCR Doc (800 imágenes) | Overall | 73,68% | MinerU2.5-Pro: 67,35% (+6,33 pp) |
-| CC-OCR Doc | 9 subconjuntos OCR | 80,90% | no disponible |
-| FinBlur-40 | NumF1 | 98,78% | MinerU2.5-Pro: 90,36% (+8,42 pp) |
-| FinChart-120 | Overall | 94,69% | no disponible |
-
-El autor indica 0 timeouts en las reproducciones de OmniDocBench, Real5-OmniDocBench y olmOCR-Bench.
+| OmniDocBench v1.6 (1.651 paginas) | Overall | 97,56 % | PaddleOCR-VL-1.8: 97,44 % (+0,12 pp) |
+| OmniDocBench v1.6 | Text | 97,68 % | no disponible |
+| OmniDocBench v1.6 | Formula CDM | 98,77 % | no disponible |
+| OmniDocBench v1.6 | Table TEDS | 96,24 % | no disponible |
+| OmniDocBench v1.6 | Table Struct | 98,29 % | no disponible |
+| OmniDocBench v1.6 | RO | 0,1078 | no disponible |
+| Real5-OmniDocBench (243 paginas) | Overall | 95,57 % | PaddleOCR-VL-1.8: 94,67 % (+0,90 pp); MinerU2.5-Pro: 90,32 % (+5,25 pp) |
+| DP-Bench (200 paginas) | Text NID | 97,84 % | Upstage Document Parse Enhanced: 96,62 % (+1,22 pp) |
+| DP-Bench | Table TEDS | 97,81 % | no disponible |
+| DP-Bench | Table Struct TEDS-S | 98,47 % | no disponible |
+| olmOCR-Bench (1.403 PDF) | Macro | 83,30 % | olmOCR-2-7B: 82,40 % (+0,90 pp) |
+| olmOCR-Bench | Micro | 87,10 % | no disponible |
+| CC-OCR Doc (800 imagenes) | Overall (10 subconjuntos) | 73,68 % | MinerU2.5-Pro: 67,35 % (+6,33 pp) |
+| CC-OCR Doc | 9 subconjuntos OCR | 80,90 % | no disponible |
+| FinBlur-40 | NumF1 | 98,78 % | MinerU2.5-Pro: 90,36 % (+8,42 pp) |
+| FinChart-120 | Overall | 94,69 % | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 2 GB para los pesos más overhead de activaciones y caché KV; con contexto de 32.768 tokens el consumo crece de forma apreciable.
-- GPU recomendadas: cualquier GPU con al menos 8-16 GB de VRAM para uso cómodo; A100, H100 o L40S para despliegue de alto throughput con vLLM.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080 y RTX 4090, dado el reducido tamaño del checkpoint.
-- Opciones de despliegue: vLLM 0.17.1 (contenedor recomendado por el autor), con API compatible con OpenAI; el pipeline `uzhi-ocr-luma` se conecta mediante `--vllm-url`. Otros motores no están documentados en la información disponible.
-- Latencia y throughput: el autor afirma hasta 10 veces más rápido que pipelines de dos etapas en páginas rutinarias, pero no publica cifras absolutas de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 1,7 GB de pesos en BF16, mas la memoria del runtime de vLLM y la cache KV; con 32.768 tokens de contexto y `--max-num-seqs 64` conviene reservar varios GB adicionales.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para BF16 en modo single-stream; para el despliegue con vLLM y lotes grandes se recomienda A100, H100 o L40S.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, siempre que se ajuste el tamano de lote y la longitud maxima.
+- Opciones de despliegue: vLLM v0.17.1 (contenedor oficial `vllm/vllm-openai:v0.17.1`), transformers, y el CLI `uzhi-ocr-luma` del repositorio GitHub; no se documenta soporte de llama.cpp u Ollama en la informacion disponible.
+- Parametros de despliegue recomendados: `--dtype bfloat16`, `--max-model-len 32768`, `--max-num-seqs 64`, `--attention-backend FLASH_ATTN`, `--enable-prefix-caching`, `--trust-remote-code`, `--limit-mm-per-prompt '{"image":1,"video":0}'` y `VLLM_BATCH_INVARIANT=1`.
+- Latencia y throughput: no disponible en la informacion proporcionada; el autor afirma una reduccion de 10 a 20 veces en llamadas al VLM frente a pipelines de dos etapas, pero no publica cifras absolutas de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Enfoque | Licencia | Contexto | Rendimiento declarado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Uzhi-OCR-Luma-3.1 | 0,85B | 1.5-Stage adaptativo | Apache-2.0 | 32.768 | OmniDocBench 97,48%; olmOCR 83,30% Macro |
-| Uzhi-OCR-Prism-3.2 | 1,2B | 2-Stage, precisión en tablas densas | no disponible en la información | no disponible | no disponible |
-| PaddleOCR-VL-1.8 | no disponible | OCR-VL | no disponible | no disponible | OmniDocBench 97,44% |
-| MinerU2.5-Pro | no disponible | pipeline documental | no disponible | no disponible | Real5 90,32%; CC-OCR 67,35% |
-| olmOCR-2-7B | 7B | OCR de PDF | no disponible | no disponible | olmOCR-Bench 82,40% Macro |
-
-El modelo hermano de la misma familia, Uzhi-OCR-Prism-3.2 (1,2B, dos etapas), está orientado a PDF nativos de alta precisión y tablas densas, con coordenadas a nivel de celda y SMILES químicos nativos; Luma prioriza velocidad, robustez ante degradaciones y extracción de gráficos y valores financieros.
+| Uzhi-OCR-Luma-3.1 | 0,85B | 32.768 tokens | Parser de documentos de 1,5 etapas, BF16 1,7 GB | Apache 2.0 | Hugging Face, ModelScope, GitHub |
+| Uzhi-OCR-Prism-3.2 | 1,2B | no disponible | Parser de dos etapas, precision en tablas complejas y PDF nativos, quimica SMILES | no disponible en la informacion proporcionada | Hugging Face, GitHub |
+| PaddleOCR-VL-1.8 | no disponible | no disponible | Parser de documentos (referencia de comparacion del autor) | no disponible | no disponible |
+| olmOCR-2-7B | 7B | no disponible | Parser de PDF y escaneos | no disponible | no disponible |
+| MinerU2.5-Pro | no disponible | no disponible | Parser de documentos (referencia de comparacion del autor) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son autoevaluados por el autor con scripts propios; no se han verificado de forma independiente y deben interpretarse con cautela.
-- Idiomas soportados limitados a inglés y chino; el rendimiento en otros idiomas no está documentado.
-- El modelo está especializado en parseo de documentos; no es un modelo de propósito general y su uso fuera de esa tarea no está avalado.
-- Riesgo de alucinación en la transcripción de texto y en la reconstrucción de tablas y fórmulas, especialmente en documentos muy degradados; el autor menciona una función de abstención en páginas limpias, pero su fiabilidad no está cuantificada de forma independiente.
-- El contexto de 32.768 tokens limita el tamaño de página o de lote procesable en una sola petición.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, conviene revisar las dependencias del pipeline y del contenedor vLLM empleado.
-- El despliegue recomendado fija vLLM a la versión 0.17.1 por consistencia del preprocesado de visión; versiones distintas pueden alterar los resultados.
-- No se documentan sesgos específicos del modelo en la información disponible.
+- Sesgos conocidos: no se documentan en la informacion proporcionada; al ser un modelo entrenado principalmente con documentos en ingles y chino, el rendimiento en otros idiomas puede degradarse.
+- Riesgo de alucinacion: el autor menciona una "abstencion limpia" en paginas sin contenido relevante, pero no se detalla la tasa de falsos positivos ni el comportamiento en documentos fuera de dominio.
+- Limitaciones de contexto e idioma: la ventana de contexto es de 32.768 tokens y los idiomas soportados son solo ingles y chino; no se garantiza el rendimiento en otras lenguas.
+- Dependencia de vLLM: el despliegue de referencia usa vLLM v0.17.1 con `--trust-remote-code`, lo que implica ejecutar codigo remoto del repositorio y fijar una version concreta del servidor.
+- Resultados autoevaluados: todos los benchmarks de la model card son autoevaluaciones del autor con scripts propios; no se han verificado de forma independiente en la informacion disponible.
+- Trazabilidad limitada: ofrece coordenadas de cuatro esquinas a nivel de bloque, pero no coordenadas a nivel de celda como su modelo hermano Prism-3.2, lo que puede limitar auditorias que requieran resaltado por celda.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las dependencias del repositorio y del runtime de vLLM antes de desplegar en produccion.
+- Madurez: el modelo se publico en diciembre de 2026, cuenta con 142 descargas y 0 likes en el momento de la consulta, por lo que la comunidad y el ecosistema de terceros son todavia reducidos.
 
 ## Enlaces
 
@@ -112,4 +117,4 @@ El modelo hermano de la misma familia, Uzhi-OCR-Prism-3.2 (1,2B, dos etapas), es
 - ModelScope: https://modelscope.cn/models/Uzhi-AI/Uzhi-OCR-Luma-3.1
 - Modelo hermano Uzhi-OCR-Prism-3.2 (GitHub): https://github.com/Uzhi-AI/uzhi-ocr-prism
 - Modelo hermano Uzhi-OCR-Prism-3.2 (Hugging Face): https://huggingface.co/Uzhi-AI/Uzhi-OCR-Prism-3.2
-- Scripts de evaluación: https://github.com/Uzhi-AI/uzhi-ocr-luma/blob/main/docs/evaluation.md
+- Scripts de reproduccion de evaluaciones: https://github.com/Uzhi-AI/uzhi-ocr-luma/blob/main/docs/evaluation.md

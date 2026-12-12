@@ -2,96 +2,110 @@
 
 ## Resumen
 
-speaker-annotation es un ajuste fino de Qwen3-4B-Base desarrollado por Gradwanderung que resuelve una tarea muy concreta dentro de una cadena de produccion de audiolibros: decidir quien pronuncia cada linea de discurso directo en una novela. El modelo lee el libro de principio a fin, un segmento entrecomillado a la vez, y mantiene un catalogo de personajes que va creciendo conforme avanza la narracion. Para cada segmento devuelve una de cuatro acciones en JSON: asignar el segmento a una entrada existente del catalogo, crear una entrada nueva, actualizar la descripcion de una entrada o marcar el texto como no hablado (un titulo, un cartel, una palabra entrecomillada).
+speaker-annotation es un ajuste fino (fine-tune) del modelo base Qwen3-4B-Base, desarrollado por el usuario Gradwanderung, especializado en una tarea muy concreta: la atribución de hablante en novelas. El modelo recibe segmentos de discurso directo extraídos de un libro y debe decidir a qué personaje pertenecen, gestionando además un catálogo de personajes que crece y se actualiza a lo largo de la lectura. No es un modelo de propósito general, sino una herramienta de anotación literaria.
 
-El modelo tiene 4.022.468.096 parametros y parte de la arquitectura transformer de Qwen3-4B-Base, sobre la que se aplico un LoRA de rango 16 que despues se fusiono y se cuantizo a Q4_K_M para llama.cpp. El unico artefacto publicado es `catalog-v9-Q4_K_M.gguf`, de 2,5 GB, pensado para ejecutarse mediante el script `annotate.py` de la utilidad speaker_annotation, que arranca `llama-server` y construye el prompt exactamente como se entreno.
+El modelo resuelve un problema clásico de procesamiento de lenguaje natural aplicado a literatura: identificar quién habla en cada diálogo de una obra narrativa, algo trivial para un humano pero complejo para una máquina cuando hay múltiples personajes, pronombres y referencias indirectas. Para ello, el modelo trabaja en un bucle secuencial donde procesa el libro de principio a fin, manteniendo un catálogo de personajes con descripciones y decidiendo para cada segmento si asignarlo a un personaje existente, crear uno nuevo, actualizar una descripción o declarar que no es discurso de un personaje.
 
-Su relevancia es practica: la atribucion de hablantes en ficcion es un problema de resolucion de correferencia de largo alcance que los modelos genericos abordan mal sin un formato de prompt muy especifico. Este modelo encapsula ese formato y ofrece un rendimiento medido sobre diez novelas modernas completas, con un B³ F1 medio del 86,2%, lo que lo hace directamente utilizable en pipelines de narracion automatizada.
+Con 4.022 millones de parámetros y una licencia Apache 2.0, el modelo se distribuye únicamente en formato GGUF cuantizado Q4_K_M (2.5 GB), pensado para ejecutarse con llama.cpp mediante un script específico del repositorio del autor. Su relevancia radica en que demuestra que un modelo pequeño ajustado para una tarea estrecha puede superar ampliamente a su versión instruct genérica en esa misma tarea, aunque queda lejos de modelos mucho más grandes en precisión absoluta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-4B-Base) con LoRA rango 16 fusionado |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3-4B-Base) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el prompt de referencia usa unos 200 palabras de pasaje mas el catalogo) |
-| Tipos de cuantizacion | Q4_K_M (unica version publicada y evaluada) |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (unica cuantizacion evaluada y distribuida) |
+| Idiomas soportados | Ingles unicamente |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (catalog-v9-Q4_K_M.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado de Qwen3-4B-Base, un transformer decoder-only de 4.000 millones de parametros. El ajuste se realizo mediante LoRA de rango 16, que posteriormente se fusiono en los pesos base y se cuantizo a Q4_K_M. El entrenamiento uso aproximadamente 65.000 ejemplos construidos a partir de 23 novelas modernas publicadas; las etiquetas de hablante las genero un modelo de lenguaje de mayor tamano. El texto de la novela aparece unicamente en la parte de entrada de cada ejemplo: la funcion de perdida se calculo solo sobre la respuesta JSON corta, nunca sobre el pasaje, lo que concentra el aprendizaje en la tarea de decision y no en la modelizacion del texto literario.
+El modelo parte de Qwen3-4B-Base, un transformer decoder-only de 4.022 millones de parámetros. Sobre esta base se realizó un ajuste fino supervisado orientado a la tarea de atribución de hablante, entrenando al modelo para emitir respuestas JSON estructuradas con cuatro acciones posibles: assign, create, update y not_speech. El prompt de entrenamiento tiene un formato muy específico que incluye una línea inicial fija ("first"), un catálogo de personajes con identificadores aleatorios y etiquetas de proximidad temporal (now, near, far, past), un pasaje de aproximadamente 200 palabras alrededor del segmento a clasificar, y el segmento objetivo delimitado por marcadores.
 
-La innovacion tecnica principal no esta en la arquitectura sino en el diseno de la tarea y del prompt. Cada peticion incluye un catalogo de personajes con identificadores aleatorios regenerados en cada llamada (`c001`..`c999`) y una marca de recencia (`now`, `near`, `far`, `past`) que indica cuantos tokens atras hablo por ultima vez cada personaje. El pasaje incluye unas 200 palabras a cada lado del segmento, con los segmentos anteriores anotados con su id asignado (`◆id◆`) y el segmento objetivo delimitado entre `▶` y `◀`. La decodificacion se restringe mediante una gramatica JSON con el esquema de respuesta y los ids validos de la pagina. El modelo se ejecuta con el modo de razonamiento desactivado (etiquetas think deshabilitadas en la plantilla de chat de Qwen3) y con un mensaje de sistema vacio, no ausente.
+El modelo fue entrenado con el pensamiento desactivado (enable_thinking: false en la plantilla de chat de Qwen3) y con una gramática de decodificación que restringe la salida al esquema JSON esperado, limitando los identificadores a los presentes en la página. El autor indica que el modelo fue entrenado para hacer una segunda pasada correctiva, aunque en la evaluación esta no mejoró la precisión. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La evaluación se realizó sobre un conjunto de verificación de diez novelas modernas no vistas durante el entrenamiento, con etiquetas de referencia generadas por agentes de Claude Opus 5.5.
 
 ## Capacidades
 
-- Atribucion de hablante en discurso directo entrecomillado dentro de novelas en ingles.
-- Gestion incremental de un catalogo de personajes: creacion, asignacion y actualizacion de descripciones.
-- Deteccion de texto entrecomillado que no es habla (titulos, carteles, palabras citadas) mediante la accion `not_speech`.
-- Resolucion de correferencia de largo alcance apoyada en las marcas de recencia del catalogo.
-- Manejo de narrador en primera persona como entrada especial del catalogo, con incorporacion del nombre cuando el libro lo revela.
-- Salida estructurada en JSON validada por gramatica de decodificacion.
-- No soporta tool calling, agentes, vision, audio ni capacidades multilingues; esta especializado exclusivamente en la tarea descrita.
+- Atribución de hablante en discurso directo: asigna cada segmento de diálogo a un personaje del catálogo.
+- Creación de entradas de catálogo: genera nuevas entradas de personaje con descripciones cuando detecta un hablante no registrado.
+- Actualización de descripciones: enriquece las descripciones de personajes existentes con nueva información contextual.
+- Detección de discurso no atribuible: clasifica segmentos que no son habla de un personaje (not_speech).
+- Gestión de catálogo secuencial: mantiene y actualiza el estado de personajes a lo largo de la lectura completa de un libro.
+- Manejo de narrador en primera persona: crea una entrada específica para el narrador y le añade el nombre cuando el libro lo revela.
+- Salida estructurada JSON: responde con un esquema fijo de acciones, adecuado para integración en pipelines.
+- Procesamiento de epub y texto plano: mediante el script annotate.py del repositorio del autor.
+- No soporta tool calling, function calling genérico, agentes multi-paso ni otras capacidades generales fuera de su tarea específica.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Produccion de audiolibros con voces diferenciadas: el modelo etiqueta cada linea de dialogo con el personaje que la pronuncia, lo que permite asignar una voz TTS distinta a cada entrada del catalogo y generar una narracion con reparto completo.
-- Preprocesado de corpus literarios para analisis narratologico: la salida estructurada permite medir tiempo de habla por personaje, frecuencia de intervenciones y evolucion del reparto a lo largo de la obra.
-- Generacion de guiones de audiodrama: a partir de la atribucion se puede construir un guion con acotaciones de personaje listo para grabacion o sintesis.
-- Etiquetado asistido para anotacion humana: el modelo produce una primera pasada sobre libros completos que un revisor humano corrige, reduciendo el coste de anotacion manual de forma sustancial.
-- Traduccion con preservacion de voces: al conocer quien habla en cada segmento, un pipeline de traduccion puede mantener el registro y estilo de cada personaje de forma consistente.
-- Indexacion y busqueda de dialogos por personaje: la salida permite construir indices de todas las intervenciones de un personaje concreto en una biblioteca de novelas.
-- Control de calidad de ediciones digitales: la deteccion de `not_speech` ayuda a identificar entrecomillados mal formados o usos atipicos de comillas en un EPUB.
+- Anotación automática de audiolibros: el modelo identifica qué personaje pronuncia cada diálogo, permitiendo asignar voces distintas en la producción de audiolibros de forma automatizada y a bajo coste.
+
+- Análisis literario y estudios académicos: investigadores pueden obtener estadísticas de participación de personajes, distribución de diálogos por capítulo o evolución de personajes a lo largo de una obra, procesando corpus de novelas en inglés.
+
+- Generación de guiones y adaptaciones: para convertir una novela en guion teatral, cinematográfico o radiofónico, el modelo etiqueta cada línea de diálogo con su hablante, facilitando la estructuración de escenas.
+
+- Enriquecimiento de bibliotecas digitales: plataformas de lectura pueden ofrecer funciones de resaltado por personaje o visualizaciones de redes de diálogo, usando las anotaciones del modelo como base.
+
+- Preprocesamiento para otros sistemas de NLP: las anotaciones de hablante sirven como entrada para sistemas de resumen, análisis de sentimiento por personaje o generación de resúmenes de tramas.
+
+- Herramienta de asistencia a traductores: al traducir una novela, conocer el hablante de cada diálogo ayuda a mantener registros y estilos de voz consistentes por personaje.
+
+- Prototipado de bajo coste: equipos con recursos limitados pueden ejecutar el modelo localmente en hardware de consumo (2.5 GB en Q4_K_M) para experimentar con atribución de hablante sin depender de APIs costosas.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre diez novelas modernas leidas completas (34.621 segmentos), ninguna presente en el entrenamiento ni usada para seleccionar versiones del modelo. Las etiquetas de referencia las produjo un modelo de lenguaje mayor que leyo cada libro entero. La evaluacion puntua los 33.230 segmentos que la referencia considera habla con certeza.
+Los resultados se midieron sobre un conjunto de verificación de diez novelas modernas no vistas, con 33.230 de los 34.621 segmentos evaluados (aquellos que la referencia considera habla y de los que está segura). Las métricas son B³ F1 (comparación de agrupaciones de líneas) y precisión (porcentaje de líneas con hablante correcto).
 
-| Metrica | Media sobre diez libros | Libro con peor resultado | Libro con mejor resultado |
-|---|---|---|---|
-| B³ F1 | 86,2% | 74,2% | 94,5% |
-| Segmentos con hablante correcto | 86,7% | 69,4% | 96,6% |
+| Modelo | B³ F1 | Precisión | Tiempo por novela | Coste por novela |
+|---|---|---|---|---|
+| Qwen3-4B fine-tune (speaker-annotation) | 86,2% | 86,7% | 20 min | No disponible |
+| Qwen3-4B-Instruct | 30,9% | 33,9% | 18 min | No disponible |
+| DeepSeek V4 Pro | 95,0% | 94,5% | 41 min | 1,00 USD |
+| Claude Opus 5.5 | Referencia | Referencia | 2 min | 5,55 USD |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+En novelas individuales, el fine-tune obtiene entre 74,2% y 94,5% de B³ F1. El autor señala que el modelo instruct de la misma familia casi nunca crea nuevas entradas de catálogo, lo que indica que no comprende las instrucciones del arnés. Los errores más graves son la división de un personaje en dos entradas o la fusión de dos personajes, problemas que se propagan por el resto del libro.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5 GB para los pesos en Q4_K_M, mas el espacio de contexto y el estado de llama.cpp; en la practica, entre 3 y 4 GB con contextos moderados.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen holgado. Para procesar libros completos en lote conviene una GPU con mayor throughput, como RTX 4090 o A100, aunque no es imprescindible.
-- Cabe en GPU consumer: si, en practicamente cualquier tarjeta con 6 GB o mas, e incluso en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp mediante `llama-server`, invocado por el script `annotate.py` de la utilidad speaker_annotation. El formato GGUF es compatible con Ollama y otros runners basados en llama.cpp.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El coste practico depende del numero de segmentos del libro, ya que se realiza una peticion por segmento.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB para el archivo GGUF Q4_K_M, más overhead del servidor llama.cpp (estimación razonable de 3-4 GB en total).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el modelo cabe holgadamente en tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090, así como en Apple Silicon con memoria unificada.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 4 GB o más de VRAM.
+- Opciones de despliegue: llama.cpp mediante llama-server (el script annotate.py lo gestiona automáticamente); también podría ejecutarse con Ollama u otros frontends compatibles con GGUF, aunque el autor solo ha evaluado el uso a través de su script.
+- Latencia y throughput: el autor reporta 20 minutos por novela completa en la configuración evaluada, sin especificar el hardware utilizado.
+- Almacenamiento: 2,5 GB para el archivo del modelo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de alternativas especializadas en atribucion de hablante en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible. Como referencia cualitativa, el modelo se situa en la categoria de ajustes finos pequenos (4.000 millones de parametros) especializados en una unica tarea, frente a alternativas genericas:
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parámetros | Contexto | B³ F1 (tarea) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| speaker-annotation | 4.022 M | no disponible | Atribucion de hablante en novelas | Apache 2.0 | GGUF |
-| Qwen3-4B-Base | 4.022 M | no disponible | Generacion de texto general | Apache 2.0 | safetensors, GGUF |
-| Modelos de referencia de la evaluacion | no disponible | no disponible | Etiquetado de referencia | no disponible | no disponible |
+| speaker-annotation (Qwen3-4B fine-tune) | 4.022 M | No disponible | 86,2% | Apache 2.0 | Hugging Face (GGUF) |
+| Qwen3-4B-Instruct | 4.022 M | No disponible | 30,9% | Apache 2.0 | Hugging Face |
+| DeepSeek V4 Pro | No disponible | No disponible | 95,0% | No disponible | API (OpenRouter) |
+| Claude Opus 5.5 | No disponible | No disponible | Referencia | Propietaria | API |
+
+La comparación directa más relevante es con Qwen3-4B-Instruct, del mismo tamaño y familia, que sin ajuste fino específico obtiene resultados muy inferiores (30,9% frente a 86,2% de B³ F1). Frente a modelos grandes como DeepSeek V4 Pro o Claude Opus 5.5, el fine-tune pierde en precisión absoluta pero ofrece ejecución local sin coste por token y sin dependencia de APIs externas.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con novelas en ingles y unicamente con discurso directo entre comillas; otros idiomas o formatos de citacion quedan fuera de su entrenamiento.
-- El error mas costoso es crear una segunda entrada de catalogo para un personaje que ya tiene una: a partir de ahi, todas las lineas posteriores de ese personaje pueden repartirse entre ambas entradas y degradar la coherencia del reparto.
-- Los libros con varios narradores en primera persona estan fuera del ambito de entrenamiento; el modelo mantiene una sola entrada de narrador.
-- Solo se ha evaluado la cuantizacion Q4_K_M; no hay datos de rendimiento para otras cuantizaciones ni para los pesos sin cuantizar.
-- El modelo debe ejecutarse con el formato de prompt exacto con el que se entreno; cualquier otra formulacion produce respuestas peores, segun advierte el autor.
-- Riesgo de alucinacion en la identificacion de hablantes: el modelo puede asignar un segmento a un personaje incorrecto o inventar descripciones, especialmente en pasajes ambiguos o con muchos personajes simultaneos.
-- Las etiquetas de entrenamiento y de referencia las genero un modelo de lenguaje mayor, no anotadores humanos, por lo que los sesgos y errores de ese modelo pueden haberse transferido al ajuste fino y a la evaluacion.
-- El conjunto de datos de entrenamiento no se ha publicado, lo que limita la reproducibilidad y la auditoria del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Base impone sus propias condiciones, que conviene revisar antes de desplegarlo en produccion.
+- Solo soporta inglés; no se ha entrenado ni evaluado en otros idiomas.
+- La precisión es mediocre en términos absolutos (86,7%), con variación entre novelas de 74,2% a 94,5% de B³ F1.
+- Los errores en la gestión del catálogo (dividir un personaje en dos entradas o fusionar dos personajes) se propagan por el resto del libro y degradan gravemente la calidad.
+- El modelo está diseñado para funcionar únicamente con el formato de prompt exacto del script annotate.py; usarlo de otra forma produce respuestas peores.
+- Solo se ha evaluado una cuantización (Q4_K_M); no hay datos sobre el rendimiento de otras cuantizaciones.
+- Riesgo de alucinación en la creación y descripción de personajes, especialmente cuando la información del pasaje es ambigua.
+- El autor reconoce que aproximadamente el 40% de los errores de DeepSeek V4 Pro en el mismo arnés se deben al propio arnés (descripciones vagas o ventana de contexto insuficiente), lo que sugiere limitaciones estructurales del enfoque.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Base también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- No es un modelo de propósito general: no soporta tool calling, agentes, visión ni otras capacidades fuera de la atribución de hablante.
+- La fecha de creación del repositorio (2026-12-09) y los modelos de referencia citados (DeepSeek V4 Pro, Claude Opus 5.5) son posteriores al conocimiento estándar; los datos se presentan tal como aparecen en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Gradwanderung/speaker-annotation
+- Repositorio del script de anotación: https://github.com/quknon/speaker_annotation
 - Modelo base Qwen3-4B-Base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Utilidad speaker_annotation (script `annotate.py`): no disponible como enlace en la informacion proporcionada
-- Paper o blog del autor: no disponible
-- Demo: no disponible
+- Dataset PDNC (mencionado en la evaluación, sin enlace directo proporcionado): no disponible
+- Paper o blog del modelo: no disponible en la información proporcionada

@@ -2,79 +2,79 @@
 
 ## Resumen
 
-RelayVSR es un modelo publicado en Hugging Face por el usuario kopper bajo el identificador `kopper/RelayVSR`. Por el nombre y el tamano del repositorio (10,2 GB), apunta a un modelo de superresolucion de video (VSR, *video super-resolution*), aunque la informacion disponible no confirma oficialmente ni la tarea ni la arquitectura. El repositorio acumula 13 likes y 0 descargas en el momento de la consulta, lo que sugiere una publicacion reciente o de nicho.
+RelayVSR es un sistema de superresolución de vídeo (VSR) en streaming con factor de escala 4×, desarrollado por el usuario kopper y publicado bajo licencia Apache 2.0. Su planteamiento es híbrido: un modelo generativo grande, derivado de Wan2.2-TI2V-5B, genera referencias dispersas de alta calidad, y una red VSR ligera procesa el vídeo de forma continua apoyándose en esas referencias. El resultado es un pipeline que combina la calidad perceptual de un modelo generativo con la eficiencia de una red especializada.
 
-La ficha de Hugging Face no incluye pipeline declarado, licencia, idiomas soportados ni documentacion tecnica en la informacion proporcionada. El unico tag presente es `region:us`, que indica la region de almacenamiento del repositorio y no aporta informacion sobre el modelo. El tamano de 10,2 GB es compatible con pesos en precision completa o media de un modelo de rango medio, o con un conjunto de pesos acompanado de checkpoints auxiliares.
+El modelo se apoya en Wan2.2-TI2V-5B, un modelo de generación de vídeo texto-imagen-a-vídeo de aproximadamente 5.000 millones de parámetros, adaptado aquí específicamente para la tarea de superresolución. El repositorio distribuye dos checkpoints: `wan.safetensors`, que contiene el generador de referencias adaptado e incluye los embeddings de prompt necesarios para la inferencia, y `flash.safetensors`, la red VSR ligera propia de RelayVSR.
 
-Dada la ausencia de model card, benchmarks y metadatos, esta ficha se limita a documentar lo verificable y marca explicitamente como "no disponible" todo aquello que no puede confirmarse. Se recomienda tratar cualquier uso en produccion con cautela hasta que el autor publique especificaciones oficiales.
+La relevancia del modelo radica en su enfoque de "relevo" (relay) entre un modelo pesado y uno ligero, orientado a escenarios de vídeo en streaming donde el coste computacional de aplicar un generador grande fotograma a fotograma sería prohibitivo. El repositorio ocupa 10,2 GB y cuenta con 86 likes, aunque no registra descargas en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Híbrida: generador generativo de vídeo (basado en Wan2.2-TI2V-5B) más red VSR ligera |
+| Parámetros totales | no disponible (el modelo base Wan2.2-TI2V-5B tiene ~5B; el total del sistema no se especifica) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio ocupa 10,2 GB; no se detalla el formato) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`wan.safetensors`, `flash.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. El nombre "RelayVSR" sugiere una orientacion a superresolucion de video, tarea en la que son habituales arquitecturas basadas en transformers espacio-temporales, redes recurrentes o modelos de difusion aplicados a video. No obstante, no hay confirmacion oficial de ninguna de estas opciones.
+RelayVSR no es un transformer de lenguaje, sino un sistema de superresolución de vídeo. Combina dos componentes: un generador de referencias adaptado de Wan2.2-TI2V-5B, un modelo de difusión para generación de vídeo texto-imagen-a-vídeo, y una red VSR ligera ("flash") que realiza el procesamiento en streaming del vídeo de entrada. El generador produce referencias dispersas de alta calidad que guían a la red ligera, permitiendo un factor de escala 4×.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (numero de tokens o clips, composicion del dataset, resoluciones de origen y destino), sobre si se emplearon tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas destacables (atencion lineal, decodificacion especulativa, ventanas temporales deslizantes, etc.). Toda esta seccion queda pendiente de la model card oficial.
+Los detalles de entrenamiento (número de tokens o fotogramas, composición del dataset, uso de RLHF/DPO u otras técnicas de alineación) no están disponibles en la información proporcionada; la model card remite al paper (arXiv 2609.37850) para los detalles de entrenamiento y al repositorio de GitHub para las instrucciones de inferencia. El checkpoint `wan.safetensors` incorpora además los embeddings de prompt empleados durante la inferencia.
 
 ## Capacidades
 
-- No se han documentado capacidades oficiales en la informacion disponible.
-- Por el nombre del repositorio, es plausible que este orientado a superresolucion o restauracion de video, pero no puede confirmarse.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta la existencia de modos especiales (thinking, vision, audio) mas alla de la posible orientacion a video.
+- Superresolución de vídeo en streaming con factor de escala 4×.
+- Generación de referencias de alta calidad mediante un modelo generativo grande.
+- Procesamiento continuo de vídeo apoyado en una red VSR ligera.
+- Integración de embeddings de prompt en el checkpoint del generador para la inferencia.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multietapa ni procesamiento de audio.
+- Las capacidades multilingües no están documentadas.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y se basan en la interpretacion del nombre del modelo; no estan confirmados por el autor:
-
-- Restauracion de archivo audiovisual: aplicar el modelo a material de baja resolucion o comprimido para obtener una version de mayor calidad antes de su preservacion digital, siempre que se valide previamente su comportamiento con muestras representativas.
-- Mejora de video de vigilancia: aumentar la resolucion de grabaciones para facilitar la identificacion de detalles, con las cautelas legales y eticas correspondientes sobre privacidad.
-- Postproduccion y *upscaling* de material rodado: integrar el modelo en un pipeline de edicion para escalar planos antiguos o de camaras secundarias antes del montaje final.
-- Restauracion de video domestico: procesar grabaciones familiares en definicion estandar para visualizarlas en pantallas modernas.
-- Preprocesado para modelos de vision: elevar la resolucion de clips de entrada antes de pasarlos a detectores o segmentadores que rinden peor con baja calidad.
-- Investigacion en superresolucion de video: usar el modelo como referencia o linea base en experimentos academicos, comparando metricas como PSNR o SSIM frente a alternativas publicadas.
-
-En todos los casos es imprescindible verificar primero la licencia y las condiciones de uso, actualmente no disponibles.
+- Restauración de vídeo histórico o de baja resolución: el sistema puede aplicar un factor 4× sobre material antiguo o comprimido, usando el generador para producir referencias de alta calidad y la red ligera para propagarlas de forma eficiente.
+- Mejora de vídeo en directo o streaming: el diseño de relevo entre modelo pesado y red ligera está pensado para procesar flujos continuos sin aplicar el generador a cada fotograma, lo que resulta adecuado para emisiones en tiempo real.
+- Postproducción audiovisual: escalado de material rodado en resoluciones inferiores para su integración en proyectos de mayor resolución, con control sobre la calidad perceptual mediante los prompts.
+- Restauración de archivos cinematográficos: recuperación de detalle en películas o grabaciones digitalizadas donde la red ligera mantiene la coherencia temporal y el generador aporta detalle en fotogramas clave.
+- Mejora de vídeo de vigilancia o telemetría: aumento de resolución de grabaciones de cámaras de baja calidad para análisis posterior, aprovechando el procesamiento en streaming.
+- Preprocesado para pipelines de visión por computador: escalado de vídeo de entrada antes de tareas de detección, segmentación o reconocimiento, mejorando la calidad de las características extraídas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un repositorio de 10,2 GB requiere al menos ese orden de memoria si se carga en precision completa, y aproximadamente la mitad en FP16, pero no puede confirmarse sin conocer la arquitectura.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria del tamano real de los pesos y del soporte de cuantizacion, ambos desconocidos.
-- Opciones de despliegue: no disponibles (no consta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni frameworks de difusion como Diffusers).
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 10,2 GB, lo que da una idea del peso combinado de los dos checkpoints en safetensors.
+- El componente generativo deriva de Wan2.2-TI2V-5B (~5B parámetros), por lo que su inferencia requiere GPU con VRAM considerable; la VRAM exacta no está disponible.
+- La red VSR ligera (`flash.safetensors`) está diseñada para ser computacionalmente económica y procesar el vídeo en streaming.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Opciones de despliegue: no disponibles; la model card remite al repositorio de GitHub para las instrucciones de inferencia.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y la falta de especificaciones oficiales impide establecer una comparacion rigurosa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría con datos que permitan una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion sobre arquitectura, entrenamiento ni evaluacion.
-- Licencia no declarada: no puede asumirse uso comercial; es necesario contactar con el autor o esperar una actualizacion del repositorio.
-- Idiomas y modalidades no confirmados: no se puede garantizar el comportamiento con entradas en castellano ni con tipos de contenido concretos.
-- Riesgo de artefactos: en tareas de superresolucion es habitual la aparicion de alucinaciones visuales, texturas inventadas o inestabilidad temporal entre fotogramas; sin benchmarks no puede cuantificarse.
-- Sesgos desconocidos: al no conocerse el dataset de entrenamiento, no pueden evaluarse sesgos demograficos, culturales o de contenido.
-- Sin garantias de produccion: la falta de pruebas publicadas y de soporte del autor desaconseja su uso en sistemas criticos.
-- Repositorio con 0 descargas: indica que el modelo no ha sido validado por la comunidad.
+- No se documentan sesgos conocidos del modelo.
+- Riesgo de alucinación: al emplear un modelo generativo para producir referencias, existe el riesgo de que el generador introduzca detalle inventado o artefactos no presentes en el vídeo original; no se detalla en la información disponible cómo se mitiga.
+- No se especifican limitaciones de contexto, resolución de entrada ni duración máxima de vídeo procesable.
+- Los idiomas soportados no están documentados.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la procedencia y las condiciones del modelo base Wan2.2-TI2V-5B, también Apache 2.0 según la model card.
+- No hay datos publicados de benchmarks ni de rendimiento en producción, lo que dificulta evaluar su idoneidad frente a alternativas.
+- El repositorio no registra descargas, lo que sugiere una adopción aún muy limitada y poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kopper/RelayVSR
+- [Modelo en Hugging Face](https://huggingface.co/kopper/RelayVSR)
+- [Repositorio de GitHub](https://github.com/kopperx/RelayVSR)
+- [Paper (arXiv 2609.37850)](https://arxiv.org/abs/2609.37850)
+- [Modelo base Wan2.2-TI2V-5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B)

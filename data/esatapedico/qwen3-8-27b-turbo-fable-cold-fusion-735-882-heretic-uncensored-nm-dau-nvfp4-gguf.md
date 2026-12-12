@@ -2,89 +2,86 @@
 
 ## Resumen
 
-Este repositorio contiene una familia de ocho ficheros GGUF cuantizados a partir del modelo `DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU`, un ajuste fino de 27.320.698.112 parámetros sobre una base Qwen3.8-27B. El trabajo de conversión y escalado de precisión lo firma el usuario `esatapedico`, mientras que el modelo original y su entrenamiento corresponden a DavidAU. El interés técnico inmediato está en que combina cuantización NVFP4 (W4A16 con escalas FP8, grupo de 16, solo pesos) con un cabezal MTP de decodificación especulativa embebido en cada fichero, lo que permite acelerar la generación sin necesidad de un drafter separado.
+Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-NVFP4-GGUF es una familia de ocho ficheros GGUF derivada del modelo de DavidAU Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU, un tune de 27B denso construido sobre Qwen3.8 que combina las capas Fable, Cold Fusion y Heretic/Uncensored con una fusión 735/882 y capas DPO. El autor de esta ficha, esatapedico, se limita a la parte numérica: convierte el checkpoint NVFP4 original a GGUF y construye una escalera de tamano y precision para las cabezas que mas afectan a la calidad de salida y a la velocidad de decodificacion.
 
-La arquitectura de partida es un transformer denso híbrido: Gated DeltaNet combinado con Gated Attention cada cuarta capa, contexto nativo de 262.144 tokens, torre de visión nativa y cabezal MTP de predicción multi-token. El autor describe el modelo como un tune TURBO 735/882 con capas de mezcla Heretic y DPO, orientado a generación conversacional sin restricciones de contenido. La licencia declarada es Apache 2.0.
+La relevancia tecnica del artefacto esta en el formato: NVFP4 nativo (W4A16 con escalas FP8, group size 16, weight only) sobre un backbone de 448 tensores byte-identico en siete de las ocho variantes, con decodificacion especulativa MTP horneada en cada fichero (no requiere drafter separado) y soporte de la torre de vision original de Qwen3.8. El modelo base es un hibrido denso con Gated DeltaNet mas Gated Attention cada cuarta capa, contexto nativo de 262K tokens y 27.320.698.304 parametros totales.
 
-La relevancia práctica reside en la escalera de precisión: siete de los ocho ficheros comparten un backbone NVFP4 nativo de 448 tensores byte a byte idéntico, diferenciándose únicamente en la precisión de `lm_head`, `token_embd` y el cabezal MTP. Eso permite elegir entre 15,15 GB y 21,28 GB según la VRAM disponible, manteniendo el mismo cómputo de capas lineales. El objetivo declarado es hardware Blackwell (sm_120).
+El resultado es un artefacto orientado a inferencia en GPUs Blackwell (sm_120) mediante llama.cpp, con un rango de 15,15 GB a 21,28 GB por fichero que permite ajustar el equilibrio entre VRAM disponible y fidelidad de las cabezas lm_head, token_embd y MTP. La licencia declarada es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso híbrido: Gated DeltaNet + Gated Attention cada cuarta capa, con torre de visión nativa y cabezal MTP |
-| Parámetros totales | 27.320.698.112 |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantización | NVFP4 (W4A16, escalas FP8, grupo 16, solo pesos) en capas lineales; Q2_K, Q3_K, Q4_K, Q5_0, Q6_K, Q8_0, IQ4_XS y BF16 en cabezales según tier |
-| Idiomas soportados | en, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (8 tiers, 1.122 tensores, `block_count` 65, `nextn_predict_layers` 1); repo hermano con safetensors comprimidos NVFP4 |
+| Arquitectura | Transformer denso hibrido: Gated DeltaNet mas Gated Attention cada cuarta capa, con cabeza MTP de decodificacion especulativa y torre de vision |
+| Parametros totales | 27.320.698.304 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens (262K nativo) |
+| Tipos de cuantizacion | NVFP4 nativo (W4A16, escalas FP8, group size 16, weight only) en backbone; cabezas en Q2_K, Q3_K, Q4_K, Q5_0, IQ4_XS, Q6_K, Q8_0 y BF16 segun tier |
+| Idiomas soportados | Ingles y multilingue (segun etiquetas del repositorio) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (ocho tiers); existe repo hermano en safetensors con compressed-tensors NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 27B parámetros que alterna capas de Gated DeltaNet (atención lineal con estado recurrente) con capas de Gated Attention cada cuarta capa, un patrón híbrido que reduce el coste de atención en contextos largos manteniendo capacidad de recuperación exacta. Incluye una torre de visión nativa, por lo que acepta entradas multimodales, y un cabezal MTP (multi-token prediction) de una capa (`nextn_predict_layers` 1) que actúa como drafter interno para decodificación especulativa.
+El modelo base es un transformer denso de 27B con una arquitectura hibrida que intercala capas de atencion lineal Gated DeltaNet con capas de Gated Attention cada cuarta capa, lo que reduce el coste de atencion en contextos largos manteniendo 262K tokens de ventana nativa. Incorpora una cabeza MTP (multi-token prediction) que actua como drafter de decodificacion especulativa integrado, de modo que no hace falta un modelo borrador externo. El checkpoint incluye ademas una torre de vision nativa heredada de Qwen3.8, que en el proceso de cuantizacion se mantiene en BF16.
 
-El ajuste TURBO 735/882 de DavidAU combina, según la model card, técnicas de Fable y Cold Fusion junto con capas de mezcla Heretic y DPO orientadas a eliminar restricciones de contenido. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni los detalles del pipeline de RLHF/DPO más allá de la mención a capas DPO. La innovación técnica destacable del repositorio es la cuantización NVFP4 nativa con escalas FP8 por grupo de 16, manteniendo en BF16 en origen la torre de visión, la ruta de atención lineal, `lm_head`, embeddings y cabezal MTP, y la preservación del cabezal MTP en todos los ficheros para habilitar `--spec-type draft-mtp` en llama.cpp.
+El tune de DavidAU aplica sobre Qwen3.8-27B una fusion 735/882 con las capas Fable, Cold Fusion y Heretic/Uncensored, seguida de capas DPO; el resultado se orienta a reducir los rechazos del modelo y a modificar el estilo de respuesta. La conversion de esatapedico toma el checkpoint NVFP4 (compressed-tensors) y lo traslada a GGUF, manteniendo las capas lineales en NVFP4 y las rutas de atencion lineal, torre de vision, lm_head, embeddings y cabeza MTP en BF16 en el origen de la cuantizacion. Siete de los ocho ficheros comparten un backbone NVFP4 de 448 tensores byte-identico y solo difieren en la precision de lm_head, token_embd y la cabeza MTP; el tier HIGHEST preserva mas precision (256 tensores NVFP4 mas Q8_0 en atencion y SSM, BF16 en token_embd y MTP). No se dispone de datos sobre el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventana de 262.144 tokens.
-- Razonamiento y matemáticas, heredados del modelo base Qwen3.8-27B (sin métricas publicadas en la información disponible).
-- Generación de código, sujeta a la calidad del tune subyacente; no se documentan evaluaciones específicas.
-- Procesamiento de visión mediante la torre nativa, emparejada con el proyector de visión original de Qwen3.8.
-- Decodificación especulativa integrada mediante cabezal MTP embebido, sin drafter externo.
-- Capacidades multilingües declaradas (`en`, `multilingual`), sin desglose por idioma.
-- Modo conversacional (`conversational`) y compatibilidad con endpoints.
-- Comportamiento "uncensored" por el tune Heretic/DPO: menor rechazo a peticiones que los modelos alineados estándar.
-- No se documenta soporte explícito de tool calling ni de flujos de agentes multi-paso en la información disponible.
+- Generacion de texto conversacional multi-turno con ventana de 262K tokens.
+- Razonamiento y respuesta en modo conversacional; el modelo base declara etiquetas think para modos de razonamiento.
+- Procesamiento de vision gracias a la torre de vision nativa de Qwen3.8, que se empareja con el proyector original.
+- Decodificacion especulativa mediante cabeza MTP integrada, activable con `--spec-type draft-mtp` en llama.cpp.
+- Capacidades multilingues segun las etiquetas del repositorio (ingles y multilingue).
+- Estilo de respuesta sin censura (Heretic/Uncensored) por el tune del modelo base.
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- No se documenta soporte de audio.
 
 ## Casos de uso
 
-- Despliegue en una sola GPU de 16 GB: los tiers `LOW` (15,75 GB) y `VERY-LOW` (15,15 GB) caben en tarjetas consumer de 16 GB, permitiendo servir un modelo de 27B con contexto largo en hardware de gama alta doméstica.
-- Inferencia acelerada en Blackwell: los ficheros NVFP4 con MTP embebido están pensados para sm_120, de modo que un RTX 50-series puede ejecutar decodificación especulativa nativa y aprovechar los núcleos FP4.
-- Asistentes conversacionales de contexto largo: con 262.144 tokens se pueden mantener conversaciones con documentación extensa adjunta sin truncar, usando el tier `MID-HIGH` (16,91 GB) para el mejor equilibrio precisión/velocidad en split de doble GPU.
-- Procesamiento de documentos con imagen: la torre de visión nativa permite tareas de extracción y descripción sobre capturas, escaneos o diagramas, siempre que se empareje con el proyector de visión original de Qwen3.8.
-- Investigación sobre cuantización: la escalera de ocho tiers con backbone idéntico permite medir el impacto aislado de la precisión de `lm_head`, embeddings y cabezal MTP sobre la perplejidad y la tasa de aceptación especulativa.
-- Generación creativa sin filtros: el tune Heretic/Uncensored está orientado a escritura de ficción y contenido que los modelos alineados rechazan; requiere revisión humana por las implicaciones legales y de seguridad.
-- Evaluación comparativa de decodificación especulativa: al incorporar el cabezal MTP en todos los ficheros, sirve para medir la ganancia de throughput de `draft-mtp` frente a generación autoregresiva estándar en llama.cpp.
+- Asistente conversacional de contexto largo: con 262K tokens de ventana se pueden mantener sesiones extensas o procesar documentos completos sin truncar, usando los tiers de 16-17 GB para maximizar velocidad.
+- Analisis de documentos extensos con vision: la torre de vision en BF16 permite pasar imagenes junto a texto largo, util para revision de informes, capturas o diagramas en un mismo prompt.
+- Generacion de texto creativo sin filtros: el tune Heretic/Uncensored esta pensado para escenarios donde los rechazos del modelo base resultan un obstaculo, como ficcion o guiones con contenido sensible.
+- Despliegue en estaciones de trabajo con una sola GPU de 24 GB: los tiers MID-HIGH (16,91 GB) y HIGH (17,83 GB) caben en VRAM junto con la cache KV, lo que permite servir el modelo en local sin infraestructura de centro de datos.
+- Prototipado e investigacion sobre cuantizacion NVFP4: la escalera de ocho tiers con backbone byte-identico sirve para medir el impacto aislado de la precision de lm_head, embeddings y cabeza MTP sobre la perplejidad y la velocidad de decodificacion.
+- Aceleracion de inferencia con decodificacion especulativa: al llevar la cabeza MTP horneada, se puede activar `--spec-type draft-mtp` para reducir la latencia de decodificacion en tareas interactivas.
+- Evaluacion comparativa de tunes: util para investigadores que quieran contrastar el comportamiento del tune de DavidAU frente al Qwen3.8-27B original en las mismas condiciones de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada por tier (según la model card, sin contar KV cache): `VERY-LOW` 15,15 GB, `COMPACT-LOW` 15,16 GB, `LOW` 15,75 GB, `MEDIUM` 16,60 GB, `MID-HIGH` 16,91 GB, `HIGH` 17,83 GB, `VERY-HIGH` 19,33 GB (≈18 GiB más KV), `HIGHEST` 21,28 GB (≈19,82 GiB más KV).
-- GPU recomendadas: Blackwell sm_120 para aprovechar NVFP4 nativo; RTX 5090 o GPUs de 24 GB para los tiers altos; A100/H100 solo si se dispone de soporte de kernels NVFP4 en el runtime elegido.
-- Cabe en consumer GPU: sí, los tiers `LOW`, `VERY-LOW` y `COMPACT-LOW` en tarjetas de 16 GB; `MID-HIGH` y `HIGH` en 24 GB; `VERY-HIGH` y `HIGHEST` requieren split de doble GPU o 24 GB con margen para KV.
-- Los tiers `BUDGET` (14,72 GB) y `STARVED` (14,59 GB) del repo hermano, sin MTP, caben en 16 GB con más holgura.
-- Opciones de despliegue: llama.cpp (soporte de `--spec-type draft-mtp`), Ollama y cualquier runtime compatible con GGUF; el repo safetensors NVFP4 requiere vLLM o TGI con soporte de compressed-tensors NVFP4.
-- Latencia y throughput: no disponibles. La model card anticipa que `MID-HIGH` ofrece la decodificación compacta más rápida en split de doble GPU, sin cifras concretas.
+- VRAM estimada por tier (tamano decimal del fichero mas cache KV): VERY-LOW 15,15 GB, COMPACT-LOW 15,16 GB, LOW 15,75 GB, MEDIUM 16,60 GB, MID-HIGH 16,91 GB, HIGH 17,83 GB, VERY-HIGH 19,33 GB (unos 18 GiB mas KV), HIGHEST 21,28 GB (19,82 GiB reportados mas KV).
+- GPUs recomendadas: Blackwell sm_120 para aprovechar NVFP4 nativo; tarjetas de 24 GB (RTX 4090, RTX 5090, A10G, L4 de 24 GB) cubren los tiers hasta HIGH con holgura y HIGHEST justo; VERY-HIGH y HIGHEST requieren reparto en doble GPU o tarjetas de 24 GB o mas para ejecucion completamente en GPU.
+- Cabe en GPU de consumo: si, los tiers VERY-LOW a MID-HIGH caben en tarjetas de 16 GB; VERY-HIGH necesita unos 18 GiB mas KV y en tarjetas de 16 GB hara offload a CPU.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF, con soporte de `--spec-type draft-mtp`); el repositorio declara compatibilidad con endpoints. No se documenta soporte en vLLM, TGI u Ollama en la informacion disponible.
+- Latencia y throughput: no se publican cifras concretas; el autor indica que MID-HIGH es la opcion compacta de decodificacion mas rapida esperada en reparto de doble GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Qwen3.8-27B TURBO Fable Cold Fusion Heretic, GGUF NVFP4) | 27,32B | 262.144 | NVFP4 + Q2_K a BF16 por tier | Apache 2.0 | GGUF, 8 tiers, 138,9 GB de repo |
-| Modelo base DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU | 27,32B | 262.144 | safetensors NVFP4 | Apache 2.0 (según este repo) | safetensors |
-| Qwen3.8-27B original | 27B (aproximado, no confirmado) | 262.144 (según la model card) | BF16 y cuantizaciones estándar | no disponible en la información | no disponible en la información |
-| Variantes BUDGET/STARVED del mismo autor | 27,32B | 262.144 | NVFP4 + Q3_K/Q2_K, sin MTP | Apache 2.0 | GGUF, 14,59-14,72 GB |
+| Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-NVFP4-GGUF (este) | 27,3B densos | 262K | GGUF NVFP4, 8 tiers | Apache 2.0 | MTP integrado, vision, tune sin censura |
+| Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU (base) | 27,3B densos | 262K | safetensors / NVFP4 | Apache 2.0 | Modelo de origen sin conversion a GGUF |
+| Qwen3.8-27B-NVFP4-BUDGET-GGUF (repo hermano) | 27,3B densos | 262K | GGUF, 1.107 tensores, sin MTP | Apache 2.0 | Variantes de 14,59-14,72 GB sin cabeza MTP |
+| Qwen3.8-27B original | 27,3B densos | 262K | safetensors | no disponible en la informacion | Sin tune Heretic ni cuantizacion NVFP4 |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento real frente a alternativas de la misma categoría.
+No se dispone de datos de benchmarks que permitan comparar rendimiento numerico entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" afinado con capas Heretic/DPO: puede producir contenido que otros modelos rechazan; requiere moderación externa y revisión humana en producción.
-- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que permitan estimar la tasa de error factual.
-- La cuantización NVFP4 en capas lineales introduce pérdida de precisión respecto al original; los tiers bajos degradan además `lm_head` y embeddings a Q2_K/Q3_K, lo que afecta a la calidad de muestreo del vocabulario.
-- El soporte NVFP4 depende de kernels específicos (Blackwell sm_120); en GPUs anteriores el rendimiento puede degradarse o requerir fallback.
-- Los tiers `VERY-HIGH` y `HIGHEST` exigen unos 18-20 GiB de VRAM más KV cache; en tarjetas de 16 GB se produce offload a CPU y caída de throughput.
-- El cabezal MTP consume VRAM adicional y su tasa de aceptación no está documentada; los tiers BUDGET/STARVED lo eliminan para ahorrar memoria.
-- Idiomas: solo se declaran `en` y `multilingual` sin desglose; el rendimiento en castellano no está verificado.
-- Licencia Apache 2.0 declarada, pero la cadena de modelos base y los términos del tune original deberían verificarse antes de uso comercial.
-- Repositorio de 138,9 GB: la descarga completa es costosa; conviene bajar solo el tier necesario.
-- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines automatizados complejos.
+- El tune Heretic/Uncensored reduce los rechazos del modelo, lo que implica mayor riesgo de generar contenido inapropiado, ofensivo o factualmente erroneo sin advertencia; requiere filtros propios en produccion.
+- Riesgo de alucinacion inherente a los modelos de 27B, agravado por el ajuste DPO orientado a estilo y no a verificacion factual.
+- El soporte de idiomas declarado es ingles y multilingue sin detalle; el rendimiento en castellano no esta documentado y deberia validarse antes de usarlo en produccion en espanol.
+- La licencia Apache 2.0 se hereda del modelo base, pero el autor de la conversion no ofrece garantias sobre la cadena de licencias del tune de DavidAU; conviene verificar los terminos del modelo base antes de uso comercial.
+- NVFP4 nativo requiere hardware Blackwell (sm_120) para aprovecharse; en GPUs anteriores el rendimiento puede degradarse o requerir rutas alternativas de llama.cpp.
+- Los tiers VERY-HIGH y HIGHEST no caben en GPUs de 16 GB sin offload a CPU, lo que reduce drasticamente el throughput.
+- La cabeza MTP esta horneada en los ocho ficheros de este repositorio; las variantes BUDGET y STARVED del repo hermano no la incluyen.
+- El repositorio ocupa 255,7 GB en total, por lo que la descarga selectiva de un solo tier es imprescindible en la practica.
+- No se documentan resultados de benchmarks ni evaluaciones de sesgo; no hay evidencia publica del rendimiento real frente al Qwen3.8-27B original.
 
 ## Enlaces
 
@@ -92,4 +89,4 @@ No se dispone de datos de benchmarks que permitan comparar rendimiento real fren
 - Repositorio safetensors NVFP4: https://huggingface.co/esatapedico/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-NVFP4
 - Repositorio BUDGET GGUF: https://huggingface.co/esatapedico/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-NVFP4-BUDGET-GGUF
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
-- Sitio del autor de la conversión: https://www.esatapedico.com
+- Sitio del autor de la conversion: https://www.esatapedico.com

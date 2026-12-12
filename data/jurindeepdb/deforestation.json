@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Deforestation Monitoring: 2026 AI Detection Methods | Label Your Data",
-      "url": "https://labelyourdata.com/articles/machine-learning/deforestation-monitoring",
-      "snippet": "️ Learn how AI deforestation monitoring works and why labeled geospatial datasets determine deforestation detection model accuracy."
-    },
-    {
-      "title": "AI-Driven Deforestation Prediction Models → Scenario",
-      "url": "https://prism.sustainability-directory.com/scenario/ai-driven-deforestation-prediction-models/",
-      "snippet": "Assess The endeavor to forecast deforestation is an attempt to see the future of an ecosystem written in the language of data. AI-driven deforestation prediction models represent a significant evolution in this effort, moving from reactive monitoring to proactive foresight. These systems are built upon a foundation of machine learning algorithms that sift through immense and varied datasets ..."
-    }
-  ]
+  "sources": []
 }

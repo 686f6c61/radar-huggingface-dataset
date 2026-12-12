@@ -5,7 +5,7 @@
   "author": "abishek-aiml",
   "url": "https://huggingface.co/abishek-aiml/ada-stt-tamil-base",
   "created_at": "2026-12-09T06:29:52.000Z",
-  "updated_at": "2026-12-09T06:35:25.000Z",
+  "updated_at": "2026-12-11T15:52:13.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 34,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "abishek-aiml/ada-stt-tamil-74m",
+  "renamed_at": "2026-12-12T06:55:47.109Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,82 +2,88 @@
 
 ## Resumen
 
-Este repositorio contiene un fine-tuning del modelo Wan2.1-T2V-1.3B-Diffusers, un modelo de generación de vídeo a partir de texto (text-to-video) desarrollado originalmente por Wan-AI. El autor del fine-tuning es el usuario ducvh5, y el modelo se distribuye en formato diffusers con pesos en safetensors. Se trata de un checkpoint experimental con muy poca documentación pública, cero descargas y cero likes en el momento de la consulta, lo que sugiere un trabajo de investigación personal más que un lanzamiento orientado a producción.
+`ducvh5/wan21-a5b5x4c5-tf-fm-tm-ln2-u5-split-qt` es un checkpoint experimental derivado de Wan2.1-T2V-1.3B, el modelo de generacion de video texto-a-video de Alibaba (Wan-AI). El autor, ducvh5, ha reentrenado o adaptado el modelo base con una arquitectura que describe como "recurrent-transformer" y una reorganizacion de bloques (A5 → B5×4 → C5), lo que sugiere una modificacion estructural del transformer original para introducir recurrencia sobre bloques de atencion. El resultado son 15 bloques unicos que se ejecutan 30 veces en total, un esquema de comparticion de pesos entre pasos.
 
-La particularidad técnica del checkpoint es el uso de una arquitectura que el autor etiqueta como "recurrent-transformer" con una estructura de bloques descrita como "A5 → B5×4 → C5" y "15 bloques únicos / 30 bloques ejecutados", lo que indica algún tipo de compartición o reutilización de bloques (parameter sharing o weight tying a lo largo de la profundidad). El entrenamiento combina tres objetivos de pérdida (TF, FM y TM) y un esquema de muestreo de ruido con una mezcla de distribuciones log-normal y uniforme. El modelo base tiene 1.300 millones de parámetros y está pensado para generar vídeo a partir de descripciones textuales.
+El modelo se distribuye como un snapshot de 182,1 GB que incluye 24 conjuntos de pesos (EMA y no-EMA) y un estado de entrenamiento (`step0011500/state.pt`), lo que indica que es un checkpoint intermedio de investigacion mas que un modelo listo para produccion. La model card documenta la funcion de perdida (TF+FM+TM, probablemente teacher forcing, flow matching y algo denominado TM), el esquema de muestreo de sigma (mezcla de log-normal y uniforme) y los datos de entrenamiento (captions QT con mezcla 50/50 VB/full), pero no aporta informacion sobre licencia, idiomas ni resultados de benchmarks.
 
-La relevancia de este checkpoint es limitada fuera del ámbito de la investigación: no hay model card detallada, no se especifica licencia, no hay benchmarks publicados y el número de descargas es nulo. Resulta útil como referencia para quienes estudian variantes de arquitectura sobre Wan2.1 o técnicas de compartición de bloques en modelos de difusión para vídeo, pero no es recomendable como base para aplicaciones en producción sin una evaluación adicional.
+Es relevante para investigadores que trabajan en arquitecturas recurrentes aplicadas a difusion de video, ya que propone una via para reducir el numero de parametros unicos manteniendo profundidad efectiva mediante reutilizacion de bloques, un enfoque poco comun en modelos texto-a-video. No obstante, al no haber descargas ni likes, y con una model card muy escueta, debe tratarse como material de exploracion, no como base para despliegues.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Recurrent transformer (variante sobre Wan2.1, difusión para vídeo); estructura de bloques A5 → B5×4 → C5, 15 bloques únicos / 30 ejecutados |
-| Parametros totales | 1.300 millones (heredados del modelo base Wan2.1-T2V-1.3B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/FP8) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (formato diffusers) |
+| Arquitectura | Transformer recurrente (recurrent-transformer) derivado de Wan2.1-T2V-1.3B; 15 bloques unicos ejecutados 30 veces (A5 → B5×4 → C5) |
+| Parametros totales | No disponible (el modelo base Wan2.1-T2V-1.3B tiene 1,3 mil millones; el checkpoint derivado no declara recuento) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF/FP8) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (libreria diffusers); incluye `state.pt` de entrenamiento |
+| Tamano del repositorio | 182,1 GB (24 conjuntos de pesos EMA/no-EMA) |
+| Modelo base | Wan-AI/Wan2.1-T2V-1.3B-Diffusers |
+| Pipeline | text-to-video |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Wan2.1-T2V-1.3B-Diffusers, un transformer de difusión para generación de vídeo condicionada por texto. Sobre esa base, el autor aplica una modificación que describe como "recurrent-transformer": la red se organiza en tres etapas (A5, B5×4 y C5), con 15 bloques únicos que se ejecutan 30 veces en total, lo que implica reutilización de pesos a lo largo de la profundidad. Este tipo de compartición reduce el número de parámetros efectivos manteniendo la profundidad computacional, una técnica habitual en investigación para abaratar el entrenamiento y la inferencia.
+El modelo parte de Wan2.1-T2V-1.3B, un difusor de video con backbone transformer y atencion espaciotemporal, y lo modifica con un esquema de recurrencia sobre bloques: la notacion A5 → B5×4 → C5 indica una etapa inicial de 5 bloques, una etapa intermedia de 5 bloques repetida 4 veces y una etapa final de 5 bloques, sumando 15 bloques unicos y 30 ejecuciones efectivas. Este patron de comparticion de pesos entre iteraciones busca aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros, una idea tomada de trabajos de transformers recurrentes aplicados a difusion.
 
-El entrenamiento combina tres objetivos de pérdida: TF (probablemente teacher forcing o flow matching en su variante temporal), FM (flow matching) y TM (posiblemente trajectory matching o temporal matching; la abreviatura no se explicita en la model card). El esquema de muestreo de ruido σ usa una mezcla: q = 0.5·LN(0,1; s=2) + 0.5·U(s=5), con proporciones distintas para FM/TF (p_LN2/q) y TM (p_U5/q). Los datos de entrenamiento se describen como "OV" con leyendas "QT captions 50/50 VB/full", abreviaturas no desarrolladas en la documentación. No se especifica el número de tokens, la composición del dataset ni si hubo RLHF o DPO (poco probable en un modelo de difusión de vídeo).
+El entrenamiento combina tres objetivos (TF+FM+TM, probablemente teacher forcing, flow matching y un tercer termino no especificado) y emplea un muestreo de sigma mixto: para TF y FM una log-normal truncada con p_LN2/q, y para TM una uniforme con p_U5/q, segun la notacion de la model card. Los datos son "OV" con captions QT en proporcion 50/50 entre VB y full, etiquetas que no se explican en la card y que probablemente corresponden a variantes de descripcion (breve/verbosa o similar). El snapshot corresponde al paso 1.150.000 y contiene tanto pesos EMA como no-EMA, lo que facilita evaluar la estabilidad del entrenamiento.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video), heredada del pipeline de Wan2.1-T2V-1.3B.
-- Integración con la librería diffusers, lo que permite cargar el modelo mediante las clases estándar de pipelines de vídeo.
-- Estructura de pesos compatible con el modelo base, lo que facilita la comparación y el intercambio de componentes.
-- No se documentan capacidades de tool calling, function calling ni razonamiento multi-paso (no aplicables a un modelo de difusión de vídeo).
-- No se documentan capacidades multilingües específicas; la condicionalidad textual depende del codificador de texto del modelo base.
-- No se documentan modos especiales (thinking mode, visión, audio) más allá de la generación de vídeo.
+- Generacion de video a partir de texto (text-to-video), heredada del pipeline de Wan2.1.
+- Generacion condicionada por captions largas o detalladas, segun la mezcla 50/50 de captions VB/full del entrenamiento.
+- Ejecucion con la libreria diffusers, lo que permite integrarlo en pipelines de inferencia estandar de difusion.
+- Checkpoints EMA y no-EMA disponibles para comparar calidad y estabilidad.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento: es un modelo generativo de video, no un LLM de proposito general.
+- Soporte multilingue: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre compartición de bloques en difusión de vídeo: el checkpoint permite estudiar cómo afecta la reutilización de pesos (15 bloques únicos ejecutados 30 veces) a la calidad y al coste computacional frente al Wan2.1 original.
-- Experimentos de destilación y eficiencia: al reducir el número de parámetros efectivos, puede servir como punto de partida para comparar curvas de pérdida y calidad de vídeo en entornos con recursos limitados.
-- Reproducción de ablaciones de pérdida: la combinación TF+FM+TM y el esquema de muestreo de σ documentado permiten replicar experimentos sobre objetivos de entrenamiento en modelos de vídeo.
-- Generación de clips cortos en prototipos de investigación: con 1.300 millones de parámetros, es viable en GPUs de gama alta para pruebas de concepto de texto a vídeo.
-- Estudio de sensibilidad al ruido: el esquema de mezcla log-normal/uniforme para σ puede analizarse con este checkpoint para entender su impacto en la diversidad y fidelidad del vídeo generado.
-- Base para fine-tuning posterior: al estar en formato diffusers y safetensors, puede reutilizarse como inicialización en experimentos de adaptación a dominios concretos, siempre que se resuelva la ambigüedad de licencia.
+- Investigacion en arquitecturas recurrentes para difusion de video: comparar la calidad de este checkpoint con el Wan2.1-1.3B original para medir el efecto de la comparticion de bloques en la fidelidad temporal.
+- Experimentos de ablacion sobre objetivos de entrenamiento: el esquema TF+FM+TM y el muestreo de sigma documentado permiten reproducir y variar condiciones controladas.
+- Generacion de clips cortos de prototipo: usar el pipeline text-to-video de diffusers para producir borradores visuales en fases de preproduccion, aceptando la calidad propia de un checkpoint de investigacion.
+- Estudio de eficiencia parametrica: evaluar si 15 bloques unicos ejecutados 30 veces ofrecen un compromiso mejor entre VRAM y calidad que un transformer denso de profundidad equivalente.
+- Analisis de estabilidad EMA vs no-EMA: comparar ambos conjuntos de pesos en la misma semilla y prompt para estudiar la convergencia del entrenamiento.
+- Docencia y divulgacion: ilustrar como se modifica un difusor de video existente para introducir recurrencia, usando el `state.pt` como ejemplo de estado intermedio reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de video (FVD, CLIP-score, VBench) ni comparaciones cuantitativas con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del repo (2,9 GB) y los 1.300 millones de parámetros del modelo base, se estima en torno a 8-12 GB en fp16 para el checkpoint, aunque la generación de vídeo requiere memoria adicional para latentes y decodificación VAE.
-- GPU recomendadas: no disponible en la documentación; por tamaño, cabría esperar GPUs con al menos 16-24 GB de VRAM (RTX 4090, A100, H100) para inferencia cómoda.
-- Compatibilidad con GPU de consumo: probable en RTX 4090 y posible en RTX 3090/4080 con cuantización, aunque no está verificado por el autor.
-- Opciones de despliegue: diffusers (librería declarada); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de vídeo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. Como referencia, el Wan2.1-T2V-1.3B original en precision completa requiere del orden de 8-12 GB para inferencia en resoluciones bajas; este checkpoint, al mantener el mismo orden de parametros pero con 30 ejecuciones de bloque, puede incrementar el coste de computo sin aumentar necesariamente la memoria de pesos.
+- GPU recomendadas: no disponible en la documentacion. Por tamano del modelo base, una RTX 4090 (24 GB) o A100/H100 son opciones razonables para pruebas, pero no hay datos oficiales.
+- Cabe en GPU de consumo: probablemente si, en el rango de 16-24 GB, aunque no esta confirmado por el autor.
+- Opciones de despliegue: diffusers (libreria declarada). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un difusor de video.
+- Latencia y throughput: no disponibles. El repositorio de 182,1 GB incluye multiples checkpoints, por lo que la descarga y carga inicial seran costosas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| ducvh5/wan21-a5b5x4c5-tf-fm-tm-ln2-u5-split-qt | 1.300 M (15 bloques únicos / 30 ejecutados) | no disponible | no disponible | Hugging Face, 0 descargas | Fine-tuning experimental sobre Wan2.1 |
-| Wan-AI/Wan2.1-T2V-1.3B-Diffusers | 1.300 M | no disponible | no disponible en la información proporcionada | Hugging Face (modelo base) | Modelo original de texto a vídeo |
-| Otros modelos T2V de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parametros | Contexto / duracion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ducvh5/wan21-a5b5x4c5-tf-fm-tm-ln2-u5-split-qt | No disponible (base 1,3B) | No disponible | No disponible | Hugging Face, 0 descargas |
+| Wan-AI/Wan2.1-T2V-1.3B-Diffusers | 1,3 mil millones | No disponible en esta ficha | No disponible en esta ficha | Hugging Face, modelo base oficial |
+| Otros T2V de ~1-2B (p. ej. variantes de AnimateDiff o ModelScope) | ~1-2B | Variable | Variable | Hugging Face |
+
+La comparacion cuantitativa con alternativas no esta disponible porque el autor no publica metricas. La unica comparacion fiable es estructural: este checkpoint reutiliza bloques (15 unicos, 30 ejecutados) frente al backbone denso del Wan2.1 original.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card detallada: no se especifican datos de entrenamiento, composición del dataset ni metodología de evaluación.
-- Licencia no disponible: no se puede garantizar el uso comercial ni la redistribución; es imprescindible contactar con el autor antes de cualquier uso en producción.
-- Cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad ni de reproducibilidad de resultados.
-- Riesgo de alucinación visual y artefactos: al ser un fine-tuning experimental sin benchmarks, la calidad del vídeo generado es incierta.
-- Idiomas no especificados: se desconoce si el codificador de texto conserva el multilingüismo del modelo base.
-- Abreviaturas no desarrolladas en la documentación (TF, FM, TM, OV, QT, VB) que dificultan la reproducción del entrenamiento.
-- El estado "last state: none saved" y la nota sobre el paso 250 añadido después del snapshot inicial indican que el checkpoint puede no corresponder a un estado final consolidado.
-- No apto para producción sin una evaluación independiente de calidad, sesgos y estabilidad.
+- Modelo experimental sin descargas ni validacion de la comunidad: no hay evidencia externa de calidad ni de reproducibilidad.
+- La model card es muy escueta y usa notacion no explicada (OV, QT, VB, TF, FM, TM), lo que dificulta la reproducibilidad.
+- Licencia no declarada: no puede asumirse uso comercial; hay que contactar con el autor o consultar la licencia del modelo base Wan2.1.
+- Idiomas no declarados: se desconoce el soporte multilingue de los captions de entrenamiento.
+- Riesgo de alucinacion visual y artefactos temporales propio de un checkpoint intermedio (paso 1.150.000) sin evaluacion publicada.
+- El repositorio de 182,1 GB contiene 24 conjuntos de pesos y un `state.pt`; el almacenamiento y la transferencia son costosos y pueden complicar el despliegue en entornos con cuotas.
+- No hay garantia de compatibilidad futura con versiones de diffusers, dado que la arquitectura modificada puede requerir codigo personalizado no incluido en el repositorio.
+- Sesgos conocidos: no documentados; al derivar de Wan2.1, hereda los sesgos de los datos de entrenamiento del modelo base, no auditados en esta ficha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ducvh5/wan21-a5b5x4c5-tf-fm-tm-ln2-u5-split-qt
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Repositorio de diffusers: https://github.com/huggingface/diffusers
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

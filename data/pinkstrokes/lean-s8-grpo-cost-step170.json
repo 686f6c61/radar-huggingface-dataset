@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "Pinkstrokes/lean-s8-grpo-cost-step170",
+  "slug": "pinkstrokes-lean-s8-grpo-cost-step170",
+  "author": "Pinkstrokes",
+  "url": "https://huggingface.co/Pinkstrokes/lean-s8-grpo-cost-step170",
+  "created_at": "2026-12-12T01:42:22.000Z",
+  "updated_at": "2026-12-12T01:49:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "lean4",
+    "theorem-proving",
+    "grpo",
+    "conversational",
+    "base_model:EPFL-LARA/lean-standard-prover-qwen3-8b-sft",
+    "base_model:finetune:EPFL-LARA/lean-standard-prover-qwen3-8b-sft",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 16392939462,
+  "storage_human": "16.4 GB",
+  "context_length": null,
+  "base_model": "EPFL-LARA/lean-standard-prover-qwen3-8b-sft",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Hand-Wash All Your Clothes - The New York Times",
+      "url": "https://www.nytimes.com/article/how-to-hand-wash-clothes.html",
+      "snippet": "Nov 7, 2024 · Even the most delicate fabrics can often be treated at home, rather than dry-cleaned, and it doesn’t have to be a …Read more"
+    }
+  ]
+}

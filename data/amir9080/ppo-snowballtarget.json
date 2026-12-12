@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "AMIR9080/ppo-SnowballTarget",
+  "slug": "amir9080-ppo-snowballtarget",
+  "author": "AMIR9080",
+  "url": "https://huggingface.co/AMIR9080/ppo-SnowballTarget",
+  "created_at": "2026-12-12T12:42:14.000Z",
+  "updated_at": "2026-12-12T12:42:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "ml-agents",
+  "languages": [],
+  "tags": [
+    "ml-agents",
+    "onnx",
+    "reinforcement-learning",
+    "deep-rl-course",
+    "ML-Agents-SnowballTarget",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 646532,
+  "storage_human": "646532 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ML-Agents-SnowballTarget",
+      "metric": "Training mean reward (latest summary)",
+      "value": 25.18181800842285
+    }
+  ],
+  "sources": []
+}

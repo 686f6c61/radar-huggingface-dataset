@@ -2,11 +2,11 @@
 
 ## Resumen
 
-BELLA.01 es un modelo publicado en Hugging Face por el usuario future-prediction-ai bajo licencia MIT. La model card asociada es prácticamente vacía: únicamente declara la licencia, sin descripción, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no tiene pipeline declarado.
+BELLA.01 es un modelo publicado en Hugging Face por el usuario u organizacion future-prediction-ai bajo licencia MIT. La model card disponible es practicamente vacia: solo contiene el campo de licencia, sin descripcion, sin arquitectura declarada, sin especificaciones de entrenamiento ni datos de evaluacion. El repositorio acumula cero descargas y cero likes en la fecha de consulta, lo que sugiere una publicacion reciente y sin adopcion por parte de la comunidad.
 
-No se dispone de información sobre la arquitectura, el número de parámetros, la longitud de contexto, los idiomas soportados ni el proceso de entrenamiento. El identificador "BELLA.01" y el nombre del autor ("future-prediction-ai") sugieren un proyecto experimental o de investigación, pero esto es una inferencia a partir del nombre y no un dato confirmado.
+Por el identificador y el nombre ("future-prediction-ai", "BELLA.01") no es posible inferir con rigor ni la arquitectura, ni el tamano, ni la modalidad del modelo. No hay informacion sobre si se trata de un modelo de lenguaje, un modelo multimodal, un modelo de series temporales o cualquier otra categoria. Tampoco se declara el pipeline en Hugging Face.
 
-Dada la ausencia total de documentación técnica, esta ficha refleja exclusivamente los metadatos disponibles en Hugging Face y marca como "no disponible" cualquier especificación que no pueda verificarse. Cualquier evaluación de capacidades o rendimiento requeriría inspeccionar los pesos del repositorio directamente.
+La relevancia practica de esta ficha es, por tanto, limitada: sirve como registro de que el modelo existe y de que su documentacion publica es insuficiente para evaluarlo. Cualquier uso en produccion requeriria inspeccionar directamente los archivos del repositorio (pesos, tokenizer, config) antes de tomar decisiones.
 
 ## Especificaciones tecnicas
 
@@ -23,53 +23,53 @@ Dada la ausencia total de documentación técnica, esta ficha refleja exclusivam
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM, híbrida u otra), ni sobre el volumen o composición de los datos de entrenamiento, ni sobre si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada. La model card no incluye ningún apartado técnico más allá de la declaración de licencia MIT.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. Se desconoce si emplea un transformer denso, una arquitectura MoE, un modelo de estado (SSM) o un diseno hibrido. Tampoco hay datos sobre el numero de parametros, la longitud de contexto nativa ni las tecnicas de atencion utilizadas.
 
-Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido. Cualquier caracterización de la arquitectura requeriría inspeccionar los archivos de pesos y la configuración del repositorio, que no se han proporcionado en la información disponible.
+Respecto al entrenamiento, no se indica el volumen de tokens, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni si se aplicaron tecnicas de destilacion o decodificacion especulativa. La unica informacion tecnica verificable es la licencia MIT declarada en el campo YAML de la model card.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card.
-- No hay información sobre generación de texto, razonamiento, código o matemáticas.
-- No hay información sobre soporte de tool calling o function calling.
-- No hay información sobre capacidades de agente o razonamiento multi-paso.
-- No hay información sobre capacidades multilingües.
-- No hay información sobre modos especiales (thinking, visión, audio).
+- No se documenta ninguna capacidad especifica en la informacion disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta capacidad multilingue declarada.
+- No consta modo de razonamiento extendido, vision, audio ni ninguna modalidad adicional.
 
 ## Casos de uso
 
-- Evaluación exploratoria de investigación: al ser un modelo con licencia MIT y sin documentación, puede inspeccionarse localmente para determinar empíricamente su arquitectura y comportamiento antes de considerar cualquier uso.
-- Prototipado interno con licencia permisiva: la licencia MIT permite modificar y redistribuir el modelo, lo que facilita experimentos internos sin restricciones legales, siempre que se validen previamente sus capacidades.
-- Fine-tuning experimental: si los pesos están en un formato estándar, podría servir como base para ajuste fino en dominios concretos, aunque la ausencia de especificaciones impide estimar su idoneidad.
-- Benchmarking comparativo: puede incluirse en baterías de evaluación para contrastar su comportamiento frente a modelos documentados de tamaño similar, una vez determinado su número de parámetros.
-- Estudio de reproducibilidad: útil para analizar prácticas de publicación de modelos en Hugging Face, dado que ejemplifica un caso de repositorio sin model card sustantiva.
-- Integración condicionada a auditoría: cualquier despliegue en producción exigiría primero una auditoría técnica de los pesos, evaluación de sesgos y verificación de que el contenido del repositorio coincide con lo declarado.
+No es posible proponer casos de uso concretos y realistas sin conocer la modalidad, el tamano y las capacidades del modelo. Cualquier escenario que se describiera seria especulativo. Antes de plantear un uso practico seria necesario:
+
+- Inspeccionar los archivos del repositorio para identificar el tipo de pesos y la configuracion.
+- Verificar si existe un tokenizer asociado y que vocabulario utiliza.
+- Ejecutar una prueba minima de inferencia para confirmar la modalidad (texto, imagen, etc.).
+- Revisar si el autor publica documentacion adicional fuera de Hugging Face.
+
+Hasta que exista esa verificacion, no se recomienda integrar el modelo en ningun flujo de trabajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros.
+- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que se desconoce).
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al desconocerse el formato de pesos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado ningún modelo comparable porque se desconocen el tamaño, la arquitectura y la tarea objetivo de BELLA.01.
+No disponible. Al desconocerse la categoria, el tamano y las capacidades del modelo, no es posible identificar alternativas comparables de forma rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre entrenamiento, datos, sesgos o evaluación, lo que impide un uso informado.
-- Riesgo de alucinación y comportamiento impredecible: sin datos de alineación ni evaluaciones publicadas, no puede estimarse la fiabilidad de las salidas.
-- Idiomas y contexto desconocidos: no puede garantizarse soporte para castellano ni para ninguna otra lengua.
-- Licencia MIT: permite uso comercial y modificación, pero la licencia no exime de responsabilidad sobre el comportamiento del modelo ni sobre posibles infracciones de derechos en los datos de entrenamiento, que se desconocen.
-- Repositorio sin tracción: cero descargas y cero likes reducen la probabilidad de que exista validación comunitaria o reportes de errores.
-- Fecha de creación futura en los metadatos (2026-11-01): conviene verificar la coherencia de los metadatos antes de confiar en ellos.
-- Para producción: no recomendable sin una auditoría previa de pesos, evaluación empírica de capacidades y análisis de sesgos.
+- La model card no aporta informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- No hay forma de estimar el riesgo de alucinacion sin conocer la naturaleza del modelo.
+- Se desconocen las limitaciones de contexto e idioma.
+- La licencia MIT permite uso comercial y modificacion, pero al no haber documentacion tecnica el usuario asume todo el riesgo de validacion.
+- El repositorio no tiene descargas ni interaccion de la comunidad, por lo que no existe evidencia externa de funcionamiento.
+- No se debe asumir que el modelo funciona solo porque los pesos esten publicados: es imprescindible verificar los archivos antes de cualquier despliegue.
 
 ## Enlaces
 

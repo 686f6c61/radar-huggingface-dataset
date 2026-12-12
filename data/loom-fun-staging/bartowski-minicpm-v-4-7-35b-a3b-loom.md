@@ -2,122 +2,112 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo nuevo, sino un paquete de despliegue en formato Loom (`.loom` y un `model.json`) que empaqueta el checkpoint GGUF `MiniCPM-V-4.7-35B-A3B-Q4_K_M.gguf` publicado por bartowski, a su vez derivado del modelo MiniCPM-V 4.7 35B-A3B. El paquete lo genera el flujo de trabajo `loom-skills` y lo publica la cuenta `loom-fun-staging` para ejecutarlo con el runtime Loom sobre GPUs AMD: el APU Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la Radeon AI PRO R9700 (gfx1201, 32 GB). El modelo subyacente es un Mixture-of-Experts con 35 mil millones de parametros totales y 3 mil millones activos por token, cuantizado en Q4_K_M.
+El repositorio `loom-fun-staging/bartowski-MiniCPM-V-4.7-35B-A3B-loom` no contiene un modelo entrenado desde cero, sino un paquete de despliegue en formato Loom (programas `.loom` y un fichero `model.json`) generado a partir del checkpoint GGUF sin modificar `bartowski/MiniCPM-V-4.7-35B-A3B-GGUF`, en su cuantizacion Q4_K_M. El modelo subyacente es MiniCPM-V-4.7-35B-A3B, un modelo multimodal de la familia MiniCPM-V de OpenBMB, con arquitectura MoE (35B parametros totales, 3B activos por token segun la nomenclatura A3B).
 
-El problema que resuelve este paquete es la portabilidad: permite servir el mismo GGUF con una API compatible con OpenAI (`/v1/chat/completions`) en hardware AMD mediante ROCm, sin depender de llama.cpp. La model card reporta cifras de rendimiento frente a llama.cpp ROCm en Strix Halo, aunque la mayoria de las celdas de la tabla comparativa estan vacias y solo se publican los techos de roofline, no las mediciones reales.
+El objetivo del paquete es ofrecer una ruta de servicio optimizada para GPUs AMD concretas: el AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la AMD Radeon AI PRO R9700 (gfx1201, 32 GB). El autor incluye presets de memoria y comandos `loom-fetch` / `loom-serve` listos para usar, ademas de mediciones comparativas frente a llama.cpp (ROCm y Vulkan) en el mismo hardware.
 
-Es relevante ahora porque el ecosistema Loom esta intentando ofrecer una alternativa de inferencia nativa para GPUs AMD con soporte de tool calling, modo de razonamiento y contexto de 262.144 tokens por peticion. Conviene tener en cuenta que el repositorio tiene 0 descargas, 0 likes y un tamano de 0.0 GB en el momento de la consulta, y que la propia model card indica que varias puertas de validacion no se han vuelto a ejecutar sobre este paquete.
+La relevancia es acotada pero clara: no aporta pesos nuevos ni mejoras de calidad, sino un empaquetado reproducible para servir un modelo multimodal MoE en GPUs AMD de consumo y profesionales, con ganancias medidas de decodificacion y, sobre todo, de prefill frente a llama.cpp. El repositorio esta vacio en cuanto a tamano (0.0 GB) y sin descargas, lo que sugiere un artefacto de staging.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base es un MoE; la model card no detalla la arquitectura interna) |
-| Parametros totales | 35B (segun el nombre del modelo base) |
-| Parametros activos | 3B (segun el nombre del modelo base, sufijo A3B) |
-| Longitud de contexto | 262.144 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Arquitectura | MoE (mezcla de expertos) sobre transformer, segun nomenclatura del modelo base; no detallada en la informacion disponible |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
+| Longitud de contexto | no disponible (las pruebas del paquete usan hasta 32k tokens de contexto y 32k de documento; llama.cpp configurado con `-c 65536`) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); otras cuantizaciones del modelo base no detalladas |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF dentro de un paquete Loom (`.loom` + `model.json`) |
+| Licencia | MIT |
+| Formato de pesos | GGUF dentro de paquete Loom (`.loom` + `model.json`) |
 | Modelo base | bartowski/MiniCPM-V-4.7-35B-A3B-GGUF |
-| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB) |
-| Memoria configurada | 36.000.000.000 bytes (Strix Halo); 34.000.000.000 bytes (R9700) |
-| Concurrencia | 4 peticiones simultaneas |
-| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
-| Entrada de imagen | no soportada por Loom (el modelo upstream si la tiene) |
-| Entrada/salida de audio | no aplicable |
+| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151); AMD Radeon AI PRO R9700 (gfx1201, 32 GB) |
+| Runtime | hrx-loom 0.3.0 (`pipx install "hrx-loom[hf]==0.3.0"`) |
+| API | servidor compatible con `/v1/chat/completions` en `127.0.0.1:8080` |
+| Tamano del repositorio | 0.0 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base. El nombre `MiniCPM-V-4.7-35B-A3B` indica un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos por token, y el sufijo `-V` sugiere capacidades de vision en el modelo original. Sin embargo, la model card de este paquete no aporta detalles sobre el numero de capas, el numero de expertos, la dimension oculta ni el mecanismo de atencion.
+El paquete no incluye informacion sobre el entrenamiento del modelo base. Por la nomenclatura MiniCPM-V-4.7-35B-A3B se deduce un transformer con mezcla de expertos de 35B parametros totales y 3B activos por token, con capacidad multimodal (vision) segun la familia MiniCPM-V. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento.
 
-Tampoco se documentan los datos de entrenamiento: no hay informacion sobre el volumen de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Lo unico verificable es el proceso de empaquetado: el checkpoint GGUF de bartowski se ha convertido a un paquete Loom con kernels generados para las arquitecturas gfx1151 y gfx1201, y se sirve con espera activa (`completion_spin_ns=4294967295`). La model card menciona que no hay cabeza MTP en el GGUF ni drafter publicado para este modelo exacto, por lo que la decodificacion especulativa no esta disponible.
+La innovacion tecnica del repositorio es el empaquetado Loom: presets de memoria con `--pool_backing=fixed` (reserva del pool de memoria por adelantado en lugar de crecimiento elastico) y `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, que consume CPU mientras hay trabajo en vuelo). El paquete incluye dos variantes de preset, `chat` para Strix Halo y `chat-r9700` para la R9700. Segun la model card, no hay cabeza MTP en el GGUF ni drafter publicado para este modelo exacto, por lo que la decodificacion especulativa no esta disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo "thinking" activado por defecto; se desactiva con `chat_template_kwargs: {"enable_thinking": false}`.
-- Tool calling en formato compatible con OpenAI: acepta el campo `tools` y devuelve `tool_calls`.
-- Bucles de agente multi-turno con reutilizacion de historial, validados por la puerta `agent` de la model card.
-- API compatible con OpenAI en `/v1/chat/completions`, servida en `127.0.0.1:8080`.
-- Contexto de 262.144 tokens por peticion, adecuado para documentos largos.
-- Concurrencia de 4 peticiones simultaneas.
-- Muestreo configurable con `temperature`, `top_p`, `top_k` y `seed`.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision: el modelo upstream la soporta, pero Loom no la implementa en este paquete (`image input: not supported by Loom`).
-- Audio: no aplicable.
-- Decodificacion especulativa: no aplicable (sin cabeza MTP ni drafter).
-- Ajuste de esfuerzo de razonamiento: no aplicable.
+- Generacion de texto y conversacion multi-turno mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Modo de razonamiento opcional: la plantilla de chat acepta `chat_template_kwargs: {"enable_thinking": false}` para desactivar el modo de pensamiento (etiquetas think).
+- Capacidad multimodal (vision) heredada de la familia MiniCPM-V, segun la denominacion del modelo base; el paquete no documenta detalles adicionales.
+- Servicio concurrente: el preset admite al menos 4 peticiones en paralelo (medido como 4 streams con decodificacion agregada).
+- Contexto largo en servicio: las pruebas cubren contextos de hasta 32k tokens y documentos de hasta 32k tokens.
+- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: con 262.144 tokens por peticion se puede cargar un manual tecnico completo o un historial extenso de conversacion y mantener coherencia sin truncar. Adecuado para soporte documental interno.
-- Automatizacion de agentes con herramientas: el soporte de `tools` y `tool_calls` en formato OpenAI permite conectar el modelo a APIs internas, bases de datos o sistemas de ticketing dentro de un bucle multi-turno validado por la puerta `agent`.
-- Procesamiento por lotes en estaciones AMD: al ejecutarse sobre Strix Halo o R9700 mediante ROCm, encaja en equipos de desarrollo sin GPU NVIDIA, con 4 peticiones concurrentes para tareas de clasificacion o resumen.
-- Razonamiento con traza visible: el modo thinking activado por defecto sirve para depurar cadenas de razonamiento en tareas de analisis, y se puede desactivar para reducir latencia en produccion.
-- Servicio local con API compatible con OpenAI: al exponer `/v1/chat/completions`, se puede apuntar cualquier cliente existente (SDKs de OpenAI, LangChain, etc.) al endpoint `127.0.0.1:8080` sin cambiar codigo.
-- Evaluacion de la pila Loom frente a llama.cpp: util para equipos que quieran medir el rendimiento de kernels generados en gfx1151 o gfx1201 con el mismo GGUF y las mismas peticiones.
-- Despliegue en estaciones de trabajo con 32 GB de VRAM: la configuracion de la R9700 reserva 34.000.000.000 bytes, por lo que encaja en tarjetas de 32 GB con el reparto indicado por el autor.
+- Despliegue local de un modelo multimodal MoE en estaciones de trabajo AMD: el paquete permite servir MiniCPM-V-4.7-35B-A3B en una Radeon AI PRO R9700 de 32 GB con un solo comando `loom-serve`, sin necesidad de configurar manualmente el offload ni el contexto.
+- Procesamiento de documentos largos: con prefill medido de 2.178,8 tok/s a 32k tokens en Strix Halo, el modelo es adecuado para resumir o extraer informacion de documentos extensos en un equipo de sobremesa.
+- Asistentes conversacionales interactivos: la decodificacion de 61,5 tok/s en contexto corto y 59,7 tok/s a 2k tokens permite respuestas en tiempo real en un unico flujo.
+- Servicio multiusuario ligero: con 159,7 tok/s agregados en 4 streams, puede atender pequenas oficinas o equipos de desarrollo con varias conversaciones simultaneas.
+- Evaluacion y prototipado en hardware AMD de consumo: util para investigadores que quieran comparar el rendimiento de un MoE multimodal en Strix Halo frente a soluciones NVIDIA antes de invertir en infraestructura.
+- Integracion en pipelines internos via API OpenAI-compatible: cualquier cliente que hable con `/v1/chat/completions` puede apuntar a `127.0.0.1:8080` y usar el modelo sin adaptadores adicionales.
+- Benchmarking de runtimes en AMD: el paquete incluye metodologia y resultados frente a llama.cpp, lo que facilita reproducir comparativas de motores de inferencia en GPUs AMD.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa frente a llama.cpp ROCm en Strix Halo, pero las columnas de llama.cpp y Loom estan marcadas como no medidas (`—`). Solo se publican los techos de roofline calculados por `loom-roofline` para este GGUF sobre el Ryzen AI Max+ 395 (216 GB/s de ancho de banda y 59 TFLOP/s):
+Los datos disponibles son de rendimiento de inferencia (tokens por segundo), no de calidad. Medidos en Strix Halo (gfx1151) con el mismo GGUF Q4_K_M, comparando Loom 0.3.0 frente a llama.cpp ROCm b1374 y llama.cpp Vulkan b12211:
 
-| Metrica | llama.cpp | Loom | Roofline | Loom % del roofline |
-|---|---|---|---|---|
-| Decode tok/s, prompt corto | no medido | no medido | 78,5 | no disponible |
-| Decode tok/s, contexto 2k | no medido | no medido | 77,4 | no disponible |
-| Decode tok/s, contexto 32k | no medido | no medido | 63,4 | no disponible |
-| Prefill tok/s, documento 1k | no medido | no medido | 11.902,0 | no disponible |
-| Prefill tok/s, documento 2k | no medido | no medido | 11.708,5 | no disponible |
-| Prefill tok/s, documento 8k | no medido | no medido | 10.668,0 | no disponible |
-| Prefill tok/s, documento 16k | no medido | no medido | 9.537,8 | no disponible |
-| Prefill tok/s, documento 32k | no medido | no medido | 7.870,2 | no disponible |
-| 4 streams, decode agregado tok/s | no medido | no medido | 308,6 | no disponible |
-| Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a | n/a |
+| Metrica | llama.cpp ROCm | Loom | Margen vs mejor llama.cpp | Roofline | Loom % roofline |
+|---|---|---|---|---|---|
+| Decode tok/s, prompt corto | 52,6 | 61,5 | +10 % | 78,5 | 78 % |
+| Decode tok/s, contexto 2k | 51,8 | 59,7 | +10 % | 77,4 | 77 % |
+| Decode tok/s, contexto 32k | 44,9 | 47,6 | +6 % | 63,4 | 75 % |
+| Prefill tok/s, documento 1k | 1.271,6 | 2.481,2 | +95 % | 11.902,0 | 21 % |
+| Prefill tok/s, documento 2k | 1.373,1 | 2.634,6 | +92 % | 11.708,5 | 23 % |
+| Prefill tok/s, documento 8k | 1.376,1 | 2.894,0 | +110 % | 10.668,0 | 27 % |
+| Prefill tok/s, documento 16k | 1.260,9 | 2.525,0 | +100 % | 9.537,8 | 26 % |
+| Prefill tok/s, documento 32k | 1.068,8 | 2.178,8 | +104 % | 7.870,2 | 28 % |
+| 4 streams, decode agregado | 126,1 | 159,7 | +27 % | 308,6 | 52 % |
+| Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a | n/a | n/a |
 
-En la Radeon AI PRO R9700 (gfx1201, 32 GB) la model card indica explicitamente que los resultados "no se han vuelto a medir". No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Notas metodologicas de la model card: valores medianos de 3 sesiones (2 en el caso de 4 streams); Loom medido el 2026-12-01 y llama.cpp el 2026-11-13, en runners del mismo tipo pero jobs distintos; sin barrido de tuning en ninguno de los dos motores; margen dentro de +-3 % considerado empate. Los resultados para la Radeon AI PRO R9700 no se incluyen en la informacion disponible. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la configuracion de referencia usa `--memory_bytes=36000000000` (36 GB) en Strix Halo y `--memory_bytes=34000000000` (34 GB) en la Radeon AI PRO R9700 de 32 GB. El checkpoint es Q4_K_M, por lo que el peso de los pesos ronda los 20 GB y el resto corresponde a cache KV y buffers de contexto.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB). Son los dos objetivos declarados por el autor.
-- GPU de consumo: no hay informacion sobre compatibilidad con GPUs de consumo AMD o NVIDIA. El runtime Loom de este paquete esta generado especificamente para gfx1151 y gfx1201.
-- Opciones de despliegue: `loom-serve` con el runtime `hrx-loom[hf]==0.1.0`; el modelo se materializa con `loom-fetch` y se sirve con `--device=amdgpu://?completion_spin_ns=4294967295`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este paquete concreto.
-- Latencia y throughput: no medidos en la model card. Solo se dispone de los techos de roofline (78,5 tok/s de decode en prompt corto y 11.902 tok/s de prefill en documento de 1k en Strix Halo).
-- Concurrencia maxima soportada: 4 peticiones simultaneas.
+- VRAM estimada: no disponible de forma explicita; el modelo base en Q4_K_M de 35B parametros totales requiere del orden de 20-22 GB de pesos, mas overhead de contexto y pool de memoria. El preset `chat-r9700` esta pensado para una GPU de 32 GB.
+- GPU soportadas por el paquete: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151, memoria unificada) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
+- GPU consumer: no se documenta soporte para GPUs de consumo AMD o NVIDIA en este paquete; el runtime es especifico de AMD (`amdgpu://`).
+- Opciones de despliegue: `hrx-loom` 0.3.0 con `loom-fetch` y `loom-serve`; el paquete es un preset de Loom, no un GGUF suelto para llama.cpp, aunque el checkpoint base si es GGUF y puede usarse con otros motores.
+- Throughput medido en Strix Halo: 61,5 tok/s de decodificacion en contexto corto, 47,6 tok/s a 32k, 2.481-2.894 tok/s de prefill segun tamano de documento y 159,7 tok/s agregados con 4 streams.
+- Latencia: no disponible de forma directa; puede inferirse a partir del throughput de decodificacion y prefill anteriores.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento medidos que permitan una comparativa cuantitativa. La unica referencia directa es el propio GGUF de bartowski del que deriva este paquete.
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato / despliegue | Notas |
+|---|---|---|---|---|---|---|
+| MiniCPM-V-4.7-35B-A3B (este paquete Loom) | 35B | 3B | no disponible (probado hasta 32k) | MIT | GGUF Q4_K_M en paquete Loom para AMD | Optimizado para Strix Halo y R9700 |
+| MiniCPM-V-4.7-35B-A3B (bartowski GGUF) | 35B | 3B | no disponible | MIT | GGUF para llama.cpp y otros motores | Mismo checkpoint, sin preset Loom |
+| llama.cpp ROCm / Vulkan sobre el mismo GGUF | 35B | 3B | configurable (`-c`) | MIT (llama.cpp) | GGUF | Referencia de rendimiento en la tabla anterior |
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| loom-fun-staging/bartowski-MiniCPM-V-4.7-35B-A3B-loom | 35B totales / 3B activos | 262.144 tokens | Paquete Loom (GGUF Q4_K_M) | no disponible | Hugging Face, 0 descargas |
-| bartowski/MiniCPM-V-4.7-35B-A3B-GGUF | 35B totales / 3B activos | no disponible en la informacion | GGUF | no disponible | Hugging Face (modelo base) |
-| MiniCPM-V 4.7 35B-A3B (upstream) | 35B totales / 3B activos | no disponible en la informacion | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de especificaciones de licencia de las alternativas, por lo que no es posible establecer una comparacion de rendimiento fiable.
+No se dispone de datos de calidad ni de comparativas con otros modelos multimodales MoE en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La entrada de imagen no esta soportada por Loom en este paquete, aunque el modelo upstream sea multimodal. Cualquier caso de uso con vision queda fuera.
-- La decodificacion especulativa no esta disponible: no hay cabeza MTP en el GGUF ni drafter publicado para este modelo exacto.
-- El maximo de tokens de salida esta limitado a 4.096 por el preset `max_tokens`.
-- La concurrencia esta limitada a 4 peticiones simultaneas.
-- La licencia no esta disponible en la informacion proporcionada; no se puede confirmar el uso comercial sin consultar el repositorio del modelo base.
-- Los idiomas soportados no estan documentados.
-- La model card indica que las puertas de validacion `kernel_tests`, `golden`, `compare`, `consistency` y `agent` no se han vuelto a ejecutar sobre este paquete; el ultimo pase fue sobre una build anterior (sha256 `3996663`). En la R9700 no se ha vuelto a medir ninguna.
-- Las cifras de rendimiento de la tabla comparativa estan vacias en las columnas de llama.cpp y Loom; solo se publican techos de roofline, no mediciones reales.
-- El repositorio tiene 0 descargas, 0 likes y 0.0 GB de tamano en el momento de la consulta, lo que sugiere que el paquete puede no estar completamente subido o es un staging.
-- El runtime esta generado para gfx1151 y gfx1201; no hay garantia de funcionamiento en otras arquitecturas AMD o NVIDIA.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- El modelo base se distribuye como GGUF de bartowski; cualquier cambio de licencia o de pesos en el upstream afecta a este paquete.
+- El repositorio esta vacio (0.0 GB) y sin descargas; es un artefacto de staging y puede no ser estable ni estar completo.
+- El paquete no modifica el modelo: cualquier limitacion del checkpoint base (sesgos, alucinaciones, cobertura idiomatica) se hereda sin cambios.
+- Solo se documenta soporte para dos GPUs AMD concretas; no hay garantia de funcionamiento en otras GPUs, en CPU o en NVIDIA.
+- La licencia MIT se aplica al paquete; la licencia del modelo base debe verificarse por separado antes de uso comercial.
+- La decodificacion especulativa no esta disponible (sin cabeza MTP ni drafter), lo que limita el throughput maximo alcanzable.
+- El rendimiento medido corresponde a una unica configuracion de hardware y a jobs distintos entre motores; los margenes pueden variar en otros equipos.
+- El modo de pensamiento (etiquetas think) esta activado por defecto en la plantilla; para respuestas directas hay que pasar `enable_thinking: false`.
+- No hay informacion sobre tool calling, agentes ni capacidades multilingues; no deben asumirse en produccion sin validacion previa.
+- El contexto maximo soportado por el modelo no se documenta; las pruebas usan hasta 32k tokens, pero llama.cpp se configura con 65.536, lo que no confirma que el modelo lo soporte de forma nativa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/loom-fun-staging/bartowski-MiniCPM-V-4.7-35B-A3B-loom
 - Modelo base GGUF: https://huggingface.co/bartowski/MiniCPM-V-4.7-35B-A3B-GGUF
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
+- Runtime Loom (hrx-system): https://github.com/ROCm/hrx-system
+- Flujo loom-skills: https://github.com/loom-fun/loom-skills
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Medicion Loom (DevLab Dispatch run 46563504352): https://github.com/loom-fun/loom-skills/actions/runs/46563504352
+- Medicion llama.cpp (DevLab Dispatch run 43376548212): https://github.com/loom-fun/loom-skills/actions/runs/43376548212/job/131724300488

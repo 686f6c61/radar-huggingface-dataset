@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-gemma-4-26B-A4B-it-Abliterated-Unslop-v2-MLX-4bit",
   "created_at": "2026-11-29T22:56:51.000Z",
-  "updated_at": "2026-12-09T09:39:23.000Z",
+  "updated_at": "2026-12-11T10:59:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 305,
+  "downloads_30d": 315,
   "trending_score": 0,
   "parameters": 25805936206,
   "parameters_human": "25.81B",

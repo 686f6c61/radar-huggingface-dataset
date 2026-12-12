@@ -5,7 +5,7 @@
   "author": "nandai-org",
   "url": "https://huggingface.co/nandai-org/Destiny-Pro-Thinker-Inkling-2-Mini-GGUF",
   "created_at": "2026-11-29T05:43:15.000Z",
-  "updated_at": "2026-12-01T17:05:59.000Z",
+  "updated_at": "2026-12-11T15:21:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2298,
+  "downloads_30d": 2362,
   "trending_score": 0,
   "parameters": 26070390272,
   "parameters_human": "26.07B",

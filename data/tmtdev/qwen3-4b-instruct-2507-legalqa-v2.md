@@ -2,87 +2,93 @@
 
 ## Resumen
 
-Qwen3-4B-Instruct-2507-LegalQA-V2 es un ajuste fino del modelo Qwen3-4B-Instruct-2507, publicado por el usuario tmtdev bajo el identificador tmtdev/Qwen3-4B-Instruct-2507-LegalQA-V2. Se trata de una variante especializada en preguntas y respuestas de ambito legal, derivada del modelo base de la familia Qwen3 desarrollada por Alibaba. El autor ha realizado el ajuste fino y la conversion a formato GGUF utilizando la libreria Unsloth, lo que facilita su despliegue en entornos de inferencia local con llama.cpp y Ollama.
+Qwen3-4B-Instruct-2507-LegalQA-V2 es un ajuste fino (fine-tuning) del modelo Qwen3-4B-Instruct-2507 de Alibaba Qwen, publicado por el usuario tmtdev en Hugging Face. El modelo base es un transformer denso de aproximadamente 4.022 millones de parametros (4B) orientado a instrucciones, y este ajuste concreto se ha especializado en tareas de preguntas y respuestas de ambito legal (LegalQA), con la version V2 como segunda iteracion. El autor lo distribuye exclusivamente en formato GGUF, lo que lo hace directamente desplegable en llama.cpp y Ollama.
 
-El modelo conserva la arquitectura transformer densa del Qwen3-4B-Instruct-2507 original, con 4.022.468.096 parametros totales segun los pesos en safetensors del repositorio. El repositorio ocupa 2,5 GB, lo que corresponde principalmente al unico fichero GGUF publicado en cuantizacion Q4_K_M. La relevancia de este modelo radica en su orientacion a un dominio vertical concreto (LegalQA) y en su empaquetado listo para produccion en formato GGUF, aunque la informacion publica sobre el proceso de entrenamiento, los datos utilizados y los resultados obtenidos es muy limitada.
+La relevancia de esta ficha es doble. Por un lado, documenta un ejemplo tipico de la practica actual de ajuste fino con Unsloth y cuantizacion a GGUF para consumo en hardware modesto. Por otro lado, advierte de que se trata de un modelo de nicho, con informacion publica muy escasa: la model card no incluye datos de entrenamiento, licencia, idiomas ni benchmarks, y el repositorio apenas acumula 273 descargas. Cualquier evaluacion en produccion debe hacerse con cautela y validacion propia.
 
-No se dispone de informacion sobre la licencia, los idiomas soportados ni los detalles del dataset de ajuste fino. El modelo se publico con cero descargas y cero likes en el momento de la consulta, lo que sugiere que se trata de una publicacion reciente y de nicho, sin validacion comunitaria significativa.
+La ficha se ha redactado a partir de la informacion disponible en Hugging Face y de las caracteristicas conocidas del modelo base Qwen3-4B-Instruct-2507. Los datos no confirmados se marcan explicitamente como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico fichero publicado) |
+| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4.022.468.096 (aprox. 4B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la model card del ajuste (el modelo base Qwen3-4B-Instruct-2507 soporta contexto largo, pero no se confirma en este repo) |
+| Tipos de cuantizacion | GGUF Q8_0 y Q4_K_M (ficheros publicados) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp / Ollama); repo de 9,3 GB con Modelfile incluido |
+| Tags | gguf, qwen3, llama.cpp, llama-cpp, unsloth, endpoints_compatible, conversational |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4.000 millones de parametros perteneciente a la familia Qwen3 de Alibaba. Sobre esta base, el autor ha aplicado un ajuste fino supervisado orientado a tareas de preguntas y respuestas legales (LegalQA), segun se deduce del nombre del repositorio. El ajuste se realizo con Unsloth, una libreria optimizada para fine-tuning de bajo coste en memoria que acelera el entrenamiento y simplifica la exportacion a GGUF.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de la familia Qwen3 con 4.022 millones de parametros entrenado por Alibaba Qwen para seguir instrucciones. Sobre esa base, el autor ha realizado un ajuste fino supervisado orientado a preguntas y respuestas legales (LegalQA), en su segunda version (V2). El proceso de ajuste y la conversion a GGUF se realizaron con Unsloth, segun indica la model card, lo que sugiere un entrenamiento con LoRA/QLoRA y posterior fusion de pesos antes de cuantizar.
 
-No se especifica el numero de tokens de entrenamiento, la composicion del dataset LegalQA, ni si se aplicaron tecnicas de RLHF o DPO adicionales. Tampoco se documentan innovaciones tecnicas propias mas alla de la conversion a GGUF y la inclusion de un Modelfile de Ollama para despliegue. La model card se limita a indicar el comando de uso con llama-cli y llama-mtmd-cli, este ultimo para modelos multimodales, aunque no hay evidencia de que esta variante conserve capacidades multimodales.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset LegalQA utilizado, si hubo fases de RLHF/DPO ni que innovaciones tecnicas adicionales se aplicaron. La model card tampoco detalla hiperparametros, epocas ni estrategia de evaluacion. Se publican dos artefactos GGUF: Q8_0 (cuantizacion de 8 bits) y Q4_K_M (cuantizacion mixta de 4 bits), ademas de un Modelfile de Ollama. No se incluyen pesos en safetensors en el repositorio, aunque el dato de parametros totales del campo de metadatos confirma el tamano del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3-4B-Instruct-2507.
-- Respuesta a preguntas de dominio legal, presumiblemente el objetivo del ajuste fino LegalQA.
-- Soporte de plantilla de chat mediante el flag --jinja en llama.cpp.
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere integracion con APIs compatibles con OpenAI.
-- Capacidades multilingues: no disponibles; no se documenta que idiomas cubre el ajuste.
-- Tool calling y function calling: no documentado en la model card.
-- Razonamiento multi-paso y modo thinking: no documentado para esta variante.
-- Vision o audio: no disponible; aunque se menciona llama-mtmd-cli, no se confirma soporte multimodal.
+- Generacion de texto conversacional en formato instruccion, heredada del modelo base Qwen3-4B-Instruct-2507.
+- Respuesta a preguntas de dominio legal (LegalQA) segun el ajuste fino especifico del autor; el alcance y la calidad reales no estan documentados.
+- Razonamiento basico y matematicas de nivel medio, limitado por el tamano de 4B parametros del modelo base.
+- Generacion de codigo y soporte de tool calling / function calling, si el modelo base lo conserva tras el ajuste (no confirmado en la model card).
+- Capacidades multilingues del modelo base Qwen3 (no confirmadas para este ajuste concreto).
+- Despliegue directo en llama.cpp (`llama-cli -hf ...`) y en Ollama mediante el Modelfile incluido.
+- Compatibilidad declarada con endpoints (tag `endpoints_compatible`), lo que permite servirlo en infraestructuras tipo TGI/vLLM compatibles con endpoints de Hugging Face (no verificado).
+- No se documentan capacidades multimodales, de audio ni modo "thinking" en este ajuste, aunque la model card menciona un comando `llama-mtmd-cli` para modelos multimodales de forma generica.
 
 ## Casos de uso
 
-- Asistente legal de primera linea: el modelo puede responder consultas frecuentes sobre terminologia juridica, plazos y procedimientos, gracias a su ajuste especifico en LegalQA, actuando como filtro previo antes de la revision por un profesional.
-- Clasificacion y extraccion de informacion en documentos legales: puede procesar contratos o escritos y extraer clausulas, fechas y obligaciones, aprovechando su naturaleza conversacional para tareas de extraccion guiada.
-- Generacion de borradores de respuestas a consultas legales: util para despachos que necesitan plantillas iniciales que luego revisa un abogado, reduciendo el tiempo de redaccion.
-- Chatbot de atencion al ciudadano: despliegue en portales de administraciones publicas para responder dudas sobre tramites y normativa, con la ventaja de ejecutarse localmente en formato GGUF.
-- Investigacion academica en NLP juridico: como punto de partida para experimentos de ajuste fino en dominios legales, dado su tamano manejable y su disponibilidad en cuantizacion Q4_K_M.
-- Prototipado rapido en entornos con recursos limitados: su formato GGUF y su tamano de 2,5 GB permiten ejecutarlo en portatiles y estaciones de trabajo sin GPU dedicada, ideal para demos y pruebas de concepto.
-- Integracion en pipelines de documentacion legal automatizada: mediante endpoints compatibles, puede conectarse a sistemas de gestion documental para resumir o etiquetar expedientes.
+- Asistencia en consultas legales preliminares: el modelo puede responder preguntas frecuentes sobre terminologia juridica y orientar al usuario, siempre con revision humana obligatoria por el riesgo de alucinacion en materia legal.
+- Clasificacion y resumen de documentos legales: dado su tamano compacto (4B), puede procesar contratos o clausulas en local y generar resumenes o extraer obligaciones, integrado en un pipeline de preprocesamiento.
+- Prototipado rapido de chatbots legales: gracias a los GGUF Q4_K_M y Q8_0 y al Modelfile de Ollama, se puede levantar un prototipo en una maquina de desarrollo en minutos.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp u Ollama, los datos legales sensibles no salen de la infraestructura del despacho o empresa.
+- Generacion de borradores de respuestas a reclamaciones o consultas administrativas: el ajuste LegalQA puede servir como base para redactar textos preliminares que un profesional revisa y corrige.
+- Filtrado y enrutado en sistemas RAG juridicos: el modelo puede actuar como clasificador o generador de respuestas cortas sobre fragmentos recuperados de una base documental legal, con contexto limitado a los pasajes relevantes.
+- Educacion y formacion juridica: util como asistente de practica para estudiantes que quieran explorar conceptos legales en un entorno controlado y sin coste de API.
+- Evaluacion comparativa de ajustes finos: sirve como caso de estudio para investigadores que analicen el impacto de un fine-tuning LegalQA sobre un modelo base de 4B y su cuantizacion a GGUF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del ajuste no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones especificas de LegalQA, y tampoco se aportan comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con la cuantizacion Q4_K_M publicada, incluyendo overhead de contexto.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como RTX 3050, RTX 4060 o superiores; tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas de VRAM.
-- Opciones de despliegue: llama.cpp (llama-cli), Ollama (Modelfile incluido), y servidores compatibles con endpoints OpenAI.
-- Latencia y throughput estimados: no disponibles; dependeran del hardware y de la longitud de contexto utilizada.
+- VRAM estimada para inferencia: en Q4_K_M, aproximadamente 2,5-3 GB de pesos mas overhead de contexto (entorno a 3-4 GB en total con contexto moderado); en Q8_0, aproximadamente 4,5-5 GB de pesos mas overhead (entorno a 5-6 GB en total).
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM o mas (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) puede ejecutar el modelo con holgura; en GPUs de datacenter (A100, H100) el modelo ocupa una fraccion minima de memoria y permite alto paralelismo.
+- Cabe en GPU consumer: si, en la mayoria de tarjetas con 6 GB o mas de VRAM, y tambien en CPU mediante llama.cpp con cuantizacion Q4_K_M.
+- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (Modelfile incluido), y potencialmente servidores compatibles con endpoints de Hugging Face; no se documenta soporte verificado de vLLM o TGI para este repo GGUF.
+- Latencia y throughput estimados: no disponibles; al ser un modelo de 4B en GGUF, en una RTX 4090 se espera un throughput del orden de decenas a cientos de tokens por segundo, pero no hay mediciones publicadas para este ajuste.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|
-| tmtdev/Qwen3-4B-Instruct-2507-LegalQA-V2 | 4.022 M | no disponible | no disponible | GGUF Q4_K_M | Ajuste legal, sin benchmarks publicados |
-| Qwen/Qwen3-4B-Instruct-2507 | 4.000 M aprox. | no disponible | no disponible | safetensors, GGUF | Modelo base generalista de Alibaba |
-| Modelos legales especializados de 7B-8B | 7.000-8.000 M | variable | variable | variable | Mayor tamano, mayor coste de inferencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tmtdev/Qwen3-4B-Instruct-2507-LegalQA-V2 | 4,02B | no disponible | GGUF (Q8_0, Q4_K_M) | no disponible | Hugging Face, 273 descargas |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4,02B | no disponible en esta ficha | safetensors, GGUF | Apache 2.0 (segun el modelo base, no confirmado aqui) | Hugging Face, ampliamente utilizado |
+| Modelos legales especializados de 7B-8B (p. ej. ajustes sobre Llama o Mistral) | 7-8B | variable | safetensors, GGUF | variable segun autor | Hugging Face, ecosistema amplio |
+| Modelos generalistas de 4B (p. ej. Qwen2.5-3B, Phi-3-mini) | 3-4B | variable | safetensors, GGUF | variable | Hugging Face, alta disponibilidad |
 
-La comparativa con alternativas legales especializadas no puede completarse con datos verificables, ya que no se dispone de informacion sobre benchmarks ni de modelos comparables documentados en la informacion proporcionada.
+La comparativa directa con benchmarks no es posible porque el autor no publica metricas. Frente al modelo base, este ajuste anade especializacion LegalQA pero renuncia a la trazabilidad de licencia e idiomas, y solo se distribuye en GGUF, lo que limita su uso en frameworks que requieren safetensors.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base en tareas legales.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base Qwen3 y la del ajuste antes de usarlo en produccion.
-- Riesgo de alucinacion elevado en dominio legal: un modelo de 4B ajustado con datos no documentados puede generar referencias normativas o jurisprudencia inexactas; requiere supervision humana obligatoria.
-- Idiomas no documentados: se desconoce si el ajuste LegalQA cubre legislacion espanola, europea u otras jurisdicciones.
-- Dataset de entrenamiento no transparente: no se detalla la procedencia, calidad ni sesgos de los datos legales utilizados.
-- Sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta; no hay retroalimentacion de usuarios.
-- Unico fichero de cuantizacion publicado (Q4_K_M): no hay variantes Q5, Q8 o FP16 para comparar calidad.
-- Posible perdida de capacidades generales: el ajuste fino especializado puede degradar el rendimiento en tareas no legales respecto al modelo base.
+- Ausencia de licencia explicita: no se indica licencia en la model card ni en los metadatos, lo que impide confirmar si el uso comercial esta permitido. Es un riesgo legal relevante para produccion.
+- Idiomas no declarados: no se especifica que idiomas soporta el ajuste; el modelo base Qwen3 es multilingue, pero el fine-tuning LegalQA podria haber degradado el rendimiento fuera del idioma de entrenamiento.
+- Riesgo de alucinacion elevado en dominio legal: un modelo de 4B ajustado con datos no documentados puede inventar normativa, articulos o jurisprudencia. No debe usarse como fuente de verdad legal sin verificacion profesional.
+- Contexto no confirmado: no se documenta la longitud de contexto efectiva del ajuste; si se ha reducido respecto al base, las tareas RAG con pasajes largos pueden fallar.
+- Sesgos desconocidos: al no publicarse la composicion del dataset LegalQA, no se pueden evaluar sesgos geograficos, jurisdiccionales o ideologicos.
+- Solo formato GGUF: no hay safetensors en el repositorio, lo que complica el reentrenamiento, la fusion de adaptadores o el despliegue en stacks que exigen pesos completos.
+- Comunidad muy pequena (273 descargas, 0 likes): poca validacion externa, sin issues ni discusion documentada; la calidad real del ajuste no esta contrastada.
+- Fecha de creacion futura en los metadatos (2026-12-09): conviene verificar la integridad y procedencia del repositorio antes de usarlo en produccion.
+- Sin benchmarks: no hay evidencia cuantitativa de mejora frente al modelo base en LegalQA ni en tareas generales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tmtdev/Qwen3-4B-Instruct-2507-LegalQA-V2
-- Unsloth (libreria de fine-tuning): https://github.com/unslothai/unsloth
-- llama.cpp (motor de inferencia): https://github.com/ggml-org/llama.cpp
+- Modelo base Qwen3-4B-Instruct-2507 (referencia): https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Unsloth (herramienta de ajuste fino y conversion a GGUF): https://github.com/unslothai/unsloth
+- llama.cpp (runtime de inferencia GGUF): https://github.com/ggml-org/llama.cpp
+- Ollama (despliegue con Modelfile): https://ollama.com

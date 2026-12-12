@@ -1,75 +1,79 @@
 # mans7/LFM3-Audio-2B-wolof-lora
 
 ## Resumen
-El repositorio `mans7/LFM3-Audio-2B-wolof-lora` aloja un adaptador LoRA (Low-Rank Adaptation) sobre un modelo base denominado LFM3-Audio-2B, según se deduce del propio identificador. El nombre sugiere un modelo de audio de aproximadamente 2.000 millones de parámetros afinado para wolof, una lengua nígero-congolesa hablada principalmente en Senegal y Gambia. El autor del repositorio es el usuario `mans7`, sin afiliación institucional conocida.
 
-La relevancia de esta publicación es limitada en su estado actual: la model card es la plantilla automática de Hugging Face y no contiene información sustantiva sobre el modelo, los datos de entrenamiento, la licencia ni los idiomas. El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0,2 GB, coherente con un conjunto de pesos LoRA (no con un modelo completo de 2B en precisión completa, que ocuparía varios gigabytes).
+LFM3-Audio-2B-wolof-lora es un adaptador LoRA publicado en Hugging Face por el usuario mans7, que parte del modelo base LFM3-Audio-2B. Por el nombre se deduce que se trata de un ajuste fino orientado a audio y al idioma wolof, aunque la model card no aporta ninguna confirmacion explicita sobre el modelo base, los datos de entrenamiento ni el objetivo del ajuste. El repositorio tiene un tamano de 0,3 GB, coherente con un conjunto de pesos de adaptador LoRA y no con un modelo completo de 2 000 millones de parametros.
 
-En la práctica, esta ficha debe leerse como una evaluación de un artefacto experimental o en fase muy temprana. No hay evidencia publicada de calidad, evaluación ni procedencia de los datos, por lo que cualquier uso en producción requeriría una validación independiente exhaustiva.
+La relevancia de esta ficha es limitada: se trata de un artefacto practicamente sin documentacion, con cero descargas y cero likes en el momento de la consulta, creado a principios de noviembre de 2026. La model card es la plantilla automatica de Hugging Face sin rellenar, con todos los campos marcados como "[More Information Needed]". No hay informacion sobre licencia, idiomas, pipeline, datos de entrenamiento ni evaluacion.
+
+A efectos practicos, cualquier evaluador debe tratar este repositorio como un experimento personal sin garantias. La unica informacion fiable es la metadata del Hub: libreria transformers, formato safetensors, tag de compatibilidad con endpoints y una referencia generica al paper de Lacoste et al. (2019) sobre emisiones de carbono que aparece en la plantilla por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere un modelo de audio; el adaptador es LoRA sobre un modelo base LFM3-Audio-2B) |
-| Parametros totales | no disponible (el modelo base tendría ~2B según el identificador; el adaptador LoRA no declara rango ni número de parámetros) |
+| Arquitectura | no disponible (presumiblemente adaptador LoRA sobre LFM3-Audio-2B) |
+| Parametros totales | no disponible (el nombre sugiere un modelo base de 2B; el repo pesa 0,3 GB) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (el identificador apunta a wolof) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el nombre sugiere wolof) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
-No se dispone de información sobre la arquitectura del modelo base LFM3-Audio-2B ni sobre la configuración del adaptador LoRA (rango, alpha, capas objetivo, módulos adaptados). El nombre indica una variante multimodal de audio con aproximadamente 2.000 millones de parámetros, pero no hay confirmación en la información proporcionada.
 
-Tampoco se documentan los datos de entrenamiento: ni el corpus de audio en wolof, ni el número de horas, ni el proceso de alineación (RLHF, DPO o similar), ni los hiperparámetros de entrenamiento. La model card no incluye la sección de detalles de entrenamiento cumplimentada. Cualquier afirmación sobre el proceso de ajuste sería especulativa.
+No hay informacion publicada sobre la arquitectura. El identificador del repositorio indica que se trata de un LoRA (Low-Rank Adaptation) aplicado sobre un modelo denominado LFM3-Audio-2B, lo que sugiere un transformer multimodal de audio con aproximadamente 2 000 millones de parametros como base. El sufijo "wolof" apunta a un ajuste orientado al idioma wolof, hablado principalmente en Senegal, Gambia y Mauritania.
+
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre hiperparametros del ajuste LoRA (rango, alpha, modulos objetivo). La model card no incluye ninguna seccion de detalles de entrenamiento completada.
 
 ## Capacidades
-- Procesamiento de audio: el identificador del modelo sugiere entrada o salida de audio, pero no se documenta ninguna capacidad concreta (ASR, TTS, comprensión de audio o audio-texto).
-- Multilingüismo: presumiblemente orientado a wolof, sin confirmación ni cobertura declarada de otras lenguas.
-- Generación de texto: no disponible.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso y agentes: no disponible.
-- Modo thinking, visión o audio adicional: no disponible.
+
+- No se documentan capacidades explicitas en la model card.
+- Por el nombre del repositorio, se infiere procesamiento de audio y generacion de texto, pero no hay confirmacion.
+- No hay evidencia de soporte de tool calling, function calling ni razonamiento multi-paso.
+- No hay informacion sobre capacidades multilingues mas alla de la posible especializacion en wolof.
+- No se documenta ningun modo especial (thinking, vision, audio) mas alla de la mencion "Audio" en el identificador.
 
 ## Casos de uso
-Dado que no hay documentación funcional ni evaluación publicada, los siguientes escenarios son hipótesis de aplicación razonables a partir del nombre del modelo, no capacidades verificadas:
 
-- Transcripción de audio en wolof: si el adaptador funciona como ASR, podría emplearse para subtitular contenido audiovisual en wolof; requeriría validación con un conjunto de test propio antes de cualquier despliegue.
-- Asistentes de voz para comunidades wolofófonas: un modelo de audio ajustado a wolof podría habilitar interfaces conversacionales por voz en zonas con baja representación en modelos multilingües comerciales.
-- Accesibilidad: conversión de texto a voz o de voz a texto para personas con discapacidad visual o auditiva en Senegal y Gambia.
-- Investigación lingüística: análisis y anotación de corpus orales en wolof, siempre que la calidad del adaptador se valide empíricamente.
-- Preservación digital del idioma: generación de datos sintéticos o aumentación de corpus para proyectos de documentación lingüística.
-- Prototipado académico: experimentación con adaptadores LoRA de bajo coste sobre modelos de audio de 2B en entornos con recursos limitados.
+Dada la ausencia total de documentacion y evaluacion, los casos de uso son hipoteticos y deben validarse empiricamente antes de cualquier despliegue:
 
-En todos los casos, el uso en producción exige primero verificar la licencia, la calidad del adaptador y la procedencia de los datos.
+- Investigacion sobre adaptacion de modelos de audio a lenguas de bajos recursos: el adaptador podria servir como punto de partida para experimentos con wolof, siempre que se verifique su comportamiento real.
+- Prototipado de transcripcion o comprension de audio en wolof: solo tras evaluar manualmente la calidad sobre un conjunto de validacion propio.
+- Reproduccion de experimentos de ajuste LoRA sobre modelos de audio: el repositorio puede inspeccionarse para estudiar la configuracion del adaptador.
+- Docencia y formacion: util como ejemplo de publicacion incompleta en el Hub y de la importancia de documentar artefactos.
+- Fines comparativos: sirve como referencia negativa en estudios sobre calidad de model cards.
+- No se recomienda su uso en produccion, atencion al cliente, generacion de codigo ni ninguna aplicacion con requisitos de fiabilidad.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible con precisión. Como referencia orientativa, un modelo base de 2B parámetros en fp16 requiere en torno a 4-5 GB solo para pesos, más overhead de activaciones y del procesador de audio; en int8 bajaría a ~2-3 GB y en int4 a ~1,5-2 GB. Estas cifras son estimaciones genéricas, no medidas sobre este repositorio.
-- GPU recomendadas: no disponible. Para un modelo de 2B en fp16 bastaría una GPU con 8-12 GB de VRAM (RTX 3060 Ti, RTX 4070, L4); para mayor throughput, A10G, L40S o A100.
-- Compatibilidad con GPU de consumo: probablemente sí para un modelo de 2B cuantizado, pero no verificado.
-- Opciones de despliegue: al ser un adaptador LoRA en formato transformers, requeriría cargar el modelo base y aplicar el adaptador mediante PEFT. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia: no disponible. Si el adaptador se aplica sobre un modelo base de 2B, la inferencia en bf16 requeriria del orden de 4-5 GB de VRAM, y en cuantizacion de 4 bits alrededor de 1,5-2 GB, pero estos calculos son estimaciones genericas y no estan confirmados para este repositorio.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: probablemente si para el modelo base de 2B, pero sin confirmacion.
+- Opciones de despliegue: transformers (unica libreria declarada); no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. No se identifican en la información proporcionada modelos comparables de audio en wolof, ni se dispone de datos de rendimiento del modelo base LFM3-Audio-2B para establecer una comparación rigurosa.
+
+No disponible. No se conocen modelos comparables documentados en la informacion proporcionada, y la ausencia de especificaciones del modelo base impide establecer una comparacion rigurosa con alternativas de audio o de lenguas de bajos recursos.
 
 ## Limitaciones y advertencias
-- Ausencia total de documentación: la model card es la plantilla automática, sin información sobre datos, entrenamiento, evaluación ni uso previsto.
-- Licencia no declarada: no puede asumirse uso comercial; la ausencia de licencia impide legalmente su explotación en producción sin aclaración del autor.
-- Procedencia de datos desconocida: no se puede evaluar el consentimiento de los hablantes, la calidad del corpus de audio ni posibles sesgos.
-- Riesgo de alucinación y errores de transcripción: sin evaluación publicada, no hay garantía de fidelidad en tareas de ASR o generación.
-- Idiomas: cobertura declarada inexistente; el wolof es una lengua de bajos recursos y los modelos ajustados con pocos datos suelen generalizar mal a variantes dialectales o registros formales.
-- Reproducibilidad: 0 descargas y 0 likes sugieren un artefacto sin validación por la comunidad; no hay evidencia de que el adaptador se haya probado más allá del autor.
-- Dependencia del modelo base: el adaptador no es autónomo; requiere el checkpoint LFM3-Audio-2B, cuya disponibilidad, licencia y calidad tampoco se documentan aquí.
-- Fecha de creación futura (2026-11-03): conviene verificar la integridad y autenticidad del repositorio antes de cualquier uso.
+
+- Model card sin completar: todos los campos estan marcados como pendientes, lo que impide conocer el origen, el proposito y las restricciones del modelo.
+- Licencia no especificada: no puede asumirse ningun permiso de uso comercial; en ausencia de licencia explicita, los derechos quedan reservados por defecto.
+- Sin evaluacion: no hay benchmarks, pruebas cualitativas ni validacion de ningun tipo.
+- Riesgo de alucinacion y sesgos: desconocido, pero probablemente alto en un ajuste sin documentar sobre una lengua de bajos recursos con posibles datos escasos.
+- Trazabilidad del modelo base: no se confirma la identidad ni la version exacta de LFM3-Audio-2B, lo que complica la reproducibilidad.
+- Cero adopcion: sin descargas ni likes, no hay evidencia de uso comunitario ni de que el adaptador funcione segun lo esperado.
+- Fecha de creacion futura respecto a la mayoria de referencias habituales: conviene verificar la autenticidad y el contexto de publicacion antes de confiar en el artefacto.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/mans7/LFM3-Audio-2B-wolof-lora
-- Referencia citada en la model card (calculadora de impacto ambiental): https://mlco2.github.io/impact
-- Paper citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.
+
+- Repositorio en Hugging Face: https://huggingface.co/mans7/LFM3-Audio-2B-wolof-lora
+- Paper de referencia de la plantilla (emisiones de carbono, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto medioambiental citada en la plantilla: https://mlco2.github.io/impact#compute

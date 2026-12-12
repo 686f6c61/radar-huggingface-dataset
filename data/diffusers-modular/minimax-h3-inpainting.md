@@ -2,85 +2,89 @@
 
 ## Resumen
 
-`diffusers-modular/minimax-h3-inpainting` es un conjunto de bloques modulares para la librería Diffusers que permite realizar inpainting de vídeo y audio sobre el modelo MiniMax-H3, desarrollado por MiniMax-AI. En lugar de requerir un checkpoint dedicado, un adaptador o canales de entrada adicionales, esta técnica convierte la máscara de edición en un timestep por fila dentro del proceso de denoising, aprovechando una propiedad ya existente en el modelo base. Así se puede repintar una parte concreta de un clip (por ejemplo, reemplazar un sujeto) manteniendo intacto el resto del fotograma, el movimiento de cámara y la banda sonora original.
+MiniMax-H3 Inpainting es un conjunto de bloques modulares para la librería Diffusers que habilita la edición de vídeo y audio mediante máscaras sobre el modelo base MiniMax-H3. Lo publica el espacio de Hugging Face `diffusers-modular`, un adaptador (no un modelo independiente) que se apoya en MiniMaxAI/MiniMax-H3 y lo extiende con capacidad de *inpainting* espacio-temporal y de audio. Resuelve un problema concreto: repintar selectivamente regiones de un clip preservando intactos el resto de píxeles, la cámara y la banda sonora original.
 
-El modelo base MiniMax-H3 es un sistema generativo omni-modal que entiende y genera texto, imagen, vídeo y audio, con capacidad de producir vídeo con audio estéreo nativo a resoluciones de hasta 2K y duraciones de hasta 15 segundos. Esta ficha se centra en el bloque modular de inpainting, que añade una capa de control fino sobre ese modelo. La relevancia actual radica en que ofrece una vía práctica para edición de vídeo y audio con IA generativa sin necesidad de reentrenar ni ajustar pesos, y se integra directamente en el ecosistema Diffusers.
+La innovación clave es el control del timestep por fila. MiniMax-H3 denoisa una secuencia empaquetada donde cada fila lleva su propio timestep, lo que permite marcar filas como "preservar" (timestep cercano a 1.0, contenido limpio de la fuente) frente a filas "repintar" (timestep del schedule). Esto convierte el inpainting en una operación nativa del modelo en lugar de un truco fuera de distribución. El adaptador se distribuye como código modular con `trust_remote_code`, licencia Apache 2.0 y pesos derivados del modelo base.
 
-## Especificaciones técnicas
+Es relevante ahora porque traslada a Diffusers flujos que antes solo existían como workflows de ComfyUI (creados por Ablejones, Nekodificador y drozbay), y porque cubre simultáneamente vídeo y audio, algo poco común en herramientas de edición generativa. El repositorio no contiene pesos propios (0.0 GB): es un adaptador de bloques sobre el checkpoint base.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible; el modelo base MiniMax-H3 es un sistema omni-modal de difusión con generación de vídeo y audio |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; el código de ejemplo usa `torch.bfloat16` |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Bloques modulares Diffusers sobre transformer de difusión (MiniMax-H3); VAE con compresión 16x y agrupación causal por chunks |
+| Parametros totales | no disponible (adaptador; depende de MiniMaxAI/MiniMax-H3) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible; clips de 5 a 15 s por pasada |
+| Tipos de cuantizacion | no disponible; el ejemplo usa `torch.bfloat16` |
+| Idiomas soportados | no disponible (el prompt de ejemplo está en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible; se usa a través de Diffusers (probablemente safetensors) |
+| Formato de pesos | no disponible (repo de 0.0 GB; bloques de código cargados con `trust_remote_code`; pesos del modelo base en su repo) |
 
 ## Arquitectura y entrenamiento
 
-El bloque modular no introduce una arquitectura nueva, sino que explota el mecanismo interno de MiniMax-H3. Según la model card, MiniMax-H3 denoisa una secuencia empaquetada en la que cada fila (token) lleva su propio timestep. Esto permite que una fila anclada a un fotograma clave esté en `t = 0.999` (esencialmente limpia) mientras otras filas avanzan por el schedule de denoising. La técnica de inpainting consiste en asignar a las filas enmascaradas el timestep real del schedule, y a las filas preservadas un timestep máximo (`max(t, 0.999)` para vídeo, `1.0` para audio). De esta forma, el modelo recibe una distribución de timesteps que ya conoce, evitando la mezcla fuera de distribución que ocurriría al re-noisar la fuente y mezclarla.
+El adaptador no entrena un modelo nuevo: reutiliza el checkpoint MiniMax-H3 y añade lógica de enmascarado sobre su proceso de denoising. MiniMax-H3 denoisa una única secuencia empaquetada en la que cada fila (token) lleva asociado su propio timestep. Ese diseño, pensado originalmente para anclas de keyframe, permite asignar timesteps distintos a subconjuntos de filas y obtener inpainting de forma natural. Las filas con máscara `1` siguen el schedule normal; las filas con máscara `0` se fijan a `max(t, 0.999)` en vídeo y `1.0` en audio, presentando contenido limpio de la fuente como condicionamiento, una distribución que el checkpoint ya conoce.
 
-No hay entrenamiento adicional ni adaptadores: es una técnica de inferencia pura. Los datos de entrenamiento del modelo base no se han publicado en la información disponible. La implementación incluye funciones de conversión de máscaras de píxeles a filas (`pixel_mask_to_row_mask`) y de audio (`audio_mask_to_row_mask`), que tienen en cuenta la compresión espacial del VAE (16×), el parcheado 2×2 del transformer, el agrupamiento causal temporal `(1, 4, 4, 4, 4)` cada 17 fotogramas, y el reloj de audio de 40 latentes por segundo.
+La máscara se proyecta sobre tres rejillas distintas mediante `pixel_mask_to_row_mask` y `audio_mask_to_row_mask`, con reducción por máximo: la rejilla espacial (compresión 16x del VAE más patch 2x2 del transformer, de modo que un token cubre un patch latente 2x2), la temporal (agrupación causal del VAE con patrón `(1, 4, 4, 4, 4)` que se repite cada 17 fotogramas) y la de audio (40 latentes por segundo, no 24 fotogramas por segundo). Alinear mal cualquiera de las tres produce desincronización o artefactos silenciosos. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Inpainting de vídeo y audio: repinta una región enmascarada de un clip manteniendo el resto, incluida la pista de sonido original.
-- Edición con referencia de imagen (`ref2va`): acepta una o más imágenes de referencia para guiar el contenido repintado.
-- Preservación del audio: si se conserva la banda sonora, el modelo puede animar los labios o gestos según las palabras ya presentes (lip-sync).
-- Máscaras duras o suavizadas: soporta ambos tipos, aunque se recomienda usar máscaras duras para evitar bandas visibles en los bordes.
-- Control fino de la máscara: la máscara se aplica en tres grids (espacial, temporal y de audio) mediante reducciones por máximo.
-- Integración con Diffusers: se usa a través de `ModularPipelineBlocks`, compatible con el flujo estándar de la librería.
-- Generación de vídeo y audio en un solo paso: el modelo base produce ambas modalidades de forma conjunta.
+- Inpainting de vídeo con máscara por píxel: repinta regiones marcadas y preserva exactamente las latentes no marcadas.
+- Inpainting de audio: preserva o regenera la banda sonora según `audio_mask`, manteniendo la sincronización labial con el audio original.
+- Condicionamiento por imagen de referencia (`MiniMaxH3ImageReference`): sustituye un sujeto del clip a partir de una foto, manteniendo cámara, fondo e iluminación.
+- Edición de vídeo a vídeo con prompt textual por plano; el enmascarado relaja la exigencia del prompt pero no la elimina.
+- Variante `MiniMaxH3Ref2VAInpaintGeneratorBlocks` sin text-encoder, para despliegues partidos que reciben `prompt_embeds` y `text_token_tags`.
+- Reemplazo de fondo combinable con mattes externos (el ejemplo usa el matte LTX-2.5 Alpha-Gen) y armonización de iluminación del sujeto.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso: es un modelo generativo de vídeo/audio, no un LLM.
 
 ## Casos de uso
 
-- Reemplazo de sujetos en vídeo: dado un clip con un animal, se puede sustituir por una persona usando una foto de referencia. La máscara debe cubrir bien al sujeto y el prompt especifica la nueva apariencia. El fondo, el movimiento de cámara y el audio se conservan.
-- Edición de objetos en postproducción: cambiar un elemento concreto de una escena (un cartel, un vehículo) sin regenerar el clip completo. La técnica de timestep por fila permite mantener la coherencia temporal.
-- Lip-sync en vídeos existentes: si se conserva el audio original, el modelo puede ajustar la boca del sujeto para que coincida con las palabras, sin necesidad de re-grabar nada.
-- Eliminación de objetos no deseados: aunque el modo `t2va` es más adecuado para eliminación sin referencia, con `ref2va` se puede reemplazar un objeto por contenido plausible del entorno.
-- Creación de variantes de una escena: cambiar la iluminación, la estación o el vestuario de un personaje manteniendo la composición y el audio.
-- Edición de audio localizada: mediante `audio_mask`, se puede repintar solo una parte de la banda sonora (por ejemplo, un sonido concreto) mientras el resto permanece intacto.
+- Sustitución de sujetos en postproducción: se enmascara el animal o persona y se aporta una foto de referencia; el modelo lo inserta respetando el movimiento de cámara y la nieve o el bosque originales, útil para planos que no se pueden rodar de nuevo.
+- Reemplazo de fondos con matte: se aplica un matte de segmentación (por ejemplo, LTX-2.5 Alpha-Gen), se enmascara el fondo y se pide un nuevo entorno; el sujeto conserva su iluminación gracias a la armonización.
+- Limpieza de objetos no deseados en planos rodados: con la partición `t2va` y prompt, se eliminan elementos de la escena sin necesidad de referencia, útil para continuidad entre tomas.
+- Doblaje y resincronización labial: conservando la banda sonora original, el modelo anima la boca del sujeto a las palabras ya presentes en el audio, lo que sirve para localización de contenido.
+- Edición publicitaria iterativa: al costar la operación según el lienzo del recorte (`crop.py`) y no según el área cambiada, se puede iterar sobre una región pequeña con presupuesto de memoria acotado.
+- Corrección de continuidad en series o vídeo corporativo: repintar un objeto que cambia de posición entre fotogramas sin alterar el resto del clip ni el audio.
+- Prototipado de efectos en pipelines de Diffusers: al ser bloques modulares, se integra en scripts Python existentes con `ModularPipelineBlocks` en lugar de requerir un editor visual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) para este bloque modular. La model card reporta métricas de calidad internas:
-
-- Diferencia media absoluta en la región preservada: 1.44/255 frente a la fuente (el suelo del autoencoder), frente a 40.0/255 dentro de la máscara.
-- Similitud coseno del audio preservado: 0.972.
-- Con la máscara completamente activa, el bloque reproduce el comportamiento de `ref2va` bit a bit, tanto en vídeo como en audio.
-
-Estos valores indican que la técnica de inpainting introduce una degradación mínima en las zonas no editadas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta métricas cualitativas: el decodificador de vídeo, una pila de atención de 36 capas, propaga cambios fuera de la máscara con un halo medido de 5,5/255 a 8 px, 1,2/255 a 32 px y despreciable a 128 px. El ejemplo de la model card usa 28 pasos de inferencia y una pasada de 6 pasos para una sustitución de sujeto.
 
 ## Requisitos de hardware
 
-- No se especifica VRAM mínima en la información disponible. El modelo base MiniMax-H3 requiere una GPU con memoria suficiente para manejar vídeo y audio a resoluciones de hasta 2K; se recomienda una GPU de gama alta (por ejemplo, NVIDIA A100, H100 o RTX 4090) para tiempos de inferencia razonables.
-- El código de ejemplo carga los componentes en `torch.bfloat16` y ejecuta en CUDA.
-- La model card indica un tiempo de 5–15 segundos por pasada para clips de duración moderada. Clips más largos deben procesarse en segmentos.
-- El script `crop.py` incluido permite recortar el área de la máscara para reducir el coste de memoria, ya que el coste depende del lienzo (canvas) y no de cuánto cambia el fotograma.
-- Opciones de despliegue: se integra con Diffusers, por lo que puede usarse con pipelines personalizados. Para despliegue en producción, se podría combinar con vLLM-Omni o SGLang (según la guía de kingy.ai), aunque no se detalla en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita; el ejemplo carga los componentes en `bfloat16` sobre `cuda`. El coste de memoria lo determina el lienzo del recorte (`crop.py`), no la fracción de fotograma que cambia.
+- GPU recomendadas: no disponible. El ejemplo no especifica modelo de GPU; por el uso de `bfloat16` y atención de 36 capas se orienta a GPUs de centro de datos (A100, H100) o a consumer de gama alta con suficiente VRAM.
+- ¿Cabe en GPU consumer? No confirmado. El recorte al sujeto es la palanca de memoria documentada, lo que sugiere que en consumer puede ser viable con recortes pequeños.
+- Opciones de despliegue: Diffusers con `ModularPipelineBlocks.from_pretrained(..., trust_remote_code=True)` e `init_pipeline("MiniMaxAI/MiniMax-H3")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
+- Latencia y throughput: no disponibles. La model card solo indica clips de 5 a 15 s por pasada y que clips más largos deben procesarse por segmentos.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado modelos comparables que ofrezcan inpainting de vídeo y audio con la misma técnica de timestep por fila. La mayoría de soluciones de inpainting de vídeo (por ejemplo, modelos basados en Stable Video Diffusion) no integran audio nativo ni preservación de la pista sonora. Esta implementación es específica para MiniMax-H3.
+| Modelo | Tipo | Contexto / duración | Audio nativo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax-H3 Inpainting (este) | Adaptador de inpainting vídeo+audio sobre MiniMax-H3 | 5-15 s por pasada | Sí, con máscara de audio | Apache 2.0 | Hugging Face, Diffusers modular |
+| MiniMaxAI/MiniMax-H3 | Modelo base de generación vídeo+audio | no disponible | Sí | no disponible en la información | Hugging Face |
+| LTX-2.5 Alpha-Gen (matte) | Modelo de segmentación/matte para vídeo | no disponible | No aplica | no disponible en la información | Hugging Face (Lightricks) |
+
+La comparación con alternativas de inpainting de vídeo de propósito general no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere al menos una imagen de referencia para el modo `ref2va`. La eliminación de objetos sin referencia es competencia del modo `t2va`, que no está cubierto por este bloque.
-- El decoder de vídeo no es perfectamente local: los cambios dentro de la máscara afectan a los píxeles justo fuera de ella. Se reportan 5.5/255 de diferencia a 8 píxeles, 1.2/255 a 32 píxeles y desaparece a 128 píxeles. Hay que tenerlo en cuenta al componer el resultado final.
-- Las máscaras suaves (feathered) pueden producir bandas visibles en los bordes. Se recomienda usar máscaras duras y generar a la resolución original de la placa.
-- La geometría de la máscara condiciona el resultado: una máscara demasiado ajustada al sujeto puede forzar posturas antinaturales (por ejemplo, una persona a cuatro patas si la máscara tiene forma de cuadrúpedo). Hay que dar margen alrededor del sujeto.
-- El prompting por plano es necesario: enmascarar no elimina la necesidad de describir con precisión lo que se quiere generar.
-- Clips largos deben segmentarse, ya que el modelo trabaja con duraciones limitadas (hasta 15 segundos según el modelo base).
-- No se dispone de información sobre sesgos, alucinaciones o limitaciones idiomáticas específicas de este bloque. La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base MiniMax-H3 por si tuviera restricciones adicionales.
+- El decodificador no es perfectamente local: aunque las latentes preservadas se mantienen exactas, los píxeles decodificados cambian hasta 5,5/255 dentro de 8 px del borde de la máscara; confinar el pegado a la máscara descarta ese halo.
+- Las máscaras suavizadas (feathered) dejan filas en timesteps intermedios con mezcla de fuente y repintado, lo que produce una banda visible al ampliar y fundir con un plano nítido; se recomienda máscara dura y generar al tamaño del plano.
+- La geometría de la máscara condiciona el prompt: una caja ajustada a un cuadrúpedo impide generar una persona de pie; hay que ampliar la máscara más allá del contorno al sustituir sujetos.
+- El prompt por plano es obligatorio; el enmascarado lo relaja pero no lo elimina.
+- La variante `ref2va` exige al menos una imagen de referencia; el borrado de objetos solo con prompt corresponde a la partición `t2va`.
+- Duración limitada a 5-15 s por pasada; clips más largos requieren inpainting por segmentos con riesgo de discontinuidad entre ellos.
+- El adaptador requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar antes de usarlo en producción.
+- No hay información sobre sesgos, tasas de alucinación visual ni cobertura idiomática del prompt.
+- Licencia Apache 2.0 en el adaptador, pero el uso comercial depende también de la licencia del modelo base MiniMax-H3, no detallada en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/diffusers-modular/minimax-h3-inpainting
-- Código fuente en Diffusers (carpeta modular_pipelines/minimax_h3): https://github.com/huggingface/diffusers/tree/main/src/diffusers/modular_pipelines/minimax_h3
-- Modelo base MiniMax-H3 en Hugging Face: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Repositorio oficial de MiniMax-H3: https://github.com/MiniMax-AI/MiniMax-H3
-- Guía de instalación y hardware para MiniMax H3: https://kingy.ai/ai/ai-guides/minimax-h3-local-installation-hardware-guide/
-- Documentación de Diffusers sobre inpainting: https://huggingface.co/docs/diffusers/using-diffusers/inpaint
+- Repositorio del adaptador: https://huggingface.co/diffusers-modular/minimax-h3-inpainting
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Matte de referencia citado en la model card: https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Alpha-Gen
+- Diffusers (librería): no se proporciona enlace en la información disponible
+- Papers, blogs y demos: no disponibles en la información proporcionada

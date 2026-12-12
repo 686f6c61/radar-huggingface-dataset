@@ -5,7 +5,7 @@
   "author": "ciruai",
   "url": "https://huggingface.co/ciruai/Qwen4-35B-A3B-CiruHaloUltra",
   "created_at": "2026-12-06T05:09:13.000Z",
-  "updated_at": "2026-12-10T23:13:33.000Z",
+  "updated_at": "2026-12-12T02:06:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 7591,
+  "downloads_30d": 8161,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-AuditGuard-Adapt-4B es un modelo de lenguaje especializado en auditoría de cumplimiento normativo, desarrollado por el usuario boinisaitej sobre el modelo base Qwen/Qwen3.5-4B. Su función es recibir un fragmento de contrato con proveedores o un registro de incidentes de producción y devolver un informe JSON estrictamente válido que incluye el texto con todos los datos personales y credenciales redactados, las reglas de política incumplidas, una cita de evidencia literal por cada violación y una propuesta de redacción conforme.
+AuditGuard-Adapt-4B es un modelo de lenguaje especializado en auditoría de cumplimiento normativo, desarrollado por el usuario boinisaitej sobre el modelo base Qwen/Qwen3.5-4B. Su función es recibir una cláusula contractual de proveedor o un registro de incidentes de producción y devolver un informe JSON estrictamente válido que incluye el texto con todos los datos personales (PII) y credenciales redactados, las reglas de política incumplidas con citas de evidencia literales y una propuesta de redacción conforme. Está pensado para ejecutarse de forma local como GGUF de 4 bits, lo que evita enviar datos sensibles a servicios en la nube.
 
-El modelo aborda dos problemas concretos: la fuga de cláusulas de riesgo (transferencias transfronterizas, consentimiento presunto, notificación tardía de brechas) y la exposición de datos personales durante el propio proceso de revisión. Al ejecutarse localmente como GGUF de 4 bits, evita enviar información sensible a APIs de terceros.
+El modelo se construyó íntegramente en la plataforma Adaption para el Adaptive Intelligence Challenge, siguiendo un pipeline de datos adaptativos (Improve, Blueprint, Expand), entrenamiento con AutoScientist y visualización. El conjunto de datos final de ajuste supervisado (SFT) contiene 2.928 filas, con un libro de reglas fijo derivado de la DPDP Act india de 2023, las DPDP Rules de 2025 y prácticas habituales de SLA empresarial.
 
-Con 4.205.751.296 parámetros y un tamaño de repositorio de 2,7 GB, el modelo se distribuye bajo licencia Apache 2.0 y está orientado exclusivamente al idioma inglés. Su relevancia radica en la combinación de redacción de PII, salida estructurada verificable y ejecución offline en hardware modesto.
+Con 4.205.751.296 parámetros totales y una licencia Apache 2.0, el modelo es relevante ahora porque aborda dos problemas simultáneos en el sector: la filtración de datos personales durante el propio proceso de revisión y la detección de cláusulas de riesgo que pasan desapercibidas. Su salida estructurada y verificable lo hace adecuado como primera fase de triaje para revisores humanos.
 
 ## Especificaciones tecnicas
 
@@ -16,77 +16,76 @@ Con 4.205.751.296 parámetros y un tamaño de repositorio de 2,7 GB, el modelo s
 | Parametros totales | 4.205.751.296 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF de 4 bits (según model card); otras cuantizaciones no disponibles |
+| Tipos de cuantizacion | GGUF de 4 bits (mencionado en la model card); no se detallan otras variantes |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo); el ajuste se realizó sobre safetensors del modelo base |
+| Formato de pesos | GGUF (repo GGUF); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer denso de aproximadamente 4.200 millones de parámetros. Sobre él se aplicó un ajuste supervisado (SFT) con LoRA de rango 32 y alpha 64 sobre todas las proyecciones de atención y MLP del modelo de lenguaje, dejando intacta la torre de visión del modelo base. El entrenamiento usó `train_on_inputs=false`, 4 épocas y 96 pasos de optimizador sobre 2.193 filas, con una pérdida de entrenamiento que descendió de 0,275 a 0,018 y una pérdida de evaluación en held-out de 0,059.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4.205 millones de parámetros, y se ajusta mediante instrucciones (SFT) con LoRA de rango 32 y alpha 64 aplicado a todas las proyecciones de atención y MLP del modelo de lenguaje, dejando intacta la torre de visión. El entrenamiento usó `train_on_inputs=false`, 4 épocas y 136 pasos de optimizador sobre 2.928 filas, con una pérdida de entrenamiento que bajó de 0,281 a 0,011 y una pérdida de evaluación en held-out de 0,054.
 
-El conjunto de datos se construyó mediante un pipeline denominado Adaption (Forge, Blueprint, Expand) que generó 2.100 filas candidatas a partir de 100 semillas con etiquetas construidas por inserción controlada de PII. Tras un filtro de calidad estricto se conservaron 1.693 filas, a las que se añadieron 500 contratos de plantilla para reequilibrar reglas con pocos ejemplos (SLA-02 tenía solo 4). El conjunto final incluye 2.193 filas y se publica junto con las filas rechazadas y sus motivos. Se aplicó decontaminación por Jaccard de 8-gramas contra el conjunto de evaluación y separación por paridad de índice entre plantillas de semillas y de holdout.
+La curación de datos fue el núcleo del proyecto: 100 semillas con etiquetas construidas por inserción controlada de PII, expansión mediante Adaption Expand hasta 2.000 filas, y una puerta de calidad estricta que rechazó filas por duplicación (1.747 de 2.000), citas de evidencia con PII sin redactar (763), entradas de regla duplicadas (179), etiquetas inconsistentes con el libro de reglas (146), fugas de PII (87) y errores de esquema (88). Se añadieron 500 contratos de plantilla para reequilibrar reglas poco representadas y una segunda ronda dirigida de 735 filas para corregir la regresión en la regla SLA-03. El control de contaminación se hizo por paridad de índice de plantilla, de modo que semillas y holdout nunca comparten plantilla de redacción.
 
 ## Capacidades
 
-- Generación de informes JSON estrictamente válidos con campos `doc_type`, `redacted_text`, `violations`, `is_compliant`.
-- Redacción de PII: Aadhaar, PAN, UPI, correo electrónico, teléfono, IP, claves de API y contraseñas, incluidas formas ofuscadas, sustituidas por etiquetas del tipo `[KIND_REDACTED]`.
-- Clasificación de documentos en `contract_clause` o `incident_log`.
+- Generación de informes JSON estrictamente válidos con campos fijos: `doc_type`, `redacted_text`, `violations[]`, `is_compliant`.
+- Redacción de PII y credenciales: Aadhaar, PAN, UPI, correo electrónico, teléfono, IP, claves de API y contraseñas, incluidas formas ofuscadas, sustituidas por etiquetas `[KIND_REDACTED]`.
 - Detección de violaciones contra un libro de reglas fijo de 10 reglas (`DPDP-01..03`, `SLA-01..04`, `SEC-01..03`).
-- Cita de evidencia literal (`evidence_quote`) que debe ser subcadena exacta del texto redactado, lo que permite auditar cada marca.
-- Propuesta de redacción conforme (`suggested_redline`) para cada violación.
-- Coherencia lógica: `is_compliant` es verdadero si y solo si `violations` está vacío.
-- Ejecución offline como GGUF de 4 bits.
+- Extracción de citas de evidencia literales que son subcadenas exactas del texto redactado, lo que permite auditar cada marca.
+- Propuesta de redacción conforme (`suggested_redline`) para cada violación detectada.
+- Clasificación de tipo de documento: cláusula contractual o registro de incidentes.
+- Coherencia lógica: `is_compliant` es verdadero si y solo si no hay violaciones.
+- Capacidad de ejecución local y offline como GGUF de 4 bits.
 - No se documentan capacidades de tool calling, agentes multi-paso, visión operativa ni audio en la información disponible.
 
 ## Casos de uso
 
-- Triaje de contratos con proveedores: el modelo recibe una cláusula contractual y devuelve las reglas incumplidas con cita literal, lo que permite a un revisor humano priorizar qué contratos necesitan revisión legal antes de firmar.
-- Redacción de registros de incidentes: ante un log de producción con direcciones IP, correos o claves de API, el modelo genera una versión redactada apta para compartir con equipos externos sin filtrar credenciales.
-- Cumplimiento del DPDP Act indio: al aplicar un libro de reglas derivado de la DPDP Act de 2023 y las DPDP Rules de 2025, sirve como primera pasada para detectar transferencias transfronterizas, consentimiento presunto o notificaciones de brecha fuera de plazo.
-- Automatización de auditorías internas: la salida JSON estrictamente válida se puede ingerir directamente en un pipeline de ticketing o en un panel de cumplimiento sin post-procesado manual.
-- Procesamiento local de datos sensibles: al ejecutarse como GGUF de 4 bits en hardware propio, permite revisar documentos que no pueden enviarse a APIs alojadas por restricciones regulatorias.
-- Generación de redlines para negociación: cada violación incluye un texto de reemplazo conforme, que el equipo legal puede usar como borrador en la negociación con el proveedor.
-- Verificación de coherencia en revisiones: la garantía de que `evidence_quote` es subcadena exacta del texto redactado permite construir validadores automáticos que rechacen salidas no auditables.
+- Triaje de contratos de proveedores: el modelo recibe cláusulas contractuales y devuelve las reglas incumplidas con evidencia literal, lo que permite a un equipo legal priorizar revisiones sin leer cada contrato completo.
+- Revisión de registros de incidentes de producción: analiza logs con datos personales y credenciales, los redacta y señala violaciones de seguridad o SLA, evitando filtrar información sensible al procesarlos.
+- Redacción previa a envío a LLM en la nube: como paso local, elimina Aadhaar, PAN, correo, teléfono, IP y claves de API antes de que el texto salga de la infraestructura de la empresa.
+- Cumplimiento de la DPDP Act india: aplica un libro de reglas derivado de la normativa de 2023 y las reglas de 2025 para detectar transferencias offshore, consentimiento presunto o notificación tardía de brechas.
+- Generación de redlines automáticos: para cada cláusula problemática propone un texto de reemplazo conforme, que el revisor humano puede aceptar o ajustar.
+- Auditoría de proveedores con salida verificable: al ser cada cita de evidencia una subcadena exacta del texto redactado, un script puede validar automáticamente que cada marca está respaldada por el documento.
+- Procesamiento por lotes en entorno aislado: al ejecutarse como GGUF de 4 bits, puede desplegarse en estaciones de trabajo sin GPU dedicada para revisar colas de contratos o logs de forma masiva.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de resultados en holdout (250 documentos, decodificación greedy) con columnas de validez de esquema JSON, F1 de violaciones, recall de redacción de PII, grounding de evidencia, filas sin fugas y precisión de veredicto. Sin embargo, los valores numéricos de esa tabla no están presentes en la información proporcionada (la tabla aparece truncada tras la cabecera). No se han publicado resultados numéricos de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una pérdida de evaluación en held-out de 0,054 y un conjunto de holdout de 250 filas (125 contratos y 125 logs, con 79 limpios, 99 con trampas sutiles, 35 con múltiples PII, 16 con PII ofuscada y 60 con varias violaciones), pero no se proporcionan métricas de precisión, recall ni F1 sobre ese conjunto.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 2,7 GB, lo que corresponde a una cuantización GGUF de 4 bits de un modelo de 4.200 millones de parámetros.
-- VRAM estimada para inferencia: aproximadamente 3-4 GB con la cuantización de 4 bits, más overhead de contexto; no se dispone de cifra oficial.
-- Cabe en GPU de consumo: tarjetas con 6-8 GB de VRAM o más (por ejemplo, RTX 3060, RTX 4060, RTX 4070) deberían poder ejecutarlo; no se confirma en la información disponible.
-- GPU de datacenter recomendadas para mayor throughput: A100, H100, L40S; no se dispone de cifras de latencia o throughput.
-- Opciones de despliegue: llama.cpp y Ollama son compatibles con el formato GGUF; la model card menciona `ollama:auditguard-adapt` en el script de evaluación. vLLM y TGI no se confirman para este artefacto GGUF concreto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; un GGUF de 4 bits de un modelo de 4.205 millones de parámetros ocupa aproximadamente 2,5-3 GB en disco, por lo que la VRAM necesaria sería del orden de 3-5 GB según la ventana de contexto y el backend.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de la cuantización de 4 bits, aunque no se confirma en la model card.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; la librería declarada es transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Formato |
 |---|---|---|---|---|---|
-| AuditGuard-Adapt-4B | 4.205.751.296 | no disponible | Auditoría de cumplimiento DPDP, redacción de PII, salida JSON | Apache 2.0 | Hugging Face (GGUF) |
-| Qwen/Qwen3.5-4B (base) | ~4.200 millones | no disponible | Modelo generalista multimodal | según modelo base | Hugging Face |
-| Modelos de redacción de PII genéricos (regex/NER) | no aplica | no aplica | Redacción de entidades | variable | variable |
+| AuditGuard-Adapt-4B | 4.205.751.296 | no disponible | Auditoría de cumplimiento DPDP, redacción de PII, salida JSON | Apache 2.0 | GGUF |
+| Qwen/Qwen3.5-4B (base) | 4.205.751.296 (aproximado, según base) | no disponible | Generación de texto general | no disponible | safetensors |
+| Alternativas especializadas en compliance | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La model card compara el modelo ajustado con el base Qwen3.5-4B y con una línea base basada en regex en el script `eval_benchmark.py`, pero los valores numéricos de esa comparación no están disponibles en la información proporcionada. No se dispone de comparación con otros modelos especializados en cumplimiento del DPDP Act.
+No se dispone de datos de benchmarks ni de modelos comparables de la misma categoría en la información proporcionada, por lo que la comparativa se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- No constituye asesoramiento legal: la propia model card indica que la salida debe tratarse como triaje de primera pasada para un revisor humano.
-- El libro de reglas es fijo y derivado de la DPDP Act india de 2023, las DPDP Rules de 2025 y prácticas comunes de SLA empresarial; no cubre otros marcos regulatorios (RGPD, HIPAA, etc.).
-- Solo soporta inglés; no se documenta rendimiento en otros idiomas.
-- Riesgo de alucinación en las citas de evidencia: aunque el diseño exige que `evidence_quote` sea subcadena exacta del texto redactado, no se aportan métricas de grounding en la información disponible.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- La longitud de contexto no está especificada, lo que limita la planificación de despliegue para documentos largos.
-- El modelo se creó en diciembre de 2026 y no registra descargas ni likes, por lo que no hay evidencia de uso en producción ni validación independiente.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen/Qwen3.5-4B, no detallada en la información disponible.
-- El pipeline de datos reportó problemas significativos en la expansión (1.747 de 2.000 documentos duplicados, 763 citas con PII sin redactar, 88 errores de esquema), lo que sugiere que la calidad del conjunto final depende fuertemente de los filtros aplicados.
+- No es asesoramiento legal: el modelo aplica un libro de reglas interno fijo derivado de la DPDP Act india y prácticas de SLA, y su salida debe tratarse como triaje de primera fase para un revisor humano.
+- Sesgo normativo: el libro de reglas está orientado a la legislación india (DPDP Act 2023 y DPDP Rules 2025); su utilidad fuera de ese marco regulatorio es limitada.
+- Idioma: solo se declara soporte de inglés, lo que restringe su uso en contratos o logs en otros idiomas.
+- Riesgo de alucinación: aunque el esquema y la fundamentación de evidencia están diseñados para reducirla, no se publican métricas de precisión sobre el holdout que cuantifiquen este riesgo.
+- Dependencia de la cuantización: la versión publicada es GGUF de 4 bits, lo que puede degradar ligeramente la fidelidad de la redacción o la extracción de evidencia frente a los pesos completos.
+- Cobertura de reglas desigual: la propia model card documenta que reglas como SLA-03 tenían solo 72 ejemplos en la versión inicial y sufrieron regresiones; aunque se corrigió con datos dirigidos, la distribución final sigue siendo desigual entre reglas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-4B puede tener sus propias condiciones que conviene verificar.
+- Fecha de creación futura: el repositorio figura creado el 2026-12-09, dato que conviene contrastar antes de usarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/boinisaitej/auditguard-adapt-4b-GGUF
-- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/boinisaitej/auditguard-adapt-data
+- Dataset de entrenamiento: https://huggingface.co/datasets/boinisaitej/auditguard-adapt-data
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Plataforma Adaption: https://adaptionlabs.ai
+- Gráfico de Visualize: https://adaptionlabs.ai/app/chat/visualize/a6009544-1b35-43a8-859c-73f16a090085

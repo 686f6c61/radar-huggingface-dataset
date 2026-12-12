@@ -2,107 +2,90 @@
 
 ## Resumen
 
-MasryGPT-Chat-1.5B-i1-GGUF es el conjunto de cuantizaciones GGUF generadas por mradermacher a partir del modelo ISLAM-PO/MasryGPT-Chat-1.5B, un ajuste fino conversacional de 1.543.714.304 parámetros (aproximadamente 1,54 B) orientado al árabe egipcio coloquial (masri) y al árabe estándar, con soporte secundario de inglés. Los tags del repositorio apuntan a una arquitectura de la familia Qwen2 / Qwen2.5, lo que sitúa al modelo en el segmento de los LLM pequeños, densos y de decoder-only, pensados para ejecución local o en hardware modesto.
+MasryGPT-Chat-1.5B-i1-GGUF es la version cuantizada en formato GGUF del modelo MasryGPT-Chat-1.5B, un modelo conversacional afinado por Islam-ALnashar sobre una base Qwen2.5 de 1.5B parametros, especializado en dialecto arabe egipcio (masry). El trabajo de cuantizacion lo firma mradermacher, un conocido mantenedor de cuantizaciones GGUF en Hugging Face, que genera versiones con y sin imatrix para facilitar la ejecucion local en hardware modesto.
 
-El valor de este repositorio concreto no está en el modelo base, sino en el trabajo de cuantización: mradermacher publica un abanico muy amplio de cuantizaciones de tipo imatrix (i1), desde IQ1_S (0,5 GB) hasta Q6_K (1,4 GB), además de un fichero imatrix para generar cuantizaciones propias. Esto permite desplegar un modelo de dialecto árabe en portátiles, mini-PC o GPUs de gama de entrada, algo relevante para desarrolladores que necesitan procesamiento de lenguaje natural en árabe egipcio sin depender de APIs en la nube.
+El modelo resuelve un problema concreto: la mayoria de los LLM arabes estan entrenados en arabe estandar moderno (MSA) y rinden deficientemente en dialectos coloquiales. MasryGPT-Chat se ha ajustado mediante QLoRA y SFT (con Unsloth) para mantener conversaciones naturales en egipcio coloquial, con capacidad de respuesta tambien en ingles.
 
-La fecha indicada en el repositorio es el 25 de septiembre de 2026, con 0 descargas y 0 likes en el momento de la consulta, por lo que se trata de una publicación reciente y sin validación comunitaria documentada. La licencia es Apache 2.0 en ambos repositorios (original y cuantizado).
+Con 1.543.714.304 parametros, una licencia Apache 2.0 y cuantizaciones que van desde 0.5 GB (IQ1_S) hasta 1.4 GB (Q6_K), es un candidato realista para despliegue en CPU, movil o GPUs de consumo, y para aplicaciones de chat orientadas al mercado egipcio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal, familia Qwen2 / Qwen2.5 (según los tags del repositorio) |
-| Parámetros totales | 1.543.714.304 (~1,54 B) |
-| Parámetros activos | No aplica: modelo denso, no MoE |
-| Longitud de contexto | No disponible en la model card ni en la información proporcionada |
-| Tipos de cuantización | GGUF imatrix (i1): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K. También existe un repositorio de cuantizaciones estáticas (MasryGPT-Chat-1.5B-GGUF) |
-| Idiomas soportados | Árabe (incluye dialecto egipcio / masri) e inglés |
+| Arquitectura | Transformer decoder-only (Qwen2/Qwen2.5) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-IQ3_XXS, i1-Q2_K, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, mas fichero imatrix |
+| Idiomas soportados | arabe (incluido dialecto egipcio), ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (este repositorio); el modelo base se distribuye en safetensors / PyTorch |
-| Tamaño del repositorio | 19,1 GB |
-| Fichero imatrix | MasryGPT-Chat-1.5B.imatrix.gguf (0,1 GB) |
-| Creado / actualizado | 2026-09-25 / 2026-09-25 |
+| Formato de pesos | GGUF (cuantizado); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe en detalle la arquitectura interna. Los tags (`qwen2`, `qwen2.5`, `causal-lm`) indican que el modelo base ISLAM-PO/MasryGPT-Chat-1.5B parte de la familia Qwen2.5 en su variante de 1,5 B, es decir, un transformer decoder-only causal denso con atención por causalidad estándar. No hay confirmación explícita de parámetros arquitectónicos concretos (número de capas, cabezas, dimensión oculta, tipo de normalización o implementación de RoPE) en la información disponible.
+El modelo base sigue la arquitectura Qwen2.5, un transformer decoder-only causal con atencion de tipo grouped-query y normalizacion RMSNorm, del que se conoce el tamano (1.5B) pero no los detalles de configuracion (numero de capas, cabezas, dimension oculta) en la informacion disponible. El ajuste se realizo mediante QLoRA y PEFT/LoRA sobre la base, con SFT utilizando Unsloth, segun las etiquetas de la model card.
 
-En cuanto al entrenamiento, los tags del repositorio (`qlora`, `peft`, `lora`, `unsloth`, `sft`) sugieren un ajuste fino supervisado (SFT) mediante adaptadores QLoRA entrenados con la librería Unsloth sobre el modelo base de Qwen2.5. No se documenta el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases posteriores de RLHF, DPO u optimización por preferencias. Tampoco se describe ninguna innovación técnica adicional: este repositorio es exclusivamente un trabajo de cuantización con imatrix, no una contribución arquitectónica.
+No se especifican en la informacion proporcionada el volumen de tokens de entrenamiento, la composicion del dataset dialectal ni si hubo fases de RLHF o DPO. La model card del repositorio cuantizado es la de mradermacher, centrada en el proceso de cuantizacion, y no reproduce la ficha tecnica del autor original. La cuantizacion i1 emplea ficheros imatrix (importance matrix) para mejorar la calidad de las cuantizaciones de baja precision, lo que es especialmente relevante en modelos pequenos donde el dano por cuantizacion es proporcionalmente mayor.
 
 ## Capacidades
 
-- Generación de texto conversacional y multi-turno, con especialización declarada en árabe egipcio coloquial (masri) y árabe estándar.
-- Instrucciones y formato de chat: el modelo base está etiquetado como `instruction-tuned` y `chat`, por lo que se espera funcionamiento correcto con plantillas de conversación.
-- Capacidad bilingüe árabe-inglés, según el campo `language` de la model card.
-- Comprensión y producción de dialecto egipcio, incluyendo la etiqueta `عامية-مصرية` (árabe coloquial egipcio) que indica entrenamiento específico en registro dialectal.
-- Soporte de tool calling / function calling: no disponible / no confirmado en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible / no confirmado.
-- Modo de razonamiento explícito (thinking mode), visión o audio: no disponible / no confirmado.
-- Capacidades matemáticas y de generación de código: no documentadas ni evaluadas en la información disponible.
+- Generacion de texto conversacional en dialecto arabe egipcio (masry) y en arabe estandar.
+- Respuesta en ingles, aunque el foco principal es el arabe dialectal.
+- Chat multi-turno con formato de instrucciones (instruction-tuned mediante SFT).
+- Generacion de texto general y respuesta a preguntas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Vision, audio o modo thinking: no disponibles; el modelo es exclusivamente de texto.
 
 ## Casos de uso
 
-- Atención al cliente para el mercado egipcio: el modelo está afinado específicamente para registro coloquial egipcio, lo que permite conversaciones multi-turno con usuarios que escriben en dialecto en lugar de árabe estándar, un escenario donde los modelos entrenados solo en MSA fallan con frecuencia.
-- Bots de mensajería en entornos con hardware limitado: al existir cuantizaciones desde 0,5 GB, se puede ejecutar en un portátil o en un servidor pequeño con llama.cpp u Ollama, reduciendo costes de API para volúmenes altos de conversación.
-- Normalización y traducción de dialecto: uso como componente para convertir texto masri a árabe estándar (o al revés) en pipelines de subtitulado, transcripción o análisis de opiniones en redes sociales.
-- Generación de contenido para redes sociales y marketing en Egipto: redacción de copys, respuestas y guiones en árabe egipcio coloquial, con revisión humana posterior.
-- Preprocesado y etiquetado de corpus dialectales: generación de datos sintéticos en masri para aumentar datasets de entrenamiento o para tareas de clasificación posteriores.
-- Prototipado e investigación en dialectología árabe: al ser un modelo pequeño y de pesos abiertos, permite experimentos reproducibles sobre variación dialectal sin depender de servicios propietarios.
-- Asistente educativo para estudiantes egipcios: explicaciones y resolución de dudas en el registro lingüístico que el alumno usa habitualmente, integrado en una aplicación local.
-- Chat de soporte en kiosco o terminal: despliegue en un equipo de gama baja con la cuantización IQ4_XS o Q4_K_M para interacción sin conexión.
+- Atencion al cliente para el mercado egipcio: el modelo puede gestionar conversaciones en dialecto coloquial, lo que reduce la friccion frente a asistentes que solo responden en arabe estandar. Su tamano permite desplegarlo en servidores modestos con alta concurrencia.
+- Chatbots de mensajeria en movil o dispositivos embebidos: con cuantizaciones de 0.7-1.1 GB (IQ2_M a Q4_K_M) cabe en telefonos de gama media y en placas tipo Raspberry Pi con llama.cpp, habilitando asistentes offline.
+- Moderacion y clasificacion de contenido en dialecto: puede usarse para etiquetar o reformular mensajes de usuarios escritos en egipcio coloquial, tarea en la que los modelos entrenados solo en MSA fallan con frecuencia.
+- Prototipado rapido de productos conversacionales: al ser Apache 2.0 y pesar poco, sirve como baseline dialectal antes de invertir en modelos mayores o en ajuste propio.
+- Traduccion informal egipcio-ingles: util para subtitulado o localizacion de contenido generado por usuarios en redes sociales.
+- Educacion y divulgacion: asistente de practica de conversacion en dialecto egipcio para estudiantes de arabe que necesitan exponerse al registro coloquial real.
+- Investigacion en NLP dialectal: base ligera para experimentos de evaluacion, comparacion de tecnicas de cuantizacion o fine-tuning adicional sobre dialectos arabes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de este repositorio es generada automáticamente por la herramienta de cuantización de mradermacher e incluye únicamente la tabla de cuantizaciones ofrecidas, notas sobre uso de ficheros GGUF y agradecimientos. No consta ninguna evaluación de MMLU, HumanEval, GSM8K, ni métricas específicas para árabe o dialecto egipcio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio cuantizado no incluye metricas de calidad (MMLU, benchmarks arabes como ArabicMMLU u otros), ni comparaciones con el modelo base sin cuantizar.
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización (solo pesos, sin caché KV): IQ1_S ~0,5 GB; IQ2_M ~0,7 GB; IQ3_M ~0,9 GB; IQ4_XS ~1,0 GB; Q4_K_M ~1,1 GB; Q5_K_M ~1,2 GB; Q6_K ~1,4 GB; FP16 ~3,1 GB (cálculo a partir de los 1,543 B de parámetros).
-- VRAM en uso real: añadir entre 0,3 y 1 GB adicionales para caché KV y overhead del runtime, en función de la longitud de contexto configurada. Para Q4_K_M, un presupuesto de 2 GB de VRAM suele ser suficiente.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM. Cabe en GTX 1650, RTX 3050, RTX 3060, RTX 4060, así como en iGPU con memoria unificada. No requiere A100 ni H100; usarlas sería desaprovecharlas.
-- Ejecución en CPU: viable en todas las cuantizaciones. Con Q4_K_M se puede generar texto a velocidad de lectura en CPUs modernas de escritorio, y de forma más lenta en CPUs de portátil de gama baja.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp, llamafile y text-generation-webui (llama.cpp como backend). vLLM ofrece soporte GGUF experimental; para producción con alto throughput es preferible usar el modelo base en safetensors con vLLM o TGI, siempre que el formato de pesos original esté disponible.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo para ninguna de las cuantizaciones.
+- VRAM estimada para inferencia: aproximadamente 0.6-0.8 GB con IQ2/IQ3, 1.0-1.2 GB con Q4_K_M (recomendada), 1.4 GB con Q6_K. Hay que sumar el espacio de la cache KV segun la longitud de contexto configurada.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 lo ejecutan sin problema, aunque en estas ultimas el modelo estara infrautilizado.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas modernas e incluso en iGPU con memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, y servidores compatibles con GGUF. Para el modelo base en safetensors, transformers con PyTorch.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano, en CPU moderna se esperan velocidades de decodificacion del orden de decenas de tokens por segundo con Q4_K_M, y mucho mayores en GPU, pero no hay mediciones publicadas que confirmar.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo evaluado, por lo que la comparación se limita a características estructurales y de licencia. Los datos de los modelos comparados provienen de sus fichas públicas.
+| Modelo | Parametros | Contexto | Idiomas foco | Licencia | Formato |
+|---|---|---|---|---|---|
+| MasryGPT-Chat-1.5B (i1-GGUF) | 1.54B | no disponible | arabe egipcio, ingles | Apache 2.0 | GGUF |
+| Qwen2.5-1.5B-Instruct | 1.54B | 32.768 tokens (modelo base Qwen2.5) | multilingue, arabe estandar | Apache 2.0 | safetensors, GGUF |
+| Modelos arabes de 1-3B (p. ej. variantes de Fanar o Jais) | 1-3B | variable | arabe estandar | variable | variable |
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| MasryGPT-Chat-1.5B (este repositorio, cuantizado) | ~1,54 B | No disponible | Apache 2.0 | Árabe egipcio conversacional |
-| Qwen2.5-1.5B-Instruct | ~1,5 B | 32.768 tokens | Apache 2.0 | Instrucciones generales multilingües |
-| Llama-3.2-1B-Instruct | ~1,2 B | 128.000 tokens | Licencia comunitaria Llama 3.2 (con restricciones) | Instrucciones generales multilingües |
-| Gemma-2-2B-it | ~2,6 B | 8.192 tokens | Términos de uso de Gemma (con restricciones) | Instrucciones generales multilingües |
-
-Frente a los tres alternativos, la diferencia relevante es la especialización dialectal: los modelos genéricos cubren árabe estándar de forma aceptable, pero su rendimiento en masri coloquial es habitualmente peor que el de un ajuste fino específico. A cambio, MasryGPT-Chat-1.5B parte de una base más pequeña en capacidades generales de razonamiento y no se ha evaluado públicamente, algo que sí ocurre con Qwen2.5, Llama y Gemma. No se dispone de comparativas con otros modelos de dialecto egipcio en la información proporcionada.
+La comparativa se limita a categorias generales porque no hay datos publicados de rendimiento de MasryGPT-Chat que permitan una comparacion cuantitativa fiable. Frente a Qwen2.5-1.5B-Instruct, la diferencia clave es la especializacion dialectal, no el tamano ni la licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluación: no hay benchmarks publicados, ni del modelo base ni de las cuantizaciones, por lo que cualquier afirmación de calidad es especulativa.
-- Tamaño reducido: con 1,54 B de parámetros, el razonamiento complejo, las matemáticas avanzadas y la generación de código extenso quedan fuera de su rango razonable de uso.
-- Riesgo de alucinación: alto en modelos de esta escala, especialmente en preguntas factuales y en contextos largos.
-- Sesgos: no se documentan la composición del dataset de ajuste fino ni los filtros aplicados, por lo que no se puede evaluar el sesgo dialectal, de género, religioso o político del modelo.
-- Degradación severa en cuantizaciones extremas: las variantes IQ1_S, IQ1_M, IQ2_XXS e IQ2_XS (0,5-0,7 GB) están marcadas por el propio autor como «for the desperate» o «mostly desperate»; no son aptas para producción.
-- Contexto desconocido: al no especificarse la longitud de contexto, no se puede garantizar el comportamiento en conversaciones largas ni dimensionar la caché KV con precisión.
-- Cobertura idiomática limitada: solo árabe (con foco en egipcio) e inglés. No hay soporte declarado de otros dialectos árabes (golfo, levantino, magrebí) ni de otras lenguas.
-- Idiomas minoritarios dentro del propio árabe: el entrenamiento en masri puede provocar un comportamiento errático ante entradas en árabe estándar formal o en dialectos distintos.
-- Licencia: Apache 2.0 permite uso comercial sin restricciones adicionales de atribución más allá de las habituales de la licencia, pero conviene verificar la licencia y procedencia de los datos usados en el ajuste fino del modelo base, que no se documenta en la información disponible.
-- Madurez del repositorio: 0 descargas y 0 likes, publicado en una fecha reciente; no hay evidencia de uso en producción ni informes independientes de calidad.
-- Formato: al ser un repositorio GGUF, no es directamente utilizable con librerías que esperan safetensors (por ejemplo, entrenamiento con Transformers estándar). Para eso hay que acudir al modelo base.
+- Alucinacion: como todo modelo de 1.5B, la tasa de afirmaciones incorrectas es elevada, especialmente en preguntas factuales o de conocimiento actualizado.
+- Sesgos: no se documentan evaluaciones de sesgo; el entrenamiento dialectal puede heredar sesgos de los datos de conversacion recopilados.
+- Cobertura idiomatica: el foco es el dialecto egipcio; el rendimiento en otros dialectos arabes (golfo, magrebi, levantino) o en MSA formal probablemente sea inferior y no esta medido.
+- Contexto: la longitud de contexto no se especifica en la informacion disponible; conviene verificar la configuracion del modelo base antes de disenar flujos con documentos largos.
+- Cuantizacion: las variantes IQ1 e IQ2 degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior. La cuantizacion tambien puede afectar de forma desproporcionada a un modelo pequeno especializado.
+- Licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base original y de los datos de entrenamiento, no documentadas en la informacion disponible.
+- Produccion: no hay benchmarks ni evaluaciones publicadas; cualquier despliegue deberia acompanarse de una evaluacion propia en el dominio objetivo.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones i1 (este): https://huggingface.co/mradermacher/MasryGPT-Chat-1.5B-i1-GGUF
-- Modelo base: https://huggingface.co/ISLAM-PO/MasryGPT-Chat-1.5B
-- Cuantizaciones estáticas del mismo modelo: https://huggingface.co/mradermacher/MasryGPT-Chat-1.5B-GGUF
-- Fichero imatrix: https://huggingface.co/mradermacher/MasryGPT-Chat-1.5B-i1-GGUF/resolve/main/MasryGPT-Chat-1.5B.imatrix.gguf
-- Página de resumen y descargas del cuantizador: https://hf.tst.eu/model#MasryGPT-Chat-1.5B-i1-GGUF
-- Guía de uso de ficheros GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de perplejidad entre tipos de cuantización (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de cuantización y preguntas frecuentes del autor: https://huggingface.co/mradermacher/model_requests
-- nethype GmbH (infraestructura empleada): https://www.nethype.de/
-
-Nota: la búsqueda web realizada no devolvió ningún resultado relacionado con este modelo; los enlaces listados proceden exclusivamente de la model card y de los metadatos del repositorio de Hugging Face.
+- Repositorio cuantizado: https://huggingface.co/mradermacher/MasryGPT-Chat-1.5B-i1-GGUF
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/MasryGPT-Chat-1.5B-GGUF
+- Modelo base: https://huggingface.co/Islam-ALnashar/MasryGPT-Chat-1.5B
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#MasryGPT-Chat-1.5B-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Perfil GitHub de mradermacher: https://github.com/mradermacher
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

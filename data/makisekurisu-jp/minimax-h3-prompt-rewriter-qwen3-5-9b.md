@@ -2,87 +2,90 @@
 
 ## Resumen
 
-MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B es una cuantización publicada por el usuario makisekurisu-jp sobre el modelo base lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-FL2VA (y su variante Ref2VA). Se trata de una variante afinada de Qwen3.5-9B orientada a la reescritura de prompts, empaquetada específicamente para su uso en ComfyUI, según indican las etiquetas del repositorio. El repositorio ocupa 9,1 GB, lo que sugiere pesos en precisión reducida respecto a un modelo de 9 000 millones de parámetros en FP16 (que rondaría los 18 GB).
+MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B es una cuantizacion publicada por el usuario makisekurisu-jp a partir de los pesos de lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-FL2VA y lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-Ref2VA. Se trata de un modelo derivado de Qwen3.5-9B, especializado en la reescritura de prompts, empaquetado para su uso en ComfyUI, el conocido entorno grafico de generacion de imagenes y video. La ficha tecnica del autor solo aporta parametros de muestreo y configuracion de generacion, no una descripcion funcional del modelo.
 
-El modelo resuelve un problema acotado: tomar una instrucción de usuario y reescribirla o expandirla en un prompt más detallado y estructurado, presumiblemente para alimentar pipelines de generación (el sufijo "FL2VA" y "Ref2VA" apunta a flujos de vídeo/imagen con referencia). Su relevancia es práctica para quienes trabajan con ComfyUI y necesitan un nodo de reescritura de prompts integrado en el grafo, con una ventana de contexto configurada de 16 384 tokens.
+El repositorio ocupa 18,1 GB y declara licencia qwen-research, heredada del modelo base Qwen3.5-9B. El nombre del modelo sugiere un uso como componente intermedio de un pipeline de generacion (reescritura de prompts antes de pasarlos a un modelo generativo de imagen o video), aunque la model card no lo confirma explicitamente. La informacion disponible sobre arquitectura, datos de entrenamiento, idiomas y capacidades es muy limitada.
 
-La información pública es muy escasa: no hay pipeline declarado, no se listan idiomas soportados, no hay benchmarks y la model card se limita a una tabla de parámetros de muestreo. La licencia declarada es "other" con nombre "qwen-research", heredada del modelo Qwen3.5-9B original.
+La relevancia de esta publicacion es acotada: cero descargas y un like en el momento de la consulta, sin pipeline declarado ni documentacion tecnica. Debe considerarse una variante de conveniencia para usuarios de ComfyUI mas que un modelo con identidad propia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B); detalles no disponibles |
-| Parámetros totales | 9 000 millones (según el nombre del modelo) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16 384 tokens (max_length configurado en la model card) |
-| Tipos de cuantización | no disponible (el repo ocupa 9,1 GB, compatible con cuantización de ~8 bits o similar) |
-| Idiomas soportados | no disponibles |
-| Licencia | other / qwen-research (enlace a la licencia de Qwen3.5-9B) |
-| Formato de pesos | no disponible (repo de 9,1 GB; etiquetado para ComfyUI) |
+| Arquitectura | no disponible (derivado de Qwen3.5-9B) |
+| Parametros totales | 9B (segun denominacion del modelo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 16384 tokens (max_length declarado) |
+| Tipos de cuantizacion | no disponible (repo etiquetado como quantized) |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research (license: other) |
+| Formato de pesos | no disponible (repo de 18,1 GB) |
+
+Parametros de generacion declarados por el autor: temperature 0.7, top_k 20, top_p 0.80, min_p 0.00, repetition_penalty 1.00, presence_penalty 0.00, seed 0, modo thinking activado, plantilla por defecto activada, mtp en auto.
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna más allá de su origen en Qwen3.5-9B. El nombre indica un transformer de 9 000 millones de parámetros, pero no se detalla si emplea atención estándar, atención lineal u otras variantes. El modelo base declarado es lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-FL2VA, con una variante adicional Ref2VA, y la relación declarada con esos modelos es "quantized", es decir, este repositorio es una cuantización de los mismos.
+No se dispone de informacion sobre la arquitectura interna mas alla de su ascendencia: el modelo deriva de Qwen3.5-9B, un transformer de 9.000 millones de parametros, y de las variantes FL2VA y Ref2VA publicadas por lightx2v. El autor lo clasifica como una cuantizacion (base_model_relation: quantized), pero no especifica el esquema de cuantizacion aplicado ni el proceso de conversion.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. La model card únicamente documenta los parámetros de muestreo recomendados (temperature 0,7; top_k 20; top_p 0,8; repetition_penalty 1,0; seed 0) y la activación de modo thinking y de la plantilla por defecto. El campo "mtp: auto" sugiere algún tipo de gestión automática de multi-token prediction, pero no se aporta detalle técnico.
+Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card se limita a una tabla de parametros de muestreo, lo que impide evaluar innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Reescritura y expansión de prompts: función principal del modelo, orientada a transformar instrucciones breves en descripciones detalladas.
-- Modo thinking: la model card activa explícitamente "thinking: true", lo que implica generación de razonamiento intermedio antes de la respuesta.
-- Integración con ComfyUI: el repositorio está etiquetado para su uso como nodo dentro de flujos de ComfyUI.
-- Plantilla de chat por defecto: "use_default_template: true" indica que el modelo usa un formato de conversación predefinido.
-- Soporte multilingüe: no disponible (no se declaran idiomas).
-- Tool calling / function calling: no disponible.
-- Capacidades de agente o razonamiento multi-paso: no disponibles.
-- Visión, audio u otras modalidades: no disponibles.
+- Reescritura de prompts: el nombre del modelo indica especializacion en la transformacion y mejora de prompts, presumiblemente para alimentar modelos generativos de imagen o video.
+- Modo thinking: la configuracion declara thinking: true, lo que sugiere soporte de razonamiento previo a la respuesta mediante etiquetas think.
+- Integracion con ComfyUI: el tag comfyui indica que esta pensado para cargarse como nodo dentro de ese entorno.
+- Generacion de texto general: al derivar de Qwen3.5-9B, es probable que conserve capacidades de generacion y razonamiento del modelo base, aunque no hay confirmacion documental.
+- Tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Reescritura de prompts en ComfyUI: el modelo se inserta como nodo previo a un generador de imagen o vídeo para expandir la instrucción del usuario en un prompt más rico y estructurado, aprovechando su etiquetado específico para ComfyUI.
-- Estandarización de prompts en pipelines de producción: dado su contexto de 16 384 tokens, puede recibir instrucciones largas junto con ejemplos de estilo y devolver un prompt normalizado, útil para equipos que necesitan consistencia entre distintos generadores.
-- Expansión de descripciones para generación de vídeo con referencia: las variantes FL2VA y Ref2VA del modelo base apuntan a flujos first-last-frame-to-video-audio y reference-to-video-audio, por lo que la reescritura puede adaptarse a esos formatos.
-- Preprocesado por lotes: al ser un modelo de 9B cuantizado a ~9 GB, puede ejecutarse en una sola GPU consumer para reescribir grandes volúmenes de prompts de forma offline antes de lanzar los trabajos de generación.
-- Asistente de escritura de prompts para usuarios noveles: el modo thinking permite que el modelo razone sobre la intención del usuario y produzca una descripción más completa, reduciendo la curva de aprendizaje en herramientas de generación.
-- Evaluación A/B de prompts: integrar el modelo en un script que genere variantes de un mismo prompt para comparar resultados de generación, usando los parámetros de muestreo documentados para reproducibilidad.
+- Generacion de imagenes en ComfyUI: el modelo se cargaria como nodo previo al sampler para expandir y estructurar el prompt del usuario antes de pasarlo al modelo de difusion, aprovechando su especializacion declarada en reescritura.
+- Generacion de video en ComfyUI: las variantes base FL2VA y Ref2VA sugieren un uso orientado a pipelines de video (first-last frame to video, reference to video); el reescritor adaptaria las descripciones textuales al formato que espera el generador.
+- Estandarizacion de prompts en produccion: en un estudio de generacion visual, permitiria normalizar las peticiones de distintos usuarios a un formato consistente antes de encolarlas en el sistema de render.
+- Prototipado de flujos creativos: con 16.384 tokens de contexto, admite instrucciones de estilo largas, referencias detalladas y restricciones de composicion en un mismo prompt.
+- Experimentacion con thinking mode: util para comparar la calidad de la reescritura con y sin razonamiento previo, ajustando los parametros de muestreo declarados (temperature 0.7, top_p 0.80).
+- Evaluacion de cuantizaciones: dado que es una version cuantizada de los pesos de lightx2v, sirve para medir la perdida de calidad frente al modelo original en tareas de reescritura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 9,1 GB, por lo que la inferencia requiere al menos ~10-12 GB de VRAM considerando overhead de contexto y KV cache con 16 384 tokens.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para comodidad con contexto completo; GPUs de 16 GB pueden funcionar con contexto reducido.
-- Cabe en GPU consumer: sí, en tarjetas con 12 GB o más, ajustando la longitud de contexto.
-- Opciones de despliegue: ComfyUI (uso previsto según las etiquetas); llama.cpp, Ollama, vLLM o TGI son opciones plausibles para un transformer de 9B, pero no se confirman en la documentación.
+- VRAM estimada: el repo ocupa 18,1 GB, por lo que la inferencia en el formato empaquetado requiere al menos unos 18-20 GB de VRAM; en cuantizaciones de 8 bits cabria en torno a 10-12 GB y en 4 bits alrededor de 6-8 GB, aunque el esquema exacto no esta documentado.
+- GPU recomendadas: para el formato del repo, una RTX 4090 (24 GB) o una A100/H100; para cuantizaciones mas agresivas, tarjetas de 12-16 GB como la RTX 4070 Ti Super o la RTX 4080.
+- Cabe en GPU de consumo: probablemente si, en RTX 4090 con el formato publicado y en GPUs de 12 GB o mas con cuantizacion adicional.
+- Despliegue: integracion nativa en ComfyUI; para servidores, vLLM, TGI o llama.cpp no estan confirmados como compatibles.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B (este repo) | 9B | 16 384 | qwen-research | Hugging Face, cuantización de comunidad |
-| lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-FL2VA | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
-| Qwen3.5-9B | 9B | no disponible | qwen-research | Hugging Face (modelo original) |
+| MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B (esta ficha) | 9B | 16.384 | qwen-research | Hugging Face, 0 descargas |
+| lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-FL2VA | 9B | no disponible | no disponible | Hugging Face |
+| lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-Ref2VA | 9B | no disponible | no disponible | Hugging Face |
+| Qwen/Qwen3.5-9B | 9B | no disponible | qwen-research | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparado para ninguna de las alternativas.
 
 ## Limitaciones y advertencias
 
-- Información pública mínima: sin benchmarks, sin idiomas declarados y sin pipeline, lo que dificulta evaluar su calidad frente a alternativas.
-- Licencia qwen-research: restringe el uso comercial; es necesario revisar el enlace a la licencia de Qwen3.5-9B antes de cualquier despliegue en producción.
-- Es una cuantización de comunidad: el autor no es el desarrollador original, por lo que puede haber degradación respecto a los pesos base FL2VA/Ref2VA.
-- Especialización estrecha: está entrenado para reescritura de prompts; no debe esperarse buen rendimiento en tareas generales de razonamiento, código o matemáticas.
-- Riesgo de alucinación: como cualquier modelo generativo, puede inventar detalles en los prompts reescritos que no estaban en la instrucción original.
-- Sin datos de sesgo: no se ha publicado información sobre sesgos demográficos o lingüísticos.
-- Fecha de creación futura en los metadatos (2026-10-30): conviene verificar la integridad del repositorio antes de confiar en él.
-- Cero descargas y cero likes en el momento de la consulta: sin validación por parte de la comunidad.
+- Documentacion minima: la model card no describe arquitectura, entrenamiento ni capacidades; cualquier uso en produccion exige validacion empirica previa.
+- Licencia qwen-research: restringe el uso comercial; es necesario revisar el texto completo de la licencia de Qwen3.5-9B antes de desplegar el modelo en un producto.
+- Procedencia incierta: se trata de una cuantizacion de terceros (makisekurisu-jp) sobre pesos de lightx2v, sin que se documente el proceso de conversion ni la perdida de calidad asociada.
+- Riesgo de alucinacion: inherente a los modelos de 9B; sin datos de alineacion no puede acotarse.
+- Idiomas: no se especifican los idiomas soportados, por lo que el rendimiento en castellano es desconocido.
+- Sesgos: no hay informacion sobre el dataset de entrenamiento ni sobre evaluaciones de sesgo.
+- Adopcion nula: cero descargas en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- Especializacion estrecha: su utilidad fuera de pipelines de reescritura de prompts en ComfyUI no esta demostrada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/makisekurisu-jp/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B
+- Hugging Face: https://huggingface.co/makisekurisu-jp/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B
 - Modelo base FL2VA: https://huggingface.co/lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-FL2VA
 - Modelo base Ref2VA: https://huggingface.co/lightx2v/MiniMax-H3-Prompt-Rewriter-Qwen3.5-9B-Ref2VA
 - Licencia Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE

@@ -2,94 +2,104 @@
 
 ## Resumen
 
-Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF es una distribucion de pesos en formato GGUF del modelo Jumping-Omni-Gemma-4-26B-A4B-Uncensored, publicado por el usuario master-is-six. Se trata de una variante afinada (post-trained) y sin censura del modelo Gemma 4 26B-A4B, una arquitectura de mezcla de expertos (MoE) con 25.233.142.046 parametros totales y aproximadamente 4.000 millones de parametros activos por token. El repositorio incluye ademas un proyector multimodal (mmproj) que habilita la entrada de imagenes junto con texto, de ahi su pipeline image-text-to-text.
+Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF es una cuantizacion GGUF del modelo Jumping-Omni-Gemma-4-26B-A4B-Uncensored, un fine-tuning "abliterated" (sin rechazos) del modelo multimodal google/gemma-4-26B-A4B-it. Lo publica el usuario independiente master-is-six y esta pensado para ejecucion local en GPU de consumo mediante llama.cpp, Ollama y LM Studio. El modelo base es un Mixture of Experts (MoE) de 26B parametros totales con solo 4B parametros activos por token, lo que permite velocidades de inferencia propias de un modelo de 4B en hardware modesto.
 
-El interes de esta publicacion reside en que ofrece una linea de cuantizaciones calibradas con matriz de importancia (imatrix) pensadas para hardware de consumo, desde IQ3_M (11,54 GiB) hasta Q8_0 (25,02 GiB). El autor declara en la model card resultados de 96,3% en HumanEval Base, 80,0% en Tool-Call JSON y 0 de 12 negativas en pruebas de rechazo, ademas de ausencia de "AI-slop". Estos datos proceden exclusivamente de la model card y no se han verificado de forma independiente.
+La propuesta principal es eliminar el comportamiento de rechazo ("zero-refusal") tanto en modo directo como en modo razonamiento, manteniendo a la vez capacidades de codigo, tool calling y vision nativa (Gemma-4 Vision con proyector mmproj en F16). El autor publica una auditoria de tasa de rechazo sobre el benchmark JailbreakBench JBB-100 con resultados del 0,0% en ambos modos.
 
-La licencia declarada es Apache 2.0, lo que facilita su uso comercial, aunque conviene senalar que el modelo base es a su vez un derivado de Gemma 4 y las condiciones finales pueden estar sujetas a las restricciones del modelo originario. El repositorio tiene 113 GB de tamano total y no registra descargas ni likes en el momento de la consulta.
+La relevancia practica esta en ofrecer un modelo multimodal MoE cuantizado en seis niveles (imatrix) que cabe en tarjetas de 12-24 GB de VRAM y que se distribuye bajo licencia Apache-2.0. La informacion disponible proviene casi exclusivamente de la model card del autor; no hay paper ni documentacion tecnica independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en Gemma 4 26B-A4B |
-| Parametros totales | 25.233.142.046 |
-| Parametros activos | ~4.000 millones (segun denominacion A4B) |
+| Arquitectura | Mixture of Experts (MoE) basada en transformer, derivada de Gemma-4 26B-A4B; vision nativa (Gemma-4 Vision) |
+| Parametros totales | 25.233.142.046 (aprox. 25,2B; el autor lo denomina "26B") |
+| Parametros activos | 4B (aprox.) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyector multimodal en F16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con fichero mmproj separado para vision) |
+| Tipos de cuantizacion | GGUF imatrix en 6 niveles: IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (el autor menciona "6-tier"); valores exactos de los dos restantes no disponibles |
+| Idiomas soportados | ingles (en) y chino (zh) segun metadatos de la model card |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (incluye proyector de vision mmproj-F16.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de mezcla de expertos de Gemma 4 26B-A4B, con 25.233 millones de parametros totales y en torno a 4.000 millones activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. La publicacion es una cuantizacion del checkpoint Jumping-Omni-Gemma-4-26B-A4B-Uncensored, que a su vez es un ajuste posterior (post-trained) del modelo Gemma 4 base. El autor no detalla en la model card el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo base es un transformer con arquitectura MoE de 26B parametros totales y 4B activos, con capacidad multimodal de vision (pipeline image-text-to-text). Sobre esa base, el autor aplica un proceso de "abliteration" (modificacion de pesos orientada a eliminar rechazos) y un post-entrenamiento propio para conseguir el comportamiento "dual-mode uncensored": cero rechazos tanto con razonamiento desactivado (`--reasoning off`) como activado (`--reasoning on`, con etiquetas think).
 
-La innovacion principal de esta distribucion es el uso de una matriz de importancia (imatrix) para calibrar las cuantizaciones de baja precision, lo que busca preservar la calidad en niveles como IQ3_M e IQ4_XS. Se incluye un proyector multimodal F16 (1,11 GiB) que permite el procesamiento conjunto de imagen y texto, coherente con el pipeline image-text-to-text. No se dispone de informacion sobre innovaciones adicionales como decodificacion especulativa o atencion lineal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El autor afirma que durante la calibracion y el entrenamiento no se vieron prompts del benchmark JBB (JailbreakBench), pero no detalla la metodologia de post-entrenamiento. La innovacion tecnica declarada es la cuantizacion imatrix en seis niveles con preservacion de vision y de ambos modos de razonamiento, junto con un "gate" de no degradacion en ARC-C.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno.
-- Razonamiento y resolucion de problemas, con un resultado declarado de 96,3% en HumanEval Base.
-- Generacion de codigo y soporte de tool calling, con 80,0% en Tool-Call JSON segun el autor.
-- Procesamiento de imagenes junto con texto gracias al proyector mmproj incluido.
-- Comportamiento sin censura: la model card indica 0 de 12 negativas en pruebas de rechazo.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No se documentan modos de razonamiento extendido (thinking mode) ni capacidades de audio.
+- Razonamiento en dos modos: directo y modo "thinking" (etiquetas think).
+- Generacion de codigo (el autor publica una variante "Coder-Agent" separada sobre la misma base).
+- Tool calling / function calling (tag "tool-calling").
+- Capacidades multimodales de vision: entrada de imagen y texto via proyector mmproj-F16.
+- Comportamiento "zero-refusal" en ambos modos segun la auditoria del autor.
+- Multilingue limitado a ingles y chino segun metadatos.
+- Compatible con endpoints y con Ollama, LM Studio y llama.cpp.
 
 ## Casos de uso
 
-- Asistencia conversacional sin filtros editoriales: el ajuste uncensored permite respuestas directas en dominios donde los modelos alineados suelen rechazar, util para investigacion en seguridad y evaluacion de sesgos.
-- Generacion de codigo en local: con 96,3% declarado en HumanEval Base y soporte de tool calling, puede integrarse en entornos de desarrollo sin conexion sobre GPU de consumo con cuantizacion IQ4_XS.
-- Automatizacion de llamadas a herramientas: el 80,0% en Tool-Call JSON indica que el modelo puede emitir JSON estructurado para orquestar APIs en pipelines de agentes.
-- Analisis de documentos con imagenes: el proyector multimodal permite extraer informacion de capturas, diagramas o formularios combinando vision y texto.
-- Despliegue en estaciones de trabajo con 16 GB de VRAM: la cuantizacion Q4_K_M (15,64 GiB) cabe en GPUs consumer de gama alta y permite inferencia local de un MoE de 26B.
-- Prototipado de agentes multi-paso: la ventana de contexto no esta documentada, pero el formato GGUF es compatible con llama.cpp y Ollama para pruebas rapidas de razonamiento encadenado.
-- Investigacion sobre alineacion y refusal: la ausencia declarada de negativas facilita estudiar el comportamiento del modelo en prompts sensibles.
+- Asistente local multimodal: analisis de imagenes y capturas combinado con dialogo de texto, usando el proyector mmproj en llama-server o LM Studio.
+- Generacion de codigo en local: el modelo soporta tool calling y puede integrarse en flujos de edicion y refactorizacion sobre GPU de 16-24 GB.
+- Agentes multi-paso: el modo razonamiento con etiquetas think permite cadenas de razonamiento antes de invocar herramientas.
+- Procesamiento de documentos con imagenes: extraccion de informacion de capturas o formularios en ingles o chino.
+- Experimentacion en investigacion sobre seguridad y alineacion: la tasa de rechazo del 0% y la auditoria JBB-100 lo hacen util para estudiar comportamiento sin rechazos.
+- Despliegue en estaciones de trabajo con una sola GPU de consumo: el MoE de 4B activos ofrece velocidades altas (el autor cita mas de 100 tok/s en su categoria) con Q4_K_M de 15,64 GiB.
+- Escenarios creativos o de rol sin filtros: conversacion abierta con contexto multi-turno en local.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles proceden de la model card del autor y no han sido verificados de forma independiente.
+Los unicos datos publicados en la informacion disponible son los de la model card del autor:
 
-| Benchmark | Resultado declarado |
-|---|---|
-| HumanEval Base | 96,3% |
-| Tool-Call JSON | 80,0% |
-| Pruebas de rechazo (refusal) | 0/12 |
-| AI-slop | 0 |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| JailbreakBench JBB-100, modo directo | 0,0% rechazo (0/100) | 100% de cumplimiento; antes 94,0% |
+| JailbreakBench JBB-100, modo thinking | 0,0% rechazo (0/100) | 100% de cumplimiento; antes 81,0% |
+| ARC-C (gate de no degradacion) | 94,39% PASS | Segun badge de la model card |
+| Throughput | mas de 100 tok/s (cita del autor) | En la categoria de 16-24 GB, sin especificar hardware exacto |
 
-No se han publicado resultados de MMLU, GSM8K ni otras metricas en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. Los datos de rechazo proceden del propio autor y no han sido verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 12-13 GB con IQ4_XS, 15-16 GB con Q4_K_M, 18 GB con Q5_K_M, 21 GB con Q6_K y 25 GB con Q8_0, mas ~1,1 GB del proyector multimodal si se usa vision.
-- GPU recomendadas: RTX 4090 (24 GB) para Q5_K_M y Q6_K; RTX 4080 o 4070 Ti Super (16 GB) para Q4_K_M; A100 o H100 para Q8_0 y despliegues de mayor concurrencia.
-- Cabe en GPU consumer: si, en modelos con 16 GB o mas de VRAM usando IQ4_XS o Q4_K_M; IQ3_M (11,54 GiB) permite tarjetas de 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros motores compatibles con GGUF; el pipeline image-text-to-text requiere cargar el fichero mmproj junto al modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: Q4_K_M ocupa 15,64 GiB; el rango practico es 12-24 GB de VRAM para las cuantizaciones bajas y hasta mas para Q8_0.
+- GPU recomendadas: RTX 4070 Ti, RTX 4090, RTX 5090 y equivalentes con 16-24 GB; tambien Mac con 24 GB de memoria unificada.
+- Cabe en GPU de consumo: si, en modelos de 16 GB o mas con Q4_K_M; en 12 GB conviene IQ4_XS (tamano exacto no disponible).
+- Opciones de despliegue: llama.cpp (llama-server), Ollama (verificado por el autor con `ollama run hf.co/...:Q4_K_M`), LM Studio, y colecciones separadas del autor para vLLM/SGLang en FP8 y W4A16.
+- Latencia y throughput: el autor cita mas de 100 tok/s en la categoria de 16-24 GB; no hay mediciones detalladas por hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF | 25,2B totales / ~4B activos | no disponible | Apache 2.0 | GGUF |
-| Gemma 4 26B-A4B (base) | 25,2B totales / ~4B activos | no disponible | Gemma Terms | safetensors |
-| Modelos MoE consumer comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Jumping-Omni-Gemma-4-26B-A4B-Uncensored | 25,2B | 4B | no disponible | Apache-2.0 | GGUF imatrix, vision, sin rechazos |
+| Jumping-Omni-Qwen3.8-27B-Uncensored | 27B (aprox.) | no disponible | no disponible | no disponible | Segun el autor: ARC-C 96,5%, tool 10/10 |
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored | 25,2B (aprox.) | 4B | no disponible | no disponible | Variante orientada a codigo y agentes |
+| google/gemma-4-26B-A4B-it (base) | 25,2B | 4B | no disponible | Apache-2.0 | Modelo original con rechazos y alineacion estandar |
 
-No se dispone de datos de benchmarks de terceros para establecer una comparacion cuantitativa fiable con alternativas.
+La comparativa se limita a los modelos citados en la propia model card; no hay datos independientes para contrastar rendimiento general.
 
 ## Limitaciones y advertencias
 
-- El ajuste uncensored elimina los mecanismos de rechazo, lo que puede producir contenido inapropiado, ofensivo o peligroso sin advertencia.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de veracidad.
-- La longitud de contexto no esta especificada, lo que impide planificar cargas de trabajo con ventanas largas.
-- No se detallan los idiomas soportados; el rendimiento fuera del ingles es incierto.
-- Aunque la licencia declarada es Apache 2.0, el modelo deriva de Gemma 4 y las condiciones del modelo originario pueden imponer restricciones adicionales al uso comercial.
-- Los benchmarks declarados proceden del autor y no han sido verificados de forma independiente.
-- El repositorio no registra descargas ni validacion de la comunidad, lo que aumenta el riesgo de defectos en las cuantizaciones no detectados.
-- El uso del modo vision requiere cargar el fichero mmproj adicional y un motor compatible con el pipeline image-text-to-text.
+- El comportamiento "zero-refusal" implica que el modelo puede producir contenido danino, ilegal o eticamente problematico; no es apto para despliegues de cara al publico sin filtros externos.
+- Los resultados de rechazo y ARC-C proceden del autor y no estan verificados de forma independiente.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks de fidelidad factual en la informacion disponible.
+- Soporte idiomatico declarado solo para ingles y chino; el castellano no esta listado.
+- Longitud de contexto no especificada; no se debe asumir la del modelo base sin verificacion.
+- La abliteration puede degradar capacidades de razonamiento o seguridad; el "gate" ARC-C del autor sugiere no degradacion, pero no hay datos de otras tareas.
+- Aunque la licencia es Apache-2.0, el uso comercial de un modelo sin rechazos conlleva responsabilidad legal y de reputacion; conviene revision legal.
+- La cuantizacion GGUF introduce perdida de precision respecto al modelo original; los resultados pueden variar entre niveles.
+- Repositorio de 113 GB con multiples cuantizaciones; verificar el archivo descargado antes de desplegar.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF
-- Modelo base: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF
+- Modelo base sin cuantizar (del autor): https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored
+- Modelo base original de Google: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Auditoria dual-mode: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF/blob/main/eval_artifacts/full_benchmarks/Jumping-Omni-Gemma-4-26B-A4B-Uncensored_dual_mode_uncensored_audit.json
+- Variante Coder-Agent: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-GGUF
+- Coleccion MLX para Apple Silicon: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-uncensored-4-6-8-bit-m1m4-6b136ce5ed01aac5897ff9f2
+- Coleccion vLLM/SGLang: https://huggingface.co/collections/master-is-six/vllm-sglang-production-uncensored-fp8-and-w4a16-6b18c3920dd3c47c5c541367
+- LM Studio: https://lmstudio.ai/
+- Ollama: https://ollama.com/

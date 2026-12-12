@@ -2,128 +2,120 @@
 
 ## Resumen
 
-MacJev-322M-4K-Laya-MLX es la versión nativa para Apple Silicon del modelo de decisión MacJev-322M-4K-Laya, publicada por el usuario chaoliangUNSW. No es un modelo generativo de chat: recibe un estado observado y una pregunta tipada con respuestas candidatas, y en una única pasada hacia delante devuelve una probabilidad para cada candidato. Su función es clasificar, ordenar acciones, enrutar llamadas a herramientas y comprobar el estado de una tarea dentro de agentes locales que se ejecutan en un Mac.
+MacJev-322M-4K-Laya-MLX es un modelo de decisión compacto (321,9 millones de parámetros) desarrollado por Chaoliang Yan (usuario `chaoliangUNSW`) para agentes locales en macOS. No es un modelo generativo al uso: recibe un estado observado y una pregunta tipada con un conjunto de respuestas candidatas, y en un único forward pass devuelve una probabilidad calibrada para cada candidata. Su función es clasificar, enrutar llamadas a herramientas y verificar el estado de una tarea, todo ello en local sobre Apple Silicon.
 
-Arquitectónicamente es un encoder mmBERT/ModernBERT de 321.908.998 parámetros, acompañado de embeddings de tipo, un transformer de decisión y un cabezal de puntuación de candidatos. El presupuesto de entrada es de 4096 tokens en total, con un límite estricto de 1024 tokens para la pregunta y sus opciones; si se supera, el runtime lanza `InputBudgetError` en lugar de truncar, de modo que ninguna evidencia o candidato desaparece sin aviso.
+Técnicamente parte del checkpoint multilingüe Laya (arquitectura mmBERT/ModernBERT) y le añade embeddings de tipo, un transformer de decisión y un scorer de candidatos. El presupuesto de entrada es de 4.096 tokens, lo que le permite leer observaciones largas (historial de conversación, ficheros de estado, trazas de herramientas) sin truncar. Esta release es una conversión nativa a MLX, sin PyTorch ni Transformers, con resultados en FP32 idénticos al modelo de referencia.
 
-Este repositorio aporta el runtime `macjev_mlx.py`, escrito únicamente con `mlx` y `tokenizers` (sin PyTorch ni Transformers), que reproduce exactamente los resultados del modelo de referencia en FP32: en las 9.000 decisiones de validación elige la misma respuesta principal, con probabilidades que difieren como máximo en 0,00026. Su relevancia actual está en que permite ejecutar un componente de enrutamiento y verificación de agentes en local, con dependencias mínimas y latencias de décimas de segundo en un M1 Max.
+Es relevante porque demuestra que un modelo de 322M puede sustituir a un LLM grande en el subproblema concreto de decidir entre acciones discretas, con latencias de 0,05 a 0,54 s según longitud de entrada en un M1 Max. El autor lo mantiene como archivo histórico: la release recomendada actual es 2B v4 (texto e imágenes) y, para el modelo de texto más pequeño, 0.8B v3.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder mmBERT/ModernBERT con embeddings de tipo, transformer de decisión y scorer de candidatos |
-| Parametros totales | 321.908.998 (322M) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4096 tokens por entrada en total, con presupuesto estricto de 1024 tokens para la pregunta y sus opciones |
-| Tipos de cuantizacion | No disponible en este repositorio (pesos FP32); existe una versión GGUF del modelo base para llama.cpp |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | mmBERT/ModernBERT encoder + type embeddings + decision transformer + candidate scorer |
+| Parámetros totales | 321.908.998 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens |
+| Tipos de cuantización | FP32 (runtime MLX); no se documentan otras |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en FP32 (1,29 GB) más runtime nativo MLX en Python |
-| Tarea (pipeline) | text-classification |
-| Modelo base | chaoliangUNSW/MacJev-322M-4K-Laya |
-| Libreria | mlx |
-| Tamano del repositorio | 1,3 GB |
-| Requisitos de ejecucion | Mac con Apple Silicon y Python 3.11 o superior; dependencias `mlx` y `tokenizers` |
-| Fecha de creacion | 23 de septiembre de 2026 |
+| Formato de pesos | safetensors (MLX), runtime propio `macjev_mlx.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint multilingüe Laya y se entrena como modelo de decisión. La pila está formada por un encoder mmBERT/ModernBERT, embeddings que codifican el tipo de pregunta, un transformer de decisión y un scorer que asigna una probabilidad a cada candidato. Las entradas se organizan con un esquema tipado: `choice` (elegir entre acciones con criterios), `score` (índices de cadena ordenados, como "0", "1"…) y `noul` (booleano con respuestas "false" y "true"). El orden de inserción de las claves de `choice` se respeta en la salida.
+El modelo es un encoder estilo ModernBERT (variante mmBERT multilingüe) sobre el que se apilan tres componentes adicionales: embeddings de tipo que codifican la naturaleza de cada campo de la pregunta (por ejemplo `choice`, `yes/no`), un transformer de decisión que agrega la representación del estado y de la pregunta, y un scorer que produce una probabilidad por candidato en un solo paso. No genera texto libre: la salida es siempre una distribución sobre las respuestas propuestas.
 
-La model card reporta que las mejoras frente al checkpoint Laya del que parte se reprodujeron en tres semillas entrenadas de forma independiente, y que la versión publicada es la semilla elegida a priori sobre datos de desarrollo, lo que aporta evidencia de reproducibilidad. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO. El repositorio incluye `manifest.json` con los checksums SHA-256 de cada fichero y las temperaturas de calibración, y `validation.json` con la concordancia medida frente al modelo de referencia en FP32.
-
-La innovación principal de esta release es el runtime MLX nativo: verifica los checksums SHA-256 de todos los ficheros que carga en unos 2 segundos y ofrece resultados idénticos a la referencia PyTorch FP32, sin depender de PyTorch ni de Transformers.
+El punto de partida es el checkpoint Laya multilingüe, y el ajuste se realizó sobre datos de decisión con etiquetas duras y tipadas. La model card reporta que las mejoras frente a Laya se reproducen en tres semillas entrenadas de forma independiente, y que esta release es la semilla elegida a priori sobre datos de desarrollo. No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset. Tampoco se menciona RLHF ni DPO; el énfasis está en la calibración de probabilidades (error de calibración de 0,032 en entradas largas frente a 0,253 de Laya).
 
 ## Capacidades
 
-- Decisión y clasificación: devuelve `answer`, `probabilities`, `top_probability`, `input_tokens` y `latency_ms` para una pregunta tipada, no texto libre.
-- Enrutamiento de herramientas: ordena y selecciona acciones candidatas a partir del estado observado (por ejemplo, `open_browser` frente a `copy_file` o `ask_user`).
-- Comprobaciones de tipo sí/no (`noul`) sobre observaciones de 2K a 4K tokens, con una precisión del 89,1% en los conjuntos de prueba citados.
-- Decisiones basadas en reglas (`choice` sobre criterios) con una precisión del 44,7% en entradas de 2K–4K tokens y del 39,7% en entradas largas de cualquier longitud.
-- Puntuación de completitud o estado de tarea mediante preguntas de tipo `score` con escalas ordenadas.
-- Calibración utilizable para umbrales: el error de calibración en entradas largas es de 0,032, lo que permite fijar umbrales de confianza con significado práctico.
-- Capacidades multilingües limitadas a inglés y chino.
-- Clasificación de texto en benchmarks públicos (decisiones tipadas, Emotion y AG News), con una mejora de 1,5 puntos porcentuales frente al checkpoint de partida.
-- Integración como herramienta o servidor MCP: el modelo no genera texto, pero puede exponerse como herramienta para que un modelo de chat lo invoque.
-- Modo de solo decisión: el resultado incluye `actions_executed: False`, es decir, el modelo puntúa pero no ejecuta nada.
+- Clasificación de texto con conjuntos de etiquetas arbitrarios definidos en tiempo de inferencia.
+- Preguntas de sí/no sobre estados de tarea, con probabilidad calibrada para umbralizar.
+- Decisiones tipadas: elección única, verificación de estado, scoring de opciones fijas.
+- Enrutado de llamadas a herramientas (`tool-routing`) entre acciones disponibles.
+- Lectura de observaciones largas de hasta 4.096 tokens (historial, trazas, ficheros de estado).
+- Multilingüe limitado a inglés y chino.
+- Sin tool calling generativo: la herramienta se elige como candidata, no se emite una llamada estructurada.
+- Sin modo thinking, visión ni audio en esta release.
+- Ejecución nativa en Apple Silicon vía MLX, con verificación de checksums SHA-256 en carga (~2 s).
 
 ## Casos de uso
 
-- Enrutamiento de herramientas en agentes locales de Mac: dado el estado de la conversación y una lista de acciones disponibles, el modelo devuelve la probabilidad de cada una en una única pasada y permite elegir la acción con mayor probabilidad o aplicar un umbral de confianza gracias a su calibración (error de 0,032 en entradas largas).
-- Verificación de estado de tareas antes de actuar: con preguntas de tipo `noul` sobre observaciones de 2K a 4K tokens alcanza un 89,1% de acierto, lo que permite comprobar si una condición previa se cumple realmente antes de disparar un paso del agente.
-- Control de reglas de negocio sobre documentos largos: las decisiones de tipo `choice` con criterios permiten validar si un texto cumple un conjunto de reglas sin necesidad de un LLM generativo, con latencias de 0,05 a 0,85 s según la longitud de entrada.
-- Puerta de calidad en pipelines de automatización: clasificar si una observación demuestra un hecho concreto (existencia de un fichero, finalización de una descarga) y actuar en consecuencia.
-- Exposición como herramienta o servidor MCP para LM Studio: al no ser un modelo de chat, se integra publicando `decide()` como herramienta y dejando que el modelo conversacional lo invoque cuando necesite una decisión binaria o una selección entre candidatas.
-- Clasificación de texto en local y sin conexión: análisis de sentimiento o categorización de noticias (Emotion y AG News) sobre datos que no pueden salir del equipo, con los 1,29 GB de pesos en FP32 residentes en memoria unificada.
-- Puntuación de progreso en asistentes de tareas: usar preguntas de tipo `score` con escalas como "Not started", "Partly complete", "Complete and verified" para actualizar el estado de un flujo multi-paso.
-- Selección de candidatos en recuperación de información: puntuar opciones de respuesta o fragmentos candidatos en un pipeline de búsqueda local, aprovechando que el modelo devuelve probabilidades por candidato en lugar de texto.
+- Enrutado de acciones en un agente de escritorio macOS: el agente observa la petición del usuario y la lista de acciones disponibles, y MacJev devuelve la probabilidad de cada acción. Es adecuado porque la latencia (0,05 s para entradas de hasta 1.024 tokens) permite evaluar cada turno sin bloquear la interacción.
+- Verificación de estado de tarea antes de continuar un flujo multi-paso: con entradas de 2K–4K tokens alcanza un 89,1% de acierto en comprobaciones sí/no, frente al 31,0% del checkpoint Laya de partida, lo que lo hace fiable para decidir si un paso previo se completó.
+- Clasificación de tickets o correos con etiquetas personalizadas: se define el conjunto de categorías como candidatas y se umbraliza la probabilidad; la calibración baja (0,032 de error en entradas largas) permite fijar umbrales sin recalibrar.
+- Filtro previo a un LLM grande: descartar o preseleccionar rutas baratas antes de invocar un modelo mayor, reduciendo coste y latencia en pipelines de agentes.
+- Análisis de sentimiento o clasificación de noticias sobre textos largos: la model card reporta mejoras de 1,5 puntos de accuracy sobre 11.600 decisiones públicas (typed decisions, Emotion y AG News), con intervalo del 95% de 1,1 a 1,8.
+- Prototipado de agentes locales sin conexión: al no requerir API ni PyTorch, se puede integrar en una app de escritorio macOS con solo `mlx` y `tokenizers` como dependencias.
+- Scoring de opciones en sistemas de recomendación o desambiguación restringida: cualquier problema formulado como "elige entre estas N respuestas" encaja en el interfaz del modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados en conjuntos de prueba reservados, con el mismo presupuesto de entrada de 4096 tokens, comparando MacJev con el checkpoint multilingüe Laya del que parte:
+Comparación con el checkpoint Laya multilingüe del que parte, mismo presupuesto de 4.096 tokens, sobre conjuntos de test reservados:
 
-| Tarea | Laya multilingue | MacJev |
+| Tarea | Laya multilingual | MacJev |
 |---|---:|---:|
-| Comprobaciones si/no con entradas de 2K–4K tokens | 31,0% | 89,1% |
-| Decisiones de reglas con entradas de 2K–4K tokens | 23,7% | 44,7% |
-| Decisiones de reglas con entradas largas, todas las longitudes | 23,2% | 39,7% |
+| Comprobaciones sí/no en entradas de 2K–4K tokens | 31,0% | 89,1% |
+| Decisiones de reglas en entradas de 2K–4K tokens | 23,7% | 44,7% |
+| Decisiones de reglas en entradas largas, todas las longitudes | 23,2% | 39,7% |
 | Decisiones tipadas | 35,2% | 42,2% |
 | Error de calibración en entradas largas (menor es mejor) | 0,253 | 0,032 |
 
-Benchmarks públicos: sobre 11.600 decisiones públicas procedentes de decisiones tipadas, Emotion y AG News, la precisión sube 1,5 puntos porcentuales, con un intervalo de confianza del 95% de 1,1 a 1,8.
+Rendimiento agregado en benchmarks públicos: 11.600 decisiones (typed decisions, Emotion, AG News), +1,5 puntos de accuracy (IC 95%: 1,1–1,8).
 
-Comportamiento y latencia en un M1 Max con MLX 0.32.2:
+Latencia de forward pass en M1 Max con MLX 0.32.2:
 
 | Longitud de entrada | Mediana | Percentil 90 |
 |---|---:|---:|
-| Hasta 1024 tokens | 0,05 s | 0,15 s |
-| 1025 a 2048 tokens | 0,22 s | 0,34 s |
-| 2049 a 4096 tokens | 0,54 s | 0,85 s |
+| Hasta 1.024 tokens | 0,05 s | 0,15 s |
+| 1.025–2.048 tokens | 0,22 s | 0,34 s |
+| 2.049–4.096 tokens | 0,54 s | 0,85 s |
 
-Concordancia con la referencia: en las 9.000 decisiones de validación, el runtime MLX elige la misma respuesta principal que el modelo PyTorch FP32, con probabilidades que difieren como máximo en 0,00026. No se publican datos de MMLU, HumanEval, GSM8K ni de otros benchmarks de razonamiento generativo, ya que el modelo no es generativo.
+Fidelidad numérica: en las 9.000 decisiones de validación, el runtime MLX elige la misma respuesta top que el modelo PyTorch FP32, con probabilidades dentro de 0,00026.
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Mac con Apple Silicon. No hay soporte CUDA en este repositorio.
-- Memoria: los pesos FP32 ocupan 1,29 GB (el repositorio completo, 1,3 GB), por lo que el modelo cabe holgadamente en cualquier Mac con memoria unificada de 8 GB o más. La memoria máxima exacta durante la inferencia no está publicada.
-- GPU recomendadas: cualquier chip de la familia Apple Silicon. La model card proporciona medidas sobre un M1 Max con MLX 0.32.2.
-- GPU de consumo: el modelo está pensado precisamente para hardware de consumo Apple; no requiere A100, H100 ni RTX 4090 para su ruta nativa.
-- Opciones de despliegue: runtime nativo `macjev_mlx.py` (clase `MacJevMLX`, con interfaz de línea de comandos que procesa un objeto JSON por línea), descarga mediante `hf download` o `MacJevMLX.from_pretrained(...)`. Para otros entornos existen las versiones PyTorch FP32 y GGUF para llama.cpp del modelo base.
-- Latencia: mediana de 0,05 s hasta 1024 tokens, 0,22 s entre 1025 y 2048 tokens y 0,54 s entre 2049 y 4096 tokens. No se publica throughput agregado ni rendimiento con batching.
-- Dependencias: solo `mlx` y `tokenizers`, con Python 3.11 o superior.
+- Apple Silicon Mac (M1 o superior); requisito explícito de la release.
+- Python 3.11 o superior.
+- Pesos en FP32; el repo ocupa 1,3 GB, por lo que se necesita al menos ese espacio en disco y memoria unificada suficiente para cargar el modelo (~1,3 GB más overhead del runtime).
+- No requiere GPU dedicada ni CUDA; no hay soporte documentado para NVIDIA, AMD ni CPU x86 en esta release.
+- Dependencias mínimas: `mlx` y `tokenizers`; sin PyTorch ni Transformers.
+- Despliegue mediante el runtime incluido `macjev_mlx.py`; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
+- Throughput estimado: coherente con las latencias anteriores, del orden de 2–20 inferencias por segundo según longitud de entrada en un M1 Max.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la información disponible modelos de decisión de terceros comparables. La comparación más significativa es con las otras distribuciones del mismo modelo y con el checkpoint del que deriva:
+| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| MacJev-322M-4K-Laya-MLX | 322M | 4.096 | Decisión/clasificación restringida | Apache 2.0 | HF, solo Apple Silicon |
+| Laya multilingual (base) | no disponible | 4.096 | Encoder multilingüe | no disponible | HF |
+| JevStyle 2B v4 | 2B | 8.192 (hosted, texto) | Decisión texto e imagen | no disponible en la información | Local (`jev-style`) y API hosted |
+| JevStyle 0.8B v3 | 800M | no disponible | Decisión de texto | no disponible en la información | Local (`jev-style`) |
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MacJev-322M-4K-Laya-MLX | 321.908.998 | 4096 tokens (1024 para pregunta y opciones) | safetensors FP32 + MLX nativo | Apache 2.0 | Repositorio MLX |
-| MacJev-322M-4K-Laya | No disponible en la información | 4096 tokens | PyTorch FP32 | Apache 2.0 | Repositorio PyTorch FP32 |
-| MacJev-322M-4K-Laya-GGUF | No disponible en la información | 4096 tokens | GGUF para llama.cpp | Apache 2.0 | Repositorio GGUF |
-| Checkpoint multilingüe Laya (punto de partida) | No disponible en la información | 4096 tokens | No disponible | No disponible | No disponible |
-
-En rendimiento, la comparación directa publicada es frente al checkpoint Laya: 31,0% frente a 89,1% en comprobaciones si/no sobre entradas de 2K–4K tokens, y 0,253 frente a 0,032 de error de calibración.
+No se dispone de datos de benchmarks de los modelos JevStyle en la información proporcionada, por lo que no se puede comparar rendimiento numérico entre ellos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, solo probabilidades sobre candidatos predefinidos. No puede usarse como sustituto de un LLM conversacional.
-- Solo se ejecuta en Mac con Apple Silicon en esta distribución. Para GPU NVIDIA o entornos Linux con CUDA hay que recurrir a las versiones PyTorch FP32 o GGUF del modelo base.
-- Presupuesto de entrada estricto: 4096 tokens en total y 1024 para la pregunta y sus opciones. Superarlo provoca `InputBudgetError`; no hay truncado silencioso, lo que exige gestionar la excepción en producción.
-- Idiomas limitados a inglés y chino. No hay evidencia publicada de rendimiento en castellano.
-- Las precisiones absolutas en decisiones de reglas son moderadas (44,7% en entradas de 2K–4K tokens), por lo que el modelo no es fiable como único mecanismo de decisión en dominios con reglas complejas.
-- Riesgo de error en decisiones y, por extensión, en el enrutamiento de herramientas. La calibración del 0,032 en entradas largas permite mitigarlo con umbrales, pero no elimina el fallo.
-- El modelo devuelve `actions_executed: False`: no ejecuta ninguna acción. Cualquier efecto real depende de la capa que consuma la decisión, que debe validar la salida.
-- La model card advierte de que MacJev no funciona a través del motor de chat de LM Studio; hay que exponerlo como herramienta o servidor MCP.
-- No se detallan en la información disponible la composición del dataset de entrenamiento, los sesgos conocidos ni las limitaciones idiomáticas específicas más allá de los idiomas declarados.
-- Se recomienda mantener un único objeto de modelo cargado entre peticiones para evitar recargas y verificaciones de checksum repetidas.
-- Licencia Apache 2.0, que permite uso comercial, sujeta a las condiciones de atribución indicadas en los ficheros `NOTICE` y `MMBERT_LICENSE` incluidos en el repositorio.
+- Modelo de archivo: el autor indica explícitamente que la release recomendada es 2B v4 (o 0.8B v3 para texto pequeño); esta versión no recibe mantenimiento activo.
+- El paquete `jev-style` no carga este modelo; solo funciona con el runtime incluido en el repositorio.
+- Solo inglés y chino; no hay soporte documentado de castellano.
+- No genera texto libre ni llamadas a herramientas estructuradas: la salida es una distribución sobre candidatas predefinidas.
+- El rendimiento en decisiones de reglas sobre entradas largas es modesto (39,7–44,7%), muy por debajo del de las comprobaciones sí/no; conviene validar por tarea antes de producción.
+- Solo Apple Silicon: no es desplegable en servidores Linux/NVIDIA, lo que limita su uso en backend.
+- No se documentan sesgos específicos ni evaluación de seguridad; al derivar de un encoder multilingüe, es esperable heredar sesgos del corpus de Laya.
+- Riesgo de alucinación acotado por diseño (no genera texto), pero la calibración puede degradarse fuera de la distribución de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero la model card no ofrece garantías ni auditoría de procedencia de datos de entrenamiento.
+- El acceso hosted mencionado en la model card corresponde a las releases JevStyle actuales, no a este checkpoint.
 
 ## Enlaces
 
-- Repositorio MLX: https://huggingface.co/chaoliangUNSW/MacJev-322M-4K-Laya-MLX
-- Modelo base en PyTorch FP32 (con detalles de entrenamiento): https://huggingface.co/chaoliangUNSW/MacJev-322M-4K-Laya
-- Versión GGUF para llama.cpp: https://huggingface.co/chaoliangUNSW/MacJev-322M-4K-Laya-GGUF
-
-Nota: la búsqueda web realizada no devolvió resultados relevantes sobre este modelo; los enlaces anteriores proceden de la model card del repositorio.
+- Modelo en Hugging Face: https://huggingface.co/chaoliangUNSW/MacJev-322M-4K-Laya-MLX
+- Modelo base: https://huggingface.co/chaoliangUNSW/MacJev-322M-4K-Laya
+- Página de modelos JevStyle: https://jevstyle.com/models/
+- Guía de instalación local: https://jevstyle.com/guides/run-locally/
+- Clasificación de texto en Python: https://jevstyle.com/guides/local-text-classification/
+- Enrutado local y Apple Silicon: https://jevstyle.com/guides/local-decision-models/
+- Decisiones sí/no con recibos o capturas: https://jevstyle.com/use-cases/local-vision-decisions/
+- Benchmark de enrutado bancario: https://jevstyle.com/benchmarks/banking-routing/
+- Estado del servicio hosted: https://jevstyle.com/api/#service-status
+- Health check de la API: https://api.jevstyle.com/healthz

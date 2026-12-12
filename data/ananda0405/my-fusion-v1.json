@@ -5,7 +5,7 @@
   "author": "ananda0405",
   "url": "https://huggingface.co/ananda0405/my-fusion-v1",
   "created_at": "2026-12-11T06:09:42.000Z",
-  "updated_at": "2026-12-11T06:11:56.000Z",
+  "updated_at": "2026-12-11T06:36:38.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -14,6 +14,7 @@
   "tags": [
     "transformers",
     "safetensors",
+    "gguf",
     "gemma4",
     "image-text-to-text",
     "conversational",
@@ -22,15 +23,16 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 5104297539,
   "parameters_human": "5.10B",
-  "storage_bytes": 10241020584,
-  "storage_human": "10.2 GB",
-  "context_length": null,
+  "storage_bytes": 15175529864,
+  "storage_human": "15.2 GB",
+  "context_length": 131072,
   "base_model": null,
   "formats": [
+    "gguf",
     "safetensors"
   ],
   "is_conversational": true,

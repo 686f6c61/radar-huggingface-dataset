@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "nclam/vbhc-v1-8b",
+  "slug": "nclam-vbhc-v1-8b",
+  "author": "nclam",
+  "url": "https://huggingface.co/nclam/vbhc-v1-8b",
+  "created_at": "2026-12-12T10:07:28.000Z",
+  "updated_at": "2026-12-12T10:07:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "mlx",
+    "lora",
+    "vietnamese",
+    "administrative-documents",
+    "nd30-2020",
+    "text-generation",
+    "vi",
+    "dataset:nclam/vbhc",
+    "base_model:mlx-community/Qwen3-8B-4bit",
+    "base_model:adapter:mlx-community/Qwen3-8B-4bit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 77619144,
+  "storage_human": "78 MB",
+  "context_length": null,
+  "base_model": "mlx-community/Qwen3-8B-4bit",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

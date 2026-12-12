@@ -2,91 +2,87 @@
 
 ## Resumen
 
-TFWM encoder — CPC es un extractor de caracteristicas auto-supervisado para series temporales de mercado, publicado por fin-ai-lab como parte de la coleccion TFWM (Towards Financial World Modeling). No es un modelo de lenguaje ni un generador de texto: es un encoder que convierte ventanas de datos de mercado de renta variable estadounidense a 1 Hz en embeddings densos que despues se usan en tareas posteriores (probes de forecasting, analisis latente, agrupacion). El objetivo de entrenamiento es Contrastive Predictive Coding (CPC, van den Oord et al., 2018): un resumen recurrente (GRU) procesa patches pasados y predice los embeddings de patches futuros frente a ejemplos negativos.
+TFWM encoder — CPC es un codificador auto-supervisado para series temporales financieras de alta frecuencia, publicado por fin-ai-lab dentro del proyecto *Towards Financial World Modeling* (TFWM). Aplica Contrastive Predictive Coding (CPC) sobre un backbone Transformer de 12 capas y unos 22 millones de parámetros, entrenado con datos de renta variable estadounidense muestreados a 1 Hz durante la sesión regular. El modelo no genera texto ni responde instrucciones: su función es transformar ventanas de datos de mercado en embeddings útiles para predicción y análisis latente.
 
-El backbone es un transformer de 12 capas, ancho 384, 6 cabezas de atencion, MLP de 1536 y patch de 8, con posiciones sinusoidales, lo que suma aproximadamente 22 millones de parametros. Es uno de los 18 encoders comparados en el trabajo TFWM; todos comparten backbone y regimen de entrenamiento (12 pasadas sobre los mismos tramos de seis meses) y solo difieren en el objetivo de entrenamiento, lo que permite comparaciones controladas entre metodos auto-supervisados.
+El modelo forma parte de una familia de 18 codificadores que comparten exactamente el mismo backbone y el mismo régimen de entrenamiento (12 pasadas sobre ventanas de seis meses), de modo que las diferencias entre ellos se reducen al objetivo de entrenamiento. Esto lo convierte en una pieza de referencia para comparar objetivos auto-supervisados en finanzas cuantitativas, más que en un producto listo para usar.
 
-Su relevancia ahora es metodologica: el repositorio se publica como pre-release para reproducir la comparativa entre objetivos de preentrenamiento sobre datos financieros reales (Market-1T), con checkpoints por mes de evaluacion entrenados siempre sobre los seis meses anteriores y nunca expuestos al mes de test. El codigo de entrenamiento (`market_jepa`, `stable_finance`) todavia no es publico, y los pesos se distribuyen como state dicts planos de PyTorch.
+Su relevancia actual es metodológica: ofrece checkpoints independientes por mes de evaluación, cada uno entrenado exclusivamente con los seis meses anteriores, lo que permite hacer backtesting sin fuga de información temporal. Es un modelo de nicho, con cero descargas en el momento de redactar esta ficha, orientado a investigadores que trabajan con representaciones de mercado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (12 capas, ancho 384, 6 cabezas, MLP 1536, patch 8, posiciones sinusoidales) con objetivo auto-supervisado CPC y resumen mediante GRU |
-| Parametros totales | ~22 M |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (entrada a 1 Hz con patch de 8 muestras; numero maximo de patches por ventana no especificado) |
-| Tipos de cuantizacion | No disponible (los pesos se entregan como state dicts de PyTorch en FP32) |
-| Idiomas soportados | No aplica / no disponible (modelo de series temporales financieras, no linguistico) |
-| Licencia | other (license_name: derived-market-data) |
-| Formato de pesos | PyTorch state dict (`model.pt`) + `config.json` (+ `train_meta.json` por checkpoint) |
+| Arquitectura | Transformer encoder, 12 capas, anchura 384, 6 cabezas, MLP 1536, patch 8, posiciones sinusoidales |
+| Parametros totales | ~22 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (definida por la ventana de patches de entrada, no documentada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en precisión completa, `model.pt`) |
+| Idiomas soportados | no aplica (modelo de series temporales, no lingüístico) |
+| Licencia | `other`, con nombre `derived-market-data` |
+| Formato de pesos | PyTorch state dict (`model.pt`) + `config.json` + `train_meta.json` por checkpoint |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de 12 capas con ancho 384, 6 cabezas, MLP de 1536 y patch de 8, con codificacion posicional sinusoidal (~22 M de parametros). Sobre esa columna vertebral, el preentrenamiento CPC anade un resumen recurrente tipo GRU que condensa los patches pasados y se entrena para predecir los embeddings de patches futuros, contrastando las predicciones positivas contra negativos. La entrada son 20 canales: 9 canales de mercado a 1 Hz en sesion regular de renta variable estadounidense (`bid_price, vwap_all, high, low, ask_price, bid_size, ask_size, volume, n`) mas 11 canales de informacion de vista calculados en tiempo de carga (estadisticas de normalizacion por vista y geometria de ventana).
+El backbone es un Transformer de 12 capas con anchura 384, 6 cabezas de atención, MLP de 1536 y tamaño de patch 8, con codificación posicional sinusoidal. La entrada son 20 canales: 9 canales de mercado a 1 Hz (`bid_price`, `vwap_all`, `high`, `low`, `ask_price`, `bid_size`, `ask_size`, `volume`, `n`) más 11 canales de información de vista calculados en tiempo de carga (estadísticas de normalización por vista y geometría de ventana). El objetivo es CPC: un GRU resume los patches pasados y predice los embeddings de patches futuros frente a negativos, siguiendo la formulación de van den Oord et al. (2018).
 
-Los datos de entrenamiento proceden de `fin-ai-lab/Market-1T-1Hz-2019H2-2020-dense`, particion `1Hz_mosaic_mnth/` (un ticker-dia por registro sobre la rejilla rellena de 1 Hz, mezclado dentro de cada mes). El regimen declarado es de 12 pasadas sobre el tramo de seis meses, learning rate base 0.00015, weight decay 0.05 y batch 2048. Se publican cinco checkpoints, cada uno entrenado sobre los seis meses inmediatamente anteriores a su mes de evaluacion: `2019-09/` (entrenado 2019-03 → 2019-08), `2020-01/` (2019-07 → 2019-12), `2020-08/` (2020-02 → 2020-07), `2020-09/` (2020-03 → 2020-08) y `2020-12/` (2020-06 → 2020-11). El pooling configurado durante el entrenamiento es `mean`; para los probes de forecasting el paper lee el embedding del ultimo patch (`pool="last"`) y para los analisis latentes usa la media de patches (`pool="mean"`).
+El entrenamiento usa el dataset `fin-ai-lab/Market-1T-1Hz-2019H2-2020-dense`, en concreto el directorio `1Hz_mosaic_mnth/`, con un registro ticker-día por elemento sobre una rejilla de 1 Hz rellenada y barajada dentro de cada mes. El régimen es de 12 pasadas sobre cada tramo de seis meses, LR base 0,00015, weight decay 0,05 y batch de 2048. El pooling configurado es `mean`. Se publican cinco checkpoints, uno por mes de evaluación (`2019-09`, `2020-01`, `2020-08`, `2020-09`, `2020-12`), cada uno entrenado con los seis meses inmediatamente anteriores y sin ver el mes evaluado; el checkpoint `2019-09` se entrenó con datos fuera del dataset liberado y no puede reproducirse desde él.
 
 ## Capacidades
 
-- Extraccion de caracteristicas (embeddings) de series temporales de mercado a 1 Hz para renta variable estadounidense en sesion regular.
-- Aprendizaje auto-supervisado predictivo (CPC): el encoder se entrena prediciendo embeddings de patches futuros frente a negativos, lo que produce representaciones utiles para tareas posteriores sin etiquetas.
-- Soporte de dos modos de lectura de la representacion: `pool="last"` (estado en el instante de decision, usado en probes de forecasting) y `pool="mean"` (media sobre patches, usado en analisis latentes).
-- Carga directa como state dict de PyTorch, sin dependencia de frameworks de inferencia de LLM.
-- No soporta generacion de texto, tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingues, vision ni audio. Es exclusivamente un modelo de representacion de series temporales.
-- No se documentan capacidades de clasificacion, regresion ni prediccion end-to-end: el modelo entrega embeddings y son los probes externos los que realizan la tarea.
+- Extracción de características de series temporales financieras: convierte ventanas de datos de mercado a 1 Hz en embeddings de 384 dimensiones.
+- Predicción auto-supervisada de representaciones futuras mediante CPC, útil como preentrenamiento para sondas de forecasting.
+- Lectura por pooling configurable: `mean` sobre patches para análisis latente y `last` (último patch, estado en el instante de decisión) para sondas de predicción.
+- Soporte de datos multivariados de 20 canales con normalización por vista calculada en carga.
+- No soporta generación de texto, tool calling, agentes, visión, audio ni capacidades multilingües.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Generacion de features para modelos de forecasting financiero: los embeddings del ultimo patch (`pool="last"`) alimentan un probe de prediccion de retorno o volatilidad a corto plazo sobre datos a 1 Hz.
-- Analisis latente de regimenes de mercado: la media de patches (`pool="mean"`) se usa para estudiar la estructura del espacio de representaciones y detectar cambios de regimen entre meses de evaluacion.
-- Deteccion de anomalias en microestructura: al disponer de canales de libro de ordenes (`bid_size`, `ask_size`, `bid_price`, `ask_price`), los embeddings pueden emplearse para senalar dias o intervalos atipicos frente a la distribucion habitual.
-- Agrupacion y similitud de ticker-dias: los embeddings permiten agrupar registros por comportamiento de mercado para estudios de clustering o vecinos mas cercanos.
-- Investigacion comparativa de objetivos auto-supervisados: al compartir backbone con los otros 17 encoders de la coleccion TFWM, sirve como referencia controlada para medir el efecto del objetivo CPC frente a otros.
-- Transferencia a tareas financieras etiquetadas de bajo volumen: se congela el encoder y se entrena una cabeza ligera sobre pocas etiquetas, aprovechando las representaciones preentrenadas.
-- Reproducibilidad de experimentos academicos: los checkpoints por mes y el dataset publico permiten replicar la evaluacion sin fuga temporal, dado que cada checkpoint nunca vio su mes de test.
+- Investigación en representaciones de mercado: usar los embeddings como entrada de sondas lineales o no lineales para predecir retornos, volatilidad o dirección a horizontes cortos, aprovechando que el checkpoint de cada mes no ha visto los datos de evaluación.
+- Comparación de objetivos auto-supervisados: al compartir backbone y régimen de entrenamiento con los otros 17 encoders de la colección TFWM, permite aislar el efecto del objetivo (CPC frente a JEPA, TS2Vec, TF-C, etc.) en una misma tarea downstream.
+- Detección de regímenes de mercado: agrupar embeddings medios por día o por ventana para identificar cambios de comportamiento en microestructura (spreads, volúmenes, profundidad del libro).
+- Construcción de factores latentes: alimentar modelos de riesgo o de asignación con representaciones comprimidas de la actividad intradía, reduciendo dimensionalidad frente a usar los 20 canales en bruto.
+- Validación de pipelines de datos: al requerir una rejilla de 1 Hz rellenada y normalización por vista, sirve como test de integridad del proceso de carga y alineación temporal en un sistema de datos de mercado.
+- Reproducción académica: el repositorio `fin-ai-lab/tfwm` incluye ejemplos que reentrenan dos encoders desde cero y verifican el resultado contra estos pesos, lo que facilita replicar experimentos y auditar el método.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia el trabajo *Towards Financial World Modeling* (TFWM), donde este encoder es uno de los 18 comparados, pero no incluye cifras de MMLU, HumanEval, GSM8K ni metricas equivalentes. Tampoco se aportan resultados numericos de los probes de forecasting o de los analisis latentes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja. Con ~22 M de parametros, los pesos en FP32 ocupan aproximadamente 88 MB; el estado completo del checkpoint y buffers de activacion caben holgadamente en menos de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente (por ejemplo, GTX 1650, RTX 3060, RTX 4090). Tambien es viable en CPU.
-- Compatibilidad con GPU de consumo: si, cabe en practicamente cualquier GPU de consumo e incluso en equipos sin GPU dedicada. El cuello de botella esperado es la E/S de datos a 1 Hz, no el computo.
-- Opciones de despliegue: PyTorch nativo cargando `model.pt` con `torch.load`; descarga del checkpoint via `huggingface_hub.snapshot_download`; con el codigo del proyecto (pendiente de publicacion) mediante `market_jepa.eval.checkpoints.load_encoder`. No aplica vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje. No se documenta exportacion a ONNX, TorchScript ni TensorRT.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: muy baja; con ~22M parámetros en fp32 el modelo ocupa del orden de 90 MB de pesos, más el estado de activaciones de la ventana de entrada.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB, incluidas GTX 1660, RTX 3060, RTX 4090, A100 o H100; el cuello de botella será el preprocesado de datos, no el modelo.
+- Cabe holgadamente en GPU de consumo e incluso puede ejecutarse en CPU para inferencia por lotes.
+- Opciones de despliegue: PyTorch nativo cargando `model.pt` como state dict; el proyecto `fin-ai-lab/tfwm` ofrece `load_encoder` para cargar con el pooling adecuado. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Objetivo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tfwm-cpc (este modelo) | ~22 M | No disponible | CPC (contrastive predictive coding) | other / derived-market-data | Pesos publicos (pre-release) |
-| TFWM TS2Vec | ~22 M (mismo backbone) | No disponible | Auto-supervisado jerarquico (TS2Vec) | No disponible | En la coleccion TFWM |
-| TFWM TF-C | ~22 M (mismo backbone) | No disponible | Contraste tiempo-frecuencia (TF-C) | No disponible | En la coleccion TFWM |
-| CPC original (van den Oord et al., 2018) | No disponible | No disponible | CPC sobre audio/habla | No disponible | Paper; otro dominio |
+| TFWM encoder — CPC | ~22M | no disponible | CPC (contrastivo predictivo) | derived-market-data | Hugging Face, 5 checkpoints |
+| Otros encoders TFWM (17 restantes) | ~22M (mismo backbone) | no disponible | JEPA, TS2Vec, TF-C y otros | derived-market-data | Colección TFWM en Hugging Face |
+| Alternativas externas de series temporales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion mas directa es con los otros encoders de la coleccion TFWM Pre-Trained Encoders, ya que comparten backbone, datos y numero de pasadas, y solo cambian en el objetivo. No se dispone de metricas comparativas publicadas en la informacion proporcionada.
+La comparación más directa es interna a la colección TFWM, ya que todos los encoders comparten backbone y régimen de entrenamiento. No se dispone de datos para comparar con modelos externos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Pre-release: los pesos y el codigo que los carga estan en desarrollo y el contenido o la disposicion pueden cambiar sin aviso.
-- El codigo de entrenamiento (`market_jepa`, `stable_finance`) no es publico, por lo que no es posible reentrenar el modelo a partir del dataset publicado.
-- El checkpoint `2019-09/` fue entrenado sobre el tramo 2019-03 → 2019-08, que queda fuera del dataset liberado (Market-1T cubre 2019-07 → 2020-12); ese encoder en concreto no se puede reentrenar con los datos publicos.
-- Licencia `other` con `license_name: derived-market-data`: al derivar de datos de mercado, el uso comercial puede estar restringido. Hay que revisar los terminos exactos antes de cualquier despliegue en produccion.
-- Dominio muy acotado: solo renta variable estadounidense en sesion regular a 1 Hz. No cubre otros mercados, frecuencias ni clases de activo.
-- Riesgo de sobreajuste al periodo 2019-2020: todos los checkpoints se entrenan sobre tramos de seis meses dentro de esa ventana, un periodo con condiciones de mercado particulares.
-- No se han publicado cifras de benchmarks ni de rendimiento predictivo, por lo que no hay evidencia cuantitativa de calidad fuera del propio paper.
-- Al ser un extractor de caracteristicas, no genera texto ni responde a instrucciones; cualquier tarea final requiere un probe o cabeza externa.
-- No hay informacion sobre sesgos de representacion ni sobre el tratamiento de valores ausentes mas alla del relleno a 1 Hz descrito en el dataset.
-- Los resultados de la busqueda web proporcionada no contienen informacion relevante sobre este modelo (corresponden a definiciones del termino frances "fin").
+- Modelo de nicho con cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción ni validación comunitaria.
+- Sesgos potenciales derivados del universo de datos: solo renta variable estadounidense en sesión regular durante 2019-2020, un periodo que incluye el shock de la COVID-19; el comportamiento puede no generalizar a otros mercados, horarios o regímenes.
+- Riesgo de sobreajuste a la microestructura de ese periodo concreto; los checkpoints están atados a ventanas de seis meses y no se documenta su robustez fuera de ellas.
+- El checkpoint `2019-09` no puede reentrenarse desde el dataset liberado, lo que limita la reproducibilidad completa.
+- La licencia `derived-market-data` es restrictiva por naturaleza: los pesos derivan de datos de mercado y su uso comercial exige revisar los términos del dataset de origen; la model card no detalla condiciones de redistribución.
+- El pooling por defecto es `mean` y se ignora cualquier pool alternativo pasado en una config separada; para obtener la lectura del último patch hay que asignar `.pool = "last"` manualmente en cada sub-backbone tras la carga, un detalle fácil de pasar por alto.
+- No es un modelo de lenguaje: no admite prompts en lenguaje natural, tool calling ni razonamiento multi-paso; cualquier uso requiere código propio de preprocesado e integración.
+- La longitud de contexto efectiva y el rendimiento en latencia no están documentados, lo que complica el dimensionamiento de sistemas en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fin-ai-lab/tfwm-cpc
-- Coleccion TFWM Pre-Trained Encoders: https://huggingface.co/collections/fin-ai-lab/tfwm-pre-trained-encoders-6ab871e942535b9c6041698d
+- Modelo en Hugging Face: https://huggingface.co/fin-ai-lab/tfwm-cpc
+- Repositorio de código: https://github.com/fin-ai-lab/tfwm
 - Dataset de entrenamiento: https://huggingface.co/datasets/fin-ai-lab/Market-1T-1Hz-2019H2-2020-dense
-- Particion usada en entrenamiento: https://huggingface.co/datasets/fin-ai-lab/Market-1T-1Hz-2019H2-2020-dense/tree/main/1Hz_mosaic_mnth
-- Paper de referencia del objetivo CPC: van den Oord et al., 2018 (no se proporciona enlace directo en la informacion disponible)
-- Paper TFWM (*Towards Financial World Modeling*): referenciado en la model card, sin enlace disponible
+- Directorio de datos usado: https://huggingface.co/datasets/fin-ai-lab/Market-1T-1Hz-2019H2-2020-dense/tree/main/1Hz_mosaic_mnth
+- Colección de encoders TFWM: https://huggingface.co/collections/fin-ai-lab/tfwm-pre-trained-encoders-6ab871e942535b9c6041698d
+- Paper de referencia de CPC (van den Oord et al., 2018): no disponible en la información proporcionada

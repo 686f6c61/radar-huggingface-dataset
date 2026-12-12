@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Pika-H3-Flex-Turbo-LoRA-AIPod es un paquete de despliegue y adaptadores LoRA para generación de vídeo a partir de texto, construido sobre el modelo base MiniMax H3. Lo publica el usuario manateelazycat en Hugging Face y combina los adaptadores Flex de Pika / Mellis, Inc. con la destilación turbo de LightX2V. El resultado es un adaptador de 4 pasos en la variante FL2VA (texto a vídeo con audio) que se aplica al modelo base con fuerza 1, sampler Euler, CFG 1, y desplazamientos de vídeo y audio de 6 y 3 respectivamente.
+Pika H3 Flex Turbo LoRA for AI Pod es un paquete de despliegue derivado de MiniMax H3, un modelo de generacion de video a partir de texto. Lo publica el usuario manateelazycat en Hugging Face y combina tres piezas: el modelo base MiniMax H3, adaptadores Flex de Pika / Mellis, Inc. y una destilacion turbo de LightX2V. El resultado es un adaptador LoRA de cuatro pasos que se acopla al modelo base para acelerar la inferencia.
 
-El repositorio no contiene los pesos del modelo base: según la model card, los parámetros del modelo se montan por separado en modo de solo lectura. Lo que se distribuye es el controlador de despliegue, un runtime Thor sin modelo, el código fuente, la evidencia de verificación y un paquete LPK mínimo. Esto lo convierte en un artefacto de integración más que en un modelo autónomo, orientado a entornos con el modelo MiniMax H3 ya disponible.
+El repositorio no contiene un modelo entrenado desde cero, sino un controlador de despliegue ligero, un runtime "model-free" para Thor (la plataforma de NVIDIA), codigo fuente y evidencia de verificacion. Los pesos del modelo base se montan por separado y en modo de solo lectura, por lo que el paquete en si no es autosuficiente: requiere el MiniMax H3 original para funcionar.
 
-La relevancia actual es doble: por un lado, demuestra el patrón de distribución de adaptadores LoRA sobre modelos de vídeo de gran tamaño sin redistribuir los pesos base; por otro, la destilación turbo reduce la inferencia a 4 pasos, lo que abarata sustancialmente el coste por clip frente a los samplers completos. La licencia es la MiniMax H3 Community License, no una licencia permisiva estándar, lo que condiciona el uso comercial.
+La relevancia de esta ficha es limitada para quien busque un modelo generativo independiente. Se trata de un artefacto de integracion orientado a un hardware concreto (AI Pod con Thor) y a un pipeline de video concreto (text-to-video), con una licencia comunitaria derivada de MiniMax H3. La informacion publica disponible es muy escasa: no hay datos de parametros, contexto, idiomas ni benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre MiniMax H3 (modelo base de difusión para vídeo); arquitectura del base no disponible |
-| Parámetros totales | No disponible (el repositorio no contiene pesos del modelo base; tamaño del adaptador no especificado) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | MiniMax H3 Community License (license_name: minimax-h3-community); código fuente bajo Apache-2.0 |
-| Formato de pesos | No disponible (el paquete incluye controlador de despliegue, runtime Thor sin modelo, código fuente, evidencia de verificación y LPK mínimo) |
+| Arquitectura | no disponible (derivado de MiniMax H3, adaptador LoRA sobre modelo base) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | minimax-h3-community (license: other); codigo fuente bajo Apache-2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 161.5 GB |
+| Pipeline | text-to-video |
+| Pasos de inferencia | 4 (adaptador FL2VA completo, strength 1, Euler, CFG 1) |
+| Shift de video / audio | 6 / 3 |
+| Hardware objetivo | AI Pod con runtime Thor (NVIDIA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un transformer completo. Se aplica sobre MiniMax H3, el modelo base de generación de vídeo de MiniMax, y su entrenamiento combina dos componentes: los adaptadores Flex de Pika / Mellis, Inc. y la destilación turbo de LightX2V. La destilación turbo es la que permite reducir la inferencia a 4 pasos, un régimen muy agresivo frente a los samplers de decenas de pasos habituales en modelos de difusión para vídeo.
+No se dispone de informacion sobre la arquitectura interna del modelo base MiniMax H3 en la documentacion proporcionada. Lo que si se detalla es la composicion del paquete: un adaptador LoRA (denominado Flex) desarrollado por Pika / Mellis, Inc. sobre MiniMax H3, combinado con una destilacion turbo de LightX2V que reduce el numero de pasos de muestreo a cuatro. La configuracion seleccionada es el adaptador FL2VA completo a strength 1, con sampler Euler, CFG 1, video shift 6 y audio shift 3.
 
-La configuración declarada es la variante FL2VA (texto a vídeo con audio) a 4 pasos, fuerza 1, sampler Euler, CFG 1, vídeo shift 6 y audio shift 3. La model card es explícita al acotar el alcance: las variantes de 2 y 8 pasos, la lite y la Ref2VA no están cubiertas por este paquete. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO; en el caso de un LoRA de destilación, el entrenamiento relevante sería el de destilación y ajuste de adaptadores, cuyos detalles no se publican.
-
-El repositorio incluye además un runtime denominado Thor sin modelo, lo que sugiere un objetivo de despliegue en hardware específico, aunque la información disponible no detalla qué acelerador es ni sus requisitos.
+El autor indica explicitamente que las variantes de dos y ocho pasos, la variante lite y la variante Ref2VA no estan cubiertas por este paquete. Tampoco se aportan datos sobre el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO. El repositorio incluye un controlador de despliegue, un runtime sin modelo para Thor, codigo fuente y evidencia de verificacion, ademas de un LPK minimo que se publica tras superar las puertas de validacion.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto en la variante FL2VA, que según la nomenclatura incluye audio junto al vídeo.
-- Inferencia en 4 pasos con sampler Euler y CFG 1, lo que reduce el coste computacional por clip.
-- Control independiente del desplazamiento temporal de vídeo (shift 6) y de audio (shift 3).
-- Distribución desacoplada del modelo base: el adaptador se monta sobre parámetros en solo lectura.
-- Inclusión de un controlador de despliegue y un runtime Thor sin modelo para integración en producción.
-- No se declaran capacidades de tool calling, function calling, agentes ni razonamiento multi-step; no es un modelo de lenguaje.
-- Capacidades multilingües: no disponibles.
+- Generacion de video a partir de texto (text-to-video) mediante el pipeline declarado.
+- Generacion con audio asociado, segun los parametros de shift de audio y video indicados en la model card.
+- Inferencia acelerada en cuatro pasos gracias a la destilacion turbo de LightX2V.
+- Integracion con el runtime Thor de NVIDIA para despliegue en AI Pod.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni soporte multilingue.
+- No se documentan capacidades de vision, audio de entrada ni modo thinking.
 
 ## Casos de uso
 
-- Generación de clips cortos con audio para redes sociales: el adaptador de 4 pasos permite producir vídeo con pista de audio en un número muy bajo de evaluaciones del modelo base, lo que abarata la generación por lotes de contenido promocional.
-- Prototipado rápido de storyboards: con CFG 1 y 4 pasos, el ciclo de iteración es corto, lo que facilita explorar variaciones de una escena antes de comprometerse a un render de mayor calidad con otro sampler.
-- Integración en pipelines de producción con el modelo base montado en solo lectura: el paquete incluye controlador y runtime, de modo que el adaptador puede desplegarse sin duplicar los pesos de MiniMax H3 en cada nodo.
-- Evaluación de adaptadores LoRA sobre modelos de vídeo: el repositorio publica evidencia de verificación, lo que sirve como referencia para equipos que quieran replicar el patrón de distribución adaptador más runtime.
-- Generación de vídeo con audio sincronizado en entornos con recursos limitados: la reducción a 4 pasos disminuye el tiempo de inferencia frente a configuraciones de más pasos, aunque los requisitos exactos de hardware no se detallan.
-- Despliegue en el hardware objetivo del runtime Thor: el paquete LPK mínimo y el runtime sin modelo apuntan a un entorno de ejecución concreto, útil para equipos que ya operan esa plataforma.
-- Creación de demos interactivas de texto a vídeo: la baja latencia relativa del régimen de 4 pasos hace viable una demo con respuesta en tiempos aceptables, siempre que el modelo base esté disponible.
+- Generacion de clips promocionales: el adaptador de cuatro pasos permite producir video breve a partir de descripciones textuales en un AI Pod, reduciendo el coste de muestreo frente a un modelo sin destilar.
+- Prototipado de storyboards: un equipo de preproduccion puede iterar rapidamente sobre escenas descritas en texto y evaluar composicion y ritmo antes de rodar.
+- Creacion de contenido para redes sociales: la inferencia en cuatro pasos con CFG 1 facilita generar variaciones de un mismo prompt en lotes, algo util para producir multiples versiones de un anuncio.
+- Pruebas de integracion en hardware Thor: el paquete incluye runtime y controlador de despliegue, por lo que sirve para validar pipelines de inferencia en AI Pod antes de llevar el modelo base a produccion.
+- Demostraciones tecnicas de destilacion turbo: investigadores pueden comparar la calidad del adaptador de cuatro pasos frente al modelo base sin destilar para evaluar la perdida de fidelidad.
+- Generacion de video con audio sincronizado: los parametros de shift de audio permiten experimentar con clips que incluyen pista sonora generada, util en maquetas de videojuegos o animatica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no contiene los pesos del modelo base, por lo que el consumo depende íntegramente de MiniMax H3.
-- GPU recomendadas: no disponibles. La model card menciona un runtime Thor, pero no especifica el acelerador ni la memoria requerida.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: controlador de despliegue propio incluido en el repositorio, runtime Thor sin modelo y paquete LPK mínimo. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de difusión para vídeo.
-- Latencia y throughput: no disponibles. Solo se conoce el régimen de 4 pasos, sampler Euler y CFG 1, que reduce el número de evaluaciones pero no permite calcular tiempos sin datos del modelo base.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 161.5 GB, lo que sugiere que los pesos completos no caben en GPUs de consumo convencionales.
+- GPU recomendadas: el paquete esta disenado para AI Pod con runtime Thor de NVIDIA; no se detallan otras GPU compatibles.
+- Compatibilidad con GPU de consumo: no disponible; el tamano del repositorio hace improbable su ejecucion en tarjetas de 24 GB o menos sin cuantizacion adicional no documentada.
+- Opciones de despliegue: runtime Thor incluido en el repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no son adecuados para un pipeline de video.
+- Latencia y throughput: no disponibles; la model card solo indica que el adaptador requiere cuatro pasos de muestreo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pasos de inferencia | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pika-H3-Flex-Turbo-LoRA-AIPod | LoRA sobre MiniMax H3 (texto a vídeo con audio) | 4 (Euler, CFG 1) | No disponible | MiniMax H3 Community License | Hugging Face, sin pesos base |
-| MiniMax H3 (base) | Modelo de difusión para vídeo | No disponible | No disponible | MiniMax H3 Community License | Hugging Face (MiniMaxAI) |
-| Variantes Ref2VA / lite / 2 y 8 pasos de Pika Flex | Adaptadores LoRA sobre MiniMax H3 | 2 u 8 según variante | No disponible | No disponible | No cubiertas por este paquete |
+| Pika H3 Flex Turbo LoRA (este) | no disponible | no disponible | LoRA text-to-video sobre MiniMax H3 | minimax-h3-community | Hugging Face, repo de 161.5 GB |
+| MiniMax H3 (base) | no disponible | no disponible | text-to-video | minimax-h3-community | Hugging Face (MiniMaxAI) |
+| Alternativas de text-to-video open source | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparado entre estas opciones en la información proporcionada.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye los pesos del modelo base: sin MiniMax H3 montado por separado, el adaptador no es funcional.
-- La model card acota explícitamente el alcance a la variante FL2VA de 4 pasos; las variantes de 2 y 8 pasos, la lite y la Ref2VA no están soportadas por este paquete.
-- La licencia MiniMax H3 Community License no es una licencia permisiva: hay que revisar sus términos antes de cualquier uso comercial, y el enlace a la licencia apunta a un commit concreto del repositorio de MiniMax.
-- El código fuente se distribuye bajo Apache-2.0, pero esa licencia no cubre los pesos ni el modelo base; la distinción entre código y modelo es relevante para el cumplimiento.
-- No hay información sobre sesgos, riesgo de alucinación visual, idiomas soportados ni limitaciones de contexto del modelo base.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado el mismo día: no hay evidencia de uso en producción ni validación independiente.
-- La mención a un runtime Thor sin modelo y a un LPK mínimo sugiere dependencia de una plataforma de despliegue concreta; la portabilidad a otros entornos no está documentada.
-- No se publican requisitos de hardware, latencias ni métricas de calidad, lo que impide estimar el coste real de operación.
+- El paquete no es un modelo autonomo: requiere montar los pesos de MiniMax H3 por separado y en modo de solo lectura.
+- La licencia minimax-h3-community impone terminos derivados del modelo base; es necesario revisar el acuerdo antes de cualquier uso comercial.
+- El codigo fuente conserva Apache-2.0 y avisos de terceros en el directorio licenses/, lo que implica obligaciones de atribucion.
+- Solo se cubre la variante FL2VA de cuatro pasos; las variantes de dos y ocho pasos, lite y Ref2VA quedan fuera del alcance declarado.
+- No hay informacion sobre sesgos, riesgo de alucinacion visual, limitaciones de idioma ni calidad de los videos generados.
+- El hardware objetivo es un AI Pod con Thor; no se documenta compatibilidad con otras plataformas, lo que limita la portabilidad.
+- El repositorio tiene cero descargas y dos likes en el momento de la consulta, por lo que no existe validacion comunitaria significativa.
+- No se aportan evidencias de evaluacion cualitativa ni cuantitativa mas alla de la "evidencia de verificacion" mencionada sin detalle.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/manateelazycat/Pika-H3-Flex-Turbo-LoRA-AIPod
+- Hugging Face: https://huggingface.co/manateelazycat/Pika-H3-Flex-Turbo-LoRA-AIPod
 - Modelo base MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia MiniMax H3 Community License: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/42ed227ee7df40d41602854ae760620d6eb651fe/LICENSE
+- Licencia MiniMax H3 Community: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/42ed227ee7df40d41602854ae760620d6eb651fe/LICENSE

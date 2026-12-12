@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "scoobs28/ScratchMoE-100M",
+  "slug": "scoobs28-scratchmoe-100m",
+  "author": "scoobs28",
+  "url": "https://huggingface.co/scoobs28/ScratchMoE-100M",
+  "created_at": "2026-12-12T09:27:01.000Z",
+  "updated_at": "2026-12-12T09:27:26.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "scratch_moe",
+    "pytorch",
+    "mixture-of-experts",
+    "moe",
+    "causal-lm",
+    "pretrained",
+    "from-scratch",
+    "experimental",
+    "text-generation",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 99801088,
+  "parameters_human": "99.8M",
+  "storage_bytes": 399231200,
+  "storage_human": "399 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,77 +2,93 @@
 
 ## Resumen
 
-Tane-Heretic-Gemma-4-E2B-i1-GGUF es una publicacion de cuantizaciones GGUF realizada por el usuario mradermacher sobre el modelo base Tane-Heretic-Gemma-4-E2B, alojado en el repositorio Project-Ikusei/Tane-Heretic-Gemma-4-E2B. No se trata de un modelo entrenado desde cero, sino de una distribucion de pesos cuantizados en multiples formatos para facilitar su ejecucion en hardware de consumo mediante llama.cpp y herramientas compatibles.
+Tane-Heretic-Gemma-4-E2B-i1-GGUF es una cuantización GGUF del modelo Project-Ikusei/Tane-Heretic-Gemma-4-E2B, un derivado de la familia Gemma 4 con modificaciones de tipo "heretic" y "abliterated" (eliminación de mecanismos de rechazo). El trabajo de cuantización lo firma mradermacher, mantenedor habitual de cuantizaciones GGUF en Hugging Face, y emplea el formato i1 (imatrix) con el objetivo de preservar la calidad del modelo original en el menor tamaño posible.
 
-El nombre sugiere una variante derivada de la familia Gemma (posiblemente Gemma 4 con variante E2B), aunque la model card no proporciona informacion verificable sobre la arquitectura original, el proceso de entrenamiento ni el origen exacto de los pesos. El repositorio incluye unicamente metadatos de cuantizacion generados por la herramienta de mradermacher, sin documentacion adicional sobre capacidades, licencia o idiomas.
+El modelo base declara 4.628.569.635 parámetros (aproximadamente 4,6 mil millones), lo que lo sitúa en la gama media-baja y permite su despliegue en GPUs de consumo. La model card lo describe explícitamente como un modelo de visión, con ficheros mmproj alojados en el repositorio estático complementario. La licencia declarada es Apache 2.0.
 
-La relevancia de esta ficha es limitada: se trata de un repo recien creado (diciembre de 2026), sin descargas ni likes, con un tamano de 0.0 GB registrado, lo que sugiere que los ficheros pueden no estar disponibles o que las metricas no se han actualizado. Cualquier evaluacion practica requiere consultar el modelo base original.
+La relevancia de esta ficha reside en que agrupa un conjunto amplio de cuantizaciones (desde IQ1_S de 2,4 GB hasta Q6_K de 3,9 GB) que cubren desde entornos con memoria muy limitada hasta configuraciones casi sin pérdida. No obstante, la información publicada por el autor es escasa: no se detallan datos de entrenamiento, contexto ni benchmarks, por lo que muchos campos de esta ficha quedan marcados como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere familia Gemma; sin confirmar) |
-| Parametros totales | 1.391.607 (dato de safetensors, inusualmente bajo para un modelo de lenguaje; posible metadato erroneo o parcial) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base derivado de Gemma 4; detalles no publicados en la información disponible) |
+| Parámetros totales | 4.628.569.635 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, IQ4_NL (small), Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors del modelo base) |
+| Tipos de cuantización | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, Q2_K_S, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | inglés (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion verificable sobre la arquitectura del modelo base. El nombre "Gemma-4-E2B" apunta a un derivado de la familia Gemma de Google, pero ni la model card ni los metadatos del repositorio confirman la arquitectura concreta (transformer denso, MoE o hibrida), el numero de capas, la dimension de embeddings ni el mecanismo de atencion.
+La información disponible no detalla la arquitectura interna del modelo base más allá de su pertenencia a la familia Gemma 4 y de la etiqueta "gemma4". No se publican datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del modelo base.
 
-Respecto al entrenamiento, la model card no documenta el corpus utilizado, el numero de tokens, ni si hubo fases de RLHF, DPO o fine-tuning supervisado. El sufijo "Heretic" es habitual en la comunidad para designar ajustes que eliminan o atenuan los mecanismos de rechazo y alineacion de seguridad del modelo original, pero no hay confirmacion tecnica en la informacion disponible. Las cuantizaciones se han generado con la herramienta de mradermacher usando pesos ponderados e imatrix (weighted/imatrix quants), lo que suele mejorar la calidad de las cuantizaciones de baja precision.
+Lo que sí se deduce de las etiquetas es el proceso de modificación: "heretic" y "abliterated" indican que el modelo ha sido sometido a técnicas de eliminación o atenuación de comportamientos de rechazo, típicamente mediante intervenciones sobre direcciones de activación o ajustes de pesos orientados a reducir las negativas del modelo. El resultado es un modelo conversacional con menor tendencia a declinar peticiones. Esta modificación no viene acompañada de documentación técnica sobre el método exacto empleado.
+
+En cuanto al proceso de cuantización, mradermacher emplea cuantizaciones ponderadas con fichero imatrix (incluido en el repositorio, de 0,1 GB), lo que permite generar cuantizaciones de baja precisión con una pérdida de perplejidad menor que las cuantizaciones estáticas equivalentes. Las cuantizaciones estáticas están disponibles en un repositorio separado.
 
 ## Capacidades
 
-- Generacion de texto: presumible, dado que deriva de un modelo de lenguaje, aunque no se documenta explicitamente.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible. El metadato `skip_mmproj: 1` indica que no se ha incluido el proyector multimodal en las cuantizaciones, por lo que, aunque el modelo base tuviera vision, esta distribucion GGUF no la conservaria.
+- Generación de texto conversacional multi-turno, según la etiqueta "conversational".
+- Capacidades de visión: la model card indica explícitamente que se trata de un modelo de visión, con ficheros mmproj en el repositorio estático.
+- Procesamiento en inglés como único idioma declarado.
+- Comportamiento "abliterated": menor tendencia a rechazar peticiones, orientado a usos donde el modelo base resultaría restrictivo.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking o etiquetas think: no disponible en la información proporcionada.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en hardware de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPUs con 8-12 GB de VRAM o en CPU con llama.cpp, siempre que el modelo base tenga un tamano manejable.
-- Experimentacion con cuantizaciones de baja precision: los formatos IQ1 e IQ2 permiten probar el modelo en entornos con menos de 4 GB de memoria, util para prototipado rapido.
-- Pruebas de alineacion y seguridad: si el sufijo "Heretic" implica la eliminacion de mecanismos de rechazo, el modelo puede servir para estudiar el comportamiento de sistemas sin filtros, con las cautelas eticas correspondientes.
-- Integracion en pipelines con llama.cpp u Ollama: al ser GGUF, se puede cargar directamente en estas herramientas para tareas de generacion de texto en local.
-- Evaluacion comparativa de cuantizaciones: el amplio abanico de formatos (desde IQ1 hasta Q6_K) permite medir la degradacion de calidad segun la precision.
-- Despliegue en entornos sin conectividad: al ser un fichero unico autocontenido, es adecuado para escenarios offline o air-gapped.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (3,5 GB) e IQ4_XS (3,4 GB) permiten ejecutar el modelo en GPUs con 6-8 GB de VRAM, lo que facilita prototipado local sin infraestructura dedicada.
+- Asistente conversacional local con visión: al incluir ficheros mmproj, puede emplearse para describir imágenes y responder preguntas sobre ellas en entornos de escritorio, usando llama.cpp u Ollama.
+- Investigación sobre alineación y rechazo: el carácter "abliterated" lo convierte en una referencia útil para estudiar cómo varía la tasa de rechazo respecto al modelo Gemma 4 original, comparando respuestas ante el mismo conjunto de prompts.
+- Generación de contenido sin filtros en entornos controlados: para tareas creativas o de redacción donde las negativas del modelo base resultan un obstáculo, siempre dentro de un marco de uso responsable y con revisión humana.
+- Evaluación de cuantizaciones: el repositorio ofrece un espectro amplio de cuantizaciones (de IQ1_S a Q6_K) que permite medir empíricamente la degradación de calidad por tamaño, útil para investigar técnicas de cuantización con imatrix.
+- Procesamiento por lotes en CPU: las cuantizaciones más pequeñas (IQ2_M, 2,7 GB) pueden ejecutarse en CPU con llama.cpp para tareas de generación masiva donde la latencia no es crítica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision, dado que el numero de parametros registrado (1,39 M) es incoherente con un modelo de lenguaje utilizable. Si el modelo base tuviera un tamano tipico de la familia Gemma (por ejemplo, 2B), las cuantizaciones Q4_K_M ocuparian en torno a 1,5-2 GB y las Q6_K alrededor de 2,5 GB.
-- GPU recomendadas: no disponible. Para un modelo de ~2B, una RTX 3060 de 12 GB o una RTX 4090 serian suficientes; para un modelo mayor, se requeririan A100 o H100.
-- Cabe en GPU de consumo: probablemente si, en el rango de 2B, pero no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente el tamaño del fichero GGUF más el overhead de contexto. Las cuantizaciones van de 2,4 GB (IQ1_S) a 3,9 GB (Q6_K); con contexto moderado, entre 3 y 6 GB de VRAM son suficientes en la mayoría de configuraciones.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 8/16 GB, RTX 4070, RTX 4090 para las cuantizaciones mayores con contexto amplio; A100 o H100 no son necesarias para este tamaño.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU con 8 GB o más, e incluso en modelos de 6 GB con cuantizaciones Q4 o inferiores.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base puede servirse con vLLM o TGI en formato safetensors.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables en la informacion proporcionada, y el tamano y naturaleza del modelo base no estan confirmados.
+No se dispone de datos de benchmarks ni de especificaciones comparables del modelo base en la información proporcionada, por lo que la comparación cuantitativa no es posible. A modo orientativo por categoría:
+
+| Modelo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Tane-Heretic-Gemma-4-E2B (este) | 4,63 B | no disponible | Apache 2.0 | GGUF / safetensors |
+| Gemma 4 original (familia) | no disponible | no disponible | según variante | safetensors |
+| Qwen3-30B-A3B-abliterated (mradermacher) | 30 B (MoE) | no disponible | no disponible | GGUF |
+
+La comparación con alternativas de la misma categoría (modelos de ~4-5 B con visión) no está disponible en la información consultada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para produccion.
-- Licencia no disponible: no se puede determinar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base Project-Ikusei/Tane-Heretic-Gemma-4-E2B y, en ultima instancia, la de Gemma si aplica.
-- Posible eliminacion de salvaguardas: el sufijo "Heretic" sugiere que el modelo puede haber sido ajustado para reducir rechazos de seguridad, con el consiguiente riesgo de generar contenido inapropiado o danino.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni documentacion, no hay evidencia sobre su fiabilidad factual.
-- Metadatos inconsistentes: el recuento de parametros (1,39 M) y el tamano del repo (0.0 GB) no cuadran con un modelo de lenguaje funcional, lo que sugiere errores en los metadatos o ficheros no publicados.
-- Sin soporte multimodal: el flag `skip_mmproj: 1` confirma que las cuantizaciones no incluyen proyector de vision, aunque el modelo base lo tuviera.
-- Sin descargas ni validacion comunitaria: cero descargas y cero likes implican ausencia de verificacion por parte de la comunidad.
+- La modificación "abliterated" elimina o atenúa los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido inapropiado, ofensivo o dañino; requiere supervisión y filtros adicionales en producción.
+- Riesgo de alucinación inherente a los modelos de ~4,6 B, superior al de modelos de mayor tamaño; conviene validar las salidas en tareas factuales.
+- Solo se declara inglés como idioma soportado; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- No se publican datos de contexto, por lo que no puede garantizarse el comportamiento en conversaciones largas.
+- La licencia Apache 2.0 permite uso comercial, pero la modificación heretic/abliterated puede entrar en conflicto con los términos de uso del modelo Gemma original; conviene revisar las condiciones de la familia Gemma antes de un despliegue comercial.
+- Las cuantizaciones de baja precisión (IQ1_S, IQ2_XXS) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- El repositorio i1 no incluye los ficheros mmproj; para usar la visión hay que descargarlos del repositorio estático.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Tane-Heretic-Gemma-4-E2B-i1-GGUF
+- Repositorio Hugging Face (i1): https://huggingface.co/mradermacher/Tane-Heretic-Gemma-4-E2B-i1-GGUF
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/Tane-Heretic-Gemma-4-E2B-GGUF
 - Modelo base: https://huggingface.co/Project-Ikusei/Tane-Heretic-Gemma-4-E2B
+- Página de descargas del autor: https://hf.tst.eu/model#Tane-Heretic-Gemma-4-E2B-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f
+- Perfil del autor en GitHub: https://github.com/mradermacher

@@ -2,88 +2,81 @@
 
 ## Resumen
 
-Clarity-MR-1 es un modelo de generación de texto publicado en Hugging Face por el usuario florentin-one. Según las etiquetas del repositorio, está orientado a razonamiento, razonamiento multi-paso, planificación y orquestación (tags `reasoning`, `multi-step`, `planning`, `clarity`, `orchestration`), además de uso conversacional. Se distribuye con licencia MIT, soporte declarado únicamente para inglés y una arquitectura identificada internamente como `clarity_mr1` que requiere código personalizado (`custom_code`) para cargarse con transformers.
+Clarity-MR-1 es un modelo de generacion de texto publicado por el usuario florentin-one en Hugging Face, etiquetado con las capacidades de razonamiento, multi-step y planning, ademas de orchestration y conversacion. El modelo se distribuye bajo licencia MIT, esta orientado al idioma ingles y emplea la libreria transformers con pesos en safetensors y formato fp8. El repositorio ocupa 572,3 GB, lo que sugiere un modelo de gran tamano, aunque la model card no detalla el numero exacto de parametros.
 
-El repositorio ocupa 572,3 GB y emplea pesos en formato safetensors, con `fp8` entre las etiquetas, lo que apunta a un modelo de gran tamano o a un repositorio con varias precisiones de pesos. No se ha publicado información sobre el número de parámetros, la longitud de contexto ni la composición del dataset de entrenamiento en la ficha proporcionada.
+La informacion publica disponible es muy limitada: la model card no incluye especificaciones de arquitectura, datos de entrenamiento, benchmarks ni guia de uso. El acceso esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. A pesar de las etiquetas que apuntan a razonamiento y planificacion multi-paso, no se han publicado resultados que permitan validar esas capacidades de forma objetiva.
 
-El modelo es relevante por su licencia permisiva (MIT) en un segmento, el de los modelos orientados a planificación y orquestación de agentes, donde abundan licencias restrictivas. Sin embargo, el acceso está restringido (gated) y el repositorio acumula 0 descargas y 5 "likes", por lo que debe considerarse un artefacto poco validado por la comunidad.
+Esta ficha se limita a reflejar los datos verificables del repositorio. Cualquier dato no confirmado se indica explicitamente como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta interna `clarity_mr1`, requiere `custom_code`) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Arquitectura | no disponible (etiqueta custom_code en transformers) |
+| Parametros totales | no disponible (repo de 572,3 GB) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp8 (según etiquetas); no disponible información sobre GGUF, AWQ, GPTQ o bitsandbytes |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | fp8 (formato de pesos publicado); otras cuantizaciones no disponibles |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (precisión fp8 según etiquetas) |
+| Formato de pesos | safetensors (fp8), con custom_code |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información técnica sobre la arquitectura en la información disponible. Las etiquetas del repositorio indican que el modelo se carga mediante transformers con `trust_remote_code=True` (etiqueta `custom_code`) y que su arquitectura interna se registra como `clarity_mr1`, un identificador que no corresponde a ninguna arquitectura estándar conocida de la librería. No se especifica si se trata de un transformer denso, un MoE, un modelo híbrido con atención lineal o un SSM.
+No se ha publicado informacion sobre la arquitectura interna del modelo (transformer denso, MoE, hibrido u otra variante). La etiqueta `custom_code` indica que el repositorio incluye codigo personalizado que debe cargarse con `trust_remote_code=True` en transformers, lo que implica que la implementacion no es la estandar de la libreria. El tamano del repositorio (572,3 GB) es coherente con un modelo de gran escala en precision fp8, pero no permite inferir el numero de parametros con exactitud.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineamiento, ni sobre innovaciones técnicas concretas (decodificación especulativa, atención lineal, mecanismos de planificación explícita). El tamano del repositorio (572,3 GB) y la presencia de la etiqueta `fp8` sugieren un modelo de gran escala o un repositorio con múltiples copias de pesos, pero esto no permite deducir el número de parámetros con fiabilidad.
+Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Las etiquetas del repositorio (reasoning, multi-step, planning, orchestration, clarity) sugieren un enfoque hacia tareas de razonamiento complejo y orquestacion, pero no se aporta evidencia documental.
 
 ## Capacidades
 
-Las siguientes capacidades se derivan exclusivamente de las etiquetas declaradas por el autor; no están verificadas con evaluaciones publicadas:
-
-- Generación de texto conversacional (`text-generation`, `conversational`).
-- Razonamiento explícito (`reasoning`).
-- Razonamiento multi-paso (`multi-step`).
-- Planificación de tareas (`planning`).
-- Orquestación de flujos o de componentes (`orchestration`, `clarity`).
+- Generacion de texto conversacional en ingles.
+- Razonamiento multi-paso y planificacion, segun las etiquetas del repositorio (sin benchmarks que lo confirmen).
+- Orquestacion de tareas (etiqueta orchestration), posiblemente orientada a coordinacion de subtareas o agentes.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y ejecución autónoma: no confirmado, aunque las etiquetas de planificación y orquestación apuntan a ese uso.
-- Capacidades multilingües: no disponibles; el modelo declara únicamente inglés.
-- Capacidades especiales (modo "thinking", visión, audio): no disponible.
+- Soporte de agentes: no confirmado; la etiqueta orchestration es el unico indicio.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipotéticos y dependen de que se confirmen las capacidades declaradas en las etiquetas:
-
-- Orquestación de agentes: el modelo podría actuar como planificador central que descompone un objetivo en subtareas y las reparte entre herramientas o subagentes, apoyándose en sus etiquetas de `planning` y `orchestration`.
-- Planificación multi-paso en automatización de procesos: generación de secuencias de acciones ordenadas para pipelines de negocio (aprovisionamiento, facturación, gestión de incidencias), donde el modelo produce el plan y otro sistema lo ejecuta.
-- Asistentes conversacionales de soporte técnico: gestión de diálogos multi-turno en inglés con razonamiento explícito sobre el historial, siempre que la longitud de contexto (no publicada) sea suficiente para el caso de uso.
-- Generación de documentación técnica y resúmenes estructurados: a partir de especificaciones o código, produciendo documentos con secciones jerarquizadas.
-- Evaluación y crítica de planes generados por otros modelos: uso como "revisor" que detecta pasos ausentes o dependencias mal ordenadas en un plan dado.
-- Investigación en razonamiento y planificación: al ser un modelo con licencia MIT y pesos abiertos, permite experimentación académica y comparación de estrategias de prompting.
-- Prototipado de sistemas multi-agente en investigación: incorporación como componente de razonamiento en arquitecturas tipo ReAct o tree-of-thought.
-- Despliegue interno en inglés para tareas de análisis: extracción de conclusiones y recomendaciones a partir de textos largos, sujeto a validación previa de calidad por la ausencia de benchmarks.
+- Prototipado de asistentes conversacionales en ingles: el modelo puede generar respuestas multi-turno, aunque sin datos de contexto publicado conviene validar la ventana real antes de disenar conversaciones largas.
+- Experimentacion en razonamiento multi-paso: util para investigadores que quieran evaluar las capacidades declaradas de planning y compararlas con modelos de referencia.
+- Orquestacion de pipelines de agentes: la etiqueta orchestration sugiere su uso como coordinador de subtareas, aunque requiere validacion empirica previa.
+- Generacion de texto en entornos de investigacion: la licencia MIT facilita su uso en proyectos academicos y experimentales sin restricciones comerciales.
+- Evaluacion comparativa de modelos de gran escala: su formato fp8 y su despliegue via transformers permiten integrarlo en bancos de pruebas internos.
+- Fine-tuning sobre dominio especifico en ingles: la licencia permisiva y el formato safetensors facilitan adaptaciones, siempre que el hardware lo permita dado el tamano del repo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K, MATH, MT-Bench ni de ninguna otra evaluación, ni comparaciones con modelos de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como dato oficial. Como referencia indirecta, el repositorio ocupa 572,3 GB; si los pesos efectivos de despliegue son de ese orden, la inferencia requeriría varios cientos de GB de memoria, lo que implica nodos multi-GPU o descarga a CPU con latencias muy altas. Esta cifra es una estimación basada únicamente en el tamano del repositorio y no en especificaciones publicadas.
-- GPU recomendadas: no disponible. Por tamano del repositorio, un despliegue realista requeriría GPUs de centro de datos tipo H100 80 GB o A100 80 GB en configuración múltiple; no hay confirmación del fabricante ni del autor.
-- GPU de consumo: no hay indicios de que quepa en GPUs de consumo (RTX 4090, 3090, etc.) dado el tamano del repositorio.
-- Opciones de despliegue: no disponibles. La etiqueta `custom_code` implica que la carga requiere `trust_remote_code=True` en transformers; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni SGLang. La ausencia de formatos GGUF o AWQ en las etiquetas sugiere que no hay versiones cuantizadas listas para llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible con precision; un repositorio de 572,3 GB en fp8 implica requisitos de memoria muy elevados, probablemente en el rango de multiples GPUs de 80 GB.
+- GPU recomendadas: no disponibles; por el tamano del repo, se anticipan configuraciones multi-GPU (A100/H100) o inferencia con offloading.
+- Compatibilidad con GPU de consumo: no confirmada; el tamano del repositorio hace improbable su ejecucion en GPUs consumer sin cuantizacion adicional, que no se distribuye.
+- Opciones de despliegue: transformers con `trust_remote_code=True`; vLLM, llama.cpp, Ollama o TGI no estan confirmados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica modelos comparables de la misma categoría (planificación y orquestación de agentes) ni aporta datos de rendimiento que permitan establecer una comparación objetiva con alternativas.
+No disponible. La falta de datos de parametros, contexto y benchmarks impide una comparacion rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia verificable de calidad, razonamiento o robustez. No se recomienda su uso en producción sin evaluación propia.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el modelo, lo que puede limitar su uso automatizado y su reproducibilidad.
-- Ejecución de código remoto: la etiqueta `custom_code` obliga a usar `trust_remote_code=True`, lo que implica ejecutar código del autor del repositorio. Debe auditarse el código antes de cargarlo en entornos con datos sensibles.
-- Idiomas: soporte declarado únicamente para inglés. El uso en castellano no está soportado ni evaluado.
-- Contexto y arquitectura desconocidos: sin conocer la ventana de contexto ni la arquitectura, no es posible planificar despliegues ni estimar el coste real de inferencia con precisión.
-- Riesgo de alucinación: no cuantificado. En tareas de planificación y orquestación, una alucinación puede traducirse en la ejecución de acciones incorrectas, con impacto directo si el modelo se conecta a herramientas reales.
-- Sesgos: no documentados. No hay información sobre el dataset ni sobre procesos de alineamiento, por lo que no puede descartarse la presencia de sesgos propios de datos web en inglés.
-- Licencia: MIT, lo que en principio permite uso comercial y modificación. No obstante, deben revisarse los términos adicionales asociados al acceso gated, que pueden imponer condiciones extra no cubiertas por la licencia.
-- Madurez: 0 descargas y 5 "likes" en el momento de la consulta, con última actualización registrada el 2026-10-07. Es un artefacto sin validación comunitaria.
-- Fechas: el repositorio se creó el 2025-07-05 y su última actualización figura como 2026-10-07, fecha posterior a la creación que conviene verificar directamente en Hugging Face.
+- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, entrenamiento ni evaluacion.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar.
+- Solo ingles: no se declara soporte multilingue.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; conviene auditar el codigo antes de usarlo en produccion.
+- Riesgo de alucinacion y sesgos: no evaluados ni documentados.
+- Licencia MIT: permisiva para uso comercial, pero sin garantias del autor.
+- Tamano del repositorio (572,3 GB) muy elevado: coste de almacenamiento y despliegue significativo.
+- Las capacidades de razonamiento y planificacion son declarativas; no hay evidencia publica que las respalde.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/florentin-one/Clarity-MR-1
-- No se han encontrado en la búsqueda web enlaces relevantes al modelo, a papers, blogs, repositorios de código o demos asociados. Los resultados devueltos por la búsqueda corresponden a temas sin relación (el nombre propio "Florentin", la receta de los dulces florentinos y el significado del nombre), por lo que se descartan como fuentes.
+- Hugging Face: https://huggingface.co/florentin-one/Clarity-MR-1
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

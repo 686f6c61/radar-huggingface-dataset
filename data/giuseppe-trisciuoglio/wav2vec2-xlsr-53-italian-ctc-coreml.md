@@ -2,92 +2,91 @@
 
 ## Resumen
 
-`wav2vec2-xlsr-53-italian-ctc-coreml` es una conversión a Core ML del modelo de reconocimiento de voz `jonatasgrosman/wav2vec2-large-xlsr-53-italian`, publicada por el desarrollador giuseppe-trisciuoglio. No es un modelo nuevo entrenado desde cero, sino un artefacto de despliegue: los pesos originales de PyTorch (1.262.114.199 bytes, `pytorch_model.bin`, revisión `dab04a3e00d8326052f3fb22a6ff276b822f6131`) se convierten con `coremltools` a formato mlprogram en fp16, con objetivo macOS 15 y una ventana fija de 20 segundos de audio. El resultado se distribuye compilado con `xcrun coremlcompiler`.
+`wav2vec2-xlsr-53-italian-ctc-coreml` es una conversion a Core ML del modelo `jonatasgrosman/wav2vec2-large-xlsr-53-italian`, un wav2vec2 grande preentrenado con XLS-R 53 y afinado para reconocimiento de voz en italiano. La publica el usuario giuseppe-trisciuoglio y su proposito no es transcribir audio de forma autonoma, sino actuar como alineador forzado CTC: a partir de un audio y su transcripcion, devuelve marcas temporales a nivel de palabra.
 
-El propósito concreto del artefacto es servir como alineador forzado CTC (forced aligner) dentro de MeetRecord (macOS). Es decir, recibe audio ya transcrito por otro backend y devuelve probabilidades logarítmicas por fotograma que permiten calcular marcas temporales a nivel de palabra; de este modo se puede atribuir cada palabra a un hablante en sistemas de diarización que no generan timings propios. El modelo solo cubre italiano y no está pensado como transcriptor autónomo de propósito general.
+El modelo resuelve un problema concreto en macOS: muchos backends de transcripcion no generan timings por palabra, lo que impide atribuir hablantes palabra a palabra. Esta version empaqueta el modelo en formato `mlprogram` fp16 con una ventana fija de 20 segundos, de modo que puede ejecutarse de forma nativa en el ecosistema Core ML de Apple.
 
-La relevancia es de nicho pero clara para desarrolladores de aplicaciones macOS: empaqueta un modelo wav2vec2 large en un formato nativo de Apple ejecutable en Neural Engine y GPU integrada, con una interfaz de entrada/salida fija y documentada, lo que simplifica la integración en pipelines de alineación sin depender de PyTorch en el dispositivo. La licencia Apache-2.0 del modelo original se mantiene.
+La relevancia es practica y acotada: es una pieza de infraestructura para pipelines de diarizacion y subtitulado en italiano sobre macOS, no un modelo generalista. El repositorio ocupa 0,6 GB y se distribuye bajo licencia Apache-2.0, la misma del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (transformer convolucional + atención, CTC), convertido a Core ML mlprogram |
-| Parametros totales | no disponible (el modelo base es wav2vec2-large; el autor no publica el recuento) |
+| Arquitectura | wav2vec2 (transformer convolucional + encoder transformer, cabeza CTC) |
+| Parametros totales | no disponible (modelo base wav2vec2-large; el repo pesa 0,6 GB en fp16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana fija de 20 s de audio (320.000 muestras a 16 kHz, 999 fotogramas de 320 muestras) |
-| Tipos de cuantizacion | fp16 (conversión Core ML); no se documentan otras variantes |
-| Idiomas soportados | italiano (`it`) únicamente |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `ctc.mlmodelc/` (Core ML compilado) y `alignment.json` (vocabulario, blank id, delimitador de palabra, stride de fotograma, procedencia) |
-| Entrada | tensor `waveform` float32 `[1, 320000]`, normalizado a media cero y varianza unitaria |
-| Salida | tensor `log_probabilities` float32 `[1, 999, 44]` (log-probabilidades sobre 44 clases) |
-| Tamano del repo | 0,6 GB |
-| Modelo base | `jonatasgrosman/wav2vec2-large-xlsr-53-italian` @ `dab04a3e00d8326052f3fb22a6ff276b822f6131` |
+| Longitud de contexto | ventana fija de 20 s de audio (320000 muestras a 16000 Hz, 999 frames de 320 muestras) |
+| Tipos de cuantizacion | fp16 (conversion Core ML); no se documentan otras |
+| Idiomas soportados | italiano unicamente |
+| Licencia | apache-2.0 |
+| Formato de pesos | Core ML `mlprogram` compilado (`ctc.mlmodelc/`) mas `alignment.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es wav2vec2 en variante large, preentrenada sobre XLS-R 53 (el corpus multilingüe de 56.000 horas que combina Multilingual LibriSpeech, CommonVoice y BABEL) y afinada para italiano por jonatasgrosman con cabecera CTC. El modelo original se entrenó con `pytorch_model.bin` y se distribuye bajo Apache-2.0; el autor de esta ficha no aporta detalles adicionales sobre el dataset de afinamiento, el número de tokens de audio ni si hubo técnicas de regularización o decodificación específicas.
+La arquitectura subyacente es wav2vec2-large, un modelo de reconocimiento de voz que combina un extractor de caracteristicas convolucional con un encoder transformer y una cabeza de clasificacion CTC. El modelo base `jonatasgrosman/wav2vec2-large-xlsr-53-italian` parte de XLS-R 53, el checkpoint multilingue de wav2vec2 preentrenado sobre audio de 53 idiomas, y fue afinado para italiano. La model card de esta conversion no detalla el volumen de datos de ese afinado ni si hubo pasos de RLHF o DPO; esos datos corresponden al modelo original y no se reproducen aqui.
 
-La innovación de esta publicación no está en el entrenamiento, sino en la conversión: se usa `coremltools` en modo mlprogram con precisión fp16 y objetivo macOS 15, se fija una ventana de entrada de 20 segundos (320.000 muestras a 16 kHz) y se compila el artefacto con `xcrun coremlcompiler`. La receta de conversión está en `scripts/spikes/260-forced-alignment/convert_coreml.py` del repositorio de MeetRecord. La salida son log-probabilidades CTC por fotograma, con un stride de 320 muestras, más un `alignment.json` que describe el vocabulario y el `blank id` necesarios para reconstruir la alineación. No se documenta decodificación especulativa, atención lineal ni otras optimizaciones de inferencia más allá del propio runtime de Core ML.
+La innovacion de esta ficha es la conversion, no el entrenamiento. Se realizo con `coremltools` en formato `mlprogram`, precision fp16 y objetivo macOS 15, y se compilo con `xcrun coremlcompiler`. La entrada es un tensor `waveform` float32 de forma `[1, 320000]` con media cero y varianza unitaria, y la salida es `log_probabilities` float32 de forma `[1, 999, 44]` con log-probabilidades. El fichero `alignment.json` aporta el vocabulario, el id de blank, el delimitador de palabra, el stride de frame y la procedencia. La ventana es fija: audios mas largos deben trocearse antes de la inferencia.
 
 ## Capacidades
 
-- Alineación forzada CTC a nivel de palabra: dado un audio y una transcripción, produce log-probabilidades por fotograma que permiten calcular timings de cada palabra.
-- Generación de marcas temporales para backends de transcripción que no las producen (caso de uso original en MeetRecord).
-- Atribución de hablante palabra a palabra cuando se combina con un sistema de diarización.
-- Reconocimiento de voz en italiano como capacidad derivada del modelo base (cabecera CTC sobre vocabulario de 44 clases), aunque el artefacto está empaquetado y documentado para alineación, no como ASR de propósito general.
-- Inferencia nativa en macOS mediante Core ML (Neural Engine / GPU integrada), sin dependencia de PyTorch en el dispositivo.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modalidades distintas del audio.
+- Alineacion forzada CTC: dados un audio y su transcripcion, produce timings a nivel de palabra.
+- Atribucion de hablantes palabra a palabra cuando se combina con un backend de diarizacion.
+- Generacion de subtitulos con marcas temporales precisas para contenido en italiano.
+- Procesamiento de audio en italiano a 16000 Hz dentro de ventanas de 20 segundos.
+- Inferencia nativa en macOS mediante Core ML, sin dependencia de PyTorch en tiempo de ejecucion.
+- No realiza transcripcion autonoma: requiere la transcripcion como entrada.
+- No soporta tool calling, agentes ni razonamiento multi-paso.
 - No soporta otros idiomas distintos del italiano.
 
 ## Casos de uso
 
-- Alineación forzada en aplicaciones de transcripción para macOS: se pasa la ventana de 20 s de audio normalizada y la transcripción al modelo; las log-probabilidades CTC permiten derivar el instante de inicio y fin de cada palabra. Es el caso para el que se publicó el artefacto.
-- Diarización con atribución palabra a palabra: en reuniones o entrevistas, el alineador aporta timings que el motor de diarización cruza con los segmentos de cada hablante, de modo que la transcripción final asigna cada palabra a la persona correcta.
-- Subtitulado y sincronización de transcripciones: los timings por palabra permiten generar subtítulos con marcas precisas o resincronizar un texto ya transcrito con el audio original.
-- Búsqueda y navegación dentro de grabaciones: con marcas temporales por palabra se puede implementar búsqueda por término que salte al instante exacto del audio en el que se pronunció.
-- Edición de audio basada en texto: en herramientas de edición de pódcast o vídeo, los timings permiten cortar, reordenar o eliminar fragmentos seleccionando palabras en la transcripción.
-- Evaluación de calidad de ASR: comparar la alineación del modelo con los timings del transcriptor permite detectar desajustes, palabras omitidas o errores de segmentación en un pipeline de control de calidad.
-- Procesamiento local y privado en macOS: al ejecutarse como modelo Core ML, el audio no necesita salir del dispositivo, lo que encaja en escenarios con requisitos de privacidad (sanidad, legal, grabaciones internas).
+- Subtitulado de video en italiano: se transcribe el audio con un backend ASR y se pasa por este alineador para obtener los tiempos de cada palabra y generar subtitulos sincronizados.
+- Diarizacion con atribucion por palabra: tras separar hablantes, el alineador permite asignar cada palabra del texto a un hablante concreto en entrevistas o reuniones.
+- Post-procesado de transcripciones en macOS: se integra en aplicaciones nativas que ya usan Core ML y necesitan timings que el motor de transcripcion no proporciona.
+- Analisis de locuciones en doblaje y audiodescripcion: permite medir la duracion exacta de cada palabra para ajustar sincronia en produccion audiovisual italiana.
+- Indexacion y busqueda de audio: los timings por palabra permiten construir indices que enlazan terminos del texto con posiciones exactas en el audio.
+- Control de calidad de transcripciones: comparar los timings generados con los esperados ayuda a detectar desalineaciones o errores de segmentacion en pipelines ASR en produccion.
+- Investigacion en fonetica y prosodia: extraer fronteras de palabra alineadas con la senal para estudios sobre habla italiana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye WER, tasas de alineación correcta, latencia ni throughput, y la búsqueda web solo aporta documentación genérica sobre el preentrenamiento XLS-R 53, no métricas de este artefacto.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al ser un modelo Core ML fp16 de aproximadamente 0,6 GB de repositorio, la huella en memoria es del orden de cientos de MB, pero el autor no publica cifras.
-- GPU recomendadas: no aplica en el sentido de GPU discretas; el artefacto está pensado para ejecutarse en hardware Apple (Neural Engine y GPU integrada) bajo macOS 15 o superior, que es el objetivo de compilación declarado.
-- Compatibilidad con GPU de consumo: no está pensado para GPUs NVIDIA ni AMD; el formato `.mlmodelc` solo se ejecuta en el runtime de Core ML de Apple.
-- Opciones de despliegue: Core ML en macOS 15+ (carga del `.mlmodelc` compilado). Para el modelo base en PyTorch existen otras vías (transformers, torchaudio), pero no se documentan para este artefacto.
-- Latencia y throughput: no disponibles. La ventana fija de 20 s y los 999 fotogramas de salida condicionan el coste por invocación, pero no se publican medidas.
+- Inferencia exclusivamente en macOS 15 o superior mediante Core ML; no se documenta soporte en otras plataformas.
+- VRAM estimada: no disponible. El modelo ocupa 0,6 GB en el repositorio, con pesos fp16; el consumo en memoria unificada de Apple Silicon sera del orden de ese tamano mas overhead del runtime.
+- GPU recomendadas: no disponible. Al ser Core ML, se ejecuta sobre las unidades Neural Engine, GPU o CPU de los equipos Apple; no aplica la seleccion de GPUs NVIDIA.
+- Cabe en hardware de consumo Apple Silicon; no se documenta compatibilidad con GPUs de escritorio convencionales.
+- Opciones de despliegue: Core ML (`ctc.mlmodelc` compilado) con `xcrun coremlcompiler`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / ventana | Idioma | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| `giuseppe-trisciuoglio/wav2vec2-xlsr-53-italian-ctc-coreml` | wav2vec2 large + CTC, alineador | no disponible | 20 s fijos | italiano | Apache-2.0 | Core ML mlprogram fp16 |
-| `jonatasgrosman/wav2vec2-large-xlsr-53-italian` | wav2vec2 large + CTC, ASR | no disponible | variable (modelo PyTorch) | italiano | Apache-2.0 | PyTorch (`pytorch_model.bin`) |
-| WAV2VEC2_XLSR53 (torchaudio) | wav2vec2 base preentrenado, sin afinar | no disponible | variable | multilingüe (preentrenamiento) | según torchaudio | PyTorch |
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `giuseppe-trisciuoglio/wav2vec2-xlsr-53-italian-ctc-coreml` | Alineador CTC (Core ML) | Italiano | Ventana fija de 20 s | Apache-2.0 | Hugging Face |
+| `jonatasgrosman/wav2vec2-large-xlsr-53-italian` | ASR wav2vec2 (PyTorch) | Italiano | no disponible | Apache-2.0 | Hugging Face |
+| Otros alineadores CTC basados en wav2vec2 | Alineador CTC | Segun checkpoint | no disponible | Segun checkpoint | no disponible |
 
-La comparación relevante es con el modelo base del que se deriva: misma arquitectura y mismos pesos, pero distinto empaquetado (Core ML frente a PyTorch) y distinto propósito documentado (alineación forzada frente a ASR). No se dispone de datos de rendimiento comparables entre ellos en la información proporcionada.
+La diferencia principal frente al modelo original es el formato y el proposito: el modelo de jonatasgrosman realiza reconocimiento de voz, mientras que esta conversion esta pensada como alineador forzado dentro del ecosistema Apple. No se dispone de datos de rendimiento comparativo entre ambos.
 
 ## Limitaciones y advertencias
 
-- Solo italiano: caracteres fuera del vocabulario (dígitos, símbolos) no se alinean y deben interpolarse por parte del llamador, tal como advierte la model card.
-- Ventana fija de 20 segundos: los audios más largos deben trocearse y gestionarse externamente; no hay contexto variable.
-- No es un transcriptor de propósito general: el artefacto está empaquetado y documentado como alineador forzado CTC, no como ASR listo para producción.
-- Dependencia de plataforma: el formato `.mlmodelc` solo se ejecuta en el runtime de Core ML de Apple con objetivo macOS 15; no es portable a Linux ni Windows.
-- Riesgo de alineación incorrecta en audio ruidoso, con solapamiento de hablantes o con pronunciación alejada del dominio de entrenamiento; no se publican métricas que permitan acotar ese riesgo.
-- Riesgo de sesgo heredado del corpus de afinamiento del modelo base (CommonVoice y similares), cuya composición no se detalla en la información disponible.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene conservar el aviso de licencia y la atribución al modelo original; el autor indica que la conversión se distribuye bajo la misma licencia.
-- Sin datos de benchmarks, latencia ni throughput: cualquier decisión de producción debe basarse en una evaluación propia sobre el dominio objetivo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción más allá de la aplicación declarada por el autor.
+- Solo procesa italiano; texto con caracteres fuera del vocabulario (digitos, simbolos) no se alinea y debe interpolarse en el codigo llamador.
+- Requiere la transcripcion como entrada; no transcribe audio por si mismo.
+- Ventana fija de 20 segundos: los audios mas largos deben segmentarse, lo que puede introducir errores en las fronteras.
+- Dependencia de macOS 15 y Core ML; no es portable a Linux ni a Windows sin reconversion.
+- Riesgo de alineaciones incorrectas en audio con ruido, solapamiento de hablantes o pronunciacion atipica, heredado del modelo base.
+- No se documentan sesgos especificos del modelo base ni del proceso de conversion.
+- Licencia Apache-2.0, que permite uso comercial; conviene conservar el aviso de licencia y la atribucion al modelo original.
+- Repositorio con cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/giuseppe-trisciuoglio/wav2vec2-xlsr-53-italian-ctc-coreml
 - Modelo base: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-italian
-- Documentación de WAV2VEC2_XLSR53 en torchaudio: https://docs.pytorch.org/audio/stable/generated/torchaudio.pipelines.WAV2VEC2_XLSR53.html
-- Documentación de WAV2VEC2_XLSR53 en torchaudio 2.3: https://docs.pytorch.org/audio/2.3/generated/torchaudio.pipelines.WAV2VEC2_XLSR53.html
+- Revision del modelo base citada: `dab04a3e00d8326052f3fb22a6ff276b822f6131`
+- Paper de wav2vec 2.0: no disponible en la informacion proporcionada
+- Paper de XLS-R: no disponible en la informacion proporcionada
+- Documentacion de Core ML y coremltools: no disponible en la informacion proporcionada

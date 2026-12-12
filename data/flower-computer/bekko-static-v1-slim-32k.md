@@ -2,106 +2,108 @@
 
 ## Resumen
 
-bekko-static-v1-slim-32k es un modelo de embeddings estáticos (static embedding) desarrollado por flower-computer como derivado podado del vocabulario de hotchpotch/bekko-static-embedding-v1. No es un transformer: se trata de una tabla de búsqueda de tokens más un mean pooling, con una dimensión de embedding de 1024 y soporte Matryoshka de 32 a 1024 dimensiones. El modelo conserva 32.000 de los 200.000 tokens WordPiece originales, seleccionados por su utilidad para los 14 idiomas de MNanoBEIR.
+bekko-static-v1-slim-32k es un modelo de embeddings estaticos derivado de hotchpotch/bekko-static-embedding-v1 mediante poda de vocabulario. No es un transformer: se trata de una tabla de lookup de tokens seguida de mean pooling, con vectores de 1024 dimensiones y soporte Matryoshka de 32 a 1024 dimensiones. Lo desarrolla flower-computer y su proposito es ofrecer recuperacion semantica multilingue con una huella de memoria y computo minima, apta para entornos con recursos muy limitados.
 
-El objetivo del modelo es ofrecer recuperación semántica multilingüe con un coste computacional y de almacenamiento mínimo: 66 MB en fp16 frente a los 410 MB del modelo base, manteniendo el mismo espacio de embeddings. Esto lo hace adecuado para despliegues en entornos con recursos limitados, aplicaciones embebidas o binarios Rust sin dependencias de Python en tiempo de ejecución.
+La innovacion central es la reduccion del vocabulario WordPiece original de 200.000 tokens a 32.000, seleccionados por su utilidad para los 14 idiomas cubiertos (ingles, arabe, aleman, espanol, frances, italiano, japones, coreano, noruego, portugues, serbio, sueco, tailandes y vietnamita). Esto reduce el tamano del modelo en fp16 a unos 66 MB y elimina la necesidad de inferencia neuronal: la codificacion es una simple media de vectores de tabla.
 
-La relevancia actual del modelo radica en su enfoque de poda de vocabulario guiada por daño esperado, una técnica que permite reducir drásticamente el tamaño de modelos de embeddings estáticos con una pérdida de calidad controlada (aproximadamente 4,4 puntos de nDCG@10 en NanoBEIR-en respecto al modelo completo). Está publicado bajo licencia MIT y es compatible con sentence-transformers y con la crate `encoders` de Rust.
+Es relevante para desarrolladores que necesitan busqueda semantica embebida en aplicaciones, sin GPU y sin dependencias de Python en tiempo de ejecucion, gracias a su integracion con el crate de Rust `encoders`. El coste es una perdida de calidad de recuperacion respecto al modelo fuente, cuantificada en los benchmarks NanoBEIR publicados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Static embedding (token lookup + mean pooling, sin transformer) |
-| Parametros totales | 32.768.000 (32.000 tokens × 1024 dimensiones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp16, int8 (quant-8), int16 (quant-16); dimensiones Matryoshka 32, 64, 256, 512, 1024 |
-| Idiomas soportados | en, ar, de, es, fr, it, ja, ko, no, pt, sr, sv, th, vi |
+| Arquitectura | Embedding estatico (lookup de tokens + mean pooling, sin transformer) |
+| Parametros totales | 32.768.000 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8, int16 (por defecto en el crate), float32; truncado Matryoshka a 512, 256, 128 y 64 dimensiones |
+| Idiomas soportados | en, ar, de, es, fr, it, ja, ko, no, pt, sr, sv, th, vi (14 idiomas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors; tabla embebible en binario Rust |
+| Formato de pesos | safetensors (libreria sentence-transformers); integracion compilada en Rust via crate `encoders` |
 
 ## Arquitectura y entrenamiento
 
-El modelo no emplea una arquitectura transformer. Se compone de una tabla de embeddings de 32.000 × 1024 valores y un tokenizador WordPiece podado. La inferencia consiste en tokenizar el texto, buscar los vectores correspondientes a cada token y promediarlos (mean pooling) para obtener el embedding de la frase. No hay capas de atención, ni FFN, ni mecanismo de contexto posicional.
+El modelo no contiene capas de atencion ni feed-forward: es una tabla de embeddings de tokens de 32.000 entradas por 1024 dimensiones. La codificacion de una frase consiste en tokenizar con WordPiece, buscar el vector de cada token y promediarlos (mean pooling). El soporte Matryoshka permite truncar el vector resultante a anchos menores (512, 256, 128, 64) con perdida gradual de calidad, lo que facilita el almacenamiento y la comparacion a gran escala.
 
-El proceso de construcción del vocabulario se basó en un criterio de "daño esperado por eliminación": cada token se ordenó según su frecuencia en corpus (WebFAQ-v2 y Wikipedia, con peso igual por idioma y ×3 para inglés) multiplicada por la norma de la diferencia entre su vector y la suma de los vectores de los fragmentos en que se descompone al eliminarlo. Se aplicó en rondas (eliminar el 10 % menos útil, re-tokenizar, re-puntuar) hasta alcanzar los 32.000 tokens. Posteriormente se realizó una autodestilación ligera (lr 0.03, 3000 pasos, batch 1024, Adam disperso solo en filas afectadas) con pérdida coseno a 1024, 256 y 64 dimensiones contra los embeddings del modelo completo, sobre párrafos de WebFAQ-v2 y Wikipedia de los idiomas cubiertos. Esta fase recupera entre 1 y 2 puntos de nDCG y mueve aproximadamente el 10 % de la norma de la fila mediana.
-
-Como consecuencia de la reducción de vocabulario, el texto en los idiomas cubiertos se tokeniza en aproximadamente un 21 % más tokens que con el tokenizador original, lo que incrementa proporcionalmente el coste de embedding. Los tokens de caracteres individuales presentes en el corpus se conservan siempre, de modo que el texto en idiomas cubiertos nunca degrada a `[UNK]`. Los idiomas no cubiertos (por ejemplo, chino, ruso, hindi, telugu, tailandés en escrituras no incluidas) tokenizan a caracteres o `[UNK]` y no están soportados.
+No se entrena desde cero: hereda los pesos del modelo base hotchpotch/bekko-static-embedding-v1 y aplica una poda de vocabulario guiada por una metrica de dano esperado. Para cada token se calcula utilidad(t) = frecuencia en corpus × norma de la diferencia entre el vector de t y la suma de vectores de las piezas a las que se re-tokenizaria al eliminarlo. El proceso se ejecuta en rondas (se descarta el 10 % menos util, se re-tokeniza y se re-puntua), con frecuencias derivadas de WebFAQ-v2 y Wikipedia (peso igual por idioma, ingles ×3). Se conservan siempre los tokens especiales y todos los caracteres individuales presentes en el corpus, de modo que el texto en los idiomas cubiertos nunca degrada a `[UNK]`. No se dispone de informacion sobre RLHF, DPO ni datos de ajuste adicionales.
 
 ## Capacidades
 
-- Generación de embeddings de frase para similitud semántica y recuperación de información (retrieval).
-- Extracción de características (feature-extraction) para pipelines de búsqueda semántica.
-- Soporte multilingüe para 14 idiomas: inglés, árabe, alemán, español, francés, italiano, japonés, coreano, noruego, portugués, serbio, sueco, tailandés y vietnamita.
-- Dimensiones Matryoshka: permite truncar el embedding a 512, 256, 64 o 32 dimensiones con pérdida de calidad controlada.
-- Cuantización a int8 e int16 para reducir el tamaño de la tabla.
-- Integración con sentence-transformers mediante `SentenceTransformer`.
-- Integración con Rust mediante la crate `encoders`, que compila el modelo en el binario sin descarga en tiempo de ejecución ni Python.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de embeddings.
+- Generacion de embeddings de frases para similitud semantica y recuperacion de informacion (pipeline sentence-similarity).
+- Extraccion de caracteristicas (feature-extraction) para clasificacion, clustering y deduplicacion de textos.
+- Recuperacion multilingue en 14 idiomas, incluidos arabe, japones, coreano, tailandes y vietnamita.
+- Soporte Matryoshka: un mismo modelo produce vectores de 1024, 512, 256, 128 o 64 dimensiones.
+- Cuantizacion a int8 e int16 en la implementacion Rust, con salida equivalente a la de sentence-transformers.
+- Sin prompts ni prefijos: consultas y documentos se codifican de la misma forma.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un codificador de embeddings.
+- No soporta vision ni audio.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones móviles o embebidas: el modelo pesa 66 MB en fp16 y puede compilarse en un binario Rust, lo que permite realizar búsqueda semántica local sin conexión ni servidor Python, con un coste de memoria mínimo.
-- Deduplicación de documentos multilingües: al generar embeddings de 1024 dimensiones (o truncados a 256), puede compararse por similitud coseno pares de documentos en los 14 idiomas soportados para detectar duplicados o near-duplicates en pipelines de ingesta.
-- Clasificación de textos por similitud a prototipos: se calculan embeddings de frases de referencia por categoría y se asigna la categoría del prototipo más cercano, sin necesidad de entrenar un clasificador adicional.
-- Filtrado de candidatos en sistemas RAG de bajos recursos: el modelo puede actuar como primera etapa de recuperación (retrieval) sobre corpus pequeños o medianos, con latencia muy baja al no requerir forward pass de transformer.
-- Agrupamiento (clustering) de tickets de soporte o reseñas: los embeddings permiten agrupar textos por similitud semántica en los idiomas cubiertos para triaje automático o análisis de temas.
-- Búsqueda en catálogos de productos multilingües: indexación de descripciones de producto en español, francés, alemán, italiano, portugués, etc., con consultas en cualquiera de los idiomas soportados y recuperación por similitud.
-- Sistemas de recomendación basados en contenido: comparación de perfiles de usuario o historiales textuales con descripciones de ítems mediante similitud de embeddings.
-- Detección de plagio o similitud entre textos cortos en entornos con restricciones de memoria, donde un modelo transformer de embeddings no cabría.
+- Busqueda semantica embebida en aplicaciones de escritorio o moviles: el modelo pesa 66 MB en fp16 y puede compilarse dentro del binario con el crate `encoders`, eliminando descargas en tiempo de ejecucion y dependencias de Python.
+- Deduplicacion y clustering de documentos a gran escala: los vectores de 64 o 128 dimensiones permiten almacenar millones de embeddings en memoria y calcular similitudes con producto escalar a bajo coste.
+- Recuperacion aumentada (RAG) en entornos sin GPU: al no requerir inferencia neuronal, la codificacion de consultas y fragmentos se ejecuta en CPU con latencia de microsegundos por frase.
+- Filtrado multilingue de contenidos: cubre 14 idiomas con un unico modelo, util para moderacion o enrutado de tickets en ingles, espanol, aleman, arabe o japones, entre otros.
+- Sistemas de recomendacion de articulos o productos: la similitud entre descripciones y el historial del usuario se calcula con embeddings de 256 dimensiones, reduciendo el coste de almacenamiento un 75 % respecto a 1024.
+- Busqueda en bases de datos vectoriales con restricciones de memoria: la cuantizacion int8 reduce la tabla a una cuarta parte del tamano fp32, adecuada para indices en dispositivos con RAM limitada.
+- Prototipado rapido de pipelines de NLP: la API de sentence-transformers permite integrar el modelo en pocas lineas para tareas de similitud y recuperacion antes de escalar a un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card, medidos con un harness local de recuperación por coseno sobre los datasets Nano de HAKARI-Bench. Las puntuaciones son nDCG@10 × 100 a 1024 dimensiones.
+Resultados de nDCG@10 × 100 a 1024 dimensiones, publicados por el autor:
 
 | Modelo | Vocabulario · tamano fp16 | Idiomas | NanoBEIR-en | MNanoBEIR | NanoMIRACL |
 |---|---|---:|---:|---:|---:|
-| hotchpotch/bekko-static-embedding-v1 | 200k · 410 MB | 40 | 53,71 | 43,71 | 68,03 |
+| hotchpotch/bekko-static-embedding-v1 (fuente) | 200k · 410 MB | 40 | 53,71 | 43,71 | 68,03 |
 | bekko-static-v1-slim-100k | 100k · 205 MB | 25 | 52,91 | 42,98 | 66,53 |
 | bekko-static-v1-slim-75k | 75k · 154 MB | 25 | 52,09 | 42,15 | 64,51 |
 | bekko-static-v1-slim-50k | 50k · 102 MB | 25 | 50,22 | 40,37 | 61,35 |
 | **bekko-static-v1-slim-32k** | 32k · 66 MB | 14 | 49,31 | 39,86 | 49,25 |
-| Este vocabulario sin recuperación (ablación) | 32k · 66 MB | 14 | 48,57 | 39,33 | 47,61 |
 
-La recuperación por autodestilación aporta 0,74 puntos en NanoBEIR-en, 0,53 en MNanoBEIR y 1,64 en NanoMIRACL respecto a la ablación sin recuperación. La caída respecto al modelo base de 200k tokens es de 4,40 puntos en NanoBEIR-en, 3,85 en MNanoBEIR y 18,78 en NanoMIRACL (esta última afectada porque NanoMIRACL incluye idiomas que el modelo de 32k elimina).
+Rendimiento segun el ancho de embedding (nDCG@10 × 100):
+
+| Modelo | 1024 dim | 512 dim | 256 dim | 128 dim | 64 dim |
+|---|---:|---:|---:|---:|---:|
+| NanoBEIR-en (32k) | 49,31 | 48,39 | 46,16 | 42,53 | 36,51 |
+| MNanoBEIR (32k) | 39,86 | 38,88 | 36,85 | 33,12 | 27,50 |
+| NanoMIRACL (32k) | 49,25 | 48,60 | 47,19 | 44,10 | 36,47 |
+
+La caida mas pronunciada se produce en NanoMIRACL (68,03 a 49,25), porque ese benchmark incluye idiomas que el modelo de 32k descarta. En NanoBEIR-en la perdida respecto al fuente es de 4,4 puntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 66 MB en fp16 para la tabla completa a 1024 dimensiones; aproximadamente 33 MB en int8; aproximadamente 16 MB si se trunca a 512 dimensiones en fp16. El modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU. Puede ejecutarse en CPU con latencia muy baja. Cualquier GPU (RTX 3060, RTX 4090, A100, H100) es sobredimensionada para este modelo; la GPU no aporta ventaja significativa frente a CPU en la mayoría de casos.
-- Cabe en consumer GPU: sí, en cualquier GPU con al menos 1 GB de VRAM, e incluso en entornos sin GPU.
-- Opciones de despliegue: sentence-transformers (Python), crate `encoders` de Rust (compilación en binario, con features `dim-512` a `dim-32`, `quant-8`, `quant-16` y `rayon` para batches paralelos). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de embeddings estáticos de este tipo.
-- Latencia y throughput: no se proporcionan cifras concretas en la información disponible. Al ser una operación de lookup y media, la latencia es del orden de microsegundos a milisegundos por frase en CPU, dependiendo de la longitud del texto y del número de tokens (aproximadamente un 21 % más que el tokenizador original).
+- VRAM estimada: inferior a 1 GB en cualquier configuracion; el modelo en fp16 ocupa unos 66 MB y en int8 aproximadamente 16 MB.
+- GPU: no requiere GPU. Puede ejecutarse en CPU con latencia de microsegundos por frase al ser un lookup de tabla y un promedio.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090) e incluso en dispositivos embebidos o moviles.
+- Despliegue: sentence-transformers (Python), crate `encoders` de Rust con compilacion en tiempo de build, y cualquier runtime que cargue safetensors. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
+- Latencia y throughput: no se publican cifras concretas; al no haber operaciones matriciales por token, el coste dominante es la tokenizacion y el promedio de vectores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | NanoBEIR-en | MNanoBEIR | Licencia | Tamaño fp16 |
-|---|---|---:|---:|---:|---:|---|---:|
-| **bekko-static-v1-slim-32k** | 32,77 M | no disponible | 14 | 49,31 | 39,86 | MIT | 66 MB |
-| bekko-static-v1-slim-50k | 51,2 M (aprox.) | no disponible | 25 | 50,22 | 40,37 | MIT | 102 MB |
-| bekko-static-v1-slim-100k | 102,4 M (aprox.) | no disponible | 25 | 52,91 | 42,98 | MIT | 205 MB |
-| hotchpotch/bekko-static-embedding-v1 | 204,8 M (aprox.) | no disponible | 40 | 53,71 | 43,71 | no disponible | 410 MB |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | NanoBEIR-en |
+|---|---|---:|---:|---|---:|
+| bekko-static-v1-slim-32k | 32,8 M | no disponible | 14 | MIT | 49,31 |
+| bekko-static-v1-slim-50k | no disponible (50k vocab) | no disponible | 25 | MIT | 50,22 |
+| bekko-static-v1-slim-100k | no disponible (100k vocab) | no disponible | 25 | MIT | 52,91 |
+| hotchpotch/bekko-static-embedding-v1 | no disponible (200k vocab) | no disponible | 40 | no disponible | 53,71 |
 
-No se dispone de datos de benchmarks de modelos transformer de embeddings comparables (por ejemplo, familia E5, BGE o GTE) en la información proporcionada, por lo que la comparación se limita a los miembros de la misma familia.
+La comparativa con codificadores transformer (por ejemplo, familia E5 o BGE) no esta disponible en la informacion proporcionada; la diferencia cualitativa es que aquellos requieren inferencia neuronal y este modelo no.
 
 ## Limitaciones y advertencias
 
-- Solo soporta 14 idiomas. El texto en otros idiomas (chino, ruso, hindi, coreano no incluido, etc.) se tokeniza a caracteres o `[UNK]` y produce embeddings de baja calidad.
-- La calidad de recuperación es inferior a la del modelo base: 4,40 puntos menos en NanoBEIR-en y 3,85 en MNanoBEIR. En NanoMIRACL la caída es de 18,78 puntos, en parte porque ese benchmark incluye idiomas que este modelo elimina.
-- El texto en idiomas cubiertos se tokeniza en aproximadamente un 21 % más tokens que con el tokenizador original, lo que incrementa el coste de embedding proporcionalmente.
-- Al ser un modelo de embeddings estáticos, no captura orden de palabras ni contexto sintáctico más allá del promedio de vectores de tokens; es inherentemente menos expresivo que un transformer para tareas que requieren composicionalidad semántica fina.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí puede producir similitudes engañosas en textos ambiguos o con vocabulario fuera del dominio de entrenamiento.
-- No se han publicado análisis de sesgos en la información disponible.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución, sin restricciones adicionales conocidas.
-- El modelo fue creado en noviembre de 2026 según los metadatos de Hugging Face; verificar la fecha real de publicación si es relevante para producción.
-- No se especifica la longitud máxima de secuencia soportada; el mean pooling sobre secuencias largas puede diluir la señal semántica.
+- Solo soporta los 14 idiomas indicados; el texto en otros idiomas se tokeniza a caracteres o `[UNK]` porque sus piezas de escritura fueron eliminadas.
+- La calidad de recuperacion es inferior a la del modelo fuente: 49,31 frente a 53,71 en NanoBEIR-en y 49,25 frente a 68,03 en NanoMIRACL.
+- Al ser un modelo estatico, no captura contexto posicional ni interacciones entre tokens mas alla del promedio; el orden de las palabras no influye en el embedding.
+- No genera texto ni razona: no es adecuado para tareas generativas, agentes o tool calling.
+- Riesgo de alucinacion no aplica en sentido generativo, pero la similitud semantica puede producir falsos positivos en textos con vocabulario compartido y significado distinto.
+- La licencia MIT permite uso comercial sin restricciones conocidas; no se indican clausulas adicionales.
+- No se publican datos sobre sesgos; al derivar de un corpus web (WebFAQ-v2 y Wikipedia), puede heredar sesgos de esas fuentes.
+- La longitud de contexto no esta documentada; el truncado de secuencias depende de la implementacion de sentence-transformers.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flower-computer/bekko-static-v1-slim-32k
 - Modelo base: https://huggingface.co/hotchpotch/bekko-static-embedding-v1
-- Colección de la familia slim: https://huggingface.co/collections/flower-computer/bekko-static-v1-slim-6aecc3d4969e7752c8a5074f
-- Crate `encoders` en crates.io: https://crates.io/crates/encoders
-- Repositorio GitHub de `encoders`: https://github.com/flowercomputers/encoders
-- HAKARI-Bench (datasets de evaluación): https://huggingface.co/hakari-bench
+- Coleccion de la familia slim: https://huggingface.co/collections/flower-computer/bekko-static-v1-slim-6aecc3d4969e7752c8a5074f
+- Crate de Rust `encoders`: https://crates.io/crates/encoders
+- Repositorio del crate: https://github.com/flowercomputers/encoders

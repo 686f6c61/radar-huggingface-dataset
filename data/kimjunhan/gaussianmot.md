@@ -2,56 +2,58 @@
 
 ## Resumen
 
-GaussianMOT es un checkpoint de investigación para detección 3D de objetos y seguimiento multiobjeto (MOT) conjuntos sobre una representación BEV gaussiana construida a partir de la fusión de cámaras y radar. Lo desarrolla el usuario kimjunhan y se publica bajo licencia Apache 2.0. El modelo aborda el problema clásico de percepción en conducción autónoma: detectar y mantener la identidad de los objetos (vehículos, peatones, etc.) en el espacio 3D a partir de sensores heterogéneos, empleando *Gaussian splatting* como mecanismo de codificación del espacio BEV en lugar de las rejillas densas habituales.
+GaussianMOT es un modelo de deteccion 3D de objetos y seguimiento multiobjeto (MOT) en entornos de conduccion autonoma, desarrollado por kimjunhan. A diferencia de los modelos de lenguaje, se trata de un sistema de vision por computador que fusiona camaras y radar sobre una representacion Gaussian BEV (Bird's Eye View), es decir, una vista cenital construida con Gaussian splatting. El modelo resuelve el problema conjunto de detectar objetos en 3D y mantener su identidad a lo largo del tiempo en secuencias de nuScenes.
 
-El repositorio contiene únicamente los pesos del checkpoint correspondiente al final de la época 24 de entrenamiento (fichero `gaussianmot_epoch23.ckpt`, 368 MB, `state_dict` sin estado del optimizador). Se entrenó y evalúa sobre el dataset nuScenes, con 6 cámaras y 5 radares como entrada a resolución 448×800.
+La relevancia del modelo radica en su enfoque de fusion camera-radar mediante Gaussian splatting, una alternativa a las representaciones BEV clasicas basadas en rejillas densas. El repositorio incluye tres checkpoints (modelo del paper, modelo reentrenado con correcciones de etiquetas y un checkpoint de warm-start para la fusion sin cabeza de tracking), todos en formato PyTorch `state_dict`.
 
-Es relevante ahora porque explora una línea emergente: sustituir las rejillas BEV discretas por primitivas gaussianas diferenciables para la fusión multimodal, lo que puede reducir el coste computacional y mejorar la resolución espacial efectiva. No obstante, se trata de un artefacto de investigación con métricas modestas (mAP 35.0, NDS 42.5 en nuScenes val) y sin pipeline de Hugging Face asociado.
+El modelo procesa 6 camaras y 5 radares con una entrada de 448x800 pixeles y alcanza 6.5 FPS en una RTX 3090 con batch size 1. Esta publicado bajo licencia Apache 2.0 y esta orientado a investigacion en percepcion para conduccion autonoma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detección y tracking 3D sobre BEV gaussiano con fusión cámara-radar (Gaussian splatting) |
+| Arquitectura | Fusion camera-radar sobre Gaussian BEV con cabezas de deteccion 3D y tracking |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de percepción, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (modelo de percepcion, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (checkpoints en precision de entrenamiento, PyTorch 2.4.1 + CUDA 11.8) |
+| Idiomas soportados | no aplica (modelo de vision, sin capacidades linguisticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint `.ckpt` (PyTorch, `state_dict` únicamente) |
+| Formato de pesos | PyTorch checkpoint (`.ckpt` con `state_dict` unicamente, sin estado del optimizador) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un codificador de imágenes multi-cámara (6 cámaras) con retornos de radar (5 radares) para construir una representación BEV basada en gaussianas, sobre la cual se realizan de forma conjunta las tareas de detección 3D y asociación temporal para tracking. El uso de *Gaussian splatting* implica primitivas gaussianas con parámetros posicionales y de covarianza que se proyectan y densifican en el plano BEV. Durante la inferencia, el proceso de densificación aplica desplazamientos aleatorios, por lo que los resultados dependen de la semilla (`eval_seed`, por defecto 0) y pueden variar en el último dígito.
+GaussianMOT es un modelo de percepcion para conduccion autonoma que combina informacion de 6 camaras y 5 radares en una representacion Gaussian BEV. La arquitectura emplea Gaussian splatting para construir la vista cenital, sobre la que operan una cabeza de deteccion 3D y una cabeza de tracking. El checkpoint `fusion_warmstart.ckpt` contiene el modulo de fusion camera-radar sin la cabeza de tracking, lo que permite reutilizarlo como inicializacion (`warm_start_path`) para entrenamientos posteriores.
 
-El entrenamiento se realizó sobre nuScenes durante al menos 24 épocas; el checkpoint publicado corresponde al final de la época 24. No se especifican en la información disponible el número de tokens ni la composición exacta del dataset más allá de nuScenes, ni si se emplearon técnicas de refinamiento como RLHF/DPO (no aplicables en este dominio). Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal.
+El entrenamiento se realizo sobre el dataset nuScenes. El modelo del paper corresponde al final de la 24a epoca de entrenamiento (checkpoint `gaussianmot_epoch23`). Existe un segundo checkpoint (`gaussianmot_retrained_epoch23`) que incorpora 24 epocas adicionales con dos correcciones en las etiquetas de entrenamiento, documentadas en el README del codigo como "Post-submission update". El entorno de construccion de los checkpoints es PyTorch 2.4.1 con CUDA 11.8 sobre una RTX 3090. No se especifican en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables a este tipo de modelo).
+
+Una particularidad tecnica es que el proceso de densificacion aplica desplazamientos aleatorios en inferencia, por lo que los resultados dependen de la semilla (`eval_seed`, por defecto 0) en el ultimo digito.
 
 ## Capacidades
 
-- Detección 3D de objetos en escenas de conducción (cajas 3D con posición, dimensiones y orientación).
-- Seguimiento multiobjeto con asociación de identidades a lo largo del tiempo (métricas AMOTA, AMOTP, ID-S).
-- Fusión multimodal cámara-radar sobre una representación BEV gaussiana.
-- Estimación de velocidad y atributos (mAVE, mAAE).
-- Procesamiento de entrada a resolución 448×800 con 6 cámaras y 5 radares.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
-- No dispone de modo *thinking*, visión general, audio ni otras capacidades fuera del dominio de percepción 3D.
+- Deteccion 3D de objetos en escenas de conduccion autonoma sobre nuScenes.
+- Seguimiento multiobjeto (MOT) con mantenimiento de identidades a lo largo de secuencias.
+- Fusion de 6 camaras y 5 radares en una representacion Gaussian BEV.
+- Estimacion de atributos de objetos: traslacion (mATE), escala (mASE), orientacion (mAOE), velocidad (mAVE) y atributos (mAAE).
+- Regla de atributos configurable (`attr_rule=standard`) que etiqueta vehiculos a 0.2 m/s o menos como aparcados.
+- Post-procesamiento ajustable mediante parametros de NMS circular (`nms_circle_radii`, `nms_rescale_factors`) y umbral de inicializacion del tracker (`init_score_thr`).
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Percepción en vehículos autónomos: el modelo puede integrarse en la pila de percepción para detectar y seguir vehículos y peatones en tiempo real a partir de cámaras y radar, aprovechando la fusión multimodal para robustez ante condiciones de iluminación adversas.
-- Investigación en representaciones BEV: sirve como línea base reproducible para comparar rejillas BEV densas frente a BEV gaussiano en tareas de detección y tracking, con métricas públicas sobre nuScenes val.
-- Desarrollo de sistemas ADAS: puede emplearse para prototipar funciones de alerta de colisión y seguimiento de objetos cercanos, usando la salida de cajas 3D y velocidades estimadas.
-- Evaluación de fusión cámara-radar: útil para estudiar el impacto del radar en la precisión de localización (mATE 0.539) y velocidad (mAVE 0.511) frente a configuraciones solo-cámara.
-- Benchmarking de tracking multiobjeto: con AMOTA 0.348 e ID-S 897, permite comparar algoritmos de asociación temporal y estudiar la degradación de identidad en escenas densas.
-- Análisis de escenarios nuScenes: al estar entrenado y evaluado sobre nuScenes, facilita experimentos reproducibles sobre secuencias urbanas concretas y análisis de errores por clase de objeto.
-- Docencia y formación: como checkpoint ligero (368 MB) con instrucciones de evaluación claras, es adecuado para prácticas sobre percepción 3D y fusión de sensores en entornos con una sola GPU.
+- Investigacion en percepcion para conduccion autonoma: el modelo sirve como base para experimentos de fusion camera-radar sobre nuScenes, con checkpoints listos para evaluar mediante `tools/evaluate.py` y comparar configuraciones de post-procesamiento.
+- Deteccion 3D en tiempo casi real: con 6.5 FPS en una RTX 3090 y batch size 1, es adecuado para prototipos de percepcion en vehiculos o bancos de pruebas que no requieran tiempo real estricto.
+- Seguimiento de objetos en secuencias: la cabeza de tracking permite mantener identidades de vehiculos y peatones a lo largo de frames, util para analisis de trayectorias y comportamiento en datasets de conduccion.
+- Inicializacion de nuevos entrenamientos: el checkpoint `fusion_warmstart.ckpt` actua como `warm_start_path` para entrenar variantes del modelo sin partir de cero, reduciendo coste computacional.
+- Estudio de representaciones Gaussian BEV: el modelo permite evaluar el rendimiento de Gaussian splatting frente a rejillas BEV clasicas en tareas de deteccion y tracking.
+- Validacion de pipelines de fusion multimodal: util para comparar la contribucion de camaras y radares en escenarios de nuScenes con condiciones variadas.
+- Reproduccion de resultados academicos: los SHA-256 publicados y los comandos de evaluacion permiten reproducir las cifras del paper y las post-submission con post-procesamiento ajustado.
 
 ## Benchmarks y rendimiento
 
-Resultados en nuScenes val (semilla de inferencia 0), según la model card:
+Resultados en nuScenes val con semilla de inferencia 0. Modelo del paper con ajustes de evaluacion del paper (tablas I y II):
 
-| Detección | Valor | Tracking | Valor |
+| Deteccion | Valor | Tracking | Valor |
 |---|---|---|---|
 | mAP | 35.0 | AMOTA | 0.348 |
 | NDS | 42.5 | AMOTP | 1.31 |
@@ -61,39 +63,49 @@ Resultados en nuScenes val (semilla de inferencia 0), según la model card:
 | mAVE | 0.511 | | |
 | mAAE | 0.465 | | |
 
-Rendimiento de inferencia: 6.5 FPS en una RTX 3090 con batch size 1. No se proporcionan comparaciones con otros modelos en la información disponible.
+Resultados post-submission (`attr_rule=standard`, post-procesamiento ajustado seleccionado sobre el split de validacion):
+
+| Checkpoint | Post-proc. | mAP | NDS | mAOE | mAVE | AMOTA | AMOTP | Recall | ID-S |
+|---|---|---|---|---|---|---|---|---|---|
+| `gaussianmot_epoch23` | paper | 35.0 | 44.7 | 0.681 | 0.511 | 0.348 | 1.31 | 0.411 | 897 |
+| `gaussianmot_epoch23` | tuned | 38.0 | 46.3 | 0.677 | 0.507 | 0.389 | 1.23 | 0.462 | 1084 |
+| `gaussianmot_retrained_epoch23` | paper | 34.5 | 46.5 | 0.617 | 0.428 | 0.356 | 1.32 | 0.437 | 927 |
+| `gaussianmot_retrained_epoch23` | tuned | 37.1 | 48.0 | 0.607 | 0.424 | 0.397 | 1.25 | 0.454 | 980 |
+
+No se han publicado en la informacion disponible resultados comparativos frente a otros modelos de referencia de nuScenes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint ocupa 368 MB en disco y el modelo requiere cargar además el codificador de imágenes y el pipeline de evaluación, por lo que se recomienda al menos 8-12 GB de VRAM (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: RTX 3090 (medida reportada de 6.5 FPS); se espera funcionamiento en GPUs consumer de gama alta (RTX 4090, RTX 3090) y GPUs de datacenter (A100, H100) con mayor throughput, aunque no se publican cifras para estas.
-- Cabe en GPU consumer: sí, al menos en RTX 3090 según la medición oficial; en GPUs con menos VRAM no está confirmado.
-- Opciones de despliegue: evaluación mediante `tools/evaluate.py` del repositorio oficial de GitHub; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: 6.5 FPS con batch size 1 en RTX 3090 (aproximadamente 154 ms por frame).
+- VRAM estimada para inferencia: no disponible de forma explicita; los checkpoints ocupan entre 288 MB y 368 MB en disco, pero el consumo en GPU incluye el modelo completo y las activaciones de 6 camaras y 5 radares.
+- GPU de referencia: RTX 3090 (entorno de entrenamiento y evaluacion documentado), con 6.5 FPS a batch size 1 y entrada 448x800.
+- GPU recomendadas: RTX 3090 como minimo documentado; GPUs de mayor VRAM (A100, H100) no estan verificadas en la informacion disponible.
+- Cabe en GPU consumer: si, al menos en RTX 3090 segun la model card.
+- Opciones de despliegue: evaluacion mediante `tools/evaluate.py` del repositorio de codigo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: 6.5 FPS en RTX 3090 con batch size 1.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparación con otros modelos en la información proporcionada. No obstante, por categoría (detección 3D y tracking con fusión cámara-radar sobre nuScenes) cabría comparar con propuestas como BEVFormer, BEVFusion o CenterPoint, pero no se han incluido sus métricas en la documentación disponible, por lo que la comparación cuantitativa no está disponible.
+No se dispone en la informacion proporcionada de datos de benchmarks de modelos comparables de deteccion 3D y tracking sobre nuScenes con fusion camera-radar y Gaussian BEV. Por tanto, la comparativa cuantitativa se indica como no disponible.
 
-| Modelo | Parámetros | Contexto | mAP (nuScenes val) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GaussianMOT | no disponible | no aplica | 35.0 | Apache 2.0 | Hugging Face + GitHub |
-| Alternativas (BEVFormer, BEVFusion, CenterPoint) | no disponible | no aplica | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GaussianMOT | no disponible | no aplica | Apache 2.0 | Hugging Face y GitHub |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Métricas modestas: mAP 35.0 y NDS 42.5 en nuScenes val están por debajo de los mejores modelos publicados en detección 3D, lo que limita su uso en producción sin mejoras.
-- Solo checkpoint: el repositorio contiene únicamente `state_dict` sin estado del optimizador, por lo que no permite reanudar el entrenamiento directamente.
-- Dependencia de la semilla: la densificación gaussiana introduce desplazamientos aleatorios en inferencia, de modo que los resultados varían en el último dígito según `eval_seed`; la reproducibilidad exacta requiere fijar la semilla.
-- Dominio restringido: entrenado exclusivamente con nuScenes (escenas urbanas de Singapur y Boston), por lo que la generalización a otras ciudades, condiciones meteorológicas o sensores distintos no está validada.
-- Sin pipeline de Hugging Face ni idiomas declarados: no es un modelo de lenguaje y no ofrece API estándar de `transformers`.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y detecciones espurias en escenas con oclusión o radar ruidoso.
-- Sesgos conocidos: no documentados por el autor; cabe esperar sesgos derivados de la distribución de clases y geografía de nuScenes.
-- Licencia Apache 2.0: permite uso comercial con atribución, pero el autor no ofrece garantías ni soporte; el uso en producción requiere validación propia.
-- Sin datos de cuantización ni de despliegue en entornos de bajos recursos, lo que dificulta su integración en sistemas embebidos.
+- Modelo de percepcion, no de lenguaje: no genera texto ni soporta conversacion, tool calling ni agentes.
+- Entrenado exclusivamente sobre nuScenes: su generalizacion a otros datasets o dominios de sensores no esta documentada.
+- Los resultados dependen de la semilla de evaluacion (`eval_seed`) en el ultimo digito debido a los desplazamientos aleatorios en la densificacion.
+- El post-procesamiento ajustado se selecciono sobre el split de validacion, lo que puede introducir sobreajuste a esa particion.
+- El modelo del paper y el reentrenado difieren en las etiquetas de entrenamiento; las cifras no son directamente intercambiables entre checkpoints.
+- Rendimiento de 6.5 FPS en RTX 3090: insuficiente para tiempo real estricto en muchos sistemas de conduccion.
+- No se documentan sesgos especificos, pero al entrenarse en nuScenes hereda los sesgos de distribucion de ese dataset (ciudades, condiciones meteorologicas y de iluminacion concretas).
+- Riesgo de alucinacion no aplica en el sentido linguistico, pero si existe riesgo de detecciones falsas positivas o perdida de identidad en tracking (ID-S de 897 a 1084 segun configuracion).
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda verificar las condiciones de los datos de nuScenes subyacentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kimjunhan/GaussianMOT
-- Repositorio de código: https://github.com/KimJunHan/GaussianMOT
-- Dataset nuScenes: https://www.nuscenes.org/
+- Codigo: https://github.com/KimJunHan/GaussianMOT
+- Dataset: nuScenes (https://www.nuscenes.org/)

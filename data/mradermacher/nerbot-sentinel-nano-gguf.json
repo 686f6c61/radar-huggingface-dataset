@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "mradermacher/nerbot-sentinel-nano-GGUF",
+  "slug": "mradermacher-nerbot-sentinel-nano-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/nerbot-sentinel-nano-GGUF",
+  "created_at": "2026-12-12T10:08:13.000Z",
+  "updated_at": "2026-12-12T10:23:31.000Z",
+  "license": "nerdados-community-license",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en",
+    "pt",
+    "es",
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "nerbot",
+    "cybersecurity",
+    "sentinel",
+    "granite-vision",
+    "edge",
+    "mobile",
+    "multimodal",
+    "vllm",
+    "en",
+    "pt",
+    "es",
+    "fr",
+    "base_model:nerdados/nerbot-sentinel-nano",
+    "base_model:quantized:nerdados/nerbot-sentinel-nano",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3402836480,
+  "parameters_human": "3.40B",
+  "storage_bytes": 32488356672,
+  "storage_human": "32.5 GB",
+  "context_length": 131072,
+  "base_model": "nerdados/nerbot-sentinel-nano",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mradermacher/Qwen3-30B-A3B-abliterated-GGUF · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF",
+      "snippet": "Instructions to use mradermacher/Qwen3-30B-A3B-abliterated-GGUF with libraries, inference providers, notebooks, and local apps. …Read more"
+    },
+    {
+      "title": "mradermacher · GitHub",
+      "url": "https://github.com/mradermacher",
+      "snippet": "Contribution activity December 2026 mradermacher has no activity yet for this period."
+    },
+    {
+      "title": "mradermacher/model_requests · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/model_requests",
+      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Mradermacher - Find Top AI Models on Hugging Face",
+      "url": "https://www.aimodels.fyi/creators/huggingFace/mradermacher",
+      "snippet": "Nov 22, 2026 · Overview A static GGUF quantization of the Qwen3.8-9B-Distill-uncensored-heretic model, maintained by …Read more"
+    }
+  ]
+}

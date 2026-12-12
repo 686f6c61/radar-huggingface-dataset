@@ -2,98 +2,118 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 Nano para iOS y macOS es un port no oficial del modelo de reconocimiento automatico del habla CohereLabs/cohere-transcribe-2.0-nano, exportado por el usuario mmimazin al motor cohere-metal para ejecutarse integramente en la GPU Metal de un iPhone o de un Mac con Apple Silicon. El objetivo es permitir transcripcion de voz en el dispositivo, sin conexion de red una vez descargados los ficheros, en 14 idiomas mas deteccion automatica del idioma. No se ha reentrenado ni podado nada: los pesos originales de Cohere se convierten a fp16 y se reordenan para los kernels de Metal.
+Cohere Transcribe 2.0 Nano iOS es un port no oficial del modelo de reconocimiento automatico del habla Cohere Transcribe 2.0 Nano de Cohere Labs, exportado para el motor cohere-metal y optimizado para ejecutarse integramente en la GPU de un iPhone o de un Mac con Apple Silicon. El modelo original es un sistema ASR multilingue que cubre 14 idiomas mas deteccion automatica, y este port lo empaqueta en un formato binario propio (weights.bin en fp16, index.json y vocab.json) que las kernels Metal del motor pueden consumir directamente sin dependencias de red una vez descargado.
 
-El paquete consta de tres ficheros (pesos en fp16 de 886 MB, un index.json con offsets, configuracion y prompts de decodificacion por idioma, y un vocab.json del tokenizer) que suman aproximadamente 0,9 GB. El mismo conjunto de ficheros funciona tanto en iOS 26 como en macOS 26 sobre Apple Silicon, lo que simplifica el despliegue de una app que comparte motor entre movil y escritorio. Es relevante para desarrolladores que necesitan ASR privado, de baja latencia y sin coste por peticion en aplicaciones moviles.
+El repositorio ofrece tres variantes de tamano: los pesos completos en la raiz (913 MB, ~1.042 MB de memoria GPU), una version de 8 bits (485 MB, ~589 MB) pensada como opcion por defecto para iPhone, y una version compacta (210 MB, ~254 MB) para presupuestos de memoria o descarga muy ajustados. Las tres mantienen una precision muy similar en LibriSpeech (1,82% / 3,45% WER en la raiz, 1,82% / 3,47% en 8 bits, 1,84% / 3,56% en compacta).
 
-La precision medida en LibriSpeech test-clean es de 1,77 % WER con el decodificador a 4 bits, identica practicamente al 1,78 % del codigo PyTorch de Cohere, pero con una velocidad de 397x RTFx frente a 67x, es decir, unas 5,9 veces mas rapido. En un iPhone 14 Pro Max procesa ventanas de 30 segundos en 365 ms (82x tiempo real) con un consumo de memoria de unos 194 MB tras el uso.
+La relevancia actual de este modelo radica en que demuestra que un ASR de calidad competitiva puede ejecutarse en dispositivo con latencias de decenas de milisegundos y sin conexion, algo critico para aplicaciones de privacidad, accesibilidad y asistentes de voz offline. Es un port no afiliado a Cohere, mantenido por el usuario mmimazin, con licencia Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Cohere Transcribe 2.0 Nano; exportado para kernels Metal del motor cohere-metal) |
+| Arquitectura | no disponible (modelo base Cohere Transcribe 2.0 Nano; exportado para kernels Metal) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | ventanas de audio de hasta 30 s por llamada |
-| Tipos de cuantizacion | fp16 para los pesos principales, fp32 para unos pocos tensores pequenos; decodificador a 4 bits u 8 bits en el motor |
-| Idiomas soportados | arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino, mas deteccion automatica |
-| Licencia | Apache 2.0 (modelo); motor cohere-metal bajo licencia MIT |
-| Formato de pesos | binario propietario del motor (`weights.bin`), mas `index.json` y `vocab.json`; no es safetensors ni GGUF |
+| Tipos de cuantizacion | fp16 (raiz), encoder q8 + decoder q4 (8bit), encoder q3 + decoder q4 (compact-200mb) |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) + auto-deteccion |
+| Licencia | apache-2.0 |
+| Formato de pesos | weights.bin (fp16, algunos tensores en fp32) + index.json + vocab.json; formato de exportacion 2 |
 
 ## Arquitectura y entrenamiento
 
-La model card de este port no describe la arquitectura interna del modelo base: solo indica que procede de CohereLabs/cohere-transcribe-2.0-nano y que los pesos se convierten a fp16 y se reordenan para los kernels de Metal del motor cohere-metal, sin reentrenamiento ni poda. No se detalla el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens de audio ni si hubo RLHF o DPO. El tag `cohere_asr_v2` sugiere una segunda generacion del sistema ASR de Cohere, pero no se aportan mas detalles tecnicos.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Cohere Transcribe 2.0 Nano en la documentacion proporcionada; el repositorio unicamente describe el proceso de exportacion y cuantizacion. El modelo original se distribuye a traves de Cohere Labs, y este port no reentrena ni poda los pesos: la raiz convierte los pesos a fp16 y los reordena para las kernels Metal, mientras que las carpetas 8bit y compact-200mb aplican cuantizacion post-entrenamiento con las herramientas del motor cohere-metal (commit e7611be).
 
-La innovacion relevante de este repositorio no esta en el modelo sino en el formato de exportacion y el motor de inferencia. El formato 2 de `index.json` incluye un prompt de decodificacion por idioma y por modo, con claves del tipo `<idioma>.<modo>` (por ejemplo `fr.clean` o `auto.verbatim`), mientras que las claves sin prefijo (`clean`, `verbatim`) corresponden al ingles y mantienen compatibilidad con motores que solo entienden el formato 1. El motor usa operaciones tensoriales de Metal 4, lo que excluye Macs Intel y el simulador de iOS.
+La variante compacta se calibro sobre 160 clips de LibriSpeech dev-clean (CC BY 4.0). El export en formato 2 incluye prompts de decoder para cada idioma y para auto-deteccion, indexados como `<lang>.<mode>` (por ejemplo `fr.clean`, `auto.verbatim`), con las claves `clean` y `verbatim` sin prefijo reservadas para ingles por compatibilidad con motores de formato 1. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en 14 idiomas: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
-- Deteccion automatica del idioma cuando no se especifica uno.
-- Dos modos de salida: `clean` (texto limpio) y `verbatim` (transcripcion literal), con prompts especificos por idioma.
-- Procesamiento de audio de 16 kHz mono en Float32, en fragmentos de hasta 30 segundos por llamada.
-- Ejecucion completamente en el dispositivo, sin red, una vez descargados los ficheros.
-- Funcionamiento en iPhone, iPad (iOS 26) y Mac con Apple Silicon (macOS 26).
-- No se documentan capacidades de traduccion, diarizacion de hablantes, marcas de tiempo por palabra ni tool calling.
+- Reconocimiento automatico del habla (speech-to-text) en 14 idiomas: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
+- Deteccion automatica de idioma ademas de seleccion manual por codigo de idioma.
+- Dos modos de decodificacion: `clean` y `verbatim`, con prompts especificos por idioma.
+- Marcas de tiempo a nivel de palabra en la variante raiz y en la de 8 bits; la variante compacta no las soporta todavia.
+- Procesamiento de audio de hasta 30 segundos por llamada, con entrada de muestras Float32 mono a 16 kHz.
+- Ejecucion completamente offline una vez descargados los pesos, sin llamadas de red.
+- Inferencia en GPU Metal 4 con tensor ops, tanto en iOS como en macOS.
 
 ## Casos de uso
 
-- Notas de voz en apps moviles: el motor transcribe fragmentos de 3 a 5 segundos en unos 100 ms en un iPhone 14 Pro Max, lo que permite mostrar texto en tiempo casi real mientras el usuario habla, sin enviar audio a un servidor.
-- Subtitulado local de reuniones o clases: con ventanas de 30 segundos procesadas en 365 ms, se puede generar transcripcion por bloques de una grabacion larga en el propio dispositivo, manteniendo la privacidad del contenido.
-- Dictado multilingue en una app de productividad: la deteccion automatica y los 14 idiomas permiten al usuario alternar entre espanol, ingles o frances sin configuracion manual, usando el prompt de idioma adecuado.
-- Asistentes de voz offline: al no requerir red y consumir unos 194 MB de memoria tras el uso, encaja en apps de asistencia personal que deben funcionar en modo avion o en entornos sin cobertura.
-- Transcripcion en macOS para herramientas de escritorio: el mismo paquete de ficheros se usa en un Mac con Apple Silicon, lo que permite compartir motor entre la version movil y la de escritorio de una aplicacion de actas o entrevistas.
-- Prototipado rapido de funciones de voz en iOS: el ejemplo en Swift (`Engine(folder:)` y `engine.transcribe(samples, language:mode:)`) permite integrar ASR en un proyecto con pocas lineas y evaluar calidad antes de invertir en infraestructura.
-- Procesamiento por lotes de audios cortos en local: con 397x RTFx en un M5 Pro, se pueden transcribir horas de clips de prueba en minutos sin coste de API, util para validar pipelines de datos.
+- Transcripcion offline en aplicaciones iOS: una app de notas de voz puede transcribir grabaciones de hasta 30 s por pasada en el propio dispositivo, sin enviar audio a servidores, lo que simplifica el cumplimiento de RGPD y reduce costes de infraestructura.
+- Subtitulado en tiempo real de reuniones o clases: con latencias de unos 100 ms para clips de 3 a 5 s en un iPhone 14 Pro Max, el modelo puede alimentar un pipeline de subtitulos en vivo con la variante de 8 bits como opcion por defecto.
+- Asistentes de voz y comandos por voz: la deteccion automatica de idioma y los 14 idiomas soportados permiten construir interfaces conversacionales multilingues que funcionan sin conexion en dispositivos Apple.
+- Accesibilidad: transcripcion de conversaciones cara a cara o de contenido multimedia para personas con discapacidad auditiva, ejecutandose localmente y preservando la privacidad del audio.
+- Dictado en aplicaciones de productividad para macOS: los pesos completos en la raiz ofrecen 1,77% WER en LibriSpeech test-clean con 397x RTFx en un M5 Pro, adecuado para dictado de alta precision en Mac.
+- Procesamiento por lotes de archivos de audio en Mac: la velocidad de 397x RTFx permite transcribir horas de audio en minutos en un Apple Silicon, util para archivar entrevistas o generar transcripciones de podcasts.
+- Prototipado de investigacion en ASR on-device: el repositorio facilita comparar configuraciones de cuantizacion (fp16, q8/q4, q3/q4) sobre el mismo modelo base con una API Swift unificada.
 
 ## Benchmarks y rendimiento
 
 Resultados en LibriSpeech test-clean sobre un MacBook Pro M5 Pro (24 GB), 2.620 clips (5,4 horas), un clip a la vez, medidos por el autor de cohere-metal:
 
-| Motor | WER | Velocidad (RTFx) | Por clip (mediana) | Por clip (p95) |
+| Motor | WER | RTFx | Por clip (mediana) | Por clip (p95) |
 |---|---|---|---|---|
-| cohere-metal (decodificador 4 bits) | 1,77 % | 397x | 16,1 ms | 34,0 ms |
-| cohere-metal (decodificador 8 bits) | 1,77 % | 351x | 18,1 ms | 40,2 ms |
-| Codigo PyTorch de Cohere (transformers via MPS, bf16) | 1,78 % | 67x | 92,3 ms | 232 ms |
-| Parakeet TDT 0.6B v2 (FluidAudio Core ML, CPU + Neural Engine) | 2,00 % | 165x | 41,7 ms | 69,0 ms |
+| cohere-metal (decoder 4 bits) | 1,77% | 397x | 16,1 ms | 34,0 ms |
+| cohere-metal (decoder 8 bits) | 1,77% | 351x | 18,1 ms | 40,2 ms |
+| Cohere PyTorch (transformers via MPS, bf16) | 1,78% | 67x | 92,3 ms | 232 ms |
+| Parakeet TDT 0.6B v2 (FluidAudio Core ML) | 2,00% | 165x | 41,7 ms | 69,0 ms |
 
-El WER se calcula con el normalizador de ingles de Whisper, como en el Open ASR Leaderboard. En un iPhone 14 Pro Max (A16, iOS 26) se reportan: carga de 2,98 s, primera pasada en frio de 149 ms, clips de 3 a 5 s en unos 100 ms (30-43x tiempo real), ventana de 30 s en 365 ms (82x tiempo real) y 194 MB de memoria tras el uso. En la prueba multilingue con una frase sintetica por idioma, los 14 idiomas coincidieron con el texto fuente salvo puntuacion y un diacritico en arabe, a unos 40 ms por clip de 3 a 4 s.
+Precision por variante de tamano (LibriSpeech, clean / noisy):
+
+| Variante | Descarga | Memoria GPU | WER clean | WER noisy |
+|---|---|---|---|---|
+| Raiz (fp16) | 913 MB | ~1.042 MB | 1,82% | 3,45% |
+| 8bit | 485 MB | ~589 MB | 1,82% | 3,47% |
+| compact-200mb | 210 MB | ~254 MB | 1,84% | 3,56% |
+
+Rendimiento en iPhone 14 Pro Max (A16, iOS 26):
+
+| Metrica | Valor |
+|---|---|
+| Carga | 2,98 s |
+| Primera pasada (en frio) | 149 ms |
+| Clip de 3 a 5 s | ~100 ms (30-43x tiempo real) |
+| Ventana de 30 s | 365 ms (82x tiempo real) |
+| Memoria tras uso | 194 MB |
 
 ## Requisitos de hardware
 
-- Almacenamiento: aproximadamente 900 MB para los tres ficheros del modelo.
-- Memoria en uso: unos 194 MB en un iPhone 14 Pro Max tras la inferencia.
-- Dispositivos compatibles: iPhone o iPad con iOS 26, o Mac con Apple Silicon y macOS 26. El motor usa operaciones tensoriales de Metal 4, por lo que no funciona en Macs Intel ni en el simulador de iOS.
-- GPU: cualquier GPU Metal de Apple Silicon; los resultados publicados corresponden a un M5 Pro (24 GB) y a un A16.
-- Cabe en hardware de consumo: si, en iPhone y iPad recientes y en cualquier Mac con Apple Silicon; no se plantea para GPU NVIDIA.
-- Despliegue: motor cohere-metal integrado como dependencia Swift en la app; no se mencionan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este formato.
-- Latencia y throughput: 397x RTFx en M5 Pro con decodificador de 4 bits; 82x tiempo real en ventanas de 30 s en iPhone 14 Pro Max.
+- iPhone o iPad con iOS 26, o Mac con Apple Silicon y macOS 26. El motor usa Metal 4 tensor ops, por lo que los Mac con Intel y el simulador de iOS no pueden ejecutarlo.
+- Almacenamiento: ~900 MB para los pesos raiz, 485 MB para la variante de 8 bits, 210 MB para la compacta.
+- Memoria GPU estimada: ~1.042 MB (raiz), ~589 MB (8 bits), ~254 MB (compacta).
+- Memoria en uso observada en iPhone 14 Pro Max: ~194 MB durante la inferencia.
+- GPU recomendadas: cualquier Apple Silicon (M1 o posterior) y chips A16 o posteriores en iPhone; los resultados de referencia se midieron en M5 Pro y A16.
+- Despliegue: exclusivamente mediante el motor cohere-metal (Swift, import CohereMetal) con la API `Engine` o `CompactEngine`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 397x RTFx en M5 Pro con decoder de 4 bits y 82x tiempo real en ventanas de 30 s en iPhone 14 Pro Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | WER LibriSpeech test-clean | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | WER LibriSpeech test-clean | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cohere Transcribe 2.0 Nano (este port, cohere-metal 4 bits) | no disponible | hasta 30 s por llamada | 1,77 % | Apache 2.0 | Hugging Face, motor Swift en GitHub |
-| Cohere Transcribe 2.0 Nano (PyTorch, MPS bf16) | no disponible | hasta 30 s por llamada | 1,78 % | Apache 2.0 | Hugging Face (CohereLabs) |
-| Parakeet TDT 0.6B v2 (FluidAudio Core ML) | 0,6 B | no disponible | 2,00 % | no disponible en esta ficha | no disponible en esta ficha |
+| Cohere Transcribe 2.0 Nano iOS (este port) | no disponible | 30 s por llamada | 1,77% (M5 Pro, decoder 4 bits) | Apache 2.0 | Hugging Face, motor cohere-metal |
+| Cohere Transcribe 2.0 Nano (original, PyTorch) | no disponible | no disponible | 1,78% (MPS, bf16) | Apache 2.0 | Hugging Face (CohereLabs) |
+| Parakeet TDT 0.6B v2 (FluidAudio Core ML) | 0,6 B | no disponible | 2,00% | no disponible | Core ML, CPU + Neural Engine |
 
-La comparativa se limita a los datos publicados en la model card; no se dispone de informacion sobre otros modelos ASR on-device para ampliar la tabla.
+La comparativa se limita a los datos publicados en la model card; no se dispone de informacion sobre otros modelos ASR on-device comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un port no oficial y no esta afiliado a Cohere; la calidad y el mantenimiento dependen del autor del repositorio y del motor cohere-metal.
-- Solo funciona en iOS 26, iPadOS 26 y macOS 26 sobre Apple Silicon; quedan fuera Macs Intel, el simulador de iOS y versiones anteriores del sistema.
-- El audio debe entregarse a 16 kHz mono en Float32 y en fragmentos de hasta 30 segundos; no se documenta manejo de audios mas largos ni solapamiento de ventanas.
-- Los resultados de precision publicados se basan en LibriSpeech (ingles leido) y en una unica frase sintetica por idioma; no hay evaluacion amplia en espanol ni en otros idiomas con habla espontanea o ruido.
-- No se documentan sesgos, tasas de alucinacion ni comportamiento en audio con ruido, acentos o solapamiento de hablantes.
-- El formato de pesos es propietario del motor; no es directamente interoperable con safetensors, GGUF ni con otras herramientas de inferencia.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar la licencia del motor (MIT) y las condiciones del modelo base antes de distribuir una app.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica poca validacion por parte de la comunidad.
+- Port no oficial: no esta afiliado a Cohere y su mantenimiento depende de un unico autor; puede quedar desactualizado respecto al modelo base.
+- Requiere iOS 26 o macOS 26 y Metal 4; no funciona en Mac con Intel ni en el simulador de iOS.
+- Ventana maxima de 30 segundos por llamada, lo que obliga a segmentar audios largos en el codigo de la aplicacion.
+- La variante compact-200mb no genera marcas de tiempo a nivel de palabra.
+- Se han observado errores de homofonos en chino en todos los tamanos, incluido el modelo completo.
+- El modelo no reentrena ni ajusta los pesos originales; las limitaciones del modelo base en cuanto a sesgos, ruido de fondo, acentos o dominios especializados se heredan sin cambios.
+- Riesgo de alucinacion inherente a los sistemas ASR generativos, especialmente en audio ruidoso o con solapamiento de hablantes; no se documentan tasas especificas.
+- Las cifras de precision y memoria proceden de mediciones del autor de cohere-metal en un M5 Pro; el rendimiento puede variar en otros dispositivos.
+- La licencia Apache 2.0 permite uso comercial, pero al tratarse de un port no oficial conviene verificar la licencia y condiciones del modelo base CohereLabs/cohere-transcribe-2.0-nano antes de desplegarlo en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mmimazin/cohere-transcribe-2.0-nano-ios
+- Repositorio Hugging Face: https://huggingface.co/mmimazin/cohere-transcribe-2.0-nano-ios
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Motor cohere-metal (GitHub): https://github.com/BradleyFarquharson/cohere-metal
+- Motor cohere-metal: https://github.com/BradleyFarquharson/cohere-metal
+- Commit de referencia del motor: https://github.com/BradleyFarquharson/cohere-metal/commit/e7611be
 - Resultados del motor cohere-metal: https://github.com/BradleyFarquharson/cohere-metal#results
+- Modelos compactos del motor: https://github.com/BradleyFarquharson/cohere-metal#smaller-models
+- Dataset LibriSpeech (OpenSLR): https://www.openslr.org/12

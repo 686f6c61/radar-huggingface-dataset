@@ -5,7 +5,7 @@
   "author": "donedynamics",
   "url": "https://huggingface.co/donedynamics/Qwen4-35B-A3B-DD-Uncensored-MLX-8bit",
   "created_at": "2026-12-05T17:12:45.000Z",
-  "updated_at": "2026-12-10T05:51:36.000Z",
+  "updated_at": "2026-12-11T12:14:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

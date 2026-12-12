@@ -2,117 +2,108 @@
 
 ## Resumen
 
-WAFT-Stereo es un modelo de estimación de disparidad estéreo presentado por Wang y Deng en 2025 y empaquetado para su distribución por el proyecto fastforks. Resuelve el problema clásico de *stereo matching*: dada una pareja de imágenes rectificadas izquierda/derecha, produce un mapa de disparidad en píxeles respecto a la vista izquierda, del que se deriva profundidad. Su innovación principal es sustituir el *cost volume* tridimensional habitual por un esquema de *warping* iterativo: extrae características con un ViT de Depth Anything V2 ajustado mediante LoRA, propone una disparidad inicial con un cabezal basado en ViT y refina el resultado con tres iteraciones de *warp-and-refine*.
+WAFT-Stereo es un modelo de correspondencia estéreo (stereo matching) para estimación de disparidad y profundidad a partir de un par de imágenes rectificadas izquierda/derecha. Lo desarrollan Wang y Deng (2025) y la implementación original está publicada en el repositorio de Princeton (`princeton-vl/WAFT-Stereo`). La propuesta técnica es sustituir el cost volume clásico por un esquema de warping iterativo: extrae características con Depth Anything V2 (adaptado mediante LoRA), genera una propuesta de disparidad inicial con un ViT y refina el resultado en tres iteraciones de warp-and-refine.
 
-El repositorio de Hugging Face es únicamente una model card: no aloja pesos. El paquete fastforks descarga los checkpoints originales de los autores desde `MemorySlices/WAFT-Stereo` y los verifica contra hashes SHA-256. Existen dos variantes, `waft-stereo-b` (ViT-B, mayor precisión) y `waft-stereo-s` (ViT-S, menor huella de memoria), con backends `portable` (PyTorch puro) y `kernels` (kernels CUDA optimizados).
+El repositorio `fastforks/waft-stereo` no contiene pesos: es una model card de integración para la librería `fastforks`, que descarga los checkpoints originales del autor (`MemorySlices/WAFT-Stereo`) y los verifica mediante SHA-256. Ofrece dos variantes, `waft-stereo-b` (backbone ViT-B de Depth Anything V2) y `waft-stereo-s` (ViT-S), con dos backends de ejecución: `portable` (PyTorch puro) y `kernels` (kernels CUDA optimizados).
 
-Es relevante ahora porque ofrece precisión de estado del arte en estéreo denso con un consumo de memoria y unos tiempos de inferencia que caben en GPUs de consumo (RTX 5060 Ti de 16 GB), algo poco habitual en modelos de disparidad de alta resolución. La contrapartida es una licencia mixta que restringe el uso comercial en la variante `b`.
+Es relevante para desarrolladores que necesitan estimación de profundidad densa en pipelines de visión por computador con requisitos de latencia ajustados: los kernels optimizados logran aceleraciones de 2,3x a 2,9x frente a la implementación original, y la variante pequeña procesa 1080x1920 en ~441 ms con 1,5 GiB de memoria pico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT (Depth Anything V2 con LoRA) + cabezal de propuesta de disparidad + 3 iteraciones warp-and-refine; sin cost volume |
+| Arquitectura | Transformer híbrido: features Depth Anything V2 (ViT + LoRA), propuesta de disparidad basada en ViT y 3 iteraciones warp-and-refine (sin cost volume) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada H x W >= 17, redimensionada o con padding internamente) |
-| Tipos de cuantizacion | fp16 y fp32 en los benchmarks; no se documentan otras cuantizaciones (GGUF, int8) |
+| Longitud de contexto | no aplica (modelo de visión; entrada H x W >= 17, redimensionada o rellenada internamente) |
+| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); TensorRT fp16 en la variante pequeña |
 | Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | mixta: código BSD-3-Clause; pesos `waft-stereo-b` CC-BY-NC-4.0 (sin uso comercial), pesos `waft-stereo-s` BSD-3-Clause |
-| Formato de pesos | `.pth` (PyTorch); no se distribuyen safetensors ni GGUF |
+| Licencia | Mixta: código BSD-3-Clause; `waft-stereo-s` BSD-3-Clause; `waft-stereo-b` CC-BY-NC-4.0 (uso comercial no permitido) |
+| Formato de pesos | `.pth` (PyTorch); los pesos los aloja el autor, no este repositorio |
 
 ## Arquitectura y entrenamiento
 
-WAFT-Stereo abandona el *cost volume* 3D y lo reemplaza por un mecanismo de *warping*: las características de la imagen derecha se deforman según la disparidad estimada y se comparan con las de la izquierda en un espacio 2D, lo que reduce el coste de memoria frente a los enfoques volumétricos. Las características provienen de un Depth Anything V2 (ViT-B o ViT-S) ajustado con LoRA; sobre ellas actúa un cabezal ViT que propone una disparidad inicial, seguida de tres iteraciones de *warp-and-refine* que corrigen progresivamente el mapa.
+WAFT-Stereo abandona el cost volume 3D convencional de los modelos estéreo clásicos y lo reemplaza por un mecanismo de warping explícito. Las características de la imagen se extraen con Depth Anything V2 adaptado mediante LoRA; sobre ellas, un transformer basado en ViT produce una propuesta de disparidad inicial que se refina en tres iteraciones de warp-and-refine. El resultado es un mapa de disparidad en píxeles respecto a la vista izquierda.
 
-El entrenamiento se realizó sobre datos sintéticos y reales. La model card cita Freiburg SceneFlow (FlyingThings3D, Driving, Monkaa) como base declarada, y las configuraciones `configs/SynLarge/*.yaml` mencionan además TartanAir, CREStereo, Falling Things, Sintel, Virtual KITTI 2, UnrealStereo4K, WMGStereo, CARLA, Spring, TartanGround y FSD de NVIDIA. No se documentan número de tokens ni detalles de RLHF (no aplica a una tarea de regresión densa). El paquete fastforks verifica paridad numérica contra las salidas doradas del código original en su commit fijado `c534320860f4`.
+El entrenamiento se realizó sobre datos estéreo sintéticos y reales. La model card cita Freiburg SceneFlow (FlyingThings3D, Driving, Monkaa) como datos declarados, y las configuraciones (`configs/SynLarge/*.yaml`) incluyen además TartanAir, CREStereo, Falling Things, Sintel, Virtual KITTI 2, UnrealStereo4K, WMGStereo, CARLA, Spring, TartanGround y FSD. No se especifican en la información disponible el número de tokens ni detalles de RLHF/DPO (no aplicables a esta tarea). La innovación destacable es precisamente la sustitución del cost volume por warping iterativo, que reduce el coste de memoria frente a los enfoques volumétricos.
 
 ## Capacidades
 
-- Estimación de disparidad estéreo densa a partir de una pareja de imágenes rectificadas izquierda/derecha.
-- Salida de un mapa de disparidad en píxeles respecto a la vista izquierda, convertible a profundidad con los parámetros de calibración.
+- Estimación de disparidad estéreo densa a partir de un par de imágenes rectificadas izquierda/derecha.
+- Estimación de profundidad derivada de la disparidad (pipeline `depth-estimation`).
 - Procesamiento de resoluciones arbitrarias con H x W >= 17, con redimensionado o padding interno.
-- Dos variantes de capacidad: `waft-stereo-b` (ViT-B, mayor precisión) y `waft-stereo-s` (ViT-S, menor memoria).
-- Dos backends de ejecución: `portable` (PyTorch) y `kernels` (kernels CUDA con aceleración de 2,4x a 2,9x).
-- Soporte de fp16 y fp32; fp32 donde fp16 no es finito.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
+- Ejecución en dos backends: `portable` (PyTorch, fp32/fp16) y `kernels` (kernels CUDA optimizados, fp16).
+- Compatibilidad con `torch.compile` (hasta ~2x de aceleración en la variante pequeña) y con TensorRT en `waft-stereo-s`.
+- Soporte de exportación a ONNX con construcción de engine TensorRT.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Reconstrucción 3D y nubes de puntos: el mapa de disparidad se convierte en profundidad mediante la matriz de calibración de la pareja estéreo, alimentando pipelines de fotogrametría o SLAM con cámaras estéreo calibradas.
-- Robótica móvil y navegación: percepción de profundidad en tiempo casi real (62,9 ms a 640x480 con `waft-stereo-b` en backend `kernels`) para evitación de obstáculos en plataformas con GPU embebida.
-- Vehículos autónomos y ADAS: estimación densa de profundidad a 1280x720 en 148 ms con `waft-stereo-s` y backend `kernels`, adecuada para percepción frontal con pares estéreo rectificados.
-- Inspección industrial y metrología: la variante `b` alcanza 0,74 % de píxeles con error > 1 px en ETH3D, útil para medición de distancias en escenas controladas con calibración precisa.
-- Realidad aumentada y captura volumétrica: la variante `s` procesa 12 MP (4000x3000) en 6,4 s con 7,5 GiB asignados, permitiendo reconstrucción de alta resolución en GPUs de 16 GB.
-- Postproducción de vídeo y VFX: generación de mapas de profundidad por fotograma para rotoscopia o desenfoque de profundidad, con la variante `s` por su licencia permisiva y menor coste.
-- Investigación en visión por computador: referencia reproducible con paridad verificada contra el código original, útil para comparativas de *stereo matching*.
+- Robótica móvil y navegación: el modelo genera mapas de disparidad densos a partir de pares estéreo de cámaras calibradas, útiles para evitar obstáculos y planificar trayectorias; la variante `s` con kernels procesa 720x1280 en ~148 ms, apta para bucles de control en tiempo real.
+- Vehículos autónomos y ADAS: estimación de profundidad por frame en pipelines de percepción; `waft-stereo-b` ofrece mayor calidad con 607 ms a 1080x1920 en backend `kernels`, adecuado para procesamiento por lotes o planificación.
+- Reconstrucción 3D y fotogrametría: la disparidad densa alimenta pipelines de nubes de puntos; la variante `s` maneja imágenes de 12 MP (3000x4000) en ~6,4 s con 7,5 GiB pico, suficiente para capturas de alta resolución.
+- Realidad aumentada y visión por computador en dispositivos: `waft-stereo-s` en fp16 cabe en GPUs de consumo (RTX 5060 Ti 16 GB probada con 1024x2048), lo que permite prototipado en estaciones de trabajo.
+- Inspección industrial y metrología: pares estéreo de alta resolución para medir profundidad en líneas de producción; el backend `kernels` reduce la latencia a 62,9 ms a 480x640 con solo 676 MiB pico.
+- Investigación en visión estéreo: referencia reproducible con verificación SHA-256 de pesos y comparativa de backends (portable vs kernels vs TensorRT) para estudios de latencia y memoria.
 
 ## Benchmarks y rendimiento
 
-Precisión en conjuntos públicos (medida el 2026-10-27 en RTX 5060 Ti, torch 2.14.1+cu130):
+No se han publicado resultados de benchmarks de precisión (disparidad, EPE, etc.) en la información disponible. Sí se documentan métricas de latencia y memoria:
 
-| Variante | Dataset | bad > umbral % / EPE (portable) | bad > umbral % / EPE (kernels) |
-|---|---|---|---|
-| `waft-stereo-s` | ETH3D two-view train | 0,95 / 0,177 (bad > 1 px) | 0,95 / 0,177 |
-| `waft-stereo-s` | Middlebury 2014 trainingH | 4,75 / 0,895 (bad > 2 px) | 4,77 / 0,897 |
-| `waft-stereo-b` | ETH3D two-view train | 0,74 / 0,163 (bad > 1 px) | 0,74 / 0,163 |
-| `waft-stereo-b` | Middlebury 2014 trainingH | 3,39 / 0,728 (bad > 2 px) | 3,38 / 0,728 |
+| Modelo | Entrada | Backend | Tiempo (ms) | Memoria pico asignada/reservada (MiB) |
+|---|---|---|---|---|
+| `waft-stereo-b` | 994x1482 (Middlebury 2014 half) | original fp32 | 1898 | 5743 / 5876 |
+| `waft-stereo-b` | 994x1482 | portable | 1137 | 5775 / 5852 |
+| `waft-stereo-b` | 994x1482 | kernels | 393 | 1907 / 2316 |
+| `waft-stereo-s` | 994x1482 | original fp32 | 1252 | 3314 / 3398 |
+| `waft-stereo-s` | 994x1482 | portable | 653 | 1609 / 1794 |
+| `waft-stereo-s` | 994x1482 | kernels | 284 | 1113 / 1286 |
+| `waft-stereo-b` | 480x640 | kernels | 62,9 | 676 / 908 |
+| `waft-stereo-b` | 1080x1920 | kernels | 607,1 | 2523 / 3712 |
+| `waft-stereo-s` | 480x640 | kernels | 54,4 | 381 / 516 |
+| `waft-stereo-s` | 1080x1920 | kernels | 441,0 | 1473 / 2150 |
+| `waft-stereo-s` | 3000x4000 (12 MP) | kernels | 6423,1 | 7556 / 11364 |
 
-Nota: los autores advierten que estos conjuntos pueden estar presentes en los datos de entrenamiento.
-
-Velocidad y memoria en Middlebury 2014 half (994x1482):
-
-| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels | Memoria pico original (MiB) | Portable (MiB) | Kernels (MiB) |
-|---|---|---|---|---|---|---|---|---|
-| `waft-stereo-b` | 1897,5 | 1139,5 | 1137,2 | 392,9 | 2,9x | 5743 / 5876 | 5775 / 5852 | 1907 / 2316 |
-| `waft-stereo-s` | 1251,6 | 689,3 | 689,0 | 283,8 | 2,4x | 3314 / 3398 | 3293 / 3456 | 1113 / 1286 |
-
-Rendimiento a tamaño fijo (tiempo ms / memoria asignada / reservada en MiB):
-
-| Modelo | Modo | 640x480 | 1280x720 | 1920x1080 | 4000x3000 (12 MP) |
-|---|---|---|---|---|---|
-| `waft-stereo-b` | kernels | 62,9 / 676 / 908 | 214,9 / 1310 / 1880 | 607,1 / 2523 / 3712 | OOM |
-| `waft-stereo-s` | portable | 83,4 / 941 / 1146 | 357,7 / 2165 / 3356 | 1234,1 / 5368 / 8448 | omitido |
-| `waft-stereo-s` | kernels | 54,4 / 381 / 516 | 148,0 / 760 / 1120 | 441,0 / 1473 / 2150 | 6423,1 / 7556 / 11364 |
+Aceleración de `kernels` frente a `portable`: 2,9x en `waft-stereo-b` y 2,3x en `waft-stereo-s` a 994x1482. `torch.compile` en `waft-stereo-s` reduce a 357 ms (frente a 653 ms portable). TensorRT fp16 en `waft-stereo-s` alcanza 170 ms a 994x1482. `waft-stereo-b` a 12 MP produce OOM en backend `kernels`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: `waft-stereo-b` consume 3,2 GiB pico asignados a 1024x1024 en fp16; `waft-stereo-s` alcanza 5,3 GiB pico a 1024x2048.
-- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks, sm_120); cualquier GPU con 8 GB o más debería cubrir resoluciones medias con la variante `s`.
-- Cabe en GPU de consumo: sí, la variante `s` procesa 12 MP en una RTX 5060 Ti de 16 GB; la variante `b` agota memoria a 12 MP.
-- Despliegue: paquete `fastforks` con backends `portable` (PyTorch) y `kernels` (kernels CUDA); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia: 62,9 ms a 640x480 y 214,9 ms a 1280x720 con `waft-stereo-b` y backend `kernels`; 54,4 ms y 148,0 ms respectivamente con `waft-stereo-s`.
-- Arranque: carga de 0,42 s (`b`, kernels) y 0,30 s (`s`, kernels); primera llamada de 0,39 s y 0,28 s respectivamente.
+- VRAM estimada: `waft-stereo-b` requiere ~1,9 GiB pico a 994x1482 en `kernels`; `waft-stereo-s` ~1,1 GiB en las mismas condiciones.
+- GPU probadas: RTX 5060 Ti 16 GB (portable, fp16), con 3,2 GiB pico para `b` a 1024x1024 y 5,3 GiB para `s` a 1024x2048.
+- Cabe en GPUs de consumo: `waft-stereo-s` procesa 1080x1920 con 1,5 GiB pico en `kernels`; `waft-stereo-b` a 12 MP agota memoria incluso en 16 GB.
+- Despliegue: librería `fastforks` (backends `portable` y `kernels`), exportación ONNX, TensorRT (solo `waft-stereo-s`), `torch.compile`.
+- Latencia: desde 54,4 ms (480x640, `s` con kernels) hasta 6,4 s (12 MP, `s` con kernels). Carga del modelo entre 0,55 s y 3,07 s según backend y variante.
+- Preparación: compilación con `torch.compile` ~95-104 s; construcción de engine ONNX + TensorRT ~107-152 s.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible comparativas con otros modelos de *stereo matching* (por ejemplo CREStereo, RAFT-Stereo o FoundationStereo). La model card solo compara las variantes `b` y `s` entre sí y frente al código original de los autores.
-
-| Modelo | Parametros | Contexto | Precisión ETH3D (bad > 1 px) | Licencia | Disponibilidad |
+| Modelo | Parametros | Enfoque | Licencia | Uso comercial | Disponibilidad |
 |---|---|---|---|---|---|
-| `waft-stereo-b` | no disponible | no aplica | 0,74 % | CC-BY-NC-4.0 (pesos) | Hugging Face (MemorySlices) |
-| `waft-stereo-s` | no disponible | no aplica | 0,95 % | BSD-3-Clause (pesos) | Hugging Face (MemorySlices) |
-| Otros modelos estéreo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| WAFT-Stereo (este) | no disponible | Warping iterativo + Depth Anything V2 (LoRA) | Mixta (BSD-3 / CC-BY-NC-4.0) | Solo variante `s` | Pesos en HF del autor |
+| CREStereo | no disponible | Cost volume + cascada | no disponible | no disponible | Repositorio de investigación |
+| RAFT-Stereo | no disponible | Cost volume recurrente | BSD-3-Clause | Sí | Pesos públicos |
+| FoundationStereo | no disponible | Cost volume + foundation model | no disponible | no disponible | Pesos públicos |
+
+No se dispone de datos de benchmarks de precisión para establecer una comparación cuantitativa con estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante `waft-stereo-b` tiene licencia CC-BY-NC-4.0 por incorporar un Depth Anything V2 ViT-B cuyos pesos originales son no comerciales; el uso comercial está prohibido.
-- Ambos checkpoints se entrenaron con el dataset FSD de NVIDIA, cuyos términos para uso comercial de modelos entrenados son poco claros.
-- Los resultados en ETH3D y Middlebury pueden estar contaminados por datos de entrenamiento; no son una medida limpia de generalización.
-- Requiere parejas de imágenes rectificadas y calibradas; no maneja estéreo no rectificado sin preprocesado.
-- No procesa lenguaje ni ofrece tool calling, agentes o razonamiento multi-paso.
-- La variante `b` agota memoria (OOM) a 12 MP en una GPU de 16 GB.
-- El repositorio de Hugging Face no aloja pesos: la disponibilidad depende de los enlaces externos a `MemorySlices/WAFT-Stereo` y de la verificación SHA-256.
-- Riesgo de alucinación no aplica; el riesgo es de disparidad errónea en regiones oclusivas, texturas repetitivas o superficies sin textura.
-- No se documentan sesgos demográficos ni limitaciones idiomáticas por tratarse de un modelo de visión.
+- Requiere pares de imágenes rectificadas; imágenes no rectificadas producen disparidades incorrectas.
+- `waft-stereo-b` está bajo CC-BY-NC-4.0 por incorporar pesos de Depth Anything V2 ViT-B originalmente no comerciales; uso comercial prohibido en esa variante.
+- Ambos checkpoints se entrenaron con el dataset FSD de NVIDIA, cuyos términos para uso comercial de modelos entrenados no están claros.
+- `waft-stereo-b` a 12 MP produce OOM en backend `kernels`; planificar la resolución según la VRAM disponible.
+- TensorRT no está disponible vía API pública para `waft-stereo-b`; solo `waft-stereo-s` lo soporta.
+- Riesgo de alucinación no aplicable (tarea de regresión visual), pero sí de errores en regiones oclusivas, texturas repetitivas o superficies sin textura, típicos de la correspondencia estéreo.
+- No procesa lenguaje ni soporta instrucciones en lenguaje natural; no es un modelo multimodal conversacional.
+- Verificar los SHA-256 de los pesos descargados antes de usarlos en producción.
+- La licencia original del código es BSD-3-Clause, pero la licencia de los pesos varía por variante; revisar la tabla de variantes antes de cualquier despliegue.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/waft-stereo
-- Pesos de los autores: https://huggingface.co/MemorySlices/WAFT-Stereo
-- Código del paquete fastforks: https://github.com/kleinicke/fastforks
+- Repositorio Hugging Face: https://huggingface.co/fastforks/waft-stereo
+- Pesos del autor: https://huggingface.co/MemorySlices/WAFT-Stereo
+- Código original: https://github.com/princeton-vl/WAFT-Stereo
+- Código de la librería fastforks: https://github.com/kleinicke/fastforks
 - Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original de WAFT-Stereo: https://github.com/princeton-vl/WAFT-Stereo
-- Licencia del código original: https://github.com/princeton-vl/WAFT-Stereo/blob/c534320860f4bbb2c0df896e3ccb95de49284aec/LICENSE
-- Protocolo de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Configuración de variantes (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/waft_stereo/card.toml
+- Licencia original: https://github.com/princeton-vl/WAFT-Stereo/blob/c534320860f4bbb2c0df896e3ccb95de49284aec/LICENSE
+- Configuración de la model card (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/waft_stereo/card.toml

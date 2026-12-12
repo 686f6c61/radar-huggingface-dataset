@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "es",
-      "url": "https://www.es.fr/",
-      "snippet": "Consommez mieux :u2028agissez sur votre facture Vous souhaitez mieux comprendre votre consommation énergétique d'électricité …"
-    },
-    {
-      "title": "ES Espace client: gestion contrat, suivi consommation & paiements| ÉS",
-      "url": "https://particuliers.es.fr/facture-contrat/votre-contrat/gerer-votre-contrat",
-      "snippet": "Avec l’Espace client ÉS, facilitez-vous la gestion de votre contrat d’énergie au quotidien et bénéficiez de nombreuses fonctionnalités …"
-    },
-    {
-      "title": "Particuliers | Électricité de Strasbourg",
-      "url": "https://particuliers.es.fr/",
-      "snippet": "De l’électricité moins chère le week-end ? C’est possible avec l’offre verte à prix fixe ÉS*"
-    },
-    {
-      "title": "« es » ou « ès » ? Définition et orthographe - Projet Voltaire",
-      "url": "https://www.projet-voltaire.fr/regles-orthographe/es-ou-es/",
-      "snippet": "Nos experts vous expliquent la règle : « es » ou « ès » ? Définition et orthographe - Astuces et exercices corrigés pour écrire sans …"
-    },
-    {
-      "title": "Définitions : ès - Dictionnaire de français Larousse",
-      "url": "https://www.larousse.fr/dictionnaires/francais/%c3%a8s/30910",
-      "snippet": "ès - Définitions Français : Retrouvez la définition de ès, ainsi que les homonymes, difficultés... - synonymes, homonymes, difficultés, …"
-    }
-  ]
+  "sources": []
 }

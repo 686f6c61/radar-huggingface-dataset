@@ -5,7 +5,7 @@
   "author": "kaitchup",
   "url": "https://huggingface.co/kaitchup/Qwen3.8-27B-chimachima-kaiPTQ",
   "created_at": "2026-11-17T04:25:36.000Z",
-  "updated_at": "2026-11-19T21:33:31.000Z",
+  "updated_at": "2026-12-12T02:29:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

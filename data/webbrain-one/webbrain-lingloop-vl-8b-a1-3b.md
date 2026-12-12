@@ -2,56 +2,55 @@
 
 ## Resumen
 
-WebBrain-LingLoop-VL-8B-A1.3B es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por webbrain-one, construido a partir de dos modelos base de inclusionAI: Ling-3.0-tiny (para el tronco de lenguaje) y Ling-3.0-flash-VL (para la torre de vision). El modelo combina una arquitectura MoE hibrida con atencion KDA y MLA, e incorpora una tecnica de profundidad repetida (looped transformer) al estilo de Inkling-2-Mini, en la que las capas centrales se ejecutan dos veces con pesos compartidos.
+WebBrain-LingLoop-VL-8B-A1.3B es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por webbrain-one, construido como un fine-tuning del backbone de texto LingLoop (derivado de inclusionAI/Ling-3.0-tiny) al que se le acopla una torre de vision congelada procedente de Ling-3.0-flash-VL. El modelo resuelve la necesidad de un sistema que pueda leer capturas de pantalla, graficos y paginas web manteniendo a la vez un rendimiento solido en tareas puramente textuales como el tool calling. Su relevancia radica en que el autor es el motor de un agente de navegador de codigo abierto (WebBrain), por lo que el modelo esta optimizado para interpretar interfaces y automatizar tareas de navegacion.
 
-La propuesta principal es anadir vision con licencia MIT a un modelo de lenguaje ya optimizado para tool calling, preservando intacta la capacidad de texto y matematicas del modelo original. Segun la model card, el rendimiento combinado en el conjunto de evaluacion interno dev_80 alcanza el 90,00% frente al 88,75% del modelo solo texto, lo que sugiere que la incorporacion multimodal no degrada las capacidades previas.
+La arquitectura combina un transformer hibrido MoE con una innovacion estructural denominada "looped-transformer": las capas 4 a 19 se ejecutan dos veces compartiendo pesos, de modo que el modelo logra una profundidad efectiva de 40 capas con solo 24 capas fisicas. El modelo tiene 7.906 millones de parametros totales (aproximadamente 7,9 B) y 1,3 B activos por token, con una ventana de contexto de 4096 tokens segun los comandos de ejemplo de la model card.
 
-Con 7.906 millones de parametros totales y aproximadamente 1.300 millones de parametros activos por token (de ahi el sufijo A1.3B), el modelo se posiciona como una opcion compacta y eficiente para despliegues con requisitos moderados de hardware. Su licencia MIT y su compatibilidad con endpoints lo hacen atractivo para integraciones comerciales sin las restricciones habituales de otros modelos abiertos.
+El modelo se distribuye con licencia MIT, lo que permite uso comercial sin restricciones significativas, y esta pensado para ejecutarse en local mediante llama.cpp con soporte para el tipo de capa `bailingmoe3_loop` y vision `libmtmd`. En su check interno `dev_80` obtiene un 90,00% combinado frente al 88,75% del modelo solo de texto, lo que indica que la adicion de vision no degrada el rendimiento textual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE con capas KDA y MLA, profundidad repetida (looped transformer) |
-| Parametros totales | 7.906.024.864 (7,9B) |
-| Parametros activos | Aproximadamente 1,3B (indicado en el nombre del modelo) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer hibrido MoE con looped-transformer (bailing_moe_v3) y torre de vision congelada |
+| Parametros totales | 7.906.024.864 (aprox. 7,9 B) |
+| Parametros activos | 1,3 B (MoE) |
+| Longitud de contexto | 4096 tokens (segun ejemplo de ejecucion con `-c 4096`) |
+| Tipos de cuantizacion | GGUF, incluye Q4_K_M; mmproj en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (transformers, custom_code) |
+| Formato de pesos | safetensors (repo principal), GGUF (repo de despliegue) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Ling-3.0-tiny, un transformer hibrido MoE de 24 capas organizadas en 6 bloques de [3 KDA + 1 MLA]. Sobre esta base, WebBrain aplica una modificacion de profundidad repetida: las capas prelude 0 a 3 se ejecutan una vez, las capas centrales 4 a 19 se ejecutan dos veces (la segunda pasada ocupa slots virtuales 24 a 39), y las capas coda 20 a 23 se ejecutan una vez. Esta repeticion utiliza pesos compartidos y anade 12,63M de parametros FP32 en un adaptador entre pasadas (loop_adapter), ademas de mantener estados separados para KDA y MLA en cada pasada.
+El backbone es el modelo hibrido MoE Ling-3.0-tiny de 24 capas. La innovacion principal es el esquema de bucle: las capas 0 a 3 y 20 a 23 se ejecutan una sola vez, mientras que las capas 4 a 19 se ejecutan dos veces (en las posiciones 4 a 19 y 24 a 39) compartiendo pesos y con un adaptador entre pasadas de 12,63 M de parametros en FP32. El modelo mantiene estado KDA y MLA separado por pasada. Segun la model card, el ajuste de texto consistio en 144 adaptadores LoRA de rango 32 sobre atencion MLA y KDA, fusionados en el modelo base.
 
-La incorporacion de vision se realiza mediante la torre de Ling-3.0-flash-VL, un proyector multimodal (mm_projector) de 18,88M de parametros y 144 LoRAs de rango 32 sobre las capas MLA y KDA. Segun la model card, esta configuracion preserva el 100% de la capacidad de texto y matematicas del modelo base. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La parte de vision se compone de una torre congelada de 27 capas procedente de Ling-3.0-flash-VL (licencia MIT) y un proyector `mm_projector` de 18,88 M de parametros. Los tokens de vision entran por el proyector y se procesan en el mismo nucleo con bucle que el texto. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en conversaciones multi-turno.
-- Comprension de imagenes y texto combinados (image-text-to-text), incluyendo descripcion y respuesta a preguntas sobre imagenes.
-- Tool calling y function calling, con un rendimiento destacado en las suites BFCL.
-- Razonamiento matematico, preservado del modelo base segun la model card.
-- Capacidades de agente y razonamiento multi-paso, orientadas a la automatizacion de navegador de WebBrain.
-- Soporte multilingue: no confirmado en la informacion disponible.
-- Modo de razonamiento explicito: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Comprension de imagenes: lectura de capturas de pantalla, graficos y paginas web.
+- Tool calling / function calling, con un resultado medio de 61,25% en BFCL medido sobre el backbone de texto.
+- Capacidades de agente y razonamiento multi-paso, orientadas a la automatizacion de tareas de navegador.
+- Lectura de valores clave en interfaces de usuario y descripcion de elementos de UI.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con entrada de imagenes (por ejemplo, capturas de pantalla o documentos escaneados) y responder de forma contextualizada, gracias a su naturaleza multimodal y su entrenamiento conversacional.
-- Automatizacion de navegador: integrado en el agente WebBrain, el modelo puede interpretar el estado visual de una pagina web y decidir acciones mediante tool calling, lo que lo hace adecuado para tareas de navegacion autonoma.
-- Extraccion de informacion de documentos: al combinar vision y texto, puede procesar PDFs e imagenes para extraer datos estructurados y responder preguntas sobre su contenido.
-- Asistencia en programacion: su soporte de tool calling y su capacidad de razonamiento lo hacen util para pipelines de CI/CD en los que el modelo invoca herramientas externas, ejecuta comandos y valida resultados.
-- Razonamiento matematico asistido: con la capacidad de matematicas preservada del modelo base, puede resolver problemas paso a paso y explicar el procedimiento en entornos educativos o de analisis.
-- Despliegue local en estaciones de trabajo: con 7,9B de parametros totales y aproximadamente 1,3B activos, es viable en GPU de consumo para prototipos y aplicaciones de escritorio con requisitos de privacidad.
-- Agentes de investigacion: puede combinar busqueda web, lectura de paginas y sintesis de resultados en flujos multi-paso con llamadas a herramientas.
+- Agente de navegador autonomo: el modelo puede interpretar capturas de pantalla de paginas web y decidir la siguiente accion (clic, rellenado de formularios, extraccion de datos) gracias a su combinacion de vision y tool calling, que es precisamente el proposito del proyecto WebBrain.
+- Extraccion de datos de interfaces: dado un screenshot de un panel de control o una aplicacion, el modelo identifica y transcribe valores clave, util para monitorizacion y scraping asistido.
+- Automatizacion de tareas sobre PDFs y documentos: lectura de paginas escaneadas o renderizadas y respuesta a preguntas sobre su contenido dentro de los 4096 tokens de contexto.
+- Asistente de soporte tecnico con capturas: el usuario envia una imagen de un error o pantalla y el modelo describe el problema y propone pasos de resolucion.
+- Procesamiento de graficos y tablas visuales: interpretacion de charts en informes para resumir tendencias o responder preguntas sobre los datos representados.
+- Despliegue local en estaciones de trabajo: al caber en cuantizacion Q4_K_M con llama.cpp, permite ejecutar el modelo en equipos consumer sin depender de la nube, algo relevante para entornos con requisitos de privacidad.
+- Integracion en pipelines de agentes con tool calling: el modelo puede invocar APIs y herramientas externas en flujos de automatizacion de back-office.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible corresponden a las suites BFCL de tool calling y a una evaluacion interna combinada.
+La model card incluye resultados de tool calling (BFCL) medidos sobre el backbone de texto antes de anadir vision:
 
-| Modelo | Media BFCL (dos suites) |
+| Modelo | BFCL media |
 |---|---:|
 | Qwen3.8-27B | 67,50% |
 | WebBrain-LingLoop-8B-A1.3B | 61,25% |
@@ -60,42 +59,42 @@ Los unicos datos publicados en la informacion disponible corresponden a las suit
 | Inkling-2-Mini | 40,63% |
 | SenseNova-Loop-9B | 11,88% |
 
-En la evaluacion interna dev_80, el modelo alcanza un 90,00% combinado frente al 88,75% del modelo solo texto (WebBrain-LingLoop-8B-A1.3B). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Ademas, el autor reporta un 90,00% combinado en su check interno `dev_80` para la version con vision, frente al 88,75% del modelo solo de texto. No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 7,9B parametros en FP16 requiere aproximadamente 16 GB de VRAM; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones genericas y no han sido confirmadas por el autor.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabria esperar compatibilidad con A100, H100, L40S y RTX 4090.
-- GPU de consumo: probablemente viable en RTX 4090 (24 GB) en FP16 o cuantizado, y en GPUs de 12-16 GB con cuantizacion agresiva, aunque no hay confirmacion oficial.
-- Opciones de despliegue: transformers con custom_code (requerido por la arquitectura bailing_hybrid). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: en Q4_K_M, un modelo de 7,9 B ocupa aproximadamente 5-6 GB de pesos; el proyector mmproj en BF16 anade un consumo adicional modesto.
+- Cabe en GPUs consumer: si, en tarjetas con 8 GB o mas de VRAM (RTX 3060 Ti, 4060 Ti, 4070, 4080, 4090).
+- GPUs de datacenter recomendadas para mayor throughput: A100, H100, L40S.
+- Opciones de despliegue: llama.cpp con soporte `bailingmoe3_loop` y `libmtmd` (`ling3vl`); el repo GGUF incluye builds ejecutables y comandos de servidor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BFCL (media) | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | BFCL | Licencia |
 |---|---|---|---|---|---|
-| WebBrain-LingLoop-VL-8B-A1.3B | 7,9B totales / ~1,3B activos | No disponible | 61,25% | MIT | Hugging Face |
-| Qwen3.8-27B | 27B | No disponible | 67,50% | No disponible | No disponible |
-| Qwen3.6-35B-A3B | 35B totales / ~3B activos | No disponible | 53,13% | No disponible | No disponible |
-| Ling-3.0-tiny | No disponible | No disponible | 50,63% | No disponible | Hugging Face (inclusionAI) |
+| WebBrain-LingLoop-VL-8B-A1.3B | 7,9 B | 1,3 B | 4096 | 61,25% | MIT |
+| Qwen3.8-27B | 27 B | no disponible | no disponible | 67,50% | no disponible |
+| Qwen3.6-35B-A3B | 35 B | 3 B (MoE) | no disponible | 53,13% | no disponible |
+| Ling-3.0-tiny | 7,9 B (base) | 1,3 B | no disponible | 50,63% | no disponible |
 
-El modelo destaca por ofrecer un rendimiento en tool calling superior al de modelos de mayor tamano como Qwen3.6-35B-A3B, con un coste computacional mucho menor gracias a su proporcion de parametros activos. Frente a Qwen3.8-27B queda por debajo, pero con una fraccion de los parametros.
+El modelo ofrece un rendimiento en tool calling superior al de alternativas de mayor tamano como Qwen3.6-35B-A3B, con una fraccion de los parametros activos, y se acerca a Qwen3.8-27B. La licencia MIT es un punto diferencial frente a alternativas con licencias mas restrictivas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al derivar de modelos base de inclusionAI, hereda los sesgos de sus datos de entrenamiento.
-- Riesgo de alucinacion: no evaluado ni documentado por el autor; como todo modelo generativo, puede producir contenido factualmente incorrecto.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan especificados, lo que impide garantizar un comportamiento fiable en idiomas distintos del ingles o el chino sin validacion previa.
-- Restricciones de licencia: la licencia es MIT, lo que permite uso comercial sin restricciones adicionales, aunque conviene verificar las licencias de los modelos base (Ling-3.0-tiny y Ling-3.0-flash-VL).
-- Dependencia de codigo personalizado: requiere transformers con custom_code y la arquitectura bailing_hybrid, lo que puede limitar la compatibilidad con herramientas de inferencia estandar.
-- Madurez: el modelo tiene 0 descargas y 0 likes en Hugging Face, y fue creado en diciembre de 2026, por lo que carece de validacion independiente por parte de la comunidad.
-- Rendimiento multimodal: los benchmarks publicados se centran en tool calling y en una evaluacion interna combinada; no hay datos independientes sobre calidad de vision, OCR o comprension de imagenes complejas.
+- Ventana de contexto de 4096 tokens, insuficiente para documentos largos o conversaciones extensas sin estrategias de troceado.
+- Idiomas soportados no documentados; el rendimiento fuera del ingles no esta garantizado.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en la lectura de valores numericos en imagenes.
+- Los benchmarks publicados se limitan a BFCL y a un check interno del autor (`dev_80`), sin validacion externa en suites estandar.
+- Requiere una build especifica de llama.cpp con soporte `bailingmoe3_loop` y `libmtmd`, lo que limita la compatibilidad con herramientas de despliegue genericas.
+- El modelo base Ling-3.0-tiny tiene un rendimiento modesto en tool calling (50,63%), por lo que el margen de mejora sobre el estado del arte es limitado.
+- Licencia MIT permite uso comercial, pero conviene verificar las condiciones de los modelos base de inclusionAI por si imponen requisitos adicionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/webbrain-one/WebBrain-LingLoop-VL-8B-A1.3B
-- Modelo base de texto: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B
-- Modelo base de vision: https://huggingface.co/inclusionAI/Ling-3.0-flash-VL
-- Modelo base de lenguaje: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Sitio web de WebBrain: https://webbrain.one/
-- Repositorio de WebBrain en GitHub: https://github.com/webbrain-one/webbrain
+- Repo GGUF: https://huggingface.co/webbrain-one/WebBrain-LingLoop-VL-8B-A1.3B-GGUF
+- Modelo de texto mas reciente (LingLoop-2): https://huggingface.co/webbrain-one/WebBrain-LingLoop-2-8B-A1.3B
+- Sitio del proyecto WebBrain: https://webbrain.one/
+- Modelo base de texto: inclusionAI/Ling-3.0-tiny
+- Modelo base de vision: inclusionAI/Ling-3.0-flash-VL

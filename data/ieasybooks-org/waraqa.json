@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ieasybooks-org/waraqa",
+  "slug": "ieasybooks-org-waraqa",
+  "author": "ieasybooks-org",
+  "url": "https://huggingface.co/ieasybooks-org/waraqa",
+  "created_at": "2026-12-12T08:55:34.000Z",
+  "updated_at": "2026-12-12T08:56:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "onnx",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "arabic",
+    "turath",
+    "classical-arabic",
+    "document-ocr",
+    "cpu",
+    "epub",
+    "pdf",
+    "image-to-text",
+    "ar",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 285810380,
+  "storage_human": "286 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

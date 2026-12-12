@@ -5,7 +5,7 @@
   "author": "oddadmix",
   "url": "https://huggingface.co/oddadmix/tiny-voca-neural-levantine-code-switching",
   "created_at": "2026-12-10T17:13:40.000Z",
-  "updated_at": "2026-12-10T17:13:44.000Z",
+  "updated_at": "2026-12-11T21:23:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -19,6 +19,7 @@
   ],
   "tags": [
     "pytorch",
+    "onnx",
     "tiny-voca-neural",
     "levantine-arabic",
     "syrian-arabic",
@@ -45,15 +46,17 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 28350491,
-  "storage_human": "28 MB",
+  "storage_bytes": 55846852,
+  "storage_human": "56 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

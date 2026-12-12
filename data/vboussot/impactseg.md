@@ -2,11 +2,11 @@
 
 ## Resumen
 
-ImpactSeg es un modelo de segmentación anatómica corporal multimodal desarrollado por VBoussot (autor también del framework KonfAI) que segmenta 11 estructuras anatómicas en volúmenes médicos de tomografía computarizada (CT), resonancia magnética (MR) y tomografía computarizada de haz cónico (CBCT) con un único modelo. Resuelve el problema de tener que mantener pipelines separados por modalidad: en lugar de entrenar y desplegar un modelo distinto para cada tipo de imagen médica, ImpactSeg unifica las tres modalidades en una sola red, lo que simplifica el despliegue clínico y de investigación.
+ImpactSeg es un modelo de segmentación anatómica corporal multimodal desarrollado por VBoussot, diseñado para segmentar 11 estructuras anatómicas en volúmenes de imagen médica de tres modalidades distintas: tomografía computarizada (CT), resonancia magnética (MR) y tomografía computarizada de haz cónico (CBCT). Un único modelo gestiona las tres modalidades, lo que simplifica los flujos de trabajo clínicos e investigadores que habitualmente requieren pipelines separados por tipo de imagen.
 
-Técnicamente se trata de una UNet con encoder residual en configuración 2.5D, que procesa parches de tamaño `[1, 192, 192]` remuestreados a una resolución isotrópica de 3 mm. El modelo se distribuye a través de la librería `konfai` y del paquete `impact_seg_konfai`, e incluye un runner genérico y una integración interactiva con 3D Slicer (SlicerKonfAI). El repositorio ocupa 4,9 GB y la licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El modelo se construye sobre KonfAI, un framework de deep learning orientado a imagen médica desarrollado por el mismo autor. La arquitectura es una UNet con encoder residual en configuración 2.5D, que procesa parches de tamaño [1, 192, 192] remuestreados a una resolución de 3 mm. El repositorio ocupa 5,0 GB y la licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Su relevancia actual radica en dos factores: la creciente demanda de herramientas de segmentación médica abiertas y reproducibles, y la eficiencia de despliegue. Según la model card, el modelo procesa un CT de cuerpo completo (295 × 259 × 219 vóxeles a 2 mm) en aproximadamente 7 segundos en una NVIDIA RTX PRO 5000 de 24 GB, con un consumo de RAM del sistema de solo ~1,6 GB, lo que lo hace viable en estaciones de trabajo con GPU de gama media-alta sin necesidad de clústeres.
+Es relevante ahora porque la model card indica que ha sido reemplazado por HCedric/IMPACTSeg (app coarse-3d), aunque la aplicación original sigue funcionando por referencia. Aun así, ImpactSeg mantiene interés como referencia técnica de segmentación multimodal con un consumo de VRAM moderado y tiempos de inferencia de aproximadamente 7 segundos por caso en una GPU de 24 GB. El modelo acumula 327 descargas y no tiene likes.
 
 ## Especificaciones tecnicas
 
@@ -15,84 +15,87 @@ Su relevancia actual radica en dos factores: la creciente demanda de herramienta
 | Arquitectura | UNet con encoder residual, configuración 2.5D |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión 3D; parche de entrada `[1, 192, 192]`) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no aplica (modelo de imagen médica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (distribución vía paquete `impact_seg_konfai` y librería `konfai`) |
+| Formato de pesos | no disponible (librería konfai; repo de 5,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-ImpactSeg emplea una arquitectura UNet con encoder residual en configuración 2.5D: procesa cortes o parches bidimensionales de tamaño `[1, 192, 192]` extraídos de volúmenes 3D, lo que reduce el coste computacional frente a una UNet 3D completa manteniendo la coherencia anatómica entre cortes adyacentes. Los volúmenes de entrada se remuestrean a una resolución isotrópica de 3 mm antes de la inferencia, lo que normaliza la variabilidad de espaciado entre equipos y protocolos de adquisición.
+La arquitectura es una UNet con encoder residual en configuración 2.5D, que procesa parches de tamaño [1, 192, 192] sobre volúmenes remuestreados a 3 mm de resolución. La configuración 2.5D implica que el modelo trabaja con cortes o pilas delgadas en lugar de volúmenes 3D completos, lo que reduce el consumo de memoria y permite una inferencia eficiente incluso en GPUs de gama media. El modelo produce una segmentación con 11 etiquetas anatómicas y utiliza un único modelo de ensemble.
 
-El modelo segmenta 11 estructuras anatómicas corporales y está entrenado de forma conjunta sobre las tres modalidades (CT, MR y CBCT), de modo que una única red aprende representaciones compartidas entre dominios de imagen con estadísticas muy distintas. La model card no detalla el número de volúmenes de entrenamiento, la composición del dataset, ni si se emplearon técnicas de aumento de datos específicas o ajuste fino por modalidad. Tampoco se documenta el uso de RLHF/DPO (no aplicable en segmentación) ni innovaciones como decodificación especulativa. El paper asociado (arXiv:2510.21358) es la referencia para los detalles metodológicos completos.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO, ya que la model card no detalla el proceso de entrenamiento. Tampoco se especifican innovaciones técnicas adicionales más allá de la propia arquitectura 2.5D y el soporte multimodal nativo para CT, MR y CBCT en un solo modelo.
 
 ## Capacidades
 
-- Segmentación anatómica corporal de 11 estructuras en volúmenes CT, MR y CBCT con un único modelo.
-- Procesamiento multimodal unificado: no requiere seleccionar un checkpoint distinto según la modalidad de imagen.
-- Inferencia sobre volúmenes 3D completos mediante parches 2.5D con remuestreo automático a 3 mm.
-- Ejecución mediante CLI (`impact-seg-konfai segment body`), runner genérico de KonfAI (`konfai-apps infer`) e integración interactiva con 3D Slicer.
-- Ajuste de parámetros de inferencia (tamaño de parche y tamaño de lote) desde la interfaz o por línea de comandos.
-- Cálculo automático del tamaño de lote según la VRAM libre disponible en la GPU.
-- No soporta tool calling, function calling, agentes ni generación de texto: es un modelo exclusivamente de segmentación de imagen.
+- Segmentación anatómica corporal de 11 estructuras en volúmenes de CT, MR y CBCT con un único modelo.
+- Procesamiento multimodal: no requiere modelos separados por modalidad de imagen.
+- Inferencia sobre volúmenes completos mediante parches 2.5D de [1, 192, 192] remuestreados a 3 mm.
+- Ejecución mediante CLI (`impact-seg-konfai segment body`) o runner genérico de KonfAI.
+- Integración con SlicerKonfAI para uso interactivo en el entorno 3D Slicer, con diálogo avanzado para sobrescribir tamaño de parche y batch.
+- Ajuste automático del batch size según la VRAM libre disponible en la GPU.
+- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de capacidades multilingües (no procesa texto).
 
 ## Casos de uso
 
-- Planificación de radioterapia: el modelo delimita estructuras anatómicas corporales sobre CT de planificación en ~7 segundos por caso, lo que permite integrarlo en el flujo de contorneado previo a la dosimetría sin cuellos de botella.
-- Investigación en imagen médica multimodal: al unificar CT, MR y CBCT, un mismo pipeline de análisis puede procesar cohortes heterogéneas sin duplicar código ni mantener checkpoints separados por modalidad.
-- Preprocesamiento para pipelines de registro y análisis: la segmentación corporal sirve como paso previo para recortar el campo de visión, enmascarar tejido no relevante o inicializar algoritmos de registro rígido entre estudios.
-- Integración en estaciones de trabajo clínicas con 3D Slicer: mediante SlicerKonfAI, el radiólogo puede lanzar la segmentación desde la interfaz y ajustar tamaño de parche y lote sin escribir código.
-- Control de calidad y verificación de adquisiciones: la segmentación de estructuras corporales permite detectar volúmenes mal recortados, campos de visión incompletos o artefactos graves antes de pasarlos a análisis posteriores.
-- Procesamiento por lotes en servidores modestos: con ~1,6 GB de RAM de sistema y ejecución en GPUs de 8 GB en adelante, es viable procesar lotes de estudios en estaciones de trabajo no dedicadas.
-- Docencia y prototipado: la licencia Apache 2.0 y el paquete en PyPI permiten incorporar el modelo a cursos, cuadernos de investigación y pruebas de concepto sin trámites de licencia.
+- Segmentación de cuerpo completo en estudios de CT: el modelo procesa volúmenes de cuerpo entero (por ejemplo, 295 × 259 × 219 a 2 mm) en aproximadamente 7 segundos en una GPU de 24 GB, lo que lo hace adecuado para pipelines de preprocesado en radiología.
+- Planificación de radioterapia: la segmentación de 11 estructuras anatómicas permite delimitar órganos de riesgo y volúmenes diana de forma automatizada, reduciendo el tiempo de contorneado manual.
+- Investigación multimodal con CBCT: al soportar CBCT junto con CT y MR, el modelo sirve para estudios que combinan imágenes de planificación y de tratamiento en un mismo pipeline sin cambiar de modelo.
+- Preprocesado para pipelines de registro y análisis: la segmentación corporal puede usarse como paso previo para recortar regiones de interés, normalizar intensidades o alimentar modelos posteriores de registro y detección.
+- Análisis retrospectivo de cohorts: con un consumo de RAM de sistema de aproximadamente 1,6 GB y tiempos de inferencia de segundos por caso, el modelo permite procesar grandes volúmenes de estudios en lotes sobre una sola GPU.
+- Integración en estaciones de trabajo clínicas con 3D Slicer: mediante SlicerKonfAI, el personal investigador puede ejecutar la segmentación de forma interactiva y ajustar el tamaño de parche o el batch según la GPU disponible.
+- Docencia y prototipado en imagen médica: la licencia Apache 2.0 y la instalación vía PyPI (`pip install impact_seg_konfai`) facilitan su uso en entornos académicos y pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de calidad de segmentación (Dice, IoU, HD95) ni comparaciones con otros modelos. Solo se documenta el rendimiento de inferencia medido en una NVIDIA RTX PRO 5000 (24 GB) con un CT de cuerpo completo de 295 × 259 × 219 vóxeles a 2 mm:
+La model card no presenta resultados de benchmarks estándar (Dice, IoU, etc.) sobre datasets públicos. Solo se documentan métricas de rendimiento de inferencia medidas en una NVIDIA RTX PRO 5000 (24 GB) con un CT de cuerpo completo (295 × 259 × 219, 2 mm):
 
-| VRAM libre | Lote (automático) | VRAM pico | Tiempo / caso |
+| VRAM libre | Batch (auto) | VRAM pico | Tiempo / caso |
 |---|---|---|---|
 | 8 GB | 160 | ~7 GB | no disponible |
 | 16 GB | 320 | ~14 GB | no disponible |
 | 24 GB | 512 | ~10 GB | ~7 s |
 
-El autor señala que los parches 2.5D delgados no saturan la tarjeta, por lo que la inferencia está limitada por cómputo y el tiempo (~7 s) es en gran medida independiente del tamaño de lote. No se han publicado resultados de benchmarks de calidad de segmentación en la información disponible.
+No se han publicado resultados de benchmarks de calidad de segmentación en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde ~7 GB de pico con lote automático de 160 en GPUs de 8 GB; ~14 GB de pico con lote de 320 en GPUs de 16 GB; ~10 GB de pico con lote de 512 en GPUs de 24 GB.
-- GPU recomendadas: NVIDIA RTX PRO 5000 (24 GB) es la referencia medida por el autor; cualquier GPU con 8 GB o más de VRAM debería poder ejecutar el modelo con lote reducido.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 8 GB de VRAM (por ejemplo, gama RTX 3060/4060 de 8 GB en adelante), aunque el rendimiento exacto no está documentado para esas tarjetas.
-- Memoria de sistema: ~1,6 GB de RAM para segmentación corporal con un único modelo.
-- Opciones de despliegue: CLI `impact-seg-konfai`, runner genérico `konfai-apps infer`, e integración con 3D Slicer vía SlicerKonfAI. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: ~7 segundos por caso de cuerpo completo en RTX PRO 5000 de 24 GB; el tiempo es prácticamente independiente del tamaño de lote según el autor.
+- VRAM estimada para inferencia: entre aproximadamente 7 GB y 14 GB de pico según la VRAM libre; el batch se ajusta automáticamente.
+- GPU recomendadas: NVIDIA RTX PRO 5000 (24 GB) como referencia de benchmark; cualquier GPU con 8 GB o más de VRAM libre puede ejecutar el modelo.
+- Cabe en GPUs de consumo: sí, con 8 GB de VRAM libre el modelo funciona con batch automático de 160.
+- RAM de sistema: aproximadamente 1,6 GB para segmentación corporal con un solo modelo.
+- Opciones de despliegue: CLI `impact-seg-konfai`, runner genérico `konfai-apps infer VBoussot/ImpactSeg:body`, e interfaz interactiva SlicerKonfAI sobre 3D Slicer.
+- Latencia: aproximadamente 7 segundos por caso de cuerpo completo en 24 GB; la inferencia está limitada por cómputo y es en gran medida independiente del batch.
+- Throughput: no disponible de forma explícita; puede estimarse a partir del tiempo por caso y del tamaño de batch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Modalidades | Estructuras | Licencia | Despliegue | Contexto/entrada |
-|---|---|---|---|---|---|
-| ImpactSeg | CT, MR, CBCT | 11 | Apache 2.0 | KonfAI, CLI, 3D Slicer | Parche `[1, 192, 192]`, remuestreo 3 mm |
-| TotalSegmentator | CT (principalmente) | >100 | Apache 2.0 (versión open) | nnU-Net, CLI, 3D Slicer | Volumen 3D completo |
-| MONAI Bundle (varios) | Depende del bundle | Depende del bundle | Depende del bundle | MONAI, CLI | Depende del bundle |
+| Modelo | Modalidades | Estructuras | Licencia | Estado |
+|---|---|---|---|---|
+| ImpactSeg (VBoussot) | CT, MR, CBCT | 11 | Apache 2.0 | Reemplazado por HCedric/IMPACTSeg |
+| HCedric/IMPACTSeg | no disponible | no disponible | no disponible | Activo (app coarse-3d) |
+| TotalSegmentator | CT, MR | más de 100 | no disponible | No disponible en la información |
 
-No se dispone de datos de benchmarks que permitan comparar la calidad de segmentación de ImpactSeg con TotalSegmentator u otras alternativas en la información proporcionada; la comparación anterior se limita a características técnicas y de licencia.
+La comparativa con TotalSegmentator se incluye como referencia de categoría (segmentación anatómica multimodal), pero no se dispone de datos verificados en la información proporcionada para comparar parámetros, contexto o rendimiento. No se dispone de información sobre otros modelos comparables.
 
 ## Limitaciones y advertencias
 
-- No se publican métricas de calidad de segmentación (Dice, IoU, HD95) en la model card, lo que impide evaluar su precisión frente a alternativas sin ejecutar una validación propia.
-- No se documenta la composición del dataset de entrenamiento ni su cobertura demográfica, por lo que se desconoce el posible sesgo respecto a edad, sexo, etnia o tipo de equipo.
-- El remuestreo fijo a 3 mm puede degradar la segmentación de estructuras pequeñas o de estudios adquiridos con espaciado muy fino.
-- La configuración 2.5D puede perder coherencia tridimensional en anatomías con cambios bruscos entre cortes; no se documenta el manejo de anisotropía severa.
-- No es un modelo de lenguaje: no soporta generación de texto, tool calling ni agentes, por lo que no debe evaluarse con los criterios habituales de los LLM.
-- Aunque la licencia Apache 2.0 permite uso comercial, se trata de un modelo de investigación médica: no se documenta certificación regulatoria (CE, FDA) ni validación clínica, por lo que no debe usarse como dispositivo médico sin las validaciones pertinentes.
-- El rendimiento medido corresponde a una única GPU (RTX PRO 5000); el comportamiento en otras tarjetas, en particular con poca VRAM, no está documentado.
-- El ecosistema depende de la librería `konfai`, menos extendida que nnU-Net o MONAI, lo que puede complicar la integración en infraestructuras existentes.
+- El modelo ha sido reemplazado oficialmente por HCedric/IMPACTSeg (app coarse-3d); la aplicación original sigue funcionando por referencia pero ya no aparece listada.
+- No se han publicado métricas de calidad de segmentación (Dice, IoU) en la información disponible, lo que impide evaluar su precisión frente a alternativas.
+- El modelo está diseñado exclusivamente para imagen médica; no procesa texto, no soporta tool calling ni agentes.
+- La resolución de trabajo es de 3 mm, lo que puede ser insuficiente para estructuras pequeñas o análisis que requieran alta resolución.
+- No se detalla el dataset de entrenamiento ni su composición, por lo que se desconoce el posible sesgo demográfico o de adquisición (fabricante, protocolo, población).
+- No se especifican los 11 nombres de las estructuras segmentadas en la model card.
+- Aunque la licencia Apache 2.0 permite uso comercial, se recomienda validación local antes de uso clínico, dado que no se documentan métricas de rendimiento diagnóstico.
+- El rendimiento de inferencia se ha medido en una única GPU (RTX PRO 5000); en otras GPUs los tiempos pueden variar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VBoussot/ImpactSeg
+- Modelo sucesor: https://huggingface.co/HCedric/IMPACTSeg
 - Paper: https://arxiv.org/abs/2510.21358
-- Repositorio KonfAI: https://github.com/vboussot/KonfAI
+- KonfAI (GitHub): https://github.com/vboussot/KonfAI
 - Paquete PyPI: https://pypi.org/project/impact_seg_konfai/
-- Integración con 3D Slicer (SlicerKonfAI): https://github.com/vboussot/SlicerKonfAI
+- SlicerKonfAI (GitHub): https://github.com/vboussot/SlicerKonfAI

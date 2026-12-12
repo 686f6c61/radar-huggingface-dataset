@@ -2,101 +2,107 @@
 
 ## Resumen
 
-`sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8` es un paquete ONNX para reconocimiento automatico del habla (ASR) offline, distribuido por el proyecto sherpa-onnx (autor del repositorio: csukuangfj). Empaqueta una version cuantizada a int8 del modelo Parakeet Redux de Moondream, que a su vez es una reimplementacion ternaria (1.58 bits) de la arquitectura y el tokenizador de NVIDIA Parakeet TDT 0.6B v3. El resultado es un transductor NeMo (encoder, decoder y joiner) que procesa audio mono a 16 kHz en 25 idiomas europeos.
+sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8 es un paquete de reconocimiento automatico del habla (ASR) listo para produccion, exportado a ONNX por el proyecto sherpa-onnx a partir de los pesos de Moondream Parakeet Redux, una version ternaria (1,58 bits) del modelo NVIDIA parakeet-tdt-0.6b-v3. El modelo resuelve la transcripcion de audio de 16 kHz mono en 25 idiomas europeos, con una arquitectura transducer TDT (Token-and-Duration Transducer) que integra encoder, decoder y joiner en un unico grafo offline.
 
-La relevancia del paquete esta en el compromiso entre tamano y precision: el checkpoint original de Redux ocupa 178 MB gracias al empaquetado ternario, pero ONNX Runtime no dispone de kernels ternarios, por lo que la exportacion decodifica el empaquetado a un grafo denso y despues lo cuantiza. El tarball int8 final ocupa 327.736.417 bytes, frente a los 487.131.623 bytes del paquete Ultra int8, aunque en disco ambos rondan los 670 MB.
+La relevancia de este paquete esta en su formato: al no existir kernels ternarios en ONNX Runtime, la exportacion decodifica el empaquetado ternario a un grafo denso y lo cuantiza a int8, produciendo un transducer ONNX convencional que se ejecuta en CPU sin dependencias de GPU. El resultado es un paquete de aproximadamente 328 MB comprimido (unos 670 MB descomprimido) con un vocabulario de 8193 tokens, pensado para despliegues en entornos con recursos limitados.
 
-El modelo esta pensado para despliegue en produccion con sherpa-onnx y no como sustituto general de modelos ASR de mayor precision. Segun la evaluacion propia del proyecto en FLEURS, su media en seis idiomas (21,68 % WER) es ligeramente mejor que la de v3 int8 (22,38 %) pero claramente peor que la de Ultra int8 (19,16 %), con un comportamiento muy irregular por idioma.
+El modelo base conserva la misma arquitectura y tokenizador que parakeet-tdt-0.6b-v3 (unos 600 millones de parametros), pero sustituye los pesos lineales del encoder por valores -1, 0 o +1 con una escala por grupo de 128 columnas. Esta ficha describe la variante int8; el autor publica tambien una version fp32 con mayor precision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transductor NeMo Parakeet TDT (encoder, decoder y joiner) exportado a ONNX |
-| Parametros totales | 0,6 mil millones (heredados de parakeet-tdt-0.6b-v3) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo offline; se recomienda fragmentar el audio en trozos de 15-20 s cortados en silencios) |
-| Tipos de cuantizacion | int8 (este paquete); el proyecto publica tambien una variante fp32 |
+| Arquitectura | Transformer transducer TDT (encoder, decoder y joiner) |
+| Parametros totales | aproximadamente 0,6 mil millones (heredados de parakeet-tdt-0.6b-v3) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (audio offline; se recomienda dividir en fragmentos de 15-20 s) |
+| Tipos de cuantizacion | int8 (este paquete); fp32 en el paquete hermano |
 | Idiomas soportados | 25: bg, hr, cs, da, nl, en, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, es, sv, ru, uk |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (`encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt`); la variante fp32 usa `encoder.onnx` con pesos externos en `encoder.weights` |
+| Formato de pesos | ONNX (encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx) con tokens.txt |
+| Entrada de audio | 16 kHz mono, float32 |
+| Vocabulario | 8193 tokens |
+| Tamano del paquete | 327.736.417 bytes comprimido; aproximadamente 670 MB descomprimido |
+| Libreria de inferencia | sherpa-onnx (Apache-2.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transductor TDT (Token-and-Duration Transducer) de NeMo con unos 0,6 mil millones de parametros, compuesto por un encoder, un decoder y un joiner, y un vocabulario de 8193 tokens. Moondream tomo la arquitectura y el tokenizador de NVIDIA parakeet-tdt-0.6b-v3 y entreno los pesos en formato ternario: cada peso lineal del encoder y de las convoluciones pointwise vale -1, 0 o +1, con una escala por grupo de 128 columnas. Ese esquema de cuantizacion extrema es lo que permite que el checkpoint empaquetado ocupe 178 MB.
+El modelo es un transducer TDT offline con encoder, decoder y joiner. El encoder procesa la señal acustica y el decoder predice tokens, mientras que el joiner TDT combina ambos estados y decide simultaneamente el token y su duracion, lo que reduce el numero de pasos de decodificacion frente a un transducer convencional. El exportador escribe metadatos con la marca `tdt` en el campo `url`, de modo que sherpa-onnx carga el joiner como TDT y no como transducer simple.
 
-La exportacion a sherpa-onnx decodifica el empaquetado ternario (regla `thrush-ternary-v2`, documentada en el `ternary.json` del checkpoint) a un grafo denso y despues lo cuantiza a int8, ya que ONNX Runtime no tiene kernels ternarios. El encoder ONNX incluye metadatos con `tdt` en el campo `url`, lo que hace que sherpa-onnx cargue el joiner como TDT en lugar de como transductor simple. Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+Los pesos originales fueron entrenados por Moondream a partir de la arquitectura y el tokenizador de NVIDIA parakeet-tdt-0.6b-v3, con cuantizacion ternaria en todas las capas lineales y convoluciones pointwise del encoder: cada peso vale -1, 0 o +1 con una escala por grupo de 128 columnas, empaquetado segun la regla `thrush-ternary-v2` documentada en el propio checkpoint. El empaquetado ternario es lo que reduce el checkpoint original a 178 MB. Como ONNX Runtime no dispone de kernels ternarios, la exportacion de sherpa-onnx decodifica ese empaquetado a un grafo denso y aplica cuantizacion int8 dinamica por canal. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Transcripcion de voz a texto offline para audio mono a 16 kHz.
-- Cobertura multilingue de 25 idiomas europeos con un unico modelo.
-- Decodificacion TDT, que modela conjuntamente tokens y duraciones, en lugar de un transductor estandar.
-- Funcionamiento sin conexion: no requiere API externa ni servicio remoto.
-- Integracion nativa con la libreria sherpa-onnx mediante `OfflineRecognizer.from_transducer`.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada distinto de la transcripcion.
-- No realiza identificacion de idioma: transcribe, pero no informa de que lengua ha escuchado.
+- Transcripcion de voz a texto offline en 25 idiomas europeos con un unico modelo.
+- Procesamiento de audio de 16 kHz mono en formato float32.
+- Inferencia en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Integracion con la API `OfflineRecognizer.from_transducer` de sherpa-onnx en Python (y en los demas bindings de la libreria).
+- Reconocimiento de habla continua con puntuacion y mayusculas segun la salida del modelo base (la evaluacion publicada elimina puntuacion y mayusculas para el calculo de WER).
+- No soporta identificacion de idioma: transcribe, pero no informa de que lengua ha escuchado.
+- No dispone de tool calling, agentes ni razonamiento multi-paso; es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Subtitulado por lotes de archivos de audio: el modelo procesa clips offline y devuelve texto plano, adecuado para pipelines que transcriben grabaciones ya almacenadas sin requisitos de tiempo real.
-- Transcripcion de reuniones y notas de voz: con audio dividido en fragmentos de 15-20 s cortados en silencios, se puede encadenar la salida para obtener actas en cualquiera de los 25 idiomas soportados.
-- Despliegue en dispositivos con recursos limitados: el paquete int8 reduce el tamano de descarga a unos 328 MB, lo que facilita su distribucion en entornos con ancho de banda restringido o contenedores pequenos.
-- Procesamiento en el borde sin conectividad: al ejecutarse con sherpa-onnx y ONNX Runtime, puede integrarse en aplicaciones locales que no pueden enviar audio a la nube por motivos de privacidad.
-- Indexacion y busqueda de archivos de audio: la transcripcion masiva de un archivo historico permite generar indices de texto sobre los que buscar, aceptando el coste de precision del modelo.
-- Prototipado rapido de productos ASR multilingues: sirve para validar flujos de trabajo en idiomas como el maltes, donde Redux supera a v3 int8 (39,74 % frente a 56,41 % WER en FLEURS), antes de invertir en modelos mayores.
-- Preprocesado de corpus para investigacion: util para generar transcripciones preliminares en 25 lenguas y despues revisarlas o corregirlas con modelos de mayor calidad.
+- Subtitulado y transcripcion de reuniones: el modelo convierte grabaciones de 16 kHz en texto para actas o subtitulos; conviene dividir el audio en fragmentos de 15-20 s cortados en silencios para evitar degradacion y crecimiento de memoria.
+- Atencion al cliente con analitica de llamadas: transcripcion por lotes de conversaciones telefonicas en varios idiomas europeos para alimentar sistemas de analisis de sentimiento o control de calidad, aprovechando que el paquete int8 cabe en servidores modestos.
+- Dictado en aplicaciones de escritorio: al ejecutarse en CPU con sherpa-onnx, puede integrarse en herramientas de dictado local sin enviar audio a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Indexacion y busqueda de archivos de audio: transcripcion masiva de archivos de audio para construir indices de texto buscables en archivos corporativos o mediatecas multilingues.
+- Accesibilidad: generacion de subtitulos en directo o diferidos para videos y eventos, con soporte de 25 idiomas que cubre la mayoria de lenguas oficiales de la UE.
+- Investigacion en ASR de bajo coste: el paquete sirve como referencia reproducible para estudiar el impacto de la cuantizacion ternaria e int8 en la precision, comparando con el paquete fp32 y con parakeet-tdt-0.6b-v3.
+- Despliegue en dispositivos embebidos o edge: el tamano de descarga reducido (328 MB) y la inferencia en CPU permiten ejecutarlo en equipos sin GPU dedicada, aunque con la penalizacion de precision descrita.
 
 ## Benchmarks y rendimiento
 
-Evaluacion propia del proyecto sherpa-onnx sobre el split de test de FLEURS, 300 clips deterministas por idioma, sin puntuacion ni mayusculas, con el mismo arnes para los tres modelos. WER en porcentaje; no son directamente comparables con benchmarks publicados por los autores.
+Resultados de WER (%) en el split de test de FLEURS, 300 clips deterministas por idioma, sin puntuacion ni mayusculas, medidos por el propio proyecto sherpa-onnx (no comparables directamente con benchmarks publicados por los autores):
 
 | Idioma | Redux int8 (este paquete) | Redux fp32 | v3 int8 | Ultra int8 |
 |---|---|---|---|---|
 | Ingles | 13,86 | 7,62 | 11,16 | 8,51 |
-| Aleman | 11,00 | no disponible | 6,84 | 5,20 |
-| Frances | 10,97 | no disponible | 8,69 | 7,48 |
-| Espanol | 5,04 | no disponible | 4,55 | 3,81 |
-| Maltes | 39,74 | no disponible | 56,41 | 44,74 |
-| Griego | 49,46 | no disponible | 46,64 | 45,19 |
-| Media de los seis | 21,68 | no disponible | 22,38 | 19,16 |
+| Aleman | 11,00 | — | 6,84 | 5,20 |
+| Frances | 10,97 | — | 8,69 | 7,48 |
+| Espanol | 5,04 | — | 4,55 | 3,81 |
+| Maltes | 39,74 | — | 56,41 | 44,74 |
+| Griego | 49,46 | — | 46,64 | 45,19 |
+| Media de los seis | 21,68 | — | 22,38 | 19,16 |
+
+Redux int8 supera a v3 int8 en maltes por 16,7 puntos y queda por detras en ingles, aleman, frances y griego; la media de los seis idiomas es ligeramente mejor que la de v3 int8. Frente a Ultra int8 pierde en todos los idiomas salvo maltes. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo tiene 0,6 mil millones de parametros y el paquete int8 ocupa unos 670 MB en disco, por lo que la huella en memoria es del orden de centenares de MB en CPU o GPU.
-- GPU recomendadas: no disponible; el modelo esta pensado para ejecucion via ONNX Runtime con sherpa-onnx, que funciona en CPU.
-- Compatibilidad con GPU de consumo: no disponible como dato verificado; por tamano, es plausible en GPUs de consumo, pero la informacion proporcionada no lo confirma.
-- Opciones de despliegue: sherpa-onnx (libreria oficial del paquete) sobre ONNX Runtime; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo ASR.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no aplica; el modelo esta pensado para inferencia en CPU con ONNX Runtime.
+- GPU recomendadas: no requeridas; puede ejecutarse en CPU. No se dispone de datos de rendimiento en GPU.
+- Cabe en cualquier equipo consumer: el paquete descomprimido ocupa aproximadamente 670 MB y la inferencia en CPU es viable en portatiles convencionales.
+- Opciones de despliegue: sherpa-onnx (Python y otros bindings), con los ficheros ONNX y tokens.txt; tambien puede ejecutarse con ONNX Runtime directamente.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Idiomas | WER medio (6 idiomas, FLEURS) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Redux int8 (este paquete) | 0,6 B | 25 | 21,68 | CC BY 4.0 | ONNX int8 |
-| Redux fp32 | 0,6 B | 25 | no disponible (7,62 en ingles) | CC BY 4.0 | ONNX fp32 |
-| v3 int8 (sherpa-onnx) | 0,6 B | 25 | 22,38 | CC BY 4.0 (segun paquete) | ONNX int8 |
-| Ultra int8 | no disponible | no disponible | 19,16 | no disponible | ONNX int8 |
+| Redux int8 (este paquete) | aproximadamente 0,6 B | 25 | 21,68 | CC BY 4.0 | ONNX int8 |
+| Redux fp32 | aproximadamente 0,6 B | 25 | no disponible (mejor en ingles: 7,62) | CC BY 4.0 | ONNX fp32 |
+| parakeet-tdt-0.6b-v3 int8 | aproximadamente 0,6 B | 25 | 22,38 | CC BY 4.0 | ONNX int8 |
+| Ultra int8 | no disponible | no disponible | 19,16 | CC BY 4.0 | ONNX int8 |
+
+La comparativa se limita a las variantes publicadas por el mismo proyecto en la model card. No se dispone de datos de otros modelos ASR comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion int8 penaliza mas la precision en Redux que en v3 o Ultra: en ingles pasa de 7,62 % WER en fp32 a 13,86 % en int8, mientras que Ultra pasa de 5,33 % a 8,51 %. Los pesos ternarios llevan una escala por grupo de 128 columnas que un cuantizador dinamico por canal no puede representar; el error en los pesos es pequeno, pero la salida del encoder diverge y la transcripcion pierde exactitud.
-- Para audio largo hay que dividir en silencios en fragmentos de 15-20 s, nunca en ventanas fijas; decodificar una grabacion completa como un solo clip degrada la calidad y aumenta el consumo de memoria.
+- La cuantizacion int8 penaliza mas la precision en Redux que en v3 o Ultra: en ingles, Redux mide 7,62 % en fp32 y 13,86 % en int8, frente a 5,33 % y 8,51 % de Ultra. Las escalas por grupo de 128 columnas de los pesos ternarios no se representan bien con un cuantizador dinamico por canal, y la salida del encoder diverge. Usar el paquete fp32 cuando la precision sea prioritaria y el disco lo permita.
+- El audio largo debe dividirse en silencios en fragmentos de 15-20 s; decodificar una grabacion completa como un solo clip degrada la calidad y aumenta el consumo de memoria. Esta limitacion se hereda del decoder offline de v3 y no es especifica de Redux.
 - El modelo no identifica el idioma: transcribe pero no informa de la lengua detectada.
-- El audio muy silencioso se ve afectado por un problema del frontend registrado en el repositorio de sherpa-onnx (issue #4024); conviene normalizar la ganancia antes de la inferencia.
-- La licencia CC BY 4.0 exige atribucion; el paquete no cuenta con el aval de NVIDIA ni de Moondream.
-- El rendimiento es muy irregular por idioma: destaca en maltes y espanol, pero es flojo en griego (49,46 % WER) y en ingles frente a las alternativas.
-- No se han publicado datos de sesgos, alucinacion o robustez acustica en la informacion disponible.
+- Las entradas de muy baja amplitud se ven afectadas por un problema de frontend registrado en k2-fsa/sherpa-onnx#4024; conviene normalizar la ganancia antes de la inferencia.
+- Licencia CC BY 4.0: permite uso comercial con atribucion a Moondream y NVIDIA. Ni NVIDIA ni Moondream respaldan este paquete exportado por sherpa-onnx.
+- Riesgo de alucinacion en audio ruidoso o con solapamiento de hablantes, comun en modelos ASR; no se han publicado tasas especificas.
+- No se dispone de informacion sobre sesgos demograficos o acentuales del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8
-- Modelo base Redux (Moondream): https://huggingface.co/moondream/parakeet-redux
-- Modelo base NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Paquete v3 int8 de sherpa-onnx: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
-- Documentacion NeMo en sherpa: https://k2-fsa.github.io/sherpa/onnx/nemo/index.html
+- Modelo en Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8
+- Modelo base Moondream Parakeet Redux: https://huggingface.co/moondream/parakeet-redux
+- Modelo original NVIDIA parakeet-tdt-0.6b-v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 - Script de exportacion: https://github.com/k2-fsa/sherpa-onnx/tree/master/scripts/nemo/parakeet-tdt-0.6b-redux
 - Workflow de publicacion: https://github.com/k2-fsa/sherpa-onnx/blob/master/.github/workflows/export-nemo-parakeet-tdt-0.6b-v2.yaml
-- Issue del frontend de audio: https://github.com/k2-fsa/sherpa-onnx/issues/4024
-- Licencia del codigo de sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE
+- Incidencia de frontend en audio de baja amplitud: https://github.com/k2-fsa/sherpa-onnx/issues/4024
+- Licencia sherpa-onnx (Apache-2.0): https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

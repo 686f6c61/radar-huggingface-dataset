@@ -2,86 +2,85 @@
 
 ## Resumen
 
-minimodels-ai/decision-hard-candy-gold es un modelo de clasificación de texto derivado de google/gemma-4-31B-it, publicado por el colectivo minimodels-ai. No se trata de un modelo generativo de propósito general, sino de un "decision model" calibrado que expone una API nativa (`/v1/systemone`) con tres modos de decisión: `choice`, `score` y `noul`. El modelo se sirve mediante un runtime propio escrito en C++20/CUDA denominado Skyfall 1.1.0, que se distribuye empaquetado dentro del propio repositorio.
+decision-hard-candy-gold es un modelo de decisión calibrado publicado por minimodels-ai, derivado del modelo base google/gemma-4-31B-it mediante adaptación (adapter) y pesos especulativos propios. No es un modelo generativo de propósito general: está especializado en producir decisiones estructuradas a través de un endpoint propio (`/v1/systemone`) con tres modos declarados (`choice`, `score`, `noul`), servido por un runtime nativo C++20/CUDA llamado Skyfall 1.1.4.
 
-Con 31.273.088.876 parámetros (unos 31,3 mil millones) y un tamaño de repositorio de 24,3 GB, el modelo incluye pesos principales en safetensors, pesos de adaptador (`adapter/`), pesos de un modelo borrador para decodificación especulativa (`speculator/`) y configuración de calibración (`configs/gold_v1.json`). Todo el stack está pensado para ejecutarse de forma completamente offline mediante un contenedor Docker con `--network none`.
+El modelo resuelve el problema de convertir un LLM grande en un componente de decisión determinista y calibrado, con configuración de calibración versionada (`configs/gold_v1.json`) y pesos de draft especulativo empaquetados en el mismo repositorio. Todo el stack (pesos del modelo, adaptadores, speculator, fuentes C++ y configuración) se distribuye de forma autocontenida y ejecutable offline con `--network none`, lo que facilita despliegues en entornos aislados.
 
-Su relevancia actual reside en el enfoque: en lugar de ofrecer un LLM conversacional, empaqueta un clasificador de decisiones calibrado con runtime nativo y decodificación especulativa, lo que permite despliegues autocontenidos y deterministas en entornos aislados. La licencia es Apache 2.0 y el pipeline declarado en Hugging Face es text-classification.
+Con 31.273.088.876 parámetros reales según los safetensors y un repositorio de 24,3 GB, es relevante ahora como ejemplo de empaquetado de un modelo de decisión de gran tamaño con runtime propio y calibración incluida, aunque su adopción pública es todavía muy baja (87 descargas, 0 likes) y la documentación disponible es mínima.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de google/gemma-4-31B-it (detalles internos no disponibles) |
-| Parametros totales | 31.273.088.876 (31,3 B) |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | Transformer (derivado de google/gemma-4-31B-it); no se detalla la arquitectura interna en la informacion disponible |
+| Parametros totales | 31.273.088.876 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (segun tags); calibracion adicional via `configs/gold_v1.json` |
+| Tipos de cuantizacion | 4-bit (etiqueta del repositorio); no se detallan otras variantes |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (pesos principales, adaptador y speculator) |
+| Formato de pesos | safetensors, con adaptadores (`adapter/`), pesos de draft especulativo (`speculator/`) y fuentes C++ (`skyfall/`) incluidos en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-31B-it como base y se distribuye con un adaptador (`adapter/`) y un modelo borrador para decodificación especulativa (`speculator/`), lo que indica una arquitectura transformer con fine-tuning mediante adaptadores y aceleración por speculative decoding. La calibración se gestiona a través de `configs/gold_v1.json`, un fichero de configuración que fija los parámetros de decisión del modelo (modos `choice`, `score`, `noul`) y que viene preconfigurado por defecto.
+El modelo parte de google/gemma-4-31B-it y se distribuye con pesos en safetensors de 31.273.088.876 parámetros, junto con un adaptador y un conjunto de pesos de draft especulativo (speculator) empaquetados en el mismo repositorio. La model card no describe la arquitectura interna más allá de la referencia al modelo base, ni detalla el proceso de entrenamiento, el número de tokens utilizados, la composición del dataset o si hubo fases de RLHF o DPO.
 
-El runtime Skyfall 1.1.0, escrito en C++20 y CUDA, es el encargado de servir el modelo con un consumo de VRAM activa declarado de 18,4 GiB. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detalla la innovación técnica del adaptador más allá de su función como capa de decisión calibrada sobre el modelo base.
+La innovación técnica documentada es el runtime Skyfall 1.1.4, escrito en C++20 con soporte CUDA, que sirve el modelo con decodificación especulativa nativa y una configuración de calibración versionada (`configs/gold_v1.json`). El autor indica un consumo de 18,4 GiB de VRAM activa y un arranque en frío de 45 a 90 segundos por el calentamiento de PTX en CUDA. No hay información sobre la metodología de calibración ni sobre los datos usados para ajustar el adaptador.
 
 ## Capacidades
 
-- Clasificación de texto y toma de decisiones mediante el endpoint `/v1/systemone`, con tres modos: `choice` (selección entre opciones), `score` (puntuación de candidatos) y `noul` (modo de decisión sin selección explícita).
-- Servicio de inferencia autocontenido a través del runtime Skyfall 1.1.0, con endpoints `/health`, `/v1/models` y `/v1/systemone`.
-- Decodificación especulativa nativa gracias al modelo borrador incluido en `speculator/`.
-- Calibración preconfigurada mediante `configs/gold_v1.json`, sin necesidad de variables de entorno adicionales salvo `JEV_PORT`.
-- Despliegue offline completo (`--network none`) en contenedor Docker con soporte GPU.
-- Capacidades generativas heredadas de gemma-4-31B-it: no confirmadas ni documentadas en la model card para este derivado.
-- Soporte de tool calling, agentes o multilingüismo: no disponible en la información proporcionada.
+- Clasificación de texto y decisión estructurada mediante el endpoint `POST /v1/systemone` (alias `/v1/systemone/decide`), con modos `choice`, `score` y `noul`.
+- Salida calibrada: la configuración `configs/gold_v1.json` sugiere puntuaciones ajustadas, aunque no se documenta el método de calibración.
+- Decodificación especulativa integrada mediante los pesos de `speculator/`.
+- Despliegue offline autocontenido: pesos, adaptadores, configuración y fuentes C++ en un único repositorio ejecutable con `--network none`.
+- Endpoints de servicio: `GET /health` (`/healthz`, `/v1/health`) y `GET /v1/models`.
+- No se documentan capacidades de generación abierta, tool calling, agentes, visión, audio ni multilingüismo; el pipeline declarado es text-classification.
 
 ## Casos de uso
 
-- Clasificación de decisiones en pipelines aislados: el modelo expone un endpoint de decisión calibrado que puede integrarse en sistemas con requisitos de aislamiento de red, gracias al despliegue Docker con `--network none`.
-- Enrutamiento de consultas en sistemas multiagente: el modo `choice` permite seleccionar entre opciones predefinidas (por ejemplo, qué herramienta o rama de un pipeline activar) con una puntuación calibrada.
-- Puntuación y ranking de candidatos: el modo `score` sirve para ordenar respuestas, documentos o hipótesis en tareas de evaluación automática.
-- Moderación y filtrado determinista: el modo `noul` puede emplearse para decisiones binarias o de abstención en flujos de control de calidad.
-- Despliegue en entornos regulados o air-gapped: el empaquetado completo (pesos, adaptador, speculator, runtime y configuración) permite ejecutar el modelo sin acceso a Internet, útil en banca, sanidad o defensa.
-- Sustitución de LLM conversacionales por clasificadores ligeros en producción: al consumir 18,4 GiB de VRAM activa y ofrecer una API fija, reduce la superficie de ataque y la variabilidad frente a un modelo generativo abierto.
-- Evaluación de sistemas de decisión: la configuración de calibración versionada (`gold_v1.json`) facilita reproducir y auditar el comportamiento del modelo entre versiones.
+- Clasificación binaria o multiclase en pipelines internos: el endpoint `/v1/systemone` en modo `choice` permite integrar el modelo como clasificador calibrado dentro de un servicio existente, con la configuración de calibración ya incluida.
+- Puntuación de candidatos en sistemas de ranking: el modo `score` devuelve puntuaciones que pueden ordenar respuestas, documentos o acciones candidatas en un flujo de decisión.
+- Filtrado de abstención: el modo `noul` permite descartar entradas que el modelo no debe procesar, útil en pipelines donde una decisión de baja confianza debe derivarse a revisión humana.
+- Despliegue en entornos aislados: al ejecutarse con `--network none` y empaquetar todas las dependencias, encaja en infraestructuras con requisitos estrictos de aislamiento de red.
+- Evaluación de modelos de decisión: sirve como referencia para comparar estrategias de calibración y decodificación especulativa en un runtime C++ propio.
+- Servicio interno de decisión con GPU dedicada: con 18,4 GiB de VRAM activa, puede ejecutarse en una GPU de 24 GB o superior como componente de decisión de baja concurrencia.
+- Reproducibilidad de experimentos: la inclusión de fuentes, configuración y pesos en un solo repositorio facilita replicar exactamente el entorno de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 18,4 GiB de VRAM activa según la model card (runtime Skyfall 1.1.0).
-- GPU recomendadas: no se especifican modelos concretos; se requiere una GPU con al menos ~18,4 GiB de VRAM disponible para el runtime activo (por ejemplo, A100, H100 o GPUs consumer de gama alta con 24 GiB, aunque el fabricante no lo confirma).
-- Cabe en GPU consumer: no confirmado; el requisito de 18,4 GiB de VRAM activa deja fuera a GPUs con 16 GiB o menos.
-- Opciones de despliegue: Docker con soporte GPU (`--gpus all`), runtime nativo Skyfall 1.1.0 (C++20/CUDA). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El arranque en frío tarda aproximadamente 45–90 s por el warmup de PTX de CUDA, según la model card.
+- VRAM estimada: 18,4 GiB de VRAM activa según el autor, con pesos en 4-bit.
+- GPU recomendadas: no se especifican modelos concretos; por el consumo declarado, encaja en GPUs con 24 GB o más (por ejemplo, RTX 4090, L4, A10G, A100 o H100).
+- GPU de consumo: sí es viable en tarjetas de 24 GB como la RTX 4090, siempre que el runtime CUDA de Skyfall sea compatible con la plataforma.
+- Despliegue: runtime nativo Skyfall 1.1.4 empaquetado en Docker; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor solo indica un arranque en frío de 45 a 90 segundos por calentamiento de PTX en CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| minimodels-ai/decision-hard-candy-gold | 31,3 B | no disponible | Apache 2.0 | Clasificador de decisión calibrado sobre gemma-4-31B-it | Hugging Face + Docker |
-| google/gemma-4-31B-it | 31 B (aprox.) | no disponible | Gemma (no confirmada) | LLM generativo instruct | Hugging Face |
-| Alternativas de clasificación de texto de ~30 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| decision-hard-candy-gold | 31.273.088.876 | no disponible | Apache 2.0 | Hugging Face, runtime propio | Modelo de decisión calibrado sobre gemma-4-31B-it |
+| google/gemma-4-31B-it | no disponible en la informacion proporcionada | no disponible | no disponible en la informacion proporcionada | Hugging Face | Modelo base generativo del que deriva |
+| Alternativas de clasificación calibrada | no disponible | no disponible | no disponible | no disponible | No se dispone de datos para una comparación rigurosa |
 
-No se dispone de información sobre modelos comparables específicos de clasificación de decisión calibrada con runtime nativo; la comparativa se limita al modelo base declarado.
+No se dispone de información suficiente para comparar rendimiento, contexto o benchmarks con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al derivar de gemma-4-31B-it, puede heredar sesgos del modelo base, pero no se confirma.
-- Riesgo de alucinación: el modelo está orientado a clasificación y decisión, pero no se detalla su comportamiento ante entradas fuera de distribución ni su tasa de error.
-- Limitaciones de contexto e idioma: no se especifican la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben revisarse las atribuciones de terceros en `NOTICES.md` y las posibles condiciones heredadas de gemma-4-31B-it.
-- Caveats para producción: el runtime es propietario (Skyfall 1.1.0) y se distribuye solo como código fuente C++20/CUDA dentro del repositorio; el arranque en frío de 45–90 s y el requisito de 18,4 GiB de VRAM activa condicionan el despliegue. No hay información sobre latencia, throughput ni soporte a largo plazo.
-- La fecha de creación del repositorio (2026-12-04) y el bajo número de descargas (78) y likes (0) sugieren un modelo muy reciente y con poca validación comunitaria.
+- Documentación muy escasa: la model card no detalla arquitectura interna, datos de entrenamiento, idiomas ni metodología de calibración.
+- Adopción mínima: 87 descargas y 0 likes en el momento de la consulta, sin evidencia pública de validación por terceros.
+- Sin benchmarks publicados: no hay métricas de precisión, calibración real ni latencia que permitan evaluar su calidad frente a alternativas.
+- Dependencia de un runtime propietario del autor (Skyfall 1.1.4) escrito en C++20/CUDA, lo que limita la portabilidad y complica la integración con stacks estándar como vLLM o TGI.
+- Riesgo de alucinación y sesgos: no evaluado en la información disponible; al derivar de un LLM generativo, los modos de decisión pueden heredar sesgos del modelo base.
+- Idiomas soportados no declarados: no se puede garantizar un comportamiento correcto fuera del idioma o idiomas usados en la calibración.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar `NOTICES.md` por las atribuciones de terceros y las condiciones del modelo base gemma-4-31B-it.
+- El arranque en frío de 45 a 90 segundos exige planificación en despliegues con autoescalado o reinicios frecuentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/minimodels-ai/decision-hard-candy-gold
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Licencia Apache 2.0: https://huggingface.co/minimodels-ai/decision-hard-candy-gold/blob/main/LICENSE
-- Atribuciones de terceros: https://huggingface.co/minimodels-ai/decision-hard-candy-gold/blob/main/NOTICES.md
-- Configuración de calibración: https://huggingface.co/minimodels-ai/decision-hard-candy-gold/blob/main/configs/gold_v1.json
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información disponible.

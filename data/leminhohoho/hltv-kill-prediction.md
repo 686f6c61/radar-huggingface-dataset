@@ -2,96 +2,104 @@
 
 ## Resumen
 
-HLTV kill-prediction es un conjunto de modelos predictivos para Counter-Strike 2 (CS2) que estima, dado un mapa, qué jugador de cada pareja de los diez participantes terminará con más kills. Lo desarrolla el usuario leminhohoho y se publica bajo licencia MIT. No es un modelo de lenguaje: combina un ensamblado XGBoost con regresión logística para el régimen previo al partido y un transformer sobre tokens por ronda para el régimen en juego, cuando ya se conocen las primeras *k* rondas.
+HLTV kill-prediction es un artefacto predictivo publicado en Hugging Face por el usuario leminhohoho que aborda un problema concreto de analitica de esports en Counter-Strike 2: predecir, para cada pareja de los diez jugadores de un mapa, quien terminara con mas kills. No es un modelo de lenguaje generativo ni un transformer de proposito general, sino un conjunto de dos sistemas especializados sobre datos tabulares de HLTV: un ensemble pre-partido (tres semillas de XGBoost mas una regresion logistica sobre 88 caracteristicas) y un transformer sobre tokens por ronda que incorpora informacion en juego a medida que avanzan los asaltos.
 
-El problema que resuelve es acotado y bien definido: la predicción por pares de kills en esports de élite. El modelo previo al partido alcanza un 61,1 % de acierto por pares sobre 107.300 pares y diez trimestres de validación con origen expansivo, frente al 58,0 % de una línea base ingenua basada en la tasa de kills de carrera y el 59,4 % de una línea base de mercado/rating. El autor documenta que el techo informacional ronda el 60 % por la baja varianza entre jugadores (ICC = 0,045), de modo que el modelo previo está esencialmente en el límite. El transformer en juego escala con las rondas observadas: 68,6 % con k=3, 72,1 % con k=5, 81,6 % con k=12 y 90,7 % con k=18.
+El modelo pre-partido alcanza un 61,1 % de exactitud por pareja sobre 107.300 parejas en validacion con origen expansivo por trimestres, frente a un 58,0 % de una linea base ingenua de tasa de kills de carrera y un 59,4 % de una linea base de mercado/rating. El modelo en juego escala con las rondas observadas: 68,6 % con k=3, 72,1 % con k=5, 76,1 % con k=8, 81,6 % con k=12, 86,1 % con k=15 y 90,7 % con k=18. El autor documenta que la exactitud pre-partido esta limitada cerca del 60 % por la varianza entre jugadores (ICC = 0,045), de modo que el margen restante solo se explota de forma selectiva por confianza.
 
-El repositorio incluye pesos, features en Parquet, predicciones cruzadas y un informe completo (`REPORT_P4_kills.pdf`), además de scripts de inferencia. Es relevante para quienes trabajan en analítica deportiva, modelos tabulares con validación temporal estricta y predicción secuencial con máscaras causales en dominios de eventos discretos.
+El repositorio (0,1 GB) incluye pesos, tensores de entrada, predicciones cross-validated, resultados en JSON y un informe en PDF (`REPORT_P4_kills.pdf`), ademas de scripts de inferencia que no requieren base de datos ni reentrenamiento. La licencia es MIT. Es relevante para quienes trabajan en analitica deportiva, modelos tabulares con validacion temporal estricta y evaluacion de transformers sobre secuencias cortas de eventos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensamblado XGBoost (3 semillas) + regresión logística para pre-partido; transformer sobre tokens por ronda para en juego; set transformer alternativo de 10 jugadores |
-| Parametros totales | No disponible (el transformer usa d=96; el número total de parámetros no se publica) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica en el sentido de LLM; el transformer en juego procesa hasta 18 rondas con máscara causal por checkpoint |
-| Tipos de cuantizacion | No disponible (no se documentan cuantizaciones; pesos en JSON, joblib y PyTorch) |
-| Idiomas soportados | No disponible (modelo tabular y de eventos, sin procesamiento de lenguaje natural) |
+| Arquitectura | Ensemble XGBoost (3 semillas) + regresion logistica (pre-partido); transformer sobre tokens por ronda (en juego); transformer de conjunto de 10 jugadores (alternativo) |
+| Parametros totales | no disponible (el transformer en juego usa d=96; el numero de parametros no se publica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica como contexto de texto; el transformer en juego procesa hasta k rondas (k=3 a k=18 evaluados) |
+| Tipos de cuantizacion | no disponible (pesos XGBoost JSON y checkpoints PyTorch en punto flotante; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (modelo tabular, sin procesamiento de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | JSON (boosters XGBoost), joblib (StandardScaler + LogisticRegression y metadatos), PyTorch `.pt`, NumPy `.npz`, Parquet |
+| Formato de pesos | JSON (boosters XGBoost), joblib (scaler + regresion logistica y metadatos), `.pt` (checkpoints PyTorch), `.npz` (tensores), `.parquet` (caracteristicas pre-partido) |
 
 ## Arquitectura y entrenamiento
 
-El régimen previo al partido usa 88 features por par de jugadores (154.550 pares etiquetados en `prematch_features.parquet`) y combina tres boosters XGBoost de 700 rondas con una regresión logística sobre features estandarizadas con C=0,3. La puntuación final es `0.5 * media(xgb semillas) + 0.5 * logística`. El régimen en juego emplea un transformer sobre tokens por ronda: cada jugador y ronda se representa con 23 features (`k d dmg hits fl_enemy gr_n sp_n won is_t1 sd ck cd cdmg ri f20_kp24 f5_kp24 f20_share f20_awp_sh f20_opener f20_surv pmap_share r_shrunk gshare`), con dimensión d=96 y una máscara de validez `M` que corta la secuencia tras la ronda K. Se entrenan cuatro semillas por checkpoint y se publican predicciones cruzadas en `tokS_ck{K}.npz`.
+El sistema pre-partido combina tres boosters XGBoost entrenados con semillas distintas (700 rondas de boosting, 88 caracteristicas) y una regresion logistica con estandarizacion previa (`C=0.3`). La puntuacion final es `0.5 * media(xgb seeds) + 0.5 * logistica`. Las caracteristicas cubren perfiles estaticos por jugador y contexto compartido del mapa. El modelo en juego es un transformer sobre tokens por ronda: cada jugador y cada ronda se representa con 23 caracteristicas (kills, muertes, dano, impactos, flashes, granadas, resultado y lado de la ronda, kills y muertes acumuladas, indice de ronda, y perfiles pre-partido como `f20_kp24`, `f20_share`, `f20_awp_sh`, `f20_opener`, `f20_surv`, `pmap_share`, `r_shrunk` y `gshare`), con una mascara de validez `M` que se corta tras la ronda K. La dimension del modelo es d=96 y se entrenan cuatro semillas por checkpoint.
 
-La validación es temporal con origen expansivo por trimestre (diez trimestres de test, partidos recientes de 2026), lo que evita fuga de información. El autor señala explícitamente que la máscara se aplica antes de que las features de rondas posteriores sean visibles y que un desajuste de máscara produjo un falso 98 % en una versión temprana. Los datos provienen de páginas de partidos de HLTV: 8.235 mapas, 1.185.199 kills etiquetadas y un 99,0 % vinculadas a un `player_id`. También se incluye un set transformer alternativo de diez jugadores (`set_data.npz`, `artifacts/set/qALL_s{0..3}.pt`) con correlación r=0,62, descrito como más débil.
+Los datos provienen de paginas de partidos de HLTV: 8.235 mapas y 1.185.199 kills etiquetadas, de las cuales el 99,0 % estan vinculadas a un `player_id`. La validacion usa origenes expansivos por trimestre (10 trimestres de test, partidos mas recientes de 2026), lo que evita fuga temporal. El autor senala explicitamente que los pesos en `artifacts/` son reentrenamientos sobre todos los datos para produccion y que puntuar partidos dentro de la ventana de entrenamiento produce resultados in-sample. Tambien documenta un fallo temprano que genero un falso 98 % por desajuste de mascara, corregido aplicando la mascara antes de exponer caracteristicas de rondas posteriores. No se menciona RLHF, DPO ni ajuste por preferencias; es aprendizaje supervisado sobre etiquetas de kills.
 
 ## Capacidades
 
-- Predicción por pares de kills en mapas de CS2: para cada una de las 45 parejas de los diez jugadores, indica quién terminará con más kills.
-- Régimen previo al partido: predicción sin observar ninguna ronda, con 88 features por par.
-- Régimen en juego: predicción condicionada a las primeras *k* rondas (k=3, 5, 8, 12, 15, 18) mediante el transformer enmascarado.
-- Puntuación de confianza por niveles: el autor reporta un 90 % de acierto sobre el 1 % de pares más confiables y un 80 % sobre el 8 % superior.
-- Inferencia por mapa, por partido o sobre el conjunto completo mediante `tools/prematch_predict.py`, `tools/inplay_predict.py` y `tools/set_predict.py`.
-- Salida de predicciones a CSV (`--out pred_ck12.csv`) y resultados legibles por máquina en `results/*.json`.
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües; es un modelo tabular y secuencial de dominio específico.
+- Prediccion por pareja de jugadores de quien obtiene mas kills en un mapa de CS2, con salida de ordenacion y recuento estimado.
+- Regimen pre-partido: puntuacion antes de que se juegue ninguna ronda, a partir de 88 caracteristicas tabulares.
+- Regimen en juego: actualizacion de la prediccion a medida que se conocen k rondas (k=3, 5, 8, 12, 15, 18 evaluados), con checkpoints especificos por k.
+- Puntuacion selectiva por confianza: 90 % de exactitud sobre el 1 % de parejas mas seguras y 80 % sobre el 8 % mas seguro en regimen pre-partido.
+- Prediccion alternativa mediante un transformer de conjunto de 10 jugadores (`set_predict.py`), con correlacion r=0,62 y rendimiento inferior.
+- Herramientas de linea de comandos para puntuar el modelo guardado por mapa (`--map-ix`), por partido (`--match`) o sobre todo el conjunto (`--all`), con exportacion a CSV.
+- No soporta tool calling, agentes, razonamiento multi-paso generativo, vision, audio ni capacidades multilingues; es un modelo predictivo tabular, no un LLM.
 
 ## Casos de uso
 
-- Analítica previa al partido en retransmisiones: el modelo previo puntúa los 45 pares de un mapa antes de la primera ronda con 88 features y permite generar gráficos de favoritismo por jugador con una precisión del 61,1 %, cerca del techo informacional del 60 %.
-- Predicción en directo por rondas: con `--ck 12` el transformer incorpora las primeras doce rondas y eleva el acierto al 81,6 %, útil para paneles de apuestas o visualizaciones que se actualizan ronda a ronda.
-- Evaluación de jugadores y scouting: los perfiles estáticos (`f20_kp24`, `f5_kp24`, `f20_share`, `f20_awp_sh`, `f20_opener`, `f20_surv`) permiten comparar el rendimiento esperado de un jugador frente a rivales concretos en un mapa dado.
-- Investigación en validación temporal: el repositorio sirve como referencia de expanding-origin cross-validation por trimestre con 10 ventanas de test, útil para metodologías de modelos deportivos.
-- Docencia y reproducción de resultados: los scripts `tools/*.py` reproducen exactamente las cifras publicadas sin base de datos ni reentrenamiento, lo que facilita la verificación independiente.
-- Filtrado selectivo de alta confianza: usando los niveles de confianza de `prematch_meta.joblib`, se puede operar solo sobre el 1 % de pares más seguros con un 90 % de acierto, adecuado para sistemas que priorizan precisión sobre cobertura.
-- Análisis de mercado y modelado de ratings: el modelo previo supera la línea base de mercado/rating (61,1 % frente a 59,4 %), por lo que puede usarse como señal complementaria en modelos de valor esperado.
+- Analisis previo de enfrentamientos en retransmisiones y medios especializados: el modelo pre-partido genera probabilidades por pareja de jugadores antes del inicio del mapa, utiles para graficos de "quien dominara el marcador de kills" con una exactitud calibrada del 61,1 %.
+- Prediccion en directo durante la retransmision: con el checkpoint k=12 se alcanza un 81,6 % de exactitud por pareja, lo que permite actualizar paneles de favoritos ronda a ronda sin recalcular desde cero.
+- Evaluacion de jugadores y scouting: las 88 caracteristicas pre-partido y los perfiles por jugador permiten comparar rendimiento esperado entre jugadores de distintos equipos en un mismo mapa.
+- Apuestas deportivas y mercados de props: la puntuacion selectiva por confianza (90 % en el 1 % mas seguro) permite filtrar solo las parejas con mayor certeza, reduciendo el volumen de apuestas de baja confianza.
+- Investigacion en validacion temporal: el repositorio incluye predicciones cross-validated (`tokS_ck{K}.npz`) y resultados en JSON, lo que sirve como referencia reproducible para estudiar fuga de informacion en modelos secuenciales.
+- Creacion de contenido y narrativa de partido: los scripts `inplay_predict.py` permiten generar ordenaciones de kills por mapa que alimentan visualizaciones o resumenes automaticos post-partido.
+- Benchmarking interno de modelos tabulares frente a transformers: el propio autor compara XGBoost, regresion logistica y transformer sobre el mismo problema, lo que facilita replicar la comparacion con otros metodos.
 
 ## Benchmarks y rendimiento
 
-| Régimen | Modelo | Precisión por pares | Detalle |
+| Regimen | Modelo | Exactitud por pareja | Notas |
 |---|---|---|---|
-| Pre-partido | XGBoost (3 semillas) + logística, 88 features | 61,1 % | n=107.300 pares, 10 trimestres con origen expansivo |
-| Pre-partido | Línea base tasa de kills de carrera | 58,0 % | Referencia ingenua |
-| Pre-partido | Línea base mercado/rating | 59,4 % | Referencia de mercado |
-| Pre-partido | Modelo Gamma-Poisson de jugador | 60,4 % | Techo teórico documentado |
-| En juego | Transformer, k=3 | 68,6 % | Primeras 3 rondas conocidas |
-| En juego | Transformer, k=5 | 72,1 % | Primeras 5 rondas conocidas |
-| En juego | Transformer, k=8 | 76,1 % | Primeras 8 rondas conocidas |
-| En juego | Transformer, k=12 | 81,6 % | Primeras 12 rondas conocidas |
-| En juego | Transformer, k=15 | 86,1 % | Primeras 15 rondas conocidas |
-| En juego | Transformer, k=18 | 90,7 % | Primeras 18 rondas conocidas |
+| Pre-partido | XGBoost (3 semillas) + logistica, 88 caracteristicas | 61,1 % | n=107.300 parejas, 10 trimestres con origen expansivo |
+| Pre-partido | Linea base: tasa de kills de carrera | 58,0 % | referencia ingenua |
+| Pre-partido | Linea base: mercado/rating | 59,4 % | referencia de mercado |
+| Pre-partido | Techo Gamma-Poisson por jugador | 60,4 % | cota teorica documentada; ICC = 0,045 |
+| En juego | Transformer, k=3 | 68,6 % | primeros 3 asaltos conocidos |
+| En juego | Transformer, k=5 | 72,1 % | |
+| En juego | Transformer, k=8 | 76,1 % | |
+| En juego | Transformer, k=12 | 81,6 % | |
+| En juego | Transformer, k=15 | 86,1 % | |
+| En juego | Transformer, k=18 | 90,7 % | |
+| Alternativo | Transformer de conjunto de 10 jugadores | r=0,62 | mas debil que el transformer por rondas |
 
-El autor documenta además que el ICC entre jugadores es 0,045, lo que limita el techo previo al partido al 60,4 %, y que los empates en kills ocurren en el 5,7 % de los casos y se puntúan como medio acierto.
+Los empates en recuento de kills se producen en el 5,7 % de las parejas y se puntuan como medio acierto. No se publican resultados de MMLU, HumanEval, GSM8K ni benchmarks de lenguaje, ya que el modelo no es un LLM.
 
 ## Requisitos de hardware
 
-- El modelo previo al partido (tres boosters XGBoost de 700 rondas más una regresión logística) es ligero y se ejecuta en CPU sin GPU; no se publica el consumo exacto de memoria.
-- El transformer en juego, con d=96 y secuencias de hasta 18 rondas por jugador, es de tamaño reducido y cabe holgadamente en cualquier GPU consumer; no se especifica VRAM concreta.
-- El set transformer alternativo de diez jugadores también es de escala pequeña y puede ejecutarse en CPU o en GPU de gama baja.
-- El repositorio ocupa 0,1 GB, por lo que el almacenamiento no es un factor limitante.
-- Despliegue mediante scripts Python con `torch`, `xgboost`, `scikit-learn`, `joblib`, `numpy`, `pandas` y `pyarrow`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- No se publican cifras de latencia ni throughput.
+- VRAM estimada para inferencia: muy baja. El transformer en juego (d=96, hasta 18 rondas por jugador) y los boosters XGBoost caben holgadamente en menos de 2 GB de VRAM; el repositorio completo ocupa 0,1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien funciona en CPU sin problema, dado el tamano reducido.
+- Cabe en cualquier GPU consumer y en entornos sin GPU: los boosters XGBoost y la regresion logistica se ejecutan en CPU con `joblib` y `xgboost`.
+- Opciones de despliegue: scripts incluidos (`tools/prematch_predict.py`, `tools/inplay_predict.py`, `tools/set_predict.py`) con dependencias `torch`, `xgboost`, `scikit-learn`, `joblib`, `numpy`, `pandas` y `pyarrow`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera inferencia en milisegundos por mapa, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Las únicas referencias cuantitativas son las líneas base internas del propio informe (tasa de kills de carrera, mercado/rating y modelo Gamma-Poisson), incluidas en la tabla de benchmarks.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| HLTV kill-prediction (este) | Ensemble XGBoost + transformer tabular | no disponible (d=96 en transformer) | hasta 18 rondas | 61,1 % pre-partido; 90,7 % en juego con k=18 | MIT | Hugging Face, 0 descargas |
+| Linea base de tasa de kills de carrera | Estadistico simple | no aplica | no aplica | 58,0 % | no disponible | referenciado en el informe |
+| Linea base de mercado/rating | Estadistico simple | no aplica | no aplica | 59,4 % | no disponible | referenciado en el informe |
+| Modelo Gamma-Poisson por jugador | Estadistico probabilistico | no aplica | no aplica | 60,4 % (techo) | no disponible | referenciado en el informe |
+
+No se han identificado en la informacion disponible otros modelos publicos comparables de prediccion de kills por pareja en CS2 con pesos descargables. Las alternativas anteriores son las lineas base citadas por el propio autor en el informe.
 
 ## Limitaciones y advertencias
 
-- Los pesos de `artifacts/` son reentrenamientos sobre todos los datos para producción; puntuar un partido dentro de la ventana de entrenamiento produce resultados in-sample y sobreestima el rendimiento real.
-- El techo del régimen previo al partido está en torno al 60 % por la baja varianza entre jugadores (ICC = 0,045); alcanzar un 80 % previo al partido es imposible según el autor, y la única vía es la selectiva por confianza.
-- Los empates en kills se producen en el 5,7 % de los casos y se puntúan como medio acierto, lo que debe tenerse en cuenta al interpretar las cifras.
-- El modelo está entrenado exclusivamente con datos de HLTV (8.235 mapas, 1.185.199 kills, 99,0 % vinculadas a `player_id`); no se documenta generalización a otros títulos, ligas o formatos.
-- El 1,0 % de las kills no está vinculada a un `player_id`, lo que puede introducir ruido en las etiquetas.
-- No hay información sobre sesgos demográficos, geográficos o de otro tipo, ni sobre riesgos de alucinación en el sentido de LLM; el modelo es determinista dado el conjunto de features.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre la exactitud ni sobre el uso en contextos de apuestas; la responsabilidad recae en el usuario.
-- No se documentan cuantizaciones ni formatos de despliegue alternativos, y el pipeline de Hugging Face figura como no disponible.
+- Sesgos conocidos: no se documentan sesgos demograficos ni de otro tipo; el modelo se entrena exclusivamente con datos de HLTV y puede heredar sesgos de cobertura (equipos y regiones sobrerrepresentados en la plataforma).
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero existe riesgo de sobreconfianza: los pesos en `artifacts/` son reentrenamientos sobre todos los datos y puntuar partidos dentro de la ventana de entrenamiento produce resultados in-sample mucho mejores que los reales.
+- Limitacion de contexto: el regimen pre-partido esta acotado cerca del 60 % por la varianza entre jugadores (ICC = 0,045); el autor afirma que un 80 % pre-partido es imposible y que la unica via es la selectiva por confianza.
+- Empates: el 5,7 % de las parejas empatan en kills y se puntuan como medio acierto, lo que afecta a la interpretacion de la exactitud.
+- Dependencia de datos externos: el modelo requiere caracteristicas construidas a partir de paginas de HLTV; no incluye la base de datos ni el pipeline de extraccion, solo los artefactos y scripts de puntuacion.
+- Restricciones de licencia: MIT permite uso comercial, pero los datos subyacentes de HLTV pueden tener sus propias condiciones de uso que el autor no detalla.
+- Caveat de produccion: el autor advierte de un fallo historico de fuga por desajuste de mascara que produjo un falso 98 %; cualquier reentrenamiento debe respetar el corte de mascara por checkpoint.
+- Cobertura: 99,0 % de kills vinculadas a `player_id`; el 1,0 % restante queda fuera, lo que puede introducir pequenos sesgos en mapas con datos incompletos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/leminhohoho/hltv-kill-prediction
+- Hugging Face: https://huggingface.co/leminhohoho/hltv-kill-prediction
 - Informe completo: `REPORT_P4_kills.pdf` (incluido en el repositorio)
-- Resultados legibles por máquina: `results/*.json` (incluidos en el repositorio)
-- Scripts de inferencia: `tools/prematch_predict.py`, `tools/inplay_predict.py`, `tools/set_predict.py`, `tools/kp_paths.py` (incluidos en el repositorio)
-- No se han encontrado otros enlaces (papers, blogs, demos o repositorios externos) en la información disponible.
+- Resultados en JSON: `results/*.json` (incluidos en el repositorio)
+- Predicciones cross-validated: `tokS_ck{K}.npz` (incluidos en el repositorio)
+- Scripts de inferencia: `tools/prematch_predict.py`, `tools/inplay_predict.py`, `tools/set_predict.py`, `tools/kp_paths.py`
+- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales fuera del repositorio de Hugging Face.

@@ -2,138 +2,95 @@
 
 ## Resumen
 
-Krea-2 360° Equirectangular Panorama LoRAs es un paquete de dos adaptadores LoRA desarrollados por Mickmumpitz para el modelo base Comfy-Org/Krea-2. Su propósito es especializar a Krea-2 en la generación y edición de panoramas 360° en proyección equirectangular (ERP), es decir, imágenes con relación de aspecto 2:1 que envuelven de forma continua en visores inmersivos. El repositorio incluye dos variantes: una para text-to-image (generación completa desde prompt) y otra para edición y outpainting (extensión de una imagen existente hasta convertirla en un panorama sin costuras).
+Krea2-360-ERP-LoRAs es una colección de dos adaptadores LoRA para el modelo de difusión Krea 2, publicada por el desarrollador mickmumpitz. Su función es convertir Krea 2 en un generador de panoramas equirectangulares de 360 grados en proyección 2:1, es decir, imágenes que envuelven horizontalmente sin costura y que pueden visualizarse en cualquier visor esférico o utilizarse como base para reconstrucción 3D. El primero de los LoRA opera en modo texto a panorama (con la palabra de activación `img-txt-2-360`); el segundo opera en modo foto a panorama mediante outpainting equirectangular sobre una imagen de referencia.
 
-La relevancia de este modelo reside en la creciente demanda de contenido inmersivo para realidad virtual, vídeo 360 y entornos de filmación asistida por IA. El autor, Mickmumpitz, es conocido por desarrollar flujos de trabajo de filmmaking con IA, y estos LoRAs se integran en herramientas como ComfyUI y el AI Toolkit de Ostris. El repositorio tiene un tamaño de 0.5 GB, licencia MIT, y no se especifican idiomas soportados. Al tratarse de adaptadores LoRA, las especificaciones del modelo base (parámetros, arquitectura, contexto) no se detallan en la información disponible.
+La relevancia de esta publicación radica en que resuelve un problema técnico concreto: los modelos de difusión generalistas no mantienen de forma fiable el horizonte nivelado ni la continuidad del borde izquierdo-derecho, dos requisitos imprescindibles para que un panorama sea válido. Estos LoRA están entrenados específicamente para forzar ambas propiedades y se integran en un flujo de trabajo de ComfyUI que alimenta SplatKit World, una herramienta que convierte una imagen o una frase en un mundo 3D navegable mediante Gaussian splatting.
 
-## Especificaciones técnicas
-
-| Parametro | Valor |
-|---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre modelo base Comfy-Org/Krea-2 |
-| Parametros totales | no disponible (depende del modelo base Krea-2) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de imágenes, no de texto) |
-| Tipos de cuantizacion | no disponible (los archivos son safetensors de LoRA) |
-| Idiomas soportados | no disponible (los prompts funcionan en inglés según los ejemplos) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (dos archivos: `krea2_t2i_360_erp_lora_v1.safetensors` y `krea2_oedit_360_erp_outpaint_lora_v1.safetensors`) |
-
-## Arquitectura y entrenamiento
-El modelo se compone de dos LoRAs independientes que se cargan sobre el modelo base Comfy-Org/Krea-2. El primer LoRA, `krea2_t2i_360_erp_lora_v1`, está entrenado para text-to-image y se activa con la palabra clave `img-txt-2-360`. El segundo, `krea2_oedit_360_erp_outpaint_lora_v1`, es un LoRA de edición/outpainting que se activa mediante una instrucción específica que indica al modelo que rellene las zonas marcadas en verde para completar un panorama 360° sin costuras. Ambos están entrenados para mantener el horizonte nivelado y alinear los bordes izquierdo y derecho, garantizando que la imagen envuelva de forma continua en un visor 360°.
-
-Los datos de entrenamiento no están especificados en la información proporcionada. Tampoco se detalla el proceso de entrenamiento (número de pasos, dataset, técnicas de fine-tuning como RLHF o DPO). Lo que sí se sabe es que el autor, Mickmumpitz, ha publicado tutoriales sobre cómo entrenar LoRAs para Krea-2, Ideogram 4 y Wan 2.2 usando ComfyUI y el AI Toolkit de Ostris, lo que sugiere que el proceso de entrenamiento es reproducible con herramientas open source.
-
-## Capacidades
-- Generación de panoramas 360° equirectangulares a partir de un prompt de texto (text-to-image) con la palabra clave `img-txt-2-360`.
-- Edición y outpainting de imágenes existentes para convertirlas en panoramas 360° completos, rellenando las áreas marcadas en verde con contenido coherente con la imagen original.
-- Mantenimiento del horizonte nivelado y coincidencia de los bordes izquierdo y derecho para lograr un envoltorio continuo en visores 360°.
-- Compatible con el ecosistema ComfyUI y con el AI Toolkit de Ostris, lo que permite integrarse en flujos de trabajo de filmación asistida por IA.
-- Soporte de relación de aspecto 2:1 (equirectangular), condición necesaria para la proyección correcta.
-- No se documentan capacidades de tool calling, agentes, visión o audio, ya que es un LoRA específico para generación de imágenes.
-
-## Casos de uso
-- Creación de entornos inmersivos para realidad virtual: un desarrollador puede generar un panorama 360° de un paisaje o escenario interior a partir de un prompt, y usarlo como textura en un visor de RV o en un motor de juegos.
-- Outpainting de fotos panorámicas: un usuario con una foto normal (no panorámica) puede extenderla para convertirla en un panorama completo de 360°, por ejemplo para un tour virtual de un inmueble o un espacio comercial.
-- Previsualización de escenarios para filmación: el autor desarrolla flujos de filmmaking con IA, así que este LoRA puede usarse para generar entornos 360° que sirvan de base para storyboards o como fondos para producciones de vídeo.
-- Prototipado de entornos para videojuegos: los diseñadores pueden crear texturas de skybox o escenarios inmersivos rápidamente con texto, sin necesidad de modelado 3D.
-- Documentación de patrimonio o turismo: generar panoramas de lugares históricos o espacios de interés a partir de descripciones textuales, útil para catálogos o aplicaciones educativas.
-- Integración en pipelines de ComfyUI: al ser un LoRA, se puede combinar con otros modelos y nodos de ComfyUI para crear flujos automatizados de generación de contenido 360° en producción.
-
-## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de métricas como FID, IS, o comparativas con otros modelos de generación de panoramas.
-
-## Requisitos de hardware
-- VRAM estimada: no disponible. Depende del modelo base Krea-2, que no se especifica en el repositorio. Los LoRAs por sí solos tienen un peso pequeño (0.5 GB en total para los dos archivos), pero la inferencia requiere cargar el modelo base completo.
-- GPU recomendadas: no disponible. Se desconoce el tamaño del modelo base, pero los modelos de generación de imágenes tipo difusión suelen requerir al menos 8-16 GB de VRAM para funcionar con comodidad en ComfyUI.
-- Compatibilidad con consumer GPUs: probablemente sí, si el modelo base Krea-2 es de tamaño moderado (del orden de 1-2 GB), podría funcionar en GPUs como RTX 3060 o superiores, pero no hay confirmación.
-- Opciones de despliegue: ComfyUI es la herramienta de referencia según la documentación del autor y el ecosistema de Krea-2. También podría usarse con el AI Toolkit de Ostris.
-- Latencia y throughput: no disponible.
-
-## Comparativa con modelos similares
-No hay datos suficientes para comparar con otros modelos de generación de panoramas 360°. El propio autor ha publicado otros LoRAs para Krea-2, pero no se dispone de información sobre alternativas específicas en el repositorio. Se puede mencionar que en la web hay otros LoRAs para Krea-2 (como "UltraReal - Krea2, Klein9b - KR2_V2" en Civitai), pero son para estilo de imagen, no para panoramas. No se puede hacer una comparativa cuantitativa sin benchmarks.
-
-## Limitaciones y advertencias
-- No se han publicado benchmarks ni métricas de calidad objetivas, por lo que el rendimiento real solo puede evaluarse mediante pruebas manuales.
-- El modelo está entrenado para funcionar con la relación de aspecto 2:1; usarlo con otras relaciones puede producir resultados incorrectos o distorsionados.
-- La instrucción de outpainting requiere marcar las regiones a rellenar en verde sólido; si el usuario no sigue este protocolo, el modelo puede no comportarse como se espera.
-- No se especifican idiomas de los prompts; los ejemplos están en inglés, y es posible que el rendimiento en otros idiomas sea inferior.
-- Al ser un LoRA, depende de la calidad y el comportamiento del modelo base Krea-2, que no está documentado en este repositorio.
-- La licencia MIT permite uso comercial, pero el modelo base Krea-2 puede tener su propia licencia que hay que revisar antes de usar en producción.
-- No hay información sobre sesgos, alucinaciones o limitaciones de contexto, porque es un modelo de imágenes y no se ha publicado documentación al respecto.
-
-## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/mickmumpitz/Krea2-360-ERP-LoRAs
-- Modelo base: https://huggingface.co/Comfy-Org/Krea-2
-- Web del autor: https://mickmumpitz.ai/
-- Página de Patreon del autor: https://www.patreon.com/mickmumpitz
-- Ecosistema Krea 2 en Civitai: https://civitai.com/ecosystems/krea2
-- Tutorial del autor sobre entrenamiento de LoRAs para Krea-2 (X/Twitter): https://x.com/mickmumpitz/status/2078114594447339637</think>## Resumen
-Krea-2 360° Equirectangular Panorama LoRAs es un paquete de dos adaptadores LoRA desarrollados por Mickmumpitz para el modelo base Comfy-Org/Krea-2. Su propósito es especializar a Krea-2 en la generación y edición de panoramas 360° en proyección equirectangular (ERP), es decir, imágenes con relación de aspecto 2:1 que envuelven de forma continua en visores inmersivos. El repositorio incluye dos variantes: una para text-to-image (generar un panorama completo desde un prompt) y otra para edición/outpainting (extender una imagen existente hasta completar un panorama sin costuras).
-
-La relevancia de este modelo reside en la creciente demanda de contenido inmersivo para realidad virtual, vídeo 360 y flujos de filmmaking asistido por IA, campo en el que el autor es activo. Ambos LoRAs se cargan sobre Krea-2 y se integran con herramientas como ComfyUI y el AI Toolkit de Ostris. El repositorio tiene un tamaño de 0.5 GB y se distribuye bajo licencia MIT. No se especifican los idiomas soportados, ni los parámetros del modelo base, ya que la información disponible se limita a la documentación de los LoRAs.
+El repositorio ocupa 0,5 GB y cada uno de los dos archivos pesa 228 MB. Los adaptadores se aplican sobre Krea 2 Turbo con fuerza 1.0 y trabajan a una resolución latente de 2048 × 1024. No se dispone de información sobre el número de parámetros del modelo base ni sobre sus datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre el modelo base Comfy-Org/Krea-2 |
-| Parametros totales | no disponible (depende del modelo base Krea-2) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de imágenes, no de texto) |
-| Tipos de cuantizacion | no disponible (los archivos son LoRA en safetensors) |
-| Idiomas soportados | no disponible (los ejemplos de prompts están en inglés) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (dos archivos: `krea2_t2i_360_erp_lora_v1.safetensors` y `krea2_oedit_360_erp_outpaint_lora_v1.safetensors`) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusión Krea 2 Turbo |
+| Parametros totales | no disponible (cada archivo LoRA pesa 228 MB) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible (modelo de imagen; resolución latente de 2048 × 1024) |
+| Tipos de cuantizacion | no disponible para los LoRA; el modelo base se distribuye en fp8 scaled (`krea2_turbo_fp8_scaled.safetensors`) |
+| Idiomas soportados | no disponible (las indicaciones se proporcionan en inglés en los ejemplos) |
+| Licencia | Krea 2 Community License Agreement |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El repositorio contiene dos LoRAs que se cargan sobre el modelo base Comfy-Org/Krea-2. El primer LoRA, `krea2_t2i_360_erp_lora_v1`, está entrenado para text-to-image y se activa con la palabra clave `img-txt-2-360`. El segundo, `krea2_oedit_360_erp_outpaint_lora_v1`, es un LoRA de edición y outpainting que usa una instrucción específica que indica al modelo que rellene las zonas marcadas en verde para completar un panorama sin costuras. Ambos están entrenados para mantener el horizonte nivelado y alinear los bordes izquierdo y derecho, garantizando que la imagen envuelva de forma continua en un visor 360°.
 
-No se han publicado datos sobre el proceso de entrenamiento: ni el número de pasos, ni el dataset utilizado, ni técnicas de alineación (RLHF, DPO, etc.). El autor ha publicado tutoriales sobre cómo entrenar LoRAs para Krea-2, Ideogram 4 y Wan 2.2 usando ComfyUI y el AI Toolkit de Ostris, lo que sugiere que el proceso es reproducible con herramientas open source, pero no se aportan detalles específicos de este modelo en la documentación disponible.
+Los dos adaptadores son LoRA de bajo rango entrenados con la herramienta ostris/ai-toolkit sobre Krea 2 Turbo. El primero, `krea2_t2i_360_erp_lora_v1.safetensors`, se entrenó durante 2.500 pasos para la tarea de texto a panorama equirectangular y utiliza la palabra de activación `img-txt-2-360`. El segundo, `krea2_oedit_360_erp_outpaint_lora_v1.safetensors`, se entrenó durante 10.500 pasos para la tarea de outpainting equirectangular a partir de una fotografía y requiere el parche Ostris Edit sobre Krea 2 Turbo con la caché KV activada.
+
+El flujo de inferencia documentado emplea 10 pasos de muestreo, CFG 1 y los muestreadores `er_sde` / `simple`. En el modo foto a panorama, la imagen de entrada se proyecta sobre un lienzo equirectangular 2:1 según su campo de visión horizontal y las zonas vacías se rellenan con verde sólido, que es lo que el LoRA aprende a pintar. En ambos modos el entrenamiento persigue explícitamente dos propiedades geométricas: horizonte nivelado y coincidencia de los bordes izquierdo y derecho para que la imagen cierre sin costura. No se han publicado detalles sobre el conjunto de datos de entrenamiento, su composición ni el número de imágenes utilizadas.
 
 ## Capacidades
-- Generación de panoramas 360° equirectangulares a partir de un prompt de texto (text-to-image), usando la palabra clave `img-txt-2-360`.
-- Edición y outpainting de imágenes existentes: rellena las áreas marcadas en verde con contenido coherente con la imagen original para completar un panorama 360° sin costuras.
-- Mantenimiento del horizonte nivelado y coincidencia de los bordes izquierdo y derecho, lo que permite un envoltorio continuo en visores 360°.
-- Funciona con la relación de aspecto 2:1 (equirectangular), condición necesaria para la proyección correcta.
-- Compatible con el ecosistema ComfyUI y el AI Toolkit de Ostris, lo que facilita su integración en flujos de trabajo de generación de imágenes.
-- No se documentan capacidades de tool calling, function calling, agentes, visión o audio; es un modelo puramente de imagen.
+
+- Generación de panoramas equirectangulares completos de 360 grados en proporción 2:1 a partir de una descripción textual.
+- Conversión de una fotografía convencional en un panorama 360 mediante outpainting equirectangular, rellenando las áreas ausentes alrededor del campo de visión original.
+- Mantenimiento del horizonte nivelado y coincidencia de los bordes izquierdo y derecho para garantizar una envoltura sin costura.
+- Integración con el flujo de trabajo de ComfyUI para generar imágenes que alimentan reconstrucción 3D por Gaussian splatting.
+- Compatibilidad con el parche Ostris Edit de ComfyUI para el modo de edición y outpainting.
+- Soporte de reparación de costura mediante un pase de inpaint con el panorama rotado 180 grados.
+- Soporte de upscale por mosaicos hasta 8K dentro del flujo de SplatKit World.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión general, audio ni modo de pensamiento, por tratarse de un adaptador de generación de imágenes.
 
 ## Casos de uso
 
-- Creación de entornos inmersivos para realidad virtual: un desarrollador puede generar un panorama 360° de un escenario (por ejemplo, una pradera alpina) a partir de un prompt, y usarlo directamente como textura en un visor VR o en un motor de juegos.
-- Outpainting de fotografías de producción: para un fotógrafo de inmuebles, se puede partir de una foto normal y extenderla para obtener un tour virtual completo de 360° de una habitación o un exterior, sin necesidad de equipamiento especializado.
-- Prototipado de fondos para filmmaking: el autor desarrolla flujos de filmmaking con IA, por lo que este LoRA puede usarse para generar fondos 360° que sirvan de base para producciones de vídeo o como escenarios de referencia en preproducción.
-- Documentación de patrimonio o espacios turísticos: generar panoramas de lugares a partir de descripciones textuales, útil para catálogos, aplicaciones educativas o visitas virtuales.
-- Diseño de niveles para videojuegos: los diseñadores pueden crear skyboxes o entornos 360° rápidamente desde texto, acelerando el prototipado de escenarios.
-- Automatización de pipelines en ComfyUI: al ser un LoRA, puede combinarse con otros nodos de ComfyUI para construir flujos de generación de contenido panorámico en producción, por ejemplo para generar variaciones de un entorno con diferentes estilos.
+- Creación de entornos 3D navegables: a partir de una frase o una foto se genera un panorama equirectangular que SplatKit World convierte en un mundo de Gaussian splats por el que el usuario puede desplazarse; el LoRA garantiza que la geometría cierre sin costuras visibles.
+- Previsualización de escenarios para videojuegos y experiencias de realidad virtual: el modo texto a panorama permite iterar rápidamente sobre interiores, exteriores y atmósferas antes de modelar en 3D, con horizonte nivelado para que la cámara virtual no se incline.
+- Reconstrucción de espacios a partir de fotografía existente: el modo foto a panorama amplía una única imagen de un callejón, una habitación o un paisaje hasta cubrir los 360 grados, útil para documentación arquitectónica o turismo virtual.
+- Fondos esféricos para renderizado y composición: los panoramas generados sirven como mapas de entorno en motores 3D o programas de posproducción, donde la continuidad del borde izquierdo-derecho es obligatoria.
+- Prototipado de experiencias inmersivas en ComfyUI: el flujo incluido con SplatKit World permite encadenar generación de panorama, reparación de costura y upscale por mosaicos en una sola sesión, lo que agiliza la producción de demos.
+- Generación de material para visores 360 y plataformas de recorridos virtuales: la proporción 2:1 y la envoltura limpia permiten cargar el resultado directamente en visores esféricos sin correcciones manuales.
+- Exploración conceptual de interiores y arquitectura: el modo texto a panorama con indicaciones como invernaderos, bibliotecas o loft permite generar variantes de un mismo espacio manteniendo coherencia geométrica.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de métricas como FID, IS, o comparativas con otros modelos de generación de panoramas 360°.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible. Depende del modelo base Krea-2, que no está documentado en este repositorio. Los archivos LoRA ocupan 0.5 GB en total, pero la inferencia requiere cargar el modelo base completo.
-- GPU recomendadas: no disponible. Sin conocer el tamaño de Krea-2, no se puede recomendar una GPU concreta. Modelos de generación de imágenes de tipo difusión suelen necesitar entre 8 y 24 GB de VRAM según resolución y precisión.
-- Compatibilidad con consumer GPUs: probablemente sí si Krea-2 tiene un tamaño moderado, pero no hay confirmación. GPUs como RTX 3060 o superiores podrían ser suficientes, pero es una especulación sin datos.
-- Opciones de despliegue: ComfyUI es la herramienta documentada; también se puede usar con el AI Toolkit de Ostris. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI, ya que es un modelo de imágenes.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; el flujo requiere cargar el modelo de difusión Krea 2 Turbo en fp8, el codificador de texto `qwen3vl_4b_fp8_scaled` y el VAE `wan_2.1_vae`, además de los LoRA de 228 MB.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; la resolución de trabajo de 2048 × 1024 y la carga conjunta del modelo base en fp8 sugieren requisitos propios de GPU de gama alta, pero no se aportan cifras.
+- Opciones de despliegue: ComfyUI, con los nodos de carga de LoRA estándar y el parche ComfyUI-Krea2-Ostris-Edit para el modo foto a panorama. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión.
+- Latencia y throughput: no disponibles. El flujo documentado emplea 10 pasos de muestreo con CFG 1 y los muestreadores `er_sde` / `simple`.
 
 ## Comparativa con modelos similares
-No hay datos suficientes para realizar una comparativa con otros modelos de generación de panoramas 360°. En la comunidad existen otros LoRAs para Krea-2 (por ejemplo, "UltraReal - Krea2, Klein9b - KR2_V2" en Civitai), pero están orientados a estilo de imagen, no a proyección equirectangular. No se dispone de benchmarks ni especificaciones de modelos alternativos con la misma finalidad.
+
+No se dispone de información sobre adaptadores comparables de panorama equirectangular para modelos de difusión en la documentación proporcionada. Los elementos de referencia que sí aparecen son el propio modelo base Krea 2 Turbo y los componentes auxiliares del ecosistema Comfy-Org.
+
+| Modelo | Tipo | Función | Resolución de trabajo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Krea2-360-ERP-LoRAs | LoRA sobre Krea 2 | Texto a 360 y foto a 360 | 2048 × 1024 | Krea 2 Community License | Hugging Face |
+| Krea 2 Turbo (base) | Modelo de difusión | Generación y edición de imágenes | No especificada en la información | Krea 2 Community License | Comfy-Org/Krea-2 |
+| Alternativas de panorama 360 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- No se han publicado métricas de calidad objetivas, por lo que el rendimiento solo puede evaluarse mediante pruebas manuales.
-- El modelo requiere relación de aspecto 2:1; usarlo con otras proporciones puede producir imágenes distorsionadas o incorrectas.
-- Para el outpainting, el usuario debe marcar las zonas a rellenar en verde sólido; si no se sigue este protocolo, el modelo puede comportarse de forma inesperada.
-- Los prompts de ejemplo están en inglés; no se ha verificado el rendimiento en otros idiomas.
-- Al ser un LoRA, el resultado final depende de la calidad y las limitaciones del modelo base Krea-2, que no están documentadas en este repositorio.
-- La licencia MIT permite uso comercial del LoRA, pero hay que revisar la licencia del modelo base Krea-2 antes de usarlo en producción.
-- No hay información sobre sesgos, alucinaciones o riesgos de seguridad específicos de este modelo.
+
+- Licencia restrictiva para uso comercial: solo se permite si la empresa y sus afiliados facturan menos de 1.000.000 USD anuales; por encima de ese umbral se requiere una licencia enterprise de Krea.
+- Obligación de filtrado de contenido si se despliega para terceros, y cumplimiento de la política de uso aceptable de Krea.
+- Al redistribuir los LoRA se debe incluir la licencia y el aviso NOTICE, y mantener "Krea" al inicio del nombre del modelo.
+- Los adaptadores no son productos oficiales de Krea y no están respaldados por la compañía.
+- Riesgo de alucinación visual y de incoherencias geométricas en escenas complejas; la model card recomienda un pase de reparación de costura con el panorama rotado 180 grados porque el borde puede no quedar perfecto.
+- El modo foto a panorama exige respetar estrictamente el procedimiento: proyección sobre lienzo 2:1, relleno en verde sólido de las zonas a completar y uso del parche Ostris Edit; desviarse de él degrada el resultado.
+- En el upscale por mosaicos, las palabras de escena en la indicación se pintan en cada mosaico, por lo que se recomienda una indicación neutra y un denoising aproximado de 0,12.
+- La resolución de trabajo está fijada en 2048 × 1024; el aumento de resolución debe hacerse en una etapa posterior.
+- No se documentan sesgos, cobertura idiomática ni evaluación cuantitativa del rendimiento.
+- El repositorio registra 0 descargas y 33 likes en el momento de la consulta, lo que indica una adopción todavía muy limitada.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/mickmumpitz/Krea2-360-ERP-LoRAs
-- Modelo base: https://huggingface.co/Comfy-Org/Krea-2
-- Web del autor: https://mickmumpitz.ai/
-- Página de Patreon del autor: https://www.patreon.com/mickmumpitz
-- Ecosistema Krea 2 en Civitai: https://civitai.com/ecosystems/krea2
-- Tutorial del autor sobre entrenamiento de LoRAs para Krea-2 (publicación en X): https://x.com/mickmumpitz/status/2078114594447339637
+
+- [Hugging Face: mickmumpitz/Krea2-360-ERP-LoRAs](https://huggingface.co/mickmumpitz/Krea2-360-ERP-LoRAs)
+- [Licencia Krea 2 Community License (PDF)](https://huggingface.co/mickmumpitz/Krea2-360-ERP-LoRAs/blob/main/LICENSE.pdf)
+- [Repositorio ComfyUI-SplatKit-World](https://github.com/mickmumpitz/ComfyUI-SplatKit-World)
+- [Repositorio ComfyUI-SplatKit](https://github.com/mickmumpitz/ComfyUI-SplatKit)
+- [ComfyUI-Krea2-Ostris-Edit](https://github.com/ostris/ComfyUI-Krea2-Ostris-Edit)
+- [Modelo base en Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2)
+- [Modelo base krea/Krea-2-Turbo](https://huggingface.co/krea/Krea-2-Turbo)
+- [Política de uso aceptable de Krea](https://krea.ai/krea-2-use-policy)
+- [Información de licencias de Krea 2](https://krea.ai/krea-2-licensing)

@@ -5,7 +5,7 @@
   "author": "davidheineman",
   "url": "https://huggingface.co/davidheineman/rlve-opd-teacher-R1Distill-004-Path_NoGoingBack_Counting-20261025",
   "created_at": "2026-10-25T17:11:45.000Z",
-  "updated_at": "2026-10-25T17:13:05.000Z",
+  "updated_at": "2026-12-11T23:00:30.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -16,9 +16,8 @@
     "safetensors",
     "qwen2",
     "text-generation",
-    "rlve",
-    "data-scaling",
-    "opd-teacher",
+    "science-of-rl-data",
+    "reinforcement-learning",
     "conversational",
     "base_model:deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
     "base_model:finetune:deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
@@ -27,7 +26,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 40,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 1777088000,
   "parameters_human": "1.78B",
@@ -44,34 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "davidheineman/r1-1.5b-mopd-teacher-path-no-going-back-counting",
+  "renamed_at": "2026-12-12T08:18:22.427Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "davidheineman/rlve-opd-teacher-R1Distill-000 ... - Hugging Face",
-      "url": "https://huggingface.co/davidheineman/rlve-opd-teacher-R1Distill-000-NotContainingStringCounting-20261025",
-      "snippet": "Instructions to use davidheineman/rlve-opd-teacher-R1Distill-000-NotContainingStringCounting-20261025 with libraries, inference providers, notebooks, and local apps."
-    },
-    {
-      "title": "davidheineman/opd-teacher-R1Distill-Circuit-step149 · Hugging Face",
-      "url": "https://huggingface.co/davidheineman/opd-teacher-R1Distill-Circuit-step149",
-      "snippet": "DeepSeek-R1-Distill-Qwen-1.5B trained for 150 steps on difficulty-0 Circuit prompts, with four prompts and 16 rollouts per step. Training did not use DAPO prompt filtering. These are the final model weights at step 149 for environment-specific on-policy distillation."
-    },
-    {
-      "title": "davidheineman/opd-teacher-Q2.5I-Disinfection-step149",
-      "url": "https://featherless.ai/models/davidheineman/opd-teacher-Q2.5I-Disinfection-step149",
-      "snippet": "It is specifically trained using RLVE on the &#x27;Disinfection&#x27; environment at difficulty 0, making it an on-policy distillation teacher model. This model is optimized for specific reinforcement learning environments, distinguishing it from general-purpose LLMs."
-    },
-    {
-      "title": "davidheineman/opd-teacher-Q2.5I-GoldWashing-step149",
-      "url": "https://featherless.ai/models/davidheineman/opd-teacher-Q2.5I-GoldWashing-step149",
-      "snippet": "Model Overview This model, opd-teacher-Q2.5I-GoldWashing-step149, is a specialized 1.5 billion parameter Qwen2.5-1.5B-Instruct teacher model. Developed by davidheineman, it was trained using Reinforcement Learning from Value Estimates (RLVE) with the GRPO algorithm. The training focused on the GoldWashing environment at difficulty 0, completing 150 updates, with step149 representing the final ..."
-    },
-    {
-      "title": "opd-teacher-Q2.5I-LinkBeads-step149 - FriendliAI",
-      "url": "https://friendli.ai/models/davidheineman/opd-teacher-Q2.5I-LinkBeads-step149",
-      "snippet": "opd-teacher-Q2.5I-LinkBeads-step149 This is a Qwen2.5-1.5B-Instruct teacher trained with RLVE on the LinkBeads environment at difficulty 0. It is intended for the 32-environment on-policy distillation experiment. The model was trained for 150 updates with GRPO. step149 is the final, zero-based checkpoint index (the 150th update)."
-    }
-  ]
+  "sources": []
 }

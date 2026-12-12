@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "scifi10/tinyclip-vit-8m16-text-3m-yfcc15m",
+  "slug": "scifi10-tinyclip-vit-8m16-text-3m-yfcc15m",
+  "author": "scifi10",
+  "url": "https://huggingface.co/scifi10/tinyclip-vit-8m16-text-3m-yfcc15m",
+  "created_at": "2026-12-12T05:51:40.000Z",
+  "updated_at": "2026-12-12T05:52:04.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "clip",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 23446290,
+  "parameters_human": "23.4M",
+  "storage_bytes": 93812468,
+  "storage_human": "94 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

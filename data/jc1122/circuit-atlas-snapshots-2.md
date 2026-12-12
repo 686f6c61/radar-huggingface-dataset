@@ -2,82 +2,88 @@
 
 ## Resumen
 
-`jc1122/circuit-atlas-snapshots-2` no es un modelo desplegable, sino un repositorio de artefactos de investigación en interpretabilidad mecanicista. Contiene pesos crudos y estados intermedios de entrenamiento de ejecuciones del proyecto Mechanistic Interpretability Circuit Atlas, en su mayoría correspondientes a tareas algorítmicas sin entrada publicada. Es la segunda parte del repositorio `jc1122/circuit-atlas-snapshots`, que alcanzó el límite de ficheros por repositorio de Hugging Face.
+Circuit atlas: training snapshots (part 2) es un repositorio de artefactos de investigación publicado por el usuario jc1122 en Hugging Face, no un modelo desplegable. Contiene redes neuronales crudas y estados intermedios de entrenamiento procedentes del proyecto Mechanistic Interpretability Circuit Atlas, un esfuerzo por catalogar circuitos y dinámicas de entrenamiento en tareas algorítmicas, con especial atención al fenómeno del grokking. Esta segunda parte existe porque el repositorio original alcanzó el límite de ficheros por repositorio de Hugging Face.
 
-El interés es reproducible: sirve para estudiar dinámicas de entrenamiento y fenómenos como el grokking en redes pequeñas entrenadas sobre tareas algorítmicas. Los ficheros se organizan como `runs/<run>/out/<file>.safetensors`, con un `manifest.json` por ejecución que registra nombre de fichero, tamaño y sha256. Un mismo fichero empaquetado puede contener conjuntos de tensores de varias semillas, por lo que no debe interpretarse un fichero como una semilla.
+El contenido son checkpoints intermedios, ejecuciones fallidas y entrenamientos sin terminar, empaquetados en ficheros safetensors bajo una estructura `runs/<run>/out/<file>.safetensors` con un `manifest.json` por ejecución que registra fichero, tamaño y sha256. Un mismo fichero empaquetado puede contener conjuntos de tensores de varias semillas, por lo que no debe interpretarse un fichero como una única semilla.
 
-El autor advierte explícitamente de que no son modelos desplegables y de que las ejecuciones intermedias, fallidas o inacabadas pueden no resolver su tarea. No hay información publicada sobre arquitectura, tamaño de parámetros, contexto ni idiomas; el repositorio ocupa 6,1 GB y se distribuye bajo licencia CC BY 4.0.
+Su relevancia es acotada y muy específica: sirve a investigadores en interpretabilidad mecanicista y en dinámica de entrenamiento que quieran reproducir o analizar trayectorias de aprendizaje, no a desarrolladores que busquen un modelo para inferencia. El tamaño del repositorio, 715,8 GB, refleja la naturaleza masiva de los snapshots de entrenamiento más que el tamaño de un modelo individual.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (redes de investigación sobre tareas algorítmicas; arquitectura concreta no especificada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (redes neuronales de tareas algorítmicas; arquitectura concreta no especificada en la información) |
+| Parámetros totales | no disponible (varía por ejecución; no se documenta un tamaño único) |
+| Parámetros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos crudos en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors, con manifiesto JSON por ejecución (fichero, tamaño, sha256) |
+| Tipos de cuantización | no disponible (se distribuyen pesos en safetensors sin cuantizar documentada) |
+| Idiomas soportados | no disponible (tareas algorítmicas, no procesamiento de lenguaje natural) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | safetensors, con manifest.json por ejecución |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura de las redes incluidas. Por el contexto del proyecto (interpretabilidad mecanicista, grokking, dinámicas de entrenamiento, tareas algorítmicas) se trata de redes pequeñas entrenadas sobre tareas algorítmicas, con snapshots intermedios del entrenamiento. No se especifican número de tokens, composición del dataset, ni si hubo RLHF o DPO.
+La información disponible no detalla la arquitectura de las redes incluidas: se describe el contenido como "raw nets and intermediate states of runs" de tareas algorítmicas, sin especificar si son transformers, MLP, recurrentes u otras. El foco del proyecto es el grokking, es decir, la transición abrupta de memorización a generalización que ocurre tras muchas épocas de entrenamiento en tareas algorítmicas, y las snapshots capturan precisamente esos estados intermedios de la trayectoria de entrenamiento.
 
-La innovación relevante no está en el modelo sino en el artefacto: se publican estados intermedios de ejecuciones, incluidas las fallidas o inacabadas, junto con manifiestos con hashes para verificación. El empaquetado agrupa tensores de varias semillas por fichero, lo que exige consultar el manifiesto antes de atribuir un tensor a una semilla concreta. Los detalles de modelo y limitaciones se remiten a la model card del primer repositorio.
+No se documentan en esta ficha el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO, porque el material no es un modelo de lenguaje y la model card remite para detalles y limitaciones a la tarjeta del primer repositorio (circuit-atlas-snapshots), no incluida en la información proporcionada. La innovación técnica aquí no es arquitectónica sino metodológica: la publicación sistemática de checkpoints intermedios, incluidas ejecuciones fallidas, para permitir análisis de circuitos y reproducibilidad.
 
 ## Capacidades
 
-- No es un modelo generativo desplegable: no se documentan capacidades de generación de texto, razonamiento, código, matemáticas ni visión.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- Uso previsto: análisis de circuitos y dinámicas de entrenamiento en tareas algorítmicas, reproducción de experimentos y estudio del grokking.
-- Verificación de integridad mediante sha256 en los manifiestos de cada ejecución.
+- Almacenar y distribuir snapshots de entrenamiento de redes entrenadas en tareas algorítmicas.
+- Facilitar análisis de circuitos de interpretabilidad mecanicista sobre estados intermedios.
+- Permitir el estudio de dinámicas de entrenamiento y del fenómeno de grokking.
+- Servir de base para reproducir ejecuciones del proyecto Circuit Atlas.
+- No soporta generación de texto, razonamiento, código, matemáticas ni visión como modelo desplegable.
+- No dispone de tool calling ni function calling.
+- No está diseñado para agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües.
+- No incluye modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Reproducción de experimentos de interpretabilidad mecanicista: descargar una ejecución concreta, verificar los hashes del manifiesto y comparar los snapshots con los resultados publicados en el repositorio de GitHub del proyecto.
-- Estudio del grokking: analizar snapshots intermedios de una misma ejecución para localizar el cambio de régimen en el que la red pasa de memorizar a generalizar en la tarea algorítmica.
-- Análisis de circuitos en tareas sin entrada publicada: el repositorio cubre principalmente tareas que no tienen entrada en el atlas original, por lo que sirve para ampliar el corpus de estudio.
-- Auditoría de ejecuciones fallidas: al incluir runs fallidos o inacabados, permite estudiar modos de fallo y comparar trayectorias de entrenamiento que no convergen.
-- Verificación de resultados por terceros: los manifiestos con tamaño y sha256 permiten comprobar que los tensores analizados son exactamente los publicados por el autor.
-- Docencia y formación: material de partida para prácticas sobre dinámicas de entrenamiento en redes pequeñas, con la cautela de que no son modelos desplegables.
+- Investigación en interpretabilidad mecanicista: cargar los safetensors de una ejecución concreta y aplicar técnicas de análisis de circuitos para localizar subredes responsables de una tarea algorítmica, usando el manifest.json para verificar integridad por sha256.
+- Estudio del grokking: comparar snapshots de distintas fases de entrenamiento de una misma ejecución para caracterizar el cambio de memorización a generalización, aprovechando que se conservan estados intermedios.
+- Reproducibilidad de experimentos: reconstruir ejecuciones del Circuit Atlas a partir de los pesos publicados y contrastar resultados con los del repositorio original, dado que el proyecto prioriza la reproducibilidad como etiqueta declarada.
+- Análisis de fallos de entrenamiento: examinar las ejecuciones fallidas o sin terminar incluidas para estudiar modos de fracaso y estabilidad del entrenamiento en tareas algorítmicas.
+- Comparación entre semillas: al poder contener un fichero tensores de varias semillas, analizar la variabilidad de circuitos y trayectorias entre inicializaciones distintas.
+- Docencia y formación en interpretabilidad: usar snapshots pequeños o intermedios como material didáctico para practicar técnicas de análisis sin necesidad de reentrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio no es un modelo evaluable y la model card no incluye métricas de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al no ser un modelo desplegable, no aplica un cálculo estándar de VRAM.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible; el tamaño de cada red individual no está documentado y el total del repositorio (6,1 GB) corresponde a muchos ficheros de ejecuciones distintas.
-- Opciones de despliegue: no aplica (vLLM, llama.cpp, Ollama o TGI no son pertinentes para pesos crudos de investigación sin arquitectura documentada).
-- Latencia y throughput: no disponibles.
-- Almacenamiento: se requiere espacio en disco para el repositorio completo (6,1 GB) o descarga selectiva por fichero de ejecución.
+- El repositorio ocupa 715,8 GB, por lo que el almacenamiento necesario para descargarlo completo es del orden de 0,7 TB.
+- No se especifica la VRAM necesaria para cargar snapshots individuales; dependerá del tamaño de cada red y del número de semillas empaquetadas por fichero, dato no disponible.
+- No se indican GPU recomendadas ni si cabe en GPU de consumo; al tratarse de redes de tareas algorítmicas, es plausible que muchos snapshots individuales sean pequeños, pero no hay confirmación en la información.
+- Opciones de despliegue: no aplica como modelo de inferencia; el consumo previsto es mediante scripts de análisis que carguen safetensors (por ejemplo, con PyTorch o safetensors) y lean los manifest.json.
+- Latencia y throughput: no disponibles y no pertinentes para este tipo de artefacto.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Contenido | Tamano | Licencia | Desplegable |
-|---|---|---|---|---|
-| jc1122/circuit-atlas-snapshots-2 | Snapshots y pesos crudos de ejecuciones del Circuit Atlas (parte 2) | 6,1 GB | CC BY 4.0 | No |
-| jc1122/circuit-atlas-snapshots | Primera parte del mismo corpus, hasta el límite de ficheros por repositorio | no disponible | CC BY 4.0 | No |
-| Modelos de interpretabilidad comparables de otros autores | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | circuit-atlas-snapshots-2 | circuit-atlas-snapshots (parte 1) | Modelos desplegables convencionales |
+|---|---|---|---|
+| Tipo | Snapshots de entrenamiento | Snapshots de entrenamiento | Pesos de modelo para inferencia |
+| Autor | jc1122 | jc1122 | Varios |
+| Licencia | cc-by-4.0 | cc-by-4.0 | Variable |
+| Uso previsto | Investigación en interpretabilidad | Investigación en interpretabilidad | Inferencia en producción |
+| Tamaño | 715,8 GB | No disponible en esta información | Variable |
+
+La única alternativa directamente comparable identificada en la información es la primera parte del mismo proyecto, que agotó el límite de ficheros por repositorio. No se conocen en la información proporcionada otros repositorios de snapshots de interpretabilidad equivalentes.
 
 ## Limitaciones y advertencias
 
-- No son modelos desplegables: no deben usarse para inferencia en producción ni para tareas de generación.
-- Las ejecuciones intermedias, fallidas o inacabadas pueden no resolver la tarea para la que fueron entrenadas.
-- Un fichero empaquetado puede contener tensores de varias semillas; atribuir un fichero a una única semilla es un error.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones de idioma porque no hay comportamiento de modelo que evaluar.
-- La licencia CC BY 4.0 permite uso comercial con atribución, pero el contenido carece de utilidad como modelo; cualquier uso derivado debe citar al autor.
-- La información de arquitectura, parámetros y entrenamiento es escasa; para detalles y limitaciones adicionales hay que consultar la model card del primer repositorio.
-- El repositorio se creó y actualizó en noviembre de 2026 según los metadatos de Hugging Face; conviene verificar la fecha real antes de citarlo.
+- No es un modelo desplegable: no debe usarse para inferencia, generación ni producción.
+- Incluye ejecuciones fallidas, intermedias y sin terminar que pueden no resolver su tarea; no deben interpretarse como modelos funcionales.
+- Un fichero empaquetado puede contener tensores de varias semillas; tratarlo como una sola semilla produce análisis erróneos.
+- La model card remite a la tarjeta del primer repositorio para detalles y limitaciones, que no están incluidos en la información disponible.
+- No se documentan sesgos, riesgos de alucinación ni comportamiento lingüístico porque el contenido no es un modelo de lenguaje.
+- La licencia cc-by-4.0 permite uso comercial con atribución, pero el uso previsto es de investigación; conviene verificar la atribución requerida al proyecto Circuit Atlas.
+- El volumen de 715,8 GB implica costes de almacenamiento y transferencia considerables para su descarga y manejo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/jc1122/circuit-atlas-snapshots-2
-- Primera parte del corpus: https://huggingface.co/jc1122/circuit-atlas-snapshots
-- Repositorio GitHub del proyecto: https://github.com/jc1122/mechanistic-interpretability-circuit-atlas
+- Primera parte del repositorio: https://huggingface.co/jc1122/circuit-atlas-snapshots
+- Proyecto en GitHub: https://github.com/jc1122/mechanistic-interpretability-circuit-atlas

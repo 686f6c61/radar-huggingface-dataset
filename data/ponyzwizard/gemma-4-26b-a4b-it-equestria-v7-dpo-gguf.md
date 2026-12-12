@@ -2,106 +2,87 @@
 
 ## Resumen
 
-`gemma-4-26B-A4B-it-equestria-v7-dpo-GGUF` es una compilación cuantizada en formato GGUF del modelo `google/gemma-4-26B-A4B-it`, un transformer de tipo mezcla de expertos (MoE) con 25.233 millones de parámetros totales y 4.000 millones activos por token, desarrollado originalmente por Google. Esta variante, publicada por el usuario `ponyzwizard`, ha sido afinada en dos etapas (SFT y DPO) para el diálogo de personajes en tiempo real dentro del proyecto de rol conversacional Home: Equestria (versión 0.3.3 Ponyville Overhaul).
+`gemma-4-26B-A4B-it-equestria-v7-dpo-GGUF` es una compilación GGUF cuantizada de un ajuste fino del modelo `google/gemma-4-26B-A4B-it`, publicado por el usuario `ponyzwizard`. El modelo está especializado en diálogo de personajes en tiempo real, conversaciones entre múltiples personajes y etiquetas estructuradas de acción y estado para el videojuego Home: Equestria (versión 0.3.3 Ponyville Overhaul). No es un modelo de propósito general, sino un artefacto de inferencia local orientado a un dominio muy concreto.
 
-El modelo resuelve un problema muy concreto: generar diálogo multi-personaje con etiquetas estructuradas de acción y estado, manteniendo latencia baja en inferencia local. Para ello se entrenó con el modo de razonamiento desactivado (etiquetas think deshabilitadas) y se cuantizó con una matriz de importancia específica del dominio, preservando las proyecciones de atención en Q8_0 mientras comprime los expertos MoE a IQ4_XS.
+El ajuste se realizó en dos etapas: un SFT con QLoRA de 4 bits (denominado v6) seguido de un DPO con QLoRA (v7), ambos con el modo de razonamiento desactivado (`enable_thinking=False`) para minimizar la latencia en inferencia local. La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de 26B parámetros totales y 4B activos, con 128 expertos y 8 activos por token.
 
-Es relevante ahora porque demuestra un flujo completo de especialización de un modelo MoE grande sobre un dominio de nicho, con evaluación offline contra el propio parser de producción del juego (Godot 4.5), y porque incluye soporte para decodificación especulativa mediante un cabezal MTP compatible con el modelo base. El resultado es un GGUF de 14,79 GB que cabe en GPUs de consumo con 16 GB o más y alcanza 154,5 tok/s de mediana con decodificación especulativa.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de uso de ajuste fino de dominio muy específico sobre un modelo base reciente; por otro, ilustra técnicas de cuantización mixta con matriz de importancia (imatrix) y decodificación especulativa con cabezas MTP, aplicables a otros modelos MoE de tamaño similar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Gemma 4), 128 expertos, 8 activos por token |
-| Parámetros totales | 25.233.142.046 (25,2 B) |
-| Parámetros activos | 4 B (aproximado, según model card: 4B active) |
-| Longitud de contexto | 16.384 tokens (configuración recomendada en llama-server); entrenamiento con 6.144 (SFT) y 8.192 (DPO) |
-| Tipos de cuantización | iIQ4_XS_Q8attn (imatrix IQ4_XS para expertos MoE + Q8_0 para atención y FFN denso; Q6_K para embeddings; F32 para normas, routers y escalas) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), 128 expertos, 8 activos |
+| Parametros totales | 25.233.142.046 (~25,2B) |
+| Parametros activos | ~4B (según model card del modelo base) |
+| Longitud de contexto | 16.384 tokens en la configuración de ejemplo (`--ctx-size 16384`); máximo de entrenamiento 6.144 (SFT) y 8.192 (DPO) |
+| Tipos de cuantizacion | imatrix IQ4_XS con atención Q8_0 (`iIQ4_XS_Q8attn`); expertos MoE en IQ4_XS e IQ4_NL; proyecciones densas Q8_0; embeddings Q6_K; normas y routers en F32 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (14,79 GB; 13,77 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 128 expertos y 8 activos por token, lo que da 25,2 B de parámetros totales pero solo unos 4 B activos por paso de inferencia. El ajuste se realizó con Unsloth y TRL en dos fases. La primera, SFT (v6), usó QLoRA de 4 bits con r=16, alpha=16, enmascaramiento de pérdida solo en la respuesta, 590 ejemplos de entrenamiento y 67 de validación, con lr=8,5e-5 y 2,5 épocas; los pesos se fusionaron de vuelta en BF16. La segunda, DPO (v7), usó QLoRA de 4 bits con r=8, alpha=16, beta=0,12, pérdida sigmoide y el router MoE congelado, sobre 269 pares de entrenamiento y 31 de validación, con lr=1,5e-5 y 2 épocas. La validación de DPO reportó eval_loss=0,0252, precisión de preferencia del 100% (31/31) y un margen de recompensa medio de +4,494.
+El modelo base es un transformer MoE con 128 expertos y 8 activos por token, lo que da 26B parámetros totales y aproximadamente 4B activos. El ajuste fino se realizó con Unsloth y TRL. La etapa SFT (v6) empleó QLoRA de 4 bits con rango 16, alpha 16 y enmascaramiento de pérdida solo en la respuesta, sobre 590 ejemplos de entrenamiento y 67 de validación que combinan registros de juego limpiados y datos de movimiento. La etapa DPO (v7) se aplicó sobre el resultado de la SFT con una longitud máxima de secuencia de 8.192 tokens. En ambas etapas se desactivó el modo de razonamiento.
 
-La innovación técnica principal es la cuantización mixta guiada por una matriz de importancia específica del dominio (`equestria-v4.imatrix.gguf`, 120 fragmentos de calibración, 295 entradas): las proyecciones de atención y las FFN densas se mantienen en Q8_0, los expertos MoE se comprimen a IQ4_XS e IQ4_NL, los embeddings a Q6_K y las normas, routers y escalas en F32. Además, el router MoE congelado durante DPO preserva la compatibilidad con el cabezal de borrador MTP del modelo base (`mtp-gemma-4-26B-A4B-it.gguf`), lo que habilita decodificación especulativa de tipo draft-mtp con hasta 3 tokens de borrador.
+La cuantización es destacable técnicamente: se generó con una matriz de importancia específica del dominio (`equestria-v4.imatrix.gguf`, 120 fragmentos de calibración, 295 entradas) y precisión mixta. Las proyecciones de atención se mantienen en Q8_0 (115 tensores) con normas en F32 (90 tensores), los expertos MoE en IQ4_XS (30 tensores) e IQ4_NL (30 tensores), las proyecciones FFN densas en Q8_0 (90 tensores) y los embeddings en Q6_K. El router MoE se mantuvo congelado durante el DPO, lo que preserva la compatibilidad con la cabeza de borrador MTP del modelo base para decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno y diálogo entre varios personajes con alternancia de turnos.
-- Emisión de etiquetas estructuradas de acción y estado (movimiento, inventario, grupo, stop/stay) interpretables por el parser de producción del juego.
-- Roleplay de personajes con voces diferenciadas (evaluado en 16 personajes del conjunto Tier-1A).
-- Cumplimiento de formato estricto: etiquetas de acción, grupo y habla con higiene de salida (sin fugas de dialecto ni reciclaje de respuestas).
-- Inferencia de baja latencia con razonamiento desactivado (etiquetas think deshabilitadas).
-- Compatibilidad con decodificación especulativa MTP para acelerar la generación.
-- No soporta visión: el GGUF contiene solo los pesos del modelo de lenguaje, sin proyector multimodal ni archivo mmproj.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés.
+- Generación de texto conversacional orientada a diálogo de personajes en tiempo real.
+- Conversaciones multi-personaje con alternancia de turnos y etiquetas de acción/estado estructuradas para Home: Equestria.
+- Modo de razonamiento desactivado de forma nativa (`enable_thinking=False`), lo que reduce latencia.
+- Compatibilidad con decodificación especulativa mediante la cabeza MTP `mtp-gemma-4-26B-A4B-it.gguf` (mediana de 154,5 tok/s en la suite de cumplimiento de 60 casos).
+- Soporte de guiado de diálogo opcional mediante vector de control ReLU y penalización DRY en un servidor llama.cpp parcheado.
+- Capacidades multilingües: solo inglés declarado.
+- No incluye proyector de visión (`mmproj`); el GGUF contiene únicamente los pesos del modelo de lenguaje.
 
 ## Casos de uso
 
-- Diálogo de personajes en tiempo real en Home: Equestria: el modelo se integra en el bucle de juego con el prompt builder de Godot 4.5 y genera respuestas con etiquetas de acción que el parser interpreta directamente; su latencia (154,5 tok/s de mediana con MTP) permite conversaciones fluidas.
-- Banter multi-personaje: gestiona escenas con varios personajes alternando turnos y manteniendo voces diferenciadas, gracias al entrenamiento DPO sobre 40 personajes y a la evaluación de identificación de hablante (42,1% Top-1, 61,4% Top-3 entre 16 candidatos).
-- Motores de rol conversacional de código abierto: sirve como referencia para pipelines de SFT + DPO sobre modelos MoE con cuantización imatrix específica de dominio.
-- Servidor local de inferencia para prototipos de juegos narrativos: se despliega con llama-server en una sola GPU de consumo con 16 GB o más, con contexto de 16.384 tokens.
-- Evaluación de cumplimiento de formato estructurado: útil como banco de pruebas para medir la fiabilidad de etiquetas de acción y estado en modelos afinados con DPO.
-- Investigación sobre decodificación especulativa en MoE: la preservación del router permite experimentar con cabezales MTP de borrador y medir aceleraciones en hardware de consumo.
-- Generación de diálogo con control de estilo anti-cliché: los pares DPO anti-cliché (47 de entrenamiento, 6 de validación) permiten estudiar cómo reducir muletillas y repeticiones en modelos conversacionales.
+- Diálogo de personajes en videojuegos: el modelo genera respuestas de personaje con etiquetas de acción y estado integradas en el bucle de juego de Home: Equestria, aprovechando el ajuste específico sobre registros de juego reales.
+- Conversaciones entre múltiples personajes: la ventana de 16.384 tokens permite mantener el estado de varios interlocutores y sus etiquetas de acción en un mismo contexto.
+- Inferencia local de baja latencia: con el modo de razonamiento desactivado y cuantización IQ4_XS, cabe en GPUs de consumo y responde en tiempo real para aplicaciones interactivas.
+- Aceleración con decodificación especulativa: la compatibilidad con la cabeza MTP permite alcanzar medianas de 154,5 tok/s en llama.cpp, adecuado para streaming de diálogo.
+- Reducción de muletillas en diálogo: el paquete de steering con vector de control ReLU en capas 12–24 y penalización DRY disminuye frases repetidas sin modificar los pesos.
+- Prototipado de sistemas de rol conversacional: sirve como referencia para evaluar técnicas de SFT + DPO + cuantización mixta sobre un MoE de 26B en un dominio acotado.
 
 ## Benchmarks y rendimiento
 
-Evaluación de cumplimiento de acción, etiquetas y formato (suite retenida de 60 casos, v4):
-
-| Modelo | Checks superados | Higiene limpia | Pase estricto (checks + higiene) |
-|---|---|---|---|
-| v5-DPO (iIQ4_XS_Q8attn) | 50/60 (83,3%) | 53/60 (88,3%) | 48/60 (80,0%) |
-| v6.1-DPO (iIQ4_XS_Q8attn) | 48/60 (80,0%) | 54/60 (90,0%) | 46/60 (76,7%) |
-| v7-DPO (iIQ4_XS_Q8attn) | 49/60 (81,7%) | 54/60 (90,0%) | 46/60 (76,7%) |
-
-Desglose de cumplimiento del overhaul (eval_fixtures_v4): 8/8 en preservación, 5/5 en movimiento único, 4/4 en control de inventario, 6/9 en stop/stay y 8/9 en seguimiento. Throughput mediano con borrador MTP: 154,5 tok/s.
-
-Regresión en vivo (eval_7220_regression): 9/12 (75,0%) estricto y 12/12 (100%) de higiene; superó el caso multi-pony `group_stay_both` en el primer pase, 4/4 anti-fuga de dialecto, 2/2 anti-reciclaje y 2/2 de formato de grupo limpio.
-
-Sonda de voz de personaje (46 casos, 16 personajes): cumplimiento 45/46 (97,8%). Identificación de hablante con nombres enmascarado: 42,1% Top-1 y 61,4% Top-3 (v5-DPO: 25,0% / 46,4%); probabilidad media para el hablante previsto 0,1532, margen medio +0,0345; las líneas generadas promedian 1,37 veces la longitud de las líneas reales del show.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es la mediana de 154,5 tok/s en la suite de cumplimiento de 60 casos con decodificación especulativa MTP, sin comparación con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 15-16 GB para el GGUF iIQ4_XS_Q8attn de 14,79 GB, más el espacio de contexto (16.384 tokens) y el cabezal MTP opcional.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB, justo), A100 y H100 para mayor margen y throughput.
-- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más (RTX 4080, RTX 4090, RTX 5080/5090); en 12 GB requeriría reducir capas en GPU o usar cuantizaciones más agresivas no publicadas.
-- Opciones de despliegue: llama.cpp (llama-server), con soporte de decodificación especulativa MTP mediante `--spec-type draft-mtp`; compatible con endpoints (tag endpoints_compatible).
-- Latencia y throughput: 154,5 tok/s de mediana con decodificación especulativa MTP (3 tokens de borrador) en la suite de 60 casos; sin MTP no se reporta cifra.
-- Parámetros de muestreo recomendados: temp 0,6, top-k 64, top-p 0,9, min-p 0,05, repeat-penalty 1,1, con razonamiento desactivado.
+- VRAM estimada para inferencia: el archivo GGUF ocupa 14,79 GB, por lo que se necesita al menos ~16 GB de VRAM para cargar todas las capas en GPU con `--n-gpu-layers 99`; con contexto de 16.384 tokens la caché KV añade VRAM adicional.
+- GPU recomendadas: RTX 4090 (24 GB) o superior para carga completa; A100/H100 para despliegues con mayor concurrencia.
+- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más (RTX 4080, 4090, etc.), aunque el contexto largo puede requerir ajustes.
+- Opciones de despliegue: llama.cpp (`llama-server`), con soporte opcional de servidor parcheado para vectores de control y DRY; compatible con endpoints.
+- Latencia y throughput: mediana de 154,5 tok/s con decodificación especulativa MTP en la suite de 60 casos; sin datos de latencia sin MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gemma-4-26B-A4B-it-equestria-v7-dpo (este) | 25,2 B totales / 4 B activos | 16.384 (recomendado) | 46/60 estricto; 154,5 tok/s con MTP | Apache 2.0 | GGUF en HF |
-| google/gemma-4-26B-A4B-it (base) | 25,2 B totales / 4 B activos | no disponible | no disponible | Apache 2.0 | HF |
-| gemma-4-26B-A4B-it-equestria-v5-dpo | 25,2 B totales / 4 B activos | no disponible | 48/60 estricto | Apache 2.0 | GGUF en HF |
-| gemma-4-26B-A4B-it-equestria-v6.1-dpo | 25,2 B totales / 4 B activos | no disponible | 46/60 estricto | Apache 2.0 | GGUF en HF |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| gemma-4-26B-A4B-it-equestria-v7-dpo (este) | 25,2B totales / ~4B activos | 16.384 (config. ejemplo) | Apache 2.0 | GGUF en HF |
+| google/gemma-4-26B-A4B-it (base) | 26B totales / 4B activos | no disponible | Apache 2.0 (según tag) | HF |
+| Alternativas de rol similares | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks comparativos con otros modelos de rol o de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en un dominio muy concreto (Home: Equestria 0.3.3); su rendimiento fuera de ese contexto de rol y formato de etiquetas no está evaluado.
-- Solo soporta inglés; no se ha entrenado ni evaluado en castellano ni en otros idiomas.
-- No incluye capacidades de visión: el GGUF contiene únicamente los pesos del modelo de lenguaje, sin proyector multimodal.
-- Riesgo de alucinación y de deriva de personaje fuera de las condiciones de entrenamiento; la identificación de hablante Top-1 es solo del 42,1%, lo que indica confusión frecuente entre voces.
-- Las líneas generadas son un 37% más largas de media que las del show original, lo que puede requerir truncado o post-procesado.
-- El cumplimiento estricto es del 76,7% (46/60): aproximadamente uno de cada cuatro casos falla checks de formato o higiene, por lo que en producción conviene validar y reintentar las salidas.
-- El caso de stop/stay en grupo es el punto más débil (6/9 en fixtures y 1 de 4 en regresión en vivo).
-- Aunque la licencia es Apache 2.0, el modelo base y los datos de entrenamiento pueden imponer condiciones adicionales; verificar la licencia del modelo base de Google antes de uso comercial.
-- El modelo se entrenó con razonamiento desactivado; activar etiquetas think puede degradar el formato esperado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción por terceros.
+- Modelo especializado en un dominio muy concreto (Home: Equestria); su rendimiento fuera de ese contexto no está documentado y probablemente sea inferior al del modelo base.
+- Solo declara soporte de inglés; no se garantiza calidad en castellano u otros idiomas.
+- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por el ajuste sobre registros de juego específicos.
+- No incluye proyector de visión; no admite entradas de imagen.
+- El modo de razonamiento está desactivado de forma nativa; no se debe esperar comportamiento de thinking.
+- El guiado con ReLU y DRY requiere un servidor llama.cpp parcheado específico; sin él, solo funciona la configuración estándar.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas.
+- El repositorio tiene 0 likes y 602 descargas, lo que sugiere poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ponyzwizard/gemma-4-26B-A4B-it-equestria-v7-dpo-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Versión anterior v5-DPO: https://huggingface.co/ponyzwizard/gemma-4-26B-A4B-it-equestria-v5-dpo-GGUF
-- Proyecto Home: Equestria: https://github.com/homedevanon/home-equestria
+- Home: Equestria: https://github.com/homedevanon/home-equestria
+- Servidor llama.cpp parcheado: https://github.com/ponywizard/llama.cpp/releases/tag/cvec-relu-v1.0
+- Paquete de steering v7: https://huggingface.co/ponyzwizard/gemma-4-26B-A4B-it-equestria-v7-dpo-GGUF/resolve/main/equestria-v7-steering.zip

@@ -2,113 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-BE-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario independiente BlackwellBoy bajo el sello "Blackwell Edition". Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 35 000 millones de parametros totales de los que solo unos 3000 millones se activan por token, lo que permite ejecutarlo en tarjetas graficas de consumo de 8, 12 y 16 GB de VRAM combinando la GPU con RAM del sistema y lectura desde SSD. El autor lo distribuye como una unica cuantizacion IQ4_XS de 31,8 GB que mantiene atencion, experto compartido y capas DeltaNet a 6-8 bits.
+Qwen4-35B-A3B-BE-GGUF es una cuantización GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario BlackwellBoy bajo el nombre "Blackwell Edition". Se trata de una variante "uncensored" (etiquetada como "heretic" en los tags) del modelo base, distribuida como un único archivo GGUF de 31,8 GB en cuantización IQ4_XS. El modelo base cuenta con 35 000 millones de parámetros totales con arquitectura de mezcla de expertos (MoE) y solo 3000 millones de parámetros activos por token.
 
-La relevancia de esta ficha radica en su estrategia de despliegue: en lugar de comprimir el modelo a 2 bits para que quepa en la tarjeta, el autor reparte los expertos entre VRAM, RAM y disco, y anade una tabla de n-gramas de 11 GB leida directamente del SSD. Con ello consigue velocidades de 43-76 tok/s y contexto de hasta 128K en hardware modesto, algo poco habitual en un modelo de 35B. El modelo base incorpora ademas una variante "uncensored/heretic" que elimina los rechazos del modelo original.
+La propuesta central de esta publicación no es el modelo en sí, sino un empaquetado y una configuración de offload de expertos optimizada para ejecutar un modelo de 35B en tarjetas gráficas de consumo de 8, 12 y 16 GB, apoyándose en RAM del sistema y en lectura desde SSD. El autor proporciona scripts de instalación, builds de llama.cpp y tablas de flags medidas para cada configuración de VRAM y RAM.
 
-La informacion disponible sobre el modelo base (Qwen4-35B-A3B) es limitada en esta ficha: no se detallan los datos de entrenamiento, la composicion del dataset ni los idiomas soportados. Los datos tecnicos proceden de la model card del autor de la cuantizacion y de los metadatos de Hugging Face.
+Es relevante para desarrolladores que quieran desplegar un modelo MoE grande en hardware modesto con velocidades de generación de 47 a 75 tok/s, a costa de requerir 32 GB de RAM, 35 GB de SSD libre y un flujo de instalación específico. Los pesos del modelo base están publicados con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con capas DeltaNet y experto compartido |
-| Parametros totales | 56 376 690 560 (segun safetensors); 35B segun la model card del autor |
-| Parametros activos | 3B por token |
-| Longitud de contexto | Hasta 128K (131 072 tokens) en GPU de 12-16 GB; 32K en GPU de 8 GB |
-| Tipos de cuantizacion | IQ4_XS (unica publicada); expertos a IQ4_XS, atencion/experto compartido/DeltaNet a 6-8 bits |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), con capas DeltaNet y expertos compartidos (segun la model card) |
+| Parametros totales | 56 376 690 560 (dato de safetensors); la model card indica 35B, con 3B activos por token |
+| Parametros activos | 3B por token (MoE) |
+| Longitud de contexto | Hasta 256K en GPU de 16 GB; 128K en 12 GB; 64K en 8 GB (medido con el prompt lleno) |
+| Tipos de cuantizacion | IQ4_XS para expertos; capas de atencion, experto compartido y DeltaNet a 6-8 bits |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero unico de 31,8 GB) |
+| Formato de pesos | GGUF (archivo unico `Qwen4-35B-A3B-BE-IQ4_XS.gguf`, 31,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture-of-Experts con 35 000 millones de parametros totales y 3000 millones activos por token. La model card de la cuantizacion menciona explicitamente capas DeltaNet, un experto compartido y una tabla de n-gramas de 11 GB integrada en el fichero, lo que sugiere una arquitectura hibrida con componentes de atencion lineal y decodificacion asistida por n-gramas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos en la que solo se activan 3000 millones de parámetros por token de los 35 000 millones totales. La model card menciona capas DeltaNet junto con atención y un experto compartido, lo que sugiere una arquitectura híbrida que combina mecanismos de atención con capas de estado lineal. El dato de safetensors (56 376 690 560 parámetros) no coincide con la cifra de 35B indicada en la model card, probablemente porque incluye parámetros adicionales o porque la cifra de 35B se refiere a una convención de nombrado del modelo; esta discrepancia no se aclara en la información disponible.
 
-La cuantizacion de BlackwellBoy emplea datos de importancia (imatrix) generados a partir de las propias respuestas del modelo, y preserva a mayor precision (6-8 bits) las capas de atencion, el experto compartido y las capas DeltaNet, mientras que los expertos se cuantizan a IQ4_XS. El autor reporta que esta configuracion mantiene el 92,4 % de las elecciones de siguiente token identicas a la version BF16 y una divergencia KL de 0,064 frente a la referencia. La variante "heretic/uncensored" implica un ajuste fino adicional para eliminar comportamientos de rechazo, aunque no se documentan los detalles de dicho proceso.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La variante "BE" se describe como "uncensored" y "heretic", lo que indica que se ha aplicado algún proceso de eliminación o atenuación de rechazos y alineamiento de seguridad, pero no se detalla la metodología. La cuantización emplea datos de importancia (imatrix) derivados de las propias respuestas del modelo, y mantiene las capas críticas (atención, experto compartido, DeltaNet) en 6-8 bits para preservar calidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 128K tokens.
-- Razonamiento y matematicas: la model card reporta 195 de 200 en GSM8K con la cuantizacion IQ4_XS, igual que la version BF16.
-- Conocimiento general: 294 de 400 en MMLU con esta cuantizacion, ligeramente por encima de la referencia Q8_0 (287).
-- Modo "thinking" desactivable (las mediciones del autor se realizan con thinking off).
-- API compatible con OpenAI a traves de llama-server, lo que habilita function calling e integracion con clientes existentes.
-- Capacidad de borrador especulativo (draft-mtp) disponible en llama.cpp, aunque el autor indica que no compensa en GPU de 8-16 GB.
-- Variante sin censura ("uncensored/heretic") que reduce los rechazos del modelo base.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional y de formato largo, con contexto de hasta 256K tokens en configuraciones de 16 GB.
+- Razonamiento de múltiples pasos y conversaciones multi-turno, según el pipeline de text-generation y la etiqueta "conversational".
+- Servidor compatible con la API de OpenAI en `http://127.0.0.1:8080/v1`, lo que permite integrarlo con clientes y frameworks existentes.
+- Ejecución local en GPU de consumo mediante llama.cpp con offload de expertos a RAM y lectura del n-gram table desde SSD.
+- Capacidad "uncensored": el modelo ha sido modificado para reducir rechazos, lo que amplía el rango de respuestas pero elimina buena parte de las salvaguardas del modelo base.
+- No se documentan capacidades de visión, audio, tool calling explícito ni modo de pensamiento en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en estacion de trabajo: con una RTX 4090 de 16 GB y 32 GB de RAM se obtienen 73-76 tok/s y 128K de contexto, suficiente para mantener conversaciones largas con historial completo sin depender de la nube.
-- Procesamiento de documentos extensos: el contexto de 128K ocupa solo 1,7 GB en cache q8, por lo que se pueden ingerir contratos, informes o bases de codigo completas y hacer preguntas sobre ellos en una sola pasada.
-- Generacion de codigo en local: el modelo base es un MoE de 35B con 3B activos, adecuado para autocompletado y refactorizacion en entornos con GPU de consumo; la API compatible con OpenAI permite integrarlo en editores y pipelines de CI/CD mediante llama-server.
-- Servicio de API interno de bajo coste: llama-server expone un endpoint compatible con OpenAI en `http://127.0.0.1:8080/v1`, lo que permite sustituir llamadas a APIs comerciales en prototipos y herramientas internas sin cambiar el codigo cliente.
-- Experimentacion con modelos sin censura: la variante heretic resulta util para investigacion sobre sesgos, red teaming y evaluacion de comportamientos que los modelos alineados rechazan, siempre dentro de marcos eticos y legales.
-- Despliegue en hardware heterogeneo: la estrategia de reparto GPU/RAM/SSD permite montar un nodo de inferencia con una GPU de 8 GB y 32 GB de RAM a 43-47 tok/s, util para laboratorios con hardware modesto.
-- Evaluacion comparativa de cuantizaciones: el autor publica metricas de KL, coincidencia de top-token, GSM8K y MMLU para varias cuantizaciones, lo que facilita estudiar el impacto de la compresion en modelos MoE.
+- Asistente conversacional local en estación de trabajo: con una RTX de 16 GB y 32 GB de RAM, el modelo ofrece 73-76 tok/s a 128K de contexto, suficiente para sesiones de chat largas sin depender de la nube.
+- Procesamiento de documentos extensos: los 256K tokens de contexto en una GPU de 16 GB permiten analizar contratos, informes o bases de código completas en una sola pasada, manteniendo el prompt en memoria.
+- Generación de texto sin filtros para investigación: la variante "uncensored" resulta adecuada para estudios sobre sesgos, seguridad y comportamiento de modelos, donde los rechazos del modelo base interferirían con la recogida de datos.
+- Prototipado de aplicaciones con API compatible OpenAI: el servidor llama.cpp expuesto en `/v1` permite apuntar SDKs y frameworks existentes al endpoint local sin cambios de código.
+- Despliegue en equipos con GPU modesta: con una tarjeta de 8 GB y 32 GB de RAM se obtienen 47 tok/s a 32K de contexto, viable para asistentes de código o redacción en máquinas de gama media.
+- Evaluación comparativa de cuantizaciones: el autor publica métricas de calidad (KL, GSM8K, MMLU) frente a la cuantización de 4 bits de Unsloth, lo que sirve como referencia para decidir entre formatos.
+- Automatización de tareas de redacción y resumen por lotes: el throughput de lectura de prompt (1040-1780 tok/s según configuración) permite procesar lotes de entradas largas con latencia controlada.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor de la cuantizacion, comparando contra su propia referencia BF16 y otras cuantizaciones no publicadas (greedy, thinking off, mismo build de llama.cpp):
+La model card incluye una comparación de calidad frente a la cuantización de 4 bits de Unsloth, pero no se presentan resultados absolutos de benchmarks estándar del modelo base.
 
-| Build | Tamano | KL vs BF16 | Mismo top token | GSM8K (de 200) | MMLU (de 400) |
-|---|---:|---:|---:|---:|---:|
-| Q8_0 (referencia, no subido) | 60,0 GB | 0,027 | 94,9 % | 195 | 287 |
-| IQ4_XS (este fichero) | 31,8 GB | 0,064 | 92,4 % | 195 | 294 |
-| IQ3_XXS (no subido) | 26,9 GB | 0,155 | 88,1 % | 195 | 259 |
-| IQ2_M (no subido) | 25,0 GB | 0,232 | no disponible | no disponible | no disponible |
+| Metrica | BE IQ4_XS | Unsloth 4-bit |
+|---|---|---|
+| KL divergence | 0,064 | 0,063 |
+| GSM8K | 195 | 194 |
+| MMLU | 294 | 292 |
 
-Rendimiento de inferencia medido en una RTX 5090 con Ryzen 7 9800X3D y DDR5 (`-t 6`, un usuario, respuestas de 300 tokens, thinking off):
+Rendimiento medido por el autor en una RTX 5090 limitada a la memoria de cada tarjeta, con Ryzen 7 9800X3D, DDR5 y un solo usuario:
 
-| GPU | RAM | Contexto | Flags | Velocidad escritura | Lectura de prompt |
-|---|---|---:|---|---:|---:|
-| 16 GB | 32 GB | 131 072 | `-cmoe --moe-cache-mib 7900` | 73-76 tok/s | 1160 tok/s |
-| 16 GB | 16 GB | 131 072 | `-ncmoe 21` | 54 tok/s | 1780 tok/s |
-| 12 GB | 32 GB | 65 536 | `-cmoe --moe-cache-mib 5700` | 67 tok/s | 1140 tok/s |
-| 12 GB | 16 GB | 65 536 | `-ncmoe 26` | 50 tok/s | 1750 tok/s |
-| 8 GB | 32 GB | 32 768 | `-cmoe --moe-cache-mib 2800` | 47 tok/s | 1040 tok/s |
-| 8 GB | 32 GB | 32 768 | `-ncmoe 33` | 43 tok/s | 1500 tok/s |
-
-No se han publicado resultados de benchmarks del modelo base Qwen4-35B-A3B en la informacion disponible.
+| GPU | RAM | Configuracion | Contexto | Velocidad escritura | Lectura de prompt |
+|---|---|---|---:|---:|---:|
+| 16 GB | 32 GB | `-cmoe --moe-cache-mib 7900` | 131 072 | 73-76 tok/s | 1160 tok/s |
+| 16 GB | 16 GB | `-ncmoe 21` | 131 072 | 54 tok/s | 1780 tok/s |
+| 12 GB | 32 GB | `-cmoe --moe-cache-mib 5700` | 65 536 | 67 tok/s | 1140 tok/s |
+| 12 GB | 16 GB | `-ncmoe 26` | 65 536 | 50 tok/s | 1750 tok/s |
+| 8 GB | 32 GB | `-cmoe --moe-cache-mib 2800` | 32 768 | 47 tok/s | 1040 tok/s |
+| 8 GB | 32 GB | `-ncmoe 33` | 32 768 | 43 tok/s | 1500 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,9 GiB en GPU de 16 GB; 10,9 GiB en GPU de 12 GB; 7,1 GiB en GPU de 8 GB (incluye runtime CUDA, aproximadamente 1,4 GiB mas que el buffer reportado por llama.cpp).
-- RAM del sistema: 16,7 GiB con el layout `-cmoe` (expertos en RAM) o 8,8-13,5 GiB con `-ncmoe` (expertos parcialmente en GPU).
-- Almacenamiento: SSD obligatorio, ya que la tabla de n-gramas de 11 GB se lee desde disco bajo demanda; el fichero completo ocupa 31,8 GB.
-- GPU recomendadas: RTX 5090 (mediciones del autor), RTX 4090, RTX 4080, RTX 3090 y cualquier GPU con 8-16 GB de VRAM. La velocidad depende mas de la RAM del sistema que de la GPU, porque la mayoria de los expertos se ejecutan en CPU.
-- Cabe en GPU de consumo: si, en tarjetas de 8, 12 y 16 GB combinadas con RAM DDR4/DDR5.
-- Opciones de despliegue: llama.cpp (build del 6 de diciembre de 2026 o posterior) mediante `llama-server` con API compatible con OpenAI; tambien es compatible con Ollama y otros frontends que acepten GGUF, aunque los flags especificos de MoE (`-cmoe`, `--moe-cache-mib`, `-ncmoe`) son propios de llama.cpp.
-- Latencia y throughput: 43-76 tok/s de escritura y 1040-1780 tok/s de lectura de prompt segun la configuracion; una CPU o RAM mas lentas reduciran estas cifras.
+- VRAM: 14,9 GiB en tarjeta de 16 GB; 10,9 GiB en 12 GB; 7,1 GiB en 8 GB (con `-cmoe` y cache de expertos ajustada).
+- RAM del sistema: 32 GB recomendados (16,7 GiB usados por el modelo); 16 GB funcionan con `-ncmoe` y velocidades algo menores.
+- Almacenamiento: 35 GB libres en SSD; el modelo lee parte de sí mismo desde disco durante la ejecución, por lo que un HDD resulta lento.
+- GPU recomendadas: RTX 5090 (referencia de las mediciones), así como cualquier NVIDIA con 8, 12 o 16 GB y driver 570 o superior. El autor menciona variantes específicas para tarjetas de 32 GB (`Qwen4-35B-A3B-BE`) y para DGX Spark (`Qwen4-35B-A3B-BE-Spark`).
+- Cabe en GPU de consumo: sí, en tarjetas de 8, 12 y 16 GB, con offload de expertos a RAM.
+- Despliegue: llama.cpp (build del 6 de diciembre de 2026 o posterior) mediante el instalador del autor o `llama-server`; el autor advierte que LM Studio, Ollama y los botones de Hugging Face ignoran los flags medidos y ofrecerán rendimiento muy inferior o no cabrán en la tarjeta.
+- Latencia y throughput: 47-76 tok/s de escritura y 1040-1780 tok/s de lectura de prompt según configuración, medidos con un solo usuario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---:|---|---|---|---|
-| Qwen4-35B-A3B-BE-GGUF (esta ficha) | 35B (56,4B en safetensors) | 3B | 128K | Apache 2.0 | GGUF IQ4_XS | Variante uncensored; despliegue en 8-16 GB |
-| Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache 2.0 | safetensors | Modelo original de Alibaba Qwen, alineado |
-| Qwen4-35B-A3B-BE | 35B | 3B | 128K | Apache 2.0 | no disponible | Variante del mismo autor para GPU de 32 GB |
-| Qwen4-35B-A3B-BE-Spark | 35B | 3B | no disponible | Apache 2.0 | no disponible | Variante del mismo autor para DGX Spark |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-BE-GGUF (esta ficha) | 35B (MoE) | 3B | 64K-256K segun GPU | Apache 2.0 | GGUF en HF |
+| Qwen4-35B-A3B (base) | 35B (MoE) | 3B | no disponible | Apache 2.0 | Pesos en HF |
+| Cuantizacion 4-bit de Unsloth (referencia del autor) | 35B (MoE) | 3B | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks del modelo base ni de las otras variantes en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto, licencia y formato. No se han identificado en la informacion disponible otros modelos MoE de 35B con 3B activos comparables.
+No se dispone de datos de benchmarks absolutos ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- La variante "uncensored/heretic" elimina los rechazos del modelo base, lo que aumenta el riesgo de generar contenido danino, sesgado o ilegal; no es adecuada para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; el autor no reporta evaluaciones de veracidad ni de tasa de alucinacion.
-- El rendimiento depende criticamente del ancho de banda de la RAM y del SSD: con RAM lenta o disco mecanico la velocidad cae drasticamente.
-- La tabla de n-gramas de 11 GB se lee desde disco; sin SSD el modelo puede volverse inutilizable en la practica.
-- Los flags de despliegue (`-cmoe`, `--moe-cache-mib`, `-ncmoe`) requieren un build reciente de llama.cpp (6 de diciembre de 2026 o posterior); versiones anteriores no los soportan.
-- No hay informacion sobre idiomas soportados ni sobre el comportamiento multilingue del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre el cumplimiento normativo en usos sensibles.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente de las metricas reportadas por el autor.
-- La discrepancia entre los 35B declarados en la model card y los 56,4B de los safetensors del modelo base conviene verificarla antes de confiar en los calculos de memoria.
+- La variante "uncensored"/"heretic" elimina o atenúa los rechazos del modelo base, lo que incrementa el riesgo de generar contenido dañino, ilegal o sesgado sin salvaguardas.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de factualidad en la información disponible.
+- El rendimiento depende críticamente de usar los flags y el build de llama.cpp del autor; otras herramientas (LM Studio, Ollama) no aplican la configuración medida.
+- Requiere 32 GB de RAM y 35 GB de SSD libre para el rendimiento anunciado; con 16 GB de RAM la velocidad baja (50-54 tok/s) y el contexto útil se reduce.
+- El contexto máximo (256K) solo se alcanza en GPU de 16 GB; en 8 GB queda en 64K y en 12 GB en 128K.
+- No se documentan los idiomas soportados ni evaluaciones multilingües.
+- La discrepancia entre los 35B declarados y los 56 376 690 560 parámetros de safetensors no está aclarada y conviene verificarla antes de dimensionar el despliegue.
+- Licencia Apache 2.0 permite uso comercial, pero la modificación "uncensored" puede entrar en conflicto con políticas de uso aceptable en entornos productivos regulados.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE-GGUF
+- Repositorio GGUF: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Variante para GPU de 32 GB: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE
 - Variante para DGX Spark: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE-Spark
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Instalador Windows: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE-GGUF/resolve/main/install.bat?download=true
+- Instalador Linux/WSL2: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE-GGUF/resolve/main/install.sh
+- Instalador PowerShell: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE-GGUF/resolve/main/install.ps1

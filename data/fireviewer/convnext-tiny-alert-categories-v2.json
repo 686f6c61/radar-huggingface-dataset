@@ -42,12 +42,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "LIDL COMBS LA VILLE - Horaires, téléphone, adresse et catalogue",
-      "url": "https://www.promoalert.com/magasin/lidl-combs-la-ville-horaires-telephone-adresse-21-4987-11912-0-0-0.html",
-      "snippet": "Sep 14, 2026 · Retrouvez les horaires d'ouverture, numéro de téléphone, et adresse de votre magasin Lidl Combs La Ville. …"
+      "task": "Image Classification",
+      "dataset": "FireViewer · labelled validation subset",
+      "metric": "F1 macro (%)",
+      "value": 76.92
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "FireViewer · labelled validation subset",
+      "metric": "Accuracy (%)",
+      "value": 87.72
     }
-  ]
+  ],
+  "sources": []
 }

@@ -2,69 +2,62 @@
 
 ## Resumen
 
-Qwen3.8-27B-QUASAR-NVFP4 es una version cuantizada a 4 bits en formato NVFP4 del modelo multimodal Qwen/Qwen3.8-27B, desarrollada por QUASAR-QAT mediante una tecnica de entrenamiento consciente de la cuantizacion (QAT) denominada QUASAR. El modelo resuelve el problema de desplegar un modelo de 27.781 millones de parametros con capacidades de vision y razonamiento en GPUs Blackwell, reduciendo el peso de 55,6 GB en BF16 a 19,7 GB sin una perdida significativa de calidad.
+Qwen3.8-27B-QUASAR-NVFP4 es una versión cuantizada a 4 bits en formato NVFP4 del modelo multimodal Qwen/Qwen3.8-27B, producida por el equipo QUASAR-QAT mediante entrenamiento consciente de cuantización (QAT). El modelo conserva la arquitectura original de Qwen3.8 (transformer con atención y capas gated delta-net) y sus capacidades de image-text-to-text, razonamiento con modo thinking, contexto largo y uso agéntico, pero reduce el peso de 55,6 GB en BF16 a 19,7 GB.
 
-La innovacion principal es que se cuantizan las 496 capas lineales del transformer a NVFP4 en modo W4A4 (pesos y activaciones a 4 bits), incluyendo atencion y gated delta-net, manteniendo un rendimiento cercano al modelo original: 90,91 en GPQA-Diamond frente a 91,41 del BF16. Frente a otras builds publicas NVFP4 del mismo modelo base, es la mas pequena y la que obtiene mejores puntuaciones.
+La relevancia de esta ficha radica en que cuantiza las 496 capas lineales del transformer a NVFP4 (W4A4), incluidas atención y gated delta-net, manteniendo una calidad muy cercana al original: 90,91 en GPQA-Diamond frente a 91,41 del BF16, y 100,0 en AIME'26. Frente a otras builds públicas NVFP4 del mismo modelo base, es la más pequeña y la que obtiene mejores puntuaciones en las evaluaciones publicadas por el autor.
 
-Es relevante ahora porque permite servir un modelo de razonamiento multimodal con contexto largo (hasta 262.144 tokens) en una sola GPU Blackwell, con soporte directo en vLLM sin pasos de conversion y con decodificacion especulativa MTP integrada.
+El modelo está pensado para servirse directamente con vLLM sobre GPU NVIDIA Blackwell (compute capability 10.0 o superior), sin pasos de conversión, y admite decodificación especulativa MTP y tool calling. Su licencia Apache 2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.8) con atencion y gated delta-net, cuantizado NVFP4 |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (recomendado 65.536 en GPU de 32 GB) |
-| Tipos de cuantizacion | NVFP4 (W4A4), 4 bits; el autor menciona tambien variantes de 8 bits en los tags |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) Qwen3.8, con atención y gated delta-net; cuantización NVFP4 en 496/496 capas lineales |
+| Parametros totales | 27.781.427.952 (27,78 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 262.144 tokens con `--max-model-len 262144`; 65.536 tokens recomendado en GPU de 32 GB |
+| Tipos de cuantizacion | NVFP4 (FP4, W4A4), 4 bits; repositorio de 22,8 GB y pesos de 19,7 GB |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con compressed-tensors) |
-| Tamano del repo | 22,8 GB (pesos NVFP4: 19,7 GB) |
-| Lineales en NVFP4 | 496/496 |
-| Hardware requerido | NVIDIA Blackwell (compute capability 10.0+) con soporte FP4 |
-| Modelo base | Qwen/Qwen3.8-27B |
+| Formato de pesos | Safetensors (compatible con compressed-tensors y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B, un transformer multimodal con pipeline image-text-to-text que incorpora mecanismos de atencion estandar y gated delta-net, ademas de soporte para decodificacion especulativa mediante multi-token prediction (MTP). La cuantizacion NVFP4 se aplica a la totalidad de las 496 capas lineales del transformer, incluyendo las de atencion y las de gated delta-net, en un esquema W4A4.
+El modelo parte de Qwen3.8-27B, un transformer multimodal con 27,78 mil millones de parámetros que procesa imagen y texto (pipeline image-text-to-text). La cuantización se aplica a las 496 capas lineales del transformer, incluyendo las de atención y las gated delta-net, en formato NVFP4 con activaciones también a 4 bits (W4A4). El resultado se exporta como pesos NVFP4 estándar, sin ruta de inferencia personalizada.
 
-El entrenamiento consistio en una epoca de destilacion consciente de la cuantizacion (loss-aware NVFP4 QAT) contra el modelo BF16 congelado como profesor, con batch global de 32, tasa de aprendizaje de 1e-6 y 2.446 pasos. El metodo QUASAR, descrito en el paper arXiv:2608.13966, entrena los pesos NVFP4 directamente contra el modelo BF16 y exporta pesos NVFP4 estandar sin ruta de inferencia personalizada, lo que permite servir el modelo con vLLM de forma nativa.
+El entrenamiento consistió en una época de destilación consciente de cuantización con reconstrucción sensible a la pérdida (loss-aware) contra el modelo BF16 congelado como profesor: batch global de 32, learning rate de 1e-6 y 2.446 pasos. El método QUASAR se describe en el paper arXiv:2608.13966, cuyos autores son Counathe, Athiwaratkun, De Sa y Zhang. El modelo soporta decodificación especulativa mediante MTP (multi-token prediction) con 2 tokens especulativos, lo que acelera la generación en vLLM.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento avanzado, incluyendo modo thinking (parser `qwen3` en vLLM).
-- Procesamiento multimodal image-text-to-text: entrada de imagenes junto con texto.
-- Razonamiento matematico de competicion (AIME'26, HMMT'26) y cientifico (GPQA-Diamond, SuperGPQA).
-- Generacion de codigo (LiveCodeBench).
-- Contexto largo con recuperacion multi-needle (MRCR, RULER hasta 128K).
-- Soporte de tool calling / function calling (parser `qwen3_xml`, `--enable-auto-tool-choice`).
-- Capacidades agenticas y razonamiento multi-paso.
-- Decodificacion especulativa mediante MTP (`num_speculative_tokens: 2`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento avanzado, con modo thinking (etiquetas think) y parser de razonamiento `qwen3` en vLLM.
+- Comprensión de imágenes y texto combinados (image-text-to-text).
+- Razonamiento matemático de competición: 100,0 en AIME'26 y 73,4 en HMMT'26 según las evaluaciones del autor.
+- Generación y evaluación de código: 79,2 en LiveCodeBench.
+- Tool calling y function calling, con `--enable-auto-tool-choice` y parser `qwen3_xml`.
+- Capacidades agénticas y razonamiento multi-paso, con soporte de contexto largo (hasta 262.144 tokens).
+- Decodificación especulativa MTP integrada para reducir latencia.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Razonamiento cientifico asistido: el modelo mantiene 90,91 en GPQA-Diamond, por lo que puede emplearse en tareas de nivel posgrado en fisica, quimica y biologia con una perdida de 0,5 puntos respecto al BF16, a un tercio del peso.
-- Analisis de documentos e imagenes: al ser image-text-to-text, permite extraer y razonar sobre contenido de capturas, graficos o diagramas en pipelines de document understanding.
-- Agentes con tool calling: la combinacion de `--enable-auto-tool-choice`, parser `qwen3_xml` y contexto de 262.144 tokens permite construir agentes que encadenan llamadas a herramientas manteniendo historiales largos.
-- Generacion de codigo en produccion: con 79,2 en LiveCodeBench, es adecuado para autocompletado, revision de PRs y generacion de tests dentro de pipelines de CI/CD servidos con vLLM.
-- Recuperacion sobre corpus extensos: los resultados RULER (96,3 a 32K, 95,8 a 128K) lo hacen apto para RAG con ventanas muy largas o analisis de repositorios completos.
-- Despliegue en una sola GPU Blackwell: sus 19,7 GB permiten servirlo en una RTX 5090 con contexto de 65.536 tokens, habilitando prototipos y entornos de desarrollo sin clúster multi-GPU.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia de calidad para validar otras builds NVFP4 frente al BF16 original.
+- Asistentes de razonamiento científico: el modelo obtiene 90,91 en GPQA-Diamond, por lo que puede emplearse en preguntas de nivel posgrado de física, química y biología con una calidad prácticamente idéntica al BF16 y la mitad del peso en memoria.
+- Análisis de documentos largos con imágenes: gracias a su ventana de hasta 262.144 tokens y su naturaleza multimodal, permite procesar informes, contratos o expedientes con figuras y tablas en una sola pasada.
+- Agentes autónomos con tool calling: la integración con el parser `qwen3_xml` de vLLM y el soporte de razonamiento multi-paso lo hacen adecuado para pipelines que encadenan búsquedas, llamadas a API y ejecución de código.
+- Generación de código en producción: con 79,2 en LiveCodeBench, puede integrarse en asistentes de IDE o revisiones automatizadas de código, y su formato NVFP4 reduce el coste de servir varias réplicas.
+- Evaluación matemática automatizada: su 100,0 en AIME'26 lo hace útil para tutoría y corrección de problemas de competición, con latencia reducida gracias a MTP.
+- Despliegue en una sola GPU Blackwell de 32 GB (por ejemplo, RTX 5090): con contexto limitado a 65.536 tokens, permite servir el modelo en estaciones de trabajo sin clúster, algo inviable con el BF16 de 55,6 GB.
+- Recuperación aumentada con contexto largo: los resultados RULER de 96,3, 96,2 y 95,8 a 32K, 64K y 128K respectivamente lo respaldan para RAG sobre corpus extensos.
 
 ## Benchmarks y rendimiento
 
-Comparativa de builds NVFP4 del mismo modelo base (GPQA-Diamond: 2 ejecuciones, n=396; AIME'26: 3 repeticiones, n=90):
+Datos publicados por el autor. GPQA-Diamond: 2 ejecuciones, n=396; AIME'26: 3 repeticiones, n=90.
 
-| Modelo | Tamano | Lineales NVFP4 | GPQA-D | AIME'26 |
+| Modelo | Tamano | Capas NVFP4 | GPQA-D | AIME'26 |
 |---|---:|---:|---:|---:|
 | QUASAR (este modelo) | 19,7 GB | 496/496 | 90,91 | 100,0 |
 | BF16 original | 55,6 GB | — | 91,41 | 100,0 |
 | Unsloth NVFP4 | 23,4 GB | 168/496 | 89,39 | 97,78 |
 | Inferact NVFP4 | 26,4 GB | 304/496 | 87,63 | 96,67 |
-
-Benchmarks adicionales:
 
 | Modelo | MRCR | MRCR 8-needle | HMMT'26 | SuperGPQA | LiveCodeBench | RULER 32K | RULER 64K | RULER 128K |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -73,48 +66,54 @@ Benchmarks adicionales:
 | GPTQ NVFP4 (LLM Compressor) | 61,3 | 35,5 | 69,7 | 58,9 | 77,9 | 96,0 | 95,4 | 95,3 |
 | RTN NVFP4 (LLM Compressor) | 57,3 | 32,8 | 66,9 | 58,6 | 77,9 | 96,2 | 96,1 | 95,3 |
 
+El autor menciona además una evaluación independiente publicada en la discusión 192 del repositorio oficial de Qwen3.8-27B, que compara esta build con otros checkpoints NVFP4 públicos bajo el mismo entorno.
+
 ## Requisitos de hardware
 
-- VRAM estimada: 19,7 GB para los pesos NVFP4; con overhead de KV cache y contexto de 65.536 tokens cabe en 32 GB con `--gpu-memory-utilization 0.85`.
-- GPU recomendadas: NVIDIA Blackwell (compute capability 10.0+), como RTX 5090 (32 GB), B200 o GB200. Imprescindible soporte FP4 nativo.
-- No es compatible con GPUs Ampere o Ada (A100, RTX 4090) por falta de soporte FP4.
-- Despliegue: vLLM >= 0.27 de forma nativa, sin conversion. El autor menciona tambien sglang en los tags. No se menciona soporte GGUF ni llama.cpp para esta build.
-- Configuracion recomendada: `--max-model-len 262144`, `--max-num-seqs 512`, `--speculative-config '{"method": "mtp", "num_speculative_tokens": 2}'`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: los pesos ocupan 19,7 GB; con caché KV y margen de servicio, el autor recomienda `--gpu-memory-utilization 0.85`.
+- GPU imprescindible: NVIDIA con soporte FP4 nativo (arquitectura Blackwell, compute capability 10.0 o superior).
+- En una tarjeta de 32 GB como la RTX 5090 se puede servir, pero limitando el contexto a 65.536 tokens (`--max-model-len 65536`).
+- Para el contexto completo de 262.144 tokens se necesita una GPU de mayor capacidad, como las de la familia Blackwell para centros de datos (B200 y similares); el autor no publica cifras concretas de VRAM para ese caso.
+- Despliegue: vLLM 0.27 o superior de forma nativa, sin conversión. El autor también etiqueta el modelo como compatible con SGLang y compressed-tensors.
+- Decodificación especulativa MTP con 2 tokens especulativos para mejorar el throughput.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GPQA-D | AIME'26 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GPQA-D | AIME'26 | Licencia | Formato |
 |---|---|---|---|---|---|---|
-| QUASAR NVFP4 (este) | 27,8B | 262.144 | 90,91 | 100,0 | Apache 2.0 | Hugging Face, vLLM |
-| Qwen3.8-27B BF16 | 27,8B | no disponible | 91,41 | 100,0 | Apache 2.0 | Hugging Face |
-| Unsloth NVFP4 | 27,8B | no disponible | 89,39 | 97,78 | Apache 2.0 | Hugging Face |
-| Inferact NVFP4 | 27,8B | no disponible | 87,63 | 96,67 | Apache 2.0 | Hugging Face |
+| QUASAR NVFP4 (este) | 27,78 B | 262.144 | 90,91 | 100,0 | Apache 2.0 | NVFP4, 19,7 GB |
+| Qwen3.8-27B BF16 | 27,78 B | 262.144 | 91,41 | 100,0 | Apache 2.0 | BF16, 55,6 GB |
+| Unsloth NVFP4 | 27,78 B | No disponible | 89,39 | 97,78 | Apache 2.0 | NVFP4, 23,4 GB |
+| Inferact NVFP4 | 27,78 B | No disponible | 87,63 | 96,67 | Apache 2.0 | NVFP4, 26,4 GB |
+
+La comparativa se limita a builds del mismo modelo base, que es lo que documenta el autor. No se dispone de datos de benchmarks frente a modelos de otras familias con parámetros similares.
 
 ## Limitaciones y advertencias
 
-- Requiere hardware Blackwell con soporte FP4; no funciona en A100, H100 ni RTX 4090.
-- Perdida medible frente al BF16 en tareas de contexto largo: MRCR 79,1 frente a 83,4 y MRCR 8-needle 52,7 frente a 58,5.
-- Ligera degradacion en codigo y matematicas: LiveCodeBench 79,2 frente a 81,0 y HMMT'26 73,4 frente a 75,8.
-- Riesgo de alucinacion inherente al modelo base; la cuantizacion puede amplificarlo en tareas de recuperacion con muchas agujas.
-- Idiomas soportados no documentados en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B.
-- El contexto maximo de 262.144 tokens no es viable en GPUs de 32 GB; el propio autor recomienda 65.536 en RTX 5090.
-- La evaluacion independiente citada (NVFP4 shootout) procede de una discusion en el repo oficial; no se aportan detalles metodologicos completos.
+- Dependencia de hardware: requiere GPU NVIDIA Blackwell con FP4; no funciona en Ampere, Hopper ni en GPU de consumo anteriores.
+- Pérdida de calidad respecto al BF16: ligera pero medible en tareas de contexto largo (MRCR 79,1 frente a 83,4; MRCR 8-needle 52,7 frente a 58,5) y en HMMT'26 (73,4 frente a 75,8).
+- Riesgo de alucinación inherente a los modelos generativos; el modo thinking no lo elimina y conviene validar salidas en dominios críticos.
+- Idiomas soportados no documentados en la información disponible; no se puede garantizar el rendimiento en castellano sin evaluación propia.
+- Los benchmarks publicados son del autor y con tamaños de muestra reducidos (n=396 en GPQA-Diamond, n=90 en AIME'26), lo que limita la significación estadística de las diferencias.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3.8-27B y las dependencias de vLLM.
+- El contexto completo de 262.144 tokens exige hardware de gama alta; en GPU de 32 GB hay que reducirlo a 65.536.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4
+- Hugging Face: https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Paper QUASAR: https://arxiv.org/abs/2608.13966
-- Pagina del proyecto: https://quasar-qat.github.io/
-- Codigo: https://github.com/vincentcounathe/quasar-qat
-- Discusion con evaluacion independiente: https://huggingface.co/Qwen/Qwen3.8-27B/discussions/192
+- Página del proyecto: https://quasar-qat.github.io/
+- Código: https://github.com/vincentcounathe/quasar-qat
+- Discusión con evaluación independiente: https://huggingface.co/Qwen/Qwen3.8-27B/discussions/192
+- Hermano menor Qwen3.5-4B (W4A16/vLLM): https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-NVFP4
+- Hermano menor Qwen3.5-4B (W4A4/Blackwell): https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-NVFP4-W4A4
+- Hermano menor Qwen3.5-4B (GGUF Q4_0): https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-Q4_0-GGUF
+- Colección QUASAR-QAT: https://huggingface.co/collections/QUASAR-QAT/quasar-qat-models-6aa3452a0caa78ce72bbbe0f
+- Colección Gemma 4: https://huggingface.co/collections/QUASAR-QAT/quasar-native-4-bit-gemma-4-6aa3561770e6e4001271bf1e
+- Colección Muse-Glimmer: https://huggingface.co/collections/QUASAR-QAT/quasar-native-4-bit-muse-glimmer-6aa4736ca711a87d471e807d
+- Qwen4-35B-A3B GGUF: https://huggingface.co/QUASAR-QAT/Qwen4-35B-A3B-GGUF
+- Inkling 2 Mini GGUF: https://huggingface.co/QUASAR-QAT/Inkling-2-Mini-GGUF
 - Build NVFP4 de Unsloth: https://huggingface.co/unsloth/Qwen3.8-27B-NVFP4
 - Build NVFP4 de Inferact: https://huggingface.co/Inferact/Qwen3.8-27B-NVFP4
-- Hermano menor Qwen3.5-4B (W4A16): https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-NVFP4
-- Hermano menor Qwen3.5-4B (W4A4): https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-NVFP4-W4A4
-- Hermano menor Qwen3.5-4B (GGUF): https://huggingface.co/QUASAR-QAT/Qwen3.5-4B-QUASAR-Q4_0-GGUF
-- Coleccion QUASAR-QAT: https://huggingface.co/collections/QUASAR-QAT/quasar-qat-models-6aa3452a0caa78ce72bbbe0f
-- Coleccion Gemma 4: https://huggingface.co/collections/QUASAR-QAT/quasar-native-4-bit-gemma-4-6aa3561770e6e4001271bf1e
-- Coleccion Muse-Glimmer: https://huggingface.co/collections/QUASAR-QAT/quasar-native-4-bit-muse-glimmer-6aa4736ca711a87d471e807d

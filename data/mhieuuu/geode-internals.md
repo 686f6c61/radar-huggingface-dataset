@@ -2,76 +2,82 @@
 
 ## Resumen
 
-El repositorio `mhieuuu/geode-internals` no es un modelo de inteligencia artificial en sí, sino un almacén de artefactos internos de entrenamiento asociado al proyecto MARS V, denominado "Mechanistic Understanding of Elicitation vs. Teaching" (código disponible en GitHub). Su autor, Hieu Nguyen (usuario `mhieuuu`), lo publica como complemento público y sin tokens de `mhieuuu/geode-store`, que contiene los checkpoints finales y manifiestos de cada ejecución de entrenamiento. Este repositorio alberga los datos pesados necesarios para los análisis mecanicistas: pesos finales, snapshots de adaptadores LoRA por etapa, snapshots de fine-tuning completo, registros de gradientes y volcados de activaciones.
+geode-internals es un repositorio de artefactos de investigación publicado por el usuario mhieuuu en Hugging Face, no un modelo listo para inferencia. Contiene los "internals" pesados por ejecución (snapshots de LoRA, snapshots de ajuste fino completo, logs de gradientes y volcados de activaciones) del proyecto MARS V "Mechanistic Understanding of Elicitation vs. Teaching", cuyo código vive en el repositorio de GitHub Hieuuum/elicit-vs-teach. Funciona como complemento del repositorio `mhieuuu/geode-store`, que alberga los checkpoints finales y los manifiestos de cada ejecución.
 
-En la práctica, `geode-internals` es un conjunto de datos de investigación más que un modelo servible. Su propósito es facilitar el estudio de la elicitación frente a la enseñanza en modelos de lenguaje, mediante la comparación de snapshots intermedios de entrenamiento. No se proporcionan en la información disponible ni la arquitectura del modelo base, ni el tamaño de parámetros, ni la licencia de uso. El repositorio ocupa 42 GB y su contenido se estructura en directorios por ejecución (`runs/<run_id>/`), con manifiestos, snapshots de LoRA (aproximadamente 48 MB cada uno) y snapshots de fine-tuning completo en formato Hugging Face.
+El propósito es permitir la reproducibilidad de análisis mecanicistas: cada directorio `runs/<run_id>/` incluye pesos finales, un `manifest.json` conforme al esquema `specs/00-interfaces.md`, snapshots de adaptadores LoRA del stage objetivo, snapshots del estado base congelado sobre el que se aplican esos adaptadores, snapshots completos del padre de ajuste fino y logs prequenciales junto con normas de gradiente por paso. También incluye volcados de activaciones y resultados de análisis en parquet/csv.
+
+La relevancia es acotada y de tipo metodológico: sirve a quienes quieran auditar o replicar los experimentos de elicitación frente a enseñanza, no a quien busque un modelo para desplegar. El repositorio ocupa 44,9 GB, la primera familia de ejecuciones es `ts38mt` y los adaptadores LoRA solo cargan mediante `geode.zoo.load_model`, porque el escalado es α/(2r) y no el α/r de PEFT. No se dispone de pipeline, licencia ni idiomas declarados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (el repositorio contiene snapshots LoRA y checkpoints de ajuste fino; no se declara la arquitectura del modelo base) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors sin variantes cuantizadas) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adapters LoRA y pesos completos), además de JSON, parquet/csv y registros de texto |
+| Formato de pesos | safetensors (adapter.safetensors de ~48 MB por snapshot LoRA; directorios completos de `save_pretrained` para los snapshots de ajuste fino) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura del modelo subyacente. El repositorio contiene snapshots de LoRA y de fine-tuning completo, lo que indica que se empleó la técnica LoRA con una peculiaridad: el escalado se define como α/(2r), en lugar del estándar α/r de la biblioteca PEFT. Esto sugiere una implementación personalizada para el proyecto de investigación. Los snapshots de LoRA se cargan exclusivamente mediante la función `geode.zoo.load_model` del repositorio de código, lo que implica que no son compatibles directamente con cargadores estándar de Hugging Face.
+No se documenta en la información disponible la arquitectura del modelo subyacente. Lo que sí se describe es la estructura del pipeline experimental: por cada ejecución se conservan snapshots de adaptadores LoRA del stage objetivo (unos 48 MB cada uno), el estado base congelado al que se aplican, snapshots completos del padre de ajuste fino y pesos finales duplicados desde `geode-store` por comodidad. Los adaptadores emplean un escalado α/(2r), distinto del α/r estándar de PEFT, lo que obliga a cargarlos con `geode.zoo.load_model`.
 
-No se especifican los datos de entrenamiento, el número de tokens, ni si se aplicaron técnicas como RLHF o DPO. La estructura de directorios indica que se guardan registros de normas de gradientes por paso (`gradstats.jsonl`) y predicciones secuenciales (`prequential.jsonl`), lo que apunta a un análisis mecanicista detallado del proceso de entrenamiento.
+El entrenamiento se instrumenta con logs `prequential.jsonl` y `gradstats.jsonl` con normas de gradiente por paso, además de volcados de activaciones gestionados por `geode.zoo.activations`. La primera familia de ejecuciones es `ts38mt`, documentada en la sección 6.22 del archivo `EXPERIMENTS.md` del repositorio de código. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- No es un modelo de generación de texto ni de razonamiento; es un conjunto de pesos y artefactos para análisis.
-- Permite la inspección de snapshots de LoRA en diferentes etapas de entrenamiento (directorio `snapshots/step_<k>/`).
-- Permite la inspección de snapshots de fine-tuning completo (directorio `sft_snapshots/step_<k>/`).
-- Incluye volcados de activaciones (`activations/<run_id>/`) para análisis de activaciones neuronales.
-- Incluye registros de normas de gradientes y predicciones secuenciales para análisis de dinámicas de entrenamiento.
-- Permite reproducir análisis de interpretabilidad mecanicista mediante los scripts del repositorio de código asociado.
-- No incluye capacidades de tool calling, agentes ni soporte multilingüe.
+- No es un modelo desplegable: el repositorio agrupa artefactos de entrenamiento y análisis, no una API de inferencia.
+- Reproducción de ejecuciones completas mediante `hf_checkpoint.py pull --run-id <id> --repo-id mhieuuu/geode-internals --with-snapshots`.
+- Carga de adaptadores LoRA con escalado no estándar α/(2r) a través de `geode.zoo.load_model`.
+- Análisis mecanicistas sobre snapshots intermedios: comparación entre etapas de elicitación y de enseñanza.
+- Trazabilidad de gradientes paso a paso mediante `gradstats.jsonl` y evaluación prequencial con `prequential.jsonl`.
+- Extracción de activaciones por ejecución para sondas e interpretabilidad.
+- Resultados de análisis agregados en parquet/csv dentro de `results/`.
+- No se declaran capacidades de generación de texto, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: el repositorio permite analizar cómo cambian las representaciones internas durante el entrenamiento, comparando snapshots de LoRA en distintas etapas para entender qué patrones se elicitación o se enseñan.
-- Estudio de la relación entre fine-tuning y elicitación: los datos de `logs/` y `snapshots/` facilitan la comparación entre lo que el modelo aprende por entrenamiento completo frente a lo que se induce mediante adaptadores LoRA.
-- Reproducción de experimentos de análisis de gradientes: los registros `gradstats.jsonl` permiten estudiar la evolución de las normas de gradiente y su relación con el comportamiento final del modelo.
-- Desarrollo de métodos de carga de LoRA personalizados: la implementación de escalado α/(2r) en `geode.zoo.load_model` puede servir de referencia para investigaciones sobre variantes de LoRA.
-- Verificación de reproducibilidad: los manifiestos (`manifest.json`) y los pesos duplicados permiten reproducir los experimentos del proyecto MARS V.
-- Construcción de conjuntos de datos para análisis de activaciones: los volcados en `activations/<run_id>/` pueden usarse para entrenar modelos de interpretación o para visualizar representaciones internas.
+- Reproducción de experimentos de elicitación frente a enseñanza: descargar una ejecución concreta con `--with-snapshots` y reconstruir la secuencia de adaptadores para verificar los resultados publicados en el proyecto MARS V.
+- Auditoría de dinámica de entrenamiento: analizar `gradstats.jsonl` para detectar inestabilidades, picos de norma de gradiente o divergencias entre etapas usando los logs por paso incluidos en cada ejecución.
+- Interpretabilidad de adaptadores: cargar snapshots LoRA intermedios con `geode.zoo.load_model` y comparar representaciones internas entre el estado base congelado y cada paso del stage objetivo.
+- Estudios de evaluación prequencial: emplear `prequential.jsonl` para medir la evolución del rendimiento a lo largo del entrenamiento sin reejecutar el pipeline completo.
+- Investigación sobre ajuste fino completo frente a LoRA: los `sft_snapshots` con directorios completos de `save_pretrained` permiten contrastar el padre de ajuste fino con los adaptadores del stage objetivo.
+- Construcción de sondas lineales y análisis de activaciones: los volcados en `activations/<run_id>/` alimentan experimentos de interpretabilidad sin necesidad de instrumentar el modelo de nuevo.
+- Verificación de implementaciones de escalado LoRA: útil para validar librerías propias frente al escalado α/(2r) documentado por el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Este repositorio no contiene métricas de rendimiento del modelo subyacente, ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 42 GB, por lo que se requiere espacio de almacenamiento suficiente para su descarga y procesamiento.
-- Los snapshots de LoRA son de aproximadamente 48 MB cada uno, lo que permite analizarlos con recursos moderados de memoria.
-- No se especifican requisitos de VRAM, GPU recomendadas ni latencia de inferencia, ya que no se trata de un modelo de inferencia directa.
-- Para el análisis de activaciones y gradientes se recomienda una máquina con memoria RAM suficiente para cargar los archivos parquet/csv (tamaño no especificado).
-- El código de análisis se ejecuta en Python (según el repositorio de GitHub) y puede requerir una GPU para cargar los checkpoints completos si se desea evaluar el modelo final.
+- VRAM estimada para inferencia: no disponible; depende del modelo base, que no se declara.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no determinable sin conocer el tamaño del modelo base.
+- Almacenamiento: el repositorio completo ocupa 44,9 GB; conviene descargar ejecuciones individuales en lugar del repo entero.
+- Despliegue: no aplica como modelo servible; los adaptadores requieren `geode.zoo.load_model` y no son compatibles directamente con PEFT, vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de lenguaje comparable con otras arquitecturas; es un conjunto de datos de análisis para un proyecto de investigación específico.
+No disponible. No se identifican en la información proporcionada modelos comparables, dado que se trata de un repositorio de artefactos de investigación y no de un modelo con parámetros, contexto y licencia declarados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para uso en producción: carece de interfaz de inferencia, y los pesos solo pueden cargarse mediante la biblioteca `geode.zoo` del proyecto.
-- La licencia no está especificada, por lo que no se puede garantizar la legalidad de su uso comercial o académico sin permiso del autor.
-- No se proporcionan datos sobre sesgos, alucinación o limitaciones de contexto, ya que el modelo subyacente no está documentado.
-- El escalado LoRA α/(2r) es una desviación del estándar, por lo que los adaptadores no son compatibles con herramientas que esperan el escalado α/r.
-- El repositorio está orientado a un público investigador con conocimiento de interpretabilidad y entrenamiento de modelos; no tiene utilidad directa para desarrolladores de aplicaciones.
-- No se ha verificado la integridad o calidad de los datos contenidos; el autor no ha publicado métricas de validación.
+- No es un modelo utilizable para inferencia directa: carece de pipeline, licencia e idiomas declarados.
+- La licencia no está especificada, por lo que el uso comercial queda sin marco legal claro y no debería asumirse permitido.
+- Los adaptadores LoRA no cargan con PEFT estándar: el escalado es α/(2r), y usar α/r produce resultados incorrectos de forma silenciosa.
+- Los pesos finales están duplicados desde `geode-store`, lo que incrementa el tamaño del repositorio y puede generar confusión sobre la fuente canónica.
+- El repositorio tiene 0 descargas y 0 likes, sin validación externa conocida.
+- No hay información sobre sesgos, alucinación, cobertura idiomática ni límites de contexto del modelo subyacente.
+- Los datos de activaciones y logs pueden contener información derivada del dataset de entrenamiento; conviene revisar su contenido antes de redistribuirlos.
+- La reproducibilidad depende de la versión del paquete `geode` y del repositorio de código; no se documenta un versionado explícito de dependencias.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mhieuuu/geode-internals
-- Repositorio complementario (geode-store): https://huggingface.co/mhieuuu/geode-store
+- Repositorio en Hugging Face: https://huggingface.co/mhieuuu/geode-internals
+- Repositorio complementario con checkpoints finales: https://huggingface.co/mhieuuu/geode-store
 - Código del proyecto: https://github.com/Hieuuum/elicit-vs-teach
-- Perfil del autor: https://huggingface.co/mhieuuu

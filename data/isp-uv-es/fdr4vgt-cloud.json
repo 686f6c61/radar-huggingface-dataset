@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "L'ISP VOUS FORME DEPUIS 1984 - Prépa ISP - Institut Supérieur de ...",
-      "url": "https://www.prepa-isp.fr/",
-      "snippet": "L'ISP VOUS FORME DEPUIS 1984 Préparation aux concours et examens juridiques et administratifs Avocats 1 CRFPA"
-    },
-    {
-      "title": "Service d'inscription aux compétitions de golf | ISP Golf",
-      "url": "https://www.isp.golf/",
-      "snippet": "Connexion au service d'inscription aux compétitions de golf - ISP Golf. Utilisation de la licence FFG comme identifiant"
-    },
-    {
-      "title": "Mon compte - Prépa ISP",
-      "url": "https://www.prepa-isp.fr/mon-compte",
-      "snippet": "La certification a été délivrée au titre de la catégorie d'action suivante : Actions de formation Cliquez pour télécharger le certificat …"
-    },
-    {
-      "title": "Fournisseur d'accès à Internet — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Fournisseur_d%27acc%C3%A8s_%C3%A0_Internet",
-      "snippet": "Un fournisseur d'accès à Internet ou FAI (aussi appelé fournisseur de services Internet ou FSI1, l'acronyme ISP de l' anglais Internet …"
-    },
-    {
-      "title": "Définition | ISP : qu'est-ce que c'est ? | tech - Futura",
-      "url": "https://www.futura-sciences.com/tech/definitions/internet-isp-482/",
-      "snippet": "Dec 8, 2021 · ISP signifie Internet service provider et se traduit par fournisseur de service Internet ou FSI. Il s'agit généralement …"
-    }
-  ]
+  "sources": []
 }

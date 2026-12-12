@@ -2,56 +2,49 @@
 
 ## Resumen
 
-`cheahour/khmer-vlm` es un modelo de generacion de texto publicado en Hugging Face por el usuario cheahour, presentado como un fine-tuning del checkpoint `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`. A pesar del sufijo "vlm" en su nombre, las etiquetas del repositorio no incluyen `image-text-to-text` ni modulos de vision, y el pipeline declarado no esta disponible; la unica modalidad confirmada por los metadatos es la generacion de texto. El modelo se distribuye bajo licencia Apache 2.0 y con acceso restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de su descarga.
+`cheahour/khmer-vlm` es un ajuste fino (fine-tune) del modelo `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`, una variante de Gemma 4 en su version instructiva (E4B) cuantizada a 4 bits por el equipo de Unsloth. El autor, cheahour, lo ha entrenado con un dataset propio orientado a tareas de vision-lenguaje (`cheahour/balance_dataset_for_VLM`), aparentemente con el objetivo de dotar al modelo base de capacidades especificas para el idioma jemer (khmer), tal como sugiere el nombre del repositorio.
 
-La relevancia del modelo es limitada y debe interpretarse con cautela: el repositorio acumula 0 descargas y 0 likes, fue creado y actualizado en un intervalo de 26 segundos el 29 de octubre de 2026, y el tamano del repo es de solo 0,2 GB, un volumen incompatible con los pesos completos de un modelo de la familia Gemma 4 E4B (que rondaria varios GB incluso en cuantizacion de 4 bits). Esto sugiere que el repositorio contiene unicamente adaptadores LoRA o pesos parciales, no un checkpoint completo listo para inferencia directa.
+El modelo se distribuye en formato `safetensors` y es compatible con `transformers`, `text-generation-inference` y el ecosistema Unsloth/TRL, lo que facilita su integracion en pipelines de inferencia estandar. La licencia es Apache 2.0, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face antes de descargarlo.
 
-No se dispone de informacion publica sobre arquitectura exacta, numero de parametros, longitud de contexto, datos de entrenamiento ni resultados de benchmarks. La ficha que sigue documenta lo que puede verificarse a partir de los metadatos y marca explicitamente como "no disponible" todo aquello que no ha sido publicado.
+La relevancia de este modelo radica en su caracter de experimento de ajuste fino sobre una arquitectura Gemma 4 de ultima generacion, aplicado a un idioma de bajos recursos como el jemer. No obstante, la informacion publica disponible es muy limitada: no hay model card detallada, no se han publicado resultados de benchmarks y el repositorio no registra descargas ni interacciones, lo que indica que se trata de un proyecto incipiente o de uso interno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 4 E4B; detalles no disponibles) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer basado en Gemma 4 (variante E4B), segun el modelo base |
+| Parametros totales | no disponible (el modelo base E4B sugiere ~4B, pero no se confirma) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Modelo base en bnb-4bit; otras cuantizaciones no disponibles |
-| Idiomas soportados | en (segun metadatos) |
+| Tipos de cuantizacion | El modelo base esta cuantizado a 4 bits (bnb-4bit); el fine-tune se distribuye en safetensors, cuantizacion exacta no disponible |
+| Idiomas soportados | en (segun la etiqueta del repositorio); el nombre sugiere orientacion a jemer, no confirmado |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tamano del repositorio | 0,2 GB |
-| Acceso | Restringido (gated), requiere aceptacion en Hugging Face |
-| Modelo base | unsloth/gemma-4-E4B-it-unsloth-bnb-4bit |
-| Tags | transformers, safetensors, text-generation-inference, unsloth, gemma4, trl, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como un fine-tuning del checkpoint `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`, que a su vez es una version cuantizada a 4 bits (bitsandbytes) del modelo instructivo Gemma 4 E4B de Google, adaptada por Unsloth. La presencia de la etiqueta `gemma4` y del prefijo `E4B` sugiere una variante de la familia Gemma 4 con arquitectura eficiente, pero no se publica informacion sobre el numero de parametros, la configuracion de atencion, la ventana de contexto nativa ni si emplea mezcla de expertos.
+La arquitectura subyacente corresponde a Gemma 4, la familia de modelos abiertos de Google, en su variante E4B (probablemente una version de ~4.000 millones de parametros, aunque el dato exacto no se especifica). El modelo base utilizado es `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`, una version instructiva cuantizada a 4 bits mediante bitsandbytes y optimizada por Unsloth para entrenamiento eficiente en memoria. El fine-tune se ha realizado con la libreria TRL (Transformers Reinforcement Learning) y el framework Unsloth, segun las etiquetas del repositorio.
 
-En cuanto al entrenamiento, la etiqueta `trl` indica que el fine-tuning se realizo con la libreria TRL (Transformers Reinforcement Learning), probablemente mediante SFT o DPO, y la etiqueta `unsloth` apunta a que se utilizo el framework Unsloth para el ajuste eficiente en memoria. No se especifica el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF, ni las tecnicas de alineacion aplicadas. El nombre "khmer-vlm" sugiere una orientacion hacia el idioma jemer (khmer) y posiblemente capacidades de vision-lenguaje, pero ninguna de estas dos hipotesis queda confirmada por los metadatos, que solo declaran el idioma `en`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset (`cheahour/balance_dataset_for_VLM`) ni si se aplicaron tecnicas de RLHF, DPO o SFT. El nombre del dataset sugiere un conjunto balanceado para tareas de vision-lenguaje, pero no se detalla su contenido ni el proceso de curacion. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) mas alla de las propias de Gemma 4.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo base Gemma 4 E4B instruct.
-- Razonamiento y respuesta a instrucciones, presumiblemente conservados del checkpoint instructivo original.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: los metadatos solo declaran ingles (`en`); el posible soporte de jemer no esta verificado.
-- Capacidades de vision: el nombre del modelo incluye "vlm", pero no hay modulos de vision ni etiquetas de imagen en el repositorio, por lo que no puede confirmarse.
-- Modo "thinking" o razonamiento extendido: no disponible.
-- Capacidades de audio: no disponibles.
+- Generacion de texto y conversacion multi-turno, heredadas del modelo base instructivo Gemma 4 E4B.
+- Procesamiento de vision-lenguaje (VLM), segun el nombre del repositorio y el dataset de entrenamiento; el alcance exacto no esta documentado.
+- Posible soporte de jemer (khmer) por el nombre del modelo, aunque la etiqueta de idioma solo declara `en` y no hay confirmacion.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible, aunque el modelo base Gemma 4 podria incluirlo.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: la etiqueta solo declara ingles; el resto no disponible.
 
 ## Casos de uso
 
-- Experimentacion con fine-tuning sobre Gemma 4 E4B: el repositorio puede servir como referencia de adaptadores o pesos parciales para reproducir el proceso de ajuste con Unsloth y TRL en entornos con VRAM limitada.
-- Investigacion sobre adaptacion al jemer: si el nombre del modelo refleja su proposito real, podria emplearse como punto de partida para tareas de procesamiento de lenguaje natural en jemer, aunque la ausencia de evaluacion publica impide garantizar su calidad.
-- Prototipado de asistentes conversacionales en ingles: al derivar de un modelo instructivo, puede utilizarse para generar respuestas multi-turno en entornos de desarrollo, siempre que se acepte la licencia y se verifique su comportamiento.
-- Generacion de codigo asistida: el modelo base Gemma 4 E4B tiene capacidades de codigo; este fine-tuning podria conservarlas, aunque no hay datos que lo confirmen.
-- Despliegue en entornos con recursos limitados: el formato bnb-4bit del modelo base permite ejecucion en GPUs de consumo medio, lo que facilita pruebas locales.
-- Base para comparativas de fine-tuning: util como ejemplo de pipeline Unsloth + TRL + Gemma 4 para articulos tecnicos o docencia.
-- Evaluacion de riesgos de modelos gated: permite estudiar el flujo de acceso restringido en Hugging Face y las implicaciones de publicar adaptadores sin documentacion.
+- Procesamiento de documentos en jemer: el modelo podria emplearse para extraer texto y describir imagenes en documentos escaneados en jemer, aprovechando su supuesta orientacion VLM y linguistica; sin embargo, la falta de benchmarks hace recomendable una validacion previa.
+- Descripcion automatica de imagenes en ingles: al estar basado en un modelo VLM instructivo, puede generar descripciones de imagenes para catalogos o accesibilidad, siempre que se confirme su rendimiento real.
+- Asistente conversacional de proposito general en ingles: el modelo base instructivo permite dialogos multi-turno; el fine-tune podria especializarlo en dominios concretos del dataset de entrenamiento.
+- Prototipado de investigacion en vision-lenguaje: util para experimentar con ajuste fino sobre Gemma 4 cuantizado a 4 bits en entornos con recursos limitados.
+- Traduccion o asistencia linguistica jemer-ingles: si el fine-tune ha sido efectivo, podria apoyar tareas de traduccion o correccion; requiere evaluacion empirica.
+- Integracion en pipelines de TGI: al ser compatible con text-generation-inference, puede desplegarse como endpoint de generacion de texto en infraestructuras existentes.
+- Educacion y divulgacion: como ejemplo de fine-tune de bajo coste sobre un modelo abierto cuantizado, puede servir en cursos o talleres de IA.
 
 ## Benchmarks y rendimiento
 
@@ -59,40 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. El modelo base en bnb-4bit sugiere un consumo moderado, pero el repositorio de 0,2 GB no contiene pesos completos, por lo que no puede inferirse la VRAM real necesaria.
-- GPU recomendadas: no disponible. Por la naturaleza del modelo base (Gemma 4 E4B en 4 bits), cabria esperar compatibilidad con GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, pero no hay confirmacion.
-- Compatibilidad con GPU de consumo: probable pero no verificada.
-- Opciones de despliegue: transformers (declarado), text-generation-inference (etiqueta), endpoints_compatible (etiqueta). vLLM, llama.cpp, Ollama y TGI no estan confirmados para este checkpoint concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision; al partir de un modelo base de ~4B cuantizado a 4 bits, una estimacion orientativa seria de 3-6 GB en cuantizacion de 4 bits, pero no se confirma el tamano exacto ni la cuantizacion del fine-tune.
+- GPU recomendadas: no disponible; por el tamano del modelo base, una RTX 3090/4090 o A100/H100 serian suficientes, pero no hay datos oficiales.
+- Compatibilidad con GPU de consumo: probable en GPUs con 8-16 GB de VRAM si se aplica cuantizacion GGUF o similar, no confirmado.
+- Opciones de despliegue: transformers, text-generation-inference (segun etiquetas); llama.cpp, Ollama o vLLM no estan confirmados.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| cheahour/khmer-vlm | no disponible | no disponible | Apache 2.0 | Gated, 0 descargas | Fine-tuning de Gemma 4 E4B, sin benchmarks |
-| unsloth/gemma-4-E4B-it-unsloth-bnb-4bit | no disponible | no disponible | Apache 2.0 (heredada de Gemma) | Publico | Modelo base cuantizado a 4 bits |
-| Gemma 4 E4B instruct (original) | no disponible | no disponible | Terminos de Gemma | Publico | Modelo de referencia de Google |
+| cheahour/khmer-vlm | no disponible (~4B por el base) | no disponible | Apache 2.0 | Gated | Fine-tune VLM sobre Gemma 4 E4B |
+| unsloth/gemma-4-E4B-it-unsloth-bnb-4bit | ~4B (E4B) | no disponible | Apache 2.0 (heredada) | Abierto | Modelo base cuantizado a 4 bits |
+| Gemma 4 E4B-it (original) | ~4B (E4B) | no disponible | Apache 2.0 | Abierto | Modelo instructivo original de Google |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+La comparativa se limita al linaje directo del modelo, ya que no se dispone de datos de rendimiento para comparar con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card, paper, dataset ni evaluacion publicados.
-- Repositorio de 0,2 GB: probablemente contiene solo adaptadores o pesos parciales, no un checkpoint completo; la inferencia directa puede fallar sin el modelo base.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para uso en produccion.
-- Nombre potencialmente enganoso: "vlm" sugiere vision-lenguaje, pero no hay evidencia de modulos de vision.
-- Idioma declarado solo ingles: el posible soporte de jemer no esta verificado.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin evaluacion especifica no puede cuantificarse.
-- Sesgos: no documentados; se heredarian los del modelo base Gemma 4.
-- Licencia Apache 2.0 declarada, pero el modelo base Gemma puede tener terminos adicionales de Google que conviene revisar antes de uso comercial.
-- Sin soporte comunitario: 0 descargas y 0 likes implican ausencia de validacion externa.
-- Fecha de creacion futura (2026-10-29) en los metadatos, lo que puede indicar un repositorio de prueba o un error de registro.
+- Ausencia total de model card detallada: no se documentan datos de entrenamiento, hiperparametros ni evaluacion, lo que dificulta la reproducibilidad.
+- Riesgo elevado de alucinacion: al ser un fine-tune sobre un modelo de ~4B, la fiabilidad factica puede ser limitada, especialmente en jemer.
+- Sesgos desconocidos: no se ha publicado analisis de sesgos; el dataset de entrenamiento no es publico en su composicion.
+- Limitaciones de idioma: la etiqueta solo declara ingles; el soporte de jemer es una inferencia del nombre, no una garantia.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated exige aceptar condiciones adicionales en Hugging Face que pueden restringir el uso.
+- Sin descargas ni validacion comunitaria: no hay evidencia de que el modelo funcione correctamente en produccion.
+- Compatibilidad de cuantizacion incierta: el modelo base esta en bnb-4bit, pero el fine-tune se distribuye en safetensors; puede requerir conversion para despliegue eficiente.
+- No recomendado para produccion sin una evaluacion exhaustiva previa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cheahour/khmer-vlm
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E4B-it-unsloth-bnb-4bit
-- Framework Unsloth: https://github.com/unslothai/unsloth
-- Libreria TRL: https://github.com/huggingface/trl
-- Documentacion de Transformers: https://huggingface.co/docs/transformers
-- Text Generation Inference: https://github.com/huggingface/text-generation-inference
+- Dataset de entrenamiento: https://huggingface.co/datasets/cheahour/balance_dataset_for_VLM
+- Unsloth: https://github.com/unslothai/unsloth
+- TRL: https://github.com/huggingface/trl

@@ -5,7 +5,7 @@
   "author": "localweights",
   "url": "https://huggingface.co/localweights/Qwen4-35B-A3B-MTP-IMAT-IQ4_XS-Q8nextn-GGUF",
   "created_at": "2026-12-06T03:29:03.000Z",
-  "updated_at": "2026-12-10T20:41:10.000Z",
+  "updated_at": "2026-12-11T10:13:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1443,
+  "downloads_30d": 3961,
   "trending_score": 0,
   "parameters": 99759009,
   "parameters_human": "99.8M",

@@ -2,109 +2,121 @@
 
 ## Resumen
 
-CFNet es un modelo de estereoscopía (stereo matching) publicado originalmente por Shen et al. en 2021, que estima un mapa de disparidad a partir de un par de imágenes izquierda/derecha rectificadas. La implementación que nos ocupa es un fork de ingeniería distribuido por el proyecto fastforks, que no aloja pesos propios: descarga los pesos originales de los autores y los verifica mediante SHA-256. El modelo emplea una arquitectura de volúmenes de coste en cascada y fusionados (volúmenes 3D fusionados de 1/8 a 1/32), seguida de dos etapas de refinamiento que se adaptan a la incertidumbre de la disparidad, con un máximo de 192 píxeles.
+CFNet es un modelo de estereoscopia (stereo matching) publicado originalmente por Shen et al. en 2021, que estima un mapa de disparidad a partir de un par de imagenes rectificadas izquierda/derecha. La implementacion que nos ocupa es el paquete `fastforks/cfnet`, un envoltorio de inferencia que no aloja pesos propios: descarga los checkpoints originales de los autores, los verifica mediante SHA-256 y ofrece dos backends (`portable` y `kernels`) con paridad numerica respecto al codigo original.
 
-El paquete fastforks añade dos backends de ejecución: `portable` (PyTorch puro, fp16 por defecto) y `kernels` (kernels CUDA propios: `igev`, `cutlass_conv`, `cudnn_hacc`), con una aceleración de hasta 1,2x frente al backend portable. Está pensado para desarrolladores que necesitan integrar estimación de profundidad estéreo en pipelines de visión por computador sin reimplementar el modelo original, con paridad numérica verificada frente al código de referencia.
+El modelo emplea una arquitectura de volúmenes de coste en cascada y fusionados (fused 1/8-1/32 3-D volumes) seguida de dos etapas de refinamiento que se adaptan a la incertidumbre de la disparidad, con un maximo de disparidad de 192 pixeles. Esta pensado para estimacion de profundidad densa en vision por computador, no para generacion de lenguaje: no es un modelo de lenguaje ni tiene capacidades conversacionales.
 
-Es relevante ahora porque ofrece una vía reproducible y verificable (hashes, paridad de salida, benchmarks publicados) para desplegar un modelo clásico de estereoscopía en GPUs modernas, incluidas consumer, con control explícito de precisión y memoria. El proyecto se encuentra en fase experimental y no incluye pesos en el repositorio de Hugging Face.
+Su relevancia actual radica en que `fastforks` proporciona una via de despliegue reproducible y verificable (hashes, benchmarks de latencia y memoria, soporte de `torch.compile` y TensorRT) sobre un checkpoint de investigacion de 2021 que de otro modo requeriria reproducir el entorno original. El repositorio de Hugging Face es unicamente una model card, sin pesos alojados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con volúmenes de coste en cascada y fusionados (1/8-1/32) y dos etapas de refinamiento adaptativo a la incertidumbre |
+| Arquitectura | CNN con volúmenes de coste en cascada y fusionados (1/8-1/32) y dos etapas de refinamiento adaptativas a la incertidumbre |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada H x W >= 64, múltiplo de 64) |
-| Tipos de cuantizacion | fp32 (referencia original) y fp16 (por defecto en portable y kernels); no se documentan otras cuantizaciones |
-| Idiomas soportados | no aplica (modelo de visión, sin entrada de texto) |
-| Licencia | Código MIT; licencia de pesos no declarada por los autores (`mit-code-weights-unstated`) |
-| Formato de pesos | checkpoint `.ckpt` de PyTorch (descargado desde enlace del autor, no alojado en el repo) |
+| Longitud de contexto | no aplica (modelo de vision; entrada H x W >= 64, multiplo de 64) |
+| Tipos de cuantizacion | fp32 (por defecto en el codigo original), fp16 (por defecto en `portable` y `kernels`); no se documentan otras |
+| Idiomas soportados | no aplica (modelo de vision, sin procesamiento de lenguaje) |
+| Licencia | Codigo MIT; los autores no declaran licencia separada para los pesos; la model card indica "other / see-model-card" |
+| Formato de pesos | Checkpoint `.ckpt` del autor (no alojado en el repo); el repo solo contiene la model card |
+| Tarea | Stereo matching / estimacion de disparidad |
+| Backends | `portable`, `kernels` |
+| Disparidad maxima | 192 pixeles |
+| Salida | Mapa de disparidad `[H, W]` float32 a resolucion de entrada (vista izquierda) |
 
 ## Arquitectura y entrenamiento
 
-CFNet sigue la línea de redes de estereoscopía basadas en volúmenes de coste. Construye volúmenes de coste en cascada y los fusiona en volúmenes 3D a resoluciones de 1/8 a 1/32, y después aplica dos etapas de refinamiento que adaptan la predicción a la incertidumbre estimada de la disparidad. La disparidad máxima soportada es de 192 píxeles. La entrada es un par de imágenes rectificadas izquierda/derecha y la salida es un mapa de disparidad en píxeles de la vista izquierda, a la resolución de entrada.
+CFNet sigue el diseno de Shen et al. (2021): construye volúmenes de coste en cascada y los fusiona en representaciones 3-D a escalas 1/8, 1/16 y 1/32, sobre las que aplica dos etapas de refinamiento que modulan la prediccion en funcion de la incertidumbre estimada de la disparidad. El rango de disparidad cubierto llega hasta 192 pixeles, lo que condiciona la resolucion y la separacion estereo para las que el modelo es adecuado.
 
-El entrenamiento se realizó sobre el dataset Freiburg SceneFlow, compuesto por FlyingThings3D, Driving y Monkaa. No se documentan en la información disponible detalles sobre número de tokens, composición exacta del dataset, ni sobre etapas de RLHF/DPO (no aplicables a este tipo de modelo). La innovación técnica destacable del fork fastforks no está en la arquitectura, sino en la ingeniería de despliegue: backends `portable` y `kernels`, verificación SHA-256 de los pesos, paridad numérica frente a las salidas doradas del código original (máx. |diff| <= 0,002 en CPU fp32; media |diff| <= 0,05 px y p99 <= 0,5 px en GPU fp16) y selección explícita de backend sin fallback silencioso.
+El checkpoint distribuido (`cfnet-sceneflow@1`) fue entrenado con el dataset Freiburg SceneFlow, compuesto por FlyingThings3D, Driving y Monkaa. No se documenta en la informacion disponible el numero de tokens ni de iteraciones de entrenamiento, ni si se aplicaron tecnicas de RLHF/DPO (no aplicables a esta tarea). La innovacion practica del paquete `fastforks` es la verificacion criptografica de pesos (SHA-256 `07ea542501a7`), la paridad numerica con el codigo original (max |diff| <= 0.002 en CPU fp32; mean |diff| <= 0.05 px y p99 <= 0.5 px en GPU fp16) y la optimizacion mediante kernels propios, `torch.compile` y TensorRT.
 
 ## Capacidades
 
-- Estimación de disparidad estéreo a partir de un par de imágenes rectificadas izquierda/derecha.
-- Salida de mapa de disparidad en píxeles de la vista izquierda, a resolución de entrada.
-- Entrada de cualquier tamaño H x W >= 64, con padding automático a múltiplo de 64.
-- Ejecución en GPU (CUDA) o CPU mediante el backend `portable`.
-- Ejecución acelerada mediante kernels CUDA propios (`igev`, `cutlass_conv`, `cudnn_hacc`) en el backend `kernels`.
-- Soporte de fp16 por defecto y fp32 para mayor fidelidad numérica.
-- Selección automática de backend con `mode="auto"`, que elige `kernels` cuando puede ejecutarse y registra la decisión.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Estimacion de disparidad estereo a partir de un par de imagenes rectificadas izquierda/derecha.
+- Generacion de mapas de profundidad densos derivados de la disparidad (pipeline `depth-estimation`).
+- Entrada de resolucion arbitraria con H y W >= 64, rellenada a multiplo de 64.
+- Ejecucion en fp32 y fp16, con backend `portable` (PyTorch puro) y `kernels` (kernels optimizados).
+- Compatibilidad con `torch.compile` y exportacion a ONNX/TensorRT.
+- Verificacion de integridad de pesos mediante SHA-256.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Reconstrucción 3D y nubes de puntos: el mapa de disparidad puede convertirse en profundidad mediante calibración estéreo, útil en pipelines de fotogrametría y digitalización de escenas.
-- Robótica móvil y navegación: percepción de profundidad en tiempo real a resoluciones moderadas (por ejemplo, 640x480 en 59-74 ms), adecuada para evitación de obstáculos.
-- Vehículos autónomos y ADAS: estimación de profundidad en pares estéreo rectificados para detección de obstáculos y distancias, con control de latencia por resolución.
-- Inspección industrial y metrología: medición de disparidad en pares de cámaras calibradas para control de calidad dimensional.
-- Realidad aumentada y visión por computador: generación de mapas de profundidad densos para oclusión y composición de escenas.
-- Investigación en visión estéreo: banco de pruebas reproducible con paridad numérica verificada frente al código original, útil para comparativas y validación de nuevos métodos.
-- Procesamiento por lotes de imágenes de alta resolución: con 16 GB de VRAM se ha probado hasta 1988x2880 en fp16 (8,2 GiB pico asignados), útil para datasets de imágenes aéreas o de gran formato.
+- **Reconstruccion 3-D y fotogrametria**: a partir de un par estereo rectificado se obtiene un mapa de disparidad que, con los parametros intrinsecos de la camara, se convierte en nube de puntos. Adecuado por su rango de disparidad de hasta 192 px y su salida densa a resolucion de entrada.
+- **Robotica y navegacion autonoma**: percepcion de profundidad en tiempo casi real (225 ms a 994x1482 con el backend `kernels` en una RTX 5060 Ti) para evitacion de obstaculos o planificacion de trayectorias en plataformas con GPU.
+- **Inspeccion industrial y metrologia**: medicion de distancias y volumenes en lineas de produccion con camaras estereo calibradas; la paridad numerica con el codigo original (max |diff| <= 0.002 en CPU fp32) facilita la validacion metrologica.
+- **Vehiculos autonomos y ADAS**: estimacion de profundidad en pares estereo de alta resolucion (1080x1920 en 634 ms con `kernels`), integrable en pipelines de percepcion existentes.
+- **Realidad aumentada y captura volumetrica**: generacion de mapas de profundidad por fotograma para oclusion y composicion; el modo `kernels` reduce el tiempo a 59,3 ms a 480x640, compatible con tasas interactivas.
+- **Procesamiento por lotes en servidor**: despliegue con TensorRT (171 ms a 994x1482, frente a 409 ms en `portable`) para pipelines de reconstruccion offline o analisis de video estereo a gran escala.
+- **Investigacion y reproduccion de resultados**: el paquete permite reproducir el checkpoint de 2021 sin reconstruir el entorno original, con verificacion de hashes y benchmarks documentados.
 
 ## Benchmarks y rendimiento
 
-Datos de velocidad y memoria publicados por fastforks (RTX 5060 Ti 16 GB, sm_120):
+Precision en datasets publicos (checkpoint `cfnet-sceneflow`, RTX 5060 Ti, torch 2.14.1+cu130):
 
-| Modelo | Tiempo (ms) original fp32 | Portable | Kernels | Aceleración kernels vs portable | Memoria pico (MiB, asignada/reservada) original | Portable | Kernels |
-|---|---|---|---|---|---|---|---|
-| `cfnet-sceneflow` (Middlebury 2014 half, 994x1482) | 659,5 | 484,31 | 400,67 | 1,2x | 3441 / 4376 | 3662 / 4718 | no disponible |
+| Dataset | Metrica | Original fp32 | Portable fp16 | Kernels fp16 |
+|---|---|---|---|---|
+| ETH3D two-view train | bad > 1 px % / EPE | 5,59 / 0,417 | 5,59 / 0,417 | 5,60 / 0,416 |
+| Middlebury 2014 trainingH | bad > 2 px % / EPE | 21,31 / 6,445 | 21,32 / 6,447 | 21,32 / 6,444 |
 
-| Modelo | Modo | 640x480 | 1280x720 | 1920x1080 | 12 MP (4000x3000) |
-|---|---|---|---|---|---|
-| `cfnet-sceneflow` | portable | 73,6 ms / 1070 / 1588 MiB | 284,0 ms / 2640 / 4342 MiB | 758,8 ms / 4508 / 5956 MiB | OOM |
-| `cfnet-sceneflow` | kernels | 59,3 ms / 1118 / 1618 MiB | 229,9 ms / 2778 / 4362 MiB | 634,1 ms / 4801 / 5976 MiB | OOM |
+Nota: la ejecucion del codigo original en fp16 produce NaN/inf (99,92 / 13,132 en ETH3D; 100,00 / 71,272 en Middlebury), por lo que el backend `portable` de `fastforks` es la via fiable para fp16.
 
-| Modelo | Carga (s) original | Portable | Kernels | Primera llamada (s) original | Portable | Kernels |
-|---|---|---|---|---|---|---|
-| `cfnet-sceneflow` | 0,39 (375x1242) | 0,94 | 0,21 | 0,24 (375x1242) | 0,48 | 0,40 |
+Latencia y memoria (estereo sintetico 994x1482):
 
-Celdas de tamaño fijo: tiempo (ms) / memoria pico asignada / reservada (MiB). No se han publicado resultados de benchmarks de precisión (por ejemplo, EPE o bad-pixel rate) en la información disponible; solo se documenta la paridad numérica con el código original.
+| Modo | Tiempo | Memoria pico asignada / reservada (MiB) |
+|---|---|---|
+| Original fp32 | 659 ms | 6765 / 7880 |
+| Portable | 409 ms | 1822 / 2578 |
+| Kernels | 225 ms | 1073 / 1604 |
+| `torch.compile` | 249 ms | 1026 / 1398 |
+| TensorRT fp16 | 171 ms | 1357 / 1410 (motor + torch) |
+
+Rendimiento a resoluciones fijas (tiempo / memoria asignada / reservada en MiB):
+
+| Modo | 480x640 | 720x1280 | 1080x1920 | 12 MP (3000x4000) |
+|---|---|---|---|---|
+| Portable | 73,6 ms / 1070 / 1588 | 284,0 ms / 2640 / 4342 | 758,8 ms / 4508 / 5956 | OOM |
+| Kernels | 59,3 ms / 1118 / 1618 | 229,9 ms / 2778 / 4362 | 634,1 ms / 4801 / 5976 | OOM |
+
+Tiempos de arranque: carga 0,55 s (original), 0,96 s (portable), 1,14 s (kernels); primera llamada 0,56 s, 0,36 s y 0,27 s respectivamente (375x1242). Preparacion: `torch.compile` 53,0 s en frio; ONNX + construccion de motor TensorRT 139 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,1-1,6 GiB a 640x480, 2,6-4,4 GiB a 1280x720 y 4,5-6,0 GiB a 1920x1080 (valores de memoria pico asignada/reservada según backend).
-- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks); cualquier GPU NVIDIA con soporte CUDA reciente y suficiente VRAM para la resolución objetivo.
-- Cabe en GPU consumer: sí, en resoluciones hasta 1920x1080 con 8 GB o más; a 12 MP (4000x3000) se produce OOM en la RTX 5060 Ti 16 GB.
-- Opciones de despliegue: paquete `fastforks` (`pip install fastforks`) con backends `portable` (PyTorch) y `kernels` (CUDA precompilados descargados desde Hugging Face en el primer uso); también puede ejecutarse en CPU con el backend portable.
-- Latencia y throughput: 59,3 ms (kernels) / 73,6 ms (portable) a 640x480; 229,9 / 284,0 ms a 1280x720; 634,1 / 758,8 ms a 1920x1080; 400,67 ms (kernels) / 484,31 ms (portable) a 994x1482.
-- El backend `kernels` requiere un kernel precompilado para la arquitectura de GPU y un driver NVIDIA reciente; si no existe, lanza `BackendUnavailableError` sin fallback silencioso.
+- **VRAM estimada**: entre 1,1 y 1,8 GiB asignados a 994x1482 (kernels/portable); hasta 4,8 GiB asignados a 1080x1920 con `kernels`. A 1988x2880 (fp16, portable) se midieron 8,2 GiB pico asignados y 11,5 GiB reservados.
+- **GPU recomendadas**: RTX 5060 Ti 16 GB es el hardware de referencia de los benchmarks; cualquier GPU con >= 8 GB es suficiente para resoluciones hasta 1080x1920. Para 12 MP (3000x4000) el modelo agota memoria incluso en 16 GB.
+- **Cabe en GPU de consumo**: si, en tarjetas con 8 GB o mas para resoluciones habituales; no para imagenes de 12 MP.
+- **Opciones de despliegue**: paquete `fastforks` (`pip install fastforks`), backend PyTorch `portable`, backend `kernels`, `torch.compile` y TensorRT via ONNX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a este modelo).
+- **Latencia y throughput**: 59,3 ms a 480x640 y 634 ms a 1080x1920 con `kernels`; 171 ms a 994x1482 con TensorRT. El backend `kernels` ofrece una mejora de 1,8x frente a `portable` a 994x1482.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Disparidad máxima | Entrada | Licencia | Disponibilidad | Rendimiento publicado |
-|---|---|---|---|---|---|---|
-| CFNet (fastforks) | Estéreo con volúmenes de coste en cascada | 192 px | H x W >= 64, múltiplo de 64 | Código MIT; pesos sin declarar | Pesos descargados del autor, verificados por SHA-256 | 400,67 ms a 994x1482 (kernels) |
-| IGEV (referenciado en kernels) | Estéreo iterativo | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Modelos estéreo clásicos (por ejemplo, PSMNet, RAFT-Stereo) | Volúmenes de coste / iterativos | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de datos de otros modelos de stereo matching (por ejemplo, RAFT-Stereo, CREStereo o IGEV-Stereo) medidos con el mismo protocolo, por lo que no es posible establecer una comparativa numerica fiable.
 
-No se dispone de datos comparativos de precisión ni de parámetros de los modelos alternativos en la información proporcionada.
+| Modelo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CFNet (`fastforks`) | no disponible | no aplica | bad > 1 px 5,59 % en ETH3D (fp32) | Codigo MIT; pesos sin licencia separada | Pesos descargados de enlaces del autor, verificados por SHA-256 |
+| Alternativas (RAFT-Stereo, CREStereo, IGEV-Stereo) | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Requiere pares de imágenes rectificadas; no realiza rectificación ni calibración por sí mismo.
-- Disparidad máxima limitada a 192 píxeles, lo que restringe escenas con gran disparidad o baselines amplios.
-- El repositorio de Hugging Face no contiene pesos: depende de enlaces externos del autor y de la verificación SHA-256 del proyecto fastforks.
-- La licencia de los pesos no está declarada por los autores; el uso comercial se asume a partir de la licencia MIT del código, pero debe verificarse antes de producción.
-- Estado experimental: no hay garantías de estabilidad de API ni de soporte a largo plazo.
-- El backend `kernels` solo funciona en arquitecturas de GPU con kernel precompilado disponible y driver NVIDIA reciente.
-- OOM a 12 MP (4000x3000) en la GPU de referencia de 16 GB; resoluciones altas requieren GPUs con más VRAM o fragmentación.
-- No se han publicado métricas de precisión (EPE, bad-pixel rate) en la información disponible; la única validación es la paridad con el código original.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de predicciones de disparidad erróneas en regiones ocluidas, texturas repetitivas o superficies sin textura.
-- No soporta texto, tool calling ni agentes; no es un modelo de lenguaje.
+- **Solo estereo rectificado**: requiere un par izquierdo/derecho previamente rectificado; no procesa imagenes individuales ni pares sin calibrar.
+- **Disparidad maxima de 192 px**: escenas con disparidades superiores (objetos muy cercanos o lineas base grandes) quedan fuera del rango del modelo.
+- **Fallo en fp16 con el codigo original**: el codigo original produce NaN/inf en fp16; debe usarse fp32 o el backend `portable`/`kernels` de `fastforks`.
+- **Memoria**: imagenes de 12 MP (3000x4000) provocan OOM incluso en 16 GB; el limite practico esta en torno a 1080x1920.
+- **Licencia de pesos ambigua**: el codigo es MIT, pero los autores no declaran licencia separada para los pesos; la model card asume MIT "asumido del codigo". Verificar antes de uso comercial.
+- **Sin pesos en el repositorio**: el repo de Hugging Face solo contiene la model card; la descarga depende de enlaces de Google Drive del autor, con riesgo de disponibilidad a largo plazo.
+- **Sesgos y alucinacion**: no aplica el concepto de alucinacion textual; en cambio, puede producir disparidades erroneas en regiones sin textura, oclusiones o superficies reflectantes, comportandose como error de correspondencia.
+- **Entrenado en SceneFlow**: la generalizacion a dominios muy distintos (interiores, nocturno, sensores no convencionales) no esta cuantificada en la informacion disponible.
+- **Sin capacidades de lenguaje**: no admite prompts, tool calling ni razonamiento; cualquier uso conversacional es inadecuado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/cfnet
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels precompilados: https://huggingface.co/fastforks/kernels
-- Código original CFNet: https://github.com/gallenszl/CFNet (commit `982230dd3605`)
-- Evidencia de licencia: https://github.com/gallenszl/CFNet/blob/982230dd360583fc35743d0b7ed528982fe5fd38/README.md#L72
+- Model card en Hugging Face: https://huggingface.co/fastforks/cfnet
+- Repositorio del paquete `fastforks`: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Codigo original de CFNet (commit `982230dd3605`): https://github.com/gallenszl/CFNet
+- Evidencia de licencia (README original, linea 72): https://github.com/gallenszl/CFNet/blob/982230dd360583fc35743d0b7ed528982fe5fd38/README.md#L72
 - Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Ficha de definicion del modelo (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/cfnet/card.toml
 - Pesos `sceneflow_pretraining.ckpt`: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1gFNUc4cOCFXbGv6kkjjcPw2cJWmodypv

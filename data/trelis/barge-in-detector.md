@@ -2,80 +2,86 @@
 
 ## Resumen
 
-Trelis/barge-in-detector es un modelo de audio especializado en la deteccion de barge-in (interrupciones del usuario) y en la clasificacion de backchannels en conversaciones con agentes de voz. Lo desarrolla Trelis, un estudio centrado en modelos para agentes conversacionales, y resuelve un problema concreto de los pipelines de voz full-duplex: distinguir cuando el usuario interrumpe de verdad al agente (barge-in) frente a cuando solo emite senales de escucha activa como "si", "mm-hmm" o "vale" (backchannel), que no deberian cortar la locucion del asistente.
+Trelis Barge-In Detector es un sistema de deteccion de interrupciones (barge-in) disenado especificamente para agentes de voz conversacionales. Desarrollado por Trelis, resuelve un problema concreto de la interaccion hablada: distinguir cuando un usuario interrumpe realmente al asistente (y este debe callarse) de cuando emite un backchannel o asentimiento ("ya", "vale", "mm-hmm") que no requiere detener la reproduccion. El paquete combina un detector de actividad de voz (Silero VAD), un mecanismo de armado ligado a la reproduccion, un reflejo de respuesta temprana de un segundo, un clasificador aprendido y un aislador de voz agresivo basado en FT8.
 
-El modelo se publica bajo la licencia Polyform Small Business 1.0.0, con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face. El repositorio tiene un tamano de 0.0 GB, lo que sugiere que los pesos no estan alojados en el propio repo o que la informacion disponible no refleja el contenido real. La model card no detalla arquitectura, numero de parametros ni longitud de contexto, por lo que estos datos figuran como no disponibles en esta ficha.
+No es un modelo de lenguaje generativo, sino un componente de infraestructura de audio para pipelines de voz. El clasificador se apoya en una base Moonshine Tiny (MIT) descargada aparte, mientras que el resto del sistema (VAD, logica de armado, clasificador y aislador FT8) se distribuye empaquetado en el propio repositorio. La licencia es Apache 2.0 y el idioma declarado es ingles.
 
-La relevancia actual del modelo radica en que la mayoria de frameworks de agentes de voz (LiveKit, Pipecat, Vocode) implementan deteccion de interrupcion con VAD generico, que produce falsos positivos frecuentes ante backchannels y ruido de fondo. Un clasificador dedicado a esta tarea permite reducir cortes erroneos del turno del asistente sin sacrificar la capacidad de respuesta ante interrupciones reales.
+Es relevante ahora porque la latencia y la naturalidad de los agentes de voz dependen criticamente de gestionar bien las interrupciones: un agente que se calla ante cualquier ruido resulta fragil, y uno que ignora interrupciones reales resulta frustrante. Este componente aborda esa decision con una politica explicita y medible (ventana de reflejo de 1000 ms, umbral de clasificador de 0,5, cierre de episodio a 550 ms).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Pipeline de audio: Silero VAD + logica de armado de reproduccion + clasificador aprendido sobre base Moonshine Tiny + aislador de voz FT8 (epoch-20) con runtime nativo |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana de audio: hasta 2 segundos de contexto de microfono para el clasificador; ventana de reflejo de 1000 ms |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | polyform-small-business-1.0.0 |
-| Formato de pesos | no disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 (base Moonshine Tiny bajo MIT) |
+| Formato de pesos | Pesos empaquetados en el repositorio; runtime nativo x86-64 Linux con glibc; no se especifica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. Por la naturaleza de la tarea (clasificacion de audio a nivel de fragmento o frame) y por el tamano del repo (0.0 GB), es plausible que se trate de un clasificador de audio de parametros reducidos, pero no se confirma en la model card. Tampoco se detallan los datos de entrenamiento, el numero de horas de audio, la composicion del dataset ni si se aplicaron tecnicas de aumento de datos o ajuste fino supervisado.
+El sistema no es un transformer unico, sino una cadena de procesamiento de audio en tiempo real. El guard de VAD exige cinco tramas consecutivas de 32 ms de Silero con probabilidad mayor o igual a 0,8 para confirmar habla. Durante los primeros 1000 ms de una nueva respuesta del asistente, una confirmacion dispara un evento `barge` con razon `early_vad`, saltandose el clasificador (reflejo de respuesta temprana). Pasada esa ventana, las confirmaciones puntuan hasta dos segundos de contexto de microfono y un score mayor o igual a 0,5 dispara la razon `classifier`. No existe fallback basado solo en duracion.
 
-No se dispone de informacion sobre innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, destilacion, etc.) ni sobre el proceso de entrenamiento (preentrenamiento, fine-tuning, RLHF o DPO). Cualquier afirmacion al respecto seria especulativa y no se incluye en esta ficha.
+El paquete incluye un aislador de voz FT8 (epoch-20) con runtime nativo y adaptador de streaming, que suprime habla de fondo y ruido antes del VAD y del clasificador. El cargador verifica los hashes del modelo y de la libreria nativa antes de cargar codigo nativo; el SHA-256 del modelo es `d4b2cdb7e9425120dc59ce50fb5413dda0f327e36895e44da9cd54500f2b6a71`. El clasificador descarga por separado la base Moonshine Tiny fijada. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset del clasificador.
 
 ## Capacidades
 
-- Deteccion de barge-in: clasifica si una intervencion del usuario debe interpretarse como interrupcion real del turno del agente.
-- Clasificacion de backchannel: identifica emisiones de escucha activa ("mm-hmm", "si", "vale") que no deberian cortar la locucion del asistente.
-- Procesamiento de audio en ingles: el modelo esta etiquetado unicamente para el idioma ingles.
-- Integracion en pipelines de agentes de voz: por sus tags (voice-agents, conversational-ai), esta pensado para insertarse en el bucle de turn-taking de un agente conversacional.
-- No se ha confirmado soporte de tool calling, function calling, agentes multi-paso, vision, audio generativo ni modo thinking; estas capacidades no aparecen en la informacion disponible.
+- Deteccion de interrupciones (barge-in) durante la reproduccion de audio del asistente.
+- Clasificacion de backchannels frente a interrupciones reales, evitando cortes innecesarios.
+- Deteccion de actividad de voz mediante Silero VAD con umbral de probabilidad 0,8 sobre cinco tramas de 32 ms.
+- Reflejo de respuesta temprana configurable (ventana de 1000 ms; desactivable con `reflex_window_ms=0`).
+- Aislamiento de voz agresivo con FT8 para suprimir habla de fondo y ruido antes de la deteccion.
+- Emision de eventos estructurados: `speech_onset`, `barge` y `speech_over`, con tiempos en milisegundos desde `playback_started()`.
+- Integracion por streaming mediante `BargeDetector` y `load_voice_isolator` con un stream independiente por detector.
+- Procesamiento en CPU (configuracion probada en Linux con Python 3.12 y PyTorch 2.11 CPU).
 
 ## Casos de uso
 
-- Deteccion de interrupcion en agentes de voz full-duplex: el modelo se situa entre la captura de audio del usuario y la logica de turn-taking para decidir si el agente debe detener su locucion. Es adecuado porque distingue interrupciones reales de ruido conversacional, reduciendo cortes erroneos.
-- Supresion de falsos positivos por backchannels: en un asistente telefonico, el usuario dice "si, si" mientras el agente explica un tramite; el clasificador evita que el agente se detenga y pierda el hilo de la explicacion.
-- Atencion al cliente automatizada con VAD mejorado: se combina con un VAD generico para filtrar eventos que el VAD marca como voz pero que el clasificador etiqueta como backchannel, mejorando la naturalidad del dialogo multi-turno.
-- Agentes de voz para reservas o soporte tecnico: en escenarios donde el agente lee pasos o confirmaciones largas, el modelo permite que el usuario asienta sin interrumpir y que solo se detenga cuando la intervencion es una peticion real.
-- Telefonia y centros de contacto: integrado en pipelines de streaming (por ejemplo, sobre WebRTC), permite gestionar el turn-taking en llamadas con latencia baja y ruido de fondo.
-- Investigacion en interaccion humano-maquina: sirve como componente etiquetador para estudiar la frecuencia y el tipo de interrupciones en corpus de dialogo hablado, al proporcionar etiquetas de barge-in y backchannel.
-- Evaluacion de agentes de voz: se puede usar como metrica automatica para medir cuantas interrupciones detecta un agente y cuantas ignora correctamente durante pruebas de regresion de dialogos.
+- Agentes de voz en atencion al cliente: el detector permite que el asistente se calle cuando el usuario le interrumpe de verdad, pero siga hablando ante asentimientos como "ya" o "vale", mejorando la naturalidad de conversaciones multi-turno.
+- Asistentes telefonicos automatizados: al integrarse en el bucle de reproduccion TTS, evita cortes por ruido de fondo o por retroalimentacion del propio altavoz gracias al aislador FT8.
+- Sistemas de IVR y call centers: permite gestionar interrupciones tempranas con el reflejo de 1000 ms, de modo que el usuario pueda cortar una locucion larga sin esperar al clasificador.
+- Plataformas de agentes conversacionales en tiempo real: los eventos `speech_onset`, `barge` y `speech_over` se pueden mapear directamente a la logica de turnos de un orquestador de dialogos.
+- Evaluacion y monitorizacion de calidad de agentes de voz: el score del clasificador y las razones de disparo (`early_vad`, `classifier`) permiten instrumentar y auditar el comportamiento de interrupcion en produccion.
+- Investigacion en interaccion hablada: sirve como referencia reproducible para estudiar politicas de barge-in y backchannel con umbrales y ventanas explicitos.
+- Despliegue en entornos con recursos limitados: al ejecutarse en CPU sobre Linux x86-64, puede integrarse en servidores sin GPU dedicada para el componente de deteccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card menciona una evaluacion historica con TurnBench (SesameAILabs) con fecha 26 de octubre de 2026, pero el texto proporcionado se interrumpe ("all 38") y no incluye cifras completas. No se han publicado resultados de benchmarks completos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al no conocerse el numero de parametros ni el formato de pesos, no se puede estimar.
-- GPU recomendadas: no disponible.
+- Inferencia en CPU: la configuracion documentada y probada usa PyTorch 2.11 y torchaudio 2.11 en modo CPU sobre Linux, sin requerir GPU.
+- VRAM estimada: no disponible; el sistema esta pensado para ejecucion en CPU.
+- GPU recomendadas: no aplica segun la documentacion; no se especifican requisitos de GPU.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se confirma soporte de vLLM, llama.cpp, Ollama, TGI ni de frameworks de audio como ONNX Runtime o TorchScript.
-- Latencia y throughput estimados: no disponible.
-
-Nota: el repositorio figura con 0.0 GB, lo que puede indicar que los pesos no estan alojados en el repo o que la informacion de tamano no es fiable. Conviene verificar los archivos reales tras aceptar las condiciones de acceso.
+- Runtime nativo: requiere x86-64 Linux con glibc para el aislador FT8.
+- Despliegue: paquete Python con `uv`, `huggingface-hub` 0.36.2 y Python 3.12; integracion por streaming mediante `BargeDetector` y `load_voice_isolator`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este componente de audio.
+- Latencia y throughput: no disponibles; los tiempos de evento no compensan el retardo del modelo nativo segun la model card.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable con alternativas de la misma categoria. Existen clasificadores genericos de audio (por ejemplo, modelos de deteccion de eventos sonoros o VAD basados en Silero) que cubren tareas parcialmente solapadas, pero no se han publicado en la informacion proporcionada datos de parametros, contexto ni rendimiento de este modelo que permitan una comparacion rigurosa. Se indica por tanto: no disponible.
+No disponible. La informacion proporcionada no incluye modelos comparables de deteccion de barge-in o clasificacion de backchannels con los que contrastar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se ha confirmado comportamiento en castellano ni en otros idiomas.
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que anade friccion a la integracion en produccion.
-- Licencia Polyform Small Business 1.0.0: no es una licencia de codigo abierto al uso; impone restricciones al uso comercial por parte de empresas que superen ciertos umbrales de facturacion o tamano. Es imprescindible revisar los terminos antes de desplegarlo en un producto comercial.
-- No se dispone de informacion sobre sesgos, tasa de alucinacion ni robustez ante acentos, ruido o audio de baja calidad.
-- Al ser un clasificador binario o multiclase de audio, no genera texto ni mantiene contexto conversacional; su utilidad depende de integrarse correctamente en el bucle de turn-taking del agente.
-- No se han publicado benchmarks que permitan validar su rendimiento frente a alternativas; la evaluacion en produccion requerira pruebas propias con el dominio objetivo.
-- El tamano del repo (0.0 GB) y la ausencia de detalles tecnicos impiden garantizar la reproducibilidad del despliegue.
+- Idioma: el modelo declara soporte unicamente de ingles.
+- El aislador FT8 es agresivo y puede eliminar palabras dichas en voz baja por el interlocutor; se recomienda mantener el ASR en un stream separado, en crudo o con un aislador menos agresivo evaluado de forma independiente.
+- El runtime nativo del aislador FT8 requiere x86-64 Linux con glibc; no es portable a otros sistemas sin verificacion.
+- Los tiempos de evento no compensan el retardo del modelo nativo, lo que puede afectar a la sincronizacion fina en produccion.
+- El reflejo temprano (`early_vad`) se dispara sin clasificador durante los primeros 1000 ms, por lo que una interrupcion temprana no se distingue de un backchannel en esa ventana.
+- No existe fallback basado solo en duracion; si el clasificador no alcanza el umbral de 0,5 no se dispara `barge`.
+- Riesgo de alucinacion: no aplica directamente al no ser un modelo generativo, pero el clasificador puede producir falsos positivos o negativos en funcion del ruido y del aislador.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0 permite uso comercial; la base Moonshine Tiny esta bajo MIT y se descarga por separado, por lo que conviene revisar sus avisos de terceros.
+- Para instalaciones reproducibles se recomienda descargar el repositorio en un commit completo por la verificacion de hashes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Trelis/barge-in-detector
-- Perfil del autor en Hugging Face: https://huggingface.co/Trelis
-- Licencia Polyform Small Business 1.0.0: https://polyformproject.org/licenses/small-business/1.0.0/
-- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales asociados al modelo.
+- Hugging Face: https://huggingface.co/Trelis/barge-in-detector
+- Base Moonshine Tiny: https://huggingface.co/UsefulSensors/moonshine-tiny
+- Trelis Voice Isolator (repositorio separado): https://huggingface.co/Trelis/voice-isolator
+- TurnBench (SesameAILabs): https://github.com/SesameAILabs/turnbench

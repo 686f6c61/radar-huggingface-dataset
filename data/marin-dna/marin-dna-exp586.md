@@ -2,80 +2,83 @@
 
 ## Resumen
 
-MarinDNA exp586 es un archivo de puntos de control (checkpoints) exportados en BF16 del experimento 586 del proyecto MarinDNA, un esfuerzo de investigación centrado en modelos de lenguaje aplicados a genómica y biología. El repositorio no contiene un modelo único listo para uso general, sino cuatro exportaciones de endpoints correspondientes a distintas configuraciones de entrenamiento: `pretrained-lrm0p5-seed0`, `pretrained-lrm1-seed0`, `pretrained-lrm2-seed0` y `scratch-lrm1-seed0`. Todas ellas comparten el mismo paso de entrenamiento (`step-412290`) tras haber consumido 216.158.699.520 tokens de entrada.
+MarinDNA exp586 es un archivo de puntos de control (checkpoints) de un modelo de lenguaje especializado en genómica y ADN, desarrollado por el equipo marin-dna dentro del proyecto Marin. El repositorio no contiene un unico modelo final, sino un conjunto de exportaciones en BF16 de un mismo experimento (exp586) que varia en la inicializacion (pesos preentrenados en lenguaje frente a aleatorios), la tasa de aprendizaje relativa (0,5x, 1x y 2x) y el volumen de tokens de ADN consumidos (216.000 millones frente a 1 billon). La arquitectura es de tipo mezcla de expertos (MoE), segun las etiquetas del repositorio, y el entrenamiento se ha realizado con Levanter, el framework de entrenamiento del proyecto Marin.
 
-La relevancia de esta publicación es acotada y de carácter experimental: se trata de artefactos de investigación asociados a un issue de GitHub y a una pull request de evaluación, no de un modelo con model card orientada a producción ni con documentación de uso. La etiqueta `moe` sugiere una arquitectura de mezcla de expertos, y `levanter` apunta a la librería de entrenamiento de código abierto del mismo nombre, pero la información pública no detalla la configuración de expertos, el tamaño total de parámetros ni la longitud de contexto.
+El modelo resuelve una pregunta de investigacion concreta: hasta que punto el preentrenamiento en lenguaje natural ayuda a un modelo de ADN y como influye la tasa de aprendizaje en ese proceso. Para ello se comparan cinco configuraciones con el mismo numero de tokens de ADN, mas tres checkpoints intermedios de la ejecucion de 1 billon de tokens que sirven como punto de partida para experimentos posteriores (exp593). Es relevante ahora porque expone de forma abierta y reproducible los estados intermedios y la procedencia de los datos de un experimento de entrenamiento a gran escala, algo poco habitual en modelos de genómica.
 
-El repositorio ocupa 3,2 GB y está publicado bajo licencia Apache 2.0. No se han publicado resultados de benchmarks en la información disponible, y la model card se limita a listar los directorios exportados y a enlazar el issue del experimento y los resultados de evaluación externos.
+La ficha se centra en lo que el repositorio documenta. No hay informacion publicada sobre el numero de parametros exacto, la longitud de contexto, los idiomas soportados ni resultados de benchmarks dentro de la informacion disponible. El enlace al modelo independiente de 216.000 millones de tokens de ADN apunta a un repositorio separado (plantcad/marin-dna-exp586-1.5B-60M-216B), cuyo nombre sugiere 1.500 millones de parametros totales y 60 millones de parametros activos, aunque ese dato no se confirma en la model card de este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), segun la etiqueta `moe` de la model card; detalles de capas y configuracion de expertos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Mezcla de expertos (MoE), entrenada con Levanter |
+| Parametros totales | no disponible (el nombre del modelo independiente sugiere 1,5B, sin confirmar) |
+| Parametros activos | no disponible (el nombre del modelo independiente sugiere 60M, sin confirmar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos publicados estan en BF16) |
-| Idiomas soportados | no disponible (el modelo opera sobre secuencias genomicas, no sobre lenguaje natural) |
+| Tipos de cuantizacion | no disponible (exportaciones en BF16) |
+| Idiomas soportados | no disponible (modelo de secuencias de ADN, no de lenguaje natural) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (exportaciones BF16) |
+| Formato de pesos | safetensors (exportaciones BF16); checkpoints nativos con estado del optimizador |
+| Tamano del repositorio | 63,4 GB |
+| Tokens de ADN de entrenamiento | 216.158.699.520 (10 epocas) y 1.000.000.192.512 (aprox. 46,3 epocas) |
+| Estado del optimizador | Incluido en los checkpoints intermedios de la ejecucion de 1T |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo con las etiquetas `moe` y `levanter`, lo que sitúa la arquitectura como un transformer con mezcla de expertos entrenado con la librería Levanter. No se especifica el número de capas, la dimensión oculta, el número de expertos por capa ni el número de expertos activos por token, por lo que no es posible reconstruir el perfil computacional del modelo a partir de la información publicada.
+La model card identifica el modelo como MoE y lo vincula a Levanter, el framework de entrenamiento del proyecto Marin. El experimento compara cinco configuraciones con el mismo presupuesto de 216.158.699.520 tokens de ADN y el mismo checkpoint (step-412290): inicializacion desde pesos preentrenados en lenguaje con tasa de aprendizaje 0,5x, 1x y 2x, e inicializacion aleatoria con tasa 1x. Ademas, una ejecucion con inicializacion preentrenada y tasa 1x se extendio hasta 1.000.000.192.512 tokens de ADN (step-1907349), lo que corresponde a aproximadamente 46,3 epocas sobre el corpus de ADN.
 
-El entrenamiento se realizó sobre 216.158.699.520 tokens de entrada y los cuatro endpoints exportados corresponden al paso 412.290. Las variantes `pretrained-lrm0p5`, `pretrained-lrm1` y `pretrained-lrm2` parecen corresponder a distintos valores de una tasa de aprendizaje (learning rate multiplier, `lrm`), mientras que `scratch-lrm1` sugiere un entrenamiento desde cero con el multiplicador 1. No se documenta la composición del corpus genómico, la tokenización utilizada, ni si hubo fases de ajuste fino, RLHF o DPO. Tampoco se detallan innovaciones técnicas como decodificación especulativa o atención lineal.
+De la ejecucion de 1 billon de tokens se conservan tres estados intermedios (182B, 364B y 545B) que incluyen el modelo nativo completo, el estado del optimizador, la configuracion de entrenamiento original, los recuentos exactos de tokens y las sumas de comprobacion de los ficheros. La model card distingue entre "tokens leidos" (todas las entradas no de relleno, incluidas las bases usadas como contexto) y "tokens usados como objetivos de prediccion" (posiciones incluidas en la perdida). No se detalla la composicion del corpus de ADN, el esquema de objetivos (por ejemplo, prediccion de la siguiente base) ni si hubo etapas de ajuste fino con RLHF o DPO, algo esperable en un modelo genomico pero no documentado aqui.
 
 ## Capacidades
 
-- Modelado de secuencias genómicas: el dominio declarado es biología y genómica, con etiquetas `dna` y `genomics`, orientado a tareas de modelado sobre ADN.
-- Arquitectura de mezcla de expertos: la etiqueta `moe` indica un diseño con expertos especializados, aunque no se documenta su granularidad.
-- Exportaciones comparables: cuatro endpoints con el mismo paso de entrenamiento permiten comparar configuraciones de tasa de aprendizaje y de inicialización (pretrained frente a scratch).
-- Generación de texto en lenguaje natural: no disponible; no hay evidencia de que el modelo esté entrenado o alineado para instrucciones.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Modelado de secuencias de ADN: el modelo se entrena sobre bases de ADN y predice posiciones objetivo dentro de la secuencia, segun la definicion de "tokens usados como objetivos de prediccion" de la model card.
+- Preentrenamiento en lenguaje como inicializacion: varias configuraciones parten de pesos preentrenados en lenguaje natural y se adaptan despues al dominio genomico.
+- Ajuste de la tasa de aprendizaje: el experimento permite estudiar el efecto de multiplicar por 0,5, 1 o 2 la tasa de aprendizaje durante el entrenamiento en ADN.
+- Reanudacion de entrenamiento: los checkpoints intermedios incluyen estado del optimizador y configuracion, lo que permite continuar el entrenamiento desde 182B, 364B o 545B tokens.
+- Reproducibilidad: cada carpeta de checkpoint incluye procedencia de los datos, recuentos exactos y sumas de comprobacion de ficheros.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Investigación en modelos de lenguaje aplicados a genómica: el modelo sirve como artefacto reproducible para estudiar cómo distintas tasas de aprendizaje y estrategias de inicialización afectan al modelado de secuencias de ADN, gracias a que los cuatro endpoints comparten el mismo paso de entrenamiento.
-- Reproducción de experimentos: los checkpoints en BF16 y los enlaces al issue del experimento y a la pull request de evaluación permiten reconstruir el pipeline y contrastar resultados con el equipo que publicó el trabajo.
-- Análisis comparativo de inicialización: la variante `scratch-lrm1` frente a `pretrained-lrm1` permite aislar el efecto de partir de pesos preentrenados en lugar de desde cero sobre el mismo presupuesto de tokens.
-- Evaluación de arquitecturas MoE en dominios científicos: el modelo puede utilizarse como punto de partida para estudiar el comportamiento de mezclas de expertos sobre vocabularios no naturales, como los de ADN.
-- Base para ajuste fino en tareas genómicas específicas: los pesos en safetensors pueden cargarse en frameworks estándar y ajustarse sobre tareas concretas de anotación o clasificación de secuencias, siempre que se valide previamente la tokenización empleada.
-- Docencia y divulgación técnica: el repositorio, con su licencia permisiva y su tamaño moderado (3,2 GB), es adecuado para ilustrar el ciclo de vida de un experimento de entrenamiento a gran escala con Levanter.
+- Investigacion sobre transferencia lenguaje-ADN: comparar las cinco configuraciones de exp586 permite medir cuanto aporta el preentrenamiento en lenguaje frente a la inicializacion aleatoria en un modelo genomico, usando el mismo presupuesto de tokens.
+- Ajuste de hiperparametros en entrenamiento genomico: las variantes con tasa 0,5x, 1x y 2x sirven para estudiar la sensibilidad a la tasa de aprendizaje al adaptar un modelo de lenguaje al dominio del ADN.
+- Continuacion de entrenamiento a gran escala: los checkpoints de 182B, 364B y 545B tokens, con estado del optimizador incluido, permiten reanudar la ejecucion de 1T sin recalcular el historial previo, como hace el experimento exp593.
+- Analisis de escalado de tokens: la comparacion entre el punto final de 216B tokens (10 epocas) y el de 1T tokens (46,3 epocas) permite estudiar la curva de rendimiento frente a tokens de ADN vistos.
+- Auditoria y replicacion de experimentos: la inclusion de configuraciones originales, recuentos y sumas de comprobacion facilita verificar y reproducir los resultados en un entorno de investigacion.
+- Base para modelos de genómica downstream: los pesos en BF16 pueden servir como punto de partida para tareas especificas de genómica, aunque la model card no documenta tareas concretas ni metricas de evaluacion.
+- Publicacion de artefactos intermedios: util para equipos que quieran estudiar la dinamica interna del entrenamiento (estados intermedios con optimizador) sin entrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card enlaza a una pull request de evaluación externa (`plantcad/plantcad2#22`), pero no se incluyen métricas en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a una pull request de evaluacion (plantcad/plantcad2#22), pero no incluye cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión, ya que se desconoce el número de parámetros. El repositorio completo ocupa 3,2 GB en BF16, pero incluye cuatro exportaciones, por lo que cada endpoint individual sería sustancialmente menor.
-- GPU recomendadas: no disponibles. Con pesos en BF16, cualquier GPU con soporte para bfloat16 (A100, H100, RTX 4090, RTX 3090) podría cargar un endpoint individual si el tamaño de parámetros lo permite.
-- Compatibilidad con GPU de consumo: no confirmada; depende del recuento de parámetros, que no se documenta.
-- Opciones de despliegue: no documentadas. Al usar safetensors y Levanter, es plausible la carga mediante JAX/Haliax, pero no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 63,4 GB e incluye pesos BF16 y checkpoints con estado del optimizador, por lo que el peso de un unico modelo es una fraccion del total, pero no se especifica.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible. El formato safetensors y el framework Levanter son los unicos datos tecnicos confirmados; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de genómica con mezcla de expertos ni datos de rendimiento que permitan establecer una comparación fundamentada.
+No disponible. La informacion proporcionada no incluye modelos comparables de genómica con parametros, contexto o resultados de benchmarks que permitan una comparacion rigurosa. El propio repositorio enlaza a un modelo independiente derivado del mismo experimento (plantcad/marin-dna-exp586-1.5B-60M-216B y plantcad/marin-dna-exp586-1.5B-60M), que son variantes de este mismo trabajo y no alternativas externas.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental sin model card orientada a uso: el repositorio es un archivo de checkpoints de un experimento concreto, no un modelo publicado para producción.
-- Ausencia de documentación de arquitectura: no se especifican parámetros totales, activos, contexto ni tokenizador, lo que impide evaluar su idoneidad sin inspeccionar los pesos.
-- Sin benchmarks publicados en la información disponible: no hay evidencia cuantitativa de calidad frente a alternativas.
-- Riesgo de alucinación: no evaluable en el dominio genómico sin métricas específicas; cualquier uso predictivo requiere validación experimental.
-- Sesgos: no documentados. En datos genómicos, los sesgos de representación de poblaciones en los corpus de entrenamiento son un riesgo habitual que el autor no aborda.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero al ser un artefacto de investigación sin garantías, el uso en producción recae enteramente sobre quien lo despliega.
-- Idiomas: el modelo no está orientado a lenguaje natural; no debe esperarse soporte multilingüe ni conversacional.
-- Fecha de creación futura (2026-11-03): conviene verificar la integridad y procedencia de los artefactos antes de reutilizarlos.
+- El repositorio es un archivo de experimentos, no un modelo listo para produccion: contiene multiples configuraciones y checkpoints intermedios con estado del optimizador.
+- No hay informacion publicada sobre sesgos, alucinacion o comportamiento en dominios fuera del ADN; no debe tratarse como un modelo de lenguaje general.
+- La longitud de contexto no esta documentada, lo que impide planificar su uso con secuencias genomicas largas.
+- No se documentan los idiomas ni el vocabulario de tokens de ADN, por lo que se desconoce que tipo de secuencias (genomas completos, fragmentos, especies concretas) cubre el entrenamiento.
+- Los recuentos de tokens no equivalen a bases genomicas unicas; la model card advierte que no deben interpretarse como tal.
+- La licencia Apache 2.0 permite uso comercial, pero al ser un artefacto de investigacion sin evaluacion publicada, su uso en produccion requiere validacion propia.
+- El modelo independiente de 216B tokens se publica en un repositorio separado; este repositorio solo contiene la exportacion de referencia y los checkpoints intermedios.
 
 ## Enlaces
 
-- [Hugging Face: marin-dna/marin-dna-exp586](https://huggingface.co/marin-dna/marin-dna-exp586)
-- [Issue del experimento 586 (Open-Athena/marin-dna)](https://github.com/Open-Athena/marin-dna/issues/586)
-- [Resultados de evaluación (plantcad/plantcad2 PR #22)](https://github.com/plantcad/plantcad2/pull/22)
+- Repositorio en Hugging Face: https://huggingface.co/marin-dna/marin-dna-exp586
+- Modelo independiente de 216B tokens de ADN: https://huggingface.co/plantcad/marin-dna-exp586-1.5B-60M-216B
+- Modelo independiente de 1T tokens de ADN: https://huggingface.co/plantcad/marin-dna-exp586-1.5B-60M
+- Issue del experimento: https://github.com/Open-Athena/marin-dna/issues/586
+- Resultados de evaluacion: https://github.com/plantcad/plantcad2/pull/22

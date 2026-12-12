@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "bassatbassat/pe-core-b16-person-text-retrieval-a2",
+  "slug": "bassatbassat-pe-core-b16-person-text-retrieval-a2",
+  "author": "bassatbassat",
+  "url": "https://huggingface.co/bassatbassat/pe-core-b16-person-text-retrieval-a2",
+  "created_at": "2026-12-12T12:31:50.000Z",
+  "updated_at": "2026-12-12T12:32:23.000Z",
+  "license": "research-only",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "open_clip",
+  "languages": [],
+  "tags": [
+    "open_clip",
+    "person-retrieval",
+    "text-to-image-retrieval",
+    "text-based-person-search",
+    "perception-encoder",
+    "lora",
+    "base_model:timm/PE-Core-B-16",
+    "base_model:adapter:timm/PE-Core-B-16",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1790788391,
+  "storage_human": "1.8 GB",
+  "context_length": null,
+  "base_model": "timm/PE-Core-B-16",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Les présidents de la République - Élysée",
+      "url": "https://www.elysee.fr/la-presidence/les-presidents-de-la-republique",
+      "snippet": "Découvrez les biographies des vingt-cinq personnes qui ont exercé la fonction de président de la République française, de la Iie à la …"
+    }
+  ]
+}

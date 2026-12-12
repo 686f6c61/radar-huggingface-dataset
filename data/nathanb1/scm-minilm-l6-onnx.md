@@ -2,84 +2,85 @@
 
 ## Resumen
 
-scm-minilm-l6-onnx es una exportación a formato ONNX del modelo de embeddings de frases sentence-transformers/all-MiniLM-L6-v2, publicada por el usuario nathanb1. No se trata de un modelo nuevo ni de un entrenamiento original, sino de un artefacto de despliegue: toma los pesos del MiniLM-L6-v2 original (desarrollado por UKP Lab y Hugging Face dentro del ecosistema sentence-transformers) y los convierte a un grafo ONNX de opset 17 para su consumo mediante la herramienta SCM (`scm encoders pull`).
+`nathanb1/scm-minilm-l6-onnx` es una exportacion a formato ONNX del modelo de embeddings de frases `sentence-transformers/all-MiniLM-L6-v2`, publicado por el usuario nathanb1 para su uso con la herramienta SCM (concretamente mediante el comando `scm encoders pull`). No se trata de un modelo nuevo ni de un entrenamiento adicional: es una conversión del checkpoint original (revision `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`) a un grafo ONNX de opset 17, acompanado de un tokenizer derivado del original y un fichero `manifest.json` con los detalles de exportacion y paridad.
 
-El modelo subyacente es un transformer encoder de tipo BERT con 6 capas y aproximadamente 22,7 millones de parámetros, destilado a partir de modelos BERT de mayor tamaño mediante la técnica MiniLM de destilación de la auto-atención. Su función es generar embeddings densos de frases y párrafos, no generar texto. Es relevante para desarrolladores que necesitan búsqueda semántica, similitud de frases o clustering de documentos con un coste computacional muy bajo y despliegue en CPU.
+El modelo subyacente, MiniLM-L6-v2, es un transformer encoder de 6 capas (~22,7 millones de parametros, dimension de embedding 384) destilado por Microsoft Research a partir de un BERT-base mediante destilacion de auto-atencion, y adaptado a embeddings de frases por UKP Lab y Hugging Face segun el esquema Sentence-BERT. Su proposito es generar representaciones vectoriales densas de frases y parrafos para tareas de similitud semantica, busqueda y clustering.
 
-La relevancia de esta ficha concreta es acotada: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, un tamaño de 0,1 GB y fue creado en diciembre de 2026. La información disponible proviene fundamentalmente de la model card del exportador y de los papers citados del modelo base.
+La relevancia de esta ficha es acotada: el repositorio tiene un uso muy bajo (16 descargas, 0 likes) y su interes practico reside en que ofrece el modelo en un formato ONNX listo para inferencia sin dependencia de PyTorch, util para despliegues ligeros en CPU. La licencia Apache-2.0 del modelo original se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (MiniLM destilado, 6 capas) |
-| Parametros totales | Aproximadamente 22,7 M (modelo base all-MiniLM-L6-v2) |
+| Arquitectura | Transformer encoder (BERT-style, MiniLM destilado), exportado a ONNX (opset 17) |
+| Parametros totales | Aproximadamente 22,7 M (modelo base MiniLM-L6-v2; no confirmado en la informacion proporcionada) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base se entrena con frases de hasta 256 tokens) |
-| Tipos de cuantizacion | No disponible; el repositorio contiene un unico `model.onnx` sin variantes cuantizadas declaradas |
-| Idiomas soportados | No disponibles en la informacion proporcionada (el modelo base esta entrenado principalmente en ingles) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base tiene un maximo de 256 tokens de entrada) |
+| Tipos de cuantizacion | No disponible (el repositorio contiene `model.onnx`; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 17), mas `tokenizer.json` y `manifest.json` |
+| Formato de pesos | ONNX (`model.onnx`), mas `tokenizer.json` y `manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer encoder de 6 capas derivado de BERT mediante MiniLM, una técnica de destilación que transfiere el comportamiento de las matrices de auto-atención (self-attention) de un modelo profesor a un modelo estudiante más pequeño. El modelo resultante produce embeddings de 384 dimensiones y se entrena con objetivos de similitud de frases (Sentence-BERT), de modo que la similitud coseno entre embeddings refleja similitud semántica.
+La arquitectura es la del modelo base `all-MiniLM-L6-v2`: un transformer encoder de 6 capas con atencion multi-cabeza completa, derivado de un BERT-base mediante la tecnica de destilacion de auto-atencion propuesta en MiniLM (Wang et al., 2020), que reduce el numero de capas manteniendo el comportamiento de las matrices de atencion del profesor. Sobre esa base, Sentence-BERT (Reimers y Gurevych, 2019) introduce el entrenamiento siames con pooling (mean pooling) para producir embeddings de frase comparables mediante similitud coseno, evitando el coste de emparejar frases una a una.
 
-Esta publicación concreta no incluye entrenamiento adicional: es una exportación a ONNX del checkpoint `sentence-transformers/all-MiniLM-L6-v2` en la revisión `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`. El tokenizador se deriva del original con el mismo vocabulario, pero con ajustes distintos de padding y truncación. El repositorio incluye un `manifest.json` con detalles de exportación y paridad, aunque su contenido no se detalla en la información disponible. No hay datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO, ya que corresponden al modelo base y no se reproducen aquí.
+En esta publicacion concreta no se ha realizado entrenamiento adicional: el autor documenta unicamente la exportacion a ONNX con opset 17, un `tokenizer.json` derivado del tokenizer original (vocabulario sin cambios, pero con ajustes distintos de padding y truncacion) y un `manifest.json` que recoge detalles de exportacion y paridad. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, ya que corresponden al modelo original y no se detallan en esta model card.
 
 ## Capacidades
 
-- Generación de embeddings densos de frases y párrafos (vectores de 384 dimensiones).
-- Cálculo de similitud semántica entre textos mediante distancia coseno.
-- Búsqueda semántica y recuperación de información (retrieval) sobre corpus de documentos.
-- Clustering y agrupación de textos por similitud.
-- Detección de duplicados y near-duplicates textuales.
-- Ejecución en CPU mediante runtime ONNX, sin necesidad de GPU.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un encoder.
-- Capacidades multilingües: no disponibles en la información proporcionada; el modelo base está orientado principalmente al inglés.
+- Generacion de embeddings densos de frases y parrafos (vectores de dimension 384 en el modelo base).
+- Calculo de similitud semantica entre textos mediante similitud coseno.
+- Busqueda semantica y recuperacion de informacion (retrieval) sobre corpus indexados por embeddings.
+- Clustering y deduplicacion de textos por proximidad vectorial.
+- Clasificacion de textos mediante embeddings como caracteristicas de entrada.
+- Inferencia sin PyTorch gracias al formato ONNX (ejecutable con ONNX Runtime).
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni modos de razonamiento explicito; es exclusivamente un encoder de representaciones.
+- Capacidades multilingues: no disponibles en la informacion proporcionada (el modelo base esta orientado principalmente al ingles).
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica: indexar los fragmentos de una base de conocimiento como embeddings y recuperar los más relevantes para una consulta del usuario mediante similitud coseno. El tamaño reducido del modelo permite indexar decenas de miles de fragmentos en CPU.
-- Deduplicación de tickets de soporte: generar embeddings de los tickets entrantes y agrupar los que superan un umbral de similitud para detectar incidencias repetidas antes de asignarlas a un agente.
-- Clasificación zero-shot ligera: combinar los embeddings con un clasificador lineal entrenado sobre pocos ejemplos etiquetados para categorizar correos, reseñas o incidencias sin reentrenar el encoder.
-- Filtrado previo en pipelines RAG: usar el modelo como primera etapa de recuperación (retrieval) de bajo coste antes de un re-ranking con un modelo mayor, reduciendo el número de documentos que pasan a la etapa costosa.
-- Moderación de contenido basada en similitud: comparar mensajes de usuarios contra una lista de patrones problemáticos embebidos y marcar los que superan un umbral para revisión humana.
-- Agrupación de feedback de producto: procesar encuestas abiertas y agrupar respuestas por temática para priorizar mejoras, ejecutando la inferencia en servidores sin GPU.
-- Despliegue en entornos con recursos limitados: al ser un grafo ONNX de unos 0,1 GB, puede integrarse en servicios contenedorizados pequeños o en el edge sin dependencias de PyTorch.
+- Busqueda semantica en documentacion interna: indexar los fragmentos con `model.onnx` y recuperar los mas cercanos a la consulta del usuario mediante similitud coseno, sin necesidad de infraestructura GPU.
+- Deduplicacion de tickets de soporte: agrupar incidencias con embeddings y clustering para reducir el volumen de casos repetidos antes de asignarlos a agentes humanos.
+- Clasificacion de correos o mensajes: usar el embedding como entrada a un clasificador ligero (regresion logistica o MLP pequeno) para enrutar por tematica.
+- Filtrado de contenido en pipelines de moderacion: comparar la similitud de un texto entrante contra una lista de ejemplos etiquetados como problematicos.
+- Sistemas de recomendacion de articulos o preguntas frecuentes: calcular la cercania entre el historial del usuario y el catalogo de contenidos.
+- Despliegue en entornos con recursos limitados o sin PyTorch: al ser ONNX, puede ejecutarse con ONNX Runtime en CPU en servicios serverless o contenedores pequenos, con un coste de memoria bajo (repo de 0,1 GB).
+- Preprocesamiento para RAG ligero: generar embeddings de chunks de documentos en un pipeline previo a un LLM generador, siempre que la ventana de 256 tokens del modelo base sea suficiente para el tamano de chunk elegido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del exportador no incluye métricas de evaluación, y los resultados del modelo base all-MiniLM-L6-v2 no se reproducen en esta ficha al no estar incluidos en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en CPU; en GPU, el modelo ocupa del orden de decenas de MB en FP32 (0,1 GB de repositorio), por lo que cabe holgadamente en cualquier GPU con 1 GB o más.
-- GPU recomendadas: cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) es suficiente; para lotes grandes se recomienda RTX 3090/4090 o A100/H100 por throughput, no por capacidad.
-- Cabe en GPU consumer: sí, en todas las GPU modernas, e incluso en CPU sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), integración mediante la herramienta SCM (`scm encoders pull`), y exportación a otros runtimes compatibles con ONNX. No se declara soporte para vLLM, llama.cpp, Ollama ni TGI, que no están orientados a encoders de este tipo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del hardware, del tamaño de lote y de la longitud de las secuencias.
+- VRAM estimada: no aplica en la mayoria de despliegues; el modelo (~22,7 M de parametros) ocupa del orden de decenas de MB en precision FP32 y puede ejecutarse en CPU con ONNX Runtime.
+- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada puede servir para lotes pequenos.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo, y tambien en CPU.
+- Opciones de despliegue: ONNX Runtime (principal, dado el formato), y potencialmente otros runtimes compatibles con ONNX; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un encoder de 6 capas, la latencia esperada es baja en CPU, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| scm-minilm-l6-onnx (este) | ~22,7 M | No disponible | ONNX (opset 17) | Apache-2.0 | Hugging Face, 0 descargas |
-| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | Entrenado con frases de hasta 256 tokens | PyTorch (safetensors) | Apache-2.0 | Hugging Face, ampliamente usado |
-| sentence-transformers/paraphrase-MiniLM-L6-v2 | ~22,7 M | Similar al anterior | PyTorch | Apache-2.0 | Hugging Face |
+| nathanb1/scm-minilm-l6-onnx | ~22,7 M (base) | No disponible (base: 256 tokens) | ONNX | Apache-2.0 | Hugging Face (16 descargas) |
+| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | 256 tokens (modelo base) | safetensors / PyTorch | Apache-2.0 | Hugging Face (modelo original, ampliamente usado) |
+| sentence-transformers/paraphrase-MiniLM-L6-v2 | ~22,7 M | 256 tokens (modelo base) | safetensors / PyTorch | Apache-2.0 | Hugging Face |
+| BAAI/bge-small-en-v1.5 | ~33 M | 512 tokens | safetensors / PyTorch | MIT | Hugging Face |
 
-La comparativa se limita al ecosistema MiniLM porque no se dispone de datos de rendimiento de este export que permitan compararlo con alternativas de otros tamaños. La diferencia práctica entre este repositorio y el modelo base es el formato: ONNX frente a PyTorch, con un tokenizador con ajustes de padding y truncación distintos.
+La comparativa se limita a modelos de la misma categoria (encoders de embeddings de frases de tamano pequeno). Los datos de los modelos alternativos provienen de sus fichas publicas y no se han verificado en la informacion proporcionada para este repositorio; se indican como referencia orientativa.
 
 ## Limitaciones y advertencias
 
-- Es un encoder de embeddings, no un modelo generativo: no puede responder preguntas ni producir texto.
-- El modelo base está orientado principalmente al inglés; el rendimiento en castellano no está documentado en la información disponible.
-- Riesgo de alucinación no aplica en el sentido generativo, pero los embeddings pueden producir similitudes engañosas en textos cortos, ambiguos o con vocabulario muy especializado.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026: no hay evidencia de uso en producción ni de validación por terceros.
-- El tokenizador incluido difiere del original en padding y truncación; conviene verificar la paridad con el modelo base antes de sustituirlo en un pipeline existente.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda conservar el aviso de licencia y la atribución al modelo base y a los papers citados.
-- No se declaran variantes cuantizadas: si se necesita INT8 para reducir latencia, habrá que generar la cuantización a partir del `model.onnx` incluido.
-- La longitud de contexto efectiva no está documentada en este repositorio; para secuencias largas hay que remitirse a las limitaciones del modelo base.
+- Es una exportacion, no un modelo nuevo: cualquier limitacion del modelo base (`all-MiniLM-L6-v2`) se hereda, incluida su ventana de entrada de 256 tokens en el modelo original.
+- El modelo base esta orientado principalmente al ingles; el rendimiento en castellano no esta documentado en la informacion disponible.
+- No sirve para generacion de texto ni para tareas generativas; solo produce embeddings.
+- Riesgo de alucinacion: no aplica en sentido estricto al no generar texto, pero los embeddings pueden producir similitudes enganosas en dominios muy especializados o con vocabulario fuera de distribucion.
+- Sesgos: no documentados en la informacion proporcionada; el modelo base puede reflejar sesgos de sus datos de entrenamiento.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene conservar el aviso de licencia y la atribucion al modelo original.
+- El repositorio tiene un uso muy bajo (16 descargas, 0 likes) y no hay evidencia de validacion por terceros; la fecha de creacion indicada (2026) resulta atipica y conviene verificar la integridad de los ficheros antes de usarlos en produccion.
+- No se documentan variantes cuantizadas ni pruebas de paridad numerica mas alla de la mencion del `manifest.json`.
 
 ## Enlaces
 

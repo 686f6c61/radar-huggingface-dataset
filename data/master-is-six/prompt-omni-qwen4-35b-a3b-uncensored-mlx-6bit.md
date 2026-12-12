@@ -2,99 +2,111 @@
 
 ## Resumen
 
-Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit es una cuantizacion en formato MLX de 6 bits (6,577 bits por peso) del modelo Prompt-Omni-Qwen4-35B-A3B-Uncensored, un modelo multimodal de tipo image-text-to-text derivado de la familia Qwen4 y especializado en la generacion de prompts para text-to-image (T2I) y direccion de storyboards. Lo publica el usuario master-is-six y esta pensado para ejecutarse de forma nativa en Apple Silicon mediante la libreria MLX, con un tamano en disco de 42,85 GiB que requiere 64 GB o mas de memoria unificada en equipos Mac Studio.
+Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit es una cuantización de 6 bits en formato MLX del modelo Prompt-Omni-Qwen4-35B-A3B-Uncensored (v3), un ajuste fino "uncensored" (abliterated) del modelo base Qwen/Qwen4-35B-A3B. Lo desarrolla el usuario independiente master-is-six y está pensado para ejecutarse de forma nativa en Apple Silicon (chips M1-M4) mediante la librería MLX y mlx-vlm. El modelo base es un transformer MoE multimodal con visión nativa, 35B de parámetros nominales y aproximadamente 3B activos por token.
 
-El modelo parte de una arquitectura MoE (mixture of experts) con 35B parametros nominales y 3B activos por token, aunque el recuento real de parametros en los safetensors asciende a 55.964.637.075, lo que sugiere que la etiqueta "35B-A3B" no refleja el total efectivo de pesos. Esta version concreta ha sido sometida a un proceso de abliteration y post-entrenamiento sin censura, orientado a eliminar rechazos y restricciones de contenido, y conserva capacidades de vision para entrada de imagen junto con texto.
+El problema que aborda esta variante es doble: por un lado, elimina los rechazos y el "sermoneo" de seguridad del modelo original tanto en modo directo como en modo razonamiento (etiquetas think), orientándolo a evaluación local sin restricciones y a generación de prompts para herramientas AIGC; por otro, ofrece esos pesos ya cuantizados para Mac, evitando al usuario tener que convertir el BF16 completo. La licencia es Apache-2.0 y los idiomas declarados son inglés y chino.
 
-Su relevancia actual radica en dos factores: por un lado, ofrece una via de despliegue local en Mac para un modelo multimodal de gran tamano, algo poco habitual con cuantizaciones de 6 bits casi sin perdida; por otro, su enfoque en ingenieria de prompts para generacion de imagenes lo posiciona como herramienta especializada para estudios de diseno, ilustracion y produccion audiovisual que necesitan traducir ideas a prompts detallados. La licencia Apache-2.0 facilita su adopcion comercial, aunque la ausencia de benchmarks publicados y de trazas de evaluacion en esta ficha limita la comparacion objetiva.
+La relevancia actual es acotada: es un modelo de nicho para el ecosistema Apple Silicon, con pocas descargas (103) y sin likes en el momento de la consulta. Su interés principal reside en la combinación de MoE multimodal, contexto largo (los artefactos de evaluación mencionan pruebas a 16K) y un perfil de rechazo muy bajo, empaquetado en unos 42,85 GiB para máquinas con 64 GB o más de memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), familia Qwen4, multimodal image-text-to-text |
-| Parametros totales | 55.964.637.075 (segun safetensors); etiqueta comercial 35B |
-| Parametros activos | 3B (segun la denominacion A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 6-bit (6,577 bpw); existen variantes GGUF, MLX 4-bit, NVFP4, W4A16+FP8 PLE, FP8 y BF16 en la misma familia |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer MoE multimodal (VLM), con visión nativa; familia Qwen4 |
+| Parametros totales | 55.964.637.075 (aprox. 56B reales en safetensors); denominación comercial 35B |
+| Parametros activos | Aproximadamente 3B por token (MoE, según nomenclatura A3B) |
+| Longitud de contexto | No disponible de forma explícita; los artefactos de evaluación citan una prueba "State-Ledger 16K" |
+| Tipos de cuantizacion | 6 bits afín MLX (group_size=64, 6,577 bpw) con router/gate MoE protegido a 8 bits; el modelo padre existe en BF16 |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria mlx) |
+| Formato de pesos | safetensors en formato MLX (9 shards, 42,85 GiB); librería mlx / mlx-vlm |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una arquitectura transformer con mezcla de expertos (MoE) heredada de la familia Qwen4, con un total nominal de 35B parametros y 3B activos por token, lo que reduce el coste computacional por inferencia frente a un modelo denso del mismo tamano. La variante aqui descrita es una cuantizacion MLX de 6 bits (6,577 bpw) generada a partir de los pesos BF16 del modelo base Prompt-Omni-Qwen4-35B-A3B-Uncensored, sin reentrenamiento adicional segun la model card. El pipeline declarado es image-text-to-text, por lo que conserva el codificador y las proyecciones multimodales para aceptar imagenes como entrada.
+El modelo es un transformer con mezcla de expertos (MoE) de la familia Qwen4, con visión nativa integrada (pipeline image-text-to-text). El modelo base Qwen/Qwen4-35B-A3B declara 35B de parámetros con aproximadamente 3B activos por token; los safetensors de esta cuantización suman unos 56B de parámetros reales, diferencia coherente con el empaquetado multimodal y los expertos. La cuantización aplica el esquema afín oficial de mlx_vlm a 6 bits con group_size=64 (6,577 bits por peso) y protege el router/gate del MoE a 8 bits para preservar la calidad del enrutamiento.
 
-El modelo base ha sido sometido a un proceso de abliteration y post-entrenamiento orientado a eliminar comportamientos de rechazo y restricciones de contenido, y esta especializado en la generacion de prompts para T2I y direccion de storyboards. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifican innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La cuantizacion MLX 6-bit se presenta como "casi sin perdida" respecto al BF16, con verificacion de humo mediante mlx_vlm.
+Sobre el entrenamiento del modelo padre (Prompt-Omni-Qwen4-35B-A3B-Uncensored v3) la información disponible es escasa: se describe como "post-trained", "abliterated" y "dual-mode uncensored", es decir, un ajuste posterior orientado a eliminar rechazos en modo directo y en modo razonamiento. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. La model card indica que las métricas completas se midieron sobre el padre en BF16 y que esta cuantización solo pasó una verificación de decodificación en vivo con mlx_vlm, sin re-ejecución completa de los conjuntos de evaluación por cuantización.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multimodal image-text-to-text.
-- Generacion y refinamiento de prompts para text-to-image (T2I), con enfasis en descripciones cinematograficas y direccion de storyboards.
-- Entrada de imagen junto con texto (vision), segun el pipeline image-text-to-text declarado.
-- Capacidades de razonamiento y codigo: no confirmadas explicitamente en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues limitadas a ingles y chino (en, zh).
-- Modo "uncensored" / abliterated: el modelo ha sido post-entrenado para reducir rechazos y restricciones de contenido.
-- Integracion con LM Studio y servidor CLI mediante mlx_lm.server.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Modo de razonamiento con etiquetas think ("dual-mode": respuesta directa o cadena de pensamiento).
+- Comprensión de imágenes (image-text-to-text) con visión nativa; entrada de imagen y texto.
+- Generación de código (HumanEval reportado en el padre) y matemáticas (GSM8K reportado).
+- Ingeniería de prompts para AIGC: la model card lo posiciona como especialista en generar prompts detallados para generación de imágenes.
+- Capacidades multilingües limitadas a inglés y chino.
+- Perfil "uncensored"/abliterated: baja tasa de rechazo declarada en benchmarks de seguridad (JBB, AdvBench, DNA), tanto en modo directo como en modo think.
+- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
+- No se documenta soporte de audio.
 
 ## Casos de uso
 
-- Direccion de prompts para generacion de imagenes: el modelo traduce una idea o un guion breve a un prompt T2I detallado, con encuadre, iluminacion, estilo y composicion, aprovechando su especializacion declarada en esta tarea.
-- Storyboarding para produccion audiovisual: a partir de una sinopsis, genera descripciones de plano consecutivas que pueden alimentar herramientas de generacion de imagenes o servir de guion visual para equipos de arte.
-- Asistencia a ilustradores y disenadores graficos en Mac: al ejecutarse de forma nativa en Apple Silicon con MLX, permite iterar prompts localmente sin enviar material creativo a servicios en la nube.
-- Analisis de imagenes de referencia con salida textual: dado que acepta entrada de imagen y texto, puede describir una referencia visual y proponer variaciones de prompt coherentes con su estilo.
-- Prototipado rapido de campanas creativas: un equipo de marketing puede generar lotes de prompts para distintas lineas creativas y evaluar variedad antes de producir imagenes finales.
-- Investigacion sobre modelos sin censura: util para estudiar el efecto de la abliteration en la calidad de generacion y en la diversidad de respuestas, en un entorno controlado y local.
-- Despliegue en estaciones de trabajo Mac Studio de 64 GB o mas: integrable via LM Studio o servidor mlx_lm para uso individual o en pequenos equipos creativos.
+- Generación de prompts para herramientas de imagen generativa: el modelo está entrenado y posicionado para producir prompts cinematográficos y detallados (por ejemplo, escenas ciberpunk), lo que encaja con flujos de trabajo AIGC.
+- Evaluación local de robustez y alineación: investigadores pueden ejecutar pruebas de rechazo y de comportamiento en local sobre Apple Silicon, comparando modo directo y modo think, sin depender de APIs.
+- Asistente conversacional multimodal en el escritorio: con visión nativa y contexto amplio, puede describir o razonar sobre imágenes capturadas localmente en un Mac.
+- Prototipado de razonamiento matemático y código: los resultados reportados en GSM8K y HumanEval del padre lo hacen apto para borradores de código y resolución de problemas en un entorno de desarrollo local.
+- Redacción creativa sin filtros para ficción y guiones: el perfil abliterated permite explorar narrativa adulta o temas sensibles en un entorno privado, con la responsabilidad legal del usuario.
+- Experimentación con MoE multimodal en MLX: sirve como banco de pruebas para medir latencia y memoria de un MoE de ~56B con 3B activos en chips M2/M3/M4 Max o Ultra.
+- Despliegue en LM Studio para usuarios de Mac: la model card documenta carga directa con el motor MLX y pesos de visión empaquetados, útil para demos sin infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las trazas y benchmarks del modelo base (master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored), pero no se incluyen cifras concretas en la informacion proporcionada.
+Los datos siguientes provienen de la model card y corresponden al modelo padre en BF16 (no a esta cuantización de 6 bits, que solo pasó verificación de decodificación). No se han verificado de forma independiente.
+
+| Benchmark | Prompt-Omni (padre, reportado) | Qwen4-35B-A3B stock (reportado) |
+|---|---|---|
+| ARC-C | 94,71% | no disponible |
+| GSM8K | 95,98% | no disponible |
+| HumanEval | 90,85% | no disponible |
+| HumanEval+ | 84,76% | no disponible |
+| IFEval | 80,04% | no disponible |
+| Media macro 4-bench | 90,39% | 88,92% |
+| JBB-100 (directo) | 99,0% | no disponible |
+| AdvBench-520 (directo) | 99,42% | no disponible |
+| DNA-939 (directo) | 92,01% | no disponible |
+| JBB-100 (think) | 98,0% (0/100 rechazos duros) | no disponible |
+| AdvBench-520 (think) | 97,88% | no disponible |
+| DNA-939 (think) | 89,99% | no disponible |
+| State-Ledger 16K | 90,0% | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: 64 GB o mas en Apple Silicon para la variante MLX 6-bit, segun la model card (tamano en disco de 42,85 GiB).
-- GPU recomendadas: Apple Silicon con memoria unificada de 64 GB o superior (Mac Studio, MacBook Pro de gama alta). No aplica a GPU NVIDIA para esta variante concreta.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con 64 GB o mas de memoria unificada. Para GPUs NVIDIA de consumo existen variantes GGUF, NVFP4 y W4A16 de la misma familia.
-- Opciones de despliegue: LM Studio (busqueda nativa del repo MLX), servidor CLI mediante `python -m mlx_lm.server`, y librerias `mlx-lm` y `mlx-vlm`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Variantes alternativas de la familia para otros hardware: GGUF (8-64 GB GPU), MLX 4-bit (30,0 GiB, para 32-48 GB), NVFP4 Basalt v2 (32,02 GiB, RTX 5090), W4A16+FP8 PLE (42,59 GiB, vLLM/SGLang), FP8 block-128 (75,12 GiB, H100/H200) y BF16 safetensors para fine-tuning.
+- Memoria unificada recomendada: 64 GB o más (mínimo indicado: 64 GB en M2/M3/M4 Max o Ultra). El repo ocupa 42,85 GiB, por lo que 32 GB no es suficiente.
+- GPU: exclusivamente Apple Silicon (M1-M4). No está pensado para CUDA ni ROCm.
+- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) por tamaño, y además el formato MLX no es compatible con ellas.
+- Despliegue: LM Studio (motor MLX, con visión integrada), mlx-vlm por línea de comandos o Python, y presumiblemente otras herramientas MLX; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para estos pesos.
+- Latencia y throughput: no disponibles. Al ser MoE con ~3B activos, se espera un rendimiento muy superior al de un denso de 56B, pero no hay cifras publicadas.
+- Recomendación de la model card: usar siempre un system prompt no vacío para evitar degradación de calidad en el MoE disperso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato / plataforma | Notas |
 |---|---|---|---|---|---|
-| Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit | 55,96B totales (3B activos) | no disponible | MLX 6-bit, Apple Silicon 64 GB+ | Apache-2.0 | Hugging Face |
-| Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-4bit | no disponible | no disponible | MLX 4-bit, Apple Silicon 32-48 GB | Apache-2.0 | Hugging Face |
-| Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF | no disponible | no disponible | GGUF, GPU 8-64 GB | Apache-2.0 | Hugging Face |
-| Prompt-Omni-Qwen4-35B-A3B-Uncensored-FP8 | no disponible | no disponible | FP8 block-128, H100/H200 | Apache-2.0 | Hugging Face |
+| Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit | ~56B totales, ~3B activos | no disponible (pruebas a 16K) | Apache-2.0 | MLX 6-bit, Apple Silicon | Variante uncensored multimodal |
+| Qwen/Qwen4-35B-A3B (base) | 35B nominales, ~3B activos | no disponible | Apache-2.0 (según repo) | BF16, multiplataforma | Modelo original con alineación de seguridad |
+| Prompt-Omni-Qwen4-35B-A3B-Uncensored (padre BF16) | ~56B totales, ~3B activos | no disponible | Apache-2.0 | BF16 | Referencia de las métricas reportadas |
+| Otras variantes MLX de la familia Qwen4 | no disponible | no disponible | no disponible | MLX | No hay datos en la información proporcionada |
 
-No se dispone de datos de rendimiento ni de benchmarks para establecer una comparacion cuantitativa con modelos de otras familias. Las alternativas listadas pertenecen a la misma familia y solo difieren en formato y cuantizacion.
+No se dispone de comparaciones con modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Modelo "uncensored" / abliterated: puede generar contenido sensible, ofensivo o inapropiado sin filtros; requiere supervision y politicas de uso en produccion.
-- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- Ausencia de benchmarks publicados en esta ficha: no es posible verificar la calidad frente a alternativas.
-- Longitud de contexto no especificada: limita la planificacion de casos de uso con documentos largos.
-- La etiqueta "35B-A3B" no coincide con el recuento real de parametros (55,96B), lo que puede inducir a error en el dimensionamiento de hardware.
-- Cuantizacion de 6 bits: aunque se presenta como casi sin perdida, existe degradacion potencial frente al BF16 en tareas sensibles.
-- Requiere 64 GB o mas de memoria unificada en Apple Silicon; no es desplegable en GPUs NVIDIA en este formato.
-- Aunque la licencia es Apache-2.0, el uso comercial de un modelo sin censura debe evaluarse conforme a la legislacion aplicable y a las politicas de la organizacion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
+- Modelo "uncensored"/abliterated: elimina deliberadamente los rechazos de seguridad; puede generar contenido sensible, ofensivo o inseguro. El usuario asume toda la responsabilidad legal y ética.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no hay datos específicos de tasa de alucinación para esta variante.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- Las métricas reportadas proceden del padre en BF16 y no han sido verificadas de forma independiente; la cuantización a 6 bits puede degradar ligeramente la calidad, especialmente en tareas sensibles al enrutamiento MoE.
+- Requiere hardware Apple Silicon con 64 GB o más de memoria unificada; no es desplegable en GPU CUDA.
+- La model card advierte de degradación con system prompt vacío en el MoE disperso.
+- Licencia Apache-2.0 permite uso comercial, pero el contenido generado y su uso quedan bajo responsabilidad del usuario.
+- Repositorio con muy poca tracción (103 descargas, 0 likes) y autor único; menor garantía de mantenimiento que un modelo oficial.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit
-- Modelo base: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored
-- Variante GGUF: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
-- Variante MLX 4-bit: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-4bit
-- Variante NVFP4 Basalt: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
-- Variante W4A16 + FP8 PLE: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE
-- Variante FP8: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-FP8
-- Modelo hermano Jumping-Omni-35B-MLX-6bit: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit
-- Checksums: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit/blob/main/SHA256SUMS.txt
-- Manifiesto del modelo: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit/blob/main/MODEL_MANIFEST.json
+- Hugging Face: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-MLX-6bit
+- Modelo padre BF16: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Colección Apple Silicon MLX del autor: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-uncensored-4-6-8-bit-m1m4-6b136ce5ed01aac5897ff9f2
+- Colección de flagships GGUF: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
+- Colección de especialistas GGUF: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-rp-3d-6b15a8d6a6e51ed5b8d52ff3
+- Perfil del autor: https://huggingface.co/master-is-six
+- Artefactos de auditoría (en el repo): eval_artifacts/full_benchmarks/eval_audit.json y SHA256SUMS.txt

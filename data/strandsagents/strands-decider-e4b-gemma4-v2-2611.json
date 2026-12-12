@@ -26,10 +26,11 @@
     "base_model:finetune:google/gemma-4-E4B-it",
     "license:apache-2.0",
     "model-index",
+    "deploy:sagemaker",
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 1540,
+  "downloads_30d": 1626,
   "trending_score": 0,
   "parameters": 7996156490,
   "parameters_human": "8.00B",

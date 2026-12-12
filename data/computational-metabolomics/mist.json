@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Amazon.de: Günstige Preise für Elektronik & Foto, Filme, Musik, Bücher ...",
-      "url": "https://www.amazon.de/",
-      "snippet": "Entdecken, shoppen und einkaufen bei Amazon.de: Günstige Preise für Elektronik & Foto, Filme, Musik, Bücher, Games, Spielzeug, …"
-    },
-    {
-      "title": "Prime Day 2026 | Amazon.de",
-      "url": "https://www.amazon.de/primeday/",
-      "snippet": "Der Prime Day ist Amazons jährliches Shopping-Event, das vom 23. bis 26. Juni exklusiv für Prime-Mitglieder stattfindet und vier …"
-    },
-    {
-      "title": "Anmeldung bei Amazon Business",
-      "url": "https://business.amazon.de/de/login",
-      "snippet": "Sichern Sie sich exklusive Angebote und Mengenrabatte! Melden Sie sich bei Ihrem Amazon Business-Konto an und sparen Sie …"
-    },
-    {
-      "title": "Warehouse Associate Jobs | Hourly Roles | Amazon Germany",
-      "url": "https://jobs.amazon.de/en-DE",
-      "snippet": "Join Amazon and become part of our world-class team. Discover fulfillment center job opportunities and apply today!"
-    },
-    {
-      "title": "Amazon Anmelden",
-      "url": "https://brandregistry.amazon.de/",
-      "snippet": "Wenn du fortfährst, stimme den Nutzungs- und Verkaufsbedingungen von Amazon zu. Lies auch unsere Datenschutzerklärung, …"
-    }
-  ]
+  "sources": []
 }

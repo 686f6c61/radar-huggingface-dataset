@@ -5,7 +5,7 @@
   "author": "doughmi-ilyas",
   "url": "https://huggingface.co/doughmi-ilyas/qwen2.5-1.5b-customer-support-lora",
   "created_at": "2026-12-11T18:08:13.000Z",
-  "updated_at": "2026-12-11T18:10:39.000Z",
+  "updated_at": "2026-12-11T20:45:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

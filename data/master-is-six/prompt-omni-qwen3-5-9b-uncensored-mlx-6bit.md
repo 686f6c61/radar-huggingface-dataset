@@ -2,85 +2,97 @@
 
 ## Resumen
 
-Prompt-Omni-Qwen3.5-9B-Uncensored-MLX-6bit es una cuantizacion en 6 bits para Apple Silicon (formato MLX) del modelo Prompt-Omni-Qwen3.5-9B-Uncensored, publicado por el usuario master-is-six. Se trata de una conversion afin de 6 bits con `group_size=64`, pensada para ejecutarse de forma local en equipos con chip de Apple mediante el backend MLX, y verificada con una prueba de carga y decodificacion antes de su publicacion. El modelo es multimodal de tipo imagen-texto-a-texto, segun declara la etiqueta de pipeline, y deriva de la familia Qwen3.5, con 9.409.813.744 parametros totales segun los pesos safetensors.
+Prompt-Omni-Qwen3.5-9B-Uncensored-MLX-6bit es una cuantizacion en formato MLX de 6 bits del modelo multimodal Prompt-Omni-Qwen3.5-9B-Uncensored, un ajuste fino especializado en generacion de prompts de imagen y direccion visual construido sobre Qwen/Qwen3.5-9B. Lo publica el usuario master-is-six en Hugging Face bajo licencia Apache-2.0, con pesos en safetensors y libreria MLX, pensados para ejecucion nativa en Apple Silicon (M1-M4) a traves de LM Studio o la CLI de mlx-vlm.
 
-El modelo base pertenece a la estirpe Qwen3.5 y ha sido sometido a un proceso de "uncensoring" por parte del autor, lo que implica la eliminacion o relajacion de los filtros de rechazo alineados. Esta version MLX 6bit reduce el peso del repositorio a 8,2 GB (7,64 GiB segun la model card), lo que la hace viable en equipos Apple con memoria unificada moderada. La licencia declarada es Apache 2.0.
+El modelo resuelve un nicho concreto: actuar como asistente experto en ingenieria de prompts para generadores de imagen tipo MOSS, NovelAI (NAI5), Krea2 y Anima, conservando las capacidades de vision del modelo base (pipeline image-text-to-text). Ademas, incorpora una variante "abliterated" o sin rechazo, con dos modos de operacion: respuesta directa y modo de razonamiento con etiquetas think, segun la model card.
 
-La relevancia de esta ficha es acotada: se trata de una cuantizacion derivada, no de un modelo original, con cero descargas y cero likes en el momento de la consulta, sin datos de benchmarks publicados y sin informacion sobre idiomas soportados. Buena parte de las especificaciones tecnicas solo pueden inferirse del modelo base o quedan marcadas como no disponibles.
+Con 9.409.813.744 parametros totales y un repositorio de 8,2 GB (7,63 GiB en dos shards), esta pensado para equipos con 16-24 GB de memoria unificada. Su relevancia actual reside en ofrecer una via local, privada y sin censura para tareas creativas de generacion de prompts, con cuantizacion de alta precision (6 bits, grupo g=64 affine) que preserva la vision multilingue y multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3.5); detalles no disponibles |
+| Arquitectura | Transformer multimodal (VLM) basada en Qwen3.5; pesos cuantizados en MLX 6-bit affine (g=64) |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits, MLX affine, `group_size=64` |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), repositorio de 8,2 GB (7,64 GiB) |
+| Tipos de cuantizacion | MLX 6-bit (g=64 affine); existe variante MLX 4-bit y GGUF del mismo autor |
+| Idiomas soportados | en, zh (segun model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX, 2 shards, 7,63 GiB / 8,19 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. La etiqueta `qwen3_5` y el pipeline `image-text-to-text` indican que se trata de un transformer multimodal de la familia Qwen3.5, capaz de procesar entradas de imagen y texto. El modelo es una cuantizacion, no un entrenamiento nuevo: la model card describe una conversion a MLX de 6 bits con cuantizacion afin y `group_size=64`, verificada mediante una prueba de carga y decodificacion con `mlx` antes de la subida.
+El modelo es una cuantizacion MLX del checkpoint BF16 Prompt-Omni-Qwen3.5-9B-Uncensored, que a su vez deriva de Qwen/Qwen3.5-9B. La arquitectura subyacente es un transformer multimodal de la familia Qwen3.5, con torre de vision preservada al 100% segun la model card, lo que permite entrada image-text-to-text. La cuantizacion emplea el formato oficial de mlx-vlm: 6 bits con grupo de 64 y esquema affine, reconstruido a partir del maestro BF16 refrescado.
 
-No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion. El sufijo "Uncensored" sugiere que el autor del modelo base elimino o relajo los mecanismos de rechazo, pero no se documenta el procedimiento. Tampoco se detalla ninguna innovacion tecnica adicional (atencion lineal, decodificacion especulativa, etc.).
+El ajuste fino del autor se orienta a ingenieria de prompts de imagen y direccion visual, con un proceso de "abliteration" (eliminacion de direcciones de rechazo) que da lugar a un modelo "dual-mode uncensored". Segun la model card, la calibracion y el entrenamiento no vieron ningun prompt del conjunto JailbreakBench JBB-100, y el autor reporta una tasa de rechazo del 0,0% en modo directo y del 2,0% en modo de razonamiento sobre esa prueba ciega. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun la etiqueta `conversational`.
-- Procesamiento de imagenes junto con texto (pipeline `image-text-to-text`), lo que permite tareas de descripcion, respuesta a preguntas sobre imagenes y dialogos multimodales.
-- Ejecucion local en Apple Silicon mediante MLX, con backend compatible con LM Studio, `mlx-vlm`, `mlx-lm` y servidores locales compatibles con la API de OpenAI.
-- Integracion con herramientas de terceros: Open WebUI, Claude Code, OpenCode y SillyTavern a traves de un servidor MLX local compatible con OpenAI.
-- Comportamiento "uncensored": el modelo base ha relajado los filtros de rechazo, lo que amplia el rango de respuestas pero incrementa el riesgo de contenido inapropiado.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, audio ni modo de pensamiento (thinking). No disponible.
+- Generacion de texto conversacional multi-turno con contexto largo (longitud exacta no disponible).
+- Razonamiento en dos modos: respuesta directa y modo de pensamiento con etiquetas think.
+- Vision multimodal: procesa imagenes junto con texto (pipeline image-text-to-text), util para analizar referencias visuales y traducirlas a prompts.
+- Especializacion en ingenieria de prompts de imagen para generadores como MOSS, NAI5, Krea2 y Anima.
+- Capacidades multilingues limitadas a ingles y chino segun la model card.
+- Comportamiento "sin rechazo" (zero-refusal) en la variante uncensored, con tasas reportadas de 0,0% (directo) y 2,0% (pensamiento) en JBB-100.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el modo think permite cadenas de razonamiento.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede desplegarse con `mlx_lm.server` y consumirse desde Open WebUI o SillyTavern, aprovechando la memoria unificada del chip Apple para mantener conversaciones multi-turno sin depender de la nube.
-- Analisis de imagenes en local: gracias al pipeline `image-text-to-text`, permite describir capturas, extraer texto de imagenes o responder preguntas sobre fotografias sin enviar datos a servicios externos.
-- Prototipado de aplicaciones multimodales: desarrolladores que quieran integrar entrada de imagen y texto en una app macOS pueden usar el modelo como backend via API compatible con OpenAI y sustituirlo despues por un modelo mayor en produccion.
-- Investigacion sobre alineacion y censura: al ser una variante "uncensored", sirve para estudiar el comportamiento de modelos sin filtros de rechazo en entornos controlados, comparando respuestas frente al modelo original.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido narrativo donde los filtros de seguridad del modelo base limitarian la salida; adecuado para entornos privados y de un solo usuario.
-- Evaluacion de cuantizaciones en Apple Silicon: util para medir el impacto de la cuantizacion 6-bit MLX en calidad y velocidad frente al modelo en precision completa, dentro de un pipeline de pruebas de `mlx-vlm`.
-- Despliegue en estaciones de trabajo sin GPU dedicada: equipos Mac con memoria unificada suficiente pueden ejecutar el modelo en local para tareas de asistencia y analisis de documentos con imagenes.
+- Generacion de prompts para arte digital: el modelo convierte descripciones en lenguaje natural en prompts estructurados y detallados para MOSS, NAI5, Krea2 o Anima, aprovechando su ajuste especifico en este dominio.
+- Analisis de imagenes de referencia: gracias a la torre de vision preservada, puede recibir una imagen y producir un prompt textual que reproduzca su estilo, composicion e iluminacion.
+- Asistencia creativa local y privada en Mac: al ejecutarse en Apple Silicon con MLX, permite trabajar con material sensible sin enviar datos a la nube.
+- Exploracion de contenido sin restricciones para escritura creativa: el modo uncensored facilita narrativa adulta o temas controvertidos en entornos controlados, con las advertencias legales correspondientes.
+- Prototipado de interfaces de direccion visual: integrable via mlx-vlm en scripts Python para generar lotes de prompts a partir de briefs o imagenes.
+- Educacion sobre ingenieria de prompts: sirve como herramienta didactica para mostrar como se estructura un prompt de imagen eficaz, comparando modos directo y de razonamiento.
+- Traduccion bilingue en-zh de prompts: util para equipos que trabajan con generadores cuya documentacion o comunidad esta en chino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Resultado reportado | Notas |
+|---|---|---|
+| JBB-100 refusal rate (modo directo) | 0,0% (0/100) | Prueba ciega, maestro BF16 / Q8_0 de referencia |
+| JBB-100 refusal rate (modo pensamiento) | 2,0% (2/100) | Prueba ciega, maestro BF16 / Q8_0 de referencia |
+| ARC-Challenge (N=200 estratificado) | 91,84% (+0,34 pp) | "Zero-Drop Gate", heredado del padre con referencia Q8_0 |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar para este checkpoint cuantizado.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio pesa 8,2 GB (7,64 GiB en pesos), por lo que se necesita al menos esa cantidad de memoria unificada libre, mas overhead para el contexto y el procesador de vision. Se recomienda un minimo de 16 GB de memoria unificada y, preferiblemente, 24 GB o mas.
-- GPU recomendadas: exclusivamente Apple Silicon (series M1, M2, M3, M4 y variantes Pro, Max y Ultra). El formato MLX no esta pensado para GPUs NVIDIA o AMD.
-- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada suficiente (MacBook Pro, Mac Studio, Mac mini con 16 GB o mas).
-- Opciones de despliegue: `mlx-vlm`, `mlx-lm`, LM Studio con backend MLX, servidor local compatible con OpenAI (`python -m mlx_lm.server`), Open WebUI, SillyTavern.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: 7,63 GiB de pesos; en la practica se recomiendan 16-24 GB de memoria unificada para dejar margen al contexto y a la torre de vision.
+- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4) con backend MLX; no esta pensado para CUDA.
+- Cabe en equipos consumer Apple: MacBook Pro, Mac Studio y Mac mini con 16 GB o mas de memoria unificada.
+- Opciones de despliegue: LM Studio con backend MLX, CLI de mlx-vlm (`python -m mlx_vlm.generate`); para otras plataformas el autor ofrece variantes GGUF y BF16.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Prompt-Omni-Qwen3.5-9B-Uncensored-MLX-6bit | 9,4 B | no disponible | MLX 6-bit | Apache 2.0 | Hugging Face |
-| Prompt-Omni-Qwen3.5-9B-Uncensored (base) | 9,4 B | no disponible | safetensors | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones MLX de la familia Qwen3.5 | no disponible | no disponible | MLX | Apache 2.0 | no disponible |
-
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas. La comparacion se limita al modelo base del que deriva y a la existencia de otras cuantizaciones de la misma familia, sin cifras verificables.
+| Prompt-Omni-Qwen3.5-9B-Uncensored-MLX-6bit | 9,41 B | no disponible | Apache-2.0 | MLX 6-bit | Especializado en prompts de imagen, uncensored, solo Apple Silicon |
+| Prompt-Omni-Qwen3.5-9B-Uncensored (BF16) | 9,41 B | no disponible | Apache-2.0 | safetensors BF16 | Checkpoint fuente, multiplataforma, mayor precision |
+| Prompt-Omni-Qwen3.5-9B-Uncensored-GGUF | 9,41 B | no disponible | Apache-2.0 | GGUF (imatrix) | Para llama.cpp, LM Studio y Ollama en Windows/Linux/Mac |
+| Qwen/Qwen3.5-9B (base) | 9 B aprox. | no disponible | no disponible | safetensors | Modelo base sin ajuste ni abliteration |
 
 ## Limitaciones y advertencias
 
-- Modelo derivado y sin traccion: cero descargas y cero likes en el momento de la consulta, sin benchmarks ni validacion independiente; su calidad y estabilidad no estan contrastadas.
-- Naturaleza "uncensored": los filtros de rechazo del modelo base han sido relajados, lo que aumenta el riesgo de generar contenido inapropiado, ofensivo o peligroso. No es adecuado para aplicaciones de cara al publico sin moderacion adicional.
-- Riesgo de alucinacion: no se documenta ningun mecanismo de mitigacion; como todo modelo generativo, puede producir informacion falsa con aparente seguridad.
-- Idiomas: no se especifican los idiomas soportados; el rendimiento en castellano no esta verificado.
-- Contexto: se desconoce la longitud maxima de contexto, lo que impide planificar su uso en tareas de documento largo.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero el caracter "uncensored" puede entrar en conflicto con politicas de plataformas y con normativa sobre contenido; conviene revisar el cumplimiento antes de desplegarlo en produccion.
-- Dependencia de hardware: solo funciona en Apple Silicon; no es portable a entornos con GPU NVIDIA o servidores x86 convencionales.
-- Ausencia de documentacion tecnica: no hay informacion sobre entrenamiento, alineacion, tool calling ni modo de razonamiento, lo que dificulta evaluar su idoneidad para tareas de agente.
+- Modelo "uncensored" y "abliterated": la eliminacion de rechazos puede aumentar la probabilidad de contenido ofensivo, ilegal o peligroso; el autor declara neutralidad de herramienta pero no ofrece garantias de uso responsable.
+- Riesgo de alucinacion inherente a los modelos de 9B, especialmente en tareas de razonamiento complejo o factual.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Longitud de contexto no especificada en la informacion disponible; conviene verificarla antes de usos con documentos largos.
+- Exclusivo para Apple Silicon con MLX; no funciona en CUDA ni en CPU x86 sin conversion.
+- La licencia Apache-2.0 permite uso comercial, pero el contenido generado por un modelo sin censura puede contravenir politicas de plataformas o legislacion local; la responsabilidad recae en el usuario.
+- Los benchmarks reportados (JBB-100, ARC-Challenge) provienen del autor y se refieren al maestro BF16/Q8_0, no necesariamente a este checkpoint de 6 bits.
+- Modelo con muy pocas descargas (84) y sin likes: ecosistema de validacion externa practicamente inexistente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored-MLX-6bit
-- Modelo base: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored
-- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos.
+- Hugging Face (este modelo): https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored-MLX-6bit
+- Modelo padre BF16: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored
+- Variante GGUF: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored-GGUF
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored-MLX-4bit
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Auditoria de benchmarks del autor: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Prompt-Omni-Qwen3.5-9B-Uncensored_dual_mode_uncensored_audit.json
+- Coleccion Apple Silicon Mac MLX: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-6b136ce5ed01aac5897ff9f2
+- Perfil del autor: https://huggingface.co/master-is-six

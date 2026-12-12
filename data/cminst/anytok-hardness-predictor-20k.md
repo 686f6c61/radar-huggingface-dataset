@@ -2,48 +2,48 @@
 
 ## Resumen
 
-`cminst/anytok-hardness-predictor-20k` es un checkpoint de investigación publicado por el usuario cminst en Hugging Face. No es un modelo de lenguaje generativo al uso, sino el resultado de un entrenamiento conjunto de 20.000 pasos sobre SmolLM2-1.7B que incorpora una hiperred ("input hypernetwork") encargada de predecir la dificultad de transferencia entre tokenizadores. El objetivo es seleccionar, de forma online, el tokenizador que minimiza la brecha de bits por byte (BPB) transferida respecto a un tokenizador canónico.
+`cminst/anytok-hardness-predictor-20k` es un artefacto de investigación publicado en Hugging Face por el usuario `cminst`, no un modelo de lenguaje generativo al uso. Se trata de una red neuronal auxiliar (una "hypernetwork" de entrada) entrenada conjuntamente con SmolLM2-1.7B para predecir la "dificultad" de transferencia entre tokenizadores, es decir, el gap de bits por byte (BPB) que se produce al transferir pesos de un modelo entrenado con un tokenizador canónico a otro tokenizador distinto. El repositorio incluye pesos del predictor, checkpoints de entrenamiento y el código fijado de la pipeline.
 
-La pieza central es una red compartida que predice la brecha de BPB emparejada y se actualiza por regresión al cuadrado en cada paso, combinando explotación (elegir la predicción máxima) con exploración de cobertura (cada cuarto paso se prueba el siguiente tokenizador de un ciclo barajado del pool completo). El entrenamiento parte de SmolLM2-1.7B y reutiliza un pool de 1.000 tokenizadores y un corpus de 23 buckets, con 128 posiciones totales incluyendo BOS, batch 128 y microbatch 32.
+El problema que aborda es relevante para la comunidad de investigación en tokenización: reutilizar un modelo preentrenado con un tokenizador diferente requiere medir cuánto se degrada el rendimiento al remapear los embeddings. Este trabajo formula esa medición como una regresión online: la red comparte parámetros y predice el gap de BPB entre tokenizadores, actualizándose con cada paso de entrenamiento mediante error cuadrático. Cada cuarto paso se explora un tokenizador nuevo del pool completo (1.000 tokenizadores) y en los demás se elige el de mayor predicción, sin REINFORCE ni bonus de entropía.
 
-El interés del artefacto es metodológico: documenta un enfoque de regresión online con exploración de cobertura, sin REINFORCE ni bonus de entropía, para el problema de transferencia de tokenizadores. La información pública es escasa (sin licencia, idiomas ni pipeline declarados) y el repositorio ocupa 8,6 GB, coherente con pesos de un modelo de 1.700 millones de parámetros más checkpoints intermedios.
+El entrenamiento parte de SmolLM2-1.7B con una hypernetwork de entrada inicializada como identidad y se ejecuta durante 20.000 pasos sobre un corpus de 23 buckets, con 128 posiciones totales (incluyendo BOS), batch 128 y microbatch 32, usando una sola GPU H200 en el clúster Tillicum. El tamaño del repositorio (714,9 GB) indica que contiene múltiples checkpoints completos, no solo los pesos del predictor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base SmolLM2-1.7B) con hiperred de entrada ("input hypernetwork") para predicción de dificultad de tokenizador |
-| Parametros totales | 1.700 millones (modelo base SmolLM2-1.7B); parámetros de la hiperred no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 posiciones totales incluyendo BOS (configuración de entrenamiento) |
+| Arquitectura | Hypernetwork de entrada acoplada a SmolLM2-1.7B (transformer); predictor de regresión online con red de ajustes compartida |
+| Parametros totales | no disponible (el repo contiene SmolLM2-1.7B más la hypernetwork; el recuento exacto del predictor no se detalla) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 posiciones totales incluyendo BOS (longitud de entrenamiento, no de inferencia) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (según tags del repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre SmolLM2-1.7B, un transformer decoder-only de 1.700 millones de parámetros, y añade una hiperred de entrada inicializada con "identity warming" que predice la brecha de BPB emparejada entre tokenizadores. El entrenamiento es conjunto: en cada paso se mide el BPB transferido real (pre-actualización) menos el BPB canónico actual y se aplica una única actualización de error cuadrático sobre la red de ajustes compartida. La política de selección combina explotación (elegir la predicción máxima) con exploración de cobertura: cada cuarto paso se evalúa el siguiente tokenizador de un ciclo barajado del pool completo de 1.000 tokenizadores.
+La arquitectura combina SmolLM2-1.7B (transformer decoder-only de 1.700 millones de parámetros) con una hypernetwork de entrada inicializada como identidad, que transforma los embeddings de entrada para acomodar tokenizadores alternativos. Sobre esa base se entrena una red de ajustes compartida que predice el gap de BPB emparejado: en cada paso se mide el BPB transferido real (pre-actualización) menos el BPB canónico actual, y se realiza una única actualización por error cuadrático. La selección de tokenizador sigue una política de exploración de cobertura: cada cuarto paso se prueba el siguiente tokenizador de un ciclo barajado del pool completo (1.000 tokenizadores), y en los pasos restantes se elige el de mayor predicción.
 
-El proceso se ejecutó como un entrenamiento fresco de 20.000 pasos con batch 128 y microbatch 32, preservando los límites emparejados corregidos, continuaciones variables y 128 posiciones totales incluyendo BOS. Se mantienen los objetivos originales de LM y de la hiperred, así como el schedule de learning rate original de 190k. El cómputo se realizó en una GPU H200 (nodo Tillicum) usando una implementación validada de memoria GPU. Los pesos se guardan cada 500 pasos, con reinicios completos cada 2.000 pasos y checkpoints de parada ordenada/finales; los hashes de payload se verifican antes de publicar el puntero de reinicio. Se exige un preflight en GPU de tres actualizaciones ininterrumpidas frente a reanudadas antes de lanzar el entrenamiento completo.
+El entrenamiento se ejecuta durante 20.000 pasos con batch 128 y microbatch 32, preservando los límites emparejados corregidos, las continuaciones variables y las 128 posiciones totales. Se reutilizan los objetivos originales de LM y hypernetwork, así como el schedule de learning rate original de 190k. Se guardan pesos cada 500 pasos, reinicios completos cada 2.000 pasos y checkpoints de parada grácil/finales; los hashes de payload se verifican antes de publicar el puntero de reinicio. Antes del entrenamiento completo se exige un preflight en GPU de tres actualizaciones ininterrumpidas frente a reanudadas. No se emplean REINFORCE ni bonus de entropía.
 
 ## Capacidades
 
-- Predicción de la brecha de BPB emparejada entre tokenizadores mediante una red compartida de ajustes.
-- Selección online de tokenizador con política de explotación (predicción máxima) y exploración de cobertura (ciclo barajado del pool).
-- Regresión online con actualizaciones de error cuadrático por paso, sin REINFORCE ni bonus de entropía.
-- Entrenamiento conjunto del modelo base (LM) y de la hiperred con objetivos originales preservados.
-- Reanudación robusta desde checkpoints con verificación de hashes y preflight de continuidad.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo en la información disponible.
+- Predicción del gap de BPB entre tokenizadores emparejados (regresión online sobre la red de ajustes compartida).
+- Transferencia de tokenizador: la hypernetwork de entrada permite remapear embeddings de SmolLM2-1.7B a tokenizadores alternativos del pool de 1.000.
+- Exploración de cobertura: selección de tokenizadores no vistos cada cuarto paso para evitar sobreajuste a los más fáciles.
+- Entrenamiento conjunto con objetivos LM + hypernetwork, preservando límites de token corregidos y continuaciones variables.
+- Reanudación robusta: checkpoints periódicos con verificación de hashes y preflight de continuidad.
+- No dispone de tool calling, agentes, visión, audio ni modo de razonamiento: es un artefacto de investigación, no un asistente conversacional.
 
 ## Casos de uso
 
-- Investigación en transferencia de tokenizadores: usar el checkpoint para reproducir y analizar la dinámica de selección de tokenizadores sobre el pool de 1.000 y el corpus de 23 buckets, comparando la política de explotación/explotación con alternativas como REINFORCE.
-- Estudio de regresión online con exploración de cobertura: el artefacto sirve como referencia para evaluar si una hiperred puede predecir la dificultad de transferencia sin señales de refuerzo ni bonus de entropía.
-- Análisis de robustez de reanudación: los checkpoints cada 500 pasos y los reinicios cada 2.000 permiten estudiar la equivalencia entre entrenamiento ininterrumpido y reanudado mediante el preflight de tres actualizaciones.
-- Reproducibilidad de pipelines de entrenamiento: el repositorio incluye `metadata/plan.json` para procedencia y `source/` con código fijado, lo que facilita replicar la configuración (batch 128, microbatch 32, 128 posiciones, schedule 190k).
-- Evaluación de infraestructura GPU: la implementación de memoria validada en H200 puede reutilizarse como referencia para presupuestar VRAM en entrenamientos conjuntos de modelo base más hiperred.
-- Docencia y divulgación: como ejemplo documentado de entrenamiento conjunto con hiperred y política de selección, útil para explicar técnicas de adaptación de tokenizadores en cursos avanzados.
+- Investigación en transferencia de tokenizadores: medir de forma barata el gap de BPB esperado antes de reentrenar un modelo con un tokenizador distinto, usando el predictor como estimador previo.
+- Selección de tokenizador para un corpus nuevo: dado un pool de 1.000 tokenizadores, el predictor ordena candidatos por dificultad de transferencia estimada y reduce el coste de evaluar cada uno empíricamente.
+- Estudio de curricula de tokenizadores: la política de exploración cada cuarto paso permite analizar qué tokenizadores aportan más señal al entrenamiento conjunto.
+- Reproducción de experimentos: el repositorio incluye `metadata/plan.json` con procedencia, `source/` con código fijado y `checkpoints/` con pesos y reinicios, lo que facilita replicar el entrenamiento en una H200.
+- Análisis de degradación por remapeo de embeddings: cuantificar cuánto BPB se pierde al reutilizar SmolLM2-1.7B con un tokenizador alternativo sin reentrenar desde cero.
+- Auditoría de pipelines de entrenamiento distribuidas: los checkpoints con verificación de hashes y el preflight de reanudación sirven como referencia de buenas prácticas para runs largos en clúster.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia, un modelo de 1.700 millones de parámetros en FP16 requiere aproximadamente 3,4 GB solo para pesos, a lo que hay que sumar la hiperred y el estado de inferencia; no se especifican cuantizaciones soportadas.
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA H200; no se documentan recomendaciones para inferencia.
-- Cabe en GPU de consumo: no confirmado. Por tamaño de pesos, un modelo de 1.700 millones podría caber en GPUs de consumo con suficiente VRAM en FP16, pero la información disponible no lo valida.
-- Opciones de despliegue: no disponibles (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
+- Entrenamiento validado en una sola GPU H200 (clúster Tillicum) con la implementación de memoria GPU validada.
+- VRAM de inferencia: no disponible; depende de si se carga solo el predictor o SmolLM2-1.7B completo más la hypernetwork.
+- El repositorio ocupa 714,9 GB, por lo que el almacenamiento necesario para clonar todos los checkpoints es elevado; para uso práctico conviene descargar solo el checkpoint final.
+- Despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un artefacto de investigación, el uso esperado es mediante el código de `source/`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cminst/anytok-hardness-predictor-20k | 1.700 M (base) + hiperred | 128 posiciones (entrenamiento) | Predicción de dificultad de tokenizador con regresión online | no disponible | Hugging Face (0 descargas, 0 likes) |
-| SmolLM2-1.7B | 1.700 M | no disponible en esta ficha | LM decoder-only estándar | no disponible en esta ficha | Hugging Face |
-| Alternativas de transferencia de tokenizadores | no disponible | no disponible | no disponible | no disponible | no disponible |
+| anytok-hardness-predictor-20k | no disponible (base SmolLM2-1.7B) | 128 posiciones de entrenamiento | Predicción de gap BPB entre tokenizadores | no disponible | Hugging Face (repo de 714,9 GB) |
+| SmolLM2-1.7B | 1.700 M | 8.192 tokens (modelo base) | Generación de texto | Apache 2.0 (modelo base) | Hugging Face |
+| Alternativas de predicción de transferencia entre tokenizadores | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables específicos de predicción de dificultad de tokenizadores en la documentación proporcionada.
+No se conocen modelos públicos directamente comparables en la tarea específica de predicción de dificultad de transferencia entre tokenizadores; la comparativa con SmolLM2-1.7B se incluye solo como modelo base del que parte el entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: no es un modelo listo para producción; no se documentan pipeline, licencia ni idiomas, lo que impide evaluar su uso comercial.
-- Sesgos conocidos: no disponibles; al entrenarse sobre un corpus de 23 buckets no descrito, pueden existir sesgos de dominio no caracterizados.
-- Riesgo de alucinación: no aplica directamente a generación de texto, pero las predicciones de la hiperred pueden ser inexactas fuera de la distribución del pool de 1.000 tokenizadores.
-- Limitaciones de contexto: la configuración de entrenamiento usa 128 posiciones totales incluyendo BOS, muy por debajo de los contextos habituales de modelos de 1.700 millones.
-- Restricciones de licencia: la licencia no está declarada, por lo que no se puede asumir permiso para uso comercial ni redistribución.
-- Caveats para producción: el repositorio de 8,6 GB incluye checkpoints y reinicios; el puntero de reinicio más reciente requiere verificación de hashes. La monitorización en vivo apunta a una dirección IP local, no accesible públicamente.
-- Ausencia de benchmarks: no hay métricas publicadas que permitan comparar su rendimiento con alternativas.
+- No es un modelo de lenguaje utilizable para generación: es un artefacto de investigación con fines de medición y análisis.
+- La licencia no está declarada en la información disponible; no se puede asumir uso comercial sin consultar al autor.
+- El contexto de entrenamiento es de solo 128 posiciones, insuficiente para tareas de contexto largo.
+- El predictor está entrenado sobre un pool concreto de 1.000 tokenizadores y un corpus de 23 buckets; su generalización a tokenizadores o dominios fuera de ese pool no está validada.
+- El repositorio es muy grande (714,9 GB) y contiene múltiples checkpoints y reinicios; descargarlo completo puede no ser práctico.
+- No hay datos publicados de benchmarks, sesgos, alucinación ni evaluación multilingüe.
+- El endpoint de monitorización local citado en la model card (`http://100.84.104.59:1337/...`) es una dirección privada del entorno del autor y no es accesible públicamente.
+- La fecha de creación indicada (2026-11-16) es futura respecto a la fecha habitual de consulta; conviene verificar la vigencia del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cminst/anytok-hardness-predictor-20k
-- Monitorización local citada en la model card: http://100.84.104.59:1337/?run=anytok-hardness-training
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Plan de procedencia: `metadata/plan.json` dentro del repositorio
+- Código fijado: `source/` dentro del repositorio
+- Checkpoints y reinicios: `checkpoints/` dentro del repositorio

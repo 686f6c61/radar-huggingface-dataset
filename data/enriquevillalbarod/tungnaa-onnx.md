@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Tungnaa-onnx es un artefacto de modelo publicado en Hugging Face por el usuario enriquevillalbarod bajo licencia AFL-3.0. Por el nombre y el sufijo "onnx" se deduce que se distribuye en formato ONNX, orientado a inferencia portable mediante ONNX Runtime, aunque la model card no aporta ninguna confirmacion explicita sobre la arquitectura, el tamano ni el proposito del modelo.
+Tungnaa-onnx es un artefacto de modelo distribuido en formato ONNX por el usuario enriquevillalbarod en Hugging Face. El repositorio, de 2,3 GB, contiene pesos convertidos a ONNX y se publica bajo licencia Academic Free License 3.0 (AFL-3.0). La model card asociada no aporta informacion tecnica: unicamente declara la licencia, sin descripcion, arquitectura, datos de entrenamiento ni uso previsto.
 
-La informacion disponible es minima: no se especifica el pipeline, no se declaran idiomas soportados, no hay descargas ni interacciones registradas y la model card se limita a la linea de licencia. El repositorio fue creado y actualizado el 5 de noviembre de 2026, sin documentacion adicional, sin ficha tecnica y sin resultados de evaluacion.
+No se dispone de informacion sobre el modelo base del que procede la conversion, el pipeline asociado, los idiomas soportados ni el proposito del artefacto. El nombre "tungnaa" no corresponde a ninguna familia de modelos conocida, por lo que no es posible inferir su origen. El repositorio registra cero descargas y cero likes en el momento de la consulta, y las fechas de creacion y actualizacion (noviembre de 2026) no coinciden con el calendario habitual de publicaciones, lo que refuerza la falta de trazabilidad.
 
-En consecuencia, esta ficha recoge los unicos datos verificables (identificador, autor, licencia, formato y fechas) y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier uso en produccion requeriria una inspeccion directa de los archivos del repositorio y una validacion empirica por parte del integrador.
+Dada la ausencia total de documentacion, esta ficha recoge unicamente los metadatos verificables del repositorio y marca como "no disponible" cualquier dato que no pueda confirmarse. Cualquier evaluacion funcional requeriria inspeccionar directamente los ficheros ONNX y el grafo del modelo.
 
 ## Especificaciones tecnicas
 
@@ -16,36 +16,41 @@ En consecuencia, esta ficha recoge los unicos datos verificables (identificador,
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato ONNX; el autor no detalla variantes de cuantizacion) |
+| Tipos de cuantizacion | no disponible (formato ONNX; precision interna no documentada) |
 | Idiomas soportados | no disponible |
 | Licencia | AFL-3.0 (Academic Free License 3.0) |
-| Formato de pesos | ONNX (inferido del identificador del repositorio) |
+| Formato de pesos | ONNX |
+| Tamano del repositorio | 2,3 GB |
+| Pipeline declarado | no disponible |
+| Autor | enriquevillalbarod |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo: la model card no indica si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante. Tampoco se documenta el numero de parametros, la longitud de contexto nativa ni las caracteristicas del tokenizador.
+No disponible. La model card no describe la arquitectura del modelo original ni el proceso de conversion a ONNX. No se indica si se trata de un transformer, un modelo convolutional, un encoder o un componente auxiliar (tokenizador, extractor de caracteristicas o modelo de embeddings).
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del corpus, el idioma o idiomas de entrenamiento, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o ajuste supervisado. La unica innovacion tecnica deducible del identificador es la exportacion a ONNX, que facilita el despliegue en entornos con ONNX Runtime y potencialmente en hardware heterogeneo, pero el autor no documenta el proceso de exportacion, las opsets utilizadas ni las optimizaciones aplicadas.
+Tampoco hay informacion sobre el dataset de entrenamiento, el numero de tokens procesados, el uso de RLHF/DPO ni sobre posibles optimizaciones aplicadas durante la exportacion a ONNX (por ejemplo, fusión de operadores, cuantizacion dinamica o exportacion con opset concreto). El unico dato estructural cierto es el tamano del repositorio (2,3 GB), compatible con un modelo de varios cientos de millones de parametros en precision FP16/FP32, pero esta estimacion no puede confirmarse sin inspeccionar los tensores.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por el autor; no hay documentacion que describa la tarea para la que fue entrenado el modelo.
-- Razonamiento, codigo y matematicas: no disponible.
-- Vision, audio o multimodalidad: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el autor no declara idiomas.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Inferencia via ONNX Runtime: unica capacidad tecnicamente inferible del identificador y del formato del repositorio.
+- No se documenta ninguna capacidad funcional del modelo.
+- No consta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni razonamiento multi-paso.
+- No consta soporte multilingue declarado.
+- El unico dato tecnico relevante es el formato ONNX, que permite su ejecucion en runtimes compatibles (ONNX Runtime, TensorRT, OpenVINO) si el grafo es valido.
 
 ## Casos de uso
 
-- Despliegue en entornos ONNX Runtime: el formato del artefacto permite cargar el modelo con ONNX Runtime en servidores, contenedores o dispositivos edge, siempre que se valide previamente la arquitectura y las entradas y salidas esperadas inspeccionando los archivos del repositorio.
-- Integracion en pipelines de inferencia existentes: si el modelo resulta ser un transformer estandar exportado a ONNX, podria insertarse en un pipeline de procesamiento de lenguaje ya construido sobre ONNX Runtime, sustituyendo al modelo anterior tras una evaluacion comparativa.
-- Prototipado y experimentacion: al no haber benchmarks publicados, el caso de uso mas realista a corto plazo es la evaluacion interna por parte de un equipo que quiera determinar si el modelo es util para su dominio concreto.
-- Pruebas de portabilidad de hardware: el formato ONNX permite probar el mismo artefacto en CPU, GPU y aceleradores compatibles con ONNX Runtime, lo que facilita estudios de latencia y throughput en distintas plataformas.
-- Investigacion sobre modelos poco documentados: el repositorio puede servir como objeto de estudio para analizar practicas de publicacion en Hugging Face, aunque su valor cientifico es limitado sin model card detallada.
-- Base para fine-tuning: si la licencia AFL-3.0 se interpreta como permisiva para uso comercial (con las condiciones de la propia licencia), el modelo podria servir como punto de partida para ajuste fino, previa verificacion de que los pesos son utilizables y de que la arquitectura es compatible con las herramientas de entrenamiento habituales.
+No es posible recomendar casos de uso concretos sin conocer la tarea para la que fue entrenado el modelo. Los siguientes escenarios son genericos y solo aplicables si la inspeccion del grafo confirma que el artefacto implementa las funciones correspondientes:
+
+- Despliegue en entornos con ONNX Runtime: si el grafo es valido, el modelo puede ejecutarse en CPU o GPU mediante ONNX Runtime, lo que facilita su integracion en servicios ya estandarizados sobre este runtime.
+- Inferencia en dispositivos edge: el formato ONNX y un tamano de 2,3 GB permiten, en principio, su despliegue en hardware con recursos limitados, siempre que la precision y el grafo lo permitan.
+- Aceleracion con TensorRT u OpenVINO: la conversion a estos backends es directa desde ONNX, lo que podria reducir latencia en produccion si el modelo realiza una tarea conocida.
+- Integracion en pipelines de datos: si el artefacto es un extractor de caracteristicas o un modelo de embeddings, podria emplearse para indexacion semantica o clasificacion por lotes.
+- Prototipado rapido: util para quien necesite un artefacto ONNX de prueba en un entorno de desarrollo, sin garantias de calidad ni de soporte.
+- Evaluacion comparativa de runtimes: puede servir como banco de pruebas para medir throughput entre ONNX Runtime, TensorRT y OpenVINO, siempre que se conozca la tarea y las entradas esperadas.
+
+En todos los casos, la ausencia de documentacion obliga a validar el modelo antes de cualquier uso en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -53,29 +58,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del numero de parametros y de la cuantizacion, datos que el autor no publica.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no puede determinarse sin conocer el tamano del modelo.
-- Opciones de despliegue: ONNX Runtime es la opcion natural dado el formato del artefacto; otras opciones como vLLM, llama.cpp, Ollama o TGI no estan confirmadas y dependerian de la arquitectura real del modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un artefacto de 2,3 GB en FP16 requeriria al menos unos 3-4 GB de memoria para pesos y activaciones, pero esta cifra no puede confirmarse sin conocer el grafo y la precision real.
+- GPU recomendadas: no disponible. Cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 3060 en adelante) podria ejecutarlo si el modelo cabe en memoria.
+- Compatibilidad con GPU de consumo: probablemente si, dado el tamano del repositorio, pero no confirmado.
+- Opciones de despliegue: ONNX Runtime (CPU y GPU), TensorRT, OpenVINO, y potencialmente llama.cpp u Ollama solo si el modelo base fuese un LLM y existiese una conversion compatible, lo cual no consta.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El autor no publica informacion suficiente (arquitectura, parametros, contexto, benchmarks) para identificar modelos comparables de la misma categoria.
+No disponible. No es posible identificar modelos comparables sin conocer la arquitectura, el tamano y la tarea del artefacto. La unica comparacion factible seria con otras conversiones ONNX de la misma familia de modelos, que no se ha podido determinar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion sobre arquitectura, entrenamiento, datos, idiomas ni casos de uso previstos, lo que impide evaluar su idoneidad para cualquier aplicacion.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni descripcion del entrenamiento; debe asumirse un riesgo no cuantificado.
-- Sesgos conocidos: no documentados; al desconocerse los datos de entrenamiento no puede realizarse ninguna evaluacion de sesgo.
-- Limitaciones de contexto e idioma: no disponibles; se desconoce la ventana de contexto y los idiomas soportados.
-- Licencia AFL-3.0: es una licencia permisiva con condiciones especificas (incluye clausulas sobre patentes y requiere conservar avisos de copyright); conviene revisar su compatibilidad con el uso comercial previsto antes de desplegar el modelo.
-- Falta de traccion: cero descargas y cero likes en el momento de la consulta, lo que sugiere que el artefacto no ha sido validado por la comunidad.
-- Formato ONNX sin documentacion de exportacion: se desconoce la opset, las entradas y salidas exactas y si el grafo incluye preprocesado o solo el modelo; es imprescindible inspeccionar los archivos antes de integrarlo.
-- Sin garantias de mantenimiento: el repositorio no muestra actividad posterior a su creacion; no hay evidencia de que vaya a recibir actualizaciones o correcciones.
+- Ausencia total de model card tecnica: no hay descripcion, uso previsto, limitaciones ni datos de entrenamiento.
+- Trazabilidad nula: se desconoce el modelo base, el autor original y el proceso de conversion.
+- Riesgo de artefacto incompleto o no funcional: sin pipeline declarado ni ejemplos de uso, no puede verificarse que el grafo ONNX sea ejecutable.
+- Sesgos y alucinaciones: imposibles de evaluar sin documentacion ni pruebas.
+- Licencia AFL-3.0: permite uso comercial y modificacion, pero incluye clausulas de reciprocidad y de concesion de patentes que conviene revisar con atencion antes de integrar el modelo en productos. No es una licencia permisiva equivalente a Apache 2.0 o MIT.
+- Fechas de creacion y actualizacion inusuales (noviembre de 2026), lo que sugiere posibles errores de metadatos o publicaciones de prueba.
+- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
+- No apto para produccion sin auditoria previa del grafo, de los tensores y de la licencia.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/enriquevillalbarod/tungnaa-onnx
-- Licencia AFL-3.0 (texto de referencia): https://opensource.org/licenses/AFL-3.0
-- ONNX Runtime (documentacion oficial): https://onnxruntime.ai/docs/
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

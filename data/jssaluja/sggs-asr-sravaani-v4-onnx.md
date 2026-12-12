@@ -2,87 +2,94 @@
 
 ## Resumen
 
-SGGS ASR SraVaani V4 ONNX int8 es un modelo de reconocimiento automatico del habla (ASR) especializado en punyabi, concretamente en la variante gurmukhi empleada en el Shri Guru Granth Sahib (SGGS), el texto sagrado del sijismo. Lo desarrolla el usuario independiente jssaluja y se distribuye como exportacion ONNX cuantizada dinamicamente a int8, lista para ejecutarse en CPU mediante ONNX Runtime. El modelo deriva de un checkpoint promediado (epochs 17-21) de un ajuste fino CTC sobre el modelo base ARTPARK-IISc/SraVaani-1.0.
+sggs-asr-sravaani-v4-onnx es un modelo de reconocimiento automatico del habla (ASR) para punyabi en escritura gurmuji, publicado por el usuario jssaluja en Hugging Face. Se trata de una exportacion a ONNX con cuantizacion dinamica int8 del checkpoint promediado del modelo `jssaluja/sravaani-sggs-ncer-train-210202-epochs-21-test-2246`, que a su vez es un ajuste fino unicamente con cabeza CTC del modelo base ARTPARK-IISc/SraVaani-1.0, equipado con un vocabulario SentencePiece de 512 piezas orientado a texto de Gurbani (el corpus del Guru Granth Sahib).
 
-El problema que aborda es la transcripcion automatica de recitaciones y lecturas de Gurbani, un dominio linguistico muy especifico con vocabulario arcaico y pronunciacion particular que los modelos ASR generalistas no cubren bien. Al publicarse en formato ONNX int8, el modelo prioriza la portabilidad y el despliegue sin GPU, con un repositorio de apenas 0,6 GB.
+El modelo resuelve un problema muy concreto: la transcripcion de audio religioso en punyabi, incluyendo recitaciones (paath) y cantos devocionales (kirtan), con un vocabulario adaptado a la ortografia y terminologia de las escrituras sijs. El encoder de SraVaani produce 12,5 fotogramas por segundo y el grafo ONNX incluye el frontend de audio, el encoder y la cabeza CTC, de modo que la inferencia se realiza en un unico paso sobre CPU.
 
-La relevancia actual es acotada pero clara: ofrece una pieza reutilizable para proyectos de digitalizacion, busqueda y accesibilidad de textos sikhs, con una interfaz de inferencia documentada de forma explicita (entradas, salidas y procedimiento de decodificacion). No se dispone de informacion publica sobre arquitectura interna, numero de parametros ni volumen de entrenamiento.
+Su relevancia practica radica en el formato: un unico fichero ONNX de aproximadamente 641 MB (0,6 GB de repositorio) cuantizado dinamicamente en int8, pensado para ejecutarse en CPU sin GPU, lo que facilita su despliegue en entornos con recursos limitados. El modelo es puramente acustico: no incorpora decodificacion con modelo de lenguaje ni alineamiento forzado, y sus metricas publicadas corresponden al checkpoint PyTorch original, no a la exportacion int8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CTC sobre modelo base SraVaani-1.0 (detalle de capas no disponible) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer encoder CTC (basado en ARTPARK-IISc/SraVaani-1.0), exportado a ONNX |
+| Parametros totales | no disponible (pesos int8 de 641.036.230 bytes) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa un clip de audio por llamada) |
-| Tipos de cuantizacion | int8 dinamica (ONNX Runtime) |
-| Idiomas soportados | pa, pan (punyabi, escritura gurmukhi) |
+| Longitud de contexto | no disponible (audio mono a 16.000 Hz, entrada de longitud variable `[1, samples]`) |
+| Tipos de cuantizacion | int8 dinamica sobre operadores MatMul |
+| Idiomas soportados | punyabi (pa, pan), escritura gurmuji |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (.int8.onnx), tokenizador SentencePiece (bpe.model) |
+| Formato de pesos | ONNX (`.int8.onnx`) + tokenizador SentencePiece (`bpe.model`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportacion ONNX de un checkpoint PyTorch que promedia las epochs 17 a 21 de un ajuste fino con perdida CTC sobre ARTPARK-IISc/SraVaani-1.0. La cabeza de salida emite 513 clases: 512 tokens del vocabulario SentencePiece mas un ID de blank (512). El grafo recibe PCM mono float32 a 16 kHz con forma [1, samples] y la longitud en muestras como int64[1], y devuelve log_probs junto con out_len (numero de frames validos). La decodificacion es greedy: argmax sobre clases en frames validos, colapso de IDs duplicados consecutivos, eliminacion del blank y decodificacion con bpe.model.
+El modelo es un encoder transformer con cabeza CTC, derivado de ARTPARK-IISc/SraVaani-1.0, ajustado con un vocabulario SentencePiece de 512 piezas especifico de Gurbani y una cabeza CTC de 513 clases (el ID de blank es 512, el ultimo). El grafo ONNX integra el frontend de audio, el encoder y la cabeza CTC; acepta PCM mono float32 a 16.000 Hz como tensor `audio` de forma `[1, samples]` y una longitud `audio_len` de tipo int64, y devuelve `log_probs` (puntuaciones CTC por fotograma) y `out_len` (numero de fotogramas validos). El encoder emite 12,5 fotogramas por segundo.
 
-No se detalla en la informacion disponible la composicion del dataset de entrenamiento, el numero de horas de audio, ni si hubo etapas de refinamiento adicionales mas alla del ajuste CTC. El autor advierte que las tasas de error reportadas en la model card del checkpoint PyTorch original corresponden al conjunto de desarrollo de ese checkpoint y no constituyen mediciones del fichero ONNX cuantizado. La exportacion se realizo con el script export_sravaani_onnx.py del repositorio gurbani-asr-tools.
+El ajuste fino se realizo sobre el repositorio de entrenamiento `sravaani-sggs-ncer-train-210202-epochs-21-test-2246`, promediando los checkpoints de las epocas 17 a 21. No se detalla en la informacion disponible el volumen de tokens de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en ASR). La exportacion aplica cuantizacion dinamica int8 sobre las MatMul, orientada a inferencia en CPU. El modelo es exclusivamente acustico: no realiza decodificacion con modelo de lenguaje ni alineamiento forzado, y no calcula marcas de tiempo por palabra.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en punyabi (gurmukhi) con salida a nivel de subpalabra mediante SentencePiece de 512 piezas.
-- Decodificacion CTC greedy integrada en el flujo de inferencia (argmax, colapso de duplicados, eliminacion de blank).
-- Ejecucion en CPU mediante ONNX Runtime, sin requerir GPU.
-- Procesamiento de un clip de audio por llamada de inferencia (no soporta streaming ni lotes multiples en el grafo documentado).
-- Entrada estandarizada a 16 kHz mono float32, lo que facilita la integracion con pipelines de audio convencionales.
-- No se documentan capacidades de tool calling, agentes, vision, audio multimodal ni modo de razonamiento extendido.
+- Reconocimiento automatico del habla en punyabi (gurmuji) sobre audio mono a 16.000 Hz.
+- Transcripcion de recitaciones religiosas (paath) y cantos devocionales (kirtan) gracias al vocabulario SentencePiece de 512 piezas adaptado a Gurbani.
+- Decodificacion CTC codiciosa (argmax por fotograma con colapso de repeticiones y eliminacion del blank 512), tal como se documenta en el ejemplo de inferencia.
+- Inferencia en CPU mediante onnxruntime con el proveedor `CPUExecutionProvider`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio mas alla de la transcripcion.
+- No realiza decodificacion con modelo de lenguaje ni alineamiento forzado; no genera marcas de tiempo.
 
 ## Casos de uso
 
-- Transcripcion de recitaciones de Gurbani: el modelo convierte audio de lecturas del Shri Guru Granth Sahib en texto gurmukhi, aprovechando el ajuste especifico sobre este dominio frente a ASR generalistas.
-- Digitalizacion de archivos sonoros religiosos: permite generar transcripciones buscables de grabaciones historicas de kirtan o paath para su catalogacion en archivos digitales.
-- Accesibilidad para personas con discapacidad auditiva: subtitulado de retransmisiones de ceremonias sikhs en comunidades y templos (gurdwaras).
-- Herramientas de estudio y consulta: indexacion de audio por versos para localizar pasajes concretos dentro de largas grabaciones mediante busqueda sobre la transcripcion.
-- Despliegue en entornos sin GPU: al ser ONNX int8, puede ejecutarse en servidores modestos, mini-PC o dispositivos edge donde no hay acelerador grafico disponible.
-- Prototipado e investigacion en ASR de bajos recursos: sirve como punto de partida o referencia para experimentos con lenguas de bajos recursos como el punyabi, dado su formato abierto de pesos ONNX.
-- Integracion en aplicaciones moviles o de escritorio: el tamano reducido del repositorio (0,6 GB) y el runtime ONNX facilitan empaquetar el modelo en clientes ligeros.
+- Transcripcion de recitaciones de Gurbani: el modelo convierte audio de paath en texto gurmuji, aprovechando el vocabulario especifico y las metricas de WER 0,1198 y CER 0,0359 reportadas en el conjunto de desarrollo de paath (1.569 filas).
+- Archivo y digitalizacion de grabaciones de kirtan: permite generar transcripciones de cantos devocionales, un dominio donde el WER sube a 0,1928 y el CER a 0,0792, por lo que resulta adecuado como primer borrador sujeto a revision.
+- Despliegue en servidores sin GPU: al ser un ONNX int8 de 641 MB ejecutable con onnxruntime en CPU, encaja en entornos de bajo coste o en el borde (edge) donde no hay acelerador disponible.
+- Herramientas de accesibilidad para comunidades punyabihablantes: subtitulado o transcripcion de contenido religioso para personas con dificultades auditivas, con la advertencia de que la salida debe contrastarse con el texto real de Gurbani.
+- Indexacion y busqueda de sermonos y discursos: transcribir audio para alimentar un indice de texto que permita busqueda posterior por fragmentos, asumiendo que no se obtienen marcas de tiempo.
+- Investigacion en ASR de bajos recursos: sirve como punto de partida o referencia para experimentos con punyabi y dominios religiosos, dado que el modelo base y el repositorio de entrenamiento son publicos.
+- Filtrado de audio musical: en el conjunto de validacion solo musica, el checkpoint PyTorch emitio texto en 4 de 117 clips, lo que permite usar el modelo para descartar segmentos no hablados en pipelines de preprocesado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte explicitamente que las tasas de error del checkpoint PyTorch de origen no deben interpretarse como mediciones de este fichero ONNX cuantizado.
+Las metricas publicadas corresponden al checkpoint PyTorch promediado, no a la exportacion int8 ONNX.
+
+| Conjunto | Filas | WER | CER | CCER | NCER |
+|---|---|---|---|---|---|
+| Desarrollo global | 2.246 | 0,1302 | 0,0421 | 0,0480 | 0,0305 |
+| Kirtan | 677 | 0,1928 | 0,0792 | 0,0881 | 0,0821 |
+| Paath | 1.569 | 0,1198 | 0,0359 | 0,0411 | 0,0217 |
+
+En el conjunto de validacion solo musica, el checkpoint PyTorch emitio texto en 4 de 117 clips. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de un modelo ASR, ni mediciones de la exportacion int8.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica para el uso previsto; el modelo esta disenado para CPU via ONNX Runtime. El fichero int8 ocupa una fraccion del repositorio de 0,6 GB.
-- GPU recomendadas: no disponibles; no se documenta ejecucion en GPU para este export.
-- GPU de consumo: irrelevante para el flujo documentado, que es CPU-first.
-- Opciones de despliegue: ONNX Runtime (CPU) con el fichero sggs-asr-sravaani-v4.int8.onnx y el tokenizador bpe.model. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo ASR).
-- Latencia y throughput: no disponibles. La model card indica usar un clip por llamada, sin datos de rendimiento medidos.
+- VRAM: no aplica para inferencia en CPU; el fichero ONNX ocupa aproximadamente 641 MB en disco y en memoria.
+- GPU recomendadas: no disponibles; el modelo esta disenado para `CPUExecutionProvider`. Podria ejecutarse en GPU mediante onnxruntime con proveedores CUDA, pero no se documenta ni se han publicado mediciones.
+- GPU de consumo: irrelevante para el caso de uso previsto, ya que la inferencia objetivo es en CPU.
+- Opciones de despliegue: onnxruntime (Python), con dependencias `huggingface_hub`, `onnxruntime`, `sentencepiece`, `soundfile`, `scipy` y `numpy`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Formato | Licencia | Notas |
+| Modelo | Tipo | Idiomas | Contexto/entrada | Licencia | Formato |
 |---|---|---|---|---|---|
-| jssaluja/sggs-asr-sravaani-v4-onnx | ASR CTC, int8 | pa, pan | ONNX | no disponible | Export cuantizado CPU-first |
-| jssaluja/sravaani-sggs-ncer-train-210202-epochs-21-test-2246 | ASR CTC | pa, pan | PyTorch | no disponible | Checkpoint de origen, con tasas de error en dev |
-| ARTPARK-IISc/SraVaani-1.0 | ASR (modelo base) | no disponible en la informacion | no disponible | no disponible | Base sobre la que se ajusta el modelo |
+| sggs-asr-sravaani-v4-onnx | ASR CTC transformer (ONNX int8) | pa, pan (gurmuji) | audio 16 kHz longitud variable | no disponible | ONNX + SentencePiece |
+| ARTPARK-IISc/SraVaani-1.0 | ASR (modelo base) | multiple indio (segun model card) | no disponible | no disponible | pesos PyTorch |
+| jssaluja/sravaani-sggs-ncer-train-210202-epochs-21-test-2246 | ASR CTC ajustado (checkpoint fuente) | pa, pan | audio 16 kHz | no disponible | pesos PyTorch |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa; la unica referencia son las metricas del checkpoint fuente recogidas en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial ni las condiciones de redistribucion; conviene contactar con el autor antes de integrarlo en produccion.
-- Las metricas de error del checkpoint PyTorch original no son validas para este fichero ONNX int8; la cuantizacion puede degradar la precision y no se han publicado mediciones propias.
-- Dominio muy restringido: entrenado para Gurbani en gurmukhi; el rendimiento fuera de ese registro linguistico o en punyabi conversacional es incierto.
-- Una sola llamada procesa un unico clip; no hay soporte documentado de streaming ni de lotes.
-- Riesgo de alucinacion y errores de transcripcion inherente a los modelos CTC, especialmente con audio ruidoso, acentos no vistos o solapamiento de voces.
-- No se documentan sesgos especificos, pero al tratarse de un corpus religioso cabe esperar sesgo hacia el vocabulario y la pronunciacion de ese dominio.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: poca validacion externa y escasa trazabilidad de calidad.
-- El repositorio no incluye informacion sobre procedencia del dataset ni evaluacion independiente.
+- La salida es texto acustico en bruto y debe contrastarse con el texto real de Gurbani antes de mostrarse a usuarios; el propio autor lo advierte.
+- Las metricas publicadas pertenecen al checkpoint PyTorch, no a la exportacion int8; el impacto de la cuantizacion en la precision no se ha medido.
+- El modelo no realiza decodificacion con modelo de lenguaje ni alineamiento forzado, y no genera marcas de tiempo por palabra.
+- Rendimiento degradado en kirtan (WER 0,1928) frente a paath (WER 0,1198), por lo que el dominio musical es mas propenso a errores.
+- Emite texto espurio en algunos clips puramente musicales (4 de 117 en validacion), lo que exige filtrado posterior en pipelines de produccion.
+- Licencia no disponible: no puede confirmarse el uso comercial sin consultar al autor.
+- Solo cubre punyabi en gurmuji; no soporta otros idiomas ni escrituras.
+- No se detallan sesgos conocidos, composicion del dataset ni riesgos de alucinacion mas alla de la naturaleza del decodificado CTC.
+- El modelo esta pensado para CPU; no hay datos de latencia ni throughput para planificar capacidad en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jssaluja/sggs-asr-sravaani-v4-onnx
-- Checkpoint de origen (PyTorch): https://huggingface.co/jssaluja/sravaani-sggs-ncer-train-210202-epochs-21-test-2246
-- Revision concreta del checkpoint promediado: https://huggingface.co/jssaluja/sravaani-sggs-ncer-train-210202-epochs-21-test-2246/tree/807fea5c62f431c8b6c34e62175997c65c19c2e2
-- Modelo base SraVaani-1.0: https://huggingface.co/ARTPARK-IISc/SraVaani-1.0
-- Script de exportacion a ONNX: https://github.com/jsaluja/gurbani-asr-tools/blob/main/export_sravaani_onnx.py
+- Repositorio de entrenamiento (checkpoint fuente): https://huggingface.co/jssaluja/sravaani-sggs-ncer-train-210202-epochs-21-test-2246/tree/807fea5c62f431c8b6c34e62175997c65c19c2e2
+- Modelo base: https://huggingface.co/ARTPARK-IISc/SraVaani-1.0

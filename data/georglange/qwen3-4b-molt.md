@@ -2,104 +2,90 @@
 
 ## Resumen
 
-georglange/qwen3-4b-molt es un repositorio de pesos finales de MOLT (sparse mixtures of linear transforms, mezclas dispersas de transformaciones lineales) entrenadas de forma independiente sobre las capas MLP del modelo Qwen3-4B de Alibaba. Conviene subrayarlo desde el principio: no es un modelo de lenguaje generativo, sino un conjunto de artefactos de interpretabilidad mecanicista que descomponen la computacion interna de las capas MLP del modelo objetivo.
+Qwen3-4B MOLT es un conjunto de pesos derivados de Qwen/Qwen3-4B, publicado por el usuario georglange bajo el repositorio georglange/qwen3-4b-molt. No se trata de un modelo de lenguaje autónomo, sino de 36 checkpoints independientes —uno por cada capa MLP del modelo base— que implementan mezclas dispersas de transformaciones lineales (MOLT, *mixtures of linear transforms*) entrenadas para sustituir la salida de las capas MLP originales. El objetivo es de interpretabilidad mecanicista: descomponer el cómputo de cada capa en un conjunto finito de transformaciones rastreables y puntuables.
 
-El repositorio contiene 30 capas completadas, numeradas en base cero (0 a 28 y 30), cada una entrenada durante 100.000 pasos. Cada capa se almacena en su propia carpeta con `checkpoint.safetensors` y `config.json`, ocupa aproximadamente 4,22 GB y el total del repositorio ronda los 126,62 GB. Cada checkpoint incluye pesos y sesgo del encoder, matrices de transformacion de bajo rango, umbrales JumpReLU y estadisticas de normalizacion de entrada y salida, sin estados de optimizador ni de scheduler.
+Cada checkpoint contiene únicamente pesos y buffers necesarios (codificador, matrices de bajo rango, umbrales JumpReLU y estadísticas de normalización), sin estados de optimizador ni del bucle de entrenamiento. En total son 2.480 transformaciones por capa, con rangos de 512, 256, 128, 64 y 32, entrenadas durante 100.000 pasos por capa sobre UltraChat 200k. El repositorio ocupa unos 151,94 GB en safetensors FP32, lo que refleja su naturaleza de artefacto de investigación más que de modelo desplegable.
 
-Su relevancia es acotada pero clara para quien investiga interpretabilidad en modelos open source: ofrece una descomposicion dispersa de las activaciones del MLP de Qwen3-4B entrenada sobre UltraChat 200k, complementaria a los sparse autoencoders y transcoders clasicos. La formacion de entrada se toma antes de la normalizacion posterior a la atencion y el objetivo es la salida cruda del MLP, una eleccion que condiciona como deben interpretarse los features obtenidos.
+Su relevancia es acotada pero específica: permite a investigadores en interpretabilidad sustituir capas de Qwen3-4B por versiones dispersas y analizar qué transformaciones se activan ante cada entrada, con explicaciones automáticas y puntuaciones Delphi ya publicadas para las 89.280 transformaciones. No está pensado para inferencia directa ni para uso en producción como generador de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MOLT (sparse mixture of linear transforms) sobre las capas MLP de Qwen3-4B; 2.480 transformaciones por capa, N=80, rangos 512/256/128/64/32 |
-| Parametros totales | no disponible (el autor no declara recuento; cada capa pesa ~4,22 GB y el total ~126,62 GB) |
-| Parametros activos | no aplicable (artefacto de interpretabilidad, no un MoE desplegable) |
-| Longitud de contexto | no aplicable (opera sobre activaciones por capa; no genera texto) |
-| Tipos de cuantizacion | no aplicable (pesos aprendidos en FP32; buffers de normalizacion en FP32 o BF16) |
-| Idiomas soportados | en (entrenado sobre UltraChat 200k en ingles; el autor no declara otros idiomas) |
+| Arquitectura | Mezcla dispersa de transformaciones lineales (MOLT) sobre capas MLP de Qwen3-4B; 2.480 transformaciones por capa, N=80, rangos 512/256/128/64/32 |
+| Parametros totales | no disponible (el modelo base Qwen3-4B tiene 4B; el artefacto MOLT no declara recuento agregado) |
+| Parametros activos | no disponible (dispersión objetivo del 80 % vía coeficiente de sparsity, sin recuento de activos publicado) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3-4B, no declarada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos aprendidos en FP32; buffers en FP32 o BF16) |
+| Idiomas soportados | en |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`checkpoint.safetensors` por capa) mas `config.json` |
-| Capas incluidas | 30 capas (0-28 y 30), numeracion base cero; se excluyen las no finalizadas |
-| Pasos de entrenamiento | 100.000 por capa |
-| Dataset de entrenamiento | HuggingFaceH4/ultrachat_200k, particion `train_sft`, con la plantilla de chat nativa |
-| Modelo objetivo | Qwen/Qwen3-4B |
-| Tamano del repositorio | ~126,62 GB (~4,22 GB por capa) |
-| Nombres de tensores | coinciden con `Molt.state_dict()` (sin el prefijo `model.` de Lightning) |
+| Formato de pesos | safetensors (un checkpoint.safetensors y un config.json por capa) |
 
 ## Arquitectura y entrenamiento
 
-Cada capa del artefacto es una MOLT, es decir, una mezcla dispersa de transformaciones lineales con 2.480 transformaciones por capa, parametro N=80 y rangos de 512, 256, 128, 64 y 32. La dispersion se controla mediante umbrales JumpReLU y un coeficiente de dispersion con pico de 7,5e-5, con un rampa de esparsidad a lo largo del 80% del entrenamiento. La entrada se toma antes de la normalizacion posterior a la atencion y el objetivo de reconstruccion es la salida cruda del MLP de la capa correspondiente.
+La arquitectura MOLT sustituye la salida de cada capa MLP por una mezcla dispersa de transformaciones lineales de bajo rango. Cada capa contiene 2.480 transformaciones con rangos de 512, 256, 128, 64 y 32, organizadas en N=80 componentes, con un codificador que asigna pesos de mezcla, umbrales JumpReLU para inducir dispersión y matrices de bajo rango como transformaciones. La entrada se toma antes de la normalización post-atención y el objetivo de entrenamiento es la salida MLP cruda del Qwen3-4B original.
 
-El entrenamiento se realiza por capas de forma independiente, con una tasa de aprendizaje de 4e-5 y un decaimiento de la misma durante el 20% final. Los datos son la particion `train_sft` de UltraChat 200k, procesada con la plantilla de chat nativa. Los checkpoints conservan exactamente los valores y dtypes originales: los pesos aprendidos quedan en FP32 y los buffers de normalizacion mantienen su dtype guardado (FP32 o BF16). No se incluyen estados de optimizador, de scheduler ni del bucle de entrenamiento, por lo que los checkpoints son aptos para inferencia y analisis, no para reanudar el entrenamiento. La implementacion de referencia esta en el repositorio `crosslayer-transcoder`.
+El entrenamiento se realizó de forma independiente por capa (las 36 capas, numeradas de 0 a 35, con 100.000 pasos cada una) sobre el split `train_sft` de HuggingFaceH4/ultrachat_200k usando la plantilla de chat nativa. La receta emplea learning rate 4e-5, coeficiente de sparsity pico de 7,5e-5, rampa de dispersión durante el 80 % del entrenamiento y decaimiento del learning rate en el 20 % final. No se menciona RLHF ni DPO; el proceso es un ajuste supervisado de destilación de la capa MLP original. Los pesos se guardan en FP32 y los buffers de normalización conservan su dtype original (FP32 o BF16).
 
 ## Capacidades
 
-- Descomposicion dispersa de activaciones: reconstruye la salida del MLP de Qwen3-4B a partir de la activacion previa a la normalizacion posterior a la atencion, usando un diccionario de 2.480 transformaciones por capa.
-- Extraccion de features interpretables: los umbrales JumpReLU permiten seleccionar que componentes de la mezcla se activan para una entrada dada, facilitando el analisis de features latentes.
-- Analisis por capa: al entrenarse de forma independiente, cada capa puede estudiarse de manera aislada sin cargar el conjunto completo.
-- Normalizacion reproducible: se preservan las estadisticas de normalizacion de entrada y salida, lo que permite reproducir el mismo preprocesado sobre nuevas activaciones.
-- Generacion de texto: no aplicable. El artefacto no produce texto, solo transforma activaciones del modelo objetivo.
-- Tool calling / function calling: no aplicable.
-- Soporte de agentes y razonamiento multi-paso: no aplicable.
-- Capacidades multilingues: no aplicable (entrenado sobre datos en ingles).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- No es un modelo generativo autónomo: no produce texto por sí mismo ni se carga como modelo de lenguaje estándar.
+- Sustitución de capas MLP de Qwen3-4B por mezclas dispersas de transformaciones lineales, capa a capa.
+- Análisis de activaciones: permite identificar qué transformaciones de las 2.480 por capa se activan ante una entrada concreta.
+- Interpretabilidad mecanicista: explicaciones automáticas y cuatro puntuaciones Delphi para las 89.280 transformaciones, publicadas en un dataset aparte.
+- Evaluación sobre una muestra compartida de 10 millones de tokens de UltraChat.
+- Compatibilidad con el state_dict de la implementación Molt del repositorio crosslayer-transcoder.
+- Soporte multilingüe: limitado a inglés (`en`) según los metadatos.
+- Tool calling, agentes, visión, audio y modo thinking: no disponibles en este artefacto.
 
 ## Casos de uso
 
-- Interpretabilidad mecanicista del MLP de Qwen3-4B: cargar la MOLT de una capa concreta y examinar que transformaciones se activan ante un conjunto de prompts, para identificar features latentes asociados a conceptos concretos.
-- Analisis de features monosemanticos: aprovechar la dispersion y los umbrales JumpReLU para aislar componentes poco correlacionados y estudiar si corresponden a conceptos interpretables.
-- Auditoria de comportamiento: proyectar activaciones de prompts delicados sobre el diccionario de features para localizar direcciones internas asociadas a sesgos o contenidos problematicos.
-- Experimentos de steering: manipular las activaciones reconstruidas por la MOLT para estudiar como cambia la salida del modelo, como paso previo a tecnicas de control de comportamiento.
-- Comparacion de tecnicas de diccionarios: contrastar la descomposicion MOLT frente a sparse autoencoders y transcoders sobre las mismas activaciones, con vistas a evaluar que metodo obtiene mejor reconstruccion y esparsidad.
-- Reproduccion de la receta: reutilizar los hiperparametros publicados (lr 4e-5, coeficiente de dispersion 7,5e-5, rampa al 80%, decaimiento final al 20%) para entrenar artefactos equivalentes sobre otras capas o modelos.
-- Investigacion educativa: usar una unica capa completa (unos 4,22 GB) como caso de estudio en cursos o talleres de interpretabilidad, sin necesidad de manejar los 126,62 GB del repositorio.
-- Estudio cross-layer: emplear las 30 capas disponibles para analizar como evolucionan los features del MLP a lo largo de la profundidad del modelo.
+- Investigación en interpretabilidad mecanicista: cargar el checkpoint de una capa concreta y analizar la distribución de activaciones de las transformaciones ante prompts controlados, aprovechando que cada capa está entrenada de forma independiente.
+- Auditoría de circuitos MLP: sustituir la MLP de Qwen3-4B por su versión MOLT y comparar la salida con la original para localizar qué transformaciones explican comportamientos específicos.
+- Estudio de dispersión: variar la entrada y medir cuántas transformaciones superan el umbral JumpReLU, usando la rampa de sparsity documentada como referencia de calibración.
+- Replicación de experimentos: reentrenar o verificar la receta (learning rate 4e-5, coeficiente 7,5e-5, 100.000 pasos) con el código de crosslayer-transcoder sobre UltraChat 200k.
+- Docencia y divulgación: usar los checkpoints y las explicaciones Delphi como material didáctico sobre descomposición de cómputo en transformers.
+- Evaluación de explicaciones automáticas: contrastar las explicaciones publicadas en georglange/qwen3-4b-molt-interpretations con anotaciones humanas sobre la muestra de 10 millones de tokens.
+- Desarrollo de métodos de atribución: emplear las transformaciones etiquetadas como banco de pruebas para nuevas métricas de interpretabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas de reconstruccion (por ejemplo, perdida L2 o fraccion de varianza explicada), de esparsidad media por capa, ni comparaciones cuantitativas con sparse autoencoders u otros transcoders. Tampoco se documentan tiempos de entrenamiento ni de inferencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia por capa individual: requiere cargar Qwen3-4B (aproximadamente 8 GB en BF16) mas un checkpoint MOLT (~4,22 GB en FP32). Se estiman del orden de 12 a 13 GB de VRAM para procesar una capa cada vez.
-- Conjunto completo: los ~126,62 GB de checkpoints mas los ~8 GB del modelo base suman unos 135 GB, lo que exige offload a CPU, almacenamiento rapido o reparto entre varias GPU.
-- GPU consumer: una RTX 4090 de 24 GB puede alojar el modelo base y una o dos capas simultaneamente; el conjunto completo no cabe en una sola GPU consumer.
-- GPU de datacenter: para analizar varias capas en paralelo conviene una A100 de 80 GB o una H100 de 80 GB, y para el conjunto completo varias unidades o servidores con mucha memoria.
-- Opciones de despliegue: no es compatible con motores de inferencia de LLM como vLLM, llama.cpp, Ollama o TGI, porque no es un modelo generativo. La carga se realiza con `huggingface_hub` y `safetensors`, y la implementacion de referencia esta en el repositorio `crosslayer-transcoder`.
-- Latencia y throughput: no disponibles. No hay datos publicados sobre coste de reconstruccion por activacion.
+- VRAM estimada: cada checkpoint de capa ocupa aproximadamente 4,22 GB en FP32; cargar una sola capa requiere al menos unos 5-6 GB de VRAM contando overhead. Cargar las 36 capas completas (unos 151,94 GB) exige agregación de memoria muy superior a una GPU única.
+- GPU recomendadas: para una capa individual, RTX 4090 (24 GB) o A100 40 GB son suficientes; para análisis multi-capa o comparación con el modelo base, se requieren A100 80 GB o H100 con offload a CPU.
+- Cabe en GPU de consumo: sí, una capa por vez en GPUs de 8-24 GB; el conjunto completo no.
+- Opciones de despliegue: carga directa con `safetensors.torch.load_file` y la implementación Molt de crosslayer-transcoder; no aplica vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje servible.
+- Latencia y throughput: no disponibles; el coste relevante es el de carga desde disco (151,94 GB) y el de ejecución de la mezcla dispersa, no publicado.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados cuantitativos para comparar. La tabla siguiente contrasta la clase de artefacto, no cifras de rendimiento.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| georglange/qwen3-4b-molt | Checkpoints MOLT de interpretabilidad sobre Qwen3-4B | no disponible (36 capas de ~4,22 GB) | no disponible | no disponible | Hugging Face, 0 descargas |
+| Qwen/Qwen3-4B | Modelo de lenguaje base | 4B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face (modelo base referenciado) |
+| Alternativas de interpretabilidad tipo transcoder | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Caracteristica | MOLT (este repositorio) | Sparse autoencoder (SAE) | Transcoder |
-|---|---|---|---|
-| Que descompone | Entrada al MLP y salida del MLP de Qwen3-4B | Activaciones de una capa concreta | Activacion de entrada y salida de un submodulo (por ejemplo, MLP) |
-| Granularidad | 30 capas del modelo objetivo | Habitualmente una capa por artefacto | Habitualmente una capa o submodulo |
-| Dispersion | Umbrales JumpReLU con coeficiente 7,5e-5 | Tipicamente L1 o JumpReLU, variable por implementacion | Variable por implementacion |
-| Formato de pesos | safetensors, FP32 | safetensors, FP32 (habitual) | safetensors, FP32 (habitual) |
-| Licencia | no disponible | depende del autor | depende del autor |
-| Datos cuantitativos comparables | no disponibles | no disponibles en esta ficha | no disponibles en esta ficha |
-
-No se identifican en la informacion proporcionada modelos concretos de la misma categoria con los que establecer una comparacion cifrada.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con otros artefactos de interpretabilidad; los datos del modelo base Qwen3-4B no se detallan en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no puede confirmarse si se permite el uso comercial ni bajo que condiciones. Conviene contactar con el autor antes de cualquier uso en produccion.
-- No es un modelo generativo: no acepta prompts de chat ni produce texto; cualquier expectativa de ese tipo es un error de uso.
-- Cobertura parcial: solo se incluyen 30 capas (0-28 y 30). Las capas no finalizadas quedan excluidas, por lo que el analisis cross-layer no cubre toda la profundidad del modelo objetivo.
-- Dependencia de Qwen3-4B: los artefactos solo tienen sentido junto al modelo base para el que fueron entrenados; no son transferibles directamente a otros modelos.
-- Idioma: los datos de entrenamiento son en ingles (UltraChat 200k), por lo que el comportamiento sobre otros idiomas no esta caracterizado.
-- Sin estados de entrenamiento: los checkpoints no contienen estados de optimizador ni de scheduler, de modo que no permiten reanudar el entrenamiento.
-- Tamano elevado: 126,62 GB en total y FP32 por capa, lo que encarece el almacenamiento y la carga.
-- Riesgo de sobreinterpretacion: sin metricas publicadas de reconstruccion o esparsidad, no puede validarse la fidelidad de los features extraidos.
-- Sin validacion comunitaria: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe verificacion externa de resultados.
-- Fechas del repositorio: las marcas temporales indican creacion y actualizacion en septiembre de 2026, dato que conviene verificar en la pagina del modelo.
+- No es un modelo desplegable: no genera texto de forma autónoma y no debe presentarse como sustituto de Qwen3-4B en producción.
+- Licencia no declarada: la ausencia de licencia impide asumir permisos de uso comercial; es necesario contactar con el autor antes de cualquier uso más allá de investigación.
+- Idiomas: solo inglés según los metadatos; no hay evidencia de comportamiento en castellano.
+- Sesgos: hereda los sesgos de UltraChat 200k y del modelo base Qwen3-4B, no evaluados en la model card.
+- Riesgo de alucinación: no aplica directamente al artefacto, pero las explicaciones automáticas y las puntuaciones Delphi pueden ser incorrectas o incompletas y no han sido validadas de forma independiente.
+- Tamaño: 151,94 GB en FP32 dificulta su manejo; no se ofrecen versiones cuantizadas.
+- Estado de entrenamiento: cada capa se entrenó de forma independiente, por lo que no hay garantía de coherencia entre capas si se combinan.
+- Repositorio con 0 descargas y 2 likes: sin validación comunitaria ni reportes de uso.
+- Fecha de creación futura en los metadatos (2026-09-28): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/georglange/qwen3-4b-molt
-- Modelo objetivo Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Repositorio de implementacion (crosslayer-transcoder): https://github.com/Goreg12345/crosslayer-transcoder
-- Dataset de entrenamiento UltraChat 200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset de explicaciones y puntuaciones: https://huggingface.co/datasets/georglange/qwen3-4b-molt-interpretations
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Implementación y entrenamiento: https://github.com/Goreg12345/crosslayer-transcoder
+- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k

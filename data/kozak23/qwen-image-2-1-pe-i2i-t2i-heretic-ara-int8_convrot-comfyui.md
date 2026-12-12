@@ -2,47 +2,50 @@
 
 ## Resumen
 
-Qwen-Image-2.1-PE-I2I-T2I-Heretic-ARA-int8_convrot-ComfyUI es una publicacion derivada (fine-tune y cuantizacion) del modelo Qwen-Image-2.1-PE, un reescritor de prompts de imagenes desarrollado originalmente por el equipo Qwen de Alibaba. El modelo base es un Qwen3.5-VL de 9.000 millones de parametros afinado para recibir una instruccion de edicion vaga junto con una o varias imagenes de entrada y generar un prompt preciso y accionable para un modelo de edicion de imagenes posterior. Esta version concreta, publicada por el usuario kozak23, combina los checkpoints I2I (image-to-image) y T2I (text-to-image) en un unico paquete orientado a ComfyUI, con cuantizacion int8 y rotacion de convoluciones (convrot), y anade el sufijo "Heretic" y "ARA", que no se documentan en la model card.
+Este repositorio contiene una adaptacion del modelo Qwen-Image-2.1-PE (Prompt Enhancer) de Alibaba Qwen, publicada por el usuario kozak23 bajo el identificador `Qwen-Image-2.1-PE-I2I-T2I-Heretic-ARA-int8_convrot-ComfyUI`. Se trata de un derivado afinado (finetune) a partir de los checkpoints `Qwen-Image-2.1-PE-I2I` y `Qwen-Image-2.1-PE-T2I`, orientado a tareas de generacion y edicion de imagenes (texto-a-imagen e imagen-a-imagen) con un componente de mejora de prompts. El sufijo del nombre indica cuantizacion a int8 con rotacion de convoluciones y empaquetado para ComfyUI.
 
-El interes practico reside en que empaqueta un modelo de reescritura de prompts en formato listo para nodos de ComfyUI, reduciendo la friccion para integrarlo en flujos de generacion y edicion de imagenes. La cuantizacion int8 busca disminuir el peso en VRAM respecto a los pesos originales en bf16, aunque el repositorio sigue ocupando 41,9 GB, lo que sugiere que incluye multiples variantes de pesos o ficheros auxiliares.
+El modelo se distribuye en formato safetensors con un repositorio de aproximadamente 101,1 GB, lo que sugiere pesos de gran tamano (probablemente en varios ficheros y con componentes de VAE y text encoder incluidos). La licencia declarada es Apache 2.0 y el unico idioma soportado segun la model card es el ingles. La relevancia actual reside en la integracion con ComfyUI y en el enfoque de "Heretic" (presumiblemente una variante de destilacion o ajuste sin restricciones de seguridad), aunque la documentacion disponible es extremadamente escasa.
 
-La informacion publicada por el autor es muy escasa: la model card solo reproduce metadatos YAML (licencia, idioma, modelo base y etiquetas) sin descripcion tecnica, sin detalles de entrenamiento, sin benchmarks y sin instrucciones de uso mas alla de las etiquetas que mencionan ComfyUI. Todo lo que sigue se limita a lo verificable en los metadatos y en la informacion del modelo base original.
+No se dispone de informacion sobre arquitectura interna, numero de parametros, contexto ni datos de entrenamiento mas alla de los metadatos de Hugging Face. La model card no incluye descripcion tecnica, benchmarks ni instrucciones de uso detalladas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la model card; el modelo base Qwen-Image-2.1-PE-I2I es un fine-tune de Qwen3.5-VL 9B (transformer multimodal con vision) |
-| Parametros totales | no disponible para esta variante; el modelo base se describe como 9B |
+| Arquitectura | no disponible (modelo de difusion para imagenes, derivado de Qwen-Image-2.1-PE) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (sufijo int8_convrot); no se detallan otras variantes |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | int8 (con rotacion de convoluciones, segun el nombre del repo) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible de forma explicita; el repositorio incluye ficheros orientados a ComfyUI (41,9 GB en total) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles de arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO en la informacion disponible sobre esta variante. La unica referencia tecnica es la del modelo base: Qwen-Image-2.1-PE-I2I es un fine-tune de Qwen3.5-VL 9B, un modelo vision-lenguaje que procesa instrucciones de edicion e imagenes de entrada para producir prompts reescritos destinados a un modelo de edicion de imagenes posterior.
+No se ha publicado informacion sobre la arquitectura interna en la model card. Por el nombre y los modelos base (`Qwen-Image-2.1-PE-I2I` y `Qwen-Image-2.1-PE-T2I`), se trata de un modelo de generacion de imagenes condicionado por texto, con un modulo de "Prompt Enhancer" (PE) que probablemente reformula o enriquece el prompt del usuario antes de la sintesis. El sufijo "Heretic" sugiere un ajuste fino que elimina o relaja los filtros de seguridad del modelo original, y "ARA" podria referirse a un metodo de adaptacion o regularizacion no documentado.
 
-Esta publicacion concreta aplica cuantizacion int8 y una transformacion denominada "convrot" sobre los pesos, y fusiona en un mismo repositorio los checkpoints de los modelos base I2I y T2I. Los sufijos "Heretic" y "ARA" no van acompanados de explicacion en la model card, por lo que no es posible determinar que modificaciones adicionales implican.
+No hay datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni si se emplearon tecnicas de RLHF/DPO. La cuantizacion int8 con rotacion de convoluciones es una innovacion de eficiencia para reducir el uso de VRAM, pero no se detalla el metodo exacto ni la perdida de calidad asociada.
 
 ## Capacidades
 
-- Reescritura de prompts de edicion de imagenes: recibe una instruccion vaga y una o varias imagenes de entrada y genera un prompt preciso y accionable para un modelo de edicion posterior (capacidad heredada del modelo base Qwen-Image-2.1-PE-I2I).
-- Reescritura de prompts de texto a imagen: el repositorio referencia tambien el modelo base Qwen-Image-2.1-PE-T2I, orientado a mejorar prompts de generacion desde texto.
-- Procesamiento multimodal de entrada: el modelo base es un Qwen3.5-VL, por lo que acepta imagenes ademas de texto.
-- Integracion con ComfyUI: las etiquetas y el nombre indican que los pesos estan preparados para su uso en nodos de ComfyUI.
-- Capacidades de tool calling, agentes, thinking mode, audio o vision avanzada mas alla de la descripcion del modelo base: no disponibles en la informacion proporcionada.
+- Generacion de imagenes a partir de texto (T2I) mediante el checkpoint base `Qwen-Image-2.1-PE-T2I`.
+- Edicion de imagenes guiada por texto (I2I) mediante el checkpoint base `Qwen-Image-2.1-PE-I2I`.
+- Mejora automatica de prompts (Prompt Enhancer) integrada en el pipeline.
+- Integracion con ComfyUI mediante nodos personalizados (segun el sufijo del nombre).
+- Soporte unicamente en ingles.
+- No se documenta soporte de tool calling, agentes, vision adicional ni audio.
+- No se documenta modo thinking ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Edicion de imagenes asistida en ComfyUI: cargar el modelo en un nodo de reescritura, introducir una instruccion coloquial junto con la imagen y obtener un prompt tecnico que alimente el nodo de edicion, reduciendo la iteracion manual.
-- Generacion texto a imagen con prompts mejorados: usar la variante T2I incluida para transformar descripciones breves en prompts detallados antes de pasarlos al sampler.
-- Automatizacion de pipelines de contenido visual: integrar el reescritor como paso previo en un flujo por lotes que genere variaciones de imagenes a partir de instrucciones de usuario no tecnicas.
-- Prototipado de interfaces creativas: construir una capa de traduccion entre el lenguaje natural del usuario final y los prompts que espera el modelo de difusion subyacente.
-- Investigacion sobre prompting multimodal: estudiar como un modelo vision-lenguaje reformula instrucciones ambiguas cuando dispone de la imagen de referencia.
-- Despliegue local en estaciones con GPU de consumo: la cuantizacion int8 y el enfoque en ComfyUI facilitan ejecutar el flujo en equipos de trabajo individuales, siempre que la VRAM disponible sea suficiente (no se especifica el minimo).
+- Generacion de ilustraciones conceptuales en estudios de diseno: el modelo puede producir imagenes a partir de descripciones textuales en ingles, con el modulo PE reformulando prompts pobres en descripciones mas ricas.
+- Edicion iterativa de imagenes en flujos creativos: mediante I2I se pueden aplicar transformaciones guiadas por texto sobre una imagen existente, util para variaciones de estilo o composicion.
+- Prototipado rapido en ComfyUI: al estar empaquetado para ComfyUI, se puede insertar en grafos de nodos existentes para experimentar con pipelines de generacion y edicion.
+- Generacion de assets para videojuegos o entornos virtuales: texturas, conceptos de personajes y escenarios a partir de prompts en ingles.
+- Creacion de material de marketing: variaciones de imagenes de producto o fondos generados a partir de descripciones textuales.
+- Investigacion sobre eliminacion de filtros de seguridad: la variante "Heretic" permite estudiar el comportamiento de modelos de difusion sin restricciones, con las implicaciones eticas correspondientes.
+- Automatizacion de pipelines de imagen en produccion: la cuantizacion int8 reduce requisitos de VRAM, facilitando el despliegue en hardware mas modesto dentro de ComfyUI.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El modelo base se describe como 9B; con cuantizacion int8 el peso teorico de los parametros ronda los 9 GB, pero el repositorio ocupa 41,9 GB, lo que impide confirmar el consumo real de una unica variante.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; la orientacion a ComfyUI sugiere uso local, pero no se documenta el minimo de VRAM.
-- Opciones de despliegue: ComfyUI (indicado en el nombre y las etiquetas del repositorio). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible con precision; el repositorio ocupa 101,1 GB en safetensors, pero la version int8 reduce el peso de los pesos del modelo principal (estimacion orientativa: 20-40 GB para el UNet/difusion en int8, mas text encoder y VAE).
+- GPU recomendadas: no disponible. Por el tamano del repo, se requiere al menos una GPU con 24 GB (RTX 3090/4090) para la variante int8, y probablemente 40-80 GB (A100, H100) para precision completa.
+- Cabe en GPU consumer: posiblemente en RTX 4090 (24 GB) con la cuantizacion int8, aunque no confirmado por el autor.
+- Opciones de despliegue: ComfyUI (principal, segun el nombre del repo); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas para LLMs, no para difusion).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| kozak23/Qwen-Image-2.1-PE-I2I-T2I-Heretic-ARA-int8_convrot-ComfyUI | no disponible (base 9B) | no disponible | apache-2.0 | Hugging Face | Cuantizacion int8, orientado a ComfyUI, sin benchmarks publicados |
-| Qwen/Qwen-Image-2.1-PE-I2I | 9B (Qwen3.5-VL fine-tune) | no disponible | no disponible en la informacion | Hugging Face | Modelo base oficial de reescritura de prompts de edicion |
-| Qwen/Qwen-Image-2.1-PE-T2I | no disponible | no disponible | no disponible en la informacion | Hugging Face | Modelo base oficial de reescritura de prompts texto a imagen |
-
-No se dispone de datos de rendimiento ni de contexto para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+| kozak23/Qwen-Image-2.1-PE-I2I-T2I-Heretic-ARA-int8_convrot-ComfyUI | no disponible | no disponible | apache-2.0 | Hugging Face | Variante int8 para ComfyUI, sin filtros de seguridad |
+| Qwen/Qwen-Image-2.1-PE-I2I (base) | no disponible | no disponible | no disponible | Hugging Face | Modelo original de edicion imagen-a-imagen |
+| Qwen/Qwen-Image-2.1-PE-T2I (base) | no disponible | no disponible | no disponible | Hugging Face | Modelo original de texto-a-imagen |
+| FLUX.1-dev (Black Forest Labs) | 12B | no aplica | non-commercial | Hugging Face | Alternativa de difusion texto-a-imagen |
+| Stable Diffusion 3.5 Large | 8B | no aplica | stability-ai-community | Hugging Face | Alternativa de difusion texto-a-imagen |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, riesgos de alucinacion ni limitaciones especificas; al ser un modelo de reescritura de prompts, puede generar descripciones que no correspondan fielmente a la imagen de entrada.
-- Idioma: solo se declara soporte de ingles, por lo que el rendimiento en castellano no esta garantizado.
-- Los sufijos "Heretic" y "ARA" no estan explicados; conviene auditar los pesos antes de usarlos en produccion.
-- La cuantizacion int8 puede degradar la calidad de los prompts generados frente a los pesos originales en bf16; no se han publicado evaluaciones al respecto.
-- El repositorio ocupa 41,9 GB, lo que implica requisitos de almacenamiento considerables y posiblemente multiples ficheros de pesos.
-- Aunque la licencia declarada es apache-2.0, se recomienda verificar las condiciones de los modelos base Qwen originales antes de un uso comercial.
-- No hay garantias de mantenimiento: el repositorio tiene 0 descargas y 1 like en el momento de la consulta.
+- La model card no incluye descripcion tecnica, instrucciones de uso ni ejemplos; la integracion y el comportamiento real no estan documentados.
+- El modelo solo soporta ingles; prompts en castellano pueden degradar la calidad.
+- La variante "Heretic" implica la eliminacion de filtros de seguridad, lo que puede generar contenido inapropiado, sesgado o dañino; no es apta para entornos de produccion sin moderacion adicional.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar imagenes incoherentes o no fieles al prompt.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener restricciones adicionales no reflejadas en este derivado; conviene verificar la licencia de `Qwen/Qwen-Image-2.1-PE-I2I` y `Qwen/Qwen-Image-2.1-PE-T2I`.
+- El repositorio tiene 0 descargas y solo 5 likes, lo que indica que no ha sido validado por la comunidad.
+- La cuantizacion int8 con rotacion de convoluciones puede introducir perdida de calidad respecto al modelo original en precision completa.
+- No hay informacion sobre sesgos conocidos ni sobre el dataset de entrenamiento.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/kozak23/Qwen-Image-2.1-PE-I2I-T2I-Heretic-ARA-int8_convrot-ComfyUI
-- Variante sin sufijo ComfyUI: https://huggingface.co/kozak23/Qwen-Image-2.1-PE-I2I-T2I-Heretic-ARA-int8_convrot
+- Hugging Face: https://huggingface.co/kozak23/Qwen-Image-2.1-PE-I2I-T2I-Heretic-ARA-int8_convrot-ComfyUI
 - Modelo base I2I: https://huggingface.co/Qwen/Qwen-Image-2.1-PE-I2I
 - Modelo base T2I: https://huggingface.co/Qwen/Qwen-Image-2.1-PE-T2I
+- ComfyUI: https://github.com/comfyanonymous/ComfyUI

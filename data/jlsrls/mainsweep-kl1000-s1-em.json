@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Wikipedia, la enciclopedia libre",
-      "url": "https://es.wikipedia.org/wiki/Wikipedia:Portada",
-      "snippet": "Wikipedia® es una marca registrada de la Fundación Wikimedia, una organización sin ánimo de lucro."
-    },
-    {
-      "title": "jlsrls/em-kl100000-s3 · Hugging Face",
-      "url": "https://huggingface.co/jlsrls/em-kl100000-s3",
-      "snippet": "Model Card for em-kl100000-s3 This model is a fine-tuned version of unsloth/gemma-3-4b-it. It has been trained using TRL."
-    },
-    {
-      "title": "Wikipedia",
-      "url": "https://www.wikipedia.org/",
-      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
-    },
-    {
-      "title": "Codelock KL1000 Model KL1060 NetCode KitLock Locker Lock",
-      "url": "https://www.keylessaccesslocks.com/codelock-kl1000-netcode-kitlock-locker-lock/",
-      "snippet": "The KL1000 NetCode provides the smart way to generate time-sensitive codes for a wide range of lockers and cabinets."
-    },
-    {
-      "title": "Wikipedia, the free encyclopedia",
-      "url": "https://en.wikipedia.org/wiki/Main_Page",
-      "snippet": "Text is available under the Creative Commons Attribution-ShareAlike 4.0 License;"
-    }
-  ]
+  "sources": []
 }

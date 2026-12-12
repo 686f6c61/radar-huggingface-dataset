@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - ling0322/libwaifu: Your local AI Waifu! · GitHub",
-      "url": "https://github.com/ling0322/libwaifu/tree/main",
-      "snippet": "Your local AI Waifu! Contribute to ling0322/libwaifu development by creating an account on GitHub."
-    },
-    {
-      "title": "libwaifu/waifu at main · ling0322/libwaifu · GitHub",
-      "url": "https://github.com/ling0322/libwaifu/tree/main/waifu",
-      "snippet": "Your local AI Waifu! Contribute to ling0322/libwaifu development by creating an account on GitHub."
-    },
-    {
-      "title": "WAI-illustrious - v11 - Free AI CHECKPOINT | Tensor.Art",
-      "url": "https://tensor.art/models/829909160712780542",
-      "snippet": "Download WAI-illustrious - free CHECKPOINT Illustrious AI model on TENSOR. Anima, Anime, Illustration. By WAI0731"
-    },
-    {
-      "title": "WAI-illustrious-SDXL - v17.0 | Illustrious Checkpoint | Civitai",
-      "url": "https://civitai.red/models/827184/wai-illustrious-sdxl",
-      "snippet": "sieecc/WAI-NSFW-illustrious-SDXL at main These are just temporary and not all tests have been completed yet; more will be added subsequently. Recommended settings: Steps: 25-40 CFG scale: 5-7 Sampler: Euler a The VAE is already integrated, please do not ask such questions anymore. use size larger than1024x1024 for the original dimensions."
-    },
-    {
-      "title": "Releases · ling0322/libwaifu · GitHub",
-      "url": "https://github.com/ling0322/libwaifu/releases",
-      "snippet": "Your local AI Waifu! Contribute to ling0322/libwaifu development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

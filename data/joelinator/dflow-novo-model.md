@@ -2,108 +2,92 @@
 
 ## Resumen
 
-DFlowNovo es un modelo para secuenciacion de novo de peptidos a partir de espectros de espectrometria de masas en tandem (MS/MS). Lo publica el usuario de Hugging Face joelinator bajo licencia Apache 2.0 y se distribuye acompanado de una aplicacion Gradio (archivo app.py) que permite cargar espectros y obtener secuencias de peptidos predichas. El modelo se presenta como un framework basado en Discrete Flow Matching (DFM), es decir, modelado generativo en tiempo continuo sobre secuencias de tokens discretos, en lugar de la generacion autorregresiva clasica.
+DFlowNovo es un modelo generativo para secuenciación *de novo* de péptidos a partir de espectros de masas en tándem (MS/MS). Lo desarrolla Joël Gédéon como tesis de máster en el African Institute for Mathematical Sciences (AIMS South Africa) y se publica bajo licencia Apache 2.0. El modelo aborda un problema clásico en proteómica: inferir la secuencia de aminoácidos de un péptido directamente desde su espectro de fragmentación, sin depender de una base de datos de referencia.
 
-Su principal valor diferencial declarado es el soporte nativo de modificaciones post-traduccionales (PTM) con nomenclatura UNIMOD, incluyendo oxidacion de metionina, carbamidometilacion de cisteina, deamidacion de asparagina y glutamina, fosforilacion de serina, treonina y tirosina, y modificaciones en el N-terminal (acetilacion, carbamilacion y perdida de amoniaco). Ademas incorpora una estrategia de decodificacion denominada Top-k Length Bayesian Beam Decoding, que explora dinamicamente longitudes candidatas ordenadas por verosimilitud posterior conjunta.
+La innovación principal es el uso de *discrete flow matching* sobre cadenas de Markov en tiempo continuo (CTMC) para generar secuencias de péptidos, en lugar de los enfoques autorregresivos o de *beam search* habituales en herramientas como Casanovo o DeepNovo. El repositorio incluye tres checkpoints: un modelo de producción congelado (454 MB) entrenado con péptidos sintéticos de HC-PT y ajustado con el benchmark Nine-Species, un modelo preentrenado en ~28M espectros humanos de MassIVE-KB (227 MB) y un modelo base con vocabulario extendido de modificaciones postraduccionales (476 MB).
 
-El modelo es relevante para el ambito de la proteomica de novo, donde no se dispone de una base de datos de referencia contra la que buscar los espectros (por ejemplo, proteinas de organismos no secuenciados, anticuerpos con hipervariabilidad o muestras con PTM no anotadas). Sin embargo, la informacion publicada es muy limitada: no se detallan parametros, arquitectura concreta, datos de entrenamiento ni resultados de benchmarks, y el repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+Es relevante porque explora una familia de modelos generativos (flow matching discreto) poco aplicada en proteómica y porque publica checkpoints y una demo interactiva en Gradio, lo que facilita su reproducibilidad y evaluación por parte de la comunidad. El tamaño del repo (2,1 GB) incluye pesos y artefactos auxiliares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el autor indica modelado generativo con Discrete Flow Matching sobre secuencias de tokens discretos; no se especifica la columna vertebral ni el numero de capas) |
-| Parametros totales | no disponible (tamano del repositorio: 0,5 GB) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Flow matching discreto sobre CTMC (encoder, predictor de longitud, decoder y módulo de guiado) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el checkpoint MassIVE-KB soporta péptidos de hasta 50 residuos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la tarea es secuenciacion de peptidos sobre espectros MS/MS, no generacion de lenguaje natural) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se detalla en la model card) |
-| Tarea | secuenciacion de novo de peptidos con soporte de PTM |
-| Formatos de entrada | Mascot Generic Format (.mgf), MGF comprimido (.mgz, .mgf.gz) |
-| Formulario de entrada | espectros MS/MS |
-| Formulario de salida | secuencias de peptidos con puntuaciones de confianza, masa del precursor, masa calculada del peptido, error de masa en ppm y exportacion a CSV/TSV |
-| Decodificacion | Top-k Length Bayesian Beam Decoding (exploracion dinamica de longitudes candidatas) |
-| Parametros de inferencia expuestos | numero de pasos de integracion, numero de longitudes candidatas, escala de guiado (guidance scale) |
-| PTM soportadas | M(ox)/M[UNIMOD:35] (+15,9949 Da), C(cam)/C[UNIMOD:4] (+57,0215 Da), N(deam)/Q(deam)/[UNIMOD:7] (+0,9840 Da), S(ph)/T(ph)/Y(ph)/[UNIMOD:21] (+79,9663 Da), N-terminal acetilacion (+42,01)/[UNIMOD:1] (+42,0106 Da), N-terminal carbamilacion (+43,01)/[UNIMOD:5] (+43,0058 Da), N-terminal perdida de amoniaco (-17,03)/[UNIMOD:385] (-17,0265 Da) |
-| Interfaz de despliegue incluida | aplicacion Gradio (sdk gradio 6.27.0, app_file app.py) |
-| Fecha de creacion del repositorio | 2026-09-15 |
-| Fecha de ultima actualizacion | 2026-09-15 |
-| Descargas / likes | 0 / 0 |
+| Idiomas soportados | en (inglés, según model card); el dominio real es secuencias de aminoácidos |
+| Licencia | Apache 2.0 |
+| Formato de pesos | checkpoints PyTorch (`.ckpt`); no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un framework de Discrete Flow Matching (DFM), una familia de modelos generativos que define un proceso de flujo en tiempo continuo sobre secuencias de tokens discretos. En lugar de generar tokens de forma autorregresiva, el modelo aprende una dinamica que transforma una distribucion simple en la distribucion de secuencias de peptidos, lo que en principio permite reconstrucciones mas coherentes y un control explicito del numero de pasos de integracion en inferencia. El autor no publica detalles sobre el numero de parametros, la profundidad de la red, el tipo de tokenizador (previsiblemente un vocabulario de residuos aminoacidicos y modificaciones) ni la funcion de perdida concreta empleada.
+DFlowNovo se compone de cuatro módulos: un encoder que procesa el espectro MS/MS, un predictor de longitud de péptido, un decoder generativo basado en flow matching discreto sobre CTMC y un módulo de guiado (*guidance*). La generación se plantea como una transformación continua entre una distribución trivial y la distribución de secuencias de péptidos, muestreando trayectorias sobre un espacio discreto de tokens (aminoácidos y modificaciones). El vocabulario se extrae del checkpoint y se pasa a `build_models` en el código de ejemplo.
 
-Tampoco se especifican los datos de entrenamiento: no hay informacion sobre el numero de espectros utilizados, la composicion del dataset, el origen de los ficheros MGF ni si se emplearon tecnicas de ajuste adicionales como RLHF o DPO (poco habituales en este dominio, donde lo comun es el entrenamiento supervisado sobre espectros anotados). La innovacion tecnica destacada por el autor es doble: por un lado, el modelado generativo con DFM sobre tokens discretos; por otro, la estrategia de decodificacion Top-k Length Bayesian Beam Decoding, que explora simultaneamente varias longitudes candidatas de peptido ordenadas por verosimilitud posterior conjunta en lugar de fijar una longitud a priori. El soporte de PTM con notacion UNIMOD se plantea como parte central del diseno, no como un post-procesado externo.
+El entrenamiento combina dos fuentes: péptidos sintéticos generados con HC-PT del dataset `InstaDeepAI/ms_proteometools` y el benchmark `InstaDeepAI/ms_ninespecies_benchmark`, con ajuste sobre 8 especies y evaluación en levadura. El checkpoint `dfm_massive_kb.ckpt` se entrena exclusivamente con ~28M espectros humanos de MassIVE-KB (MSV000084075) sin *fine-tuning*. El checkpoint `ptm_extended_warmstart.ckpt` amplía el vocabulario con modificaciones postraduccionales. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta de las mezclas ni si se aplicaron RLHF o DPO (poco probable en este dominio).
 
 ## Capacidades
 
-- Prediccion de secuencias de peptidos a partir de espectros MS/MS en formato .mgf, .mgz o .mgf.gz.
-- Modelado explicito de modificaciones post-traduacionales con notacion UNIMOD y notacion abreviada: oxidacion de metionina, carbamidometilacion de cisteina, deamidacion de asparagina y glutamina, fosforilacion de serina, treonina y tirosina, acetilacion N-terminal, carbamilacion N-terminal y perdida de amoniaco N-terminal.
-- Estimacion de la longitud del peptido mediante exploracion de multiples candidatas ponderadas por verosimilitud posterior (Top-k Length Bayesian Beam Decoding).
-- Calculo de la masa calculada del peptido, comparacion con la masa del precursor y reporte del error en ppm.
-- Puntuaciones de confianza por prediccion, exportables para filtrado posterior.
-- Exportacion de resultados en CSV y TSV para su integracion en pipelines externos.
-- Ajuste de parametros de inferencia: pasos de integracion, numero de longitudes candidatas y escala de guiado.
-- No se declaran capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto general, y no procede esperarlas en un modelo de esta categoria.
+- Secuenciación *de novo* de péptidos a partir de espectros MS/MS, devolviendo la secuencia de aminoácidos.
+- Predicción de longitud de péptido como tarea auxiliar integrada en el pipeline.
+- Soporte de modificaciones postraduccionales en el checkpoint `ptm_extended_warmstart.ckpt`.
+- Generación de secuencias de hasta 50 residuos en el checkpoint MassIVE-KB.
+- Evaluación con métricas específicas de proteómica: *peptide accuracy* (exact match y tolerante a I/L) y *amino acid F1*.
+- No se documenta soporte de *tool calling*, *function calling*, agentes multi-paso, visión, audio ni modo *thinking*.
+- Capacidades multilingües: no aplica; el modelo opera sobre un vocabulario de residuos y modificaciones, no sobre lenguaje natural.
 
 ## Casos de uso
 
-- Secuenciacion de novo en muestras sin base de datos de referencia: cuando los espectros provienen de organismos cuyo genoma no esta secuenciado o de proteinas ausentes en la base de datos de busqueda, el modelo genera la secuencia directamente desde el espectro, sin depender de un catalogo previo.
-- Caracterizacion de anticuerpos monoclonales y biosimilares: las cadenas variables contienen regiones hipervariables dificiles de asignar por busqueda en base de datos, y el soporte de deamidacion de asparagina y oxidacion de metionina permite detectar variantes de degradacion relevantes para la estabilidad del producto.
-- Fosfoproteomica y estudios de senalizacion celular: el soporte explicito de S(ph), T(ph) y Y(ph) con masa de +79,9663 Da permite localizar sitios de fosforilacion en peptidos cuyos espectros no encajan en una busqueda convencional.
-- Verificacion de secuencia en bioprocesos y control de calidad biofarmaceutico: la salida incluye masa calculada, masa del precursor y error en ppm, lo que facilita comprobar que la secuencia predicha es coherente con la masa medida antes de liberar un lote o validar una proteina recombinante.
-- Analisis de procesamiento N-terminal: las PTM de acetilacion (+42,0106 Da), carbamilacion (+43,0058 Da) y perdida de amoniaco (-17,0265 Da) permiten estudiar la integridad del extremo N-terminal de la proteina, un parametro critico en proteinas terapéuticas.
-- Metaproteomica de comunidades microbianas: en muestras ambientales o clinicas con mezclas de organismos, la secuenciacion de novo aporta secuencias candidatas que despues pueden asignarse taxonomicamente por similitud.
-- Integracion en pipelines bioinformaticos automatizados: la exportacion a CSV/TSV permite encadenar la prediccion con herramientas de validacion estadistica, filtrado por FDR o comparacion contra bases de datos, sin intervencion manual.
-- Docencia y prototipado en espectrometria de masas: la aplicacion Gradio incluida en el repositorio permite cargar un fichero MGF de ejemplo, modificar los parametros de inferencia y observar el efecto de los pasos de integracion o del numero de longitudes candidatas en la prediccion.
+- Proteómica *de novo* en muestras sin base de datos: el modelo infiere secuencias directamente del espectro, útil en organismos no secuenciados o en muestras con contaminación desconocida, donde los motores de búsqueda contra base de datos fallan.
+- Descubrimiento de péptidos novedosos: al no depender de una base de referencia, permite identificar secuencias no catalogadas en estudios de venenos, microbiomas o tejidos poco anotados.
+- Análisis de modificaciones postraduccionales: el checkpoint `ptm_extended_warmstart.ckpt` amplía el vocabulario para estudiar fosforilaciones u otras modificaciones en flujos de proteómica dirigida.
+- *Re-scoring* y validación cruzada: las predicciones del modelo pueden combinarse con motores clásicos (p. ej. búsqueda contra base de datos) para priorizar candidatos en experimentos de descubrimiento.
+- Investigación metodológica en modelos generativos: el uso de flow matching discreto sobre CTMC sirve como base para estudiar alternativas a decodificación autorregresiva en datos biológicos discretos.
+- Docencia y prototipado: la demo Gradio y los checkpoints pequeños (227–476 MB) permiten experimentar en entornos académicos con GPUs modestas.
+- Procesamiento por lotes de espectros MassIVE-KB: el checkpoint preentrenado en ~28M espectros humanos está pensado para inferencia directa sobre datos humanos sin ajuste adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de ningun tipo (ni cobertura de peptidos, ni precision de secuencia por residuo, ni comparacion contra otros secuenciadores de novo), y la busqueda web realizada no devolvio enlaces relevantes al modelo ni a una publicacion asociada.
+La model card define las métricas de evaluación (*peptide accuracy* y *amino acid F1*) pero no publica valores numéricos en la información disponible. Tampoco se incluyen comparaciones cuantitativas con Casanovo, DeepNovo u otras herramientas.
 
-| Benchmark | Resultado |
-|---|---|
-| Metricas de secuenciacion de novo (precision por residuo, cobertura, AUC) | no disponible |
-| Comparativas con otros modelos del dominio | no disponible |
-| Resultados en conjuntos de referencia tipo ProteomeTools o similares | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El unico dato objetivo es el tamano del repositorio (0,5 GB), que sugiere pesos del orden de cientos de megabytes y, por tanto, un consumo de memoria modesto en comparacion con modelos de lenguaje de gran escala. Esta estimacion es una inferencia a partir del tamano del repositorio, no un dato publicado.
-- GPU recomendadas: no disponible. No se especifican requisitos minimos ni recomendados.
-- Compatibilidad con GPU de consumo: no disponible. Dado el tamano aparente de los pesos, es plausible que quepa en GPU de consumo, pero no hay confirmacion por parte del autor y no debe asumirse.
-- Opciones de despliegue: la model card solo documenta la aplicacion Gradio incluida (app.py, sdk gradio 6.27.0) y su ejecucion como Space. No se mencionan vLLM, llama.cpp, Ollama, TGI ni ningun otro servidor de inferencia, y estas herramientas no son aplicables directamente a un modelo de secuenciacion de peptidos.
-- Latencia y throughput: no disponible. Los parametros de inferencia expuestos (pasos de integracion, longitudes candidatas, escala de guiado) afectan previsiblemente al coste computacional, pero no se publican mediciones.
-- CPU: no disponible si se puede ejecutar solo en CPU.
+- VRAM estimada: los checkpoints pesan entre 227 MB y 476 MB, por lo que la inferencia cabe holgadamente en GPUs de consumo (8 GB o menos), aunque el consumo real depende del *batch size* y de la longitud de los espectros.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; para lotes grandes se recomienda A100 o H100, aunque no se documentan cifras de *throughput*.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: el código de ejemplo usa PyTorch y `huggingface_hub`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (el modelo no es un LLM de texto estándar pese al tag `text-generation`).
+- Latencia y *throughput*: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado modelos comparables en la informacion disponible. La model card de DFlowNovo no cita alternativas, no incluye tabla comparativa y la busqueda web realizada no devolvio referencias al modelo ni a otros secuenciadores de novo de peptidos. Por tanto, no es posible establecer una comparacion verificada de parametros, contexto, rendimiento, licencia y disponibilidad con alternativas de la misma categoria.
+| Modelo | Enfoque | Contexto / longitud | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DFlowNovo | Flow matching discreto (CTMC) | Hasta 50 residuos (checkpoint MassIVE-KB) | Apache 2.0 | Checkpoints en HF + demo Gradio |
+| Casanovo | Transformer autorregresivo | No disponible en esta ficha | No disponible en esta ficha | Código y pesos públicos |
+| DeepNovo | Red neuronal con *beam search* | No disponible en esta ficha | No disponible en esta ficha | Código público |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos comparativos |
-|---|---|---|---|---|---|
-| DFlowNovo (joelinator) | no disponible | no disponible | apache-2.0 | repositorio en Hugging Face, 0 descargas, 0 likes | no disponible |
-| Alternativas del dominio | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos cuantitativos comparativos (parámetros, precisión, contexto) en la información proporcionada para establecer una comparación rigurosa con Casanovo o DeepNovo. Los datos de la tabla anterior reflejan únicamente lo documentado en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de datos tecnicos: no se publican parametros, arquitectura detallada, datos de entrenamiento ni hiperparametros, lo que impide reproducir el modelo o auditar su comportamiento.
-- Ausencia de benchmarks: sin metricas no es posible estimar la fiabilidad de las secuencias predichas ni compararlas con las de otras herramientas del dominio.
-- Riesgo de predicciones incorrectas: en secuenciacion de novo, errores en un unico residuo o en la localizacion de una PTM pueden alterar por completo la interpretacion biologica. La model card no documenta tasas de error ni umbrales de confianza recomendados.
-- Localizacion de PTM no garantizada: aunque el modelo acepta modificaciones con masa definida, no se especifica si resuelve la posicion exacta del sitio modificado ni con que fiabilidad.
-- Cobertura de PTM limitada a la lista declarada: cualquier modificacion fuera del conjunto enumerado (oxidacion, carbamidometilacion, deamidacion, fosforilacion y las tres variantes N-terminales) no esta contemplada explicitamente.
-- Idiomas y dominio: el modelo no es un modelo de lenguaje general; no debe esperarse soporte multilingue, generacion de texto, codigo, matematicas ni capacidades de agente.
-- Adopcion nula y mantenimiento incierto: el repositorio registra 0 descargas y 0 likes, y la unica actualizacion registrada es del mismo dia de su creacion, lo que sugiere un proyecto sin validacion externa ni comunidad activa.
-- Fechas anomalas: las marcas de tiempo de creacion y actualizacion (2026-09-15) son posteriores a la fecha habitual de consulta y no coinciden con ningun anuncio o publicacion verificable, lo que conviene tener en cuenta al evaluar la trazabilidad del artefacto.
-- Licencia permisiva: Apache 2.0 permite uso comercial y modificacion, pero al no existir informacion sobre el origen de los datos de entrenamiento no puede confirmarse que la licencia cubra todas las obligaciones derivadas de dichos datos.
-- Sin garantias de produccion: no hay informacion sobre estabilidad, latencia, gestion de errores de entrada o limites de tamano de fichero MGF.
+- No se han publicado resultados de benchmarks en la información disponible, por lo que el rendimiento real frente a alternativas consolidadas es desconocido.
+- El ajuste del modelo de producción se realiza sobre 8 especies y se evalúa en levadura; la generalización a otras especies o a espectros con condiciones experimentales distintas no está documentada.
+- El checkpoint MassIVE-KB está entrenado solo con espectros humanos y sin *fine-tuning*; su rendimiento en otras especies puede degradarse.
+- Riesgo de alucinación: como modelo generativo, puede producir secuencias plausibles pero incorrectas; en proteómica esto se traduce en péptidos falsos positivos, por lo que se recomienda validación con métricas de confianza o *re-scoring*.
+- Limitación de longitud: el checkpoint MassIVE-KB soporta péptidos de hasta 50 residuos; péptidos más largos quedan fuera de su alcance documentado.
+- El vocabulario de modificaciones solo se amplía en el checkpoint `ptm_extended_warmstart.ckpt`; los demás pueden no cubrir modificaciones poco frecuentes.
+- Sesgos: no documentados, pero el entrenamiento con datasets concretos (MassIVE-KB, Nine-Species) puede introducir sesgos hacia la composición de esas muestras.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar la tesis y el código asociado antes de desplegar en producción.
+- El tag `text-generation` del pipeline no debe interpretarse como capacidad de generación de lenguaje natural; el modelo genera secuencias de péptidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/joelinator/dflow-novo-model
-- La busqueda web realizada no devolvio ningun enlace relevante al modelo (paper, blog, repositorio de codigo o demo publica): los resultados obtenidos correspondian a paginas corporativas de Microsoft sin relacion con DFlowNovo.
-- Repositorio de codigo adicional: no disponible.
-- Publicacion academica asociada: no disponible.
-- Demo publica del Space: no disponible.
+- Demo Gradio: https://huggingface.co/spaces/joelinator/dflow-novo
+- Dataset HC-PT (ms_proteometools): https://huggingface.co/datasets/InstaDeepAI/ms_proteometools
+- Benchmark Nine-Species: https://huggingface.co/datasets/InstaDeepAI/ms_ninespecies_benchmark
+- Dataset MassIVE-KB (MSV000084075): https://massive.ucsd.edu/ProteoSAFe/dataset.jsp?task=86ee46be220f4f9f9ce6d0ef06a7be7c
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Mechanistic Interpretability Circuit Atlas - GitHub",
-      "url": "https://github.com/jc1122/mechanistic-interpretability-circuit-atlas",
-      "snippet": "Mechanistic interpretability circuit atlas: an encyclopedia of circuits networks converge to, with hand-built references and verified closed forms - jc1122/mechanistic-interpretability-circuit-atlas"
-    },
-    {
-      "title": "mechanistic-interpretability-circuit-atlas/entries at main · jc1122 ...",
-      "url": "https://github.com/jc1122/mechanistic-interpretability-circuit-atlas/tree/main/entries",
-      "snippet": "Mechanistic interpretability circuit atlas: an encyclopedia of circuits networks converge to, with hand-built references and verified closed forms - jc1122/mechanistic-interpretability-circuit-atlas"
-    }
-  ]
+  "sources": []
 }

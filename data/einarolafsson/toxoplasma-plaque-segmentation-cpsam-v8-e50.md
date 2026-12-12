@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El modelo `toxoplasma-plaque-segmentation-cpsam-v8-e50` es un checkpoint de segmentación de imágenes desarrollado por el usuario de Hugging Face einarolafsson. Se trata de una exportación interina del modelo de placas de *Toxoplasma* V8 en la época 50 de entrenamiento, mientras el entrenamiento continúa hasta al menos 100 épocas. El modelo se publica como un checkpoint nativo de Cellpose-SAM, inicializado a partir del modelo preentrenado vanilla `cpsam_v2`, y está especializado en la segmentación de placas de *Toxoplasma* en imágenes de laboratorio.
+Toxoplasma Plaque V8 (epoch 50) es un checkpoint intermedio de segmentación de imágenes publicado por el usuario einarolafsson en Hugging Face. Se trata de un modelo Cellpose-SAM especializado en la segmentación de placas de *Toxoplasma gondii* en imágenes de microscopía, inicializado a partir del modelo preentrenado genérico `cpsam_v2`. No es un modelo de lenguaje, sino un modelo de visión para segmentación de instancias, por lo que su evaluación y uso difieren radicalmente de los LLM.
 
-El modelo resuelve un problema muy concreto: la detección y segmentación automática de placas de *Toxoplasma* (zonas de lisis celular) en cultivos, una tarea de microscopía que normalmente requiere análisis manual o herramientas genéricas con bajo rendimiento. Según la model card, el modelo alcanza un F1 de 0,6677 en el conjunto de test (101 recortes), frente al 0,1999 del modelo vanilla `cpsam_v2` con sus propios umbrales, lo que supone una mejora sustancial en esta tarea específica.
+El modelo forma parte de un flujo de trabajo mayor (denominado spaCR) en el que este checkpoint ocupa la clave de zoo `toxoplasma_plaque_v8`, mientras que su versión de epoch 100 (`toxoplasma_plaque_v9`) es el modelo por defecto desde el 10 de noviembre de 2026. Esta release de epoch 50 es explícitamente interina, publicada mientras el entrenamiento continúa hasta al menos 100 épocas.
 
-Es relevante ahora porque demuestra cómo un modelo fundacional de segmentación celular (Cellpose-SAM) puede adaptarse mediante fine-tuning a un dominio microscópico muy específico con un conjunto de datos curado relativamente pequeño (810 recortes de entrenamiento). No obstante, se trata de una versión interina y no de la versión final, y su licencia no está especificada.
+Su relevancia es acotada: se dirige a investigadores que trabajan con ensayos de placas de *Toxoplasma* y necesitan un modelo de segmentación afinado con un protocolo de preprocesado y evaluación concreto. El repositorio ocupa 1,2 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
@@ -14,82 +14,85 @@ Es relevante ahora porque demuestra cómo un modelo fundacional de segmentación
 |---|---|
 | Arquitectura | Cellpose-SAM (checkpoint nativo de Cellpose, inicializado desde `cpsam_v2`) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos nativos de Cellpose; se recomienda `use_bfloat16=False`) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; ventanas de 256x256 px) |
+| Tipos de cuantizacion | no disponible (se indica `use_bfloat16=False` en inferencia) |
+| Idiomas soportados | no aplica (modelo de imagen) |
 | Licencia | no disponible |
-| Formato de pesos | pesos nativos de Cellpose (`weights/cpsam_plaque_v8_e50`) |
+| Formato de pesos | checkpoint de Cellpose (`weights/cpsam_plaque_v8_e50`), compatible con `cellpose.models.CellposeModel` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un checkpoint de Cellpose-SAM, una arquitectura de segmentación de imágenes basada en SAM (Segment Anything Model) adaptada por Cellpose para segmentación celular. El checkpoint se inicializa desde el modelo preentrenado vanilla `cpsam_v2` y se fine-tunea para la tarea específica de segmentación de placas de *Toxoplasma*. No se dispone de información sobre el número de parámetros totales ni sobre la arquitectura interna detallada (número de capas, dimensión de embeddings, etc.).
+El modelo es un checkpoint Cellpose-SAM, es decir, la arquitectura de segmentación de Cellpose en su variante SAM, inicializada desde los pesos preentrenados genéricos `cpsam_v2`. No se trata de un transformer de lenguaje ni de un modelo multimodal; su entrada son imágenes de microscopía y su salida son máscaras de instancias (placas).
 
-El entrenamiento utilizó 810 recortes de entrenamiento curados, de los cuales se extrajeron 51.192 ventanas solapadas de 256x256 píxeles con stride 192. Cada época utilizó todas las ventanas con aumento de datos D4 sobre la imagen completa. La receta, versiones de software e historial de entrenamiento están documentados en el directorio `training/` del repositorio. No se menciona el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de segmentación. La innovación técnica principal es la adaptación de un modelo fundacional de segmentación celular a un dominio microscópico específico mediante fine-tuning supervisado con un conjunto de datos curado, logrando una mejora de F1 de 0,1999 a 0,6677.
+El entrenamiento usó 810 recortes curados de entrenamiento, de los que se extrajeron 51.192 ventanas solapadas de 256x256 píxeles con stride 192. Cada época utilizó todas las ventanas y aplicó aumento de datos D4 sobre la imagen completa (las ocho simetrías del grupo diedral). La receta completa, versiones de software e historial están en el directorio `training/` del repositorio. No se especifica el número de tokens ni composición de dataset en el sentido de los LLM, ni se menciona RLHF/DPO. El checkpoint corresponde a la época 50 de un entrenamiento que continúa hasta al menos 100 épocas.
+
+El protocolo de inferencia es parte integral del modelo: redimensionar cada pocillo a 1500 px de lado mayor (manteniendo aspecto, sin límite de ampliación), normalizar a los percentiles 1 y 99, y llamar a `eval` con `channel_axis=0`, `normalize=False`, `diameter=None`, `batch_size=8`, `bsize=256`, `tile_overlap=0.1`, `min_size=0`, `max_size_fraction=0.4`, `cellprob_threshold=0.0`, `flow_threshold=0.4` y `niter=max(200, ceil(200*resize_ratio))`.
 
 ## Capacidades
 
-- Segmentación de imágenes de microscopía para detectar placas de *Toxoplasma* (zonas de lisis en cultivos celulares).
-- Segmentación de instancias (cada placa se detecta como un objeto independiente), no solo segmentación semántica.
-- Funciona como checkpoint nativo de Cellpose, por lo que se integra con la API `cellpose.models.CellposeModel`.
-- Inferencia sobre imágenes redimensionadas a 1500 px de lado mayor, con normalización a percentiles 1/99.
-- Parámetros de inferencia configurables: `diameter=None`, `batch_size=8`, `bsize=256`, `tile_overlap=0.1`, `min_size=0`, `max_size_fraction=0.4`, `cellprob_threshold=0.0`, `flow_threshold=0.4`, `niter=max(200, ceil(200*resize_ratio))`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
-- No dispone de modo "thinking", visión general, audio ni otras capacidades multimodales más allá de la segmentación de imágenes.
+- Segmentación de instancias de placas de *Toxoplasma gondii* en imágenes de microscopía.
+- Segmentación de objetos con umbral de IoU >= 0.5 sobre píxeles originales.
+- Procesamiento por ventanas solapadas de 256x256 con stride 192 para imágenes de mayor tamaño.
+- Aumento D4 durante el entrenamiento (no en inferencia).
+- Integración con la librería Cellpose mediante `cellpose.models.CellposeModel`.
+- Uso dentro del flujo spaCR como clave de zoo `toxoplasma_plaque_v8` (alias `toxoplasma_plaque_v7`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, texto ni audio.
 
 ## Casos de uso
 
-- Cuantificación de placas de *Toxoplasma* en ensayos de laboratorio: el modelo segmenta automáticamente las placas en imágenes de cultivo, permitiendo contar y medir su área sin revisión manual, lo que acelera experimentos de viabilidad o virulencia.
-- Análisis de ensayos de fármacos antiparasitarios: al detectar y medir placas, se puede evaluar el efecto de compuestos sobre la formación de placas comparando métricas de área y número entre condiciones control y tratadas.
-- Automatización de pipelines de microscopía: integrado en flujos de procesamiento por lotes, el modelo procesa imágenes de placas de 1500 px con parámetros de tileado (`bsize=256`, `tile_overlap=0.1`) adecuados para imágenes grandes.
-- Control de calidad en cultivos celulares: la segmentación permite monitorizar la confluencia y la formación de placas a lo largo del tiempo en experimentos de cinética de infección.
-- Investigación en biología de *Toxoplasma*: la segmentación precisa facilita estudios de formación de placas como fenotipo de virulencia y comparación entre cepas.
-- Docencia y formación en microscopía: como ejemplo de fine-tuning de Cellpose-SAM para un dominio específico, sirve de base para que otros grupos adapten el modelo a sus propias tareas de segmentación.
-- Prototipado rápido en laboratorios con recursos limitados: al ser un checkpoint de Cellpose, puede ejecutarse en GPUs de consumo con los parámetros de inferencia recomendados, aunque no se especifican requisitos exactos de VRAM.
+- Cuantificación de ensayos de placas de *Toxoplasma*: el modelo segmenta las placas en imágenes de microscopía y permite contar y medir áreas de placa por pocillo, sustituyendo el conteo manual.
+- Análisis de citotoxicidad o inhibición de crecimiento: al medir el área de placa segmentada por condición, se puede estimar el efecto de fármacos o anticuerpos sobre la formación de placas.
+- Cribado de alto rendimiento en placas multi-pocillo: el protocolo de redimensionado a 1500 px y el procesamiento por ventanas permiten aplicar el modelo a imágenes de pocillos completos de forma sistemática.
+- Control de calidad de imágenes de microscopía: la comparación entre máscaras predichas y esperadas ayuda a detectar imágenes mal enfocadas o con artefactos.
+- Reproducibilidad de pipelines de investigación: al publicarse la receta, versiones de software e historial en `training/`, otros grupos pueden replicar el entrenamiento y la inferencia.
+- Punto de partida para afinado en otros patógenos o ensayos de placa: al ser un checkpoint Cellpose-SAM, puede reentrenarse con nuevos recortes curados siguiendo el mismo protocolo.
+- Integración en spaCR: los usuarios de ese flujo pueden seleccionar el modelo por su clave de zoo sin reconfigurar el pipeline.
 
 ## Benchmarks y rendimiento
 
-| Metrica | V8 e50 (test, 101 recortes) | cpsam_v2 vanilla (umbrales propios) |
-|---|---|---|
-| F1 (IoU >= 0.5, píxeles originales) | 0,6677 | 0,1999 |
-| Precision | 0,7537 | no disponible |
-| Recall | 0,5994 | no disponible |
+Resultados reportados por el autor sobre 101 recortes de test (IoU de objeto >= 0.5, píxeles originales). Los umbrales se eligieron sobre 102 recortes de validación; el test solo se usó para reportar.
 
-Los umbrales se seleccionaron sobre 102 recortes de validación; el conjunto de test se usó solo para reportar. Los 101 recortes de test ya se habían reportado para un intento V8 anterior, por lo que no constituyen un test externo ni prospectivo fresco. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) por tratarse de un modelo de segmentación de imágenes.
+| Modelo | F1 | Precision | Recall |
+|---|---|---|---|
+| Toxoplasma Plaque V8 (epoch 50) | 0.6677 | 0.7537 | 0.5994 |
+| `cpsam_v2` vanilla (umbrales propios de validación) | 0.1999 | no disponible | no disponible |
+
+El autor advierte que los 101 recortes de test ya se habían reportado para un intento anterior de V8 y no constituyen un test externo ni prospectivo nuevo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio es de 1,2 GB, lo que sugiere que los pesos caben en GPUs de consumo, pero no se confirma.
-- GPU recomendadas: no disponible; Cellpose-SAM suele ejecutarse en GPUs NVIDIA con soporte CUDA, pero no se especifican modelos concretos.
-- ¿Cabe en GPU de consumo? No confirmado; el tamaño de 1,2 GB del repositorio es compatible con GPUs de consumo, pero no hay datos oficiales.
-- Opciones de despliegue: la API nativa de Cellpose (`cellpose.models.CellposeModel`) con `use_bfloat16=False`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio pesa 1,2 GB, lo que da una cota inferior orientativa del espacio de pesos, pero no se especifica el consumo en GPU.
+- GPU recomendadas: no disponible. El autor no indica GPU concretas.
+- Compatibilidad con GPU de consumo: no confirmada. El uso de `batch_size=8` y `bsize=256` sugiere que puede ejecutarse en GPU de gama media, pero no hay datos que lo confirmen.
+- Opciones de despliegue: librería Cellpose (`cellpose.models.CellposeModel`), con `use_bfloat16=False`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | F1 en placas de Toxoplasma | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | F1 (test del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| toxoplasma-plaque-segmentation-cpsam-v8-e50 | Cellpose-SAM fine-tuneado | no disponible | no aplica | 0,6677 | no disponible | Hugging Face |
-| cpsam_v2 (vanilla) | Cellpose-SAM preentrenado | no disponible | no aplica | 0,1999 | no disponible | Hugging Face / Cellpose |
-| Otros modelos Cellpose específicos | Cellpose | no disponible | no aplica | no disponible | no disponible | no disponible |
+| Toxoplasma Plaque V8 (epoch 50) | Cellpose-SAM afinado | no disponible | ventanas 256x256 | 0.6677 | no disponible | Hugging Face |
+| `cpsam_v2` vanilla | Cellpose-SAM genérico | no disponible | ventanas 256x256 | 0.1999 | no disponible | pesos preentrenados referenciados |
+| Toxoplasma Plaque V9 (epoch 100) | Cellpose-SAM afinado | no disponible | ventanas 256x256 | no disponible | no disponible | modelo por defecto de spaCR desde 2026-11-10 |
 
-La comparativa se limita al modelo vanilla del que parte, ya que no se dispone de información sobre otros modelos especializados en segmentación de placas de *Toxoplasma*.
+No se dispone de comparación con otras familias de segmentación (por ejemplo, SAM, Mask R-CNN o U-Net) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una exportación interina (época 50) mientras el entrenamiento continúa hasta al menos 100 épocas; la versión final V8 se publicará por separado y puede diferir en rendimiento.
-- Los 101 recortes de test ya se habían reportado para un intento V8 anterior; no constituyen un test externo ni prospectivo, por lo que el F1 de 0,6677 puede no generalizar a imágenes nuevas o de otros laboratorios.
-- El recall es moderado (0,5994), lo que implica que el modelo pierde aproximadamente el 40 % de las placas en el conjunto de test; para aplicaciones de cuantificación esto puede sesgar los recuentos.
-- La licencia no está especificada, por lo que no se puede confirmar el uso comercial; es imprescindible contactar con el autor antes de usarlo en producción.
-- No se distribuyen imágenes privadas, máscaras ni el estado del optimizador, lo que limita la reproducibilidad completa del entrenamiento.
-- El modelo está especializado en un dominio muy concreto (placas de *Toxoplasma* en un tipo de imágenes de microscopía); no es un modelo general de segmentación y probablemente tendrá un rendimiento pobre fuera de ese dominio.
-- Requiere seguir estrictamente los parámetros de inferencia recomendados (redimensionado a 1500 px, normalización 1/99, `use_bfloat16=False`); desviarse de ellos puede degradar el rendimiento.
-- No se dispone de información sobre sesgos, riesgo de alucinación (no aplica en el sentido de texto, pero sí puede producir segmentaciones falsas) ni limitaciones de idioma (no es un modelo de lenguaje).
+- Es un checkpoint interino (epoch 50) de un entrenamiento que continúa; su sucesor V9 (epoch 100) es el modelo por defecto en spaCR, por lo que V8 puede quedar obsoleto.
+- Los 101 recortes de test ya se habían usado para reportar un intento anterior de V8; no son un test externo ni prospectivo, lo que limita la validez de las métricas como estimación de generalización.
+- El modelo depende de un protocolo de preprocesado e inferencia muy específico (redimensionado a 1500 px, normalización por percentiles, parámetros de `eval`); usarlo con otra configuración puede degradar los resultados de forma significativa.
+- No se distribuyen imágenes privadas, máscaras ni estado del optimizador, lo que impide reproducir el entrenamiento completo desde cero.
+- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas porque no aplican a un modelo de segmentación de imágenes; el riesgo principal es la segmentación incorrecta de placas en imágenes fuera de la distribución de entrenamiento.
+- No hay datos de robustez frente a variaciones de microscopio, tinción o condiciones de cultivo distintas de las del conjunto de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/einarolafsson/toxoplasma-plaque-segmentation-cpsam-v8-e50
-- Cellpose (repositorio oficial): https://github.com/MouseLand/cellpose
-- Cellpose-SAM (modelo base `cpsam_v2`): no disponible en la información proporcionada
-- Documentación de entrenamiento (`training/`): incluida en el repositorio del modelo
-- Imágenes de métricas y tarjetas: `cards/page1.png`, `cards/page2.png`, `cards/page3.png`, `cards/page4.png` en el repositorio
+- Receta, versiones de software e historial de entrenamiento: directorio `training/` del repositorio
+- Figuras de métricas: `cards/page1.png`, `cards/page2.png`, `cards/page3.png`, `cards/page4.png` en el repositorio
+- Cellpose (librería): no disponible en la información proporcionada
+- Paper de Cellpose-SAM: no disponible en la información proporcionada
+- Repositorio o demo de spaCR: no disponible en la información proporcionada

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "veeso/usem-lab-embedded-en-4k-retrain",
+  "slug": "veeso-usem-lab-embedded-en-4k-retrain",
+  "author": "veeso",
+  "url": "https://huggingface.co/veeso/usem-lab-embedded-en-4k-retrain",
+  "created_at": "2026-12-12T09:27:38.000Z",
+  "updated_at": "2026-12-12T09:29:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "model2vec",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "model2vec",
+    "safetensors",
+    "static-embeddings",
+    "embedded",
+    "en",
+    "dataset:veeso/usem-lab-en-splits",
+    "base_model:veeso/usem-lab-embedded-en-vocab-size",
+    "base_model:finetune:veeso/usem-lab-embedded-en-vocab-size",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 17188296,
+  "storage_human": "17 MB",
+  "context_length": null,
+  "base_model": "veeso/usem-lab-embedded-en-vocab-size",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

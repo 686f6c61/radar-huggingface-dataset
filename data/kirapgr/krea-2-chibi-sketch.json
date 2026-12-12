@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "KiraPGR/Krea-2-chibi-sketch",
+  "slug": "kirapgr-krea-2-chibi-sketch",
+  "author": "KiraPGR",
+  "url": "https://huggingface.co/KiraPGR/Krea-2-chibi-sketch",
+  "created_at": "2026-12-12T07:49:05.000Z",
+  "updated_at": "2026-12-12T07:49:35.000Z",
+  "license": "krea-2-community-license",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "krea2",
+    "lora",
+    "style-lora",
+    "chibi",
+    "sketch",
+    "illustration",
+    "text-to-image",
+    "en",
+    "base_model:krea/Krea-2-Raw",
+    "base_model:adapter:krea/Krea-2-Raw",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 109067791,
+  "storage_human": "109 MB",
+  "context_length": null,
+  "base_model": "krea/Krea-2-Raw",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

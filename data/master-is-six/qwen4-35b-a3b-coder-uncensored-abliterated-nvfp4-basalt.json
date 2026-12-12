@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-NVFP4-Basalt",
   "created_at": "2026-12-11T10:50:53.000Z",
-  "updated_at": "2026-12-11T11:05:27.000Z",
+  "updated_at": "2026-12-12T09:27:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -44,6 +44,7 @@
     "base_model:Qwen/Qwen4-35B-A3B",
     "base_model:quantized:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
+    "eval-results",
     "region:us"
   ],
   "likes": 0,

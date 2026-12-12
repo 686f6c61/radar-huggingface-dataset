@@ -2,80 +2,98 @@
 
 ## Resumen
 
-NanoZaya-3B-A35M es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por foss22, derivado del modelo Zyphra/ZAYA1-8B. Su característica principal es una arquitectura extremadamente orientada a MoE: el 99,2 % de los parámetros residen en los expertos, con un routing top-1 entre 64 expertos, lo que resulta en solo ~35 millones de parámetros activos por token. Esto permite que un modelo de aproximadamente 3 000 millones de parámetros totales se ejecute en hardware antiguo, concretamente en GPUs Pascal sin núcleos tensor, con un consumo de memoria de unos 10 GB.
+NanoZaya-3B-A35M es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el usuario foss22, derivado del modelo base Zyphra/ZAYA1-8B. Su propuesta principal es extrema: concentra el 99,2% de sus parametros totales (unos 3007 millones) en los expertos, mientras que el calculo activo por token se reduce a aproximadamente 35 millones de parametros gracias a un enrutamiento top-1 sobre 64 expertos. El resultado es un modelo con una "memoria" de 3B de parametros pero con un coste computacional por token propio de un modelo de 35M.
 
-El modelo está diseñado para ser ejecutado en hardware vintage (GTX 10xx y similares), donde los núcleos tensor no están disponibles. El autor ha realizado una búsqueda de configuraciones óptimas mediante un script de Pareto, seleccionando una configuración con 12 capas, dimensión 1024, 64 expertos y 4 cabezas de atención. El entrenamiento se realizó con un corpus propio de 239 millones de tokens, una cantidad muy inferior a la recomendada por Chinchilla para modelos densos, aunque el autor argumenta que para MoE la relación de tokens debe aplicarse a los parámetros activos.
+El modelo esta disenado explicitamente para hardware antiguo sin tensor cores, en concreto GPUs Pascal, y se distribuye con pesos de 8 bits para reducir el requisito de memoria. Segun la model card, el conjunto completo cabe en torno a 10 GB de VRAM con un consumo medio de unos 100 W, verificado en un PC de oficina de hace una decada. El entrenamiento se ha hecho desde cero (tag fromscratch) sobre un corpus propio de 239 millones de tokens, aproximadamente 600 millones de palabras.
 
-La relevancia actual de este modelo radica en su propuesta de ejecutar modelos de 3B en GPUs antiguas con poca VRAM, lo que podría democratizar el acceso a LLMs en hardware de bajo coste. Sin embargo, la falta de benchmarks públicos y el corpus de entrenamiento reducido limitan su utilidad práctica en producción.
+La relevancia de esta ficha es doble. Por un lado, documenta un experimento de arquitectura MoE muy agresiva en la relacion parametros totales/activos, con un pipeline de busqueda de configuraciones (Pareto sobre latencia y perdida) que puede interesar a quien investigue eficiencia en inferencia. Por otro lado, es un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados y con una model card que mezcla espanol, ingles y ruso; conviene tratarlo como objeto de estudio antes que como componente de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con routing top-1, 64 expertos, 12 capas, dim 1024, 4 cabezas de atencion |
-| Parametros totales | 3007 millones (~3B) |
-| Parametros activos | ~35 millones (top-1 de 64) |
-| Longitud de contexto | no disponible (secuencia de entrenamiento de 256 tokens) |
-| Tipos de cuantizacion | INT8 (mencionado en el entrenamiento, aunque no se convirtieron lineales de expertos) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), enrutamiento top-1 sobre 64 expertos; dimension 1024, 12 capas, 64 expertos (configuracion seleccionada) |
+| Parametros totales | 3007 millones (3007,88M en la configuracion elegida) |
+| Parametros activos | Aproximadamente 35 millones por token (top-1 de 64) |
+| Longitud de contexto | No disponible (las pruebas de la model card usan secuencias de 256 tokens) |
+| Tipos de cuantizacion | Pesos en 8 bits (int8 para expertos segun el pipeline de busqueda); no se detallan otros formatos |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (probablemente safetensors, no confirmado) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-NanoZaya-3B-A35M es un modelo MoE con 64 expertos y routing top-1, lo que significa que para cada token solo se activa un experto. La configuración seleccionada tras la búsqueda de Pareto es: dim=1024, 12 capas, 64 expertos, 4 cabezas de atención, secuencia de 256 tokens y batch de 6. El modelo tiene 3007,9 millones de parámetros totales, de los cuales aproximadamente 35 millones son activos por token. Esta proporción extrema (99,2 % de parámetros en expertos) busca maximizar la capacidad de almacenamiento de conocimiento en los expertos mientras se minimiza el coste computacional por token.
+La arquitectura es un transformer MoE con una distribucion de parametros deliberadamente desequilibrada: el 99,2% de los parametros reside en los expertos y el enrutamiento es top-1, de modo que cada token activa un unico experto de los 64 disponibles. La configuracion finalmente seleccionada por el pipeline automatico es dim=1024, 12 capas, 64 expertos, con dimension de cabeza de atencion de 1894 y dimension de experto de 1,85, en un checkpoint con int8 y secuencias de entrenamiento de 256 tokens. La model card compara esta proporcion con la de ZAYA1-8B, que resulta mas equilibrada (mayor peso de atencion y router) y por tanto requiere mas datos por token.
 
-El entrenamiento se realizó durante 50 000 pasos con precisión fp16, optimizador AdamW8bit y una opción INT8 que, según el log, no convirtió ningún lineal de experto (0 expert linears convertidos). El corpus de entrenamiento consta de 239 millones de tokens (aproximadamente 600 millones de palabras), una cantidad muy inferior a la recomendación de Chinchilla para modelos densos (60B tokens para 3B), aunque el autor justifica que para MoE la relación debe aplicarse a los parámetros activos (~700M tokens recomendados). El modelo se entrenó desde cero, no como un fine-tuning de ZAYA1-8B, aunque la model card indica que ZAYA1-8B es el modelo base.
-
-No se menciona el uso de RLHF, DPO ni otras técnicas de alineación. Tampoco se detalla la composición del dataset de entrenamiento.
+El entrenamiento se ha realizado desde cero sobre un corpus propio de 239 millones de tokens (unos 600 millones de palabras), muy por debajo de las estimaciones estilo Chinchilla que el propio autor calcula: 700 millones de tokens si se aplica la regla 20x sobre parametros activos, o 60.000 millones si se aplica sobre parametros totales. Es decir, el modelo esta claramente infraentrenado respecto a cualquiera de las dos referencias. El pipeline de seleccion de configuracion explora 181.440 combinaciones, valida 28, selecciona las 22 mas rapidas por throughput y elige el frente de Pareto entre perdida y tokens por segundo; la mejor configuracion reporta una perdida de 4,6063 y 1529 tokens por segundo. No se menciona RLHF, DPO ni ajuste por instrucciones.
 
 ## Capacidades
 
-No se dispone de información detallada sobre las capacidades específicas del modelo. Basándose en la arquitectura y el entrenamiento, se puede inferir:
-
-- Generación de texto: al ser un modelo de lenguaje autoregresivo, puede generar texto, aunque la calidad no está verificada.
-- Razonamiento y conocimiento: la capacidad de almacenar conocimiento en los expertos podría permitir cierta memoria factual, pero el corpus reducido limita su cobertura.
-- No se documenta soporte para tool calling, function calling, agentes, visión, audio ni modos de pensamiento.
-- No se especifican capacidades multilingües; el corpus de entrenamiento no está descrito.
+- Generacion de texto autoregresiva basica, condicionada al corpus de entrenamiento de 239M de tokens.
+- Razonamiento y conocimiento factual muy limitados por el volumen de datos y por la perdida final reportada (4,6063), que indica un ajuste bajo.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues no disponibles; la model card esta redactada en varios idiomas pero no se especifica la composicion linguistica del corpus.
+- No se documentan modo de pensamiento, vision, audio ni otras capacidades especiales.
+- El interes tecnico esta en la eficiencia de inferencia (aproximadamente 35M de parametros activos) mas que en la calidad de las respuestas.
 
 ## Casos de uso
 
-No se han documentado casos de uso específicos por parte del autor. Dadas sus características, los usos potenciales serían:
-
-- Inferencia en hardware antiguo: el modelo está optimizado para GPUs Pascal sin núcleos tensor, por lo que puede ejecutarse en tarjetas como GTX 1060, 1070 o 1080 con 8-12 GB de VRAM. Esto permite experimentar con LLMs en equipos que no soportan modelos densos de 3B.
-- Prototipado y experimentación: investigadores o aficionados con hardware limitado pueden probar arquitecturas MoE y evaluar el comportamiento de un modelo con muchos parámetros pero pocos activos.
-- Educación: sirve como ejemplo práctico de cómo la esparsidad de expertos reduce los requisitos de cómputo, útil para cursos de arquitecturas de LLMs.
-- Embeddings o extracción de características: las representaciones internas de un modelo MoE podrían utilizarse para tareas de clasificación o recuperación, aunque no hay evidencia de su calidad.
-- Generación de texto en entornos con restricciones de memoria: si la calidad es aceptable, podría usarse para tareas simples de autocompletado o generación de borradores en equipos sin GPU moderna.
-- Investigación sobre escalado de MoE: el modelo puede servir como banco de pruebas para estudiar el equilibrio entre parámetros totales y activos en tareas específicas.
+- Investigacion sobre arquitecturas MoE extremas: sirve para medir experimentalmente el efecto de una relacion parametros totales/activos de 86:1 en calidad y latencia, comparando con configuraciones mas equilibradas del mismo pipeline.
+- Despliegue en hardware legacy sin tensor cores: al estar pensado para GPUs Pascal y caber en unos 10 GB con pesos de 8 bits, permite montar un banco de pruebas de inferencia LLM en equipos de oficina antiguos.
+- Benchmarking de throughput en entornos con restricciones energeticas: los 100 W medios y las cifras de 720 a 2455 tokens por segundo segun configuracion permiten estudiar el compromiso entre latencia y consumo en un presupuesto de 100 W.
+- Generacion de texto de relleno o sintetico en tareas de baja exigencia, como aumentar datasets de pruebas o generar plantillas, donde la calidad semantica no es critica.
+- Educacion y divulgacion: es un caso practico para explicar enrutamiento top-1, reparto de parametros en MoE y seleccion de configuraciones por frente de Pareto.
+- Pruebas de pipelines de cuantizacion y serializacion: el repo de 17,3 GB en safetensors con pesos de 8 bits sirve para validar herramientas de carga, conversion y despliegue en formatos alternativos.
+- Base para experimentos de ajuste fino a pequena escala, dado que la licencia Apache 2.0 no impone restricciones de uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye la pérdida de entrenamiento (loss=4.6063) y el rendimiento en tokens por segundo (1529 tps en la configuración seleccionada), pero no hay métricas como MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son los del pipeline interno de busqueda de configuraciones:
+
+| Configuracion | Parametros | Perdida | Throughput | Memoria |
+|---|---|---|---|---|
+| dim=1024, lay=12, exp=64, b=6 | 3007M | 4,6063 | 1529 tps | 9,9 GB |
+| dim=1024, lay=12, exp=64, b=6 (variante) | 3007M | 4,6457 | 1380 tps | 9,9 GB |
+| dim=1024, lay=12, exp=64, b=6 (variante) | 3007M | 4,6671 | 1444 tps | 9,9 GB |
+| dim=1536, lay=14, exp=32, b=4 | 3011M | 5,8551 | 917 tps | 9,8 GB |
+| dim=2048, lay=15, exp=16, b=4 | 3002M | 6,2742 | 755 tps | 10,1 GB |
+
+El frente de Pareto contiene una unica configuracion: la de menor perdida y mayor throughput simultaneamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 9,7 y 10,1 GB según las configuraciones evaluadas en el log de entrenamiento.
-- GPU recomendadas: tarjetas Pascal sin núcleos tensor, como GTX 1060 6GB (no suficiente), GTX 1070 8GB (justo), GTX 1080 8GB, GTX 1080 Ti 11GB, o superiores. También puede ejecutarse en GPUs más modernas, pero el diseño está orientado a hardware antiguo.
-- En consumer GPU: cabe en tarjetas con 10-12 GB de VRAM, como RTX 3080, RTX 4080, etc., pero el objetivo es que funcione en GPUs Pascal.
-- Opciones de despliegue: no se mencionan frameworks específicos. Dado el formato de pesos no confirmado, podría usarse con llama.cpp, vLLM u otros, pero no hay documentación al respecto.
-- Latencia y throughput: el log reporta 1529 tokens por segundo en la configuración seleccionada (dim=1024, lay=12, exp=64, int8=True) con batch de 6 y secuencia de 256. Este valor es orientativo y depende del hardware concreto.
+- VRAM estimada: en torno a 9,7-10,2 GB con pesos de 8 bits, segun la configuracion y el tamano de lote.
+- GPU objetivo: Pascal sin tensor cores (la model card menciona verificacion en un PC de oficina de hace una decada); no se especifican modelos concretos como GTX 1080, P100 o similares.
+- Cabe en GPUs de consumo con al menos 12 GB de VRAM; no se confirma su funcionamiento en tarjetas de 8 GB.
+- Consumo medio declarado: aproximadamente 100 W.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el repo solo incluye safetensors, por lo que la integracion con esos motores requeriria conversion y validacion propias.
+- Throughput: entre 720 y 2455 tokens por segundo en las configuraciones medidas, con 1529 tps en la configuracion seleccionada; no se reporta latencia por token ni tiempo hasta el primer token.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para realizar una comparativa rigurosa. El modelo base Zyphra/ZAYA1-8B tiene 8B parámetros, pero no se conocen sus especificaciones exactas ni su rendimiento. No hay información sobre otros modelos MoE de tamaño similar (por ejemplo, Mixtral 8x7B tiene 47B totales y 13B activos, pero es mucho más grande). Por tanto, la comparativa no está disponible.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NanoZaya-3B-A35M | 3007M | ~35M | No disponible | Apache 2.0 | Hugging Face, 0 descargas |
+| Zyphra/ZAYA1-8B (base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Modelos MoE de ~3B totales de la familia Qwen o similares | ~3B | No disponible | No disponible | No disponible | Hugging Face |
+
+La comparacion con ZAYA1-8B solo puede hacerse cualitativamente: la model card indica que ZAYA1-8B tiene mayor proporcion de atencion y router, mas parametros activos y, por tanto, mayor necesidad de datos por token. No hay datos publicados que permitan comparar calidad de salida entre ambos.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento con corpus muy reducido: 239M tokens es una cantidad extremadamente baja para un modelo de 3B, incluso considerando la justificación MoE. Esto probablemente conlleva un underfitting severo y una calidad de generación pobre en comparación con modelos entrenados con cientos de miles de millones de tokens.
-- Sin benchmarks publicados: no hay evidencia objetiva de la calidad del modelo en tareas estándar. No se puede recomendar para uso en producción sin una evaluación previa.
-- Longitud de contexto limitada: la secuencia de entrenamiento es de 256 tokens, lo que sugiere que el modelo no maneja bien contextos largos. No se especifica el contexto máximo soportado.
-- Sin información sobre sesgos o alucinaciones: al no haber evaluaciones, se desconoce el comportamiento en estos aspectos.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no está verificado y podría contener errores o comportamientos indeseados.
-- Formato de pesos no documentado: no se indica si los pesos están en safetensors, GGUF u otro formato, lo que dificulta su integración en frameworks estándar.
-- El autor no proporciona instrucciones de uso ni ejemplos de inferencia, lo que añade fricción para los usuarios.
+- Modelo claramente infraentrenado: 239M de tokens frente a las referencias de 700M (por parametros activos) o 60.000M (por parametros totales) que el propio autor calcula; la perdida final de 4,6063 es alta.
+- Sin benchmarks publicados, sin evaluacion de calidad y sin datos de descargas o adopcion; no hay evidencia externa de su comportamiento.
+- No se documentan sesgos, pero un corpus de 239M de tokens sin filtrado descrito implica riesgo alto de sesgos y de contaminacion.
+- Riesgo elevado de alucinacion y de respuestas incoherentes en tareas de razonamiento o conocimiento factual.
+- Longitud de contexto no documentada; las pruebas se hicieron con secuencias de 256 tokens, lo que sugiere un contexto efectivo muy corto.
+- Idiomas soportados no especificados; no se puede asumir buen rendimiento en castellano.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluacion hace desaconsejable su uso en produccion sin validacion propia.
+- La model card contiene contenido en ruso, ingles y espanol, con fragmentos de logs de entrenamiento y salidas de consola; la documentacion es incompleta y poco estructurada.
+- El repositorio ocupa 17,3 GB para un modelo de 3007M de parametros, lo que sugiere pesos en 8 bits mas artefactos de entrenamiento; conviene revisar el contenido antes de descargarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/foss22/NanoZaya-3B-A35M
-- Modelo base Zyphra/ZAYA1-8B: https://huggingface.co/Zyphra/ZAYA1-8B (referenciado en la model card, no verificado)
+- Modelo base: https://huggingface.co/Zyphra/ZAYA1-8B
+- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales.

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`nathanb1/scm-siglip2-base-onnx` es una exportación a formato ONNX del torreón de visión (vision tower) del modelo `google/siglip2-base-patch16-224`, desarrollado originalmente por Google. SigLIP 2 es la segunda generación de los encoders visión-lenguaje de Google, presentados en el paper arXiv:2502.14786 (Tschannen et al., 2025), y mejoran a los SigLIP originales en comprensión semántica, localización y características densas. Este repositorio concreto no contiene el modelo completo, sino únicamente la parte visual exportada a ONNX (opset 17) con salida `pooler_output`, pensada para ser consumida por la herramienta SCM mediante el comando `scm encoders pull`.
+scm-siglip2-base-onnx es una exportacion a formato ONNX del torreón de visión del modelo google/siglip2-base-patch16-224, desarrollado originalmente por Google y empaquetado por el usuario nathanb1 para su uso con la herramienta SCM (comando `scm encoders pull`). No se trata de un modelo nuevo entrenado desde cero, sino de una conversión de pesos pensada para facilitar el despliegue del codificador visual de SigLIP 2 en entornos de inferencia basados en ONNX, sin dependencia del framework original.
 
-El interés de esta ficha es acotado: no se trata de un modelo generativo ni de un VLM completo, sino de un encoder visual empaquetado para inferencia portable. Resulta relevante para desarrolladores que necesiten extraer embeddings de imágenes en entornos sin PyTorch o con requisitos de despliegue ligeros (ONNX Runtime), o que integren SCM como gestor de encoders. El tamaño del repositorio es de aproximadamente 0,4 GB y la licencia es Apache-2.0, heredada del modelo fuente.
+SigLIP 2 es la segunda generación de los codificadores visión-lenguaje SigLIP, publicada por Google Research en 2025, que mejora la comprension semantica, la localizacion espacial y la extraccion de caracteristicas densas respecto a la version anterior. Esta exportacion concreta corresponde a la variante base con parches de 16x16 y resolucion de entrada de 224x224, que es el tamano intermedio de la familia.
 
-No se dispone de información sobre el pipeline declarado, los idiomas soportados ni métricas de uso (0 descargas, 0 likes en el momento de la consulta). La model card es mínima y se limita a documentar el origen, la revisión del modelo base y los ficheros incluidos.
+La relevancia de este repositorio es practica: permite integrar el codificador visual de SigLIP 2 en pipelines ONNX Runtime de forma portable (CPU, GPU, edge), manteniendo la licencia Apache-2.0 del modelo original. El repositorio es pequeno (0,4 GB) y esta orientado a un caso de uso muy especifico: la extraccion de embeddings visuales mediante la salida `pooler_output`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de visión (ViT) exportado a ONNX; base del encoder SigLIP 2 con parches de 16x16 y resolución 224x224 |
-| Parametros totales | No disponible en la información proporcionada (el modelo base SigLIP 2 base se sitúa en el rango de ~90M en el torreón de visión, dato no confirmado en esta ficha) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (encoder de imágenes, no modelo de lenguaje); entrada de imagen 224x224 con parches de 16 |
-| Tipos de cuantizacion | No disponible; el repositorio contiene `model.onnx` en precisión original de exportación (no se documenta cuantización) |
-| Idiomas soportados | No disponible (el modelo base SigLIP 2 es multilingüe según el paper, pero esta exportación no declara idiomas) |
+| Arquitectura | Vision transformer (ViT) exportado a ONNX, torreón de visión de SigLIP 2 |
+| Parametros totales | no disponible (el modelo base SigLIP 2 base ronda los 90 M de parametros, dato no confirmado en la informacion proporcionada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; entrada de imagen 224x224 con parches 16x16) |
+| Tipos de cuantizacion | no disponible (el repositorio se publica como ONNX; el tag indica `quantized` sobre el modelo base, pero no se detalla el esquema) |
+| Idiomas soportados | no disponible (el codificador visual no procesa texto directamente) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 17); fichero `model.onnx` y `manifest.json` con detalles de exportación y paridad |
+| Formato de pesos | ONNX (opset 17), salida `pooler_output`; incluye `manifest.json` con detalles de exportacion y paridad |
 
 ## Arquitectura y entrenamiento
 
-El repositorio es una exportación ONNX del torreón de visión de `google/siglip2-base-patch16-224`, un Vision Transformer con parches de 16x16 sobre imágenes de 224x224. La salida exportada es `pooler_output`, es decir, el embedding agregado de la imagen, no la secuencia completa de tokens visuales. El grafo se exporta en opset 17 de ONNX, lo que permite ejecutarlo con ONNX Runtime y otros runtimes compatibles sin dependencia de PyTorch.
+El modelo subyacente es SigLIP 2, un codificador visión-lenguaje basado en transformer que emplea una funcion de perdida sigmoidea (en lugar de softmax contrastivo) para el alineamiento imagen-texto. La variante base-patch16-224 divide la imagen de entrada en parches de 16x16 pixeles sobre una resolucion de 224x224, generando una secuencia de tokens visuales que el transformer procesa. SigLIP 2 incorpora mejoras respecto a SigLIP 1 en comprension semantica, localizacion y caracteristicas densas, segun el paper arXiv:2502.14786.
 
-No se documenta en esta ficha el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas). Según el paper citado (arXiv:2502.14786), SigLIP 2 se entrena con objetivos de visión-lenguaje que mejoran la comprensión semántica y la localización respecto a SigLIP 1, pero los detalles concretos no se recogen en la información disponible. La innovación técnica de este repositorio es exclusivamente el empaquetado ONNX y la verificación de paridad declarada en `manifest.json`.
+Esta exportacion concreta no incluye el torreón de texto ni el entrenamiento original: es unicamente la conversion del torreón de vision a ONNX (opset 17). No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento, el numero de tokens, ni si hubo etapas de RLHF o DPO (procesos propios de modelos de lenguaje, no aplicables directamente a un codificador visual). El `manifest.json` incluido en el repositorio contiene los detalles de exportacion y verificacion de paridad numerica respecto al modelo original.
 
 ## Capacidades
 
-- Extracción de embeddings de imágenes: genera un vector `pooler_output` por imagen de entrada, apto para búsqueda por similitud, clustering o clasificación con cabezas posteriores.
-- Inferencia portable: al estar en ONNX (opset 17), puede ejecutarse con ONNX Runtime en CPU, GPU y entornos embebidos sin PyTorch.
-- Integración con SCM: diseñado para el flujo `scm encoders pull`, lo que facilita su uso como encoder gestionado dentro de pipelines de SCM.
-- No incluye el torreón de texto: al ser solo la parte visual, no realiza zero-shot classification por sí mismo; requiere un encoder de texto compatible (el del modelo base SigLIP 2) para tareas de alineación imagen-texto.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un encoder, no un modelo generativo.
-- Capacidades multilingües: no aplicables a esta exportación (el componente visual no procesa texto).
+- Extraccion de embeddings visuales a partir de imagenes de 224x224, con salida `pooler_output`.
+- Codificacion de caracteristicas visuales densas y semanticas (heredadas de SigLIP 2).
+- Alineamiento imagen-texto cuando se combina con el torreón de texto correspondiente (no incluido en este repositorio).
+- Localizacion espacial mejorada respecto a SigLIP 1, segun el paper de referencia.
+- Ejecucion portable via ONNX Runtime en CPU, GPU y entornos edge.
+- No incluye generacion de texto, tool calling, razonamiento multi-paso ni capacidades de agente.
+- No se documentan capacidades multilingues propias (el codificador visual no procesa lenguaje).
 
 ## Casos de uso
 
-- Búsqueda visual por similitud: indexar un catálogo de imágenes extrayendo `pooler_output` con ONNX Runtime y comparar con embeddings de consultas mediante producto escalar o coseno; adecuado por el bajo coste de inferencia de un ViT base.
-- Moderación de contenido visual: clasificar imágenes en categorías predefinidas entrenando una cabeza lineal sobre los embeddings extraídos, sin necesidad de reentrenar el encoder.
-- Duplicados y near-duplicates: detectar imágenes repetidas o casi idénticas en grandes repositorios comparando embeddings, aprovechando la naturaleza densa del `pooler_output`.
-- Preprocesado en pipelines de ML: usar el encoder como extractor de características congeladas para tareas downstream (detección, segmentación con cabezas adicionales) en entornos donde no se quiere desplegar PyTorch.
-- Despliegue en edge o CPU: al ser ONNX, puede ejecutarse en servidores sin GPU o en dispositivos con ONNX Runtime, reduciendo dependencias y huella de memoria frente a la versión PyTorch.
-- Integración en SCM: incorporar el encoder al gestor SCM para tareas internas de indexación o recuperación visual dentro de flujos ya basados en esa herramienta.
+- Busqueda visual y recuperacion de imagenes: el modelo genera embeddings normalizados que pueden indexarse en una base vectorial para busqueda por similitud coseno, aprovechando la mejora semantica de SigLIP 2.
+- Clasificacion zero-shot de imagenes: combinando los embeddings visuales con embeddings de texto de las etiquetas candidatas (requiere el torreón de texto de SigLIP 2, no incluido aqui).
+- Sistemas de moderacion de contenido visual: extraccion de caracteristicas para detectar categorias de imagen mediante clasificadores ligeros entrenados sobre los embeddings.
+- Pipelines de vision en produccion con ONNX Runtime: despliegue en servidores sin GPU o en dispositivos edge gracias al formato ONNX y al tamano reducido del repositorio (0,4 GB).
+- Preprocesamiento para modelos multimodal: uso del codificador como extractor de caracteristicas visuales que alimenta a un LLM o a un modelo de difusion.
+- Deteccion y localizacion de objetos o regiones: las caracteristicas densas de SigLIP 2 permiten tareas de segmentacion o grounding cuando se combinan con cabezales especificos.
+- Investigacion en representaciones visuales: evaluacion de la calidad de embeddings en tareas de retrieval o clustering de imagenes.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa ~0,4 GB, por lo que la inferencia en FP32 requiere del orden de 1 GB o menos de memoria, incluyendo activaciones para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para lotes pequeños; RTX 3060/4060 en adelante son suficientes. Para alto throughput, A100 o H100 no son necesarias dado el tamaño del modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante, orientativo).
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), posible conversión a TensorRT o OpenVINO; no aplica vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un ViT base con entrada 224x224 se situa tipicamente en el rango de 1-2 GB en FP32 y menos de 1 GB en FP16, aunque este dato no se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponible. Al ser un modelo pequeno, cualquier GPU consumer moderna (RTX 3060 o superior) deberia ser suficiente, pero no se documenta en el repositorio.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano del repositorio (0,4 GB) y la naturaleza del modelo base, aunque no se confirma.
+- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio), y herramientas SCM (`scm encoders pull`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un codificador visual ONNX).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (vision tower) | Contexto / entrada | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nathanb1/scm-siglip2-base-onnx | No disponible (base SigLIP 2) | Imagen 224x224, parches 16 | ONNX (opset 17) | Apache-2.0 | Hugging Face |
-| google/siglip2-base-patch16-224 | No disponible en esta ficha | Imagen 224x224, parches 16 | PyTorch (safetensors) | Apache-2.0 | Hugging Face |
-| openai/clip-vit-base-patch16 | ~86M (vision tower) | Imagen 224x224, parches 16 | PyTorch | MIT | Hugging Face |
-| google/siglip-base-patch16-224 | ~93M (vision tower, orientativo) | Imagen 224x224, parches 16 | PyTorch | Apache-2.0 | Hugging Face |
+| scm-siglip2-base-onnx (este) | no disponible (base SigLIP 2) | 224x224, parches 16x16 | ONNX (opset 17) | Apache-2.0 | Hugging Face |
+| google/siglip2-base-patch16-224 | no disponible | 224x224, parches 16x16 | safetensors (PyTorch) | Apache-2.0 | Hugging Face |
+| SigLIP 1 (base-patch16-224) | no disponible | 224x224, parches 16x16 | safetensors | Apache-2.0 | Hugging Face |
+| CLIP ViT-B/16 (OpenAI) | no disponible | 224x224, parches 16x16 | safetensors | MIT | Hugging Face |
 
-La comparativa se limita a la categoría de encoders visión-lenguaje; los datos de parámetros de los modelos alternativos son orientativos y no se han verificado en la información proporcionada para esta ficha.
+La comparativa se limita a la familia SigLIP y CLIP por ser los codificadores visión-lenguaje mas directamente comparables. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es solo el torreón de visión: no realiza tareas imagen-texto por sí solo; requiere un encoder de texto compatible para zero-shot o retrieval multimodal.
-- No es un modelo generativo: no admite prompts de texto, tool calling ni razonamiento.
-- La model card no documenta sesgos del modelo base ni del proceso de exportación; se heredan los sesgos de SigLIP 2, no analizados aquí.
-- Riesgo de alucinación: no aplica en sentido generativo, pero los embeddings pueden producir similitudes engañosas en dominios alejados de los datos de entrenamiento.
-- No se declaran idiomas soportados ni limitaciones de contexto (no aplica al componente visual).
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del paper citado.
-- El repositorio tiene 0 descargas y 0 likes: no hay evidencia de uso en producción ni validación comunitaria de la paridad de la exportación más allá de lo declarado en `manifest.json`.
-- La fecha de creación indicada (2026-12-03) es futura respecto a la fecha habitual de consulta; verificar la integridad del repositorio antes de usarlo en producción.
+- Es unicamente el torreón de visión: no incluye el torreón de texto, por lo que no puede realizar tareas imagen-texto por si solo.
+- No es un modelo generativo: no produce texto, codigo ni razonamiento.
+- La informacion sobre cuantizacion es ambigua: el tag indica `quantized` pero no se detalla el esquema ni los niveles de precision.
+- No se documentan sesgos especificos de esta exportacion; los sesgos del modelo original (derivados de los datos de entrenamiento de SigLIP 2) se heredan.
+- Riesgo de alucinacion no aplicable en el sentido de generacion de texto, pero los embeddings pueden producir similitudes erroneas en dominios fuera de distribucion.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base y del paper de referencia para atribuciones.
+- El repositorio tiene muy pocas descargas (15) y ningun like, lo que sugiere poca validacion por parte de la comunidad.
+- No se documentan limitaciones de contexto o idioma porque el modelo no procesa lenguaje.
+- Para produccion, conviene verificar la paridad numerica indicada en `manifest.json` antes de sustituir el modelo PyTorch original.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nathanb1/scm-siglip2-base-onnx
 - Modelo base: https://huggingface.co/google/siglip2-base-patch16-224
 - Paper SigLIP 2: https://arxiv.org/abs/2502.14786
-- Revisión del modelo base citada: `75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2` (referencia interna del repositorio)
+- Revision del modelo base: `75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2`

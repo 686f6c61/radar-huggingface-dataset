@@ -2,89 +2,89 @@
 
 ## Resumen
 
-Este repositorio contiene cuantizaciones GGUF (formato i1, con imatrix/weighted quants) del modelo **Gemma-3-4b-it-abliterated-bf16-public**, originalmente publicado por el usuario ashwin-sreedhar. Se trata de una versión "abliterated" de Gemma 3 4B Instruct, el modelo instruccional de 4 mil millones de parámetros de Google DeepMind, al que se le ha aplicado un proceso de abliteración (una técnica que neutraliza las direcciones de rechazo en las activaciones del modelo) para eliminar los comportamientos de negación y hacer que el modelo responda a cualquier petición sin filtros de seguridad. La versión cuantizada ha sido generada por mradermacher, un colaborador muy conocido en la comunidad por producir cuantizaciones imatrix de alta calidad de multitud de modelos.
+`mradermacher/Gemma-3-4b-it-abliterated-bf16-public-i1-GGUF` es una colección de cuantizaciones GGUF, generadas con el método imatrix de mradermacher, del modelo `ashwin-sreedhar/Gemma-3-4b-it-abliterated-bf16-public`. Este modelo base es, a su vez, una versión "abliterated" (es decir, con los mecanismos de rechazo suavizados o eliminados mediante edición de direcciones de activación) de Gemma 3 4B instruct de Google DeepMind. El resultado es un modelo conversacional de aproximadamente 3.880 millones de parámetros, pensado para ejecución local en hardware de consumo.
 
-El modelo base, Gemma 3 4B, es un transformer denso multilingüe con ventana de contexto de 128K tokens y capacidades multimodales (texto e imágenes). La variante abliterated conserva esas capacidades pero elimina los rechazos, lo que la hace relevante para usuarios que necesitan control total sobre el comportamiento del modelo en entornos locales, investigación de seguridad o casos de uso donde los filtros corporativos resultan excesivamente restrictivos.
+La relevancia de esta ficha radica en que combina tres elementos: la arquitectura Gemma 3 (transformer decoder-only con atención multi-cabeza y ventana de contexto amplia, aunque el dato exacto no se detalla en la información disponible), un proceso de abliteración que modifica el comportamiento de rechazo del modelo original, y un conjunto amplio de cuantizaciones GGUF con imatrix que permiten desplegar el modelo desde ~1,2 GB (IQ1_S) hasta ~2,9 GB o más (Q5_K_S), facilitando su uso en GPUs de consumo, CPU y sistemas embebidos.
 
-Este repositorio concreto ofrece el modelo en formato GGUF, lo que permite ejecutarlo en CPU y GPU de consumo mediante llama.cpp, Ollama, LM Studio y herramientas compatibles. Es importante señalar que se trata de un modelo derivado sin filtros, con las implicaciones éticas y legales que ello conlleva.
+El repositorio tiene 1.070 descargas y 0 likes, con licencia Gemma (no comercial en la práctica para muchos usos, sujeta a los términos de Google). Es un modelo etiquetado como "experimental" por el propio cuantizador, y el idioma declarado en la model card es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 3), multimodal texto+visión |
-| Parametros totales | 1.709.078 (dato del repo, aparentemente incorrecto o parcial; el modelo base es Gemma 3 4B, ~4.000 millones de parámetros) |
-| Parametros activos | no disponible (no es MoE; todos los parámetros están activos) |
-| Longitud de contexto | 128K tokens (heredado de Gemma 3 4B; no confirmado en el repo) |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_M, IQ2_S, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_NL (small), IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible (Gemma 3 soporta oficialmente más de 140 idiomas) |
-| Licencia | no disponible en el repo (el modelo base Gemma 3 se distribuye bajo Gemma Terms of Use) |
-| Formato de pesos | GGUF (imatrix/weighted quants) |
+| Arquitectura | Transformer decoder-only (Gemma 3), según el modelo base; detalles finos no disponibles |
+| Parametros totales | 3.880.263.168 (~3,88 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K, entre otras (imatrix y estáticas) |
+| Idiomas soportados | Inglés (declarado en la model card); no disponibles otros |
+| Licencia | Gemma (términos de Google) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 3 4B, un transformer denso de la familia Gemma 3 de Google DeepMind, con arquitectura multimodal que incorpora un codificador de visión (SigLIP) para procesar imágenes junto con texto. Gemma 3 destaca por ampliar la ventana de contexto hasta 128K tokens y por usar atención local e global intercalada para gestionar secuencias largas de forma eficiente. No obstante, este repositorio solo contiene los pesos cuantizados del componente de lenguaje en GGUF; el archivo mmproj (proyector multimodal) no se menciona explícitamente en la model card, por lo que la funcionalidad de visión en las cuantizaciones no está confirmada.
+El modelo base es Gemma 3 4B instruct, un transformer decoder-only desarrollado por Google DeepMind. La información disponible no detalla el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO; la model card del cuantizador no reproduce esos datos. Lo que sí se documenta es el proceso de abliteración aplicado por ashwin-sreedhar sobre la versión bf16: se trata de una técnica de edición de pesos que identifica la dirección de activación asociada al rechazo y la proyecta fuera de las matrices correspondientes, reduciendo la tendencia del modelo a declinar peticiones.
 
-La abliteración se aplica sobre el modelo ya afinado con instrucciones (Gemma-3-4b-it). Esta técnica identifica las direcciones latentes responsables de los rechazos y las anula mediante intervención en las activaciones, sin necesidad de reentrenamiento. El resultado conserva las capacidades lingüísticas del modelo original pero responde a instrucciones que el modelo original rechazaría. Las cuantizaciones de este repo usan imatrix (matriz de importancia) calculada sobre datos de calibración, lo que reduce la pérdida de calidad frente a cuantizaciones ingenuas, especialmente en niveles bajos como IQ2 o IQ3.
+Sobre esta versión abliterated, mradermacher ha generado cuantizaciones GGUF con imatrix (importance matrix), un método que calcula la importancia de cada tensor a partir de un corpus de calibración y mejora la calidad de las cuantizaciones de baja precisión respecto a las estáticas. El repositorio incluye tanto el archivo imatrix (0,1 GB) para que otros puedan crear sus propias cuantizaciones como la serie i1 completa. No se dispone de información sobre innovaciones adicionales como decodificación especulativa o atención lineal en esta ficha.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno siguiendo instrucciones (heredado de Gemma-3-4b-it).
-- Razonamiento general, redacción, resumen y tareas de procesamiento del lenguaje natural.
-- Generación y comprensión de código a nivel competente para su tamaño (4B), aunque por debajo de modelos especializados.
-- Capacidades multimodales de visión del modelo base (no confirmada en estas cuantizaciones por ausencia de información sobre mmproj).
-- Ausencia de rechazos de seguridad: responde a peticiones que el modelo original filtraría, al haber sido abliterated.
-- Soporte multilingüe amplio (la familia Gemma 3 cubre más de 140 idiomas, aunque no está confirmado para esta variante).
-- Compatibilidad con el ecosistema GGUF: llama.cpp, Ollama, LM Studio, KoboldCpp y derivados.
-- No hay información sobre soporte nativo de tool calling o function calling en la model card.
+- Generación de texto conversacional multi-turno en inglés, heredada de Gemma 3 4B instruct.
+- Razonamiento y respuesta a instrucciones, con el sesgo de rechazo reducido por la abliteración.
+- Generación de código y resolución de problemas matemáticos básicos, según las capacidades del modelo base (no verificadas en esta ficha).
+- Soporte de tool calling / function calling: no confirmado en la información disponible; depende de la plantilla de chat del modelo base.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explícitamente.
+- Multilingüismo: limitado al inglés según la model card; el modelo base Gemma 3 soporta más idiomas, pero esta ficha no lo garantiza.
+- Modo "thinking" o etiquetas think: no disponible en la información proporcionada.
+- Visión: no disponible (el modelo base Gemma 3 4B es multimodal en algunas variantes, pero esta cuantización no lo declara).
 
 ## Casos de uso
 
-- **Ejecución local en hardware de consumo:** las cuantizaciones IQ4_XS o Q4_K_M ocupan en torno a 2,5-3 GB, lo que permite ejecutar el modelo en portátiles con 8 GB de RAM o GPUs de 4-6 GB de VRAM mediante llama.cpp u Ollama.
-- **Investigación de seguridad y alineación:** al tratarse de una variante abliterated, es útil para estudiar mecanismos de rechazo, evaluar robustez de filtros y analizar comportamiento sin moderación en entornos controlados.
-- **Escritura creativa sin restricciones:** autores que usan herramientas locales (SillyTavern, KoboldCpp) para ficción con contenido que los modelos comerciales rechazan pueden aprovechar la ausencia de filtros.
-- **Asistente conversacional offline:** con contexto de 128K tokens, puede gestionar conversaciones largas y resumir documentos extensos en local, sin enviar datos a terceros.
-- **Prototipado de agentes ligeros:** su pequeño tamaño permite orquestar múltiples instancias en paralelo en una sola GPU para experimentos de agentes multi-step, aunque sin garantías de tool calling nativo.
-- **Despliegue en edge y dispositivos embebidos:** las cuantizaciones IQ1_S/IQ2_XXS (por debajo de 1,5 GB) hacen viable su ejecución en dispositivos con recursos muy limitados, aceptando una pérdida de calidad notable.
-- **Generación de datos sintéticos sin negaciones:** pipelines que requieren que el modelo no se niegue a tareas legítimas pero sensibles (por ejemplo, análisis de contenido tóxico para moderación) pueden beneficiarse de la variante abliterated.
+- Experimentación con modelos "abliterated" en local: investigadores que quieran estudiar el efecto de la abliteración sobre el comportamiento de rechazo pueden desplegar las cuantizaciones IQ4_XS o Q4_K_M en una GPU de consumo y comparar respuestas frente al Gemma 3 original.
+- Prototipado de asistentes conversacionales sin restricciones de contenido: para entornos de investigación donde se necesita analizar respuestas del modelo ante prompts sensibles sin que el rechazo interfiera, usando Q5_K_M en una RTX 3060 de 12 GB.
+- Despliegue en CPU o sistemas de bajos recursos: las cuantizaciones IQ2_M (~1,6 GB) o IQ3_S (~2,0 GB) permiten ejecutar el modelo en portátiles sin GPU dedicada mediante llama.cpp u Ollama, con latencia aceptable para chat.
+- Generación de texto en pipelines por lotes: con Q4_K_S (~2,5 GB) se puede integrar en scripts de generación masiva de texto en inglés, aprovechando el bajo coste de memoria.
+- Educación y demostraciones: el tamaño reducido (desde 1,2 GB en IQ1_S) permite incluir el modelo en talleres o demos sobre cuantización GGUF e imatrix sin necesidad de infraestructura cloud.
+- Investigación sobre sesgos y alineación: al disponer de la versión abliterated y del original, se pueden realizar estudios comparativos sobre cómo cambia la distribución de respuestas y los sesgos al eliminar la dirección de rechazo.
+- Fine-tuning ligero o adaptación con LoRA sobre el modelo base en bf16, usando esta colección GGUF solo para evaluación rápida de la versión cuantizada antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La abliteración y la cuantización pueden degradar el rendimiento respecto a Gemma-3-4b-it original; no hay mediciones comparativas publicadas en este repositorio.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada:** varía según la cuantización elegida. Aproximadamente: IQ1_S/IQ1_M ~1-1,3 GB; IQ2_M ~1,5-1,8 GB; Q3_K_M ~2-2,3 GB; Q4_K_M ~2,5-2,8 GB; Q5_K_M ~2,9-3,2 GB; Q6_K ~3,3-3,6 GB (más el contexto y overhead del runtime). Son estimaciones basadas en el tamaño típico de un modelo de 4B, no cifras publicadas en el repo.
-- **GPU recomendadas:** cualquier GPU moderna con 4-6 GB de VRAM (RTX 3060, RTX 4060) ejecuta cómodamente las cuantizaciones Q4/Q5 con descarga parcial o total. Para niveles bajos (IQ2/IQ3) basta incluso una GPU de 4 GB o solo CPU.
-- **Consumer GPUs:** sí, cabe en prácticamente cualquier GPU de consumo actual; también es plenamente ejecutable en CPU con RAM de 8 GB.
-- **Opciones de despliegue:** llama.cpp (formato nativo GGUF), Ollama, LM Studio, KoboldCpp, Jan, GPT4All y cualquier runtime compatible con GGUF.
-- **Latencia y throughput:** no disponible; al ser un modelo de 4B cuantizado, se espera generación rápida incluso en CPU moderna (del orden de decenas de tokens/segundo), pero no hay cifras publicadas.
+- VRAM estimada para inferencia: desde ~1,5 GB (IQ1_S, 1,2 GB de pesos) hasta ~3,5 GB (Q5_K_S, 2,9 GB de pesos), añadiendo overhead de contexto y KV cache.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas, aunque las de gama alta quedan sobredimensionadas.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 4-8 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; también es posible usar transformers con el modelo base en bf16.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán de la cuantización, el hardware y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Filtros | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gemma-3-4b-it-abliterated (este repo, GGUF) | ~4B | 128K (base) | GGUF imatrix | Sin abliterar rechazos | no disponible (base: Gemma Terms of Use) |
-| Gemma-3-4b-it (Google, oficial) | ~4B | 128K | safetensors / GGUF oficial | Con filtros de seguridad | Gemma Terms of Use |
-| Llama-3.2-3B-Instruct | ~3B | 128K | safetensors / GGUF | Con filtros | Llama 3.2 Community License |
-| Qwen2.5-3B-Instruct | ~3B | 32K | safetensors / GGUF | Con filtros (parcialmente alineado) | Apache 2.0 / Qwen license |
+| Gemma-3-4b-it-abliterated-bf16-public-i1-GGUF (este) | 3,88 B | No disponible | Gemma | GGUF | Abliterated, cuantizaciones imatrix |
+| Gemma 3 4B IT (original, Google) | ~4 B | No disponible en esta ficha | Gemma | Safetensors, GGUF | Modelo oficial con rechazo estándar |
+| Llama 3.2 3B Instruct | ~3,2 B | 128 K (según model card oficial) | Llama 3.2 | Safetensors, GGUF | Alternativa de tamaño similar, multilingüe |
+| Qwen2.5 3B Instruct | ~3,1 B | 32 K (según model card oficial) | Apache 2.0 | Safetensors, GGUF | Licencia permisiva, buen rendimiento en código |
 
-Frente a las alternativas, este modelo ofrece la particularidad de la abliteración y el amplio catálogo de cuantizaciones imatrix de mradermacher, a costa de carecer de garantías de licencia explícitas en el repo y de posibles degradaciones por cuantización extrema.
+La comparación directa de rendimiento no está disponible en la información proporcionada; los datos de contexto y licencia de los modelos alternativos provienen de sus model cards oficiales y no de esta ficha.
 
 ## Limitaciones y advertencias
 
-- **Modelo sin filtros de seguridad:** al ser abliterated, no rechazará peticiones dañinas. Su uso para generar contenido ilegal, perjudicial o no ético es responsabilidad exclusiva del usuario. No apto para entornos de producción orientados a público general.
-- **Riesgo de alucinación:** inherente a cualquier LLM de 4B; la abliteración puede agravarlo al eliminar comportamientos de cautela.
-- **Degradación por cuantización:** las cuantizaciones IQ1 e IQ2 sufren pérdidas de calidad significativas; se recomienda Q4_K_M o superior para uso general.
-- **Parámetros declarados incoherentes:** el repo indica 1.709.078 parámetros, un dato claramente erróneo o parcial para un modelo de 4B; conviene verificar los archivos reales.
-- **Licencia no especificada en el repo:** el modelo base está sujeto a Gemma Terms of Use de Google, que imponen condiciones de uso y restricciones; la variante abliterated hereda esa licencia aunque no se declare explícitamente. Revisar antes de cualquier uso comercial.
-- **Capacidad multimodal no confirmada:** no hay información sobre si las cuantizaciones incluyen el proyector de visión (mmproj); la funcionalidad de imágenes podría no estar disponible.
-- **Contexto real en GGUF:** ejecutar 128K de contexto en local requiere gestión de memoria KV considerable; en la práctica puede ser necesario limitar el contexto según el hardware.
+- La abliteración elimina o reduce los mecanismos de rechazo, lo que puede producir respuestas dañinas, sesgadas o inapropiadas; no es apto para producción sin filtros adicionales.
+- Riesgo elevado de alucinación, especialmente en cuantizaciones de baja precisión (IQ1, IQ2, Q2_K), que el propio autor califica como "for the desperate" o "very low quality".
+- Idioma limitado al inglés según la model card; el rendimiento en castellano no está garantizado.
+- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los términos de Google antes de cualquier despliegue comercial.
+- El modelo está etiquetado como "experimental" por el cuantizador; no hay garantías de estabilidad ni de calidad.
+- No se dispone de información sobre la longitud de contexto efectiva ni sobre el soporte de tool calling en esta cuantización.
+- El proceso de abliteración puede degradar capacidades generales (razonamiento, código) respecto al Gemma 3 original; no se han publicado evaluaciones que lo cuantifiquen.
 
 ## Enlaces
 
-- Repositorio del modelo (cuantizaciones GGUF): https://huggingface.co/mradermacher/Gemma-3-4b-it-abliterated-bf16-public-i1-GGUF
-- Modelo original abliterated (base de estas cuantizaciones): https://huggingface.co/ashwin-sreedhar/Gemma-3-4b-it-abliterated-bf16-public
-- Modelo base oficial: https://huggingface.co/google/gemma-3-4b-it
-- Página de la familia Gemma 3: https://huggingface.co/google
-- Informe técnico de Gemma 3: no disponible en la informacion proporcionada
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Gemma-3-4b-it-abliterated-bf16-public-i1-GGUF
+- Modelo base: https://huggingface.co/ashwin-sreedhar/Gemma-3-4b-it-abliterated-bf16-public
+- Cuantizaciones estáticas del mismo modelo: https://huggingface.co/mradermacher/Gemma-3-4b-it-abliterated-bf16-public-GGUF
+- Página de overview del cuantizador: https://hf.tst.eu/model#Gemma-3-4b-it-abliterated-bf16-public-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

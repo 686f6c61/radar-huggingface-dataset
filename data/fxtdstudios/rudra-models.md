@@ -2,107 +2,107 @@
 
 ## Resumen
 
-RUDRA models es un paquete de dos artefactos publicados por FXTD Studios para la reconstrucción de HDR escena-lineal a partir de material SDR de 8 bits, orientado a VFX y etalonaje. El primero, RUDRA ACES 2, es un modelo de reconstrucción aprendida de ACES 2.0 que acepta una imagen SDR de 8 bits y produce un master en ACEScg cuya vista SDR ACES 2.0 a 100 nits conserva exactamente los códigos de 8 bits de la fuente. Se distribuye como TorchScript y ONNX (DirectML, Core ML o CPU) y ocupa solo 2,2 MB.
+RUDRA models es una colección de pesos publicada por FXTD Studios como parte de RUDRA, una herramienta de reconstrucción de HDR escena-lineal a partir de material SDR, orientada a produccion VFX y etalonaje. El repositorio no contiene un unico modelo generativo monolitico, sino varios artefactos con propositos distintos: RUDRA ACES 2, un reconstrucor aprendido de ACES 2.0 empaquetado en TorchScript y ONNX (2,2 MB), y tres LoRA de relleno generativo (AI fill v3, v4 y v5) construidas sobre el modelo base Wan-AI/Wan2.1-VACE-1.3B-diffusers, cada una de unos 263-271 MB.
 
-El segundo, RUDRA AI fill v3, es un LoRA sobre el modelo de difusión vídeo Wan2.1-VACE-1.3B que dibuja la forma dentro de zonas de altas luces totalmente recortadas (código 255), acompañado de un estimador de brillo (`brightness.json`) que fija cuánta luminosidad añadir. No recupera información real: genera contenido plausible y lo marca en un canal EXR `rudra.generated`. Es una función experimental y desactivada por defecto en la aplicación RUDRA.
+El problema que resuelve es concreto: recuperar informacion de luminancia y color en zonas sobreexpuestas o recortadas de una imagen SDR, produciendo un master ACEScg cuyo visor SDR ACES 2.0 a 100 nits conserva los codigos de 8 bits del origen. La LoRA v5 es la pieza de IA generativa activa en RUDRA 1.5: redibuja regiones brillantes completas (una lampara, una ventana, un destello solar) a partir de la fuente, mientras que v3 y v4 se mantienen por compatibilidad con versiones anteriores de la aplicacion.
 
-El interés del paquete es doble: por un lado, una transformación determinista y verificable (ACES 2 con preservación bit a bit de códigos); por otro, un uso poco habitual de un modelo de difusión vídeo como herramienta de relleno de recortes en postproducción, con licencia Apache 2.0 y datos de entrenamiento libres de restricciones comerciales.
+La relevancia actual es de nicho pero clara: es una de las pocas implementaciones publicadas que combina inverse tone mapping con un modelo de difusion video-to-video (Wan 2.1 VACE 1.3B) y con garantias verificables de preservacion de codigos, todo bajo licencia Apache 2.0 con uso comercial permitido. El repo ocupa 0,8 GB y no registra descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RUDRA ACES 2: modelo de reconstrucción aprendida (arquitectura no detallada), exportado a TorchScript y ONNX. RUDRA AI fill v3: LoRA sobre el transformer de difusión vídeo Wan2.1-VACE-1.3B |
-| Parametros totales | No disponible (el LoRA ocupa 271 MB; el modelo base Wan2.1-VACE-1.3B tiene 1,3B) |
+| Arquitectura | Dos componentes: reconstrucor ACES 2.0 (TorchScript/ONNX) y LoRA sobre difusion transformer Wan2.1-VACE-1.3B |
+| Parametros totales | No disponible para el reconstrucor; el modelo base Wan2.1-VACE es de 1,3B y la LoRA es un adaptador de bajo rango (263-271 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el LoRA se distribuye en safetensors; el modelo base en formato diffusers) |
-| Idiomas soportados | No disponible (modelo de imagen/vídeo, no lingüístico) |
-| Licencia | Apache 2.0 (Copyright 2026 FXTD Studios; Wan2.1-VACE-1.3B es © Wan-AI bajo Apache 2.0) |
-| Formato de pesos | TorchScript y ONNX (ACES 2); safetensors (LoRA AI fill v3); diffusers (modelo base) |
+| Longitud de contexto | No disponible (modelo de imagen/video, no de texto) |
+| Tipos de cuantizacion | No disponible; se distribuye en TorchScript, ONNX (DirectML/CPU) y safetensors para la LoRA |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Apache 2.0, uso comercial permitido |
+| Formato de pesos | TorchScript, ONNX (DirectML/CPU) para ACES 2; safetensors para las LoRA |
+| Tamano del repo | 0,8 GB |
+| Pipeline | image-to-image |
+| Modelo base | Wan-AI/Wan2.1-VACE-1.3B-diffusers |
+| Version activa | RUDRA ACES 2 + AI fill v5 (RUDRA 1.5) |
 
 ## Arquitectura y entrenamiento
 
-RUDRA ACES 2 es un modelo de reconstrucción aprendida de la transformación ACES 2.0: toma una imagen SDR de 8 bits y genera un master ACEScg cuya vista SDR ACES 2.0 a 100 nits reproduce los códigos de 8 bits originales. La model card no detalla la arquitectura interna (capas, tipo de red ni función de pérdida); solo indica que se exporta a TorchScript y ONNX para ejecución en DirectML, Core ML o CPU, lo que sugiere un modelo pequeño y de inferencia ligera.
+RUDRA ACES 2 es un reconstrucor aprendido del inverse tone mapping de ACES 2.0. Toma una imagen SDR de 8 bits y produce un master ACEScg cuya vista SDR ACES 2.0 a 100 nits devuelve los codigos originales con un margen de 1 code, incluidos los pixeles totalmente recortados. En la variante 2.0 (w4 + lock), en zonas parcialmente recortadas solo se reconstruye el canal recortado, mientras los canales que la camara registro se mantienen fijados a la fuente. Se distribuye como TorchScript y ONNX para ejecucion en CPU y DirectML, sin necesidad de GPU.
 
-RUDRA AI fill v3 es un LoRA entrenado sobre Wan2.1-VACE-1.3B, un transformer de difusión para vídeo con control de referencia. El LoRA aprende a dibujar la forma del contenido dentro de regiones completamente recortadas, mientras que un estimador de brillo independiente (`brightness.json`) decide la magnitud en stops. Los datos de entrenamiento son comercialmente limpios: HDRIs de Poly Haven (CC0), material y renders propios de FXTD Studios, escenas generadas proceduralmente y plates CC0. La evaluación es pre-registrada (30 de octubre de 2026) sobre 58 clips, con veredicto restringido a 25 escenas de Poly Haven nunca vistas durante el entrenamiento.
+Las LoRA de AI fill se aplican sobre Wan2.1-VACE-1.3B, un difusion transformer de video condicionado por imagen. v5 redibuja una region brillante completa guiada por la fuente, con detalle del modelo y color y luminancia dirigidos por el material original, estabilizado temporalmente. v4 sigue el mismo enfoque de re-render de region; v3 solo rellena pixeles totalmente recortados (codigo 255) y anade como maximo +3 stops, con un estimador de brillo en `brightness.json`. No se detalla en la informacion disponible el volumen de tokens, la composicion del dataset ni si hubo RLHF o DPO; el unico dato de entrenamiento es el conjunto de evaluacion held-out de FXTD Studios (ARRI ALEXA LogC3, 56 casos de 18 escenas).
 
 ## Capacidades
 
-- Reconstrucción SDR a HDR escena-lineal con preservación exacta de los códigos de 8 bits en la vista SDR ACES 2.0 a 100 nits.
-- Generación de master en ACEScg a partir de entrada SDR de 8 bits.
-- Relleno de altas luces totalmente recortadas (código 255) mediante difusión vídeo, añadiendo como máximo +3 stops sobre el master.
-- Estimación automática de brillo para las zonas rellenadas, con desplazamiento manual configurable (±3 stops).
-- Marcado de cada píxel generado en el canal EXR `rudra.generated`.
-- Copia bit a bit de los píxeles no modificados.
-- Ejecución en Windows y macOS (Metal en Apple Silicon) mediante la aplicación RUDRA, y por línea de comandos.
-- No dispone de tool calling, capacidades de agente ni soporte multilingüe: no es un modelo de lenguaje.
+- Reconstruccion SDR a HDR escena-lineal con preservacion de codigos de 8 bits en la vista ACES 2.0 SDR 100 nits.
+- Inverse tone mapping con bloqueo de canales no recortados en zonas parcialmente recortadas.
+- Relleno generativo de regiones sobreexpuestas: lamparas, ventanas, puertas, destellos solares y objetos finos contra cielo recortado.
+- Redibujado de detalle y textura en zonas brillantes guiado por la fuente, con estabilizacion temporal.
+- Estimacion de brillo en rellenos de forma (v3, mediante `brightness.json`).
+- Marcado de pixeles generados o reconstruidos en canales EXR dedicados (`rudra.generated`, `rudra.reconstructed`).
+- Ejecucion en CPU y DirectML para el reconstrucor ACES 2; inferencia en GPU NVIDIA para AI fill.
+- Integracion en linea de comandos (`rudra-native aces-v2`, `python -m rudra.genfill.run`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Restauración de archivo SDR para remasterización HDR: aplicar RUDRA ACES 2 a material de 8 bits para obtener un master ACEScg cuya vista SDR sea idéntica al original, lo que permite trabajar en HDR sin alterar la referencia aprobada.
-- Etalonaje en pipeline ACES: usar el master ACEScg como punto de partida para el grade, sabiendo que la vista SDR a 100 nits conserva los códigos de la fuente y que el modelo es determinista y verificable por SHA-256.
-- Relleno de cielos y luces quemadas en planos VFX: AI fill v3 dibuja la forma dentro de recortes totales (por ejemplo, ventanas o fuentes de luz), limitado a +3 stops, adecuado para planos donde el recorte es pequeño y el relleno resulta neutro.
-- Previsualización rápida en postproducción: generar un master HDR aproximado para revisión de look antes de un grade definitivo, con la ventaja de que los píxeles generados quedan marcados y son auditables.
-- Integración en pipelines automatizados: ejecutar `rudra-native aces-v2` sobre secuencias o películas completas desde línea de comandos, con verificación de integridad de los ficheros descargados.
-- Investigación en inverse tone mapping: el paquete incluye una evaluación pre-registrada con métricas reproducibles (error log2 frente al inverso exacto, detalle PU21, estimación de brillo, flicker y costuras de ventana), útil como referencia metodológica.
-- Formación y docencia en color science: el tamaño reducido de ACES 2 (2,2 MB) y su exportación ONNX permiten desplegarlo en entornos con recursos limitados para demostrar flujos ACES 2.0.
+- Restauracion de metraje SDR para etalonaje HDR: aplicar RUDRA ACES 2 sobre frames o peliculas completas para obtener un master ACEScg cuyo visor SDR conserve los codigos originales, lo que permite trabajar en HDR sin romper la continuidad con el material de origen.
+- Relleno de ventanas y lamparas recortadas en planos de interior: la LoRA v5 redibuja la region brillante completa a partir de la fuente, util cuando el recorte destruye textura y color que el etalonador necesita recuperar.
+- Correccion de cielos quemados en exterior: v5 esta disenada explicitamente para objetos finos contra cielo recortado y destellos solares, escenarios frecuentes en metraje de camara sin filtro ND suficiente.
+- Limpieza de flicker en rellenos generativos: v5 incluye estabilizacion temporal de brillo (caso de prueba 04: 0,226 a 0,098 stop p95) y deteccion de franjas horizontales, adecuada para planos con exposicion que bombea lentamente.
+- Procesado por lotes en pipeline VFX: la CLI permite encadenar la reconstruccion ACES 2 y el relleno generativo sobre secuencias, con verificacion SHA-256 de cada peso antes de usarlo.
+- Trabajo en estaciones con GPU de 16 GB: v5 descarga el transformer de la GPU mientras opera el VAE, reduciendo el pico de memoria a 12,7 GB en una RTX 4080 SUPER y el tiempo de 488 s a 131 s en una ventana de 33 frames.
+- Previsualizacion en CPU o DirectML: el reconstrucor ONNX de 2,2 MB permite validar la cadena de color en equipos sin GPU dedicada antes de lanzar el relleno generativo.
 
 ## Benchmarks y rendimiento
 
-Evaluación de AI fill v3 (pre-registrada, 30 de octubre de 2026; 58 clips, veredicto sobre 25 escenas de Poly Haven no vistas):
+| Prueba | Resultado | Referencia |
+|---|---|---|
+| ACES 2.0 held-out, −3 EV | Mejor que el inverse ACES 2.0 simple | Dataset FXTD, ARRI ALEXA LogC3, 56 casos / 18 escenas |
+| ACES 2.0 held-out, +3 EV | Mejor que el inverse ACES 2.0 simple | Mismo conjunto |
+| ACES 2.0 held-out, color de altas luces | Mejor que el inverse ACES 2.0 simple | Mismo conjunto |
+| ACES 2.0 held-out, exposicion entregada | 0,311 RMS frente a 0,242 del inverse simple (no mejor, dentro de 0,1 code) | Mismo conjunto |
+| AI fill v4, ruta BT.1886 analitica | PU21 a −3 EV: −26,9 frente a BT.1886 simple (IC 95 % −33,9 a −19,6); mejor en 21 de 22 y 7 de 7 | 4 planos y 29 escenas held-out |
+| AI fill v4, flicker en agua rapida | 0,11 EV p95 frente a limite de 0,10 | Limitacion conocida |
+| AI fill v5, tiempo en plano 09V | 22 min frente a 29 min (20 pasos en lugar de 30) | Comprobacion de flicker y franjas superada |
+| AI fill v5, RTX 4080 SUPER, ventana de 33 frames | 131 s frente a 488 s; pico 12,7 GB frente a 16,2 GB | Misma imagen bit a bit |
 
-| Metrica | Resultado |
-|---|---|
-| Error log2 en altas luces recortadas frente al inverso exacto | −0,128 stops (IC 95 %: −0,226 … −0,042) |
-| Detalle (PU21) a −3 EV | −7,1 (menor es mejor) |
-| Detalle (PU21) a −6 EV | −6,5 (menor es mejor) |
-| Estimación de brillo frente a no aplicarla | −0,199 stops (IC: −0,339 … −0,076); sobredesviación > 1 stop en el 3,3 % |
-| Códigos de 8 bits | conservados |
-| Sombras | sin cambios |
-| Flicker | 0,007 EV |
-| Costuras de ventana | 1,0 |
-
-En metraje con áreas recortadas pequeñas el efecto es neutro. No se han publicado resultados de benchmarks para RUDRA ACES 2 en la información disponible.
+No se han publicado resultados de benchmarks de calidad de imagen generica (FID, CLIP score u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RUDRA ACES 2: 2,2 MB en disco; ejecutable en CPU mediante ONNX (DirectML en Windows, Core ML en macOS), sin requisitos de GPU dedicada indicados.
-- RUDRA AI fill v3: requiere GPU de 16 GB; en Mac, 16 GB de memoria o más y ejecución sobre Metal.
-- Modelo base necesario: Wan2.1-VACE-1.3B-diffusers (debe descargarse aparte y configurarse en la aplicación o colocarse en `<RUDRA folder>/models/genfill/`).
-- Dependencia de Python para el flujo de AI fill (`scripts\GENFILL.ps1 -Setup` en Windows, `scripts/genfill_setup.sh` en macOS).
-- Opciones de despliegue: aplicación RUDRA (Windows y macOS), línea de comandos `rudra-native aces-v2` y `python -m rudra.genfill.run`; exportaciones ONNX para DirectML, Core ML y CPU.
-- Latencia y throughput: no disponibles.
+- RUDRA ACES 2: 2,2 MB en TorchScript/ONNX; ejecutable en CPU y DirectML sin GPU dedicada.
+- AI fill v5: requiere GPU NVIDIA con 16 GB de memoria; en Mac, 16 GB de memoria unificada.
+- La instalacion completa del AI fill (modelo base Wan2.1-VACE-1.3B, Python y dependencias) ocupa aproximadamente 23 GB de disco.
+- Cabe en GPU de consumo: RTX 4080 SUPER validada con pico de 12,7 GB tras la optimizacion de v5.
+- Despliegue: aplicacion RUDRA 1.5 (Windows, macOS, Linux) o CLI del repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Throughput de referencia: 22 minutos por plano de 09V con 20 pasos en v5; 131 s por ventana de 33 frames en RTX 4080 SUPER.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RUDRA models (ACES 2 + AI fill v3) | Reconstrucción SDR→HDR y relleno de recortes | ACES 2: 2,2 MB; LoRA: 271 MB sobre base 1,3B | No aplica | Apache 2.0 | Hugging Face, app RUDRA, CLI |
-| Wan2.1-VACE-1.3B | Difusión vídeo con control de referencia | 1,3B | No disponible | Apache 2.0 | Hugging Face |
-| Beta 2 de FXTD Studios (`sdr2hdr_image_v8`, `sdr2hdr_shadow_v1`) | SDR→HDR previo | No disponible | No aplica | No comercial | No incluido en este repositorio |
+| RUDRA models (ACES 2 + AI fill v5) | Inverse tone mapping + LoRA de difusion video | 1,3B base + LoRA 263 MB | No aplica | Apache 2.0 | Hugging Face, repo 0,8 GB |
+| Inverse ACES 2.0 analitico | Funcion de transferencia inversa | No aplica | No aplica | Estandar abierto ACES | Implementaciones multiples |
+| Wan-AI/Wan2.1-VACE-1.3B-diffusers | Difusion video condicionada por imagen | 1,3B | No aplica | No disponible en esta ficha | Hugging Face |
+| Modelos genericos de image-to-image | Difusion imagen | Variable | No aplica | Variable | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otras soluciones de inverse tone mapping en la información proporcionada.
+La comparacion directa con alternativas de inverse tone mapping aprendido no esta disponible en la informacion proporcionada. Frente al inverse ACES 2.0 analitico, el modelo declara mejoras a −3 EV y +3 EV y en color de altas luces, pero no supera al analitico en la exposicion entregada.
 
 ## Limitaciones y advertencias
 
-- AI fill v3 no recupera información real: el contenido generado es plausible, no una reconstrucción del dato original; la propia model card lo califica de experimental y desactivado por defecto.
-- El relleno se limita a zonas con código 255 y a un máximo de +3 stops sobre el master; no actúa sobre recortes parciales.
-- En metraje con áreas recortadas pequeñas el efecto es neutro, por lo que su utilidad práctica es acotada.
-- La estimación de brillo presenta sobredesviación superior a 1 stop en el 3,3 % de los casos.
-- La evaluación se basa en 25 escenas de Poly Haven; la generalización a material real de producción no está cuantificada en la información disponible.
-- RUDRA ACES 2 no dispone de arquitectura ni métricas publicadas en la model card; su comportamiento fuera de la preservación de códigos de 8 bits no está documentado.
-- El flujo de AI fill depende de Python, del modelo base Wan2.1-VACE-1.3B y de una GPU de 16 GB, lo que limita su despliegue en entornos modestos.
-- Los pesos Beta 2 anteriores (`sdr2hdr_image_v8`, `sdr2hdr_shadow_v1`) son una release separada y no comercial; no deben confundirse con este paquete Apache 2.0.
-- No se documentan sesgos, riesgos de alucinación lingüística ni limitaciones idiomáticas por tratarse de modelos de imagen; no se dispone de información sobre sesgos en la generación visual.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Wan2.1-VACE-1.3B mantiene su propia licencia Apache 2.0 de Wan-AI, que debe respetarse por separado.
+- Las altas luces reconstruidas son estimaciones, no RAW de camara; se marcan en el canal `rudra.reconstructed`.
+- La validacion de ACES 2.0 se hizo sobre una produccion y una camara (ARRI ALEXA LogC3, 56 casos de 18 escenas): es un resultado sobre ese metraje, no una garantia universal.
+- AI fill v4 y v5 no preservan los codigos de 8 bits dentro de la region redibujada, a diferencia de v3; fuera de la region los pixeles se copian bit a bit.
+- v4 presenta flicker leve en agua en movimiento rapido (0,11 EV p95 frente a limite de 0,10) y en destellos suaves como un sol brumoso fija el brillo sin dibujar textura.
+- La regla de decision de v4 se fijo despues de observar una ejecucion anterior, segun indica el propio registro de evaluacion.
+- v3 esta retirada en RUDRA 1.5: los proyectos guardados con v3 se ejecutan con v5, lo que puede cambiar el resultado esperado.
+- El relleno generativo es experimental y esta desactivado por defecto en la aplicacion para v3.
+- No hay informacion sobre sesgos, alucinacion visual sistematica ni comportamiento en dominios distintos de VFX y etalonaje.
+- El modelo no procesa texto ni lenguaje natural; cualquier caso de uso conversacional queda fuera de su alcance.
+- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre la fidelidad del material reconstruido recae en el usuario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fxtdstudios/rudra-models
-- Repositorio RUDRA: https://github.com/FXTD-Studios/RUDRA
+- Repositorio Hugging Face: https://huggingface.co/fxtdstudios/rudra-models
+- Repositorio GitHub de RUDRA: https://github.com/FXTD-Studios/RUDRA
 - Modelo base Wan2.1-VACE-1.3B-diffusers: https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers
-- Licencia Poly Haven: https://polyhaven.com/license
-- Sitio de FXTD Studios: https://www.fxtdstudios.com
-- Carpeta RUDRA ACES 2: https://huggingface.co/fxtdstudios/rudra-models/tree/main/models/RUDRA_ACES_2
-- Carpeta AI fill v3: https://huggingface.co/fxtdstudios/rudra-models/tree/main/models/rudra_genfill_v3

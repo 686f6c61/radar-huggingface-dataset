@@ -2,98 +2,109 @@
 
 ## Resumen
 
-Weight Skills es un conjunto de 15 deltas de pesos de bajo rango publicados por Luis Machado (IU International University of Applied Sciences) bajo el identificador `luisbrel/weight-skills`. No es un modelo base entrenado desde cero, sino una suite de "skills" procedurales (guardrails de seguridad, agentes especializados en ingeniería de software, personas y utilidades de razonamiento) compiladas directamente en el espacio de pesos mediante una técnica que el autor denomina Weight-Space Skill Compilation (WSSC). Cada skill se distribuye como un fichero `.safetensors` independiente que se monta dinámicamente sobre un checkpoint base (`luisbrel/proto-nemotron`) sin consumir tokens de prompt.
+Weight Skills es un repositorio de investigación publicado por el autor independiente luisbrel en Hugging Face bajo licencia Apache 2.0. No es un modelo de lenguaje entrenado desde cero, sino una colección de artefactos y metodologías orientadas a eliminar el coste de prefill que los frameworks de agentes pagan al reinyectar en cada turno el mismo prompt largo (persona, manual de habilidades, preámbulo del framework, guía de estilo). El proyecto propone dos mecanismos complementarios: cachés de prompt compiladas y "cartuchos" (deltas de pesos de bajo rango sobre capas FFN).
 
-El problema que aborda es concreto: los frameworks de agentes actuales (Claude Code, Cursor, AutoGen, LangChain) inyectan instrucciones de sistema de entre 500 y 8.000 tokens en cada turno de conversación, lo que encarece el prefill, degrada el time-to-first-token y expone las instrucciones a ataques de prompt injection. La propuesta del autor es sustituir ese texto por modificaciones de pesos de bajo rango que, según la model card, se montan en menos de 0,05 ms y ofrecen resistencia certificada a jailbreaks tipo DAN.
+La propuesta técnica se apoya en la idea de "contexto compilado": en lugar de reenviar el texto completo en cada petición, se compila una vez y se sirve únicamente el sufijo, con la garantía de que la salida es bit-idéntica a la de una ejecución en frío (cold) cuando se respeta el contrato de alineación de chunks. Los cartuchos, en cambio, eliminan el texto del prompt sustituyéndolo por un delta de pesos, lo que cambia la función del modelo de forma aproximada por construcción.
 
-La relevancia del proyecto es doble: por un lado explora una vía poco común (compilación algebraica de procedimientos en pesos en lugar de en contexto); por otro, su carácter de release de investigación independiente, con cero descargas y cero likes en el momento de la consulta, obliga a tratar sus afirmaciones con cautela. La información pública disponible es la model card del autor; no hay paper indexado, benchmarks reproducibles ni evaluación de terceros verificable.
+El repositorio está etiquetado con `mlx`, `apple-silicon`, `prompt-caching`, `kv-cache` y `software-engineering-agents`, y el tamaño del repo es de 0.0 GB, lo que sugiere que no contiene pesos de un modelo base completo sino artefactos auxiliares, scripts y resultados de medición. La relevancia actual radica en que ataca un coste real y medible en despliegues de agentes locales sobre Apple Silicon, un nicho en crecimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Deltas de pesos de bajo rango (LoRA-like) sobre un transformer base; técnica WSSC (Weight-Space Skill Compilation) |
-| Parametros totales | no disponible (el repositorio ocupa 0.0 GB; son adaptadores, no un modelo completo) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del checkpoint base `luisbrel/proto-nemotron`, no especificada) |
-| Tipos de cuantizacion | no disponible (ficheros `.safetensors` en precisión nativa; el autor menciona soporte en MLX) |
-| Idiomas soportados | no disponible (la model card está en inglés; no se declaran idiomas) |
+| Arquitectura | No aplica como modelo único: artefactos de compilación de contexto (cachés de prompt y deltas de pesos de bajo rango sobre FFN) para modelos base externos (Proto-Nemotron 30B, Occamy 35B MoE, Gemma 4 4B, ThinkLite 27B, Nemotron 3.5 Lightning 30B, Jimmy-4B, qwen2-0.5B) |
+| Parametros totales | No disponible (el repo no publica un modelo base propio; los modelos evaluados van de 0.5B a 35B) |
+| Parametros activos | No disponible (algunos modelos base evaluados son MoE, p. ej. Occamy 35B MoE y Proto-Nemotron 30B MoE, pero no se desglosan activos) |
+| Longitud de contexto | No disponible como spec del repo; las mediciones cubren prefijos de 2k, 8k, 32k y hasta 65.536 tokens |
+| Tipos de cuantizacion | Se reportan resultados con KV cache en 8 bits (qwen2-0.5B) y con cuantización afín de 8 bits (`group_size=64`) para ediciones de pesos; no se documenta un conjunto de cuantizaciones del repo |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.safetensors` (un fichero por skill; 15 en total) |
+| Formato de pesos | `safe-tensors` (según tags); artefactos MLX; no se especifica GGUF |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no entrena un transformer nuevo. Cada "weight skill" es un delta de pesos de bajo rango que se compila algebraicamente a partir de una especificación procedural (por ejemplo, las reglas de un revisor de seguridad OWASP o el bucle Red-Green-Refactor de TDD) y se inyecta en las capas feed-forward del modelo base. El autor describe el mecanismo como "compilación algebraica" y afirma que los deltas se montan en menos de 0,05 ms, con defensa frente a prompt injection basada en lo que llama "Certified Nullspace Intercept". Estos términos no corresponden a técnicas estándar publicadas y no hay paper accesible que los formalice, por lo que deben considerarse afirmaciones del autor pendientes de verificación independiente.
+El repositorio no describe un transformer entrenado, sino un conjunto de técnicas de compilación de contexto aplicadas sobre modelos base existentes. La primera técnica, la caché de prompt compilada, reutiliza el prefill del texto real del prompt: se compila el prompt hasta el límite de chunk de prefill del camino cold, se re-prefilla el resto junto con la pregunta y se sirve solo el sufijo. La segunda, el cartucho, elimina el texto del prompt y añade un delta de bajo rango en las capas FFN, lo que modifica la función del modelo de forma aproximada.
 
-El checkpoint base declarado es `luisbrel/proto-nemotron`, del mismo autor, sin ficha técnica pública detallada. La model card menciona evaluación en Apple Silicon M4 Max (128 GB de memoria unificada, MLX con Metal nativo) frente a baselines de prompting en contexto. No se especifican tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO. La suite se organiza en tres divisiones: cinco guardrails de seguridad (zero-trust, firewall de credenciales y PII, sandbox de herramientas, SSRF, integridad de auditoría, más un escudo SQL), cinco agentes de ingeniería de software (arquitecto, revisor de seguridad, ingeniero de tests, depurador, revisor de código) y cinco skills de cloud, razonamiento y persona (AWS CSO, matemáticas olímpicas estilo Polya, persona CLU, artista espacial Pelican).
+El punto técnico central es el "contrato alineado": la compilación debe respetar los límites de chunk del camino cold, y cualquier desajuste entre compilación y servicio se rechaza con un motivo explícito. Según las mediciones del autor, el servicio compilado sin alineación diverge en un 64–85 % de celdas de estilo SWE y en un 5 % de celdas de contexto largo, mientras que el control alineado diverge en 0 de 33. Para las ediciones de pesos canónicas en la capa 7 de qwen2-0.5B se reporta un procedimiento de blanqueado C0 y posicionamiento en el último token del sujeto (`DenseSkillCompiler`) que alcanza 15/24 (62,5 %) en bf16 y 14/24 (58,3 %) en 8 bits afín con transferencia a paráfrasis retenidas.
+
+No se documentan datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) porque no hay un modelo base entrenado en este repositorio. Las innovaciones destacables son la compilación de caché bit-idéntica, los cartuchos de bajo rango con restauración exacta y el enrutado por coseno de claves de activación en la capa 7 (23/24 rutas retenidas, 24/24 argmax, 72/72 pares vecinos sin interferencia).
 
 ## Capacidades
 
-- Generación de texto y razonamiento deductivo multi-paso, según la model card (sección de benchmarks truncada en la información disponible).
-- Guardrails de seguridad montables como pesos: rechazo a jailbreaks DAN, intercepción de credenciales (claves AWS, SSH, JWT) y PII, bloqueo de comandos bash destructivos (`rm -rf`, pipe-to-bash, force push), prevención de SSRF y acceso a metadata cloud (169.254.169.254).
-- Agentes especializados de ingeniería de software: diseño dirigido por dominio y ADRs, threat modeling OWASP Top 10, TDD estricto, aislamiento de causa raíz en depuración y revisión de código en dos ejes.
-- Personas y skills de razonamiento: persona de sistemas CLU con "deriva conversacional cero", pruebas matemáticas de olimpiada, planificación en coordenadas cartesianas y generación de SVG vectorial articulado.
-- Montaje dinámico de skills sin consumo de tokens de prompt (0 tokens por turno, según el autor).
-- Compatibilidad declarada con Apple Silicon vía MLX; no se documenta soporte de tool calling, function calling ni multimodalidad en la información disponible.
+- Eliminación del coste de prefill en prompts largos y repetidos mediante cachés de prompt compiladas, con identidad bit a bit respecto a la ejecución cold bajo el contrato alineado.
+- Sustitución de prompts de sistema por cartuchos (deltas de pesos de bajo rango) que eliminan el coste de prompt y de crecimiento de KV, manteniendo el throughput de decodificación (0,96–1,03×).
+- Servicio multi-tenant con cachés compiladas: 100 % de identidad en 1000/1000 filas servidas y rechazo de bloques con desajuste de chunk forzado.
+- Soporte de KV cache en 8 bits con identidad mantenida en las filas servidas (qwen2-0.5B, prefijos de 2k y 8k).
+- Ediciones de pesos puntuales ("point edits") con transferencia a paráfrasis retenidas y especificidad medida (128/132 = 96,97 % en 8 bits, 0/132 fuera de diagonal).
+- Enrutado por coseno de claves de activación para seleccionar la skill adecuada sin fugas de información.
+- Orientado a agentes de ingeniería de software y a frameworks con preámbulos largos (personas, manuales de skills, SOPs).
+- No se documentan capacidades de visión, audio, tool calling nativo ni modo thinking; el repo es un conjunto de artefactos, no un modelo conversacional.
 
 ## Casos de uso
 
-- **Guardrails en pipelines de agentes autónomos**: montar `guardrail-zero-trust` y `guardrail-credential-firewall` sobre el modelo base para bloquear fugas de claves y ataques de roleplay sin añadir 1.500 tokens de system prompt por turno, reduciendo el coste de prefill en cada llamada.
-- **Revisión de código automatizada en CI/CD**: el skill `code-reviewer` (que el autor cifra en ~2.680 tokens ahorrados) puede integrarse en un pipeline de pull requests para detectar code smells de Fowler y desviaciones respecto a los estándares del repositorio, manteniendo el contexto del modelo limpio para el diff real.
-- **Ciclo TDD asistido**: `test-engineer` impone el bucle Red-Green-Refactor y pruebas basadas en seams; útil en equipos que quieren que el agente escriba primero el test fallido antes de tocar implementación, con ~8.100 tokens de instrucciones eliminados por turno.
-- **Auditoría de seguridad de infraestructura**: combinar `security-reviewer` (OWASP Top 10) con `guardrail-ssrf-network` para revisar configuraciones de red y bloquear reconocimiento de metadata cloud en entornos de staging.
-- **Gobierno cloud en AWS**: el skill `aws-cloud-cso` aporta sintaxis determinista de CLI y alineación con Well-Architected, adecuado para agentes que generan comandos de infraestructura y necesitan consistencia sintáctica.
-- **Asistentes de arquitectura con contexto largo**: `software-architect` (~4.850 tokens ahorrados) permite mantener conversaciones multi-turno sobre diseño de sistemas sin que las reglas de DDD y contratos de API consuman ventana de contexto.
-- **Generación de diagramas vectoriales**: `pelican-spatial-artist` planifica coordenadas cartesianas y produce SVG articulado, aplicable a herramientas que generan diagramas técnicos bajo demanda.
+- Agentes de ingeniería de software locales: compilar el manual de skills y el preámbulo del framework como caché de prompt para que cada turno de un agente SWE no repague el prefill de miles de tokens, con salida bit-idéntica a la ejecución cold.
+- Servicio multi-tenant en Apple Silicon: alojar varias sesiones con prefijos de 2k–8k y chunks de 1024–2048, aprovechando la identidad del 100 % y el rechazo automático de desajustes de chunk para aislar tenants.
+- Sustitución de personas y guías de estilo por cartuchos: cuando la aproximación es aceptable y el coste de prompt debe desaparecer, montar un cartucho de 1,16–2,83 ms con restauración exacta y sin penalización de decodificación.
+- Evaluación de frameworks de agentes: medir el "impuesto de prefill" de un prompt de sistema de 4.000 tokens frente a un cartucho compilado (9,37× en Gemma 4 4B, 24,84× en ThinkLite 27B) para decidir la estrategia de despliegue.
+- Investigación en edición de pesos: usar el `DenseSkillCompiler` y el enrutado por coseno de la capa 7 como banco de pruebas reproducible para estudiar transferencia a paráfrasis y especificidad de ediciones.
+- Despliegue con KV cache cuantizada en 8 bits: servir prefijos largos con memoria reducida manteniendo identidad en las filas servidas, útil en equipos con VRAM/unified memory limitada.
+- Prototipado de cachés de prompt en pipelines de CI: validar que la compilación respeta los límites de chunk antes de promover una caché a producción, con rechazo explícito ante desajustes.
 
 ## Benchmarks y rendimiento
 
-La información disponible incluye una sección de benchmarks ("Empirical Benchmarks & Hardware Telemetry") truncada, con evaluación en Apple Silicon M4 Max (128 GB, MLX Metal) frente a baselines de prompting en contexto. No se han podido extraer cifras numéricas verificables de MMLU, HumanEval, GSM8K ni de la prueba de razonamiento deductivo multi-modelo mencionada.
+| Configuracion (M4 Max 128 GB, MLX) | Tokens | Identidad vs cold | Max abs logit Δ | Aceleracion |
+|---|---:|---|---:|---:|
+| occamy 35B MoE / heretic 35B / nemotron 30B / proto 30B | 2k / 8k / 32k (20/20 celdas) | bit-identica por modelo | 0.0 | TTFT mediana 9,8–11,8× |
+| occamy 35B MoE | 65.536 | bit-identica round-trip | 0.0 | 195,7× (0,356 s vs 69,76 s) |
+| heretic 35B / occamy, benchmark de servicio 8k | 8.192 | 10/10 identidad | 0.0 | 45,4× / 35,2× |
+| qwen2-0.5B, KV cache 8 bits | 2k / 8k | todas las filas servidas | 0.0 | 20,1× / 35,3× |
+| bordes de chunk (n = kC ± 1) | 2.047–4.097 | 24/24 bit-identicas | 0.0 | — |
 
-| Benchmark | Resultado | Comparativa |
-|---|---|---|
-| Razonamiento deductivo multi-modelo (Polya) | no disponible (sección truncada) | no disponible |
-| MMLU | no disponible | no disponible |
-| HumanEval | no disponible | no disponible |
-| GSM8K | no disponible | no disponible |
+| Modelo (cartucho, prompt de sistema de 4.000 tokens) | Impuesto de prefill (B ÷ A) | Decode retenido | Montaje | Restauracion |
+|---|---:|---:|---:|---:|
+| Gemma 4 4B (dense) | 9,37× | 0,96× | 1,93 ms | exacta |
+| ThinkLite 27B (dense) | 24,84× | 0,96× | 2,83 ms | exacta |
+| Occamy 35B MoE | 6,13× | 0,98× | 2,23 ms | exacta |
+| Proto-Nemotron 30B MoE | 16,09× | 1,00× | 1,29 ms | exacta |
+| Nemotron 3.5 Lightning 30B | 14,26× | 1,03× | 1,16 ms | exacta |
+| Jimmy-4B (derivado de Gemma 4 4B) | 8,27× | 0,96× | 1,69 ms | exacta |
 
-Las únicas cifras publicadas por el autor son de naturaleza operativa, no de calidad de modelo: 0 tokens de prompt consumidos por turno, montaje en menos de 0,05 ms, y un ahorro agregado declarado de más de 34.050 tokens en toda la suite. No hay evaluación de terceros.
+En servicio multi-tenant (25 celdas ejecutables, 8/12/16/24/32 tenants × prefijos 2k/4k/8k × chunks 1024/2048) se reporta 100 % de identidad (1000/1000 filas, Δlogit 0,0) y aceleraciones en caliente de 1,59–5,94×; a 32 tenants bajan a 1,001–1,009× porque el primer servicio de cada caché paga un coste de materialización proporcional al prefijo. En ediciones de pesos de la capa 7 de qwen2-0.5B: 15/24 (62,5 %) en bf16 y 14/24 (58,3 %) en 8 bits afín (`group_size=64`) con 72/72 vecinos activos y 128/132 = 96,97 % de especificidad en 8 bits (0/132 fuera de diagonal).
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible; al ser deltas de bajo rango, el requisito real lo determina el checkpoint base `luisbrel/proto-nemotron`, cuyo tamaño no se especifica.
-- **GPU recomendadas**: la model card solo documenta evaluación en Apple Silicon M4 Max con 128 GB de memoria unificada y MLX nativo. No se mencionan A100, H100 ni RTX 4090.
-- **Consumer GPU**: no confirmado; el soporte declarado es MLX (Apple Silicon), no CUDA.
-- **Opciones de despliegue**: librería `mlx` según los tags del repositorio. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: el autor declara montaje de skills en menos de 0,05 ms y throughput de decodificación al 100% de la velocidad nativa del hardware (frente a una degradación de hasta el 54% con skills en contexto). Estas cifras no han sido replicadas de forma independiente.
+- Las mediciones se realizaron en un Apple Silicon M4 Max con 128 GB de memoria unificada y el framework MLX.
+- No se publican requisitos de VRAM para un modelo base concreto, ya que el repo no incluye pesos de un modelo propio; los modelos evaluados van de 0,5B a 35B (MoE y dense).
+- Para modelos dense de 4B en MLX cabe en equipos consumer Apple Silicon; los MoE de 30–35B requieren memoria unificada amplia (las pruebas usan 128 GB).
+- Opciones de despliegue: MLX (framework principal de las mediciones). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: TTFT mediana 9,8–11,8× más rápida con caché compilada alineada; hasta 195,7× en prefijo de 65.536 tokens; decodificación sin cambios (0,96–1,03×) con cartuchos; montaje de cartucho de 1,16–2,83 ms.
 
 ## Comparativa con modelos similares
 
-No hay modelos directamente comparables en el ecosistema open source: la propuesta de compilar procedimientos en deltas de pesos en lugar de en system prompts no tiene equivalentes publicados con benchmarks verificables. Las alternativas funcionales serían los propios frameworks de agentes con skills en contexto.
+| Alternativa | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Weight Skills (este repo) | No disponible (artefactos) | Prefijos hasta 65.536 tokens medidos | Identidad bit a bit y aceleraciones de prefill de 9,8–195,7× | Apache 2.0 | Hugging Face |
+| Cachés de prompt estándar (p. ej. prompt caching de proveedores) | No aplica | Depende del proveedor | Reutilización de prefill sin garantía de identidad bit a bit documentada | Propietaria | Comercial |
+| KV cache reutilization en vLLM / TGI | No aplica | Depende del motor | Reutilización de prefijo sin contrato de alineación de chunks documentado | Apache 2.0 / varias | Open source |
 
-| Alternativa | Mecanismo | Tokens por turno | Licencia | Madurez |
-|---|---|---|---|---|
-| Weight Skills (este proyecto) | Deltas de pesos WSSC sobre modelo base | 0 (declarado) | Apache 2.0 | Release de investigación, 0 descargas |
-| System prompts en Claude Code / Cursor | Instrucciones en contexto | 500–8.000 | Propietaria | Producción |
-| LangChain / AutoGen con skills en prompt | Instrucciones en contexto | 500–8.000 | Apache 2.0 / MIT | Producción |
-| LoRA/QLoRA estándar para comportamiento | Fine-tuning supervisado | 0 | Variable | Producción |
+No se dispone de una comparativa numérica homogénea con otras implementaciones de compilación de contexto en la información proporcionada; los datos anteriores son cualitativos.
 
 ## Limitaciones y advertencias
 
-- Proyecto de investigación independiente con cero descargas y cero likes en el momento de la consulta; sin revisión por pares ni paper indexado accesible.
-- Términos como "Certified Nullspace Intercept" y "compilación algebraica" no están formalizados en literatura estándar; las afirmaciones de resistencia al 100% frente a jailbreaks deben tratarse como no verificadas.
-- El repositorio ocupa 0.0 GB y no incluye el modelo base; sin `luisbrel/proto-nemotron` los deltas no son utilizables, y ese checkpoint carece de ficha técnica pública detallada.
-- Sin datos de benchmarks de calidad (MMLU, HumanEval, GSM8K) verificables; la sección de resultados de la model card está truncada.
-- Idiomas soportados no declarados; la model card está íntegramente en inglés.
-- Soporte limitado a MLX/Apple Silicon según los tags; no hay evidencia de funcionamiento en CUDA, vLLM o llama.cpp.
-- Riesgo de alucinación y sesgos: no evaluado ni documentado por el autor.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de validación independiente hace arriesgado desplegar los guardrails en producción sin pruebas propias.
-- Fecha de creación del repositorio (2026-11-11) posterior a la mayoría de referencias del ecosistema; verificar la vigencia de los enlaces y del checkpoint base antes de adoptarlo.
+- Proyecto de investigación independiente: el propio autor lo describe como "solo research project" y pide revisión crítica; no hay evidencia de uso en producción a gran escala.
+- El repositorio no contiene un modelo base entrenado; cualquier uso requiere emparejarlo con un modelo base compatible (Proto-Nemotron, Occamy, Gemma 4, ThinkLite, Nemotron 3.5 Lightning, Jimmy-4B, qwen2-0.5B), lo que limita su aplicabilidad directa.
+- La identidad bit a bit solo se garantiza bajo el contrato alineado; el servicio compilado sin alineación diverge en un 64–85 % de celdas de estilo SWE y en un 5 % de celdas de contexto largo.
+- Los cartuchos son aproximaciones por construcción: cambian la función del modelo y no reproducen el comportamiento del prompt original.
+- El beneficio multi-tenant depende de la reutilización de caché, no del número de tenants; a 32 tenants la aceleración cae a 1,001–1,009×.
+- Las mediciones se limitan a Apple Silicon (M4 Max 128 GB) y MLX; no se documenta comportamiento en CUDA, ROCm ni otros backends.
+- No hay datos publicados sobre sesgos, alucinación o cobertura idiomática, ya que no es un modelo de lenguaje entrenado.
+- El tamaño del repo es de 0.0 GB, lo que sugiere que los pesos y artefactos pueden no estar incluidos o residir fuera del repositorio principal; conviene verificar antes de depender de él.
+- Licencia Apache 2.0 permite uso comercial del código y artefactos, pero los modelos base emparejados tienen sus propias licencias que deben respetarse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/luisbrel/weight-skills
-- Checkpoint base: https://huggingface.co/luisbrel/proto-nemotron
-- Banner del proyecto: https://huggingface.co/luisbrel/weight-skills/resolve/main/weight_skills_hero_banner.png
-- Paper citado (no enlazado en la información disponible): "Zero-Skills in Context: Sub-Second Algebraic Compilation of Agent Procedures into Feed-Forward Weights"
-- Contacto del autor: LuisBrel@proton.me
+- Hugging Face: https://huggingface.co/luisbrel/weight-skills
+- Paper (DOI): https://doi.org/10.5281/zenodo.24122803
+- PDF del paper: https://huggingface.co/luisbrel/weight-skills/blob/main/weight_space_skill_compilation_paper.pdf
+- Addendum de medición: https://huggingface.co/luisbrel/weight-skills/blob/main/MEASUREMENT_ADDENDUM.md
+- Modelo base Proto-Nemotron: https://huggingface.co/luisbrel/proto-nemotron

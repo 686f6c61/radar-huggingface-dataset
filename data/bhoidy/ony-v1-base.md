@@ -2,93 +2,99 @@
 
 ## Resumen
 
-Ony-v1-base es un modelo de lenguaje de 84,17 millones de parámetros publicado por el desarrollador independiente Bhoidy bajo licencia MIT. Se presenta explícitamente como un experimento fallido, fruto de un proyecto de cumpleaños, y su model card documenta con detalle los errores de diseño y entrenamiento que lo llevaron a rendir por debajo de modelos más pequeños como Pythia-70M en tareas de razonamiento de sentido común. A pesar de su escaso interés práctico, resulta un caso de estudio instructivo sobre arquitecturas personalizadas, gestión de embeddings y planificación de pipelines de entrenamiento.
+ony-v1-base es un modelo de generación de texto de 84,17 millones de parámetros desarrollado por Bhoidy (CoderBhoid) y publicado en Hugging Face bajo licencia MIT. Se trata de un entrenamiento desde cero (from-scratch) que el propio autor etiqueta explícitamente como "failed-experiment" y "postmortem": no es un modelo destinado a producción, sino la publicación abierta de pesos, benchmarks y código fuente de una ejecución real de entrenamiento a pequeña escala, con el objetivo de que otros aprendan de los errores cometidos.
 
-El modelo emplea una arquitectura propietaria denominada HGTransformer, con disposición en reloj de arena (hourglass): 4 capas de entrada, 12 capas de tronco con mecanismo de bucle (`loop_emb` y `tanh(loop_gate)`) y 4 capas de salida, además de atención GQA con ratio 8/4, RoPE, SwiGLU y embeddings no atados de vocabulario 24.576. Al no ajustarse a la arquitectura estándar de Llama, no es compatible con llama.cpp, Ollama ni transformers, y requiere el motor de inferencia propio ony-edge, escrito en Rust con Candle.
+La relevancia del modelo es, por tanto, documental y educativa. Su arquitectura es poco habitual: un transformer "hourglass" con capas de entrada, tronco con bucles y capas de salida (HGTransformer), atención GQA 8/4, RoPE, SwiGLU, RMSNorm y embeddings no atados de 24.576 tokens. Emplea un motor de inferencia propio escrito en Rust (ony-edge) y un formato de pesos propietario (`.ony`), lo que lo hace incompatible con el ecosistema estándar (llama.cpp, Ollama, vLLM, transformers).
 
-El entrenamiento consumió aproximadamente 2.140 millones de tokens (1.678B en preentrenamiento, más SFT y DPO posteriores) sobre un A10G de 23 GB, y el autor documenta que alrededor del 30% de los parámetros se desperdició en las tablas de vocabulario, que el bucle de capas nunca recibió gradiente en la primera fase y que el cambio de `loops=1` a `loops=4` disparó la pérdida de validación. El resultado es un modelo que alucina entidades y números y que solo funciona de forma aceptable en etiquetas de herramientas para temas comunes.
+El modelo solo soporta inglés, tiene una longitud de contexto de 2.048 tokens (1.024 durante el entrenamiento) y se distribuye en cuantizaciones Q4_0 y mixta Q8_0/Q4_0, además de los pesos BF16 en safetensors. Sus resultados en benchmarks son bajos (32,8 % en ARC-Easy y 31,2 % en HellaSwag), apenas por encima del azar en tareas de elección múltiple de cuatro opciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HGTransformer (hourglass): 4 capas de entrada + 12 de tronco con bucle + 4 de salida; GQA 8/4, RoPE, SwiGLU, embeddings no atados |
-| Parametros totales | 84,17 M |
+| Arquitectura | HGTransformer (hourglass): 4 capas de entrada / 12 de tronco con bucle / 4 de salida (20 capas), GQA 8/4, RoPE, SwiGLU, RMSNorm |
+| Parametros totales | 84.173.824 (84,17 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_0 puro (46 MB), hibrida Q8_0/Q4_0 (58 MB), BF16 (161 MB) |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | 2.048 tokens (1.024 durante el entrenamiento) |
+| Tipos de cuantizacion | Q4_0 puro y mixta Q8_0/Q4_0 (formato propietario `.ony`); pesos BF16 en safetensors |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16), formato propietario `.ony` (Q4_0 e hibrido) |
+| Formato de pesos | safetensors (BF16), `.ony` (ONY1, Q4_0 y Q8_0/Q4_0), tokenizer.json (BPE de 24.576 tokens) |
+| Tamano de hidden (d_model) | 512 |
+| Tamano de FFN (d_ff) | 1.408 |
+| Vocabulario | 24.576 (tok_emb y lm_head no atados) |
+| Precision de entrenamiento | BF16 en una unica NVIDIA A10G (23 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura HGTransformer organiza las capas en tres bloques: 4 capas de entrada, 12 capas de tronco que se ejecutan en bucle con un embedding de iteracion (`loop_emb`) modulado por una compuerta `tanh(loop_gate)` inicializada a cero, y 4 capas de salida. Emplea atención con cabeceras agrupadas (GQA) en proporcion 8/4, RoPE para posiciones, activacion SwiGLU y un vocabulario BPE de 24.576 tokens. Los embeddings de entrada y la cabeza de salida no estan atados, lo que supone 25,17 M de parametros (casi el 30% del total) dedicados a tablas de vocabulario, dejando solo unos 59 M en los bloques transformer.
+El modelo emplea una variante de transformer denominada HGTransformer con disposición "hourglass": 4 capas de entrada, 12 capas de tronco con un embedding de bucle (`loop_emb`) y una compuerta `tanh(loop_gate)`, y 4 capas de salida, sumando 20 capas. Usa atención con cabeceras agrupadas (8 cabeceras de consulta, 4 de clave-valor), codificación posicional rotatoria (RoPE), activación SwiGLU, normalización RMSNorm con epsilon 1e-5 y embeddings de entrada y salida no compartidos con un vocabulario de 24.576 tokens. La innovación destacable es precisamente el esquema de bucles en el tronco, que permite reutilizar capas en inferencia.
 
-El preentrenamiento uso 1.678B tokens de `fineweb-edu-dedup`, `cosmopedia-v2` y Wikipedia en ingles sin curar, sin trazas de razonamiento paso a paso. La fase 1 se entreno durante 402.000 pasos con `--loops 1`, lo que dejo las filas 1-3 de `loop_emb` sin gradiente. Al pasar a `--loops 4` en la fase 2, la perdida de validacion subio de 3,5092 a 4,3945 (meseta en 3,700); anadir una `tanh(loop_gate)` con inicializacion a cero contuvo la explosion, pero `loops=3/4` provocaba OOM con `batch=2` en la A10G y `loops=2` derivaba al alza (3,5066 a 3,5438). El pipeline continuo con mid-training (458,81 M tokens), SFT (43.458 filas mas 4.230 de pulido) y DPO on-policy (1.680 pares).
+El entrenamiento se realizó desde cero en una sola GPU A10G en BF16, con una fase de preentrenamiento de 402.000 pasos (1.678 millones de tokens, unas 84 horas) sobre un corpus compuesto por fineweb-edu-dedup, cosmopedia-v2, Wikipedia en inglés y los datasets smollm-corpus, smoltalk, ultrachat_200k, SlimOrca y OpenOrca. La fase de preentrenamiento se ejecutó con `--loops 1`, de modo que las filas 1 a 3 de `loop_emb` quedaron sin gradiente; los intentos posteriores de adaptación a 4 y 2 bucles no superaron la pérdida de validación de la configuración de un solo bucle (3,5092). Hubo además una fase intermedia (458,81 millones de tokens), SFT (43.458 + 4.230 filas) y DPO (1.680 pares). El autor documenta explícitamente cuatro lecciones: atar los embeddings a escalas pequeñas, no alimentar enciclopedias en bruto con pocos tokens, entrenar con bucles desde el paso cero y reiniciar antes que hacer postentrenamiento sobre una base débil.
 
 ## Capacidades
 
-- Generacion de texto basica en ingles, con calidad limitada y tendencia documentada a alucinar entidades y numeros.
-- Razonamiento de sentido comun debil: 32,80% en ARC-Easy y 31,20% en HellaSwag, apenas por encima del azar en tareas de cuatro opciones.
-- Soporte de etiquetas de herramienta (`[tl]`, `[at]`) funcional en temas comunes tras el SFT y el DPO.
-- Sin capacidades de codigo, matematicas, vision ni audio documentadas.
-- Sin modo de razonamiento explicito ni trazas de pensamiento en el entrenamiento.
-- Multilingue: no disponible; solo ingles.
-- No soporta tool calling estandar ni function calling en el sentido de APIs de transformers; las etiquetas de herramienta son un formato propio.
+- Generación de texto en inglés a nivel de modelo pequeño subentrenado; el autor advierte que alucina entidades y números.
+- Razonamiento básico y respuesta a preguntas de elección múltiple, con rendimiento ligeramente por encima del azar.
+- Formato de chat y etiquetas de herramienta (tool tags) aprendidos en SFT y DPO, aunque sin garantías de fiabilidad.
+- Soporte de tool calling únicamente a nivel de formato aprendido; no hay evidencia de uso fiable en producción.
+- Capacidades multilingües inexistentes: solo inglés.
+- No dispone de visión, audio ni modo de razonamiento extendido.
+- Inferencia en CPU y Android mediante el motor ony-edge (Rust), con pesos cuantizados Q4_0 y Q8_0/Q4_0.
 
 ## Casos de uso
 
-- Estudio de arquitecturas personalizadas: el codigo del entrenador y del motor de inferencia sirve para analizar como se implementa un transformer en reloj de arena con bucles, GQA y RoPE en Rust, y por que la atencion estandar no se traslada directamente.
-- Analisis postmortem de pipelines de entrenamiento: la model card documenta con cifras concretas el impacto de embeddings no atados, el cambio de numero de bucles y la falta de curacion de datos, lo que lo convierte en material didactico para planificar experimentos.
-- Prueba de motores de inferencia en Rust: ony-edge permite ejecutar los pesos `.ony` cuantizados en CPU y Android, util para validar integraciones de Candle y comparar latencias de Q4_0 frente a Q8_0 hibrido.
-- Referencia de cuantizacion extrema en modelos pequenos: con 46 MB en Q4_0, sirve para medir el coste de calidad de la cuantizacion pura frente a la hibrida en un modelo de menos de 100 M de parametros.
-- Docencia sobre evaluacion de modelos: sus resultados en ARC-Easy y HellaSwag frente a Pythia-70M y SmolLM2-135M ilustran la diferencia entre un modelo infraentrenado y uno correctamente sobrentrenado.
-- Reproduccion de experimentos fallidos: el repositorio del entrenador permite repetir las fases con `--loops` distintos y verificar la meseta de perdida descrita por el autor.
+- Estudio de arquitecturas hourglass con bucles: el código y los pesos permiten reproducir y analizar el esquema HGTransformer con `loop_emb` y `tanh(loop_gate)` en un modelo de 84 M de parámetros.
+- Referencia para entrenamientos from-scratch a pequeña escala: sirve como caso documentado de qué evitar (embeddings no atados, datos en bruto, bucles mal inicializados) en ejecuciones de menos de 100 M de parámetros.
+- Pruebas de motores de inferencia alternativos: ony-edge permite validar pipelines de cuantización Q4_0 y Q8_0/Q4_0 en Rust sobre CPU y Android.
+- Docencia y divulgación: los benchmarks publicados (32,8 % en ARC-Easy, 31,2 % en HellaSwag) ilustran de forma concreta el efecto del subentrenamiento frente a modelos como Pythia-70M o SmolLM2-135M.
+- Experimentos de postentrenamiento controlado: la base permite probar SFT y DPO sobre un modelo débil y medir cuánto puede recuperarse con datos de calidad.
+- Prototipado educativo de despliegue en dispositivos de borde: el tamaño de 46 MB en Q4_0 y 58 MB en híbrido lo hace viable en hardware muy limitado para demostraciones de inferencia local.
+- No es adecuado para atención al cliente, generación de código en producción ni tareas que requieran precisión factual.
 
 ## Benchmarks y rendimiento
 
 | Modelo | Parametros | Tokens de entrenamiento | ARC-Easy | HellaSwag | Notas |
 |---|---|---|---|---|---|
-| Baseline aleatorio (4 opciones) | - | - | 25,0% | 25,0% | Adivinacion pura |
-| Ony-v1 (este repo) | 84,17 M | ~2,14B | 32,80% (164/500) | 31,20% (156/500) | Alucina entidades y numeros |
-| Pythia-70M | 70 M | 300B | ~36,9% | ~26,6% | Modelo menor, supera a Ony en ARC-Easy |
-| SmolLM2-135M | 135 M | no disponible | 43,9% (media ARC) | 42,1% | Modelo pequeno correctamente sobrentrenado |
+| Línea base aleatoria (4 opciones) | - | - | 25,0 % | 25,0 % | Adivinación pura |
+| ony-v1-base (este repositorio) | 84,17 M | ~2,14 B | 32,80 % (164/500) | 31,20 % (156/500) | Alucina entidades y números |
+| Pythia-70M | 70 M | 300 B | ~36,9 % | ~26,6 % | Modelo más pequeño; supera a ony en ARC-Easy |
+| SmolLM2-135M | 135 M | no disponible | 43,9 % (media ARC) | 42,1 % | Modelo pequeño correctamente sobreentrenado |
 
-Nota del autor: Ony-v1 se evaluo sobre subconjuntos de 500 muestras (`eval_mcq` en `src/train.rs`); Pythia-70M (lm-eval) y SmolLM2-135M (lighteval) son cifras publicadas sobre el benchmark completo. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+Nota: ony-v1-base se evaluó sobre subconjuntos de 500 muestras (`eval_mcq` en `src/train.rs`); Pythia-70M (lm-eval) y SmolLM2-135M (lighteval) son cifras publicadas sobre el benchmark completo. Los resultados de ony-v1-base están declarados por el autor y no verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en Q4_0 (46 MB de pesos), alrededor de 1 GB en Q8_0 hibrido (58 MB) y menos de 2 GB en BF16 (161 MB), incluyendo overhead de runtime.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor entreno en una A10G de 23 GB, pero la inferencia no requiere esa clase de hardware.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas (GTX 1050, RTX 3050, RTX 4090, etc.) y en CPU.
-- Opciones de despliegue: exclusivamente ony-edge (Rust + Candle) para los formatos `.ony`; el safetensors BF16 se ejecuta mediante el repositorio del entrenador. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; no se publican mediciones.
+- VRAM estimada: los pesos BF16 ocupan 161 MB; en Q4_0, 46 MB; en híbrido Q8_0/Q4_0, 58 MB. Cabe holgadamente en cualquier GPU consumer, incluso en iGPU y en memoria unificada.
+- GPU recomendadas: entrenado en una NVIDIA A10G (23 GB); para inferencia basta cualquier GPU con más de 1 GB de memoria, o directamente CPU.
+- Cabe en GPU consumer: sí, en todas las RTX y en la mayoría de iGPU; también en Android mediante ony-edge.
+- Opciones de despliegue: exclusivamente ony-edge (`ony_run`) para los pesos `.ony` y el binario Rust `ony` (`cargo run -- generate`) para los safetensors BF16. No hay soporte para llama.cpp, Ollama, vLLM, TGI ni transformers.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | ARC-Easy | HellaSwag | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Ony-v1-base | 84,17 M | no disponible | 32,80% | 31,20% | MIT | Hugging Face, formato propietario |
-| Pythia-70M | 70 M | 2.048 tokens | ~36,9% | ~26,6% | Apache 2.0 | Hugging Face, transformers, GGUF |
-| SmolLM2-135M | 135 M | 8.192 tokens | 43,9% (media ARC) | 42,1% | Apache 2.0 | Hugging Face, transformers, GGUF, llama.cpp |
+| ony-v1-base | 84,17 M | 2.048 | 32,80 % | 31,20 % | MIT | Pesos en HF, motor propio en Rust |
+| Pythia-70M | 70 M | 2.048 | ~36,9 % | ~26,6 % | Apache 2.0 | Ecosistema estándar (transformers, vLLM, llama.cpp) |
+| SmolLM2-135M | 135 M | 8.192 | 43,9 % (media ARC) | 42,1 % | Apache 2.0 | Ecosistema estándar (transformers, GGUF, llama.cpp) |
 
-Ony-v1-base compite mal en su propia categoria: un modelo mas pequeno (Pythia-70M) lo supera en ARC-Easy y un modelo de 135 M lo supera con claridad en ambas tareas. La principal desventaja practica es la incompatibilidad con el ecosistema estandar de inferencia, que obliga a usar un motor propio.
+ony-v1-base queda por debajo de Pythia-70M en ARC-Easy pese a tener más parámetros, y muy por debajo de SmolLM2-135M en ambas tareas. Su ventaja comparativa no es el rendimiento, sino la apertura total del proceso (código, motor, registro de entrenamiento y análisis de errores) y su licencia MIT permisiva.
 
 ## Limitaciones y advertencias
 
-- Modelo declarado fallido por su propio autor: no debe usarse en produccion ni como base para fine-tuning serio.
-- Alucinacion documentada de entidades y numeros, consecuencia de un preentrenamiento corto (~1,678B tokens) y sin curar.
-- Razonamiento de sentido comun apenas por encima del azar en ARC-Easy y HellaSwag.
-- Arquitectura propietaria incompatible con llama.cpp, Ollama y transformers; sin soporte GGUF.
-- Solo ingles; sin capacidades multilingues.
-- Longitud de contexto no documentada, lo que impide planificar casos de uso con ventanas largas.
-- El bucle de capas no recibio gradiente en la fase 1 y provoco inestabilidad en fases posteriores; el comportamiento con `loops` mayores que 2 no esta validado.
-- Licencia MIT permite uso comercial, pero la calidad del modelo y la falta de soporte de herramientas estandar lo hacen desaconsejable.
-- Sin mantenimiento aparente: 0 descargas y 0 likes en el momento de la consulta; el proyecto se presenta como postmortem.
+- Modelo etiquetado por el autor como experimento fallido: no debe usarse en producción.
+- Alucinación elevada de entidades y números, según la propia model card.
+- Rendimiento cercano al azar en tareas de razonamiento de elección múltiple (32,8 % frente a un 25 % de línea base).
+- Solo inglés; sin capacidades multilingües.
+- Contexto limitado a 2.048 tokens (1.024 en entrenamiento).
+- Incompatible con llama.cpp, Ollama, vLLM y transformers; requiere el motor propietario ony-edge.
+- El esquema de bucles no se entrenó correctamente: las filas 1 a 3 de `loop_emb` quedaron sin gradiente y la adaptación posterior a más bucles no superó la pérdida de validación de un solo bucle.
+- Embeddings no atados que consumen cerca del 30 % de los parámetros en tablas de búsqueda.
+- Licencia MIT: permite uso comercial, pero la calidad del modelo hace inviable ese escenario.
+- Los benchmarks publicados son del autor, sobre subconjuntos de 500 muestras y no verificados de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Bhoidy/ony-v1-base
-- Codigo fuente y entrenador: https://github.com/CoderBhoid/ony
+- Modelo en Hugging Face: https://huggingface.co/Bhoidy/ony-v1-base
+- Código fuente y entrenador en Rust: https://github.com/CoderBhoid/ony
 - Motor de inferencia ony-edge: https://github.com/CoderBhoid/ony-edge

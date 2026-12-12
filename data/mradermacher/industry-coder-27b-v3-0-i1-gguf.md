@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Industry-Coder-27B-v3.0-i1-GGUF es la versión cuantizada con imatrix del modelo kataguru/Industry-Coder-27B-v3.0, publicada por mradermacher. Se trata de un modelo de 27.320.697.856 parámetros (unos 27,3 mil millones) orientado a ingeniería de software industrial, con etiquetas que apuntan a dominios como PLC, CNC, IEC 61131-3, TwinCAT, Siemens SCL, ciberseguridad y codificación agéntica. El autor de la cuantización no documenta los detalles de entrenamiento del modelo base en esta ficha; la información disponible procede de los metadatos y de las etiquetas del repositorio.
+Industry-Coder-27B-v3.0-i1-GGUF es la version cuantizada con imatrix del modelo kataguru/Industry-Coder-27B-v3.0, publicada por mradermacher. Se trata de un modelo de 27.320.697.856 parametros (aproximadamente 27,3 mil millones) orientado a ingenieria de software industrial, con enfasis declarado en PLC, CNC, el estandar IEC 61131-3, TwinCAT y SCL de Siemens, ademas de ciberseguridad y codificacion agentica. La model card etiqueta el modelo base como perteneciente a la familia Qwen (tags qwen3.8 y qwen3_5) y menciona capacidades multimodales con vision, aunque no se detalla la arquitectura interna.
 
-El modelo base se asocia en sus tags a las familias qwen3.8 y qwen3_5, con soporte declarado de bf16/bfloat16, vLLM, multimodalidad con visión y MTP (multi-token prediction), además de marcas como "uncensored" y "anti-sycophancy". Los idiomas declarados son inglés, finés, estonio, húngaro y turco. La licencia es Apache 2.0.
+Esta publicacion concreta no es un modelo nuevo entrenado desde cero, sino un conjunto de cuantizaciones GGUF generadas a partir de los pesos del modelo base, con el objetivo de facilitar su ejecucion en hardware de consumo y en entornos con llama.cpp u otros runners compatibles con GGUF. El repositorio incluye cuantizaciones desde i1-Q2_K (11,0 GB) hasta i1-Q6_K (22,5 GB), ademas del fichero imatrix para generar cuantizaciones propias.
 
-Esta publicación concreta es un conjunto de cuantizaciones GGUF de tipo i1 (imatrix, generadas con el método de ikawrakow) pensadas para ejecución local con llama.cpp y derivados. El repositorio ocupa 39,5 GB e incluye el fichero imatrix junto con los distintos niveles de cuantización. Es relevante para quienes necesitan desplegar un modelo de código de 27B en hardware propio sin renunciar al soporte multimodal.
+La relevancia actual del modelo radica en su especializacion vertical: frente a modelos generalistas, apunta a dominios industriales y de automatizacion donde el codigo estructurado (ladder, SCL, ST) y el conocimiento de protocolos y entornos de control son escasos en los corpus habituales. La licencia Apache 2.0 y la disponibilidad de cuantizaciones ligeras lo hacen atractivo para prototipado en planta o en estaciones de ingenieria con GPU modestas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base se etiqueta como qwen3.8/qwen3_5, sin detalle arquitectónico publicado) |
-| Parametros totales | 27.320.697.856 (27,3B) |
+| Arquitectura | no disponible (la model card no detalla la arquitectura interna; los tags apuntan a la familia Qwen) |
+| Parametros totales | 27.320.697.856 (27,3 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1/imatrix: Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | en, fi, et, hu, tr |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors/bf16 |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (ademas de fichero imatrix) |
+| Idiomas soportados | en, fi, et, hu, tr (ingles, finlandes, estonio, hungaro, turco) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base se distribuye en bf16/bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información publicada sobre la arquitectura interna del modelo base en la documentación proporcionada. Las etiquetas del repositorio mencionan qwen3.8 y qwen3_5, bf16, vLLM, multimodal con visión y MTP (multi-token prediction), lo que sugiere una arquitectura transformer con capacidades multimodales y decodificación multi-token, pero no se confirma ningún detalle estructural, número de capas, dimensión oculta ni mecanismo de atención.
+La informacion disponible no especifica la arquitectura interna del modelo base (no se detalla si es un transformer denso, MoE o hibrido). Los tags de la model card incluyen referencias a qwen3.8 y qwen3_5, lo que sugiere que el modelo base deriva de la familia Qwen, pero no se confirma ni el numero de capas, ni la dimension oculta, ni el mecanismo de atencion. Tampoco se indica la longitud de contexto nativa ni si emplea atencion lineal o decodificacion especulativa.
 
-Tampoco hay datos sobre el corpus de entrenamiento: no se indica el número de tokens, la composición del dataset, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. Las etiquetas "uncensored" y "anti-sycophancy" apuntan a decisiones de alineación deliberadas, pero se desconoce el procedimiento. Esta publicación es únicamente una cuantización: mradermacher genera los ficheros i1 con un fichero imatrix propio (0,1 GB) y ofrece además cuantizaciones estáticas en un repositorio separado.
+Respecto al entrenamiento, la model card no aporta informacion sobre el numero de tokens, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o similares. Los tags mencionan "mtp" (probablemente multi-token prediction), "multimodal", "vision", "uncensored" y "anti-sycophancy", lo que indica que el modelo base incorpora capacidades de vision y un ajuste orientado a reducir la adulacion en las respuestas, pero sin detalle tecnico sobre como se implementan. Esta publicacion de mradermacher se limita a generar cuantizaciones ponderadas con imatrix a partir de los pesos del modelo base, sin reentrenamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con especialización declarada en ingeniería de software.
-- Generación y asistencia de código en dominios industriales: PLC, CNC, IEC 61131-3, TwinCAT y Siemens SCL.
-- Ciberseguridad, según las etiquetas del repositorio.
-- Codificación agéntica (agentic coding), lo que implica soporte para flujos multi-paso y uso de herramientas, aunque no se detalla el mecanismo de tool calling.
-- Capacidades multimodales con visión: el repositorio se marca como vision model; los ficheros mmproj, si existen, se alojan en el repositorio de cuantizaciones estáticas.
-- Multilingüe en inglés, finés, estonio, húngaro y turco.
-- Modo de decodificación multi-token (MTP) según las etiquetas.
-- Comportamiento declarado como "uncensored" y "anti-sycophancy".
+- Generacion de texto y codigo en dominios de ingenieria de software, con especializacion declarada en PLC, CNC, IEC 61131-3, TwinCAT y SCL de Siemens.
+- Capacidades multimodales con vision segun los tags de la model card (no se detalla el formato de entrada de imagen).
+- Soporte de codificacion agentica (agentic-coding) segun los tags, orientado a flujos multi-paso.
+- Capacidades multilingues en ingles, finlandes, estonio, hungaro y turco.
+- Orientacion a ciberseguridad segun los tags del modelo.
+- Modo "uncensored" y ajuste "anti-sycophancy" declarados en los tags, orientados a respuestas menos complacientes.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia en programación de autómatas PLC: el modelo puede generar y revisar lógica en IEC 61131-3 para entornos TwinCAT, útil en equipos de automatización industrial que necesitan borradores de código verificables antes de pasar a simulación.
-- Generación de código Siemens SCL: adecuado para proyectos de integración en TIA Portal donde se requiere producir bloques de función y documentación técnica a partir de especificaciones en lenguaje natural.
-- Revisión de seguridad en entornos OT: con la etiqueta de ciberseguridad, puede emplearse para analizar configuraciones y código de control industrial en busca de patrones de riesgo, siempre con revisión humana.
-- Agente de codificación en pipelines de CI/CD: su orientación a agentic coding permite integrarlo en flujos que encadenan lectura de repositorio, propuesta de parches y ejecución de pruebas, con la cautela de validar cada salida.
-- Soporte multilingüe en Europa del norte y Turquía: al cubrir finés, estonio, húngaro y turco, sirve para equipos distribuidos en esos mercados que necesitan asistencia técnica en su idioma.
-- Procesamiento de documentación técnica con imágenes: gracias al soporte de visión, puede interpretar diagramas de cableado, esquemas eléctricos o capturas de HMI para extraer información estructurada.
-- Despliegue local en planta: las cuantizaciones GGUF permiten ejecutar el modelo en estaciones de trabajo con GPU de consumo dentro de entornos con conectividad limitada, sin enviar código propietario a servicios externos.
+- Asistencia en programacion de PLC: el modelo puede generar y revisar logica en lenguajes IEC 61131-3 (ladder, texto estructurado) a partir de descripciones funcionales, aprovechando su especializacion declarada en automatizacion industrial.
+- Migracion de codigo SCL y TwinCAT: util para traducir o refactorizar bloques SCL de Siemens o proyectos TwinCAT entre versiones o estandares, reduciendo el trabajo manual en estaciones de ingenieria.
+- Revision de ciberseguridad en entornos OT: dada su orientacion a ciberseguridad, puede apoyar en la identificacion de patrones inseguros en configuraciones de control industrial y en la revision de scripts de automatizacion.
+- Generacion de documentacion tecnica multilingue: con soporte de finlandes, estonio, hungaro y turco ademas del ingles, resulta adecuado para documentar procedimientos de planta en idiomas locales de Europa del Este y Norte.
+- Codificacion agentica en pipelines de desarrollo: los tags indican soporte de flujos agenticos, lo que permite integrarlo en asistentes que planifican y ejecutan tareas de codigo multi-paso en repositorios de software industrial.
+- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones i1-Q4_K_M (16,9 GB) o i1-IQ4_XS (15,4 GB) permiten ejecutar el modelo en GPUs de 24 GB, facilitando prototipos locales en entornos de planta sin conexion a la nube.
+- Analisis de imagenes tecnicas: si se confirma la capacidad de vision, podria emplearse para interpretar esquemas o capturas de HMI, aunque la model card no detalla el soporte real de imagen.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantización. Para un modelo de 27,3B, las cuantizaciones de 4 bits rondan los 15-17 GB, las de 5 bits unos 19-20 GB, las de 6 bits unos 22-24 GB y las de 8 bits en torno a 29-30 GB; las de 2-3 bits bajan a 9-13 GB. Son estimaciones por tamaño de fichero, no medidas publicadas.
-- GPU recomendadas: para cuantizaciones Q4_K_M o superiores, una RTX 4090 (24 GB) o RTX 3090 (24 GB) permiten cargar el modelo completo; para Q6_K o Q8 conviene una A100 40 GB, L40S o H100.
-- Cabe en GPU de consumo: sí, en cuantizaciones de 4 bits o inferiores en tarjetas de 24 GB; las de 2-3 bits pueden caber en 12-16 GB con contexto reducido.
-- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, koboldcpp) para GGUF; el modelo base en bf16 es compatible con vLLM y transformers según las etiquetas. Para visión se requiere el fichero mmproj del repositorio estático.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada segun cuantizacion: i1-Q2_K ~11,0 GB; i1-IQ3_S ~12,7 GB; i1-Q3_K_M ~13,6 GB; i1-IQ4_XS ~15,4 GB; i1-Q4_K_M ~16,9 GB; i1-Q5_K_M ~19,6 GB; i1-Q6_K ~22,5 GB (los tamanos son de fichero; la VRAM necesaria es algo superior por el contexto y los buffers de inferencia).
+- GPU recomendadas: para las cuantizaciones Q4 o superiores, una RTX 4090 (24 GB) o RTX 3090 (24 GB) es suficiente; para Q6_K conviene una GPU de 24 GB con margen limitado o una A6000 (48 GB). Para bf16 completo (no incluido en este repo) harian falta aproximadamente 55 GB, lo que requiere A100 80 GB o H100.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y, con cuantizaciones bajas (Q2_K, IQ3), potencialmente en GPUs de 12-16 GB con contexto reducido.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; el modelo base es compatible con transformers y vllm segun los tags.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Industry-Coder-27B-v3.0 (esta ficha, i1-GGUF) | 27,3B | no disponible | Apache 2.0 | GGUF | Especializado en código industrial, multimodal, 5 idiomas |
-| Industry-Coder-27B-v3.0 (base, bf16) | 27,3B | no disponible | Apache 2.0 | safetensors | Mismo modelo sin cuantizar, para vLLM/transformers |
-| Industry-Coder-27B-v3.0-GGUF (estático) | 27,3B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estáticas del mismo autor, incluye mmproj |
+| Industry-Coder-27B-v3.0 (este) | 27,3 B | no disponible | Apache 2.0 | GGUF, bf16 | Especializado en PLC/CNC/IEC 61131-3, multilingue (en, fi, et, hu, tr) |
+| Qwen2.5-Coder-32B | 32 B | 128 K (segun documentacion publica de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo generalista de codigo, sin especializacion industrial declarada |
+| Codestral-22B | 22 B | 32 K (segun documentacion publica de Mistral) | MNPL (no comercial) | safetensors, GGUF | Codigo generalista, licencia restrictiva para uso comercial |
+| DeepSeek-Coder-V2-Lite | 16 B (2,4 B activos, MoE) | 128 K (segun documentacion publica) | DeepSeek License | safetensors, GGUF | MoE eficiente, sin enfoque industrial |
 
-No se dispone de información sobre modelos alternativos comparables en la documentación proporcionada; los datos de rendimiento de terceros no están disponibles para establecer una comparación cuantitativa.
+Nota: los datos de los modelos comparativos provienen de su documentacion publica habitual; no se dispone de comparaciones de rendimiento directas con Industry-Coder en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay datos publicados de benchmarks, por lo que el rendimiento real en tareas de código industrial no está verificado de forma independiente.
-- El etiquetado "uncensored" implica que las salvaguardas de contenido pueden ser reducidas; no es adecuado para aplicaciones orientadas al público sin capas adicionales de moderación.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente crítico en código de control industrial donde un error puede tener consecuencias físicas; toda salida debe pasar por revisión humana y simulación.
-- Cobertura lingüística limitada a cinco idiomas; el español no está declarado, por lo que su calidad en castellano no está garantizada.
-- Longitud de contexto desconocida; no se puede planificar el uso con documentos largos sin verificarla en el modelo base.
-- Aunque la licencia es Apache 2.0, conviene revisar la ficha del modelo base por si hubiera condiciones adicionales no reflejadas en esta cuantización.
-- El repositorio de cuantización tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- Para visión es necesario descargar el fichero mmproj desde el repositorio estático, no desde este.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento real en tareas de codigo industrial no esta verificado de forma independiente.
+- La arquitectura interna y la longitud de contexto no estan documentadas en la model card, lo que dificulta planificar el uso en produccion.
+- El soporte de tool calling, agentes y vision se infiere de los tags, pero no se detalla su implementacion ni su fiabilidad.
+- Riesgo de alucinacion en APIs y sintaxis especificas de PLC (TwinCAT, SCL de Siemens) si el modelo base no fue entrenado con corpus suficientemente representativos; conviene validar el codigo generado en simulador antes de desplegarlo en planta.
+- El ajuste "uncensored" puede reducir los filtros de seguridad, lo que exige supervision humana en entornos regulados.
+- La cobertura linguistica se limita a en, fi, et, hu y tr; no se declara soporte de castellano, por lo que su uso en espanol puede degradar la calidad.
+- Aunque la licencia es Apache 2.0, el uso en entornos industriales criticos requiere validacion propia y no exime de responsabilidades de seguridad funcional.
+- Las cuantizaciones de baja precision (Q2_K, IQ2) pueden degradar notablemente la calidad en tareas de codigo estructurado; se recomienda Q4_K_M o superior para uso serio.
 
 ## Enlaces
 
-- Repositorio de esta cuantización: https://huggingface.co/mradermacher/Industry-Coder-27B-v3.0-i1-GGUF
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mradermacher/Industry-Coder-27B-v3.0-i1-GGUF
 - Modelo base: https://huggingface.co/kataguru/Industry-Coder-27B-v3.0
-- Cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Industry-Coder-27B-v3.0-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#Industry-Coder-27B-v3.0-i1-GGUF
-- Perfil del autor: https://huggingface.co/mradermacher
-- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones estaticas del mismo autor: https://huggingface.co/mradermacher/Industry-Coder-27B-v3.0-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Industry-Coder-27B-v3.0-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

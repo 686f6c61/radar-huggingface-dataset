@@ -2,92 +2,82 @@
 
 ## Resumen
 
-`drewThomasson/fineTunedTTSModels` es un repositorio de modelos de síntesis de voz (text-to-speech, TTS) publicado en Hugging Face por el usuario drewThomasson, cuyo contenido se distribuye en formato ONNX. El nombre del repositorio indica que se trata de modelos TTS afinados (fine-tuned), aunque la model card publicada está vacía salvo por el encabezado de licencia `apache-2.0`, por lo que no hay información verificable sobre la arquitectura concreta, los modelos base empleados, los idiomas soportados ni los datos de entrenamiento.
+`drewThomasson/fineTunedTTSModels` es un repositorio de modelos de sintesis de voz (text-to-speech, TTS) publicados por el desarrollador independiente Drew Thomasson en Hugging Face. No se trata de un unico modelo con una arquitectura definida, sino de una coleccion de pesos afinados para distintas tareas de voz, distribuidos en formato ONNX y con un tamano de repositorio de 101 GB, lo que sugiere la presencia de multiples variantes y checkpoints en su interior.
 
-El repositorio tiene un tamano de 100,9 GB y acumula 17 likes con 0 descargas registradas, con fecha de creación en diciembre de 2024 y última actualización en septiembre de 2026. El pipeline declarado en la ficha de Hugging Face es "no disponible", lo que resulta coherente con la ausencia de metadatos: no se especifica la tarea (`text-to-speech`) ni el idioma en los campos estructurados.
+El repositorio aparece etiquetado con la licencia Apache 2.0 y la region `us`, pero la model card publicada no contiene mas que la declaracion de licencia: no hay descripcion de la arquitectura, del proceso de entrenamiento, de los idiomas soportados ni de los casos de uso previstos. Tampoco se declara un pipeline de Hugging Face, lo que impide clasificarlo automaticamente como `text-to-speech` desde la plataforma.
 
-Su relevancia potencial reside en el formato de despliegue: los pesos en ONNX permiten ejecución en CPU y en entornos con aceleración vía ONNX Runtime, lo que facilita la integración en aplicaciones de escritorio, servidores sin GPU y pipelines de inferencia multiplataforma. Sin embargo, la falta de documentación, de benchmarks y de especificaciones tecnicas hace que cualquier evaluación rigurosa requiera inspeccionar directamente los ficheros del repositorio.
+Su relevancia actual es limitada pero concreta: para desarrolladores que trabajen con inferencia ONNX de modelos de voz, el repositorio puede servir como fuente de pesos ya convertidos y afinados, evitando el paso de exportacion. Sin embargo, la ausencia de documentacion tecnica obliga a inspeccionar los ficheros del repositorio antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio se identifica como TTS por su nombre; no se detalla el tipo de red) |
-| Parametros totales | no disponible (el repositorio ocupa 100,9 GB en total, pero no se indica el desglose por modelo) |
-| Parametros activos | no aplica / no disponible |
+| Arquitectura | no disponible (repositorio de modelos TTS; arquitectura concreta no declarada) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se declara que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato ONNX; no se documentan variantes fp32/fp16/int8) |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en ONNX) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | 100,9 GB |
-| Descargas / likes | 0 descargas / 17 likes |
-| Fecha de creacion | 2024-12-13 |
-| Ultima actualizacion | 2026-09-11 |
+
+Datos adicionales del repositorio: 101,0 GB de tamano total, 0 descargas registradas, 18 likes, creado el 13 de diciembre de 2024 y actualizado por ultima vez el 26 de septiembre de 2026.
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura. La model card del repositorio contiene únicamente el bloque de metadatos con `license: apache-2.0`, sin descripción del modelo, sin diagrama y sin referencia a ningún artículo o repositorio de código. El tag `onnx` confirma que los pesos se exportan al formato abierto de intercambio de ONNX, lo que permite su ejecución con ONNX Runtime, pero no aporta información sobre la topología interna (por ejemplo, si se trata de un modelo acústico basado en transformer, de un vocoder neuronal, de un modelo de difusión o de una combinación de etapas).
+No se ha publicado informacion sobre la arquitectura en la model card. Por el nombre del repositorio y por el formato de los pesos (ONNX) cabe inferir que se trata de modelos de sintesis de voz, probablemente derivados de arquitecturas TTS existentes y afinados por el autor, pero la informacion disponible no permite confirmar que familia de modelos (Tacotron, FastSpeech, VITS, modelos neuronales de codec, etc.) se ha utilizado, ni cuantos parametros tiene cada variante.
 
-Tampoco se dispone de datos sobre el entrenamiento: se desconoce el número de tokens o de horas de audio utilizadas, la composición del corpus, si hubo ajuste fino supervisado sobre un modelo base preentrenado, ni si se aplicaron técnicas de alineación como RLHF o DPO. El término "fineTuned" en el identificador sugiere que se partió de uno o varios modelos preentrenados, pero no se especifica cuáles.
+Tampoco hay datos sobre el corpus de entrenamiento, el numero de horas de audio, la composicion del dataset, los idiomas cubiertos ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF u otras. La unica innovacion tecnica constatable es la distribucion en ONNX, que facilita el despliegue en runtimes de inferencia sin dependencia de PyTorch.
 
 ## Capacidades
 
-- Síntesis de voz: el nombre del repositorio indica que el contenido son modelos TTS, es decir, conversión de texto a audio. No se detalla si incluyen vocoder integrado, control de prosodia, clonación de voz o control de hablante.
-- Multi-idioma: no disponible. No se declaran idiomas ni en los tags ni en la model card.
-- Clonación de voz o voces multiple: no disponible.
-- Tool calling o function calling: no disponible; no es una capacidad habitual en modelos TTS y no se documenta.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades de visión o audio de entrada: no disponible.
-- Ejecución en CPU: inferida del formato ONNX, que permite ejecución con ONNX Runtime sin GPU. No confirmada explícitamente por el autor.
+- Sintesis de voz (text-to-speech): el nombre del repositorio indica que contiene modelos TTS afinados, aunque no se detalla la calidad ni las voces disponibles.
+- Inferencia via ONNX: los pesos estan exportados a ONNX, lo que permite ejecutarlos con ONNX Runtime en CPU y GPU.
+- Multiples variantes: el tamano de 101 GB sugiere la coexistencia de varios checkpoints o configuraciones dentro del mismo repositorio.
+- Generacion de texto: no disponible.
+- Razonamiento y matematicas: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio de entrada): no disponibles.
 
 ## Casos de uso
 
-Dado que el repositorio carece de documentación funcional, los casos siguientes son escenarios plausibles de uso de un modelo TTS en formato ONNX, no aplicaciones verificadas del modelo concreto:
-
-- Lectura por voz en aplicaciones de escritorio: al distribuirse en ONNX, el modelo puede integrarse en aplicaciones nativas y ejecutarse en CPU mediante ONNX Runtime, sin depender de una GPU ni de servicios en la nube.
-- Accesibilidad para personas con discapacidad visual: conversión de texto de documentos, artículos o interfaces a audio en tiempo de ejecución dentro de un lector de pantalla.
-- Generación de audio para contenido educativo: narración automática de materiales de formación o cursos, siempre que se verifique previamente la naturalidad y la cobertura del idioma deseado.
-- Preprocesado de voces para asistentes conversacionales: integración como componente de síntesis en un pipeline de asistente de voz, combinado con un modelo de reconocimiento de voz y un LLM de diálogo.
-- Producción de audiolibros o pódcast automatizados: generación por lotes de audio a partir de texto largo, sujeto a la verificación de la calidad y de la licencia de las voces empleadas.
-- Pruebas de concepto en entornos sin GPU: escenarios de investigación o prototipado donde se necesita un motor TTS local y reproducible, aprovechando la portabilidad de ONNX entre sistemas operativos.
-- Integración en servidores de inferencia existentes: uso del grafo ONNX dentro de un servicio ya desplegado con ONNX Runtime o con herramientas compatibles con este formato.
+- Prototipado de sintesis de voz en local: descargar los pesos ONNX e integrarlos con ONNX Runtime para generar audio a partir de texto en un entorno de desarrollo, sin depender de servicios en la nube.
+- Evaluacion comparativa de voces TTS: al contener presuntamente varias variantes afinadas, el repositorio permite comparar la salida de distintos checkpoints sobre el mismo texto de entrada.
+- Generacion de narraciones para contenido educativo: usar el modelo para convertir apuntes o articulos en audio de apoyo, siempre que se valide previamente el idioma y la calidad de la voz.
+- Integracion en pipelines de accesibilidad: sintetizar texto de interfaz o lecturas de pantalla para aplicaciones que necesiten una capa TTS ligera ejecutada en el dispositivo mediante ONNX.
+- Pruebas de conversion y despliegue ONNX: servir como material de referencia para validar toolchains de exportacion e inferencia ONNX en proyectos propios de voz.
+- Base para ajuste fino adicional: partir de los pesos publicados para adaptar la voz a un dominio concreto (por ejemplo, un locutor especifico), asumiendo que la licencia Apache 2.0 lo permite.
+- Generacion de audio para videojuegos o demos: producir locuciones temporales en fases de prototipo donde no se requiere calidad de estudio.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El repositorio no incluye métricas objetivas (MOS, WER, RTF, latencia) ni comparaciones con otros sistemas TTS. La model card no contiene sección de evaluación.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del submodelo concreto que se cargue y de la precisión de los tensores ONNX, que no se documenta.
-- Espacio en disco: el repositorio completo ocupa 100,9 GB, por lo que la descarga integra requiere ese espacio. Es probable que se pueda operar con un subconjunto de ficheros, pero el repositorio no indica qué fichero corresponde a qué modelo.
-- GPU recomendadas: no disponible. Al estar en formato ONNX, no se puede asumir compatibilidad directa con CUDA sin el proveedor de ejecución adecuado (por ejemplo, `onnxruntime-gpu`).
-- Ejecución en GPU de consumo: no confirmada. Si los grafos se ajustan a precisiones reducidas, sería viable en tarjetas con 8-24 GB de VRAM, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU) es la vía natural dado el formato. vLLM, TGI y llama.cpp no son aplicables a formatos ONNX de TTS. Ollama tampoco, salvo conversión previa del modelo a otro formato.
+- VRAM estimada para inferencia: no disponible; depende del tamano de cada checkpoint dentro del repositorio, que no se declara.
+- GPU recomendadas: no disponible. Al ser pesos ONNX, pueden ejecutarse en GPU NVIDIA mediante ONNX Runtime con el proveedor CUDA, pero no hay cifras publicadas de rendimiento.
+- Compatibilidad con GPU de consumo: no confirmada. Dado el tamano total del repositorio (101 GB), es probable que algunas variantes no quepan en GPUs de consumo, pero no hay datos por checkpoint.
+- Opciones de despliegue: ONNX Runtime (CPU y GPU); otras opciones como vLLM, llama.cpp, Ollama o TGI no aplican a modelos TTS y no estan documentadas para este repositorio.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye especificaciones (parámetros, contexto, licencia de las voces, resultados) que permitan establecer una comparación fiable con alternativas de la misma categoría, como Piper, Coqui TTS, Kokoro o los modelos TTS de Meta y Microsoft. Cualquier comparación numérica en este punto sería especulativa.
+No disponible. La informacion proporcionada no identifica la arquitectura ni los checkpoints concretos, por lo que no es posible establecer una comparacion fiable con alternativas TTS de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card está vacía. No hay información sobre arquitectura, datos de entrenamiento, idiomas ni uso previsto, lo que impide evaluar el modelo de forma rigurosa antes de inspeccionar los ficheros.
-- Riesgo de alucinación y errores de pronunciación: inherente a cualquier sistema TTS, especialmente con nombres propios, siglas, números y palabras poco frecuentes. No hay datos publicados sobre tasas de error.
-- Sesgos de voz: al desconocerse el corpus de entrenamiento, no se puede evaluar el sesgo de acento, género o variedad dialectal de las voces generadas.
-- Cobertura de idiomas desconocida: no se declaran idiomas, por lo que no se puede asumir soporte del castellano ni de ninguna otra lengua sin probarlo.
-- Riesgo de uso indebido de clonación de voz: si el repositorio contiene modelos capaces de imitar voces, su uso sin consentimiento puede infringir derechos de imagen y voz, además de la normativa europea sobre IA y protección de datos.
-- Licencia: el repositorio declara `apache-2.0`, que permite uso comercial y modificación con obligación de conservar avisos de copyright y licencia. No obstante, si los modelos derivan de pesos preentrenados con licencias más restrictivas (por ejemplo, no comerciales o con cláusulas de uso aceptable), esas condiciones podrían prevalecer sobre la del repositorio. Es imprescindible verificar la procedencia de los modelos base antes de un uso en producción.
-- Ausencia de mantenimiento verificable: 0 descargas y una model card sin contenido no permiten confirmar que el repositorio esté soportado o probado.
-- Falta de benchmarks: no hay métricas de calidad (MOS), inteligibilidad (WER) ni velocidad (RTF), por lo que el rendimiento real es desconocido.
+- Documentacion practicamente inexistente: la model card solo declara la licencia, sin especificar arquitectura, idiomas, voces ni requisitos.
+- Idiomas no declarados: no se puede asumir soporte de castellano ni de ningun otro idioma sin probarlo.
+- Riesgo de artefactos y alucinaciones acusticas: en modelos TTS sin documentacion, es habitual encontrar pronunciaciones erroneas, ruido o inestabilidad en textos largos; requiere validacion manual.
+- Sin benchmarks ni evaluaciones publicadas: no hay evidencia de calidad objetiva (MOS, WER, etc.).
+- Tamano del repositorio elevado (101 GB): implica costes de almacenamiento y descarga considerables antes de poder evaluar el modelo.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene verificar que los pesos derivados no arrastren licencias de terceros no declaradas.
+- Sin descargas registradas: no hay senal de uso comunitario ni de mantenimiento activo mas alla de la fecha de actualizacion.
+- Advertencia de produccion: no recomendable como dependencia critica sin una auditoria previa de los ficheros ONNX y de la calidad de salida.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/drewThomasson/fineTunedTTSModels
-- Perfil del autor: https://huggingface.co/drewThomasson
-- Especificación del formato ONNX: https://onnx.ai/
-- ONNX Runtime: https://onnxruntime.ai/
-
-No se han encontrado en la búsqueda web enlaces relevantes al modelo (artículos, papers, repositorios de código o demos). Los resultados devueltos por la búsqueda corresponden a páginas no relacionadas con el modelo.

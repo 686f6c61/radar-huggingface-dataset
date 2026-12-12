@@ -2,74 +2,99 @@
 
 ## Resumen
 
-Folate es un modelo publicado en Hugging Face por el usuario figranium bajo licencia Apache 2.0. La model card asociada al repositorio no contiene ninguna descripcion tecnica, arquitectonica ni de uso: unicamente declara la licencia. No hay informacion disponible sobre su proposito, arquitectura, tamano, datos de entrenamiento ni capacidades.
+Folate es un modelo discriminativo de tipo cross-encoder disenado especificamente para el "grounding" de elementos del DOM en tareas de automatizacion de navegador. Lo desarrolla el usuario figranium y parte de `google/electra-base-discriminator`, afinado sobre el split de entrenamiento de `osunlp/Mind2Web`. Su funcion no es generar texto, sino puntuar la relevancia de cada elemento interactivo de una pagina (botones, enlaces, campos de entrada) frente a una instruccion en lenguaje natural, devolviendo una probabilidad calibrada y un selector CSS o XPath resuelto.
 
-El repositorio presenta cero descargas y un unico like en el momento de la consulta, lo que indica una publicacion reciente y sin validacion por parte de la comunidad. La fecha de creacion y de ultima actualizacion coinciden (14 de noviembre de 2026), lo que sugiere que no ha habido iteraciones posteriores ni mantenimiento del repositorio.
+La propuesta de valor es la eficiencia: el artefacto principal es un ONNX cuantizado dinamicamente a INT8 de aproximadamente 107 MB, con un consumo de RAM de en torno a 180-250 MB, pensado para convivir con un navegador headless en maquinas con menos de 2 GB de huella total. La inferencia se ejecuta unicamente con `onnxruntime` y `tokenizers`, sin necesidad de PyTorch ni de `transformers`.
 
-Dado que no se dispone de documentacion tecnica, esta ficha se limita a recoger los unicos metadatos verificables (identificador, autor, licencia y fechas) e indica explicitamente como "no disponible" cualquier dato que no pueda confirmarse. Cualquier evaluacion de rendimiento, capacidades o idoneidad para produccion requeriria inspeccionar directamente los archivos del repositorio y ejecutar pruebas propias.
+Se trata de un modelo de 12 capas con 768 dimensiones ocultas y 12 cabezas de atencion, con una longitud de secuencia fija de 96 tokens WordPiece. Es relevante ahora porque los agentes de navegador necesitan un componente de localizacion de elementos rapido, determinista y sin alucinacion, que puede ejecutarse en CPU en portatiles y contenedores sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | ElectraForSequenceClassification (transformer encoder, 12 capas, 768 hidden, 12 cabezas, num_labels=1) |
+| Parametros totales | no disponible (backbone Electra-base, ~110 M en el checkpoint base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 96 tokens WordPiece (truncado y padding fijo) |
+| Tipos de cuantizacion | INT8 dinamica (QUInt8) sobre ONNX; checkpoint base en float32 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX cuantizado (`model_quantized.onnx`, ~107 MB) y safetensors float32 (`folate-base`, ~418 MB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el volumen de datos de entrenamiento, la composicion del dataset ni la existencia de fases de alineacion como RLHF o DPO. La model card no incluye ningun detalle tecnico al respecto, por lo que no es posible determinar si se trata de un modelo entrenado desde cero, un fine-tune de un modelo base existente o un experimento de otra indole. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o estrategias de paralelizacion.
+Folate es un cross-encoder discriminativo construido sobre `google/electra-base-discriminator` con una cabeza de clasificacion de secuencia de una sola etiqueta. Cada par (consulta de accion, elemento serializado) se procesa conjuntamente y se reduce a un unico logit, sobre el que se aplica una sigmoide para obtener una probabilidad de relevancia calibrada entre 0 y 1. Los elementos candidatos se serializan en una cadena estructurada de hasta 96 tokens con etiquetas como `[TAG]`, `[TYPE]`, `[DATA-TESTID]`, `[TEXT]` y `[PARENT]`, incluyendo hasta 10 atributos HTML de alta senal y el texto interno normalizado (limitado a 80 caracteres).
+
+El entrenamiento se realizo sobre el split de entrenamiento de `osunlp/Mind2Web`, convirtiendo cada paso de accion en pares binarios de clasificacion. Cada elemento positivo se emparejo con hasta 7 negativos muestreados del mismo estado de pagina, con una division 90/10 entre entrenamiento y validacion. No se menciona en la informacion disponible el uso de RLHF, DPO ni un recuento explicito de tokens de entrenamiento. La exportacion se hizo a ONNX en `opset_version=17` con ejes dinamicos de batch y secuencia, seguida de cuantizacion dinamica con `onnxruntime.quantization.quantize_dynamic`. La inferencia en produccion usa un pipeline de dos etapas: un prefiltrado lexico rapido (hasta 48 candidatos) seguido del ranking neuronal.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Grounding de elementos del DOM: dada una instruccion en lenguaje natural, puntua y ordena los elementos interactivos candidatos de la pagina.
+- Clasificacion zero-shot de relevancia entre consulta y elemento serializado.
+- Salida de selectores CSS o XPath garantizados como existentes en el DOM de origen.
+- Soporte de acciones de un solo paso: `click`, `type`, `select` y `hover`.
+- Extraccion de candidatos via `lxml` XPath sobre etiquetas interactivas (`<a>`, ``, ``, ``, ``), roles ARIA interactivos y elementos con `onclick` o `tabindex`.
+- Ejecucion en CPU pura con `onnxruntime` y `tokenizers`, sin dependencia de PyTorch ni `transformers` en inferencia.
+- Diseñado como motor de grounding sin alucinacion: no genera texto libre, solo puntuaciones y selectores.
+- No soporta tool calling generativo, agentes multi-paso ni razonamiento encadenado por si mismo; es un componente dentro de un agente mayor.
 
 ## Casos de uso
 
-- Evaluacion exploratoria: clonar el repositorio e inspeccionar los archivos de pesos y configuracion para determinar la arquitectura real y el tamano del modelo antes de plantear cualquier uso.
-- Prototipado interno: dado que la licencia Apache 2.0 permite uso comercial, podria emplearse en experimentos internos una vez validado su comportamiento, aunque sin documentacion previa el riesgo de resultados inesperados es alto.
-- Fine-tuning experimental: si los pesos resultaran compatibles con frameworks estandar (por ejemplo, transformers), podria servir como base para ajuste supervisado en tareas acotadas, previa verificacion del formato.
-- Investigacion sobre publicacion de modelos: el caso sirve como ejemplo de repositorio con metadatos minimos y puede usarse para practicar auditorias de model cards.
-- Integracion en pipelines de prueba: unicamente tras caracterizar el modelo con un conjunto de evaluacion propio, podria incorporarse como componente secundario en entornos de test.
-- Despliegue en produccion: no recomendable en el estado actual, al no existir evidencia de calidad, seguridad ni estabilidad documentada.
+- Automatizacion de navegador en portatiles sin GPU: el modelo corre en CPU con 180-250 MB de RAM, por lo que puede desplegarse junto a un navegador headless en equipos de desarrollo convencionales.
+- Agentes web de un solo paso: dado un comando como "click Search Flights button", el modelo devuelve el selector del boton correcto, integrándose en un bucle de agente que ejecuta la accion.
+- Rellenado de formularios: identifica el campo adecuado para "type product name in Amazon search box" y devuelve el selector del input, util en pipelines de scraping interactivo.
+- Testing E2E resistente a cambios de DOM: al puntuar por atributos semanticos (aria-label, placeholder, data-testid), tolera modificaciones de estructura mejor que selectores fijos.
+- Contenedores CPU-only en CI/CD: su huella reducida y su formato ONNX permiten incluirlo en imagenes de test sin GPU ni dependencias pesadas.
+- Automatizacion de flujos de viajes, compras y entretenimiento: el entrenamiento sobre Mind2Web cubre sitios reales de estos dominios, lo que lo hace adecuado para tareas de reserva y compra guiadas.
+- Prefiltrado y ranking en pipelines de computer-use: actua como primera etapa de localizacion antes de un modelo de vision o de un LLM planificador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en la model card (no verificados):
+
+| Dataset (split) | Top-1 Accuracy | MRR |
+|---|---|---|
+| Mind2Web (test_task) | 93,31 % | 0,9566 |
+| Mind2Web (test_website) | 88,90 % | 0,9274 |
+| Mind2Web (test_domain) | 92,08 % | 0,9491 |
+
+No se han publicado en la informacion disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K, ni comparaciones directas con otros rankers de DOM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; dependeria del formato de pesos, que no se ha documentado.
-- Latencia y throughput estimados: no disponible.
+- VRAM: no aplica, el modelo esta pensado para CPU.
+- RAM en inferencia: aproximadamente 180-250 MB con el ONNX INT8; en torno a 1,4 GB o mas con el checkpoint float32 en PyTorch.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en cualquier CPU moderna. No se proporcionan datos de aceleracion en GPU.
+- Cabe en cualquier portatil consumer, incluyendo Apple Silicon y contenedores CPU-only.
+- Despliegue: `onnxruntime` y `tokenizers` como runtime principal; el checkpoint base puede cargarse con PyTorch/`transformers`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no procede para un cross-encoder de este tamano).
+- Latencia y throughput: no disponibles en la informacion proporcionada; el autor describe el pipeline como de dos etapas con prefiltrado lexico a 48 candidatos para reducir coste.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni las capacidades del modelo, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+No se dispone en la informacion proporcionada de datos de rendimiento de modelos alternativos de grounding de DOM (por ejemplo, rankers basados en DeBERTa o componentes de localizacion de agentes multimodales), por lo que no es posible establecer una comparativa cuantitativa fiable.
+
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Folate | no disponible (~110 M backbone) | 96 tokens | apache-2.0 | ONNX INT8 / safetensors |
+| Alternativas de grounding DOM | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card no describe arquitectura, datos de entrenamiento ni evaluaciones, lo que impide valorar su calidad.
-- Riesgo elevado de alucinacion y comportamiento impredecible: sin informacion sobre alineacion o evaluacion, no hay garantias sobre la fidelidad de las salidas.
-- Sesgos desconocidos: no se documenta la composicion del dataset ni medidas de mitigacion.
-- Idiomas soportados sin confirmar: no se puede asumir cobertura multilingue.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni clausulas adicionales de responsabilidad.
-- Sin validacion comunitaria: cero descargas y un unico like en el momento de la consulta reducen la confianza en el artefacto.
-- Fechas de creacion y actualizacion identicas: no hay indicios de mantenimiento o correccion de errores posterior a la publicacion.
-- Para produccion: se recomienda auditar los pesos, ejecutar evaluaciones propias y revisar la procedencia antes de cualquier integracion.
+- Solo soporta ingles: la model card declara `language: en`, lo que limita su uso con instrucciones en castellano u otros idiomas.
+- Ventana de contexto muy corta (96 tokens): la serializacion del elemento debe ser concisa; elementos con mucho texto o atributos extensos se truncan.
+- Solo acciones de un paso: no planifica secuencias ni razona multi-paso; requiere un orquestador externo.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`), por lo que deben tomarse con cautela.
+- Riesgo de fallo en DOM muy dinamicos o con atributos poco informativos, donde el prefiltrado lexico puede descartar el elemento correcto antes del ranking neuronal.
+- Modelo con muy poca adopcion (0 descargas, 1 like en el momento de la consulta), sin validacion independiente de la comunidad.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del dataset Mind2Web para usos derivados.
+- No genera explicaciones ni texto: cualquier capa de interpretabilidad debe construirse fuera del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/figranium/folate
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/figranium/folate
+- Demo en Spaces: https://huggingface.co/spaces/figranium/folate-demo
+- Paquete PyPI: https://pypi.org/project/folate/
+- Repositorio GitHub: https://github.com/figranium/folate
+- Licencia: https://github.com/figranium/folate/blob/main/LICENSE
+- Modelo base: https://huggingface.co/google/electra-base-discriminator
+- Dataset: https://huggingface.co/datasets/osunlp/Mind2Web

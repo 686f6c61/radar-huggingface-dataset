@@ -2,52 +2,50 @@
 
 ## Resumen
 
-Qwen3-0.6B-News-Summarizer-LiteRT es un ajuste fino del modelo Qwen3-0.6B de Alibaba, especializado en resumen de articulos de noticias y empaquetado en formato LiteRT-LM para inferencia en dispositivo (Android, iOS, escritorio y web). Lo desarrolla el usuario tezan y se distribuye con licencia Apache 2.0. Su proposito es ofrecer resumenes de noticias en ingles con un coste computacional minimo y sin dependencia de la nube.
+Qwen3-0.6B-News-Summarizer-LiteRT es un ajuste fino del modelo Qwen3-0.6B de Alibaba, publicado por el usuario tezan en Hugging Face. El modelo está especializado en la generación de resúmenes de artículos de noticias en inglés y ha sido convertido al formato LiteRT-LM de Google para permitir inferencia totalmente local en dispositivos (Android, iOS, escritorio y web). El ajuste se realizó con Unsloth mediante LoRA sobre el modelo base, y los adaptadores se fusionaron en los pesos fp32 antes de la conversión.
 
-El modelo parte de los pesos de unsloth/Qwen3-0.6B, sobre los que se aplico un ajuste fino con LoRA mediante Unsloth. Los adaptadores se fusionaron en los pesos base en fp32 y posteriormente se convirtieron con litert-torch 0.10.0 y se empaquetaron con litert-lm-builder. El resultado son dos artefactos: una version con cuantizacion dinamica int8 de unos 630 MB, recomendada para telefonos, y una version fp16 de unos 1,2 GB.
+La relevancia de esta ficha radica en su enfoque: no busca competir en capacidades generales, sino ofrecer una tarea concreta (resumen de noticias) en un paquete de entre 357 MB y 1,2 GB que puede ejecutarse sin conexión en hardware móvil. Con 0,6 mil millones de parámetros y una ventana de contexto de 2048 tokens, el modelo está pensado para integrarse en aplicaciones que necesitan procesar texto localmente sin depender de APIs en la nube.
 
-La relevancia de esta ficha radica en su enfoque on-device: con solo 0,6 mil millones de parametros y una ventana de contexto de 2048 tokens, esta pensado para ejecutarse en hardware movil sin GPU dedicada. No obstante, es un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, y sin benchmarks publicados.
+El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial, y está disponible en tres cuantizaciones (int4, int8 y fp16). Su tamaño reducido y su formato LiteRT-LM lo convierten en una opción práctica para desarrolladores que trabajan en aplicaciones de resumen de noticias con requisitos de privacidad o de funcionamiento offline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-0.6B), ajustado con LoRA y convertido a LiteRT-LM |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
+| Arquitectura | Transformer decoder-only (base Qwen3-0.6B) |
+| Parametros totales | 0,6 mil millones (modelo base) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens (prefill hasta 1024) |
-| Tipos de cuantizacion | int8 dinamica (~630 MB) y fp16 (~1,2 GB) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | int4 dinámica (bloque 32), int8 dinámica, fp16 |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | .litertlm (LiteRT-LM); existe version GGUF en repo separado |
-| Tamano del repo | 1,8 GB |
-| Pipeline | summarization |
-| Libreria | litert-lm |
+| Formato de pesos | LiteRT-LM (.litertlm); GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen3-0.6B. Sobre esa base se aplico un ajuste fino supervisado con LoRA usando la libreria Unsloth, orientado a la tarea de resumen de noticias en ingles. Los adaptadores LoRA se fusionaron en los pesos base en fp32, tras lo cual el modelo se convirtio con litert-torch 0.10.0 y se empaqueto con litert-lm-builder para producir los archivos .litertlm.
+El modelo parte de Qwen3-0.6B, un transformer decoder-only de la familia Qwen3 de Alibaba. Sobre esta base se aplicó un ajuste fino supervisado con LoRA utilizando la librería Unsloth, orientado específicamente a la tarea de resumen de noticias. Los adaptadores LoRA se fusionaron en los pesos fp32 del modelo base antes de la conversión. No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se especifica la innovacion tecnica mas alla del propio pipeline de conversion a LiteRT-LM. El tokenizador y la plantilla de chat en modo no-thinking van incluidos en el paquete.
+La innovación técnica principal es la conversión a LiteRT-LM mediante `litert-torch` 0.10.0 y el empaquetado con `litert-lm-builder`. Este formato permite inferencia en dispositivo en Android, iOS, escritorio y web. El tokenizador y la plantilla de chat (en modo no-thinking) están incluidos en el paquete. La cuantización int4 utiliza bloques de 32, mientras que int8 y fp16 son dinámicas y estándar respectivamente.
 
 ## Capacidades
 
-- Generacion de texto orientada a resumen de articulos de noticias en ingles.
-- Modo no-thinking: la plantilla de chat incluida no emplea etiquetas think.
-- Inferencia on-device en Android, iOS, escritorio y web mediante LiteRT-LM.
-- Ejecucion local sin conexion a la nube.
-- Soporte de conversacion multi-turno a traves de la API de engine/conversation de litert-lm.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni capacidades multilingues mas alla del ingles.
+- Generación de resúmenes de artículos de noticias en inglés.
+- Generación de texto condicionada por el prompt, con plantilla de chat incluida en modo no-thinking.
+- Inferencia local en dispositivo sin conexión a red.
+- Ejecución en Android, iOS, escritorio y web mediante LiteRT-LM.
+- Soporte de cuantizaciones int4, int8 y fp16 para adaptarse a distintos presupuestos de memoria.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés según la model card.
 
 ## Casos de uso
 
-- Resumen de noticias en aplicaciones moviles: el modelo puede ejecutarse en el propio telefono con la version int8 de 630 MB, generando resumenes sin enviar el texto a un servidor y preservando la privacidad del contenido.
-- Lectores de RSS o agregadores de noticias: integracion en una app de escritorio o web que resuma cada articulo al vuelo, aprovechando la ventana de 2048 tokens para articulos de extension moderada.
-- Asistentes de lectura offline: aplicaciones que funcionan sin conectividad, por ejemplo en entornos con red limitada, donde el resumen se genera localmente.
-- Preprocesado de boletines y alertas: resumir comunicados o alertas de organismos publicos antes de mostrarlos en un panel o notificacion.
-- Prototipado rapido de funciones de resumen: gracias a la licencia Apache 2.0 y a la API sencilla de litert-lm, sirve para validar una funcionalidad de resumen en dispositivo antes de invertir en un modelo mayor.
-- Filtrado y triaje de contenido: resumir titulares y cuerpos de noticias para clasificar o priorizar articulos en un pipeline editorial automatizado.
-- Educacion y demostraciones: ejemplo ligero para ensenar tecnicas de ajuste fino con LoRA y despliegue on-device con LiteRT-LM.
+- Resumen de noticias en aplicaciones móviles: el modelo puede procesar artículos de hasta 2048 tokens y generar un resumen directamente en el dispositivo, sin enviar el texto a un servidor, lo que preserva la privacidad del usuario y elimina la latencia de red.
+- Lectores de RSS con resumen integrado: una aplicación de agregación de noticias puede resumir cada entrada localmente antes de mostrarla, usando la cuantización int8 (~630 MB) como opción equilibrada para teléfonos.
+- Modo offline en zonas con conectividad limitada: al ejecutarse en LiteRT-LM, el modelo funciona sin conexión, lo que lo hace adecuado para aplicaciones de noticias en entornos con red intermitente o inexistente.
+- Procesamiento por lotes en escritorio: la versión fp16 (~1,2 GB) puede integrarse en un pipeline de escritorio para resumir grandes volúmenes de artículos con la mayor fidelidad posible respecto al modelo ajustado.
+- Prototipado rápido de funciones de resumen: desarrolladores que necesitan validar una funcionalidad de resumen sin montar infraestructura de servidor pueden usar la CLI `litert-lm run` con el repositorio de Hugging Face directamente.
+- Aplicaciones web con WebAssembly: el formato LiteRT-LM permite ejecutar el modelo en el navegador, habilitando resúmenes de noticias en el cliente sin backend.
+- Integración en asistentes de lectura: un lector de artículos puede ofrecer un botón de "resumen" que invoca al modelo localmente, con la cuantización int4 (~357 MB) como opción para dispositivos con poca memoria, verificando la calidad del resumen por el riesgo de detalles añadidos.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la version int8 ocupa unos 630 MB en disco y requiere un espacio similar en memoria; la version fp16 ronda los 1,2 GB.
-- GPU recomendadas: no se especifican; el modelo esta disenado para CPU y aceleradores moviles (NPU/GPU integrada en Android e iOS) mediante LiteRT-LM.
-- Cabe en GPU de consumo: si, cualquier GPU con al menos 2 GB de memoria libre puede alojar la version fp16; la int8 es apta para telefonos de gama media.
-- Opciones de despliegue: LiteRT-LM (litert-lm run o API Python litert_lm); existe una version GGUF en repo separado para su uso con llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada para inferencia: ~357 MB (int4), ~630 MB (int8), ~1,2 GB (fp16), según los tamaños de archivo indicados en la model card.
+- GPU recomendadas: no se especifican; el formato LiteRT-LM está orientado a inferencia en dispositivo (CPU, GPU móvil o aceleradores locales).
+- Cabe en GPU de consumo: sí, por tamaño; cualquier GPU con al menos 2 GB de memoria libre puede alojar la versión fp16. También cabe en teléfonos móviles modernos.
+- Opciones de despliegue: LiteRT-LM (CLI `litert-lm run` y API Python `litert_lm.Engine`); existe una versión GGUF en un repositorio separado para otros runners.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3-0.6B-News-Summarizer-LiteRT | 0,6 B | 2048 | Apache 2.0 | .litertlm, GGUF | Ajuste fino para resumen de noticias, on-device |
+| Qwen3-0.6B-News-Summarizer-LiteRT | 0,6 B | 2048 | Apache 2.0 | LiteRT-LM, GGUF | Especializado en resumen de noticias, on-device |
 | Qwen3-0.6B (base) | 0,6 B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo generalista sin ajuste para resumen |
-| Qwen3-0.6B-News-Summarizer-GGUF | 0,6 B | no disponible | Apache 2.0 | GGUF | Misma base y ajuste, empaquetado para llama.cpp |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| Qwen3-0.6B-News-Summarizer-GGUF | 0,6 B | 2048 (según repo) | Apache 2.0 | GGUF | Misma tarea, formato alternativo para llama.cpp y similares |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se documenta capacidad multilingue.
-- Ventana de contexto limitada a 2048 tokens, con prefill de hasta 1024, lo que restringe articulos largos.
-- Riesgo de alucinacion inherente a un modelo de 0,6 mil millones de parametros; los resumenes pueden omitir matices o introducir datos incorrectos.
-- No se han publicado evaluaciones de sesgo ni de calidad; se desconoce el comportamiento en dominios alejados del periodismo.
-- El ajuste fino se realizo sobre un dataset no documentado, por lo que la cobertura tematica es incierta.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Modelo de nicho con cero descargas y cero likes; no hay evidencia de uso en produccion.
-- El pipeline declarado es summarization; no esta pensado para tareas generativas generales.
+- El modelo solo soporta inglés; no se ha entrenado ni validado para otros idiomas.
+- La cuantización int4 es experimental según la model card y puede añadir detalles que no aparecen en el artículo original; se recomienda verificar sus resúmenes.
+- Ventana de contexto limitada a 2048 tokens, con prefill de hasta 1024, lo que restringe la longitud de los artículos que puede procesar de una vez.
+- Riesgo de alucinación inherente a modelos de 0,6 B parámetros; la model card advierte explícitamente sobre este riesgo en la variante int4.
+- No se documentan sesgos específicos, pero al derivar de Qwen3-0.6B puede heredar sesgos del modelo base y de los datos de ajuste.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen3-0.6B para uso comercial.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para flujos que requieran interacción con herramientas.
+- El modo de chat incluido es no-thinking; no se ofrece modo de razonamiento extendido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tezan/Qwen3-0.6B-News-Summarizer-LiteRT
-- Version GGUF: https://huggingface.co/tezan/Qwen3-0.6B-News-Summarizer-GGUF
+- Hugging Face: https://huggingface.co/tezan/Qwen3-0.6B-News-Summarizer-LiteRT
+- Versión GGUF: https://huggingface.co/tezan/Qwen3-0.6B-News-Summarizer-GGUF
 - Modelo base: https://huggingface.co/unsloth/Qwen3-0.6B
-- Repositorio Unsloth: https://github.com/unslothai/unsloth
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Unsloth: https://github.com/unslothai/unsloth
+- LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM

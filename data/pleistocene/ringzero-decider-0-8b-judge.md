@@ -2,96 +2,95 @@
 
 ## Resumen
 
-ringzero-decider-0.8b-judge es un ajuste fino mediante LoRA del modelo Mapika/decider-0.8b, publicado por el usuario Pleistocene. No es un modelo de propósito general: es el juez de fin de turno del sistema operativo experimental ringzero 0.1.2 y 0.1.3, un SO x86-64 cuyo modelo de lenguaje se ejecuta en ring 0. Su función es leer un turno de agente (petición del usuario, llamadas a herramientas con sus resultados y posibles intercambios y/N, sin la respuesta final) y clasificar el estado en una de cinco opciones: done (objetivo alcanzado), not run yet (no ejecutado todavía), wrong tool (herramienta incorrecta), looping (bucle) o only asked or answered (solo preguntó o respondió). La probabilidad de objetivo alcanzado se calcula como P(done) + P(only asked or answered).
+ringzero-decider-0.8b-judge es un modelo de clasificacion de turnos de agente desarrollado por Pleistocene (tcsenpai) como componente del sistema operativo experimental ringzero, un SO x86-64 cuyo modelo de lenguaje se ejecuta en ring 0. Se trata de un fine-tune LoRA de Mapika/decider-0.8b (etiquetado como qwen3_5_text) que actua como juez de fin de turno: lee un turno completo del agente (peticion del usuario, llamadas a herramientas con sus resultados y cualquier intercambio y/N, pero no la respuesta final) y elige una de cinco opciones: done, not run yet, wrong tool, looping u only asked or answered. La probabilidad de objetivo alcanzado se calcula como P(done) + P(only asked or answered).
 
-El modelo tiene 752.393.024 parámetros en precisión bf16 y se distribuye en un repositorio de 1,5 GB con licencia Apache-2.0. Se apoya en la arquitectura qwen3_5_text (etiqueta del autor) y en el formato de decisión del modelo base decider, con una ventana de contexto operativa de 2048 tokens según el script de exportación del propio proyecto. Su relevancia es acotada pero singular: demuestra que un clasificador de 0,8B puede sustituir a un modelo mucho mayor como mecanismo de control de agentes dentro de un kernel, con una AUROC de 0,92 sobre turnos del agente 4B y 0,96 sobre los del 2B.
+El modelo resuelve un problema concreto de los agentes basados en herramientas: detectar cuando un turno ha fallado para poder lanzar un reintento o mostrar una advertencia al kernel. Con 752 millones de parametros, es lo bastante pequeno para ejecutarse dentro del propio SO en formato Q8_0 (0,65 s por turno con 8 nucleos invitados) y mejorar sustancialmente la deteccion de fallos frente al modelo base.
 
-La model card advierte explícitamente de que el comportamiento fuera de ringzero no está probado, y de que el modelo se entrenó y midió únicamente con trazas de turnos de ringzero en inglés e italiano. Por ello debe evaluarse como un componente de sistema, no como un modelo conversacional reutilizable.
+Es relevante ahora por su enfoque poco habitual: un modelo empaquetado como fichero ASM binario dentro de un kernel, con licencia Apache-2.0 y pesos abiertos (safetensors y adaptador PEFT). No obstante, su uso esta disenado y medido exclusivamente dentro de ringzero; el comportamiento fuera de ese entorno no se ha probado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiqueta qwen3_5_text), 24 bloques, ajuste LoRA sobre todas las capas lineales |
-| Parámetros totales | 752.393.024 (0,75B) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (usada en la exportación a Q8_0; no se documenta un máximo mayor) |
-| Tipos de cuantización | bf16 (pesos publicados); Q8_0 (formato del motor ringzero, `judge.asmbin`) |
-| Idiomas soportados | inglés e italiano (aproximadamente 50/50 en entrenamiento); no se documentan otros |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5, tag qwen3_5_text), fine-tune LoRA |
+| Parametros totales | 752.393.024 (0,75 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; la exportacion usa --max-seq-len 2048 |
+| Tipos de cuantizacion | Q8_0 (formato del motor ringzero); pesos en bf16 en el repo |
+| Idiomas soportados | ingles e italiano (aproximadamente mitad y mitad en entrenamiento) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (modelo fusionado), adaptador PEFT en `lora/`, binario Q8_0 propietario del motor (`.asmbin`) |
+| Formato de pesos | safetensors (modelo fusionado bf16) y adaptador PEFT en `lora/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Mapika/decider-0.8b, un transformer de 24 bloques con arquitectura etiquetada como qwen3_5_text. El ajuste es un LoRA de rango 16 y alpha 32 aplicado sobre las 186 matrices lineales de los 24 bloques, lo que supone 10,8 M parámetros entrenables. El entrenamiento usó AdamW con lr 2e-4, 30 pasos de calentamiento y decaimiento coseno, 3 épocas sobre 125 lotes de aproximadamente 8k tokens, con entropía cruzada sobre la letra de la opción. El checkpoint publicado es el de la época 3, la de mejor AUROC de validación (0,932).
+El modelo parte de Mapika/decider-0.8b, un transformer decoder-only de 24 bloques con capas lineales sobre las que se aplica el fine-tune. El adaptador LoRA tiene rango 16 y alpha 32, y se aplica sobre las 186 matrices lineales de los 24 bloques, lo que supone 10,8 M parametros entrenables. El entrenamiento uso AdamW con lr 2e-4, 30 pasos de warmup y decaimiento coseno, durante 3 epocas de 125 lotes de aproximadamente 8k tokens cada uno, con entropia cruzada sobre la letra de la opcion. Se conservo el checkpoint de la epoca con mejor AUROC de validacion (epoca 3, 0,932).
 
-Los datos no están publicados. Se emplearon 3.768 filas: 1.508 turnos reales de ringzero etiquetados a partir de los veredictos de evaluación de llamadas a herramientas del propio SO en varias versiones del kernel, y 2.260 filas sintéticas construidas a partir de turnos correctos alterando la acción (eliminada, sustituida por otra herramienta o repetida) para equilibrar las cinco etiquetas. La validación usa 408 turnos reales de otras familias de peticiones y la partición se hace por familia de petición. Como detalle técnico, el adaptador LoRA publicado no es el original del entrenamiento: se recuperó del modelo fusionado mediante SVD de rango 16 de la diferencia entre fusionado y base (herramienta `tools/lora2b/extract_lora.py` del repositorio ringzero) y se verificó contra el modelo fusionado.
+Los datos de entrenamiento no se han publicado. Constan de 3.768 filas: 1.508 turnos reales de ringzero etiquetados a partir de los veredictos de evaluacion de llamadas a herramientas del propio SO, y 2.260 filas sinteticas generadas a partir de turnos correctos (accion eliminada, sustituida por otra herramienta o repetida) para equilibrar las cinco clases. La validacion usa 408 turnos reales de otras familias de peticiones, con separacion por familia de peticion. Los items se construyen igual que en decider (estado primero, opciones en el orden dado). Como detalle tecnico, el adaptador publicado en `lora/` se recupero del modelo fusionado mediante SVD de rango 16 de la diferencia entre fusionado y base, y se verifico contra el modelo fusionado.
 
 ## Capacidades
 
-- Clasificación de estado de un turno de agente en cinco clases cerradas: done, not run yet, wrong tool, looping, only asked or answered.
-- Cálculo de P(objetivo alcanzado) como suma de las probabilidades de done y only asked or answered.
-- Lectura de trazas estructuradas de agente: petición del usuario, llamadas a herramientas con resultados e intercambios y/N.
-- Funcionamiento como juez de fin de turno integrado en el kernel de ringzero, con umbrales por modelo de agente (0,35 para el agente 4B, 0,75 para el 2B).
-- Capacidad multilingüe limitada a inglés e italiano.
-- No dispone de tool calling propio, ni de modo thinking, ni de visión o audio: es un clasificador, no un generador de instrucciones.
+- Clasificacion de turnos de agente en cinco categorias: done, not run yet, wrong tool, looping y only asked or answered.
+- Calculo de P(objetivo alcanzado) como suma de las probabilidades de done y only asked or answered.
+- Lectura de trazas completas de un turno: peticion del usuario, llamadas a herramientas con resultados e intercambios y/N.
+- Soporte bilingue ingles-italiano en el dominio de trazas de ringzero.
+- Integracion con el motor del SO en formato Q8_0 (`boot/judge.asmbin`), activable con `!set judge on`.
+- No es un modelo generativo de proposito general: no se documentan capacidades de codigo, matematicas, vision, tool calling propio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Control de bucles en agentes dentro de ringzero: el kernel consulta al juez tras cada turno con herramientas y, si la probabilidad de objetivo alcanzado cae por debajo del umbral, muestra una pista y concede como máximo dos rondas adicionales de herramientas. Es su uso previsto y el único medido.
-- Detección de herramienta incorrecta: cuando el agente invoca una herramienta que no corresponde a la petición, la clase wrong tool permite abortar o redirigir el turno antes de consumir más presupuesto de cómputo.
-- Detección de turnos no ejecutados: la clase not run yet identifica turnos en los que el agente no llegó a invocar ninguna herramienta, lo que permite reintentar la planificación.
-- Filtrado de trazas para evaluación: al clasificar turnos reales con una AUROC de 0,92 (4B) y 0,96 (2B), puede usarse para etiquetar automáticamente grandes volúmenes de trazas de agente y construir conjuntos de evaluación.
-- Investigación sobre jueces pequeños en el borde: sirve como referencia reproducible para estudiar hasta qué punto un clasificador de 0,8B puede sustituir a un LLM mayor en tareas de verificación de objetivos, con coste de inferencia de aproximadamente 0,65 s por turno en 8 núcleos invitados.
-- Despliegue en entornos con recursos muy limitados: al ocupar 1,5 GB en bf16 y existir una conversión Q8_0 integrada en el propio SO, es viable en máquinas sin GPU dedicada, siempre que se respete el formato de estado y la lista de opciones del proyecto.
+- Deteccion de fallos en agentes dentro de ringzero: tras un turno con llamadas a herramientas, el kernel consulta al juez; por debajo de un umbral por modelo (0,35 para el agente 4B, 0,75 para el 2B) muestra una pista y concede al agente como maximo 2 rondas adicionales de herramientas. Es su uso previsto y el unico medido.
+- Monitorizacion de trazas de agentes fuera del SO (experimental): dado un log de turno con llamadas y resultados, el modelo puede puntuar la probabilidad de exito; requiere validacion propia porque el comportamiento fuera de ringzero no se ha probado.
+- Investigacion sobre jueces de fin de turno: sirve como referencia reproducible (pesos, adaptador y script de extraccion) para estudiar clasificadores pequenos de exito de tareas en pipelines de agentes.
+- Filtrado de datos de entrenamiento para agentes: puntuar turnos sinteticos o reales para descartar los que probablemente fallaron antes de incluirlos en un dataset.
+- Deteccion de bucles de herramientas: la clase looping permite identificar patrones de llamadas repetidas, util en sistemas de orquestacion que necesitan cortar ejecuciones redundantes.
+- Despliegue embebido de bajo coste: con 0,75 B de parametros y formato Q8_0, puede ejecutarse en entornos con recursos muy limitados donde un juez mayor no cabria, como demuestra su integracion en un kernel.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre turnos retenidos del conjunto de evaluación de producción (195 por modelo de agente: 29 turnos fallidos del 4B y 57 del 2B). La recall se mide con un umbral que mantiene los falsos "no" en turnos correctos en torno al 5%.
+Resultados publicados en la model card sobre turnos retenidos del conjunto de evaluacion de produccion (195 por modelo de agente: 29 turnos fallidos del 4B y 57 del 2B). Recall medido con un umbral que mantiene los falsos "no" en turnos correctos en torno al 5 %:
 
-| Métrica | decider-0.8b original | Este juez |
+| Metrica | decider-0.8b original | este juez |
 |---|---:|---:|
 | AUROC, turnos 4B | 0,56 | 0,92 |
 | AUROC, turnos 2B | 0,70 | 0,96 |
-| Recall, turnos 4B | 7% | 55-57% con 5% de falsos no |
-| Recall, turnos 2B | 26% | 79% con 4-6% de falsos no |
+| Recall, turnos 4B | 7 % | 55-57 % con 5 % de falsos "no" |
+| Recall, turnos 2B | 26 % | 79 % con 4-6 % de falsos "no" |
 
-Dentro del SO (Q8_0, 380 peticiones por modelo): mismo veredicto que el modelo de HF en 40 de 40 estados de paridad, aproximadamente 0,65 s por turno juzgado con 8 núcleos invitados, 16 de 23 turnos fallidos del 4B y 53 de 57 del 2B marcados. Como disparador de reintento no compensa: el porcentaje de turnos totalmente correctos sube solo 0,3 puntos en cada modelo, porque el agente rara vez corrige un turno marcado; por eso se distribuye desactivado.
+Dentro del SO (Q8_0, 380 peticiones por modelo): mismo veredicto que el modelo HF en 40 de 40 estados de paridad, aproximadamente 0,65 s por turno con 8 nucleos invitados, 16 de 23 turnos fallidos del 4B y 53 de 57 del 2B marcados. Como disparador de reintento aun no compensa: el porcentaje de turnos totalmente correctos sube solo 0,3 puntos en cada modelo, porque el agente rara vez corrige un turno marcado; por eso se distribuye desactivado por defecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,5 GB en bf16 para los pesos; en Q8_0 alrededor de 0,8 GB.
-- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM para bf16 (GTX 1650, RTX 3050, RTX 4060, T4). No requiere A100 ni H100.
-- Cabe en GPU de consumo: sí, en cualquier tarjeta con 4 GB o más; también puede ejecutarse en CPU, que es el modo real de uso dentro de ringzero.
-- Opciones de despliegue: transformers con la clase `DecisionModel` del paquete decider (modelo fusionado o base + adaptador PEFT), y el motor propio de ringzero con el archivo Q8_0 `boot/judge.asmbin`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 0,65 s por turno juzgado en el SO con 8 núcleos invitados; no se publican cifras de throughput en GPU.
+- VRAM estimada: en bf16, aproximadamente 1,5 GB de pesos; en Q8_0, en torno a 0,8 GB. No se publican cifras oficiales de VRAM.
+- GPU recomendadas: no disponibles. Por tamano, cualquier GPU consumer con 2-4 GB libres deberia bastar en Q8_0; no hay datos de latencia en GPU.
+- Cabe en GPU consumer: si, por el tamano del modelo, aunque no se documentan pruebas.
+- Opciones de despliegue: transformers con la clase `DecisionModel` de decider (modelo fusionado), PEFT para el adaptador, y el motor propio de ringzero con Q8_0 (`boot/judge.asmbin`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,65 s por turno juzgado con 8 nucleos invitados dentro de ringzero (Q8_0). Sin datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ringzero-decider-0.8b-judge | 0,75B | 2048 | Juez de objetivo en 5 clases | Apache-2.0 | Hugging Face y binario en ringzero |
-| Mapika/decider-0.8b (base) | 0,8B (según nombre) | no disponible | Decisión de agente | no disponible | Hugging Face |
-| Agentes Qwen3.5 4B y 2B de ringzero | 4B / 2B | no disponible | Generación de turnos de agente | no disponible | Integrados en ringzero |
+| ringzero-decider-0.8b-judge | 0,75 B | no disponible | Juez de exito de turno (5 clases) | Apache-2.0 | Hugging Face + integrado en ringzero |
+| Mapika/decider-0.8b (base) | 0,75 B | no disponible | Decision de agente | no disponible | Hugging Face |
+| Modelos juez de proposito general (p. ej. series reward/judge de 0,5-1 B) | 0,5-1 B | variable | Puntuacion de respuestas | variable | Hugging Face |
 
-No se dispone de datos publicados de otros jueces de objetivo comparables en la información proporcionada.
+No se dispone de datos de benchmarks de terceros comparables en la informacion proporcionada; la unica comparacion cuantitativa publicada es contra el modelo base (ver seccion de benchmarks).
 
 ## Limitaciones y advertencias
 
-- Calibrado sobre turnos de los agentes Qwen3.5 originales; ringzero 0.1.2 y posteriores incluyen los agentes systemist, con menos fallos y posiblemente distintos, y no se ha vuelto a medir con ellos.
-- Los turnos fallidos en inglés se detectan peor (4 de 11 o 12) que los italianos (12 de 17).
-- Los intervalos de recall son amplios por el tamaño de muestra (29 y 57 turnos fallidos): el 55% en el 4B equivale a un intervalo de 38 a 72%.
-- Resultados de una sola ejecución y una sola semilla; no hay réplicas.
-- Comportamiento fuera de ringzero no probado: el modelo espera el formato de estado y la lista de opciones del proyecto decider.
-- Riesgo de alucinación no evaluado como tal, pero al ser un clasificador de cinco clases el modo de fallo relevante es la clasificación errónea, no la generación libre.
-- Los datos de entrenamiento no están publicados, lo que impide auditar sesgos de composición.
-- Licencia Apache-2.0 permite uso comercial, pero la utilidad fuera del SO ringzero no está demostrada.
-- Como disparador de reintento su ganancia medida es de solo 0,3 puntos porcentuales en turnos correctos, por lo que no debe presentarse como mejora de fiabilidad del agente.
+- Calibrado sobre turnos de los agentes Qwen3.5 originales; ringzero 0.1.2 y posteriores incluyen los agentes systemist, con menos fallos y posiblemente distintos, y no se ha re-medido con ellos.
+- Los turnos fallidos en ingles del 4B se detectan con menos frecuencia (4 de 11 o 12) que los italianos (12 de 17).
+- Intervalos de recall amplios por el tamano de la muestra (29 y 57 turnos fallidos): el 55 % en el 4B equivale a un rango de 38 a 72 %.
+- Un solo experimento y una sola semilla; sin replicas.
+- Comportamiento fuera de ringzero no probado; el modelo espera el diseno de estado y la lista de opciones de decider.
+- Como disparador de reintento aporta solo 0,3 puntos de mejora en turnos correctos, por lo que no justifica su activacion por defecto.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de clasificacion erronea (falsos "no" en torno al 5 % con los umbrales elegidos).
+- Licencia Apache-2.0 permite uso comercial, pero la utilidad practica fuera del SO es limitada y no validada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Pleistocene/ringzero-decider-0.8b-judge
 - Modelo base: https://huggingface.co/Mapika/decider-0.8b
-- Repositorio del proyecto ringzero: https://github.com/tcsenpai/ringzero
-- Binario Q8_0 y artefactos del motor: https://huggingface.co/Pleistocene/ringzero
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo; los resultados disponibles corresponden a la época geológica Pleistoceno y no guardan relación.
+- Repositorio de ringzero: https://github.com/tcsenpai/ringzero
+- Pesos en formato del motor (Q8_0): https://huggingface.co/Pleistocene/ringzero
+- Los resultados de busqueda web sobre el termino "Pleistocene" corresponden a la epoca geologica y no son relevantes para este modelo.

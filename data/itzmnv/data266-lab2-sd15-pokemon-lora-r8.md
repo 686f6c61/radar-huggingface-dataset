@@ -2,99 +2,92 @@
 
 ## Resumen
 
-`itzmnv/data266-lab2-sd15-pokemon-lora-r8` es un adaptador LoRA (Low-Rank Adaptation) de rango 8 entrenado sobre Stable Diffusion 1.5 para generar imagenes de personajes tipo Pokemon a partir de descripciones textuales. Lo desarrolla el usuario de Hugging Face `itzmnv` en el contexto de un laboratorio academico (data266-lab2) y se publica como un experimento de ajuste fino sobre un dataset pequeno de captions BLIP. No es un modelo de lenguaje ni un modelo fundacional: es un conjunto de pesos auxiliares que modifica el comportamiento del UNet de Stable Diffusion 1.5.
+Este repositorio contiene un adaptador LoRA de rango 8 para Stable Diffusion 1.5, ajustado por el usuario itzmnv sobre el conjunto de datos reach-vb/pokemon-blip-captions (825 imagenes de personajes Pokemon con leyendas BLIP). No es un modelo de lenguaje ni un modelo fundacional: es un adaptador ligero de difusion texto-a-imagen que modifica el comportamiento del UNet de SD 1.5 para sesgar la generacion hacia el estilo visual y la paleta cromatica del dataset de Pokemon. Su relevancia es acotada: se trata de un artefacto de laboratorio docente (etiquetado como Lab2 en el identificador y en la model card) con 0 descargas y 0 likes en el momento de la consulta.
 
-El problema que aborda es el ajuste de estilo y concepto en difusion text-to-image con recursos muy limitados. El autor reporta 1.594.368 parametros entrenables, un pico de 4,44 GB de VRAM, 1,16 GPU-hours y unos 70 minutos de entrenamiento en 2200 pasos, lo que lo situa en la categoria de fine-tuning accesible en GPU de consumo. Su relevancia es, por tanto, metodologica y didactica: documenta un flujo completo de entrenamiento de LoRA con cuantificacion de recursos, aunque el propio autor advierte que aun no se ha evaluado frente a su variante de rango 32.
+El interes tecnico esta en su documentacion de entrenamiento: 2200 pasos, learning rate 1e-4, batch efectivo 4, 1.594.368 parametros entrenables contados desde los pesos guardados, 4,44 GB de VRAM pico y 1,16 GPU-hours de coste total. Incluye un protocolo de evaluacion con 20 prompts fijos y una regla de seleccion entre checkpoints basada en KID en dominio y CLIP score, lo que lo convierte en un ejemplo didactico de comparacion rigurosa de adaptadores mas que en un modelo listo para produccion.
 
-La ficha se basa exclusivamente en la informacion publicada en Hugging Face y en la model card. El repositorio figura con 0 descargas, 0 likes y un tamano de 0,0 GB en el momento de la consulta, y no se han publicado resultados de benchmarks ni ejemplos de generacion definitivos.
+La model card advierte explicitamente de que el dataset es pequeno (825 imagenes), de un solo estilo y con leyendas BLIP cortas y genericas; el adaptador tiende a fondos blancos planos y depende mas de palabras de color que de la identidad o la pose de la criatura. El tamano del repositorio aparece como 0.0 GB, lo que sugiere que los pesos pueden no estar publicados o son de tamano despreciable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el UNet de Stable Diffusion 1.5; pipeline text-to-image de difusion latente |
-| Parametros totales | no disponible (solo se declaran 1.594.368 parametros entrenables del adaptador) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de difusion; la entrada es un prompt de texto, sin ventana de contexto definida) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye como pesos LoRA; la cuantizacion depende del runtime del modelo base) |
-| Idiomas soportados | no disponible (los prompts de entrenamiento son captions BLIP en ingles; no se declara soporte multilingue) |
-| Licencia | CreativeML OpenRAIL-M (declarada como `other` con `license_name: creativeml-openrail-m`); uso restringido a investigacion no comercial por la naturaleza del dataset |
-| Formato de pesos | no disponible en la informacion proporcionada (adaptador LoRA; el repositorio figura con 0,0 GB) |
-| Modelo base | stable-diffusion-v1-5/stable-diffusion-v1-5 |
-| Rango LoRA | 8 |
-| Dataset de entrenamiento | reach-vb/pokemon-blip-captions (825 imagenes, licencia CC BY-NC-SA 4.0) |
-| Pasos de entrenamiento | 2200 |
-| Learning rate | 0,0001 |
-| Batch efectivo | 4 (batch 1 x acumulacion de gradientes 4) |
-| Pico de VRAM en entrenamiento | 4,44 GB |
-| Tiempo de entrenamiento | 69,7 minutos (1,16 GPU-hours) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre UNet de Stable Diffusion 1.5 |
+| Parametros totales | no disponible (el adaptador declara 1.594.368 parametros entrenables) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusion texto-a-imagen, sin ventana de contexto de tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (las leyendas de entrenamiento estan en ingles) |
+| Licencia | creativeml-openrail-m (declarada como "other" en los tags, con enlace a la licencia de SD 1.5) |
+| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica la tecnica LoRA sobre el UNet de Stable Diffusion 1.5, un modelo de difusion latente con un autoencoder variational, un text encoder CLIP y un UNet con bloques de atencion cruzada. LoRA congela los pesos del modelo base e inserta matrices de baja dimensionalidad en las capas lineales, de modo que el ajuste se limita a 1.594.368 parametros entrenables con rango 8. El entrenamiento se realizo durante 2200 pasos con learning rate 0,0001 y un batch efectivo de 4, logrado con batch 1 y acumulacion de gradientes de 4. El autor cuantifica un pico de 4,44 GB de VRAM y 1,16 GPU-hours, lo que confirma que el proceso cabe en una GPU de consumo.
+El adaptador aplica LoRA de rango 8 sobre el modelo base stable-diffusion-v1-5/stable-diffusion-v1-5, un UNet de difusion latente con encoder de texto CLIP. El entrenamiento se realizo durante 2200 pasos con learning rate 0.0001 y batch efectivo 4 (batch 1 con acumulacion de gradientes 4), sobre el dataset reach-vb/pokemon-blip-captions, compuesto por 825 imagenes con leyendas generadas por BLIP. El coste registrado es de 4,44 GB de VRAM pico, 69,7 minutos de reloj y 1,16 GPU-hours, cifras compatibles con una GPU de consumo de gama media-alta. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales; es un ajuste supervisado estandar de difusion.
 
-Los datos provienen de `reach-vb/pokemon-blip-captions`, un conjunto de 825 imagenes con captions generados por BLIP. La model card senala que se trata de un dataset pequeno, de un unico estilo y con descripciones cortas y genericas. No se menciona el uso de RLHF, DPO ni tecnicas de preferencia, algo esperable en un ajuste de difusion. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal; el valor del trabajo esta en la reproducibilidad del pipeline y en la contabilidad de recursos.
+La innovacion metodologica no esta en la arquitectura sino en el protocolo de evaluacion: 20 prompts fijos, generacion de 16 imagenes en dominio comparadas con 82 imagenes de test, KID con subsets=100 y semilla 266, CLIP score medio sobre los 20 prompts y LPIPS entre semillas 0 y 1. La regla de seleccion entre checkpoints prioriza el KID en dominio mas bajo; si la diferencia de KID cae dentro de la desviacion tipica, gana el CLIP score medio; y si la diferencia de CLIP es inferior a 0.005, se elige el rango 8 por tener menos parametros. El run documentado en esta ficha es el de comparacion, no el final.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image de personajes tipo Pokemon mediante prompts en lenguaje natural, heredando las capacidades del modelo base Stable Diffusion 1.5.
-- Ajuste de estilo y concepto sobre el modelo base: el LoRA modifica la representacion de criaturas y paletas asociadas al dataset de entrenamiento.
-- Control mediante prompt negativo, escalado de guidance y pasos de muestreo, segun los parametros estandar del pipeline de difusion.
-- Integracion con el ecosistema de Diffusers y con interfaces como Automatic1111 o ComfyUI mediante carga de adaptadores LoRA (no verificado en la informacion disponible).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de codigo: no es un modelo de lenguaje.
-- No se declaran capacidades de vision, audio ni modo de razonamiento explicito.
-- Soporte multilingue: no disponible; los captions de entrenamiento estan en ingles y no se documenta comportamiento con otros idiomas.
+- Generacion de imagenes texto-a-imagen condicionada por prompts en ingles, heredada del pipeline de SD 1.5.
+- Especializacion estilistica hacia la estetica del dataset Pokemon: paleta de colores saturada y motivos de criaturas.
+- Composicion con el modelo base mediante carga de adaptador LoRA, sin necesidad de reentrenar el UNet completo.
+- No dispone de tool calling, function calling ni soporte de agentes.
+- No dispone de razonamiento multi-paso, modo thinking ni capacidades de vision o audio.
+- Capacidades multilingues no documentadas; las leyendas de entrenamiento estan en ingles y el modelo base tambien.
 
 ## Casos de uso
 
-- Prototipado academico de fine-tuning: el adaptador sirve como referencia reproducible para cursos y laboratorios que ensenan a entrenar LoRA sobre difusion con presupuesto de GPU limitado, gracias a los 4,44 GB de pico de VRAM y las 1,16 GPU-hours documentadas.
-- Generacion de arte conceptual de criaturas: ilustradores pueden usar el LoRA para explorar variaciones de personajes tipo Pokemon en fase de ideacion, aceptando que el modelo tiende a fondos blancos y a depender de palabras de color.
-- Experimentos de ablation sobre rango LoRA: comparar este rango 8 con la variante de rango 32 del mismo autor permite estudiar el compromiso entre capacidad de ajuste y sobreajuste en datasets pequenos.
-- Docencia sobre sesgos de dataset: el caso ilustra como un conjunto de 825 imagenes con captions BLIP genericos produce un modelo que prioriza color sobre identidad o pose, util para ensenar limitaciones de datos.
-- Generacion de assets para investigacion no comercial: creacion de imagenes de criaturas para estudios de percepcion visual o interfaces de prueba, respetando la restriccion de uso no comercial.
-- Evaluacion de pipelines de difusion: integracion del adaptador en scripts de Diffusers para medir latencia, calidad perceptual y adherencia al prompt en entornos controlados.
-- No es adecuado para atencion al cliente, generacion de codigo, agentes autonomos ni tareas de razonamiento linguistico, por su naturaleza de modelo de difusion.
+- Docencia y practicas de ajuste fino: sirve como ejemplo completo de entrenamiento LoRA con registro de hiperparametros, coste en GPU-hours y protocolo de evaluacion reproducible, adecuado para asignaturas de aprendizaje automatico.
+- Experimentacion con evaluacion de adaptadores: su regla de seleccion basada en KID y CLIP score puede reutilizarse como plantilla para comparar checkpoints en otros proyectos de difusion.
+- Generacion de arte conceptual de criaturas: util para bocetos rapidos de personajes con paletas saturadas, asumiendo que el resultado dependera mas del color que de la identidad solicitada.
+- Pruebas de composicion de LoRAs: permite estudiar como interactua un adaptador de rango 8 con otros adaptadores o con el modelo base en pipelines de SD 1.5.
+- Prototipado de interfaces texto-a-imagen: al ser un adaptador ligero, se puede cargar en demos de Gradio o ComfyUI para validar flujos de usuario sin coste de inferencia elevado.
+- Investigacion sobre sesgos de dataset: su limitacion documentada a fondos blancos y a palabras de color lo convierte en un caso de estudio sobre como un dataset pequeno y homogeneo condiciona el comportamiento del generador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el modelo aun no se ha evaluado frente a su variante de rango 32 y que la tarjeta completa con resultados de generacion se publicara tras la evaluacion en `p2_generate_eval.ipynb`. Los unicos datos de rendimiento son de entrenamiento: 2200 pasos, 1,16 GPU-hours, 69,7 minutos y 4,44 GB de pico de VRAM.
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| KID en dominio | 0.0642 +/- 0.0101 | 16 generaciones en dominio frente a 82 imagenes de test, subsets=100, semilla 266, excluyendo marcadores NSFW negros |
+| CLIP score medio | 27.9351 | Media sobre 20 prompts fijos |
+| LPIPS | 0.7670 | Semilla 0 frente a semilla 1, media |
+| Evaluacion humana ciega | pendiente | 25 pares frente al modelo base; tasa de victoria y acuerdo aun no publicados |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a un modelo de difusion. Los datos anteriores son los unicos disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible de forma especifica; al ser un adaptador LoRA sobre Stable Diffusion 1.5, el requisito dominante es el del modelo base, que tipicamente se ejecuta en 4-8 GB en FP16 y menos con cuantizacion, aunque este dato no se declara en la informacion proporcionada.
-- VRAM para entrenamiento: 4,44 GB de pico, segun el autor, con batch 1 y acumulacion de gradientes 4.
-- GPU recomendadas: no disponibles en la informacion; por el perfil de memoria, el entrenamiento es compatible con GPU de consumo de gama media-alta, pero no se enumeran modelos concretos.
-- Cabe en GPU de consumo: si, segun el pico de 4,44 GB reportado para entrenamiento; para inferencia no se detalla.
-- Opciones de despliegue: Diffusers (carga de adaptadores LoRA), y potencialmente Automatic1111, ComfyUI o InvokeAI mediante carga de LoRA; no verificado en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM de entrenamiento registrada: 4,44 GB pico, compatible con GPUs de consumo como RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4070.
+- VRAM de inferencia: no disponible de forma explicita; al ser un adaptador sobre SD 1.5, se suma al peso del modelo base (aproximadamente 4 GB en fp16), por lo que cabe en GPUs de 8 GB en adelante.
+- GPUs recomendadas para reproducir el entrenamiento: cualquier GPU con al menos 6 GB de VRAM; para inferencia, RTX 3060, RTX 4090, A100 o H100 segun volumen.
+- Despliegue: al ser un LoRA de SD 1.5, es compatible con diffusers (load_lora_weights), ComfyUI, Automatic1111 y InvokeAI; no aplica vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el coste de entrenamiento fue de 69,7 minutos de reloj y 1,16 GPU-hours.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| itzmnv/data266-lab2-sd15-pokemon-lora-r8 | LoRA rango 8 sobre SD 1.5 | 1.594.368 entrenables | no aplica | CreativeML OpenRAIL-M, uso no comercial por dataset | Hugging Face, 0 descargas |
-| Variante de rango 32 del mismo autor | LoRA rango 32 sobre SD 1.5 | no disponible | no aplica | no disponible | Mencionada en la model card, sin evaluacion publicada |
-| Stable Diffusion 1.5 base | Difusion latente text-to-image | no disponible en la informacion | no aplica | CreativeML OpenRAIL-M | Ampliamente disponible |
-| reach-vb/pokemon-blip-captions | Dataset, no modelo | 825 imagenes | no aplica | CC BY-NC-SA 4.0 | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| itzmnv/data266-lab2-sd15-pokemon-lora-r8 | LoRA r8 sobre SD 1.5 | 1.594.368 entrenables | no aplica | KID 0.0642, CLIP 27.9351 | creativeml-openrail-m | 0 descargas, 0 likes |
+| stable-diffusion-v1-5/stable-diffusion-v1-5 | UNet de difusion completo | no disponible en la informacion | no aplica | linea base de referencia del adaptador | creativeml-openrail-m | ampliamente disponible |
+| reach-vb/pokemon-blip-captions | Dataset (no modelo) | 825 imagenes | no aplica | no aplica | CC BY-NC-SA 4.0 | disponible en Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este adaptador con alternativas de la misma categoria.
+No se dispone de datos de benchmarks de otros adaptadores LoRA comparables en la informacion proporcionada, por lo que la comparativa de rendimiento se limita a la linea base del modelo padre y al dataset de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Dataset pequeno y de un unico estilo: 825 imagenes con captions BLIP cortos y genericos, lo que limita la diversidad y la fidelidad de los resultados.
-- Sesgo hacia fondos blancos: el autor advierte que el modelo tiende por defecto a un fondo blanco liso.
-- Dependencia de palabras de color: el modelo se apoya mas en terminos de color que en la identidad o la pose de la criatura, segun la model card.
-- Riesgo de sobreajuste y de reproduccion de sesgos del dataset original, incluidos los estilos y sesgos de los captions BLIP.
-- Restriccion de licencia: aunque la licencia del adaptador se declara como CreativeML OpenRAIL-M, el dataset de entrenamiento es CC BY-NC-SA 4.0 y los personajes Pokemon estan sujetos a copyright; el autor restringe explicitamente el modelo y sus salidas a investigacion no comercial.
-- Sin evaluacion publicada: no hay comparacion con la variante de rango 32 ni resultados de generacion definitivos, por lo que la calidad real no esta validada.
-- Idiomas: no se declara soporte multilingue; los prompts de entrenamiento estan en ingles.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin garantias de mantenimiento.
-- No apto para produccion comercial ni para tareas de lenguaje, razonamiento o agentes.
+- Dataset pequeno y homogeneo: 825 imagenes de un solo estilo con leyendas BLIP cortas y genericas, lo que provoca deriva hacia fondos blancos planos y dependencia de palabras de color por encima de la identidad o la pose de la criatura.
+- Alucinacion visual: al no modelar la identidad de las criaturas, el adaptador puede generar formas genericas que no corresponden al Pokemon solicitado.
+- Restriccion de licencia: la model card declara uso exclusivamente no comercial para investigacion, porque los personajes Pokemon estan protegidos por derechos de autor; el dataset de entrenamiento es CC BY-NC-SA 4.0, lo que anade restricciones de atribucion y compartir igual.
+- Doble marco de licencia: los tags indican "other" mientras la model card y el campo de licencia apuntan a creativeml-openrail-m; conviene revisar ambas antes de cualquier uso.
+- Sesgos heredados del modelo base y del dataset: estilo artistico limitado, posible infrarrepresentacion de poses y composiciones fuera del dominio de entrenamiento.
+- Evaluacion incompleta: la evaluacion humana ciega de 25 pares sigue pendiente y la metrica KID es ruidosa por el tamano muestral del lado de generacion.
+- Repositorio sin traccion: 0 descargas y 0 likes, sin validacion externa de la comunidad; el tamano del repo aparece como 0.0 GB, por lo que la disponibilidad real de los pesos debe verificarse.
+- Sin soporte de contexto largo, tool calling ni agentes: no es apto para tareas de lenguaje, razonamiento o automatizacion conversacional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/itzmnv/data266-lab2-sd15-pokemon-lora-r8
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/itzmnv/data266-lab2-sd15-pokemon-lora-r8
 - Modelo base Stable Diffusion 1.5: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
 - Licencia del modelo base: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/blob/main/LICENSE.md
 - Dataset de entrenamiento: https://huggingface.co/datasets/reach-vb/pokemon-blip-captions
-- Notebook de evaluacion mencionado: `p2_generate_eval.ipynb` (no enlazado en la informacion disponible)

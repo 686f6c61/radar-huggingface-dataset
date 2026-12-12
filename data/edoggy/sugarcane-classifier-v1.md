@@ -2,96 +2,108 @@
 
 ## Resumen
 
-`sugarcane-classifier-v1` es un clasificador tabular binario publicado por el usuario edoggy en Hugging Face. No es un modelo de lenguaje ni una red neuronal profunda de gran escala: es un perceptrón multicapa (MLP) de dos capas (128→64) implementado con scikit-learn y serializado con joblib, que opera sobre los embeddings satelitales de 64 dimensiones de Google Satellite Embedding V1. Su tarea es determinar si un píxel de 30 m previamente identificado como cultivo es caña de azúcar o no.
+Sugarcane-classifier-v1 es un clasificador tabular binario desarrollado por el usuario edoggy que predice, a partir del vector de embedding satelital de 64 dimensiones de Google Satellite Embedding V1, si un píxel de cultivo de 30 m corresponde a caña de azúcar. No es un modelo generativo ni un transformer: es un perceptrón multicapa (MLP) de dos capas (128→64) implementado con scikit-learn y serializado con joblib, pensado para integrarse en flujos de teledetección agrícola dentro de Google Earth Engine o en pipelines locales de Python.
 
-El modelo se entrenó con datos de Luisiana, Florida y Texas (2018-2024) y de São Paulo (2020 y 2023), usando etiquetas de USDA CDL y MapBiomas Collection 10. Su relevancia es acotada pero práctica: ofrece un componente ligero y reproducible para pipelines de cartografía de cultivos que ya dispongan de los embeddings satelitales y de una máscara de tierras agrícolas.
+El modelo se entrena con etiquetas de USDA CDL y MapBiomas Collection 10 sobre embeddings anuales de Louisiana, Florida y Texas (2018-2024) y São Paulo (2020, 2023). Su relevancia radica en que demuestra que un MLP muy ligero sobre embeddings satelitales precalculados puede alcanzar F1 de 0,949 en validación interanual dentro de EE. UU., sin necesidad de entrenar una red convolucional o un transformer sobre imágenes crudas.
 
-El repositorio es de tamaño prácticamente nulo (0.0 GB), sin descargas ni likes en el momento de la consulta, y la model card es explícita sobre sus límites geográficos: el rendimiento se degrada gravemente fuera de las regiones de entrenamiento.
+La advertencia principal del autor es explícita: el modelo no transfiere entre continentes (F1 = 0,000 de EE. UU. a Brasil), por lo que debe usarse únicamente dentro de las regiones de entrenamiento o reentrenarse con etiquetas locales. La versión 1.1 incorpora negativos adicionales de la franja cañera de Luisiana para reducir la confusión con soja y arroz en rotación.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MLP de 2 capas (128→64) sobre embeddings de 64 dimensiones, implementado con scikit-learn |
-| Parámetros totales | no disponible (el número exacto no se indica en la model card; por la topología 64→128→64→1 es del orden de decenas de miles de pesos) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificación tabular por píxel, sin ventana de contexto) |
-| Tipos de cuantización | no disponible (serializado en joblib; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo tabular, sin procesamiento de lenguaje) |
+| Arquitectura | Perceptrón multicapa (MLP) de 2 capas, 128→64, sobre vector de embedding de 64 dimensiones |
+| Parámetros totales | No disponible (MLP pequeño; el repositorio ocupa 0,0 GB) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (clasificación tabular por píxel, sin contexto secuencial) |
+| Tipos de cuantización | No aplica (pesos joblib en coma flotante; sin versiones GGUF ni cuantizadas) |
+| Idiomas soportados | No disponible (no procesa texto; las etiquetas de clase son categóricas) |
 | Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | joblib (`sugarcane_mlp_v1.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un perceptrón multicapa de dos capas ocultas (128 y 64 unidades) que recibe como entrada el vector de 64 dimensiones de Google Satellite Embedding V1 y produce una probabilidad de pertenencia a la clase "caña de azúcar". El modelo se entrena y se sirve con scikit-learn y joblib, lo que implica una huella de memoria mínima y una inferencia puramente CPU.
+La arquitectura es un MLP de dos capas ocultas (128 y 64 unidades) que recibe como entrada el vector de 64 dimensiones de Google Satellite Embedding V1 (resolución anual, 30 m) y produce una probabilidad de caña de azúcar frente a otros cultivos. No hay componente convolucional ni recurrente: toda la información espacial y espectral está previamente destilada en el embedding de Google, y el MLP solo aprende la frontera de decisión en ese espacio latente.
 
-Los datos de entrenamiento combinan embeddings satelitales anuales con etiquetas de referencia: USDA CDL para Estados Unidos y MapBiomas Collection 10 para Brasil. La cobertura temporal es 2018-2024 en Luisiana, Florida y Texas, y 2020 y 2023 en São Paulo. La model card menciona una "curva de dosis" en `metrics.json` que documenta cómo mejora el rendimiento al añadir píxeles etiquetados de la región objetivo, lo que sugiere un proceso de ajuste incremental con datos locales. No se documentan técnicas de aumento de datos, búsqueda de hiperparámetros ni validación cruzada más allá de las particiones temporales y geográficas reportadas.
+El entrenamiento usa etiquetas de USDA Cropland Data Layer (EE. UU.) y MapBiomas Collection 10 (Brasil) sobre píxeles de cultivo de Louisiana, Florida y Texas (2018-2024) y São Paulo (2020, 2023). La versión 1.1 añade aproximadamente 28.000 negativos muestreados de las 14 parroquias de la franja cañera de Luisiana, con el objetivo de corregir la confusión con soja y arroz en rotación detectada en la validación contra el censo de Iberia Parish (2022). No se documenta uso de RLHF, DPO ni aumento de datos más allá del muestreo de negativos.
 
 ## Capacidades
 
-- Clasificación binaria por píxel: distingue caña de azúcar frente a otros cultivos en píxeles de 30 m.
-- Entrada tabular de 64 dimensiones: consume directamente los embeddings de Google Satellite Embedding V1 (anual).
-- Salida probabilística: `predict_proba` devuelve la probabilidad de la clase caña, lo que permite umbralizar según la aplicación.
-- Generalización temporal dentro de región: el modelo entrenado con datos hasta 2023 mantiene F1 de 0.949 en 2024 en EE. UU.
-- Generalización geográfica limitada: F1 de 0.916 en São Paulo 2023 cuando se entrena con EE. UU. más São Paulo 2020.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión directa ni procesamiento de lenguaje: es un clasificador tabular puro.
-- No procesa imágenes crudas; requiere que el usuario haya calculado previamente los embeddings satelitales.
+- Clasificación binaria por píxel: predice P(caña de azúcar) frente a otros cultivos a partir de embeddings satelitales de 64 dimensiones.
+- Inferencia por lotes sobre matrices de embeddings (`predict_proba`), apta para portarse a operaciones de array en Earth Engine.
+- Generalización interanual dentro de EE. UU.: F1 de 0,949 en 2024 entrenando con datos hasta 2023.
+- Generalización a región no vista dentro del mismo país: F1 de 0,794 en Florida entrenando solo con Louisiana y Texas (con confusión con cítricos).
+- Rendimiento aceptable en São Paulo cuando se incluye algo de datos locales: F1 de 0,916 en 2023 entrenando con EE. UU. + SP 2020.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión genérica ni generación de texto: es un clasificador tabular cerrado.
+- No tiene capacidades multilingües ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Cartografía de caña de azúcar a escala regional: aplicar el modelo sobre la máscara de cultivos (CDL en EE. UU., MapBiomas en Brasil) y los embeddings anuales para generar mapas binarios de caña con probabilidad asociada, útil para estimaciones de superficie sembrada.
-- Seguimiento interanual de superficies: al mantener el rendimiento temporal dentro de las regiones entrenadas (F1 0.949 en EE. UU. 2024), permite comparar la extensión de caña entre campañas con la misma metodología.
-- Filtrado previo en pipelines de teledetección: usar la probabilidad como paso de descarte antes de análisis más costosos (segmentación, clasificación multiespectral), reduciendo el volumen de píxeles a procesar.
-- Monitorización de expansión agrícola en São Paulo: con el modelo ajustado a la región (F1 0.916 en 2023), detectar cambios en la huella de caña dentro del área cubierta por MapBiomas.
-- Investigación reproducible en cartografía de cultivos: al ser un modelo ligero, serializado y con licencia CC-BY-SA-4.0, sirve como línea base comparable en experimentos sobre embeddings satelitales.
-- Despliegue en entornos con recursos mínimos: la inferencia en CPU con scikit-learn permite ejecutarlo en servidores modestos o en lotes masivos sin GPU.
-- Reentrenamiento local para nuevas regiones: la model card propone etiquetar unos miles de píxeles de cultivo locales (incluidos cultivos perennes arbóreos) y reajustar el modelo, un flujo viable para equipos con datos de campo propios.
+- Monitorización anual de superficie cañera en Luisiana, Florida y Texas: aplicar el MLP sobre los embeddings anuales de Google Satellite Embedding V1 y agregar las probabilidades por parcela para estimar hectáreas de caña con F1 cercano a 0,95 dentro de la región de entrenamiento.
+- Auditoría de mapas oficiales (USDA CDL): usar el modelo como referencia independiente para detectar discrepancias en la capa de caña, como se hizo en Iberia Parish 2022 comparando 75.026 acres estimados frente a 66.099 del censo NASS.
+- Seguimiento de rotaciones soja/caña y arroz/caña: la versión 1.1 está específicamente diseñada para reducir los falsos positivos en soja y arroz cultivados sobre suelos cañeros del corredor Teche, lo que permite estudiar rotaciones a escala de parroquia.
+- Priorización de inspecciones de campo: generar un mapa de probabilidad y seleccionar los píxeles con P(caña) en la franja 0,4-0,6 para verificación sobre el terreno, reduciendo el coste de muestreo.
+- Integración en Earth Engine para procesamiento a escala regional: el autor incluye un script (`19_ee_infer_parish.py`) que porta el MLP a operaciones de array, lo que permite ejecutar la inferencia sobre todos los píxeles de cultivo de una parroquia o municipio.
+- Reentrenamiento para nuevas regiones: el modelo sirve como punto de partida (transferencia de representación sobre el embedding de Google) para etiquetar unos miles de píxeles locales y reajustar el MLP, tal como sugiere la curva de dosis en `metrics.json`.
+- Investigación metodológica sobre embeddings satelitales: caso de referencia de cuánto rendimiento se puede extraer de un embedding precalculado con un clasificador lineal/MLP muy ligero, útil para comparar con enfoques de deep learning sobre imágenes crudas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (F1 en la clase caña frente a otros cultivos, sobre datos retenidos):
+Resultados de F1 sobre caña frente a otros cultivos de regadío, según la model card:
 
-| Prueba | F1 |
+| Test | F1 |
 |---|---|
-| EE. UU. 2024, entrenado con datos ≤2023 | 0.949 |
-| São Paulo 2023, entrenado con EE. UU. + SP 2020 | 0.916 |
-| Florida, entrenado solo con LA+TX (región no vista) | 0.794 (confusión con cítricos) |
-| Brasil, entrenado solo con EE. UU. (hemisferio no visto) | 0.000 |
+| EE. UU. 2024, entrenado con ≤2023 | 0,949 |
+| São Paulo 2023, entrenado con EE. UU. + SP 2020 | 0,916 |
+| Florida, entrenado solo con LA+TX (región no vista) | 0,794 (cítricos mal clasificados) |
+| Brasil, entrenado solo con EE. UU. (hemisferio no visto) | 0,000 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un clasificador tabular de este tipo.
+Validación contra el censo agrícola de USDA NASS 2022 en Iberia Parish (Luisiana):
+
+| Fuente | Acres de caña |
+|---|---|
+| USDA NASS 2022 Census of Agriculture (encuesta) | 66.099 |
+| USDA Cropland Data Layer 2022 (etiqueta de entrenamiento) | 62.158 |
+| Este modelo, P(caña) > 0,5 | 75.026 |
+
+- Recall sobre píxeles de caña del CDL: 0,997.
+- La sobreestimación del 13-20 % se atribuye casi por completo a soja y arroz en rotación sobre suelo cañero: el 45 % de los píxeles de soja y el 47 % de los de arroz de la parroquia se clasifican como caña. Las clases de barbecho, heno, pasto y no cultivo aportan menos del 1 % del error.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; la inferencia es en CPU con scikit-learn.
-- GPU recomendadas: ninguna; no se documenta soporte GPU ni necesidad de él.
-- GPU de consumo: irrelevante para este modelo; cabe en cualquier equipo por su tamaño mínimo (repositorio de 0.0 GB).
-- Opciones de despliegue: carga directa con `joblib.load` en Python; integrable en scripts de procesamiento por lotes, servicios Flask/FastAPI o jobs de teledetección (Google Earth Engine export, Dask, etc.).
-- Latencia y throughput: no disponibles en la información proporcionada; al ser un MLP de dos capas, la inferencia por píxel es del orden de microsegundos en CPU, pero no se aportan cifras medidas.
+- VRAM: no aplica; el modelo es un MLP de dos capas que cabe holgadamente en memoria RAM de cualquier equipo. El repositorio ocupa 0,0 GB.
+- GPU recomendadas: ninguna necesaria. La inferencia es viable en CPU para matrices de embeddings de millones de píxeles, y en Earth Engine se ejecuta como operaciones de array en la infraestructura de Google.
+- GPU de consumo: irrelevante; cualquier CPU moderna es suficiente.
+- Opciones de despliegue: joblib + scikit-learn en Python local, port a operaciones de array en Google Earth Engine, o exportación a ONNX si se necesita servir en otros entornos. No hay soporte nativo para vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos generativos.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen del tamaño del lote de embeddings y del hardware, pero al ser un MLP de 64→128→64 el coste por píxel es del orden de microsegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Región de entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| edoggy/sugarcane-classifier-v1 | MLP tabular (scikit-learn) | Embeddings satelitales de 64 dim | EE. UU. (LA, FL, TX) y São Paulo | CC-BY-SA-4.0 | Hugging Face |
-| bsdwin/Sugarcane-Classifier | Modelos de deep learning para clasificación y salud de caña | Imágenes (según repositorio) | no disponible | no disponible | GitHub |
-| a64703/sugarcane-classifier-P | Clasificador de variedades (ROC10, ROC28, ROC29) | Imágenes de caña | no disponible | no disponible | Hugging Face Space |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, el enfoque se sitúa frente a alternativas de la misma tarea (mapeo de caña por teledetección) que suelen emplear Random Forest o XGBoost sobre índices espectrales, o redes convolucionales/U-Net sobre imágenes Sentinel-2 crudas, pero no se han publicado en la información disponible métricas de esos modelos en los mismos conjuntos de test.
 
-Los dos proyectos comparables encontrados en la búsqueda abordan tareas distintas (clasificación de variedades o monitorización de salud a partir de imágenes) y no publican métricas comparables en la información disponible, por lo que no es posible establecer una comparación cuantitativa directa.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sugarcane-classifier-v1 | MLP 64→128→64 | No aplica | F1 0,949 (EE. UU. 2024) | CC-BY-SA-4.0 | Hugging Face |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Fuerte dependencia geográfica: el F1 cae a 0.000 en Brasil cuando el modelo se entrena solo con datos de EE. UU.; no debe aplicarse fuera de las regiones de entrenamiento sin reentrenar.
-- Confusión con cultivos perennes arbóreos: en Florida, con entrenamiento solo en LA y TX, los cítricos se clasifican erróneamente como caña (F1 0.794).
-- Requiere una máscara de cultivo previa: no fue entrenado con agua, zonas urbanas ni bosque, por lo que aplicarlo fuera de píxeles agrícolas produce resultados sin validez.
-- Dependencia de un proveedor externo: necesita los embeddings de Google Satellite Embedding V1 (anual); cambios en esa fuente afectan a la reproducibilidad.
-- Licencia CC-BY-SA-4.0: permite uso comercial con atribución y obliga a compartir las obras derivadas bajo la misma licencia, lo que puede condicionar su integración en productos propietarios.
-- Riesgo de falsos positivos y negativos en regiones con cultivos similares espectralmente; la model card recomienda etiquetar y reentrenar con datos locales.
-- Sin métricas de calibración probabilística publicadas: el umbral de decisión debe validarse en cada aplicación.
-- Modelo con cero descargas y cero likes en el momento de la consulta; no hay evidencia de validación independiente por terceros.
+- No transfiere entre continentes: F1 de 0,000 de EE. UU. a Brasil. No debe aplicarse fuera de las regiones de entrenamiento sin reentrenamiento local.
+- Confusión documentada con cítricos en regiones no vistas (Florida entrenando solo con LA+TX, F1 0,794) y con soja y arroz en rotación sobre suelo cañero (sobreestimación del 13-20 % en Iberia Parish).
+- Solo debe aplicarse a píxeles previamente enmascarados como cultivo (CDL/MapBiomas); no fue entrenado con agua, urbano ni bosque, por lo que las predicciones fuera de esa máscara no son fiables.
+- Depende del embedding de Google Satellite Embedding V1: cambios de versión o disponibilidad del embedding afectan directamente al modelo.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos sistemáticos en clases agronómicamente próximas.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribución y obliga a compartir bajo la misma licencia las obras derivadas; conviene revisar las implicaciones para productos propietarios que integren el modelo.
+- Sesgos geográficos: el entrenamiento está dominado por Luisiana y el sur de EE. UU.; la representación de Brasil se limita a São Paulo en 2020 y 2023.
+- Sin datos publicados de latencia, throughput ni curvas de calibración más allá de la mencionada `metrics.json`.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación independiente por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/edoggy/sugarcane-classifier-v1
 - Dataset de embeddings: https://huggingface.co/datasets/edoggy/sugarcane-satellite-embeddings
-- Repositorio comparable en GitHub: https://github.com/bsdwin/Sugarcane-Classifier
-- Space comparable en Hugging Face: https://huggingface.co/spaces/a64703/sugarcane-classifier-P
+- Documento de transferencia entre regiones (TRANSFER.md): https://huggingface.co/edoggy/sugarcane-classifier-v1/blob/main/TRANSFER.md
+- Script de inferencia en Earth Engine (`19_ee_infer_parish.py`): referenciado en la model card del repositorio
+- Google Satellite Embedding V1 (CC-BY-4.0): referenciado en la model card
+- USDA Cropland Data Layer: referenciado en la model card
+- MapBiomas Collection 10 (CC-BY-4.0): referenciado en la model card

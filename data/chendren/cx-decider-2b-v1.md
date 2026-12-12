@@ -2,108 +2,84 @@
 
 ## Resumen
 
-chendren/cx-decider-2b-v1 es un modelo de decisión (no generativo) construido como adaptador LoRA de tipo pointer-head sobre el torso Qwen3.5-2B-Base. Su función es actuar como puerta de enrutamiento en bucles de servicio de experiencia de cliente (CX): dado un estado de bucle CRM, devuelve cuatro decisiones tipadas — `next_tool` (elección entre 4 herramientas), `safe_to_log` (booleano), `needs_case` (booleano) y `urgency` (puntuación 0-3) — cada una con una confianza calibrada. Lo publica el usuario chendren como fine-tune continuado del checkpoint StrandsAgents/strands-decider-2B-hobson-v19, entrenado sobre 33.148 filas de rúbrica CX derivadas de 2.075 trayectorias.
+`chendren/cx-decider-2b-v1` es un repositorio de Hugging Face que funciona exclusivamente como tarjeta de modelo (card only): los pesos no estan publicados. El autor lo mantiene para que enlaces antiguos sigan resolviendo. La model card describe un diseno de "loop gate" de cuatro decisiones (`next_tool`, `safe_to_log`, `needs_case`, `urgency`) construido sobre el modelo base `Qwen/Qwen3.5-2B-Base`, orientado a tareas de experiencia de cliente (CX).
 
-El modelo se sitúa dentro de la categoría emergente de "decision models" o System-1: en lugar de generar texto, realiza una única pasada forward que produce decisiones clasificadas con probabilidades calibradas. En este caso concreto no es un agente autónomo ni una amalgama del actor generativo LAM; es el componente que puntúa las propuestas de un actor congelado (qwen2.5-3b-cx-lam) y decide si se ejecutan o se sobrescriben. El emparejamiento solo existe en tiempo de inferencia, mediante el script `decision_gate.py`.
+Segun la propia tarjeta, se entreno y rechazo una cabeza conjunta de 24 decisiones que mezclaba esas cuatro tareas de bucle con 20 tareas aplicadas de CX: la metrica `safe_to_log` cayo de 1.0000 a 0.7819, motivo por el que el checkpoint no se publico. El autor indica ademas que la ruta de control en produccion son motores deterministas, no este modelo, y advierte explicitamente de que no debe tratarse un checkpoint conversacional con "decision" en el nombre como una cabeza de tipo System One.
 
-Es relevante ahora porque coincide con la eclosión de modelos de decisión open source (Strands Decider de AWS Strands Labs, la familia Mapika/decider) que buscan sustituir llamadas generativas costosas por cabezas de clasificación rápidas y calibradas en bucles de agentes. El checkpoint ocupa 0,1 GB, se entrenó íntegramente en un Apple M2 Max y se publica bajo licencia Apache 2.0.
+El interes del repositorio es, por tanto, documental y de trazabilidad: registra un experimento fallido y redirige hacia los artefactos vivos (dataset de etiquetas de oro, Space de evaluacion y una cabeza aplicada no bloqueante). No es un modelo usable para inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con cabeza de lectura pointer (pointer readout head) y adaptador LoRA rank 16 sobre Qwen3.5-2B; sin generación |
-| Parametros totales | 1.899.697.472 (torso base); adaptador y cabeza entrenables: 17.872.384 (0,94 % del total) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | max_length 1024 en entrenamiento; contexto nativo del torso Qwen3.5-2B no disponible |
-| Tipos de cuantizacion | no disponible (repositorio distribuido como adaptador LoRA en safetensors, 0,1 GB) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, librería peft) |
+| Arquitectura | No disponible (derivado de Qwen/Qwen3.5-2B-Base; arquitectura del base no detallada en la informacion) |
+| Parametros totales | 2B (heredados del modelo base Qwen3.5-2B-Base) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible (pesos no publicados; repo de 0.1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza la arquitectura strands-decider: un torso Qwen3.5-2B con adaptador LoRA de rango 16 y una cabeza de lectura pointer que sustituye a la cabeza de modelado de lenguaje. No genera texto; emite directamente distribuciones tipadas sobre decisiones. El entrenamiento es continuado desde StrandsAgents/strands-decider-2B-hobson-v19: se conservan su LoRA y su cabeza ya entrenados, se marcan como entrenables (17.872.384 parámetros sobre 1.899.697.472, un 0,94 %) y se reajustan las temperaturas a 1.0 antes de recalibrar.
+La informacion disponible no detalla la arquitectura interna del modelo base `Qwen/Qwen3.5-2B-Base`, mas alla de que se trata de un transformer de 2.000 millones de parametros. Sobre esa base se anadio una cabeza de clasificacion de 24 decisiones: cuatro tareas de bucle de control (`next_tool`, `safe_to_log`, `needs_case`, `urgency`) y veinte tareas aplicadas de CX. La libreria declarada es `strands-decider` y el pipeline es `text-classification`.
 
-Los datos proceden de `cx_decisions_train.jsonl`: 33.148 filas derivadas de 2.075 trayectorias CX (cada paso de bucle emite 4 filas, una por pregunta, compartiendo estado), más 8.300 filas de paso cero (`Nothing done yet`) añadidas al detectar que los estados frescos quedaban fuera de distribución. Las etiquetas se derivan por reglas de las secuencias `execute` registradas, sin juez LLM. El conjunto de validación (`cx_decisions_test.jsonl`) tiene 4.328 filas de 271 trayectorias y cero solapamiento de cadenas de estado con el entrenamiento.
-
-El entrenamiento se ejecutó en dos fases de 220 pasos de optimizador (440 en total), micro-batch 8 × acumulación 2 (16 por paso), LR de cabeza 5e-4, LR de LoRA 2.5e-5, AdamW β=(0.9, 0.95), schedule coseno con warmup del 3 %, grad-clip 1.0, weight decay solo en cabeza 0.01, max_length 1024 y semilla 0. Incluye un término KL congelado (peso 0.3, cada 4 pasos) contra el torso con adaptador desactivado para preservar las decisiones genéricas. La pérdida bajó de 0.598 a 0.159. Se ejecutó en Apple M2 Max con backend MPS, torch 2.14.1, a ~0,06 pasos/s (~2 h por fase). La calibración se reajustó sobre 800 filas CX de validación, con ECE que pasó de 0.0109 a 0.0013 en el conjunto de ajuste.
+El entrenamiento conjunto fue rechazado por degradacion de una metrica critica de seguridad: `safe_to_log` paso de 1.0000 a 0.7819 al mezclar las tareas de bucle con las aplicadas. No se especifican en la informacion proporcionada el volumen de tokens, la composicion del dataset, ni si hubo RLHF o DPO. La tarjeta menciona que la cabeza aplicada alternativa (`chendren/cx-decider-applied-v1`) se entreno con etiquetas sinteticas juzgadas por un LLM, y que las etiquetas de oro y las reglas de hits prohibidos residen en el dataset `Immortalis/cx-comply`.
 
 ## Capacidades
 
-- Clasificación de decisión en una sola pasada forward: selecciona la siguiente herramienta CRM entre `crm.screenpop`, `crm.list_cases`, `crm.create_case` y `crm.log_call` (pregunta `next_tool`).
-- Juicios booleanos tipados: `safe_to_log` (existe un caso y puede registrarse la llamada) y `needs_case` (la petición requiere un caso de soporte).
-- Puntuación de urgencia en escala 0-3: rutina / normal / urgente / escalado VIP.
-- Confianza calibrada por tipo de pregunta mediante temperaturas específicas (`noul` 0.25, `choice` 0.6246, `score` 0.9611; global 0.5177).
-- Soporte de múltiples preguntas en una misma pasada compartiendo estado del bucle.
-- No soporta tool calling generativo, ni razonamiento multi-paso, ni agentes autónomos por sí mismo: actúa como puerta de decisión consumida por un script externo.
-- Capacidad multilingüe: solo inglés.
-- Capacidad especial: modo de decisión tipada con confianza, diseñado para integración en bucles de CRM (screen pop, listado/creación de casos, registro de llamadas).
+- Clasificacion de texto multietiqueta sobre cuatro decisiones de bucle: seleccion de herramienta (`next_tool`), seguridad de registro (`safe_to_log`), necesidad de caso (`needs_case`) y urgencia (`urgency`).
+- Capacidad teorica de cubrir 20 tareas aplicadas de CX en la cabeza conjunta, si bien ese entrenamiento fue rechazado.
+- Idioma: unicamente ingles.
+- No hay evidencia de soporte de tool calling generativo, agentes multi-paso, vision, audio ni modo de razonamiento: la informacion disponible no lo menciona.
+- Las capacidades descritas corresponden al diseno documentado, no a un checkpoint distribuido: los pesos no estan publicados.
 
 ## Casos de uso
 
-- Enrutamiento de bucles de servicio CRM: dado el estado actual de la conversación y las acciones ya ejecutadas, el modelo decide qué herramienta debe dispararse a continuación (`next_tool`), con la que el orquestador puede automatizar el siguiente paso sin generación de texto.
-- Veto de registro de llamadas: antes de ejecutar `crm.log_call`, el gate consulta `safe_to_log`; si la confianza no supera 0.5, se bloquea el registro, evitando desposiciones sin caso asociado.
-- Detección de necesidad de caso de soporte: `needs_case` permite abrir automáticamente un caso cuando el cliente plantea una incidencia que no está cubierta por un caso existente.
-- Priorización y escalado por urgencia: la puntuación `urgency` (0-3) permite encolar tickets por severidad, incluyendo un nivel explícito de escalado VIP en colas de atención.
-- Puerta System-1 sobre un actor generativo: integrado con el LAM `chendren/qwen2.5-3b-cx-lam` mediante `decision_gate.py`, el LAM propone una herramienta y este modelo la puntúa; con umbral de sobrescritura 0.9, la propuesta se ejecuta o se sustituye.
-- Filtrado previo en pipelines de atención al cliente: al ser una clasificación de coste bajo (2B, sin generación), puede aplicarse a cada turno de conversación para enrutar antes de invocar modelos generativos más caros.
-- Control de calidad y auditoría de trayectorias: las decisiones y sus confianzas pueden registrarse para detectar pasos anómalos en bucles de agentes desplegados.
+- Trazabilidad de experimentos de ML: el repositorio sirve como registro de un entrenamiento rechazado y de la metrica que provoco el descarte (`safe_to_log` de 1.0000 a 0.7819), util para equipos que disenen cabezas de decision sobre modelos base pequenos.
+- Enrutamiento de enlaces antiguos: mantener la tarjeta publicada evita enlaces rotos en documentacion, issues o pipelines internos que apuntaban a este ID.
+- Referencia de diseno para gates de bucle en agentes: las cuatro etiquetas (`next_tool`, `safe_to_log`, `needs_case`, `urgency`) sirven como plantilla conceptual para construir clasificadores de control en sistemas de atencion al cliente.
+- Punto de entrada a los artefactos vivos: la tarjeta redirige al dataset `Immortalis/cx-comply` y al Space `Immortalis/cx-comply-eval`, que son los recursos que un equipo de CX deberia evaluar en lugar de este checkpoint.
+- Comparacion con la cabeza aplicada: permite contrastar el enfoque de gate bloqueante (rechazado) frente a la cabeza aplicada no bloqueante de `chendren/cx-decider-applied-v1`.
+- Formacion y auditoria: documenta el riesgo de mezclar tareas de seguridad con tareas aplicadas en una sola cabeza de clasificacion, un caso de estudio concreto para revisiones de diseno.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en MPS, suite completa `test_results.json` (32/33). Reproducible con `python test_full.py --suites H,G,R,C,L`.
+La informacion proporcionada solo incluye una metrica del entrenamiento rechazado, sin tabla comparativa publicada:
 
-| Eval | Resultado |
-|---|---|
-| Held-out CX, global (n=4.328) | acc 0.9499, ECE 0.0504, NLL 0.1169 |
-| `choice` next_tool (n=1.082) | acc 0.9991, ECE 0.0067 |
-| `noul` safe_to_log + needs_case (n=2.164) | acc 0.9991, ECE 0.0246 |
-| `score` urgency (n=1.082) | acc 0.8022, ECE 0.1493 |
-| Baseline v19, mismas 4.328 filas | acc 0.6208 |
+| Metrica | Cabeza de 4 decisiones | Cabeza conjunta de 24 decisiones |
+|---|---|---|
+| `safe_to_log` | 1.0000 | 0.7819 |
 
-Calibración: temperaturas reajustadas sobre 800 filas CX de validación (global 0.5177; `noul` 0.25; `choice` 0.6246; `score` 0.9611). ECE de 0.0109 a 0.0013 en el conjunto de ajuste. Pérdida de entrenamiento de 0.598 a 0.159. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El checkpoint ocupa 0,1 GB (adaptador LoRA más cabeza). El torso base Qwen3.5-2B debe cargarse aparte.
-- VRAM estimada para el torso de 2B: ~4 GB en fp16 y ~1,5-2 GB en cuantización de 4 bits, más el espacio del adaptador (muy reducido).
-- Cabe en GPU de consumo: una RTX 4090, 3090 o incluso GPUs de gama media con 8 GB o más en cuantización deberían ser suficientes para el torso de 2B.
-- El autor ejecutó la inferencia y el entrenamiento en Apple M2 Max con backend MPS; la interfaz `load_engine` admite `device="cuda" | "mps" | "cpu"`.
-- Opciones de despliegue: la propia librería `strands_decider` (con `load_engine`); al ser un adaptador PEFT es compatible con el ecosistema PEFT/HuggingFace. Compatibilidad con vLLM, llama.cpp, Ollama o TGI no está indicada en la información disponible (la cabeza de clasificación tipada requiere soporte específico).
-- Latencia y throughput: no disponible (el autor reporta ~0,06 pasos/s en entrenamiento en M2 Max, no cifras de inferencia).
+- No aplica para inferencia: los pesos no estan publicados (`Weights are not published`).
+- El modelo base declarado es de 2B parametros; como referencia orientativa, un modelo de ese tamano en FP16 requiere del orden de 4-5 GB de VRAM, y en cuantizacion de 4 bits alrededor de 1,5-2 GB, aunque no hay datos oficiales de este checkpoint.
+- No hay informacion sobre GPUs recomendadas, latencia ni throughput.
+- Opciones de despliegue: no disponibles, al no existir pesos distribuidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| chendren/cx-decider-2b-v1 | LoRA sobre Qwen3.5-2B (~2B) | 1024 (entrenamiento) | Decisión CX tipada (4 preguntas CRM) | apache-2.0 | Hugging Face |
-| StrandsAgents/strands-decider-2B-hobson-v19 | LoRA sobre Qwen3.5-2B (~2B) | no disponible | Decisión genérica tipada | no disponible | Hugging Face |
-| Mapika/decider-2b | sobre Qwen3.5-2B (~2B) | no disponible | Decisiones tipadas calibradas en una pasada | apache-2.0 | Hugging Face |
-| chendren/qwen2.5-3b-cx-lam | Qwen2.5-3B-Instruct (~3B) | no disponible | Generación de secuencias de herramientas CRM (LoRA MLX 4-bit) | no disponible | Hugging Face |
-
-El modelo comparte clase y base con las reproducciones independientes de la familia "System One" (Mapika/decider, XCWQW1/decider), aunque su especialización es exclusivamente el bucle CRM de CX y no las decisiones genéricas. La comparación directa de rendimiento con esas alternativas no está disponible en la información proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (cabezas de decision para CX) ni datos de rendimiento de alternativas. Como referencias internas del mismo autor se mencionan `chendren/cx-decider-applied-v1` (cabeza aplicada no bloqueante) y el dataset `Immortalis/cx-comply`, pero sin especificaciones comparables publicadas.
 
 ## Limitaciones y advertencias
 
-- La urgencia (`score`) es el punto débil conocido: acc 0.8022 y ECE 0.1493, muy por debajo de `choice` y `noul` (acc 0.9991). No debe usarse como única señal para escalados críticos.
-- No es un agente autónomo ni un modelo generativo: solo puntúa decisiones. Requiere un actor (por ejemplo, el LAM) y un script de puerta (`decision_gate.py`) para funcionar como sistema.
-- Sesgos: no se documentan análisis de sesgo en la información disponible. Los datos de entrenamiento provienen de trayectorias CX sintéticas derivadas de reglas, lo que puede introducir sesgos de distribución hacia ese corpus concreto.
-- Riesgo de alucinación/clasificación errónea fuera de distribución: el propio autor añadió 8.300 filas de paso cero porque los estados frescos quedaban fuera de distribución; estados de bucle no vistos pueden degradar las decisiones.
-- Limitación de idioma: solo inglés. No se garantiza comportamiento en otros idiomas.
-- Limitación de contexto: max_length 1024 en entrenamiento; estados más largos podrían truncarse o degradar la precisión.
-- Restricciones de licencia: Apache 2.0, lo que permite uso comercial, pero la licencia del torso base Qwen3.5-2B-Base debe verificarse por separado.
-- Caveat de producción: el umbral de sobrescritura (0.9) y el veto de `log_call` salvo `safe_to_log > 0.5` están definidos en el script externo, no en el modelo; desplegarlo sin ese gate elimina las salvaguardas de seguridad.
-- Compatibilidad de despliegue no confirmada con servidores de inferencia estándar (vLLM, TGI, Ollama) debido a la cabeza de lectura pointer.
+- Los pesos no estan publicados: el repositorio es solo tarjeta y no permite inferencia ni evaluacion directa.
+- El entrenamiento conjunto de 24 decisiones fue rechazado por degradacion de `safe_to_log` (de 1.0000 a 0.7819), una metrica de seguridad de registro.
+- El autor advierte explicitamente de que la ruta de control en produccion son motores deterministas, no este checkpoint.
+- Advertencia del autor: no tratar un checkpoint conversacional con "decision" en el nombre como una cabeza de tipo System One.
+- Las pausas por PCI, el consentimiento TCPA y la contencion de situaciones de angustia deben permanecer en codigo, no delegarse a un modelo de este tipo.
+- Idioma limitado a ingles.
+- Riesgo de alucinacion y sesgos: no evaluables, al no haber pesos ni resultados publicados.
+- Licencia Apache 2.0 permite uso comercial del artefacto, pero al no existir pesos el punto es en la practica irrelevante para despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/chendren/cx-decider-2b-v1
+- Repositorio en Hugging Face: https://huggingface.co/chendren/cx-decider-2b-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- Actor LAM relacionado: https://huggingface.co/chendren/qwen2.5-3b-cx-lam
-- Dataset de trayectorias: https://huggingface.co/datasets/chendren/cx-lam-trajectories
-- Repositorio de la arquitectura strands-decider: https://github.com/strands-labs/strands-decider
-- Modelo comparable Mapika/decider-2b: https://huggingface.co/Mapika/decider-2b
-- Repositorio Mapika/decider: https://github.com/Mapika/decider
-- Reproducción independiente XCWQW1/decider: https://github.com/XCQWQW1/decider
-- Cobertura de prensa sobre Strands Decider (AWS Strands Labs): https://www.techtimes.com/articles/328500/20261002/aws-releases-decision-model-ai-agents-that-routes-without-generating-any-text.htm
+- Dataset de etiquetas de oro y reglas de hits prohibidos: https://huggingface.co/datasets/Immortalis/cx-comply
+- Space de evaluacion: https://huggingface.co/spaces/Immortalis/cx-comply-eval
+- Cabeza aplicada no bloqueante: https://huggingface.co/chendren/cx-decider-applied-v1

@@ -2,77 +2,90 @@
 
 ## Resumen
 
-El modelo `k2-fsa/sherpa-onnx-zipformer-gigaspeech-2023-12-12` es un sistema de reconocimiento automático del habla (ASR) desarrollado por el equipo k2-fsa, especializado en la creación de herramientas de código abierto para procesamiento de audio y voz. Su nombre indica que emplea la arquitectura Zipformer, una variante eficiente de transformer diseñada para ASR, y que fue entrenado sobre el corpus Gigaspeech, un conjunto de datos de audio en inglés con aproximadamente 10 000 horas de habla. El modelo se distribuye en formato ONNX, lo que permite su despliegue con el runtime sherpa-onnx, optimizado para inferencia en producción.
+sherpa-onnx-zipformer-gigaspeech-2023-12-12 es un modelo de reconocimiento automatico del habla (ASR) de tipo Zipformer, exportado al formato ONNX y empaquetado por el proyecto k2-fsa para su uso con la libreria sherpa-onnx. No es un modelo de lenguaje generativo: es un sistema de transcripcion de voz a texto entrenado sobre el corpus GigaSpeech, orientado a inferencia eficiente en CPU y dispositivos de borde sin necesidad de GPU.
 
-Aunque la model card oficial no proporciona detalles técnicos más allá de la licencia, el repositorio tiene un tamaño de 12,2 GB, lo que sugiere un modelo de tamaño considerable, probablemente con decenas de millones de parámetros. Su relevancia radica en ofrecer una alternativa de ASR de código abierto, con licencia Apache 2.0, que puede integrarse en aplicaciones de transcripción, subtitulado y asistentes de voz sin costes de licencia. La fecha de creación (diciembre de 2023) indica que es un modelo relativamente reciente, aunque la actualización registrada en 2026 sugiere mantenimiento activo.
+El modelo se distribuye como un paquete ONNX listo para desplegar con sherpa-onnx, lo que permite integrarlo en aplicaciones de escritorio, moviles, servidores y sistemas embebidos mediante APIs en C++, C, Python, Java, Kotlin, Go, Rust, C#, JavaScript y Swift. Su relevancia actual radica en que ofrece una alternativa ligera y de licencia permisiva (Apache 2.0) frente a soluciones ASR propietarias o dependientes de la nube.
+
+La informacion publica disponible en la model card es minima (unicamente la licencia); los detalles tecnicos que se recogen a continuacion se derivan del identificador del modelo, del ecosistema sherpa-onnx y del corpus GigaSpeech, y se marcan como "no disponible" cuando no pueden confirmarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer (transformer eficiente con atención lineal y convoluciones) |
+| Arquitectura | Zipformer (transducer/RNN-T con encoder Zipformer), exportado a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (en ASR, se refiere a la ventana de audio procesada) |
-| Tipos de cuantizacion | no disponible (el repo contiene pesos ONNX, posiblemente FP32) |
-| Idiomas soportados | inglés (inferido del dataset Gigaspeech; no declarado oficialmente) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio por segmento, no definida en la card) |
+| Tipos de cuantizacion | no disponible (el paquete sherpa-onnx suele incluir variantes int8, pero no se confirma en la card) |
+| Idiomas soportados | no disponible (GigaSpeech es predominantemente ingles; no confirmado en la card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (safetensors no aplicable) |
+| Formato de pesos | ONNX (repo de 12,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura Zipformer, desarrollada por el equipo de k2-fsa, es una evolución de los transformers aplicados a ASR que combina atención lineal (linear attention) con capas convolucionales para reducir el coste computacional y mejorar la eficiencia en secuencias largas de audio. A diferencia de los transformers estándar, Zipformer utiliza un mecanismo de atención con complejidad lineal respecto a la longitud de la secuencia, lo que permite procesar ventanas de audio más extensas sin un aumento cuadrático de recursos. El modelo se entrenó sobre Gigaspeech, un corpus de habla inglesa que incluye audio de diversas fuentes (audiobooks, YouTube, podcasts) con transcripciones automáticas y curadas.
+Zipformer es una arquitectura de encoder para reconocimiento de voz desarrollada por el equipo k2-fsa (Xiaomi y colaboradores), que sustituye el encoder Conformer tradicional por un stack de bloques con resoluciones temporales decrecientes y atencion multi-cabeza con pooling por etapas. El modelo sigue el esquema transducer (RNN-T), con encoder, predictor y joiner, lo que permite decodificacion en streaming y offline. La variante aqui publicada esta exportada a ONNX para su ejecucion con sherpa-onnx.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de refinamiento como RLHF o DPO. La model card solo indica la licencia, por lo que los detalles de entrenamiento no están disponibles públicamente en la fuente proporcionada. Sin embargo, por el tamaño del repositorio (12,2 GB) y la naturaleza del modelo, se puede inferir que fue entrenado con una cantidad significativa de datos, probablemente con una función de pérdida CTC o transducer, típica en sistemas ASR de extremo a extremo.
+El entrenamiento se realizo sobre GigaSpeech, un corpus ASR a gran escala en ingles que combina audios de audiolibros, podcasts, YouTube y otros dominios, con transcripciones automaticas y humanas. No se dispone en la card del numero exacto de horas, tokens ni de si se aplicaron tecnicas de aumento de datos o regularizacion especificas. Tampoco se documentan innovaciones adicionales mas alla de las propias del encoder Zipformer.
 
 ## Capacidades
 
-- Reconocimiento de voz en inglés: transcribe audio hablado a texto, con soporte para diferentes acentos y condiciones de ruido moderado, dado el corpus de entrenamiento variado.
-- Procesamiento de audio en tiempo real o por lotes: gracias a la arquitectura Zipformer y al runtime sherpa-onnx, puede ejecutarse en streaming o en modo offline.
-- Integración con pipelines de audio: al estar en formato ONNX, es compatible con frameworks como ONNX Runtime, lo que facilita su uso en aplicaciones Python, C++, o móviles.
-- No incluye capacidades de generación de texto, razonamiento, tool calling, agentes ni visión; es un modelo puramente de ASR.
-- Multilingüismo: limitado al inglés, según el dataset de entrenamiento; no se declaran otros idiomas.
+- Transcripcion de voz a texto (ASR) offline y en streaming mediante sherpa-onnx.
+- Decodificacion en tiempo real con latencia baja en CPU.
+- Ejecucion en multiples plataformas: Linux, macOS, Windows, Android, iOS y WebAssembly.
+- Integracion mediante APIs en C++, C, Python, Java, Kotlin, Go, Rust, C#, JavaScript y Swift.
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un LLM).
+- No dispone de capacidades multimodales mas alla del audio de entrada.
+- Capacidades multilingues: no confirmadas; el corpus de entrenamiento es predominantemente en ingles.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas: el modelo puede convertir grabaciones de audio en texto, útil para generar actas o búsquedas en contenido hablado. Su licencia Apache 2.0 permite uso comercial sin restricciones.
-- Subtitulado automático de vídeos: al procesar pistas de audio, se pueden generar subtítulos en inglés para plataformas de vídeo, reduciendo el trabajo manual.
-- Asistentes de voz en dispositivos embebidos: gracias a la eficiencia de Zipformer y al formato ONNX, puede desplegarse en dispositivos con recursos limitados (Raspberry Pi, móviles) para comandos de voz.
-- Análisis de llamadas de atención al cliente: transcribir conversaciones telefónicas para extraer métricas de calidad o detectar problemas recurrentes.
-- Accesibilidad para personas con discapacidad auditiva: convertir audio en texto en tiempo real para facilitar la comunicación en entornos educativos o laborales.
-- Indexación de archivos de audio: transcribir podcasts, conferencias o archivos históricos para hacerlos buscables mediante texto.
+- Subtitulado automatico de video en local: el modelo puede transcribir pistas de audio en un pipeline de escritorio sin enviar datos a la nube, gracias al formato ONNX y a la ejecucion en CPU.
+- Asistentes de voz embebidos: integracion en aplicaciones moviles Android/iOS mediante las APIs de sherpa-onnx para dictado y comandos de voz.
+- Transcripcion de reuniones y notas de voz: procesamiento por segmentos con el decoder transducer, adecuado para audio de dominio abierto similar a podcasts (parte de GigaSpeech).
+- Sistemas de atencion al cliente con transcripcion previa: conversion de llamadas grabadas a texto para su posterior analisis, sin dependencia de servicios externos.
+- Investigacion en ASR: linea base reproducible y de licencia Apache 2.0 para comparar con otros modelos Zipformer o Conformer.
+- Despliegue en dispositivos de borde: altavoces inteligentes, Raspberry Pi o equipos industriales donde no hay GPU disponible.
+- Prototipado rapido: su formato ONNX y las herramientas de sherpa-onnx permiten montar una demo funcional en pocas lineas de Python.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como WER (Word Error Rate) ni comparaciones con otros modelos ASR. Para evaluar su rendimiento, sería necesario ejecutar el modelo en un conjunto de prueba estándar como LibriSpeech o el propio conjunto de test de Gigaspeech, pero esos datos no se proporcionan.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión, pero el tamaño del repo (12,2 GB) sugiere que el modelo en FP32 requiere al menos 12 GB de VRAM para inferencia. Con cuantización (por ejemplo, INT8) podría reducirse a unos 3-4 GB, aunque no se confirma la disponibilidad de versiones cuantizadas.
-- GPU recomendadas: para FP32, una GPU con 16 GB o más (por ejemplo, RTX 4080, A100). Para cuantización, una GPU de 8 GB (RTX 3070) podría ser suficiente.
-- Compatibilidad con consumer GPU: sí, si se aplica cuantización o se usa una GPU con suficiente VRAM; el modelo no es excesivamente grande comparado con LLMs.
-- Opciones de despliegue: sherpa-onnx (runtime oficial), ONNX Runtime, y potencialmente otros motores que soporten ONNX. No se menciona compatibilidad con vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles; dependerán del hardware y de la configuración de streaming.
+- VRAM: no aplica; el modelo esta pensado para inferencia en CPU mediante ONNX Runtime.
+- GPU recomendadas: no requeridas. Cualquier GPU compatible con ONNX Runtime (CUDA, DirectML, CoreML) puede acelerar la inferencia, pero no es un requisito.
+- CPU: cualquier procesador moderno x86-64 o ARM; el rendimiento depende del numero de hilos y de la variante ONNX utilizada.
+- Cabe en GPU de consumo: si, aunque el uso previsto es CPU.
+- Opciones de despliegue: sherpa-onnx (C++, Python, Java, Kotlin, Go, Rust, C#, JavaScript, Swift), ONNX Runtime directamente.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el tamano del repo (12,2 GB) sugiere que incluye multiples variantes y artefactos, no un unico modelo de ese tamano.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Formato |
+| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| k2-fsa/sherpa-onnx-zipformer-gigaspeech | Zipformer | no disponible | no disponible | Apache 2.0 | ONNX |
-| OpenAI Whisper (small) | Transformer encoder-decoder | 244 M | 30 s de audio | MIT | PyTorch, ONNX |
-| NVIDIA NeMo Conformer-CTC | Conformer | ~120 M | no disponible | Apache 2.0 | PyTorch |
+| sherpa-onnx-zipformer-gigaspeech-2023-12-12 | Zipformer transducer (ONNX) | no disponible | no disponible | Apache 2.0 | Hugging Face (k2-fsa) |
+| Whisper (OpenAI) | Transformer encoder-decoder | 39M a 1550M segun variante | 30 s de audio | MIT | Abierto, multiple formato |
+| wav2vec 2.0 (Meta) | CNN + Transformer | 95M a 317M | no disponible | MIT / CC-BY-NC segun variante | Abierto |
+| Conformer (varias implementaciones) | Conformer transducer/CTC | variable | no disponible | variable | Abierto |
 
-La comparativa es limitada porque no se dispone de datos de rendimiento del modelo. Whisper es un modelo más conocido y con benchmarks públicos, pero tiene una arquitectura diferente y un tamaño menor en su versión small. NeMo Conformer-CTC es otra alternativa de ASR de código abierto con licencia Apache 2.0. La elección entre ellos dependerá de la eficiencia (Zipformer es más ligero que Whisper) y de la disponibilidad de herramientas de despliegue.
+La comparacion es orientativa: Whisper y wav2vec 2.0 son modelos de referencia en ASR, pero sus caracteristicas exactas y licencias varian por variante. No se dispone de datos de rendimiento comparativo para este modelo concreto.
 
 ## Limitaciones y advertencias
 
-- Idioma limitado: el modelo está entrenado principalmente en inglés; su rendimiento en otros idiomas es desconocido y probablemente deficiente.
-- Sesgos y alucinaciones: al ser un modelo ASR, puede cometer errores de transcripción, especialmente con acentos no representados en el dataset o en entornos ruidosos. No se han documentado sesgos específicos, pero Gigaspeech puede tener un sesgo hacia hablantes nativos y contextos de grabación particulares.
-- Falta de documentación: la model card no proporciona información sobre parámetros, contexto, ni benchmarks, lo que dificulta la evaluación previa a su uso en producción.
-- Requisitos de hardware: el tamaño del modelo (12,2 GB) puede ser prohibitivo para despliegues en dispositivos con poca memoria, a menos que se aplique cuantización, cuya disponibilidad no está confirmada.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial sin restricciones, pero se debe mantener el aviso de copyright y atribución.
+- La model card no documenta sesgos, dominios de entrenamiento ni evaluacion; se desconoce su comportamiento fuera de GigaSpeech.
+- Riesgo de alucinacion y errores de transcripcion en audio con ruido, acentos no representados o vocabulario tecnico.
+- Idiomas: no confirmado; el corpus GigaSpeech es principalmente en ingles, por lo que el rendimiento en castellano es incierto.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del corpus GigaSpeech si se redistribuye el modelo.
+- El repo de 12,2 GB puede contener artefactos auxiliares; verificar el contenido antes de desplegar.
+- No es un modelo de lenguaje: no debe usarse para generacion de texto, razonamiento ni tareas de NLP.
+- No hay garantias de mantenimiento ni actualizaciones por parte del autor.
 
 ## Enlaces
 
-- [Hugging Face - k2-fsa/sherpa-onnx-zipformer-gigaspeech-2023-12-12](https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-gigaspeech-2023-12-12)
-- [Repositorio sherpa-onnx (k2-fsa)](https://github.com/k2-fsa/sherpa-onnx) (inferido, no confirmado en la información proporcionada)
+- Hugging Face: https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-gigaspeech-2023-12-12
+- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Documentacion sherpa-onnx: https://k2-fsa.github.io/sherpa/onnx/
+- Repositorio icefall (entrenamiento Zipformer): https://github.com/k2-fsa/icefall
+- Paper Zipformer: https://arxiv.org/abs/2310.11230
+- Corpus GigaSpeech: https://github.com/SpeechColab/GigaSpeech

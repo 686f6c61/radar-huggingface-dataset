@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Karume-gemma4-qat es una conversión experimental de los checkpoints QAT (quantization-aware training) móviles de Gemma 4 publicados por Google DeepMind, empaquetada en el formato de contenedor propietario Karume (`.krm`) por el autor independiente hdae. El repositorio contiene únicamente el decodificador de texto extraído de los modelos base `google/gemma-4-E2B-it-qat-mobile-transformers` y `google/gemma-4-E4B-it-qat-mobile-transformers`; las torres de visión y audio, así como el mecanismo MTP (multi-token prediction), no están incluidas.
+Karume-gemma4-qat es una conversión no oficial de los checkpoints Gemma 4 de Google (en sus variantes E2B, E4B, 12B y 26B-A4B, todas en versión instruct y con cuantización QAT q4_0) al formato de contenedor `.krm` del runtime de inferencia WebGPU Karume. No es un modelo nuevo: es una distribución empaquetada para ejecutarse en navegador, Node y Deno, manteniendo la rejilla de cuantización de 4 bits del checkpoint original. Lo publica el usuario `hdae` bajo licencia Apache 2.0, sin afiliación con Google.
 
-La propuesta es poco habitual: en lugar de recuantizar, el autor preserva los enteros y escalas originales del QAT móvil de Google (mezcla de int2/int4/int8) y aplica cuantización estática de activaciones (SRQ). El resultado son artefactos de 1,91 GiB (E2B) y 2,85 GiB (E4B) pensados para ejecución en WebGPU, con tres variantes de quant según el orden de suma y el grado de fusión de operadores.
+El paquete incluye el decodificador de texto de las cuatro variantes y, en el caso de la variante 12B, también el embedder de visión (encoder-free). El tokenizador y la plantilla de chat viajan con los pesos, de modo que la API `chat()` renderiza turnos, codifica, muestrea y decodifica de forma incremental. El repositorio ocupa 30,1 GB y contiene todos los tamaños en un único contenedor por partes.
 
-Su relevancia es doble: por un lado, permite ejecutar pesos oficiales de Gemma 4 cuantizados en navegador o en hardware modesto sin pasar por el ecosistema GGUF/llama.cpp; por otro, el propio autor advierte de que la validación de calidad y contexto largo está incompleta y de que las reducciones en CPU y GPU pueden cruzar umbrales de redondeo y producir tokens distintos. Es, por tanto, un artefacto para evaluación e investigación, no para producción.
+Su relevancia ahora es que permite ejecutar Gemma 4 cuantizado en WebGPU sin dependencia de PyTorch ni de transformers, con soporte de decodificación especulativa mediante el drafter QAT multi-token de Google y, en el modelo 26B-A4B, gestión selectiva de expertos en GPU. Está pensado para despliegues ligeros en cliente y prototipos en navegador más que para servir en producción con vLLM.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Gemma 4), solo texto; sin visión, audio ni MTP |
-| Parámetros totales | no disponible (derivado de Gemma 4 E2B y E4B; el repositorio no publica el recuento) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (remite a la model card upstream de Gemma 4) |
-| Tipos de cuantización | QAT fijo mixto int2/int4/int8 con SRQ; variantes `i4`, `i4-gemvpar`, `i4-fast` |
+| Arquitectura | Transformer decoder-only (Gemma 4); variante 26B-A4B con mezcla de expertos enrutados |
+| Parametros totales | Cuatro variantes: E2B, E4B, 12B y 26B-A4B (no se detalla el desglose por variante en la información disponible) |
+| Parametros activos | 26B-A4B: 8 de 128 expertos por capa y token (no se indica el total de parámetros activos) |
+| Longitud de contexto | 131.072 tokens en E2B/E4B; 262.144 tokens en 12B/26B; capacidad por defecto del loader: 4.096 |
+| Tipos de cuantizacion | Q4_0 (QAT), un paso por grupo de 32 valores, int4 empaquetado; pesos de expertos en f16 por paso; visión en bf16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (según el commit de los checkpoints base); enlace adicional a la licencia de Gemma 4 |
-| Formato de pesos | Contenedor Karume (`.krm`), dividido en partes numeradas con `sha256` en `karume.json` |
-| Modelos incluidos | `e2b` (por defecto) y `e4b`, pipeline `gemma4-qat/1` |
-| Tamaño de descarga | E2B: 1,91 GiB (1,14 GiB de assets leídos en host); E4B: 2,85 GiB (723 MiB de assets) |
-| Librería / runtime | `karume` (WebGPU) |
-| Tamaño del repositorio | 5,1 GB |
+| Licencia | Apache 2.0 (enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | Contenedor Karume `.krm` (secuencia de partes, primera parte con grafo y descriptores); no legible por transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decodificador transformer de Gemma 4 convertido desde los checkpoints móviles con QAT de Google DeepMind. No hay reentrenamiento ni fine-tuning: el autor extrae el decodificador de texto, lo reexpresa en el contenedor Karume y conserva sin recuantizar los enteros cuantizados fijos, sus escalas y los rangos estáticos de activación. Los embeddings por capa se sacan del grafo y se mueven a assets del contenedor que el host recolecta; la salida se restringe a los logits y estados ocultos de las filas seleccionadas, y los cos/sin de RoPE llegan como entradas generadas por el host.
+El modelo subyacente es la familia Gemma 4 de Google en versión instruct, con variantes densas (E2B, E4B, 12B) y una variante con mezcla de expertos (26B-A4B). La variante 26B-A4B enruta cada token por 8 de sus 128 expertos en cada capa. Los checkpoints de origen son los QAT q4_0 de Google, entrenados con cuantización consciente para 4 bits; esta distribución conserva la rejilla original sin recuantizar: pesos lineales, tabla de embeddings (también la cabeza de salida) y embeddings por capa de E2B/E4B se almacenan como códigos q4_0 empaquetados en int4.
 
-La innovación técnica está en el plano de la inferencia, no del entrenamiento. Las tres variantes difieren en el orden de suma y en las fusiones de operadores: `i4` usa el orden de suma de referencia para GEMV y atención; `i4-gemvpar` paraleliza ambas reducciones; `i4-fast` (por defecto) añade atención paralela fusionada, fusión RMS-add y linear-SRQ, y activaciones int8 empaquetadas. El autor documenta una reducción del 42 % en tiempo de decodificación para E4B en una GPU B570 con `i4-fast`. Como contrapartida, las reducciones paralelas pueden cruzar límites de redondeo y generar tokens distintos a los de referencia.
+La conversión la realiza el exportador `karume/0.24.0` y el manifiesto es `karume.json` (`karume/6`). El runtime implementa el pipeline `gemma4/1` con grafo embebido. Entre las innovaciones destacables: decodificación especulativa mediante el drafter QAT multi-token de Google, que reutiliza los estados clave/valor y la tabla de embeddings del modelo principal; embeddings por capa de E2B/E4B tratados como activos del contenedor (recolectados en host, fuera del conjunto residente en GPU, con lectura solo de los rangos de vocabulario que toca la conversación); y prefill en trozos de 768 filas por defecto, con cos/sin rotatorios generados en host por trozo a partir de los parámetros `rope` declarados.
 
 ## Capacidades
 
-- Generación de texto en modo conversacional, heredada del checkpoint `-it` de Gemma 4.
-- Razonamiento y respuesta a instrucciones, sujeto a la calidad del checkpoint QAT original.
-- Ejecución en WebGPU, lo que habilita inferencia en navegador y en equipos sin stack CUDA.
-- Tres perfiles de quant intercambiables (`i4`, `i4-gemvpar`, `i4-fast`) según se priorice fidelidad numérica o velocidad.
-- Carga por partes con verificación `sha256` por archivo, adecuada para descargas incrementales.
-- No incluye visión, audio ni multi-token prediction (MTP).
-- No se documentan en este repositorio tool calling, function calling, modo thinking ni capacidades de agente; deben consultarse en las model cards upstream.
+- Generación de texto conversacional multi-turno con tokenizador y plantilla de chat incluidas en el paquete.
+- Decodificación incremental: la API `chat()` devuelve fragmentos de texto a medida que se deciden.
+- Decodificación especulativa opcional (`speculative: {}`) en E2B, E4B, 12B y 26B mediante el drafter QAT de Google.
+- Entrada de imágenes en la variante 12B a través del embedder de visión encoder-free en bf16, cargado solo cuando se solicita.
+- Gestión selectiva de expertos en 26B-A4B mediante `expertCache: { slots: 64 }`, que mantiene 64 expertos por capa en GPU y carga bajo demanda; los tokens cuyo experto no estaba cargado se recalculan tras cargarlo.
+- Ejecución en navegador (WebGPU), Node (con implementación WebGPU provista) y Deno.
+- Contexto configurable entre la longitud de trozo en uso y el límite posicional declarado (131.072 o 262.144 tokens según variante).
+- No soporta audio en ninguna variante; E2B, E4B y 26B no aceptan imágenes en esta distribución.
+- No se documentan capacidades de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Evaluación de Gemma 4 QAT en navegador: desplegar el contenedor `.krm` sobre WebGPU para medir latencia y calidad de los enteros oficiales de Google sin recuantizar, útil para equipos que validan si el QAT móvil es suficiente para su producto.
-- Prototipado de asistentes de texto en el cliente: con 1,91 GiB para E2B, es viable cargar el modelo en una pestaña y ofrecer generación de texto sin enviar datos a un servidor, siempre que se acepte la falta de validación de calidad documentada.
-- Investigación sobre fidelidad numérica: comparar `i4` (orden de suma de referencia) con `i4-gemvpar` e `i4-fast` para cuantificar cuántos tokens divergen por el redondeo en reducciones paralelas.
-- Benchmarking de kernels WebGPU: usar las fusiones de `i4-fast` (RMS-add, linear-SRQ, activaciones int8 empaquetadas) como carga de trabajo reproducible para evaluar backends y drivers.
-- Distribución de pesos en entornos con ancho de banda limitado: la división en partes numeradas con `sha256` por archivo permite descargas reanudables y verificación en el fetch layer.
-- Docencia y demos de cuantización: ilustrar la diferencia entre QAT fijo, SRQ y recuantización posterior usando un checkpoint real de Google como referencia.
+- Asistentes conversacionales en navegador: el paquete corre sobre WebGPU sin backend Python, con tokenizador y plantilla de chat embebidos, lo que permite desplegar un chat directamente en el cliente sin servidor intermedio.
+- Procesamiento de documentos con imágenes en cliente: la variante 12B acepta imágenes mediante su embedder de visión bf16, adecuada para tareas de descripción o extracción sobre capturas y fotos sin enviar datos a un servidor.
+- Prototipado de pipelines de IA en Node y Deno: la API `chat()` con decodificación incremental facilita integrar generación de texto en herramientas de línea de comandos y servicios edge.
+- Evaluación de Gemma 4 cuantizado sin infraestructura GPU dedicada: al conservar la rejilla q4_0 original, sirve para medir el impacto real de la cuantización QAT en calidad frente a los checkpoints de referencia.
+- Despliegue con memoria GPU limitada en la variante 26B-A4B: `expertCache: { slots: 64 }` permite mantener solo parte de los expertos residentes, a cambio de velocidad de decodificación, para caber en GPUs de gama media.
+- Aceleración de latencia en aplicaciones interactivas: la decodificación especulativa con el drafter QAT reduce el número de pasos de decodificación en E2B, E4B, 12B y 26B, útil en asistentes con requisitos de respuesta rápida.
+- Conversaciones de contexto largo: el loader admite capacidades de hasta 131.072 o 262.144 tokens según variante, lo que habilita resúmenes de documentos extensos o historiales largos sin truncar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento aportado por el autor es una reducción del 42 % en tiempo de decodificación para E4B con `i4-fast` frente a la variante de referencia, medida en una GPU B570. No se han publicado cifras de MMLU, HumanEval, GSM8K ni de calidad de generación.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el tamaño de descarga es de 1,91 GiB (E2B) y 2,85 GiB (E4B), a los que hay que sumar los assets leídos en host (1,14 GiB y 723 MiB respectivamente) y el estado de inferencia.
-- GPU recomendadas: no disponible. El autor cita una Intel B570 como banco de pruebas para la medición de `i4-fast`.
-- GPU de consumo: el diseño WebGPU y los tamaños de 1,91-2,85 GiB sugieren viabilidad en GPUs integradas y de gama media con soporte WebGPU, pero no hay lista de compatibilidad publicada.
-- Opciones de despliegue: exclusivamente el runtime `karume` con backend WebGPU. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado el formato `.krm`.
-- Latencia y throughput: solo el dato relativo de -42 % en decodificación para E4B con `i4-fast` en B570; no hay valores absolutos de tokens por segundo.
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 30,1 GB y cada variante se carga por separado. Los pesos lineales y de embeddings están en int4 empaquetado (q4_0), los expertos del 26B-A4B en f16 por paso y el embedder de visión del 12B en bf16.
+- GPU recomendadas: no disponibles en la información proporcionada. El runtime requiere una implementación de WebGPU, por lo que es aplicable a GPUs con soporte WebGPU en navegador o en Node/Deno.
+- Viabilidad en GPU de consumo: no se especifica; la variante 26B-A4B admite reducir la residencia de expertos en GPU mediante `expertCache`, lo que sugiere que sin esa opción no cabe en GPUs de gama baja.
+- Despliegue: exclusivamente mediante el runtime Karume (librería `karume`, pipeline `gemma4/1`); no es compatible con transformers, vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El prefill se ejecuta en trozos de 768 filas por defecto, ampliable hasta 768 (límite superior del símbolo de trozo en el grafo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Runtime | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| hdae/karume-gemma4-qat (E2B/E4B) | no disponible (E2B y E4B) | no disponible | Karume `.krm` | karume / WebGPU | Apache 2.0 | Hugging Face, 0 descargas |
-| google/gemma-4-E2B-it-qat-mobile-transformers | E2B | no disponible | safetensors (Transformers) | Transformers | Apache 2.0 en el commit base | Hugging Face (oficial) |
-| google/gemma-4-E4B-it-qat-mobile-transformers | E4B | no disponible | safetensors (Transformers) | Transformers | Apache 2.0 en el commit base | Hugging Face (oficial) |
+| Modelo | Parametros | Contexto | Formato | Runtime | Licencia |
+|---|---|---|---|---|---|
+| hdae/karume-gemma4-qat | E2B, E4B, 12B, 26B-A4B | 131.072 / 262.144 | `.krm` (q4_0 QAT) | Karume (WebGPU) | Apache 2.0 |
+| google/gemma-4-12B-it-qat-q4_0-unquantized | 12B | no disponible | safetensors QAT | transformers y afines | Gemma 4 |
+| google/gemma-4-26B-A4B-it-qat-q4_0-unquantized | 26B-A4B (MoE) | no disponible | safetensors QAT | transformers y afines | Gemma 4 |
+| google/gemma-4-E4B-it-qat-q4_0-unquantized | E4B | no disponible | safetensors QAT | transformers y afines | Gemma 4 |
 
-La comparación relevante es contra los checkpoints upstream de los que deriva: mismos pesos cuantizados, pero distinto contenedor, distinto runtime y distinto conjunto de capacidades (el upstream conserva lo que el autor eliminó aquí). No se dispone de datos para comparar con alternativas de otros fabricantes en la misma franja de tamaño.
+La comparación se limita a los checkpoints de origen, ya que no se dispone de datos de rendimiento ni de otros modelos comparables en la información proporcionada. La diferencia principal es el formato y el runtime: Karume exige su propio lector y no es interoperable con el ecosistema transformers.
 
 ## Limitaciones y advertencias
 
-- Conversión experimental: el autor declara explícitamente que la validación amplia de calidad y de contexto largo está incompleta.
-- Divergencia numérica entre CPU y GPU: las reducciones pueden cruzar límites de redondeo y seleccionar tokens distintos; solo `i4` usa el orden de suma de referencia.
-- `i4-fast` requiere soporte de opciones de fusión en el runtime; sin él, no es ejecutable.
-- Sin visión, sin audio y sin MTP: no apto para tareas multimodales ni para decodificación especulativa multi-token.
-- Sin datos publicados de sesgos, alucinación ni evaluación de seguridad en este repositorio; el autor remite a las model cards upstream, que deben leerse antes de usar el modelo.
-- Idiomas soportados no documentados aquí.
-- Licencia: Apache 2.0 según el commit de los checkpoints base, con enlace adicional a la licencia específica de Gemma 4; conviene verificar ambas antes de un uso comercial.
-- No es una release oficial de Google ni está avalada por Google; el nombre Gemma se usa solo para describir el origen de los pesos.
-- Cero descargas y cero likes en el momento de la consulta: sin validación comunitaria.
-- Dependencia de un runtime y formato propietarios (`.krm`), lo que limita la portabilidad frente a GGUF o safetensors.
+- Conversión no oficial: no está afiliada ni respaldada por Google; la licencia declarada es Apache 2.0, pero el enlace de licencia apunta a la licencia de Gemma 4 de Google, lo que conviene verificar antes de uso comercial.
+- No es legible por transformers: usa un contenedor propio con grafo embebido; requiere el runtime Karume y su pipeline `gemma4/1`.
+- Solo texto en E2B, E4B y 26B-A4B: no aceptan imágenes ni audio en esta distribución, aunque los checkpoints originales incluyan torres de visión y audio.
+- Audio no soportado en ninguna variante: el embedder de audio no fue leído durante la conversión.
+- `speculative` no puede combinarse con `expertCache` en 26B-A4B: el drafter solo funciona con todos los expertos residentes en GPU.
+- La caché de expertos introduce recálculo: los tokens cuyo experto no estaba cargado se repiten tras la carga, lo que reduce la velocidad de decodificación.
+- Capacidad de contexto por defecto de 4.096 tokens: para aprovechar los 131.072 o 262.144 tokens declarados hay que configurar el loader explícitamente.
+- Sesgos y alucinaciones: no se documentan en la información disponible; al derivar de Gemma 4 instruct, hereda las características del modelo base, no evaluadas aquí.
+- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
+- Sin datos de benchmarks ni de rendimiento publicados: no es posible validar la calidad tras la conversión frente a los checkpoints originales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hdae/karume-gemma4-qat
-- Checkpoint base E2B: https://huggingface.co/google/gemma-4-E2B-it-qat-mobile-transformers
-- Checkpoint base E4B: https://huggingface.co/google/gemma-4-E4B-it-qat-mobile-transformers
-- Informe técnico de Gemma 4: https://arxiv.org/abs/2607.02770
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Texto de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- [Hugging Face: hdae/karume-gemma4-qat](https://huggingface.co/hdae/karume-gemma4-qat)
+- [google/gemma-4-E2B-it-qat-q4_0-unquantized](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-unquantized)
+- [google/gemma-4-E4B-it-qat-q4_0-unquantized](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-unquantized)
+- [google/gemma-4-12B-it-qat-q4_0-unquantized](https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-unquantized)
+- [google/gemma-4-26B-A4B-it-qat-q4_0-unquantized](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized)
+- [google/gemma-4-E2B-it](https://huggingface.co/google/gemma-4-E2B-it)
+- [Licencia de Gemma 4](https://ai.google.dev/gemma/docs/gemma_4_license)
+- [Pull request #51 de google/gemma-4-E2B-it (corrección de tokens glitch)](https://huggingface.co/google/gemma-4-E2B-it/discussions/51)

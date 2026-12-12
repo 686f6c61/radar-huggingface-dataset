@@ -2,51 +2,48 @@
 
 ## Resumen
 
-semantic-sft es una colección de checkpoints de investigación publicada por el usuario kimgreg en Hugging Face, construida mediante fine-tuning supervisado (SFT) sobre el modelo base LiquidAI/LFM2.5-230M. El proyecto estudia cómo el ajuste supervisado inyecta hechos nuevos (biografías de personas ficticias) en un modelo ya instruido y qué coste tiene ese proceso en las capacidades previas del modelo. No se trata, por tanto, de un modelo listo para producción, sino de un artefacto experimental orientado a analizar los mecanismos y efectos secundarios de la inyección de conocimiento.
+semantic-sft es una colección de checkpoints de investigación publicada por el usuario kimgreg que documenta cómo el ajuste fino supervisado (SFT) inyecta hechos nuevos en un modelo instructivo ya entrenado. El modelo base es LiquidAI/LFM2.5-230M, un transformer de 230 millones de parámetros desarrollado por Liquid AI, y cada checkpoint es una modificación fina de ese modelo entrenada con biografías de personas ficticias para estudiar el fenómeno de inyección de conocimiento y su coste sobre las capacidades previas del modelo.
 
-El repositorio contiene múltiples ejecuciones (runs), cada una organizada en carpetas por época (`<run>/e<epoch>/`) con pesos en bf16, `config.json` y `generation_config.json`, además de un `run-config.json` con la configuración completa y los hashes de los datos. El tamaño del repositorio es de 127,6 GB, lo que refleja la acumulación de numerosos checkpoints intermedios. El modelo base es un transformer de 230 millones de parámetros de Liquid AI, y el tokenizador utilizado es el del modelo original.
+No se trata de un modelo listo para producción: el autor indica explícitamente que es material de investigación, que los hechos son ficticios y que los modelos están degradados a propósito en muchas de las ejecuciones. El repositorio organiza cada experimento en una carpeta por ejecución (`<run>/e<epoch>/`) con los pesos en bf16 y un fichero `run-config.json` que recoge la configuración completa y los hashes de los datos empleados.
 
-La relevancia del proyecto es metodológica: proporciona un conjunto controlado de modelos deliberadamente degradados en muchas de las ejecuciones para estudiar la relación entre la adquisición de hechos nuevos y la pérdida de capacidades (olvido catastrófico, alineación, robustez). El autor advierte explícitamente de que los hechos son ficticios y de que los modelos no deben usarse en producción.
+Por su tamaño (230M parámetros) y su naturaleza experimental, resulta relevante para quienes investigan dinámicas de olvido catastrófico, edición de conocimiento y alineación mediante SFT en modelos pequeños, más que como base para aplicaciones reales. El repositorio ocupa 770,2 GB, lo que refleja la acumulación de múltiples checkpoints por época y ejecución.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de LiquidAI/LFM2.5-230M) |
-| Parámetros totales | 230 M (modelo base) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (heredada de LiquidAI/LFM2.5-230M) |
+| Parametros totales | 230 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (checkpoints publicados en bf16) |
+| Tipos de cuantizacion | pesos publicados en bf16; no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | safetensors (bf16) |
+| Licencia | LFM Open License v1.0 (lfm1.0, "other") |
+| Formato de pesos | safetensors (bf16), con config.json y generation_config.json por checkpoint |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde al modelo LiquidAI/LFM2.5-230M, un transformer de 230 millones de parámetros. Los checkpoints de semantic-sft son modificaciones fine-tuned de ese modelo base mediante SFT sobre un dataset de biografías de personas ficticias, con el objetivo de medir la inyección de hechos nuevos. Cada ejecución dispone de checkpoints por época (por ejemplo, `e20`), lo que permite trazar la evolución del conocimiento inyectado y del deterioro de capacidades a lo largo del entrenamiento. El `run-config.json` de cada ejecución documenta todos los hiperparámetros y los hashes de los datos, lo que facilita la reproducibilidad.
+La arquitectura subyacente es la de LiquidAI/LFM2.5-230M, un transformer decoder-only de 230 millones de parámetros del que no se detallan en la información disponible ni la composición del corpus original ni la ventana de contexto. Los checkpoints de semantic-sft son ajustes finos supervisados de ese modelo base, entrenados sobre biografías de personas ficticias con el objetivo de medir cuánto conocimiento nuevo se inyecta y qué degradación provoca en las capacidades previas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni sobre el uso de RLHF o DPO. El autor indica que muchas de las ejecuciones producen modelos degradados de forma intencionada, lo que sugiere que el proyecto explora deliberadamente regímenes de entrenamiento agresivos o mal calibrados para estudiar sus efectos. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+Cada ejecución se guarda en una carpeta propia con subcarpetas por época (`<run>/e<epoch>/`) y un `run-config.json` que contiene todos los hiperparámetros y los hashes de los datos, lo que permite reproducir el experimento. No se especifican en la model card el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; el autor señala únicamente que en muchas ejecuciones el modelo se degrada de forma deliberada. La carga se realiza con `AutoModelForCausalLM.from_pretrained("kimgreg/semantic-sft", subfolder="<run>/e20")`, reutilizando el tokenizador del modelo base.
 
 ## Capacidades
 
-- Generación de texto condicionada por instrucciones, heredada del modelo base LFM2.5-230M.
-- Inyección de hechos nuevos: los checkpoints incorporan biografías ficticias de personas, lo que permite estudiar la memorización y recuperación de información inyectada.
-- Evaluación del olvido catastrófico: al comparar checkpoints por época se puede medir la degradación de capacidades previas.
-- Capacidades de razonamiento, código, matemáticas, visión o audio: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Modo thinking, visión o audio: no disponible.
+- Generación de texto y respuesta a instrucciones heredadas del modelo base LFM2.5-230M.
+- Inyección controlada de hechos nuevos (biografías ficticias) para estudiar retención de conocimiento tras SFT.
+- Evaluación de olvido catastrófico y degradación de capacidades por época de entrenamiento.
+- Reproducibilidad experimental mediante `run-config.json` con hiperparámetros y hashes de datos.
+- Carga selectiva de checkpoints por ejecución y época mediante el parámetro `subfolder`.
+- No se documentan tool calling, capacidades de agente, multilingüismo específico, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Investigación sobre inyección de conocimiento: usar los checkpoints por época para analizar cómo se codifica y recupera un hecho nuevo a lo largo del entrenamiento, comparando la precisión factual en cada checkpoint.
-- Estudio del olvido catastrófico: evaluar el modelo base frente a los checkpoints fine-tuned en tareas estándar (comprensión lectora, generación) para cuantificar la pérdida de capacidades asociada al SFT.
-- Análisis de robustez y alineación: los modelos degradados intencionadamente permiten estudiar cómo el SFT agresivo afecta a la coherencia y a la seguridad de las respuestas.
-- Reproducibilidad de experimentos: el `run-config.json` con hashes de datos e hiperparámetros permite replicar las ejecuciones y auditar la metodología.
-- Docencia y formación: servir como ejemplo práctico de los riesgos del fine-tuning sobre modelos pequeños y de la necesidad de evaluar más allá de la tarea objetivo.
-- Benchmarking de metodologías de evaluación de conocimiento factual: comparar distintas métricas (exact match, F1, evaluación por LLM juez) sobre los hechos ficticios inyectados.
-- Estudio de la relación entre tamaño de modelo y retención de hechos: al ser un modelo de 230 M, sirve como punto de comparación frente a modelos mayores en experimentos de inyección de conocimiento.
+- Estudio de inyección de conocimiento: comparar checkpoints de distintas épocas (`e1`, `e20`, etc.) para medir cuántos hechos ficticios retiene el modelo y en qué punto aparecen interferencias con el conocimiento previo.
+- Análisis de olvido catastrófico: evaluar el modelo base frente a los checkpoints ajustados en tareas estándar para cuantificar la degradación provocada por el SFT sobre biografías.
+- Reproducción de experimentos de SFT: el `run-config.json` con hashes de datos e hiperparámetros permite replicar cada ejecución y auditar la metodología.
+- Investigación sobre edición de conocimiento en modelos pequeños: usar los 230M parámetros para iterar rápidamente y extrapolar conclusiones a modelos mayores con menor coste computacional.
+- Docencia y formación: servir como ejemplo práctico de cómo se estructura un repositorio de checkpoints experimentales con separación por ejecución y época.
+- Desarrollo de metodologías de evaluación de fidelidad factual: emplear las biografías ficticias como conjunto de prueba para medir alucinación inducida frente a conocimiento inyectado.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +51,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 0,5 GB para los pesos (230 M de parámetros × 2 bytes), más overhead de activaciones y contexto.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,25 GB; en 4 bits, alrededor de 0,15 GB (estimaciones teóricas, no verificadas en la información disponible).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; también CPU para inferencia en lotes pequeños.
-- Cabe holgadamente en GPU consumer, incluidos portátiles con 6-8 GB de VRAM.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained` y `subfolder="<run>/e20"`; compatible potencialmente con llama.cpp, Ollama o vLLM si se convierte el checkpoint, aunque no se documenta soporte explícito.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 230M parámetros en bf16, aproximadamente 0,5 GB de pesos; en fp32, alrededor de 1 GB. La VRAM real depende de la longitud de contexto y del tamaño de lote.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente para el modelo base; para barridos sobre múltiples checkpoints conviene una A100 o H100 por throughput agregado.
+- Cabe holgadamente en GPU consumer, incluso en tarjetas con 8 GB de VRAM.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM.from_pretrained` y `subfolder`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI para estos checkpoints.
+- Latencia y throughput estimados: no disponibles. El repositorio completo ocupa 770,2 GB, por lo que el almacenamiento, y no la VRAM, es el principal requisito de infraestructura.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| semantic-sft (kimgreg) | 230 M | no disponible | LFM Open License v1.0 | Hugging Face | Checkpoints de investigación, degradados intencionadamente en muchas ejecuciones |
-| LiquidAI/LFM2.5-230M | 230 M | no disponible | LFM Open License v1.0 | Hugging Face | Modelo base instruido, punto de partida del fine-tuning |
-| Otros modelos de ~230 M (p. ej., SmolLM2-135M, Qwen2.5-0.5B) | 135-500 M | variable | variable | Hugging Face | Alternativas de tamaño similar para tareas de generación; no comparables directamente por falta de benchmarks en la información disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| kimgreg/semantic-sft | 230M (base) | no disponible | LFM Open License v1.0 | Hugging Face, checkpoints por ejecución y época |
+| LiquidAI/LFM2.5-230M | 230M | no disponible | LFM Open License v1.0 | Hugging Face, modelo base instructivo |
+| Otros modelos de ~230M para investigación de SFT | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento que permitan una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparado con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de investigación: el autor advierte de que los hechos son ficticios y de que los modelos están degradados intencionadamente en muchas ejecuciones; no debe usarse en producción.
-- Riesgo elevado de alucinación y de respuestas incoherentes, especialmente en los checkpoints más avanzados por época.
-- Sesgos conocidos: no documentados en la información disponible.
-- Limitaciones de contexto e idioma: no documentadas.
-- Licencia LFM Open License v1.0: es necesario revisar sus términos para cualquier uso, incluso no comercial; se distribuye como "other" en los metadatos de Hugging Face.
-- El repositorio ocupa 127,6 GB, lo que implica un coste de almacenamiento y descarga considerable si se quieren todos los checkpoints.
-- No se proporciona tokenizador propio: debe usarse el del modelo base LiquidAI/LFM2.5-230M.
-- Ausencia de benchmarks publicados: no es posible evaluar su rendimiento de forma objetiva sin ejecutar evaluaciones propias.
+- Modelo exclusivamente de investigación: el autor advierte que los hechos inyectados son ficticios y que muchas ejecuciones están degradadas a propósito.
+- No apto para producción: no hay garantías de calidad, fidelidad factual ni estabilidad entre checkpoints.
+- Riesgo elevado de alucinación: el entrenamiento con biografías ficticias puede provocar que el modelo genere datos inventados con aparente seguridad.
+- Posible olvido catastrófico: la degradación deliberada en varias ejecuciones implica pérdida de capacidades del modelo base.
+- Licencia LFM Open License v1.0: es necesario revisar sus términos antes de cualquier uso comercial, aunque el propósito declarado es la investigación.
+- Idiomas soportados no documentados; se desconoce el comportamiento multilingüe de los checkpoints.
+- Longitud de contexto no especificada, lo que impide planificar despliegues con ventanas largas.
+- Tamaño del repositorio (770,2 GB): requiere almacenamiento considerable y descargas selectivas por subcarpeta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kimgreg/semantic-sft
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-230M
-- Licencia LFM Open License v1.0: disponible en el archivo `LICENSE` del repositorio
+- Licencia LFM Open License v1.0: incluida en el repositorio como `LICENSE`
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

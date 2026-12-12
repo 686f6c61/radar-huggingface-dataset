@@ -2,91 +2,88 @@
 
 ## Resumen
 
-Esta ficha describe un modelo derivado de la familia Qwen3.8-27B, publicado por el usuario esatapedico como una conversión GGUF de bajo presupuesto del tune comunitario «TWIN-TURBO Fable Cold Fusion 709-L Uncensored» de DavidAU. El modelo base es un transformer denso de 27B de parámetros con arquitectura híbrida declarada (Gated DeltaNet más Gated Attention), torre de visión nativa y una ventana de contexto nativa de 262.144 tokens. La versión que nos ocupa es una cuantización NVFP4 (tipo GGML 40) del backbone de 448 tensores, sin cabeza MTP de decodificación especulativa, pensada para servir el modelo en una única GPU Blackwell de 16 GB de VRAM.
+Este repositorio contiene dos cuantizaciones GGUF de bajo presupuesto del modelo DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-L-Uncensored, un ajuste fino de la clase 709-L sobre una base Qwen3.8-27B. El autor, esatapedico, publica estas variantes como los miembros mas ligeros de una familia NVFP4, con el objetivo declarado de que usuarios con una sola GPU Blackwell de 16 GB de VRAM puedan servir el modelo. La arquitectura subyacente es un transformer denso hibrido de 26.896 millones de parametros (26,9B) que combina Gated DeltaNet con Gated Attention, incorpora una torre de vision nativa y declara una longitud de contexto nativa de 262.144 tokens.
 
-El problema que resuelve es de despliegue: el backbone NVFP4 nativo ocupa un espacio reducido y permite ejecutar un modelo de 27B en hardware de consumo, a costa de sacrificar precisión en la cabeza de salida y en los embeddings. El repositorio contiene dos f Ficheros: BUDGET (14,72 GB, lm_head Q3_K y token_embd Q2_K) y STARVED (14,59 GB, ambos en Q2_K). Ambos comparten el mismo backbone NVFP4 byte a byte, con 64 capas y sin bloque MTP (`nextn_predict_layers=0`).
+La caracteristica tecnica central es que ambos ficheros comparten una columna vertebral NVFP4 nativa de 448 tensores, identica byte a byte con el resto de la familia, y difieren unicamente en la precision del lm_head y del token embedding. Respecto a las variantes superiores, se ha eliminado el cabezal MTP (multi-token prediction) y se han fijado los tensores restantes a los tipos mas pequenos, de modo que no hay decodificacion especulativa. El resultado son ficheros de unos 14,6-14,7 GB que caben en tarjetas consumer de 16 GB.
 
-La relevancia actual es doble: por un lado, demuestra la viabilidad de servir modelos multimodales de 27B con contexto largo en tarjetas de 16 GB; por otro, es un ejemplo de la fragilidad del ecosistema de tunes comunitarios, donde la model card mezcla afirmaciones de rendimiento («TWIN-TURBO», «709-L», «Cold Fusion») con ingeniería real de cuantización. El número de descargas (570) y likes (1) indica una adopción marginal, y conviene tratar las capacidades declaradas con cautela hasta verificarlas.
+El modelo base es un tune "uncensored" (sin censura) del autor DavidAU, con licencia Apache 2.0. La relevancia actual reside en la combinacion de contexto muy largo, vision y un formato NVFP4 optimizado para Blackwell en un tamano que cabe en una unica GPU consumer, aunque con concesiones claras de precision en las capas de salida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso híbrido declarado: Gated DeltaNet + Gated Attention; 64 capas; torre de visión nativa; sin cabeza MTP |
-| Parametros totales | 26.895.998.720 (~26,9B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativos (declarado) |
-| Tipos de cuantizacion | NVFP4 nativo (GGML tipo 40, W4A16) en backbone; BUDGET: lm_head Q3_K + token_embd Q2_K; STARVED: lm_head Q2_K + token_embd Q2_K |
-| Idiomas soportados | en, multilingual (sin lista detallada) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (1.107 tensores por fichero; 448 tensores NVFP4 + 657 F32 de normas, escalas y puertas + 2 tensores de cabeza) |
+| Arquitectura | Transformer denso hibrido: Gated DeltaNet + Gated Attention, con torre de vision nativa |
+| Parametros totales | 26.895.998.912 (26,9B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens nativos |
+| Tipos de cuantizacion | NVFP4 (W4A16) en la columna vertebral; lm_head en Q3_K (BUDGET) o Q2_K (STARVED); token embedding en Q2_K; normas, escalas y gates en F32 |
+| Idiomas soportados | Ingles y multilingue (segun etiquetas del autor) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (dos ficheros: BUDGET y STARVED) |
 
 ## Arquitectura y entrenamiento
 
-La model card declara una arquitectura híbrida de 27B densos con Gated DeltaNet y Gated Attention, 64 capas, torre de visión nativa y contexto de 262.144 tokens. Es una arquitectura de atención lineal combinada con atención clásica, orientada a reducir el coste de memoria del contexto largo. El modelo original (DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-L-Uncensored) es un tune comunitario sobre Qwen3.8-27B, con un ajuste «709-L» y etiqueta «Uncensored»; no se documentan en la información disponible ni el número de tokens de entrenamiento, ni la composición del dataset, ni si hubo RLHF o DPO.
+El modelo base es un ajuste de clase 709-L sobre Qwen3.8-27B, descrito por el autor como un hibrido denso que alterna capas de Gated DeltaNet (atencion lineal con estado recurrente) y capas de Gated Attention clasica, con 64 capas en total y una torre de vision nativa. La longitud de contexto nativa declarada es de 262.144 tokens. El proceso de cuantizacion descrito en la model card parte del modelo BF16, que se autocaustiza a NVFP4 con tensores comprimidos (W4A16, sin calibracion), manteniendo en BF16 el lm_head, el cabezal MTP y las capas de vision y atencion lineal durante esa fase; despues se convierte el checkpoint NVFP4 a GGUF y se construyen los ficheros finales sobre la columna vertebral compartida.
 
-El proceso de cuantización sí está detallado: auto-cuantización del base BF16 a NVFP4 con tensores comprimidos (W4A16, todas las capas lineales, visión, atención lineal, lm_head y MTP en BF16, sin calibración), conversión a GGUF y construcción de cada fichero sobre el backbone NVFP4 compartido, variando solo la precisión de lm_head y token_embd. Se eliminaron los 15 tensores MTP, dejando 1.107 tensores por fichero con `block_count=64` y `nextn_predict_layers=0`. La innovación destacable es la preservación byte a byte del backbone NVFP4 (verificada por SHA-256 por tensor) y la eliminación de la cabeza de decodificación especulativa para liberar VRAM. No hay decodificación especulativa en estas variantes.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La innovacion destacable de esta publicacion no esta en el entrenamiento sino en el empaquetado: la columna vertebral NVFP4 de 448 tensores se preserva identica byte a byte en toda la familia, se eliminan los 15 tensores del bloque MTP (dejando `block_count` 64 y `nextn_predict_layers` 0) y se fijan los tensores de cabeza a los tipos mas pequenos. Cada fichero contiene 1.299 tensores: los 448 del backbone NVFP4, 849 tensores F32 de normas, escalas y gates (657 originales mas 192 companeros `.scale` anadidos en la rerelease del 11 de diciembre de 2026) y los dos tensores de cabeza. Al no incluir cabezal MTP no hay decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con plantilla de chat corregida para tool calling (actualizaciones del 12 y 15 de septiembre de 2026).
-- Razonamiento en modo «reasoning»: el autor recomienda temperatura 0,6-0,7 para tool calling en modo razonamiento; el modo instruct para tool calling se describe como pobre.
-- Tool calling / function calling: soportado con la plantilla corregida (preserva `tool_calls`, guardas del escáner `REASON` y guarda de argumentos de tipo string).
-- Visión multimodal: torre de visión nativa, con proyector de visión de Qwen3.8 emparejado; la plantilla corrige el renderizado de tokens de visión en mensajes de imagen y vídeo.
-- Capacidades multilingües: declaradas (en, multilingual), sin lista de idiomas ni evaluación.
-- Contexto largo: ventana nativa de 262.144 tokens, útil para documentos extensos y conversaciones largas.
-- Sin decodificación especulativa: estas variantes no incluyen la cabeza MTP, por lo que no hay «draft-mtp» ni aceleración por drafter.
+- Generacion de texto conversacional multi-turno con ventana de contexto nativa de 262.144 tokens.
+- Razonamiento y modo de razonamiento explicito (el autor recomienda modo reasoning con temperatura 0,6-0,7 para tool calling).
+- Tool calling y function calling, con plantilla de chat corregida en septiembre de 2026 (preserva `tool_calls`, guardas del escaner de razonamiento y guarda de argumentos de tipo string). El propio autor advierte que el tool calling en modo instruct sigue siendo pobre.
+- Capacidades multimodales: torre de vision nativa compatible con el proyector de vision original de Qwen3.8; la plantilla corregida renderiza tokens de vision para mensajes de imagen y video.
+- Soporte multilingue segun las etiquetas del autor (ingles y multilingue).
+- Modelo sin censura (uncensored): el ajuste base reduce los rechazos en contenido sensible.
+- Sin decodificacion especulativa: al haberse eliminado el cabezal MTP, no se beneficia del camino `draft-mtp` de llama.cpp.
 
 ## Casos de uso
 
-- Asistente conversacional local en GPU de 16 GB: con 14,6-14,7 GB de pesos, el modelo cabe en una RTX 5080/5070 Ti de 16 GB o en una GPU Blackwell de 16 GB, permitiendo un chatbot privado sin depender de la nube. Adecuado por el tamaño ajustado y la ventana de 262.144 tokens.
-- Análise de documentos largos: contratos, informes o transcripciones de hasta cientos de miles de tokens caben en el contexto nativo; útil para resumen, extracción de entidades y preguntas sobre el documento.
-- Automatización de atención al cliente: conversaciones multi-turno con historial largo gracias al contexto extendido; requiere validar la calidad del tune «Uncensored» antes de producción.
-- Procesamiento de imágenes en pipelines internos: la torre de visión nativa permite describir capturas, extraer texto de imágenes o clasificar contenido visual, con la plantilla multimodal corregida.
-- Tool calling en agentes locales: integración con APIs internas mediante function calling en modo razonamiento; útil para prototipos de agentes que ejecutan acciones acotadas.
-- Experimentación e investigación: banco de pruebas para estudiar el impacto de cuantizar la cabeza de salida (Q3_K frente a Q2_K) y la eliminación de MTP en la calidad de salida, con backbone idéntico y comparación controlada.
-- Despliegue en entornos con restricciones de privacidad: inferencia totalmente local con llama.cpp, sin enviar datos a terceros, para datos sensibles que no pueden salir de la organización.
+- Procesamiento de documentos largos en una sola GPU de 16 GB: con 262.144 tokens de contexto nativo, el modelo puede ingerir informes completos, expedientes o bases de codigo y responder preguntas sobre ellos sin fragmentacion, algo poco habitual en modelos que caben en VRAM consumer.
+- Asistente conversacional con vision en estacion de trabajo local: la torre de vision permite describir capturas, diagramas o fotogramas de video; combinado con el contexto largo, sirve para analizar series de imagenes con su transcripcion asociada.
+- Tool calling en pipelines de automatizacion: con la plantilla corregida y modo reasoning a temperatura 0,6-0,7, puede invocar funciones para consultar APIs, bases de datos o sistemas de ficheros en flujos de agentes de varios pasos.
+- Generacion de codigo y explicacion tecnica: el modelo base Qwen3.8 tiene buen desempeno en codigo; esta variante permite ejecutarlo en local para autocompletado, revision de parches o generacion de tests sin enviar codigo a servicios externos.
+- Investigacion sobre modelos sin censura: util para estudiar comportamiento, sesgos y robustez de modelos con rechazos reducidos en entornos controlados, con la advertencia de que la licencia Apache 2.0 no exime de responsabilidad sobre el contenido generado.
+- Despliegue edge o en portatiles con GPU Blackwell de 16 GB: los ficheros de 14,6-14,7 GB permiten servir el modelo con llama.cpp en una unica tarjeta consumer, por ejemplo para prototipos offline o entornos con requisitos de privacidad estrictos.
+- Evaluacion comparativa de cuantizaciones: al compartir backbone byte a byte con los niveles MTP de la familia, estos ficheros sirven para medir el impacto aislado de la precision del lm_head (Q3_K frente a Q2_K) y de la ausencia de decodificacion especulativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones numéricricas con otras variantes; solo afirma que existen «accuracy trade-offs» frente a los niveles MTP superiores, sin cuantificarlos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,59 GB (STARVED) a 14,72 GB (BUDGET) solo para pesos; hay que sumar KV cache y overhead del runtime, por lo que en una tarjeta de 16 GB el margen es estrecho y conviene limitar la longitud de contexto efectiva.
-- GPU recomendadas: tarjetas Blackwell de 16 GB (RTX 5080, RTX 5070 Ti, RTX 5070, según VRAM); el autor menciona específicamente «single-16GB Blackwell card» y sm_120. En Ampere/Ada de 16 GB (RTX 4080, 4070 Ti Super) la viabilidad depende del soporte NVFP4 del build de llama.cpp.
-- Cabe en GPU de consumo: sí, en modelos de 16 GB de VRAM con soporte NVFP4; no cabe en tarjetas de 8-12 GB.
-- Opciones de despliegue: llama.cpp reciente con soporte NVFP4 (tipo GGML 40), sin ruta `draft-mtp`; Ollama u otros runners solo si su build subyacente soporta NVFP4. vLLM y TGI no están confirmados para este formato.
-- Latencia y throughput: no disponibles; no se publican medidas. La ausencia de MTP implica renunciar a la aceleración por decodificación especulativa de los niveles superiores de la familia.
+- VRAM estimada: los ficheros pesan 14,72 GB (BUDGET) y 14,59 GB (STARVED); con overhead de contexto y cache KV, el objetivo declarado es una unica GPU Blackwell de 16 GB de VRAM. Contextos cercanos a los 262.144 tokens requeriran VRAM adicional significativa para la cache KV.
+- GPU recomendadas: tarjetas Blackwell (sm_120) de 16 GB, como la RTX 5070 Ti o la RTX 5080; el soporte NVFP4 esta ligado a esta generacion. En GPUs sin soporte NVFP4 nativo el rendimiento sera mucho menor o la carga fallara.
+- Cabe en GPU consumer: si, en el segmento Blackwell de 16 GB; no esta pensado para GPUs de generaciones anteriores ni para tarjetas con menos de 16 GB.
+- Opciones de despliegue: llama.cpp con soporte NVFP4 (builds posteriores al PR #28898, segun la model card); no requiere el camino `draft-mtp` al haberse eliminado el cabezal MTP. No se mencionan otros motores (vLLM, TGI, Ollama) en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (BUDGET/STARVED) | ~26,9B | 262.144 | NVFP4 + Q2/Q3 en cabezas, GGUF | apache-2.0 | Hugging Face, 570 descargas |
-| DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-L-Uncensored (base) | ~26,9B | 262.144 | BF16 / NVFP4 con MTP | apache-2.0 (según repo derivado) | Hugging Face |
-| esatapedico/…-NVFP4-GGUF (familia MTP) | ~26,9B | 262.144 | NVFP4 con cabeza MTP | apache-2.0 | Hugging Face |
-| Qwen3.8-27B original (referencia de arquitectura) | ~27B | 262.144 (declarado) | BF16 y múltiples GGUF | no disponible en esta información | Hugging Face |
+| Este modelo (BUDGET / STARVED) | 26,9B denso | 262.144 | NVFP4 + cabezas Q3_K/Q2_K | Apache 2.0 | GGUF en Hugging Face |
+| Familia MTP de esatapedico (NVFP4-GGUF) | 26,9B denso | 262.144 | NVFP4 con cabezal MTP | Apache 2.0 | GGUF en Hugging Face |
+| DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-L-Uncensored (base) | 26,9B denso | 262.144 | BF16 (referencia) | Apache 2.0 | Hugging Face |
 
-La comparación con modelos de otras familias (Llama, Mistral, Gemma) no está disponible en la información proporcionada; no se dispone de datos de rendimiento para establecer una comparativa numérica fiable.
+La comparativa se limita a las variantes de la misma familia descritas en la informacion disponible; no se han proporcionado datos de rendimiento que permitan comparar con modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: no hay evaluación publicada; los tunes comunitarios «Uncensored» suelen reducir el filtrado y aumentar la probabilidad de contenido no verificado.
-- Pérdida de precisión: lm_head en Q3_K (BUDGET) o Q2_K (STARVED) y token_embd en Q2_K degradan la calidad de salida frente al base BF16; el autor reconoce «accuracy trade-offs» sin cuantificarlos.
-- Sin decodificación especulativa: la eliminación de la cabeza MTP reduce el rendimiento en tokens por segundo respecto de los niveles MTP de la familia.
-- Contexto efectivo limitado por VRAM: aunque el contexto nativo es de 262.144 tokens, en 16 GB de VRAM el KV cache reduce drásticamente la longitud utilizable; hay que ajustar `n_ctx` a la memoria disponible.
-- Tool calling frágil: el propio autor indica que el modo instruct para tool calling «stays poor» y recomienda modo razonamiento con temperatura 0,6-0,7; no apto para producción crítica sin validación.
-- Idiomas: solo se declaran en y multilingual, sin lista ni evaluación; el rendimiento en castellano no está verificado.
-- Licencia: apache-2.0 permite uso comercial, pero el modelo base es un tune comunitario cuya procedencia y términos conviene revisar; la licencia del Qwen3.8 original no se detalla en la información disponible.
-- Madurez del ecosistema: depende de builds de llama.cpp con soporte NVFP4 (tipo GGML 40) y sm_120; en hardware no Blackwell o runners sin soporte, el modelo puede no cargar.
-- Trazabilidad: el repositorio mezcla etiquetas y afirmaciones de rendimiento no verificadas; tratar la model card como material de referencia, no como especificación validada.
+- Precision reducida en las capas de cabeza: el lm_head en Q3_K (BUDGET) o Q2_K (STARVED) y el token embedding en Q2_K introducen perdida de calidad respecto a los niveles MTP de la familia; el propio autor reconoce concesiones de precision.
+- Sin decodificacion especulativa: al eliminar el cabezal MTP se renuncia a la aceleracion por speculative decoding, lo que reduce el throughput frente a las variantes MTP.
+- Tool calling en modo instruct pobre segun el autor; se recomienda modo reasoning con temperatura 0,6-0,7.
+- Dependencia de hardware: el backbone NVFP4 requiere GPU Blackwell (sm_120) y builds recientes de llama.cpp con soporte NVFP4; no es portable a GPUs sin esa capacidad.
+- Modelo sin censura: el ajuste base reduce los rechazos, lo que aumenta el riesgo de generar contenido danino, sesgado o inexacto; requiere filtros y supervision en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como todo modelo generativo, puede producir afirmaciones falsas con aparente seguridad.
+- Idiomas: las etiquetas declaran ingles y multilingue, pero no se especifica la cobertura ni la calidad por idioma; el castellano no esta verificado.
+- Licencia Apache 2.0: permite uso comercial, pero no exime del cumplimiento normativo sobre el contenido generado ni de las politicas de la plataforma de despliegue.
+- Fechas y versiones: el repositorio ha tenido varias rereleases (12 y 15 de septiembre y 11 de diciembre de 2026) que cambian la plantilla de chat y anaden tensores de escala; conviene verificar los SHA-256 publicados antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/esatapedico/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-L-Uncensored-NVFP4-BUDGET-GGUF
+- Repositorio Hugging Face: https://huggingface.co/esatapedico/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-L-Uncensored-NVFP4-BUDGET-GGUF
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-L-Uncensored
 - Familia NVFP4 con MTP: https://huggingface.co/esatapedico/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-L-Uncensored-NVFP4-GGUF
 - Sitio del autor: https://www.esatapedico.com
-- llama.cpp (soporte NVFP4): no se proporciona enlace específico en la información disponible
-- Papers, blogs y demos adicionales: no disponibles en la información proporcionada

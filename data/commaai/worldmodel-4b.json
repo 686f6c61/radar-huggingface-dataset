@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Learning to Drive from a World Model - arXiv.org",
-      "url": "https://arxiv.org/html/2504.19077v1",
-      "snippet": "In order to make the World Model independent of the Vehicle Model described in 2.3, we consider the actions (desired curvature and acceleration) to be implicitly deducible from the vehicle&#x27;s poses (p 1, p 2,, p T) $(p1,p2,…,pT)$ and the Vehicle Model."
-    },
-    {
-      "title": "GitHub - commaai/commavq: A dataset of 100,000 minutes of driving video ...",
-      "url": "https://github.com/commaai/commavq",
-      "snippet": "A world model is a model that can predict the next state of the world given the observed previous states and actions. World models are essential to training all kinds of intelligent agents, especially self-driving models. commaVQ contains: encoder/decoder models used to heavily compress driving scenes a world model trained on 3,000,000 minutes of driving videos a dataset of 100,000 minutes of ..."
-    },
-    {
-      "title": "GPT World Model | commaai/commavq | DeepWiki",
-      "url": "https://deepwiki.com/commaai/commavq/6-gpt-world-model",
-      "snippet": "GPT World Model Relevant source files This technical document describes the world model component of the commaVQ system, which uses a GPT-based architecture to predict future states in driving videos. For information about the VQ-VAE encoding and decoding system, see VQ-VAE System. Overview The GPT World Model in commaVQ is a predictive neural network that learns to model the dynamics of ..."
-    },
-    {
-      "title": "openpilot 0.11: The World Model Release, Explained",
-      "url": "https://commaguide.com/openpilot-011-world-model-release/",
-      "snippet": "The world model release, in plain English Openpilot 0.11 changed how comma trained its driving model, reduced comma four&#x27;s parked power use, and refined its interface."
-    },
-    {
-      "title": "comma.ai · GitHub",
-      "url": "https://github.com/commaai",
-      "snippet": "Building the Android of self-driving cars. comma.ai has 161 repositories available. Follow their code on GitHub."
-    }
-  ]
+  "sources": []
 }

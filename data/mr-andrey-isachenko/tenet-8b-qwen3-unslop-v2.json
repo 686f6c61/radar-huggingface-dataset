@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Qwen3-Unslop-v2",
   "created_at": "2026-11-20T16:04:16.000Z",
-  "updated_at": "2026-12-09T09:40:08.000Z",
+  "updated_at": "2026-12-11T10:42:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8167,
+  "downloads_30d": 8205,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",

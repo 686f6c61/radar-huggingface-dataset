@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Llama-3.1-70B-Instruct-RTN-W4A16-PTQ-LSS es un checkpoint de investigación publicado por el usuario Sultang116 en Hugging Face: una cuantización post-entrenamiento (PTQ) del modelo meta-llama/Llama-3.1-70B-Instruct de Meta, aplicada con el método RTN (round-to-nearest, sin calibración) en modo weight-only de 4 bits con activaciones en 16 bits (W4A16). No se trata de un modelo nuevo ni de un fine-tune, sino de una versión comprimida del Llama 3.1 70B Instruct original, pensada para estudiar cómo afecta la cuantización al comportamiento de los LLM en tareas de simulación social (predicción de respuestas a encuestas y de efectos de tratamiento).
+Llama-3.1-70B-Instruct-RTN-W4A16-PTQ-LSS es un checkpoint cuantizado del modelo meta-llama/Llama-3.1-70B-Instruct, publicado por el usuario Sultang116. Se trata de una cuantizacion post-entrenamiento (PTQ) de solo pesos con precision de 4 bits para los pesos y 16 bits para las activaciones (W4A16), aplicada mediante el metodo RTN (round-to-nearest, sin calibracion). El checkpoint forma parte de una coleccion controlada denominada PTQ-LSS, construida para estudiar como la cuantizacion afecta al comportamiento de modelos de lenguaje usados en simulacion social.
 
-El interés del checkpoint es metodológico: sirve como artefacto reproducible dentro de un estudio comparativo de PTQ (RTN, GPTQ y AWQ a 8 y 4 bits) frente al modelo base en bfloat16. El autor documenta de forma inusualmente rigurosa la receta de cuantización, las huellas SHA-256 de los ficheros y la pérdida de calidad medida en perplejidad, lo que lo convierte en un recurso útil para quien investigue el impacto de la cuantización agresiva en modelos de 70B.
+El modelo base es el Llama 3.1 70B Instruct de Meta, un transformer denso con 70 mil millones de parametros y una ventana de contexto de 128.000 tokens. Esta version cuantizada reduce el espacio de almacenamiento a aproximadamente 39,5 GB en el repositorio, lo que facilita su despliegue en infraestructura mas modesta que la requerida por el modelo en bfloat16.
 
-La relevancia práctica es limitada: la propia model card lo declara como checkpoint de investigación "no ajustado ni evaluado para otros usos", y la degradación de perplejidad registrada (+49,98 % en WikiText-2) es muy elevada para un uso en producción. Está pensado para ejecutarse con vLLM y el kernel Marlin sobre hardware con suficiente memoria.
+Su relevancia es fundamentalmente metodologica: no es un modelo afinado para produccion, sino una celda de un diseno experimental en el que la cuantizacion se trata como variable independiente. La model card reporta explicitamente una degradacion de perplejidad del +49,98% frente al modelo base en bfloat16, un dato critico para cualquiera que considere usar este checkpoint fuera del contexto de investigacion para el que fue creado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), pesos cuantizados W4A16 |
-| Parametros totales | 11.193.820.256 (según safetensors del repo; el modelo base es de 70B, el recuento refleja los tensores empaquetados en 4 bits) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 soporta 128K tokens) |
-| Tipos de cuantizacion | W4A16: pesos int4, group size 128, simétrico, observer memoryless_minmax; activaciones bfloat16; lm_head excluido (bfloat16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (Llama 3.1), pesos cuantizados W4A16 |
+| Parametros totales | 11.193.820.256 (segun safetensors del repo cuantizado); el modelo base tiene 70B |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base Llama 3.1 70B Instruct) |
+| Tipos de cuantizacion | W4A16: pesos int4 con group size 128, simetrico, observer memoryless_minmax; activaciones en bfloat16; lm_head excluida (bf16) |
+| Idiomas soportados | No disponible en la model card (el modelo base Llama 3.1 soporta oficialmente 8 idiomas: ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
 | Licencia | Llama 3.1 Community License |
-| Formato de pesos | safetensors con compressed-tensors (pack-quantized) |
+| Formato de pesos | safetensors en formato compressed-tensors `pack-quantized` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Llama 3.1 70B Instruct de Meta: un transformer decoder-only denso con atención por grupos (GQA) y RoPE, entrenado originalmente con un pipeline que incluye preentrenamiento masivo, ajuste supervisado y optimización por preferencias (RLHF/DPO). Sobre ese checkpoint (revisión 1605565b47bb9346c5515c34102e054115b4f98b) el autor aplica únicamente cuantización post-entrenamiento; no hay entrenamiento adicional ni calibración de datos.
+La arquitectura subyacente es la de Llama 3.1 70B Instruct: un transformer decoder-only denso con atencion por cabezas agrupadas (GQA) y RoPE, entrenado por Meta con un corpus multimillonario de tokens y posteriormente alineado mediante RLHF y DPO. El checkpoint aqui descrito no introduce cambios arquitectonicos: es una conversion de pesos del modelo base a 4 bits mediante RTN, aplicada capa a capa con cuantizacion simetrica por grupos de 128 elementos y sin datos de calibracion. La capa `lm_head` se mantiene en bfloat16 para preservar la calidad de la proyeccion final.
 
-La receta concreta es RTN (round-to-nearest) sin calibración, con pesos enteros de 4 bits, cuantización por grupos de tamaño 128, simetría estricta y observer memoryless_minmax; las activaciones se mantienen en bfloat16 y la capa lm_head se excluye de la cuantización. El empaquetado se realiza con compressed-tensors 0.19.0 y llm-compressor 0.14.0.1, y el resultado se ha verificado para cargar y generar con vLLM 0.25.0 usando el kernel Marlin. Al ser una cuantización weight-only, no hay innovaciones arquitectónicas propias: la única particularidad técnica es la elección deliberadamente simple de RTN (sin GPTQ ni AWQ) para aislar el efecto de la cuantización en el estudio.
+La receta de cuantizacion es identica a la del resto de checkpoints de la coleccion PTQ-LSS: misma revision del modelo base (`1605565b47bb9346c5515c34102e054115b4f98b`), mismos datos de calibracion y mismas versiones de herramientas (llm-compressor 0.14.0.1, compressed-tensors 0.19.0). El unico factor que varia entre celdas de la coleccion es el metodo (RTN, GPTQ o AWQ), el numero de bits (8 o 4) y el modelo base. El checkpoint fue verificado para cargar y generar con vLLM 0.25.0 usando el kernel Marlin, y en el estudio original se ejecuto con paralelismo de pipeline (PP=2) sobre dos maquinas NVIDIA GB10 con Ray.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional, heredados del Llama 3.1 70B Instruct base.
-- Seguimiento de instrucciones y conversaciones multi-turno.
-- Generación de código y razonamiento matemático (capacidades del modelo base, no reevaluadas en esta versión).
-- Soporte de tool calling y function calling (propio del Instruct base; no verificado en esta cuantización).
-- Capacidades multilingües del modelo base (8 idiomas oficiales en Llama 3.1), aunque la model card no las documenta para esta versión.
-- Uso previsto específico: simulación social basada en LLM, en concreto predicción de respuestas a encuestas y estimación de efectos de tratamiento.
-- No dispone de visión, audio ni modo de razonamiento extendido (thinking mode).
+- Generacion de texto y razonamiento de proposito general, heredados del Llama 3.1 70B Instruct base.
+- Generacion de codigo y resolucion de problemas matematicos, con la degradacion esperable por la cuantizacion agresiva a 4 bits.
+- Soporte de tool calling y function calling, tal como el modelo base.
+- Capacidad de razonamiento multi-paso y uso en flujos de agente, aunque no evaluada especificamente en este checkpoint.
+- Capacidades multilingues heredadas del modelo base (8 idiomas oficiales), no verificadas en la model card de esta version cuantizada.
+- Modo de razonamiento explicito no disponible en Llama 3.1 (no incorpora etiquetas think).
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Estudio de cuantización en simulación social: el escenario para el que fue creado; permite comparar las respuestas del modelo cuantizado con las del bf16 en tareas de encuestas sintéticas y medir la deriva conductual introducida por la compresión.
-- Reproducción de resultados de investigación: el checkpoint incluye huellas SHA-256 y metadatos de build, lo que facilita replicar experimentos de PTQ en modelos de 70B con trazabilidad completa.
-- Evaluación comparativa de métodos de cuantización: sirve como punto de referencia RTN W4A16 frente a variantes GPTQ y AWQ del mismo modelo base, dentro de un mismo marco experimental.
-- Pruebas de despliegue de modelos grandes en hardware limitado: al reducir el peso a 4 bits, permite experimentar con inferencia de un 70B en configuraciones con menos VRAM, usando vLLM y el kernel Marlin.
-- Validación de pipelines de compressed-tensors y vLLM: útil para verificar la carga, el empaquetado pack-quantized y la generación con versiones concretas de las herramientas (vLLM 0.25.0, compressed-tensors 0.19.0).
-- Docencia y formación en cuantización: ejemplo documentado de una receta RTN completa, con receta YAML y metadatos de build, para ilustrar el proceso paso a paso.
-- Investigación sobre robustez de agentes conversacionales: permite medir si la cuantización agresiva altera la coherencia en diálogos multi-turno antes de decidir desplegar versiones comprimidas.
+- Investigacion sobre cuantizacion: medir el impacto de RTN W4A16 en tareas de simulacion social, como prediccion de respuestas a encuestas y estimacion de efectos de tratamiento, comparando con el modelo bf16 y con otras celdas de la coleccion PTQ-LSS.
+- Reproducibilidad experimental: servir como checkpoint de referencia para replicar los resultados del estudio PTQ-LSS con la receta exacta documentada en `recipe.yaml` y verificar la integridad mediante `ckpt_sha`.
+- Despliegue en hardware limitado para pruebas: el peso de 39,5 GB permite ejecutar un modelo de la familia 70B en GPUs con menos memoria que la requerida por bf16, util para prototipado interno.
+- Analisis de robustez ante cuantizacion: estudiar la degradacion de perplejidad (+49,98% en WikiText-2) como caso extremo de PTQ sin calibracion y compararla con GPTQ y AWQ.
+- Evaluacion de pipelines de vLLM: validar la carga de checkpoints compressed-tensors con el kernel Marlin en vLLM 0.25.0 y configuraciones de paralelismo de pipeline.
+- Generacion de texto en entornos de investigacion controlados: tareas de redaccion o resumen donde la calidad no sea critica y se priorice el ahorro de memoria, siempre dentro de los usos permitidos por la licencia Llama 3.1.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica perplejidad de tokens en WikiText-2 raw test (ventanas no solapadas de 2048 tokens, criterio de los papers de GPTQ/AWQ):
-
-| Modelo | Perplejidad de tokens | Incremento |
+| Modelo | Token PPL (WikiText-2 raw, ventanas de 2048) | Incremento de PPL |
 |---|---|---|
 | Llama-3.1-70B-Instruct (bf16) | 3,778 | — |
-| Este modelo (RTN W4A16) | 5,666 | +49,98 % |
+| Llama-3.1-70B-Instruct-RTN-W4A16-PTQ-LSS | 5,666 | +49,98% |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de calidad reportado es la perplejidad de tokens en WikiText-2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 39,5 GB en pesos empaquetados; con overhead de activaciones, KV cache y contexto, se recomienda al menos 48 GB de VRAM para uso básico y 80 GB o más para contextos largos.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o dos GPU con pipeline parallelism (el autor usó PP=2 con Ray sobre dos NVIDIA GB10).
-- Cabe en GPU de consumo: una RTX 4090 (24 GB) no es suficiente para el checkpoint completo; sería necesario reparto multi-GPU o contextos muy reducidos.
-- Opciones de despliegue: vLLM (verificado con 0.25.0 y kernel Marlin) es la vía soportada; llama.cpp u Ollama requerirían conversión adicional a GGUF, no documentada.
+- VRAM estimada para inferencia: aproximadamente 40 GB para los pesos cuantizados, mas overhead de KV cache y activaciones; con contexto largo la KV cache crece de forma significativa.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU con paralelismo de pipeline; en el estudio se uso PP=2 sobre dos NVIDIA GB10.
+- Cabe en GPU de consumo: no de forma holgada en una unica GPU de 24 GB; seria necesario repartir el modelo entre varias GPUs o usar contexto reducido.
+- Opciones de despliegue: vLLM 0.25.0 con kernel Marlin (verificado por el autor); otros backends no documentados.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | PPL WikiText-2 | Licencia |
 |---|---|---|---|---|---|
-| Este modelo (RTN W4A16) | 70B (pesos int4) | no disponible | W4A16 RTN | Llama 3.1 Community | Hugging Face |
-| meta-llama/Llama-3.1-70B-Instruct | 70B | 128K | bf16 | Llama 3.1 Community | Hugging Face |
-| Variantes GPTQ/AWQ de Llama-3.1-70B | 70B | 128K | W4A16 / W8A16 | Llama 3.1 Community | Hugging Face (múltiples autores) |
+| Este checkpoint (RTN W4A16) | 70B (base) | 128k | int4 grupo 128, sin calibracion | 5,666 | Llama 3.1 Community |
+| Llama-3.1-70B-Instruct (bf16) | 70B | 128k | ninguna | 3,778 | Llama 3.1 Community |
+| Otras celdas PTQ-LSS (GPTQ / AWQ, 4 y 8 bits) | 70B (base) | 128k | GPTQ / AWQ | No disponible en esta ficha | Llama 3.1 Community |
 
-La diferencia principal frente al modelo base es la compresión a 4 bits con la consiguiente pérdida de calidad (perplejidad +49,98 %); frente a variantes GPTQ y AWQ del mismo modelo, este checkpoint emplea RTN sin calibración, una receta más simple y habitualmente con mayor degradación. No se dispone de datos de rendimiento comparativos en la informacion proporcionada.
+La comparativa con alternativas de otros autores (por ejemplo, cuantizaciones GPTQ o AWQ de Llama 3.1 70B publicadas por terceros) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Degradación de calidad notable: incremento de perplejidad del 49,98 % en WikiText-2 respecto al bf16, muy superior al de métodos con calibración; no recomendable para producción sin evaluación adicional.
-- Uso previsto restringido: la model card lo declara explícitamente como checkpoint de investigación para simulación social, no ajustado ni evaluado para otros fines.
-- Riesgo de alucinación: heredado del modelo base y potencialmente amplificado por la cuantización agresiva; no se han medido tasas de alucinación en esta versión.
-- Sesgos: no documentados para esta cuantización; se asumen los del Llama 3.1 70B Instruct original.
-- Idiomas: no se especifican los idiomas soportados en la informacion disponible; se asume el multilingüismo del modelo base sin garantía tras la cuantización.
-- Licencia: Llama 3.1 Community License, con restricciones de uso comercial y obligación de cumplir la Acceptable Use Policy de Meta y conservar los avisos de licencia.
-- Sin mantenimiento aparente: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un artefacto de un estudio puntual sin soporte de la comunidad.
-- Reproducibilidad condicionada: requiere versiones concretas de vLLM y compressed-tensors; otros entornos pueden no cargar el formato pack-quantized correctamente.
+- Degradacion de calidad severa: el incremento de perplejidad del +49,98% frente a bf16 es muy alto para estandares de cuantizacion a 4 bits, consecuencia de usar RTN sin calibracion.
+- Modelo de investigacion: la model card indica explicitamente que no esta afinado ni evaluado para otros usos distintos del estudio de simulacion social.
+- Riesgo de alucinacion: previsiblemente elevado por la perdida de precision, aunque no cuantificado en la informacion disponible.
+- Sesgos: heredados del modelo base Llama 3.1, no evaluados en esta version cuantizada.
+- Idiomas: no verificados en esta version; las capacidades multilingues del modelo base pueden degradarse de forma desigual tras la cuantizacion.
+- Licencia: Llama 3.1 Community License, con restricciones de uso comercial y obligacion de cumplir la Acceptable Use Policy de Meta; requiere revisar `LICENSE`, `USE_POLICY.md` y `NOTICE`.
+- Integridad: conviene verificar los archivos con `SHA256SUMS` y el fingerprint `ckpt_sha` antes de usarlo en experimentos, dado que el repositorio es de un autor individual con pocas descargas.
+- Incoherencia de parametros: el recuento de safetensors (11.193.820.256) no coincide con los 70B del modelo base, lo que refleja el empaquetado de pesos cuantizados y no debe interpretarse como un modelo de 11B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sultang116/Llama-3.1-70B-Instruct-RTN-W4A16-PTQ-LSS
+- Coleccion PTQ-LSS: https://huggingface.co/collections/Sultang116/ptq-lss-quantized-checkpoints-6b0ea34609df1e0aa919a10a
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-70B-Instruct
-- Código del estudio: https://anonymous.4open.science/r/ptq-lss-6112
-- Política de uso aceptable de Llama 3.1: https://llama.meta.com/llama3_1/use-policy
+- Codigo del estudio: https://anonymous.4open.science/r/ptq-lss-6112
+- Politica de uso de Llama 3.1: https://llama.meta.com/llama3_1/use-policy

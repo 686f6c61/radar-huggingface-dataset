@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - bsdwin/Sugarcane-Classifier: SugarcaneClassifier: Deep ...",
-      "url": "https://github.com/bsdwin/Sugarcane-Classifier",
-      "snippet": "SugarcaneClassifier: Deep Learning Models for Accurate Sugarcane Crop Classification and Health Monitoring - bsdwin/Sugarcane-Classifier"
-    },
-    {
-      "title": "Sugarcane Classifier P - a Hugging Face Space by a64703",
-      "url": "https://huggingface.co/spaces/a64703/sugarcane-classifier-P",
-      "snippet": "Upload a sugarcane image to automatically identify the variety as ROC10, ROC28, or ROC29. The result includes confidence levels for each variety."
-    }
-  ]
+  "sources": []
 }

@@ -2,114 +2,95 @@
 
 ## Resumen
 
-Depth Anything V2 es un modelo de estimación de profundidad monocular relativa desarrollado por Yang et al. (2024) y publicado originalmente por el equipo de Depth Anything. El repositorio `fastforks/depth-anything-v2` no contiene pesos: es una model card que actúa como catálogo de variantes, con enlaces a los pesos de los autores y verificación mediante SHA-256, además de kernels optimizados para el backend `kernels` del ecosistema fastforks.
+Depth Anything V2 es un modelo de estimación de profundidad monocular desarrollado por el equipo de Depth Anything (Yang et al., 2024). Dado un único fotograma RGB, predice un mapa de profundidad denso, resolviendo el problema de la reconstrucción 3D a partir de una sola imagen sin necesidad de calibración estéreo ni sensores de profundidad. Es relevante porque combina un codificador DINOv2 con una cabeza DPT y se entrena sobre etiquetas sintéticas de alta calidad más 62 millones de imágenes reales pseudo-etiquetadas, lo que le permite generalizar a dominios no vistos.
 
-El modelo combina un codificador ViT de DINOv2 con una cabeza DPT para producir mapas de profundidad (o profundidad inversa) a partir de una única imagen RGB. Se ofrece en tres variantes: Small (ViT-S), Base (ViT-B) y Large (ViT-L), todas con parche de 14 píxeles y resolución de entrada flexible (cualquier H x W mayor o igual a 8). La innovación principal del trabajo original es el uso de etiquetas sintéticas de un profesor ViT-G y 62 millones de imágenes reales pseudo-etiquetadas para mejorar la generalización.
+El repositorio `fastforks/depth-anything-v2` no contiene pesos: es una model card que actúa como envoltorio del ecosistema fastforks, que descarga los pesos originales de los repositorios del autor y los verifica contra hashes SHA-256. Agrupa nueve variantes del modelo (Small, Base, Large) tanto en su versión relativa como en los ajustes métricos Hypersim (interiores) y Virtual KITTI 2 (exteriores), además de los checkpoints Distill-Any-Depth.
 
-Es relevante ahora porque el paquete fastforks añade kernels CUDA optimizados que aceleran la inferencia entre 1,7x y 9,1x respecto al código original, con un consumo de memoria muy reducido (desde 190 MiB en la variante Small con kernels), lo que permite desplegarlo en GPUs de consumo como la RTX 5060 Ti.
+La familia emplea arquitecturas ViT (variantes S, B y L) con contexto de imagen completo; no es un modelo de lenguaje y no procesa texto. Su licencia es mixta: la mayoría de variantes son CC-BY-NC-4.0 (sin uso comercial), mientras que las variantes Small métricas Hypersim y VKITTI son Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT (DINOv2) como codificador + cabeza DPT; parche de 14 |
-| Parametros totales | no disponible (variantes ViT-S, ViT-B y ViT-L) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen, cualquier H x W >= 8) |
-| Tipos de cuantizacion | fp32 y fp16 (según benchmarks); no se documentan otras |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | Mixta: Small Apache-2.0; Base y Large CC-BY-NC-4.0; código Apache-2.0 |
-| Formato de pesos | `.pth` (PyTorch), alojados en los repos de los autores |
+| Arquitectura | Transformer ViT (DINOv2) como codificador + cabeza DPT para regresión densa de profundidad |
+| Parametros totales | No disponible (variantes ViT-S, ViT-B y ViT-L; el número exacto no figura en la información) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de visión; procesa una imagen RGB de resolución variable) |
+| Tipos de cuantizacion | No disponible en la información proporcionada |
+| Idiomas soportados | No aplica (modelo de visión, sin entrada de texto) |
+| Licencia | Mixta: CC-BY-NC-4.0 (Base, Large y métricas Base/Large) y Apache-2.0 (Small métricas Hypersim y VKITTI); ver tabla de variantes |
+| Formato de pesos | `.pth` (PyTorch); los pesos los descarga fastforks desde los repos del autor y se verifican por SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el diseño del paper Depth Anything V2: un codificador ViT preentrenado con DINOv2 (en tamaños Small, Base y Large) seguido de una cabeza DPT que reconstruye el mapa de profundidad. La entrada admite cualquier resolución mayor o igual a 8 píxeles y se redimensiona o rellena internamente según el parche de 14. El modelo produce profundidad relativa (o profundidad inversa, según la variante), no profundidad métrica en las variantes aquí listadas.
+El modelo sigue un diseño encoder-decoder: un ViT preentrenado con DINOv2 extrae características de la imagen y una cabeza DPT las convierte en un mapa de profundidad denso a resolución de píxel. La versión relativa produce profundidad con escala y desplazamiento desconocidos (invariante a escala o afín), mientras que los ajustes métricos (Hypersim para interiores, Virtual KITTI 2 para exteriores) producen profundidad en metros. Las variantes métricas que dependen de la longitud focal aceptan intrínsecos de cámara mediante `model(image, intrinsics=K)` con una matriz K de 3x3 en píxeles; en `da3metric-large` la conversión es metros = salida x focal / 300, y sin intrínsecos se asume una focal de 300 px.
 
-El entrenamiento, según la model card, emplea un profesor ViT-G entrenado sobre 595.000 imágenes sintéticas (BlendedMVS, Hypersim, IRS, TartanAir, VKITTI 2) y estudiantes entrenados sobre 62 millones de imágenes reales pseudo-etiquetadas (SA-1B, Open Images, BDD100K, Google Landmarks, ImageNet-21K, LSUN, Objects365, Places365). No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación, algo esperable en un modelo puramente visual.
+El entrenamiento se apoya en etiquetas sintéticas de alta calidad y en 62 millones de imágenes reales pseudo-etiquetadas, estrategia que el paper describe como clave para evitar el ruido de las etiquetas reales. El repositorio fastforks documenta además los checkpoints Distill-Any-Depth (He et al., 2025) de la misma red, que permiten destilar el modelo. El código original está fijado al commit `a561b84` del repositorio DepthAnything/Depth-Anything-V2.
 
 ## Capacidades
 
-- Estimación de profundidad monocular relativa a partir de una sola imagen RGB.
-- Salida de mapa de profundidad o profundidad inversa (`inverse_depth`), según la variante.
-- Entrada de resolución arbitraria (cualquier H x W mayor o igual a 8), redimensionada o rellenada internamente.
-- Procesamiento en fp32 y fp16 con dos backends: `portable` (PyTorch) y `kernels` (kernels CUDA optimizados).
-- Verificación de integridad de pesos mediante SHA-256 contra los ficheros de los autores.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo exclusivamente de visión.
+- Estimación de profundidad monocular densa a partir de una sola imagen RGB.
+- Salida de profundidad relativa (invariante a escala, afín o logarítmica) o profundidad métrica en metros según la variante.
+- Salida de profundidad inversa (`inverse_depth`) además de profundidad directa (`depth`).
+- Soporte de intrínsecos de cámara para las variantes métricas que lo requieren (`metric3d-vit-large`, `da3metric-large`).
+- Modelos de solo normales que devuelven vectores unitarios en marco de cámara `[B, H, W, 3]`.
+- Backends de ejecución `portable` y `kernels`, con kernels CUDA en el repositorio `fastforks/kernels`.
+- No soporta tool calling, agentes ni generación de texto: es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Reconstrucción 3D y fotogrametría: generar mapas de profundidad por imagen para alimentar pipelines de estructura desde movimiento (SfM) o multi-view stereo, aprovechando la resolución arbitraria de entrada.
-- Realidad aumentada: estimar la profundidad de la escena en tiempo real desde la cámara del dispositivo; la variante Small con kernels procesa 640x480 en 4,0 ms con 129 MiB pico, apta para GPUs de consumo.
-- Edición fotográfica y efecto bokeh: usar el mapa de profundidad para desenfocar selectivamente el fondo en imágenes de alta resolución (hasta 12 MP probados con 462 MiB en Small con kernels).
-- Robótica y navegación: percepción de profundidad a bordo con GPUs modestas; la variante Base con kernels procesa 1920x1080 en 13,7 ms con 390 MiB pico.
-- Generación de datos sintéticos y aumento de dataset: producir mapas de profundidad para condicionar modelos de difusión o para etiquetar automáticamente imágenes en pipelines de investigación.
-- Análisis de vídeo y segmentación asistida: profundidad por fotograma como señal auxiliar en tareas de segmentación, detección de obstáculos o matting.
-- Investigación en visión por computador: reproducir los resultados del paper con los checkpoints originales verificados por hash, usando el backend `portable` para comparación fiel.
+- Reconstrucción 3D y nubes de puntos: a partir del mapa de profundidad métrico de las variantes Hypersim o VKITTI se puede retroproyectar la imagen a 3D para generar mallas o nubes de puntos en pipelines de fotogrametría.
+- Realidad aumentada: insertar objetos virtuales con oclusión correcta usando la profundidad densa por píxel, adecuada para escenas de interior con la variante Hypersim.
+- Automoción y robótica móvil: las variantes VKITTI, entrenadas en escenas de conducción, permiten estimar distancias a obstáculos en exteriores con profundidad en metros.
+- Segmentación y matting asistidos por profundidad: usar el mapa de profundidad como señal auxiliar para separar primer plano y fondo en herramientas de edición de vídeo.
+- Generación de datos sintéticos y aumento: producir mapas de profundidad de referencia para entrenar otros modelos o para validar pipelines de visión en CI.
+- Efectos de desenfoque de profundidad de campo: aplicar bokeh sintético en postproducción usando la profundidad relativa de la variante Small, que es Apache-2.0 y admite uso comercial.
+- Evaluación de modelos de profundidad: el repositorio fastforks sirve como referencia reproducible al verificar los pesos por SHA-256, útil para comparar variantes en experimentos.
 
 ## Benchmarks y rendimiento
 
-La model card incluye datos de velocidad y memoria medidos en una RTX 5060 Ti 16 GB (sm_120). Se reproducen a continuación los de la resolución Middlebury 2014 (994x1482):
-
-| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico original (MiB) | Memoria pico kernels (MiB) |
-|---|---|---|---|---|---|---|---|
-| depth-anything-v2-b | 93,6 | 63,2 | 18,84 | 10,51 | 6,0x | 928 / 1026 | 387 / 436 |
-| depth-anything-v2-l | 245,4 | 140,2 | 55,07 | 31,12 | 4,5x | 2560 / 2654 | 921 / 1034 |
-| depth-anything-v2-s | 53,6 | 41,0 | 7,82 | 4,51 | 9,1x | 373 / 418 | 190 / 248 |
-
-Rendimiento a tamaño fijo (tiempo en ms / memoria pico asignada / reservada en MiB):
-
-| Modelo | Modo | 640x480 | 1280x720 | 1920x1080 | 12 MP (4000x3000) |
-|---|---|---|---|---|---|
-| depth-anything-v2-b | portable | 18,8 / 643 / 776 | 26,2 / 733 / 876 | 26,3 / 745 / 908 | 20,0 / 787 / 924 |
-| depth-anything-v2-b | kernels | 9,5 / 325 / 408 | 13,6 / 376 / 466 | 13,7 / 390 / 486 | 10,7 / 606 / 622 |
-| depth-anything-v2-l | portable | 55,9 / 1752 / 1946 | 78,6 / 1915 / 2170 | 78,8 / 1928 / 2180 | 57,1 / 1885 / 2216 |
-| depth-anything-v2-l | kernels | 28,3 / 875 / 1000 | 38,7 / 965 / 1104 | 38,8 / 977 / 1112 | 29,3 / 1058 / 1174 |
-| depth-anything-v2-s | portable | 8,1 / 262 / 326 | 10,9 / 314 / 376 | 11,0 / 329 / 422 | 9,5 / 509 / 536 |
-| depth-anything-v2-s | kernels | 4,0 / 129 / 166 | 5,7 / 164 / 218 | 5,8 / 177 / 214 | 5,1 / 462 / 480 |
-
-En la información disponible no se incluyen resultados completos de precisión (AbsRel / delta1) sobre datasets públicos: la tabla de accuracy aparece truncada en la model card. Por tanto, no se presentan cifras de precisión.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (fp16, backend portable): Small 262-509 MiB; Base 643-787 MiB; Large 1752-1885 MiB, según resolución.
-- Con backend kernels la memoria baja a: Small 129-462 MiB; Base 325-606 MiB; Large 875-1058 MiB.
-- GPU recomendadas: RTX 5060 Ti 16 GB es la plataforma de referencia de los benchmarks; cualquier GPU con al menos 2 GiB libres puede ejecutar las tres variantes en fp16.
-- Cabe en GPU de consumo: sí, todas las variantes; la Small funciona incluso con menos de 1 GiB de VRAM.
-- Opciones de despliegue: paquete `fastforks` (backends `portable` y `kernels`); el código original de Depth Anything V2 en PyTorch también es utilizable con los checkpoints `.pth`.
-- Latencia: desde 4,0 ms (Small, kernels, 640x480) hasta 38,8 ms (Large, kernels, 1920x1080) en RTX 5060 Ti.
-- Carga inicial: entre 0,08 s (Small, kernels) y 2,39 s (Large, portable).
+- VRAM estimada: no disponible de forma explícita; al ser un ViT de tamaño S/B/L con cabeza DPT, las variantes Small y Base son ligeras y las Large requieren más memoria, pero no se aportan cifras concretas.
+- GPU recomendadas: no disponible en la información; los tags indican soporte CUDA y PyTorch.
+- Compatibilidad con GPU de consumo: probable para las variantes Small y Base por su tamaño ViT reducido, aunque no se confirma con datos de la ficha.
+- Opciones de despliegue: el paquete `fastforks` con backends `portable` y `kernels`; el código original de DepthAnything/Depth-Anything-V2 en PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Comercial | Rendimiento documentado |
+| Modelo | Parametros | Contexto | Profundidad métrica | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Depth Anything V2 (este repo) | ViT-S / ViT-B / ViT-L | Imagen RGB, H x W >= 8 | Mixta (Small Apache-2.0; Base/Large CC-BY-NC-4.0) | Solo Small | 4,0-38,8 ms en RTX 5060 Ti (kernels) |
-| Depth Anything V1 | ViT-S / ViT-B / ViT-L | Imagen RGB | no disponible en esta ficha | no disponible | no disponible |
-| MiDaS | ViT-B / ViT-L | Imagen RGB | MIT (según versión) | sí | no disponible |
-| ZoeDepth | ViT-B / ViT-L | Imagen RGB | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de datos comparativos de precisión frente a estas alternativas.
+| Depth Anything V2 (esta ficha) | ViT-S/B/L (no disponible el conteo exacto) | Imagen completa | Sí, en variantes Hypersim y VKITTI | Mixta (CC-BY-NC-4.0 / Apache-2.0) | Pesos en repos del autor, verificados por fastforks |
+| Distill-Any-Depth | No disponible | Imagen completa | No disponible | No disponible | Checkpoints en `xingyang1/Distill-Any-Depth` |
+| Otros modelos de profundidad (UniDepth v2, UniK3D, Depth Pro, MoGe, ZoeDepth) | No disponible | Imagen completa | Varía por modelo | No disponible | Mencionados en la card como alternativas del ecosistema fastforks |
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: los pesos Base y Large son CC-BY-NC-4.0, por lo que no permiten uso comercial. Solo la variante Small es Apache-2.0.
-- Los términos comerciales de los datos de entrenamiento, incluso de la variante Small, están marcados como poco claros en la propia model card.
-- Produce profundidad relativa, no métrica, en las variantes listadas; no es apto para mediciones absolutas sin calibración externa.
-- No procesa texto ni lenguaje: no tiene capacidades multilingües, tool calling ni agentes.
-- El repositorio no aloja pesos; depende de la disponibilidad de los repos de los autores y de la verificación por SHA-256.
-- La tabla de precisión sobre datasets públicos aparece truncada en la información disponible; no se pueden verificar cifras de error (AbsRel, delta1).
-- Los benchmarks se han medido en una única GPU (RTX 5060 Ti, sm_120); el rendimiento en otras arquitecturas puede variar.
-- Posibles sesgos heredados de los datasets de entrenamiento (SA-1B, Open Images, ImageNet-21K, etc.), no cuantificados en la información disponible.
+- Este repositorio no aloja pesos: es solo una model card; la descarga y verificación dependen del ecosistema fastforks y de los repositorios del autor.
+- La licencia es mixta y restrictiva: las variantes Base y Large, así como las métricas Base y Large, son CC-BY-NC-4.0 y no permiten uso comercial. Solo las variantes Small métricas Hypersim y VKITTI son Apache-2.0.
+- Las variantes relativas no producen metros: la escala y el desplazamiento son desconocidos, lo que impide su uso directo en medición de distancias sin calibración.
+- Las variantes métricas que dependen de la focal requieren intrínsecos correctos; sin ellos se asume una focal de 300 px, incorrecta para cámaras reales.
+- El modelo no procesa texto ni mantiene conversaciones: no es adecuado para tareas de lenguaje, tool calling ni agentes.
+- No se dispone de datos de sesgos, alucinación o robustez fuera de los dominios de entrenamiento (interiores Hypersim, exteriores VKITTI).
+- El rendimiento en dominios no cubiertos por los ajustes métricos puede degradarse; no se aportan métricas que lo cuantifiquen.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/depth-anything-v2
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend kernels: https://huggingface.co/fastforks/kernels
+- Repositorio Hugging Face: https://huggingface.co/fastforks/depth-anything-v2
+- Código fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernels
 - Código original Depth Anything V2: https://github.com/DepthAnything/Depth-Anything-V2
+- Licencia del autor: https://github.com/DepthAnything/Depth-Anything-V2/blob/main/README.md
 - Pesos Base: https://huggingface.co/depth-anything/Depth-Anything-V2-Base
 - Pesos Large: https://huggingface.co/depth-anything/Depth-Anything-V2-Large
 - Pesos Small: https://huggingface.co/depth-anything/Depth-Anything-V2-Small
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero de definición de variantes (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/depth_anything_v2/card.toml
-- Licencia original: https://github.com/DepthAnything/Depth-Anything-V2/blob/main/README.md
+- Métrico Hypersim Base: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Hypersim-Base
+- Métrico Hypersim Large: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Hypersim-Large
+- Métrico Hypersim Small: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Hypersim-Small
+- Métrico VKITTI Base: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-VKITTI-Base
+- Métrico VKITTI Large: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-VKITTI-Large
+- Métrico VKITTI Small: https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-VKITTI-Small
+- Checkpoints Distill-Any-Depth: https://huggingface.co/xingyang1/Distill-Any-Depth

@@ -33,12 +33,12 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 46,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 4628655140,
   "parameters_human": "4.63B",
-  "storage_bytes": 12584015820,
-  "storage_human": "12.6 GB",
+  "storage_bytes": 12680753163,
+  "storage_human": "12.7 GB",
   "context_length": null,
   "base_model": "google/gemma-4-E2B-it",
   "formats": [

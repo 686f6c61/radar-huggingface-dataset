@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "ahdilaw/synthetic-public-sft-dem",
+  "slug": "ahdilaw-synthetic-public-sft-dem",
+  "author": "ahdilaw",
+  "url": "https://huggingface.co/ahdilaw/synthetic-public-sft-dem",
+  "created_at": "2026-12-12T10:32:13.000Z",
+  "updated_at": "2026-12-12T10:35:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "synthetic-polling",
+    "public-opinion",
+    "computational-social-science",
+    "text-generation",
+    "en",
+    "base_model:allenai/Olmo-3-1025-7B",
+    "base_model:adapter:allenai/Olmo-3-1025-7B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 159967880,
+  "storage_human": "160 MB",
+  "context_length": null,
+  "base_model": "allenai/Olmo-3-1025-7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

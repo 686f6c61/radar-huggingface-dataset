@@ -2,106 +2,84 @@
 
 ## Resumen
 
-`homer-bart-cnn-classifier` es un proyecto academico de clasificacion binaria de imagenes desarrollado por Gustavo Lino para la disciplina de Redes Neurais e Deep Learning de FIAP. El objetivo es distinguir imagenes de Homer Simpson y Bart Simpson comparando tres aproximaciones de red neuronal convolucional: una CNN simple, una CNN con regularizacion y data augmentation, y transfer learning con MobileNetV2 congelado.
+Homer-bart-cnn-classifier es un clasificador de imágenes binario desarrollado por Gustavo Lino, estudiante de Tecnología en IA en FIAP, como proyecto de la asignatura de Redes Neuronales y Deep Learning. El modelo distingue entre imágenes de los personajes Homer y Bart Simpson, y su interés principal no reside en la capacidad del clasificador en sí, sino en que documenta una comparación sistemática de tres aproximaciones de visión por computador sobre un dataset muy reducido.
 
-El repositorio no contiene pesos preentrenados ni un pipeline de inferencia empaquetado; es fundamentalmente un cuaderno de experimentacion (notebook de Google Colab) con el codigo y los resultados de la comparativa. La model card reporta precisiones de test de 87,67 %, 89,04 % y 89,04 % para los modelos A, B y C respectivamente, sobre un conjunto de test de solo 73 imagenes.
+El repositorio contiene tres variantes: una CNN simple de dos capas convolucionales, una CNN mejorada con data augmentation, dropout y una tercera convolución, y una tercera aproximación basada en transfer learning con MobileNetV2 congelado. La mejor accuracy en test reportada es del 89,04 %, alcanzada tanto por el modelo B como por el modelo C, mientras que el modelo A se queda en 87,67 %.
 
-Su relevancia es didactica: ilustra el sobreajuste en datasets pequenos, el efecto de data augmentation y dropout, y las limitaciones de evaluar con muestras de test reducidas. No es un modelo apto para produccion ni para uso general fuera del contexto del ejercicio.
+Se trata de un modelo experimental de ámbito académico, con un dataset de solo 196 imágenes de entrenamiento y 73 de test, entrenado en Google Colab con GPU T4. No es un modelo de propósito general ni está pensado para producción: su valor es didáctico y reproducible, y ejemplifica los problemas típicos de overfitting y evaluación estadística en datasets pequeños. La licencia es MIT.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | CNN (2-3 capas Conv2D + Dense) y transfer learning con MobileNetV2 congelado |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (clasificador de imagenes, sin capacidad linguistica) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no se publican pesos; solo notebook y descripcion) |
-
-Otros datos tecnicos derivados de la model card:
-
-| Parametro | Valor |
-|---|---|
-| Entrada | imagenes RGB redimensionadas a 224x224, normalizadas (pixel/255) |
-| Tamano de lote | 32 |
-| Clases | 2 (`bart`, `homer`) |
-| Dataset de entrenamiento | 118 imagenes de Bart + 78 de Homer (196 en total) |
-| Dataset de test | 42 imagenes de Bart + 31 de Homer (73 en total) |
-| Framework | TensorFlow / Keras |
-| Entorno de ejecucion | Google Colab con GPU T4 |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 224x224 píxeles) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | portugués (documentación); el modelo no procesa texto |
+| Licencia | MIT |
+| Formato de pesos | no disponible (entrenado con TensorFlow/Keras; no se especifica artefacto publicado) |
 
 ## Arquitectura y entrenamiento
 
-Se comparan tres arquitecturas. El modelo A es una CNN simple con dos capas Conv2D seguidas de capas densas. El modelo B anade data augmentation, dropout de 0,5 y una tercera convolucion de 64 filtros. El modelo C sustituye el extractor por MobileNetV2 preentrenado y congelado, entrenando solo la cabeza de clasificacion durante 10 epocas.
+El proyecto compara tres arquitecturas convolucionales sobre el mismo pipeline de preprocesamiento: redimensionado a 224x224, normalización de píxeles dividiendo por 255 y batches de 32 imágenes. El modelo A es una CNN simple con dos capas Conv2D y capas densas. El modelo B añade data augmentation, dropout de 0,5 y una tercera capa convolucional de 64 filtros. El modelo C emplea transfer learning con MobileNetV2 congelado durante 10 épocas, aprovechando características preentrenadas en ImageNet.
 
-El preprocesamiento comun consiste en redimensionar a 224x224, normalizar los pixeles dividiendo por 255 y usar lotes de 32 imagenes. No se documenta el numero de tokens ni composicion de dataset mas alla del recuento de imagenes por clase; tampoco se menciona RLHF, DPO ni tecnicas de alineacion, algo esperable en un clasificador de vision. La innovacion tecnica destacable es la propia comparativa controlada entre CNN desde cero y transfer learning, con analisis explicito del sobreajuste (el modelo A alcanzo 100 % de precision en entrenamiento).
+El dataset se organiza en `training_set` y `test_set`, con subcarpetas `bart` y `homer`: 118 imágenes de Bart y 78 de Homer para entrenamiento, y 42 de Bart y 31 de Homer para test. No se especifica el número de tokens ni composición de dataset adicional, al tratarse de un problema de clasificación de imágenes. No se menciona uso de RLHF, DPO ni técnicas de alineación, algo esperable en un clasificador visual. El autor documenta explícitamente que el modelo A alcanzó el 100 % de accuracy en entrenamiento pero no en test, señal de overfitting, y que el data augmentation y el dropout del modelo B mejoraron la generalización.
 
 ## Capacidades
 
-- Clasificacion binaria de imagenes en dos clases: `homer` y `bart`.
-- Inferencia sobre imagenes redimensionadas a 224x224 y normalizadas.
-- Comparativa de tres variantes de CNN con distinto grado de regularizacion y transfer learning.
+- Clasificación binaria de imágenes: distingue entre Homer y Bart Simpson.
+- Entrada de imagen de 224x224 píxeles con normalización por 255.
+- Entrenamiento con data augmentation y dropout en la variante B.
+- Extracción de características mediante MobileNetV2 congelado en la variante C.
 - No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni generacion de texto.
-- No dispone de modo thinking, vision general, audio ni otras capacidades especiales.
-- El modelo C aprovecha caracteristicas genericas de MobileNetV2, lo que le permite cierta robustez ante variaciones de estilo dentro del dominio Simpson.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión general, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Docencia en deep learning: servir como ejemplo practico de comparativa entre CNN desde cero y transfer learning, con discusion de sobreajuste y regularizacion en un notebook reproducible en Colab.
-- Prototipo de clasificador de personajes: filtrar imagenes de Homer y Bart en un corpus pequeno de fan art o capturas de la serie, aceptando la precision limitada del conjunto de test.
-- Ejercicio de evaluacion critica: usar el caso para ensenar por que un test de 73 imagenes no permite conclusiones robustas sobre diferencias de 1-2 puntos porcentuales.
-- Base para ampliar dataset: punto de partida para un pipeline de recoleccion y etiquetado de imagenes de personajes, reutilizando el preprocesamiento a 224x224 y los lotes de 32.
-- Demostracion de data augmentation: ilustrar como anadir dropout 0,5 y una tercera convolucion de 64 filtros mejora la generalizacion frente al modelo base.
-- Experimentacion con MobileNetV2 congelado: medir el coste/beneficio de congelar un backbone preentrenado durante 10 epocas en una tarea de dos clases con pocos datos.
-- Prueba de robustez fuera de dominio: replicar el experimento del autor con imagenes descargadas de internet para observar los fallos cuando el estilo difiere del dataset original.
+- Docencia en visión por computador: el repositorio sirve como ejemplo reproducible de comparación entre CNN simple, CNN regularizada y transfer learning, con resultados y análisis de overfitting documentados.
+- Prototipado de clasificadores de imágenes con datasets pequeños: muestra cómo abordar un problema de clasificación binaria con menos de 200 imágenes de entrenamiento y qué técnicas de regularización aplicar.
+- Base para experimentos de transfer learning: la variante C con MobileNetV2 congelado puede servir de punto de partida para adaptar el pipeline a otras categorías visuales.
+- Referencia de evaluación estadística: el autor advierte que con solo 73 imágenes de test las diferencias de 1-2 puntos porcentuales no son concluyentes, lo que lo convierte en un caso útil para enseñar buenas prácticas de evaluación.
+- Pruebas de robustez ante dominio desplazado: el autor documenta que el modelo falla en imágenes descargadas de internet fuera del estilo del dataset, útil para ilustrar el problema de generalización.
+- Ejercicio de despliegue en Colab: el notebook está pensado para ejecutarse en Google Colab con GPU T4, lo que facilita su uso en talleres y cursos sin infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (precision sobre el conjunto de test de 73 imagenes):
-
-| Modelo | Descripcion | Precision en test |
+| Modelo | Descripción | Accuracy en test |
 |---|---|---|
 | A | CNN simple (2 Conv2D + Dense) | 87,67 % |
-| B | A + data augmentation, dropout 0,5 y 3ª convolucion (64 filtros) | 89,04 % |
-| C | Transfer learning con MobileNetV2 congelado (10 epocas) | 89,04 % |
+| B | CNN + data augmentation + dropout 0,5 + 3ª convolución (64 filtros) | 89,04 % |
+| C | Transfer learning con MobileNetV2 congelado (10 épocas) | 89,04 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, ImageNet, etc.) en la informacion disponible. El autor advierte que el conjunto de test es demasiado pequeno para considerar concluyentes las diferencias de 1-2 puntos porcentuales.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, algo esperable dado que se trata de un clasificador de imágenes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de las arquitecturas (CNN de 2-3 capas y MobileNetV2 congelado) es previsible que quepa en GPUs consumer con 4-8 GB, aunque no se documenta.
-- GPU recomendadas: el autor uso una GPU T4 de Google Colab; cualquier GPU consumer reciente (GTX 1660, RTX 3060, RTX 4090) deberia ser suficiente para entrenamiento e inferencia de este tamano.
-- Cabe en GPU consumer: si, segun el entorno descrito (Colab T4); no se aportan mediciones propias.
-- Opciones de despliegue: no se documenta ninguna; el flujo descrito es ejecutar el notebook en Colab con el dataset en ZIP en Google Drive y ajustar la ruta en la primera celda. No hay artefactos para vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de vision de este tipo).
+- VRAM estimada para inferencia: no disponible; por el tamaño del modelo (MobileNetV2 congelado y CNNs pequeñas) es previsible que quepa en cualquier GPU consumer, pero no se aporta cifra concreta.
+- GPU recomendadas: el autor entrenó en Google Colab con GPU T4.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos unos pocos GB de VRAM, aunque no se especifica.
+- Opciones de despliegue: TensorFlow/Keras; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de imágenes).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables publicados con los que contrastar parametros, contexto, rendimiento o licencia. La propia model card ofrece una comparativa interna entre sus tres variantes (A, B y C), que se recoge en la seccion de benchmarks. Frente a clasificadores de vision genericos como ResNet-50 o EfficientNet, no hay datos en la informacion proporcionada para establecer una comparacion cuantitativa.
-
-| Modelo | Parametros | Contexto | Precision reportada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| homer-bart-cnn-classifier (A/B/C) | no disponible | no aplica | 87,67 % / 89,04 % / 89,04 % en test propio | no disponible | solo notebook, sin pesos publicados |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de clasificación de imágenes ni referencias a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Dataset muy pequeno: 196 imagenes de entrenamiento y 73 de test; las diferencias de 1-2 puntos porcentuales no son estadisticamente concluyentes.
-- Sobreajuste documentado: el modelo A alcanzo 100 % de precision en entrenamiento, lo que indica mala generalizacion.
-- Fallos fuera de dominio: el propio autor reporta errores con imagenes descargadas de internet cuyo estilo difiere del dataset.
-- Sesgos conocidos: no documentados de forma explicita; al tratarse de personajes de ficcion y un dataset reducido, cualquier sesgo de recoleccion (fuente, resolucion, encuadre) puede trasladarse al modelo.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si en forma de clasificaciones erroneas con alta confianza en imagenes atipicas.
-- Limitaciones de contexto e idioma: no aplica; el modelo no procesa texto ni mantiene contexto conversacional.
-- Restricciones de licencia: la licencia no esta disponible, por lo que no puede asumirse uso comercial; ademas, el uso de imagenes de personajes de The Simpsons puede estar sujeto a derechos de propiedad intelectual de terceros.
-- Caveat para produccion: no se publican pesos entrenados ni pipeline de inferencia; el repositorio es un cuaderno academico, no un artefacto desplegable.
-- Sin garantias de mantenimiento: creado y actualizado el 2026-11-03, con 0 descargas y 0 likes en el momento de la consulta.
+- Dataset muy reducido: 196 imágenes de entrenamiento y 73 de test, lo que hace que las diferencias de 1-2 puntos porcentuales no sean estadísticamente concluyentes, tal como advierte el propio autor.
+- Overfitting documentado: el modelo A alcanza el 100 % de accuracy en entrenamiento pero rinde peor en test.
+- Mala generalización fuera del dominio: el autor indica que los modelos fallan en imágenes descargadas de internet que no siguen el estilo del dataset.
+- El dataset no está incluido en el repositorio, por lo que la reproducibilidad depende de que el usuario aporte sus propias imágenes con la estructura de carpetas esperada.
+- No es un modelo de propósito general: solo clasifica dos personajes concretos y no procesa texto, audio ni otras modalidades.
+- Licencia MIT: permite uso comercial y modificación, pero al ser un proyecto académico no hay garantías de mantenimiento ni soporte.
+- No se especifican sesgos conocidos más allá de los derivados del dataset y del dominio visual limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gustavolinoia/homer-bart-cnn-classifier
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

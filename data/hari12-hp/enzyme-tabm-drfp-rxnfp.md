@@ -2,87 +2,77 @@
 
 ## Resumen
 
-`enzyme-tabm-drfp-rxnfp` es un artefacto de inferencia publicado por el usuario hari12-hp en Hugging Face, orientado a una tarea muy concreta de bioinformatica: la prediccion de la clase enzimatica EC nivel 4 (EC L4) a partir de la representacion SMILES de una reaccion quimica. No se trata de un modelo de lenguaje generativo ni de un transformer de proposito general, sino de un pipeline de recuperacion/clasificacion que combina descriptores de reaccion (DRFP, *Differential Reaction Fingerprints*) con embeddings preentrenados de reacciones (RXNFP) y un clasificador tabular basado en arquitectura TabM.
+Enzyme-tabm-drfp-rxnfp es un checkpoint de recuperación de enzimas publicado por el usuario hari12-hp en Hugging Face. El modelo resuelve una tarea concreta de química computacional: dado un SMILES de reacción, asignar una etiqueta oficial EC L4 (cuarto nivel de la clasificación enzimática). No se trata de un modelo de lenguaje generativo, sino de un sistema de clasificación/retrieval que combina descriptores de reacción (DRFP) con embeddings de proteína empaquetados (RXNFP) y una cabeza de clasificación basada en TabM.
 
-La relevancia del artefacto es acotada pero practica: empaqueta en un unico repositorio un checkpoint principal (`deep__tabm__s42.best.pt`) y un checkpoint de respaldo (`drfp__mlp__s42.best.pt`), junto con instrucciones de ejecucion via `predict.py` sobre ficheros Parquet de entrada y salida en JSONL. El diseno contempla inferencia en CPU y un mecanismo de *fallback* a DRFP-only en caso de timeout, lo que sugiere un escenario de despliegue con restricciones de latencia o de recursos.
+El repositorio tiene un tamaño de 0,0 GB, lo que indica que los pesos no están realmente alojados o que el artefacto es meramente un puntero a checkpoints externos (`deep__tabm__s42.best.pt` como principal y `drfp__mlp__s42.best.pt` como respaldo). La model card es extremadamente escueta y no documenta arquitectura, datos de entrenamiento, licencia ni idiomas. La relevancia actual es limitada: se trata de un experimento de un autor individual, sin descargas ni interacciones, y con métricas reconocidas como no verificadas por el propio autor.
 
-El repositorio es de tamano practicamente nulo (0.0 GB reportados) y no cuenta con descargas ni *likes* en el momento de la consulta. La model card es muy escueta: no declara licencia, idiomas, pipeline ni resultados oficiales de evaluacion, y el propio autor advierte que solo se han medido puntuaciones de desarrollo y que la precision en el *leaderboard* oficial y el tiempo de CPU estan pendientes de verificacion. Cualquier uso en produccion debe por tanto tratarse con cautela y validarse de forma independiente.
+La información disponible es insuficiente para evaluar el modelo en producción. Esta ficha recoge lo que la model card declara y marca explícitamente como "no disponible" todo aquello que no se ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador tabular TabM sobre descriptores de reaccion (DRFP) y embeddings RXNFP; *fallback* MLP sobre DRFP |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (checkpoints PyTorch `.pt`) |
-| Idiomas soportados | no disponible (entrada: SMILES de reaccion; salida: etiqueta EC L4) |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch (`deep__tabm__s42.best.pt`, `drfp__mlp__s42.best.pt`) |
+| Arquitectura | No disponible (la model card menciona TabM como checkpoint principal y un MLP como respaldo, sobre descriptores DRFP y RXNFP) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se declara que sea MoE) |
+| Longitud de contexto | No aplica (modelo de clasificación, no generativo) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Checkpoints PyTorch (`.best.pt`) segun la model card; el repositorio declara 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de los nombres de los checkpoints. El checkpoint principal se etiqueta como `deep__tabm__s42.best.pt`, lo que sugiere una variante profunda de TabM (un modelo tabular basado en *ensembling* de MLPs con parametros compartidos, segun la literatura de TabM) aplicada sobre un vector de caracteristicas que combina DRFP y RXNFP. El checkpoint de respaldo, `drfp__mlp__s42.best.pt`, corresponde a un perceptron multicapa entrenado unicamente con DRFP. El sufijo `s42` apunta a una semilla fija (42) en el entrenamiento.
+La model card describe un pipeline de dos etapas: extracción de características y clasificación. Las características combinan DRFP (descriptor de huella de reacción calculado en CPU) con RXNFP empaquetado y preentrenado. Sobre esas representaciones se aplica un clasificador TabM (checkpoint `deep__tabm__s42.best.pt`), con un MLP sobre DRFP como alternativa de respaldo (`drfp__mlp__s42.best.pt`) en caso de timeout. Existe además un fallback a solo DRFP.
 
-El pipeline de inferencia descrito emplea DRFP calculado en CPU junto con un RXNFP preentrenado empaquetado en el repositorio, con un mecanismo de degradacion a DRFP-only si se supera un umbral de tiempo. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF/DPO (lo cual es esperable que no, dado que no es un modelo generativo). Tampoco se documenta el conjunto de datos de reacciones (posiblemente derivado de Rhea o de bases tipo BRENDA/ENZYME) ni el protocolo de particion train/valid/test.
+No se documentan el número de tokens de entrenamiento, la composición del dataset, el esquema de etiquetado EC L4 ni si hubo ajuste fino supervisado más allá de lo implícito en los checkpoints. El sufijo `s42` sugiere una semilla fija (42) en los experimentos. No hay información sobre validación, particiones de datos ni prevención de fuga de información entre entrenamiento y test.
 
 ## Capacidades
 
-- Prediccion de la clase enzimatica EC nivel 4 (una unica etiqueta oficial) a partir de una reaccion expresada en SMILES.
-- Extraccion de caracteristicas de reaccion mediante DRFP (fingerprints diferenciales) y RXNFP (embeddings preentrenados de reacciones).
-- Clasificacion tabular con TabM como modelo principal y MLP como respaldo.
-- Inferencia en CPU, con DRFP calculado en CPU y RXNFP empaquetado.
-- Ejecucion por lotes sobre ficheros Parquet, con salida en JSONL.
-- Mecanismo de *timeout* con degradacion controlada a DRFP-only.
-- No soporta *tool calling*, agentes, razonamiento multi-paso, vision, audio ni generacion de texto: es un clasificador de dominio especifico.
+- Clasificación de reacciones químicas: mapea un SMILES de reacción a una única etiqueta EC L4.
+- Recuperación de enzimas: la etiqueta `enzyme-retrieval` sugiere uso en tareas de búsqueda o asignación de enzimas.
+- Inferencia por lotes mediante CLI: `python /app/predict.py --input /path/to/data.parquet --output /path/to/predictions.jsonl`.
+- Ejecución en CPU para el cálculo de DRFP, con fallback a DRFP solo si se agota el tiempo.
+- No se declaran capacidades de generación de texto, razonamiento general, código, matemáticas, visión, audio, tool calling ni agentes.
+- No se declaran capacidades multilingües.
 
 ## Casos de uso
 
-- Anotacion automatica de reacciones en bases de datos metabolicas: dado un conjunto de reacciones en SMILES, el modelo asigna una etiqueta EC L4 que puede usarse como candidata para curación manual en bases como Rhea o MetaCyc.
-- Priorizacion en pipelines de descubrimiento enzimatico: filtrar rapidamente reacciones candidatas por clase EC antes de aplicar metodos mas costosos (docking, dinamica molecular o modelos generativos de diseno de enzimas).
-- Enriquecimiento de datasets de entrenamiento: generar etiquetas EC L4 para reacciones no anotadas y ampliar corpus destinados a entrenar modelos de recuperacion o generacion de enzimas.
-- Integracion en flujos bioinformaticos por lotes: el formato Parquet de entrada y JSONL de salida facilita su inclusion en pipelines tipo Snakemake o Nextflow sobre CPU, sin necesidad de GPU.
-- Analisis de rutas metabolicas: clasificar las reacciones de una ruta reconstruida para detectar pasos con clases EC inesperadas o inconsistentes.
-- Prototipado y evaluacion de descriptores: servir como *baseline* reproducible (semilla 42, checkpoints fijos) para comparar DRFP frente a RXNFP u otras representaciones de reacciones en tareas de recuperacion enzimatica.
-- Despliegue con restricciones de latencia: el *fallback* a DRFP-only permite mantener el servicio operativo cuando el calculo de RXNFP excede el tiempo disponible.
+- Anotación automatizada de reacciones enzimáticas: dado un conjunto de reacciones en formato SMILES, el pipeline CLI genera un JSONL con la etiqueta EC L4 predicha, útil para preetiquetar bases de datos de biocatálisis antes de revisión manual.
+- Cribado de candidatos enzimáticos: en un proyecto de ingeniería de enzimas, el modelo puede asignar una clase EC a reacciones desconocidas para acotar qué familias enzimáticas considerar.
+- Enriquecimiento de datasets de química: integrado en un pipeline de preprocesado en Parquet, permite añadir una columna de clase EC L4 a grandes colecciones de reacciones.
+- Prototipado de búsqueda de enzimas: el uso de RXNFP y DRFP facilita experimentar con representaciones de reacción y proteína sin depender de GPU.
+- Docencia e investigación en quimioinformática: sirve como ejemplo reproducible de clasificación de reacciones con descriptores clásicos y un clasificador TabM.
+- Baseline interno: puede actuar como referencia de comparación frente a modelos de lenguaje químicos o clasificadores más complejos, siempre que se validen sus métricas en el conjunto propio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que solo se midieron puntuaciones de desarrollo y que la precision en el *leaderboard* oficial y el tiempo de CPU estan pendientes de verificacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que solo se midieron puntuaciones de desarrollo y que la precisión oficial del leaderboard y el tiempo de CPU están pendientes de verificación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el pipeline esta disenado para ejecutarse en CPU.
-- GPU recomendadas: no disponible; no se documenta soporte GPU ni requisitos de aceleracion.
-- Compatibilidad con GPU de consumo: no disponible; el diseno declarado es CPU-first.
-- Opciones de despliegue: script `predict.py` incluido en el repositorio (`python /app/predict.py --input /path/to/data.parquet --output /path/to/predictions.jsonl`); no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles; el autor senala que el tiempo de CPU esta pendiente de verificacion y que existe un *timeout* que activa el *fallback* DRFP-only.
+- VRAM estimada: no disponible; el pipeline declara cálculo de DRFP en CPU y no especifica requisitos de GPU.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no confirmada; al no documentarse el tamaño de los checkpoints, no puede afirmarse que quepa en una RTX 4090 u otra GPU consumer.
+- Opciones de despliegue: ejecución mediante el script `predict.py` sobre un entorno con Python y PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card menciona un fallback por timeout, lo que sugiere que el tiempo de inferencia es una preocupación, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `hari12-hp/enzyme-tabm-drfp-rxnfp` | TabM + DRFP/RXNFP | SMILES de reaccion | Etiqueta EC L4 | no disponible | Hugging Face |
-| `cthoyt/rhea-fingerprints` | Generacion de DRFP sobre Rhea | Reacciones Rhea | Fingerprints diferenciales | no disponible | GitHub |
-| Modelos generativos de diseno de enzimas (familia descrita en Emergent Mind) | Transformer / graph networks / diffusion | Secuencias y estructuras | Secuencias o estructuras de enzima | no disponible | Literatura y repos varios |
-
-La comparacion directa con alternativas de la misma categoria (clasificadores de reacciones a clase EC) no esta disponible en la informacion proporcionada. `rhea-fingerprints` no es un clasificador sino una herramienta de generacion de descriptores, por lo que la comparacion es solo de componente. Los modelos generativos de diseno de enzimas resuelven una tarea distinta (generacion de secuencias/estructuras) y no son sustitutos directos.
+No disponible. La información publicada no permite identificar alternativas comparables con parámetros, contexto, rendimiento o licencia verificables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documenta la composicion del dataset de entrenamiento ni su cobertura taxonomica o quimica.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de asignacion erronea de clase EC L4 en reacciones fuera de la distribucion de entrenamiento.
-- Limitaciones de contexto o idioma: no aplica contexto de lenguaje; la cobertura depende de la representacion SMILES y de la calidad del DRFP/RXNFP.
-- Restricciones de licencia para uso comercial: la licencia no esta declarada, por lo que no puede asumirse permiso de uso comercial.
-- El autor advierte que solo se midieron puntuaciones de desarrollo y que la precision oficial y el tiempo de CPU estan sin verificar.
-- El repositorio no registra descargas ni *likes*, lo que reduce la evidencia de validacion por parte de la comunidad.
-- El mecanismo de *fallback* por timeout puede degradar silenciosamente la calidad de las predicciones si no se monitoriza.
-- El tamano del repositorio reportado (0.0 GB) no permite verificar que los pesos y el RXNFP empaquetado esten efectivamente incluidos.
-- No se documenta versionado de dependencias, entorno de ejecucion ni reproducibilidad del entrenamiento.
+- Licencia no declarada: no puede asumirse uso comercial permitido.
+- Métricas sin verificar: el autor reconoce que solo hay puntuaciones de desarrollo y que la precisión en leaderboard está pendiente.
+- Repositorio de 0,0 GB: los pesos pueden no estar alojados en Hugging Face, lo que impide reproducir la inferencia solo con el repo.
+- Sin documentación de sesgos, datos de entrenamiento ni validación; riesgo desconocido de sobreajuste o fuga de información.
+- Salida restringida a una única etiqueta EC L4: no proporciona probabilidades calibradas ni explicaciones según la información disponible.
+- Dependencia de descriptores DRFP/RXNFP y del entorno `/app/predict.py`: la portabilidad fuera de ese contenedor no está garantizada.
+- Sin soporte declarado de GPU, cuantización ni servidores de inferencia estándar.
+- Fecha de creación futura (2026-11-06) en los metadatos: conviene verificar la integridad y procedencia del artefacto antes de usarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hari12-hp/enzyme-tabm-drfp-rxnfp
-- GitHub `cthoyt/rhea-fingerprints`: https://github.com/cthoyt/rhea-fingerprints
-- Generative AI for Enzyme Design (Emergent Mind): https://www.emergentmind.com/topics/generative-ai-models-for-enzyme-design
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

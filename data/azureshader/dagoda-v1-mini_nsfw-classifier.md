@@ -2,113 +2,106 @@
 
 ## Resumen
 
-Dagoda V1-mini es un clasificador de imagenes para moderacion de contenido desarrollado por el usuario azureshader (publicado originalmente bajo el identificador imperialwool). Se trata de un fine-tuning de google/siglip-base-patch16-384, un modelo vision-lenguaje de tipo SigLIP con resolucion de entrada de 384x384 pixeles. El modelo resuelve la tarea de clasificar imagenes en tres categorias: contenido seguro, contenido NSFW y contenido gore, lo que lo hace util como filtro automatizado en plataformas que reciben imagenes generadas por usuarios.
+Dagoda V1-mini es un clasificador de imágenes especializado en la detección de contenido NSFW (not safe for work) y moderación de contenido. Lo desarrolla el usuario azureshader (publicado también bajo el identificador imperialwool en la model card) como un fine-tuning del modelo vision-language google/siglip2-base-patch16-384, un encoder SigLIP 2 de Google con resolución de entrada de 384x384 píxeles. El modelo resuelve el problema de clasificar imágenes en cuatro categorías de seguridad: safe, nsfw, gore y sexy.
 
-Con 93,18 millones de parametros y un tamano de repositorio de 0,7 GB, es un modelo ligero que puede ejecutarse en hardware modesto. El autor lo describe explicitamente como "un experimento" y declara una precision global del 96,78% sobre una muestra de 4936 imagenes, con un conjunto de entrenamiento de 32905 imagenes. Su relevancia actual radica en la necesidad creciente de herramientas de moderacion automatizada de bajo coste computacional para plataformas sociales, foros y servicios de generacion de imagenes.
+Con 93,18 millones de parámetros, es un modelo compacto pensado para desplegarse como filtro previo en pipelines de moderación de contenido, donde el coste computacional y la latencia importan más que la profundidad de razonamiento. Su relevancia actual radica en que ofrece una alternativa ligera y de licencia permisiva (Apache 2.0) frente a clasificadores propietarios de moderación, con un 97,44 % de accuracy declarada sobre una muestra de validación de 4302 imágenes.
 
-La licencia Apache 2.0 permite uso comercial sin restricciones significativas, aunque el modelo esta marcado como no apto para todas las audiencias por la naturaleza de su tarea. No se dispone de informacion sobre los idiomas soportados, ya que la tarea es puramente visual.
+Es importante señalar que se trata de un modelo experimental, según advierte el propio autor, y que los resultados declarados no están verificados de forma independiente (el campo verified del model-index es false).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SigLIP (vision transformer con emparejamiento imagen-texto), base patch16-384 |
-| Parametros totales | 93.178.371 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, sin contexto textual definido) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (tarea visual) |
+| Arquitectura | SigLIP 2 (vision transformer con cabecera de clasificación de imagen) |
+| Parametros totales | 93.179.140 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto; entrada 384x384 px) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion estandar via transformers/bitsandbytes, no documentada por el autor) |
+| Idiomas soportados | no disponible (clasificador de imagen, independiente del idioma) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Resolucion de entrada | 384x384 pixeles |
-| Clases de salida | safe, nsfw, gore |
-| Tamano del repositorio | 0,7 GB |
-| Modelo base | google/siglip-base-patch16-384 |
-| Libreria | transformers |
-| Pipeline | image-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/siglip-base-patch16-384, un vision transformer con atencion sigmoidea (SigLIP) que fue preentrenado por Google para alinear representaciones de imagen y texto. SigLIP sustituye la funcion de perdida softmax contrastiva de CLIP por una perdida sigmoide por pares, lo que permite entrenar con lotes mas grandes y mejora la eficiencia en la clasificacion zero-shot. La variante base-patch16-384 emplea parches de 16x16 pixeles sobre imagenes de 384x384, lo que produce 576 tokens visuales por imagen.
+El modelo parte de google/siglip2-base-patch16-384, un encoder de visión SigLIP 2 con parches de 16x16 píxeles y resolución de entrada de 384x384. Sobre esa base se ha realizado un fine-tuning para convertir el encoder en un clasificador de cuatro clases (safe, nsfw, gore, sexy), sustituyendo la cabeza original por una cabecera de clasificación de imagen.
 
-El autor realizo un fine-tuning supervisado sobre un conjunto de 32905 imagenes etiquetadas en tres clases (safe, nsfw, gore) y evaluo sobre una muestra de 4936 imagenes. No se especifican en la informacion disponible el numero de epocas, la tasa de aprendizaje, la composicion exacta del dataset ni si se aplicaron tecnicas de aumento de datos o balanceo de clases. Tampoco se documenta el uso de RLHF, DPO ni otras tecnicas de alineacion, algo esperable en un modelo de clasificacion visual. La innovacion principal es el aprovechamiento de un backbone SigLIP preentrenado para una tarea de moderacion de contenido con solo tres clases, lo que reduce el coste de entrenamiento frente a entrenar desde cero.
+El conjunto de entrenamiento declarado consta de 28 676 imágenes. La validación se realizó sobre una muestra de 4302 imágenes, con métricas desglosadas por clase. No se documentan en la información disponible el número de épocas, la composición exacta del dataset, el uso de aumentación de datos ni si se aplicaron técnicas de ajuste fino como LoRA o full fine-tuning. Tampoco se detalla si hubo etapas de RLHF o DPO, algo poco habitual en un clasificador de imagen.
 
 ## Capacidades
 
-- Clasificacion de imagenes en tres categorias: contenido seguro (safe), contenido NSFW y contenido gore.
-- Deteccion de contenido explicito y violencia grafica en imagenes de entrada a resolucion 384x384.
-- Integracion con la libreria transformers mediante el pipeline de image-classification.
-- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
-- No soporta generacion de texto, razonamiento, codigo, matematicas ni tool calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingues ni de procesamiento de audio o video.
-- No dispone de modo de razonamiento (thinking mode) ni de etiquetas think.
+- Clasificación de imágenes en cuatro categorías: safe, nsfw, gore y sexy.
+- Detección de contenido sexual explícito (nsfw) y de contenido sugerente (sexy) como clases separadas.
+- Detección de contenido gore (violencia explícita).
+- Integración directa con la librería transformers mediante el pipeline image-classification.
+- Compatible con endpoints de inferencia (tag endpoints_compatible).
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- No dispone de capacidades multilingües en sentido estricto, al operar sobre imagen.
+- No dispone de modo thinking, visión generativa, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Moderacion automatica en plataformas de contenido generado por usuarios: el modelo puede filtrar imagenes subidas por usuarios antes de su publicacion, clasificando en safe, nsfw o gore con una precision declarada del 96,78%, lo que reduce la carga de moderadores humanos.
-- Pre-filtrado en pipelines de generacion de imagenes: integrado como paso previo a la entrega de imagenes generadas por modelos de difusion, permite bloquear resultados no deseados antes de mostrarlos al usuario final.
-- Moderacion de foros y comunidades: el bajo coste computacional (93 millones de parametros) permite desplegar el modelo en CPU o GPU de gama baja para procesar grandes volumenes de imagenes en tiempo casi real.
-- Limpieza de datasets de entrenamiento: util para filtrar automaticamente conjuntos de datos de imagenes antes de entrenar otros modelos, eliminando contenido NSFW o gore que podria sesgar o comprometer el entrenamiento.
-- Proteccion infantil en plataformas educativas: como capa de deteccion temprana en entornos escolares o infantiles, bloqueando contenido inapropiado en galerias y adjuntos.
-- Investigacion en moderacion de contenido: al ser un modelo ligero con licencia Apache 2.0, sirve como linea base reproducible para experimentos academicos sobre deteccion de contenido nocivo.
-- Integracion en APIs de validacion de imagenes: mediante el pipeline de transformers, se puede exponer como servicio REST que valide imagenes en aplicaciones moviles o web antes de su almacenamiento.
+- Moderación previa en plataformas de contenido generado por usuarios: el modelo actúa como filtro de primera línea para marcar o bloquear imágenes antes de su publicación, con una latencia baja gracias a sus 93 millones de parámetros y su entrada de 384x384.
+- Filtrado en pipelines de scraping y curación de datasets: permite descartar automáticamente imágenes NSFW o gore al construir corpus de entrenamiento para modelos de visión, reduciendo el riesgo de contaminación del dataset.
+- Moderación en aplicaciones de mensajería y redes sociales: clasificación en tiempo real de imágenes adjuntas en chats, con la clase sexy como categoría intermedia para aplicar políticas graduadas en lugar de un bloqueo binario.
+- Control parental y filtrado en buscadores internos: integración como servicio de clasificación que decide si una imagen es apta para audiencias generales, aprovechando la separación entre safe, sexy y nsfw.
+- Auditoría de contenido en plataformas de e-commerce o marketplaces: detección de imágenes de producto que incumplen las políticas de la plataforma (desnudos, violencia) antes de la revisión humana.
+- Pre-filtrado para revisión humana: dado su tamaño reducido, puede desplegarse en CPU o GPU de gama baja para priorizar la cola de revisión manual, enviando solo las imágenes dudosas a moderadores.
+- Filtrado en herramientas de generación de imágenes: comprobación posterior de las salidas de modelos texto-a-imagen para bloquear resultados NSFW antes de mostrarlos al usuario.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente):
 
 | Metrica | Valor |
 |---|---|
-| Precision global (Validation Accuracy) | 96,78% |
-| Muestra de evaluacion | 4936 imagenes |
-| Imagenes de entrenamiento | 32905 |
+| Validation accuracy (global) | 97,44 % |
+| Muestra de validación | 4302 imágenes |
+| Imágenes de entrenamiento | 28 676 |
 
 Desglose por clase:
 
-| Clase | Precision | Recall | F1-score | Numero de muestras |
+| Clase | Precision | Recall | F1-score | Muestras |
 |---|---|---|---|---|
-| safe | 95,88% | 96,31% | 96,09% | 2031 |
-| nsfw | 96,34% | 95,86% | 96,10% | 2030 |
-| gore | 99,89% | 100,00% | 99,94% | 875 |
+| safe | 97,15 % | 97,21 % | 97,18 % | 1719 |
+| nsfw | 97,42 % | 97,42 % | 97,42 % | 1664 |
+| gore | 98,91 % | 98,91 % | 98,91 % | 92 |
+| sexy | 97,94 % | 97,82 % | 97,88 % | 827 |
 
-No se han publicado resultados comparativos con otros modelos de moderacion en la informacion disponible.
+No se han publicado resultados comparativos con otros clasificadores NSFW en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 (93 millones de parametros, aproximadamente 0,37 GB de pesos mas activaciones); en FP16 aproximadamente 0,19 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona correctamente en NVIDIA T4, RTX 3060, RTX 4090, A100 y H100, aunque el modelo es tan pequeno que no aprovecha la capacidad de las GPU de gama alta.
-- Cabe en cualquier GPU consumer, incluidas GTX 1050 Ti, RTX 2060, RTX 3050 y superiores; tambien puede ejecutarse en CPU con latencia aceptable para volumenes moderados.
-- Opciones de despliegue: transformers pipeline (image-classification), Hugging Face Inference Endpoints (tag endpoints_compatible), ONNX Runtime, y potencialmente llama.cpp no aplica por ser modelo de vision; vLLM y TGI no estan orientados a clasificacion de imagenes.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera un throughput alto en GPU (cientos de imagenes por segundo en A100) y decenas por segundo en CPU, aunque estas cifras no estan verificadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB solo para pesos (93,18 M de parámetros × 4 bytes), más overhead de activaciones y del pipeline.
+- VRAM estimada en fp16/bf16: aproximadamente 0,2 GB para pesos.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en iGPU con suficiente memoria compartida.
+- Puede ejecutarse en CPU con latencias aceptables para moderación por lotes, dado el reducido número de parámetros.
+- Opciones de despliegue: transformers (pipeline image-classification), endpoints de Hugging Face (tag endpoints_compatible), y exportación a ONNX u otros runtimes compatibles con transformers.
+- No se documentan cifras de latencia ni throughput en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/resolucion | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Clases | Licencia | Accuracy declarada |
 |---|---|---|---|---|---|
-| azureshader/dagoda-v1-mini_nsfw-classifier | 93,18 M | 384x384 | 96,78% accuracy (declarado) | Apache 2.0 | Hugging Face |
-| google/siglip-base-patch16-384 (modelo base) | ~93 M | 384x384 | no disponible para esta tarea especifica | Apache 2.0 | Hugging Face |
-| Clasificadores NSFW genericos basados en CLIP | variable | variable | no disponible | variable | Hugging Face |
+| Dagoda V1-mini (este modelo) | 93,18 M | 384x384 | 4 (safe, nsfw, gore, sexy) | Apache 2.0 | 97,44 % |
+| google/siglip2-base-patch16-384 (base) | ~93 M (encoder) | 384x384 | no es clasificador NSFW | Apache 2.0 | no aplica |
+| Clasificadores NSFW comerciales | no disponible | no disponible | variable | propietaria | no disponible |
 
-No se dispone de datos comparativos verificados con otros clasificadores NSFW en la informacion proporcionada. El modelo base SigLIP no esta especializado en moderacion, por lo que la comparacion directa no es significativa sin un fine-tuning equivalente.
+La comparación con alternativas específicas de clasificación NSFW no está disponible en la información proporcionada. El modelo base SigLIP 2 se incluye como referencia arquitectónica, no como competidor directo en la tarea.
 
 ## Limitaciones y advertencias
 
-- El autor indica que el modelo no separa las categorias "questionable"/"sexy" de "nsfw", por lo que algunas imagenes pueden clasificarse como nsfw de forma conservadora.
-- Puede producir falsos positivos en memes, segun advierte el autor en la model card.
-- La precision declarada del 96,78% no ha sido verificada de forma independiente (verified: false en el model-index).
-- El modelo fue descrito por el autor como "un experimento", sin garantias de robustez en produccion.
-- No se documentan sesgos conocidos, pero al ser un fine-tuning sobre un dataset no descrito, pueden existir sesgos en la composicion del conjunto de entrenamiento (posible sobrerrepresentacion de ciertos tipos de contenido).
-- Riesgo de alucinacion no aplica en sentido estricto (es un clasificador, no un generador), pero si existe riesgo de clasificaciones erroneas en imagenes ambiguas o de baja calidad.
-- No se dispone de informacion sobre el rendimiento en imagenes de distintas culturas, etnias o contextos, lo que puede generar disparidades.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido de la tarea (NSFW/gore) puede estar sujeto a regulaciones locales; el modelo esta marcado como not-for-all-audiences.
-- No se dispone de informacion sobre cuantizacion ni sobre optimizaciones para despliegue en produccion.
-- El modelo solo clasifica imagenes; no procesa texto ni audio.
+- Modelo experimental: el propio autor advierte de que puede no estar entrenado de forma completamente adecuada y producir falsos positivos "absurdos".
+- Resultados no verificados de forma independiente: el model-index marca la accuracy como no verificada.
+- Desequilibrio en el dataset de validación: la clase gore solo cuenta con 92 muestras frente a las 1719 de safe, por lo que su métrica del 98,91 % tiene un intervalo de confianza amplio y puede no generalizar bien.
+- Riesgo de falsos positivos en imágenes ambiguas (por ejemplo, piel, trajes de baño, arte o contenido médico) que podrían clasificarse erróneamente como sexy o nsfw.
+- No se documentan sesgos demográficos, culturales ni de representación en el dataset de entrenamiento.
+- No hay información sobre el idioma ni sobre el origen geográfico de las imágenes de entrenamiento, lo que limita evaluar su robustez transcultural.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- No apto como único mecanismo de moderación: se recomienda combinarlo con revisión humana y con otras señales (texto, metadatos) en entornos de producción.
+- El modelo está marcado como not-for-all-adversaries y el contenido de su temática (NSFW, gore) requiere cumplimiento normativo en la jurisdicción de despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/azureshader/dagoda-v1-mini_nsfw-classifier
-- Modelo base: https://huggingface.co/google/siglip-base-patch16-384
-- Repositorio original referenciado en la model card: https://huggingface.co/imperialwool/dagoda-v1-nsfw-classifier
-- Paper de SigLIP: no disponible en la informacion proporcionada
-- Blog o demo: no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/azureshader/dagoda-v1-mini_nsfw-classifier
+- Modelo base: https://huggingface.co/google/siglip2-base-patch16-384
+- Model card alternativa referenciada en el model-index: imperialwool/dagoda-v1-mini_nsfw-classifier (no se dispone de URL directa en la información proporcionada)

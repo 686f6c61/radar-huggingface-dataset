@@ -2,100 +2,110 @@
 
 ## Resumen
 
-Ornith1.5 Ciru Halo Agent es una compilación de inferencia local creada por jcbtc, que combina una cuantización personalizada del modelo Ornith-1.5-35B-A3B (un mixture-of-experts de 35 mil millones de parámetros con 3 mil millones activos) con un runtime vLLM/ROCm optimizado para AMD Strix Halo. El objetivo es ejecutar agentes de código y tool calling de alta velocidad en hardware AMD de gama alta, aprovechando la memoria unificada de la APU Ryzen AI Max+ 395 (Radeon 8060S, gfx1151). Incluye decodificación especulativa DFlash2 adaptativa, prefijado en caché y un pool de estado KV compartido de 44 GiB, lo que permite hasta 8 solicitudes concurrentes con una ventana de contexto de 262.144 tokens. Según las mediciones del autor, alcanza 178 tok/s de decodificación en una sola solicitud y 295 tok/s agregados con 8 concurrentes.
+Ornith1.5-Ciru-Halo-Agent es una distribucion cuantizada y optimizada del modelo multimodal Ornith-1.5-35B-A3B, publicada por el usuario jcbtc bajo el proyecto Ciru. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue orientado especificamente a hardware AMD Strix Halo (arquitectura gfx1151) sobre ROCm y vLLM. El paquete integra pesos en safetensors, kernels numericos propios, decodificacion especulativa DFlash2 y un conjunto de perfiles de cache y planificacion ajustados para exprimir un presupuesto de memoria unificado.
 
-## Especificaciones técnicas
+El modelo base es un Mixture of Experts de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token (la nomenclatura A3B), con capacidades de vision y texto (pipeline image-text-to-text) y una ventana de contexto de 262.144 tokens. La contribucion de Ciru se centra en el runtime: perfiles de cache KV de 44 GiB y un perfil experimental de 16 GiB, ocho slots de planificador, decodificacion especulativa con cache de borradores multimodal y politicas de atencion adaptativas (K0/K3/K7) que se seleccionan segun la longitud de contexto.
 
-| Parámetro | Valor |
+Es relevante ahora porque demuestra que un MoE multimodal de 35B puede servirse con concurrencia real y contexto completo en una maquina de escritorio con memoria unificada, un escenario historicamente reservado a GPUs de datacenter. El repositorio ocupa 25,2 GB y se distribuye con licencia MIT, lo que facilita su uso comercial, aunque la documentacion de rendimiento es fragmentaria y mayoritariamente interna al proyecto.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) basada en transformador |
-| Parámetros totales | 35 mil millones (según nombre del modelo base) |
-| Parámetros activos | 3 mil millones (según sufijo A3B del modelo base) |
+| Arquitectura | Transformer Mixture of Experts (modelo base Ornith-1.5-35B-A3B), con runtime vLLM y decodificacion especulativa DFlash2 |
+| Parametros totales | 35.000 millones (aprox., segun nomenclatura del modelo base) |
+| Parametros activos | 3.000 millones (aprox., segun nomenclatura A3B) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantización | Cuantización personalizada 4-bit (pesos y rutas de activación) |
+| Tipos de cuantizacion | Pesos cuantizados (nivel exacto no disponible); perfiles de cache KV de 44 GiB y 16 GiB |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Tamaño del repositorio | 24.5 GB |
-| Requests concurrentes | Hasta 8 (los adicionales entran en cola) |
-| Pool de estado compartido | 44 GiB (KV/estado recurrente) |
-| Runtime | vLLM/ROCm personalizado para AMD gfx1151 |
+| Formato de pesos | safetensors (libreria vllm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Ornith-1.5-35B-A3B, un modelo de mezcla de expertos (MoE) de 35 mil millones de parámetros con 3 mil millones activos por token. La compilación Ciru Halo Agent aplica una cuantización personalizada de pesos y activaciones a 4 bits y un runtime vLLM/ROCm específico para AMD gfx1151 (Strix Halo). Incorpora decodificación especulativa adaptativa DFlash2 (drafter entrenado por jzinno) que alterna entre 15, 7 y 0 tokens según la longitud del contexto, además de prefijado en caché y reutilización de estado recurrente. No se dispone de datos sobre el dataset de entrenamiento, composición de tokens ni procesos de alineación (RLHF/DPO) del modelo base en la información proporcionada.
+El modelo subyacente es un transformer con capas MoE de 35B totales y unos 3B activos por token, lo que reduce el coste computacional por token a costa de mantener una huella de memoria elevada. La variante Ciru no modifica los pesos en su semantica, sino que anade una capa de runtime: kernels de convolucion, residual y RMSNorm con barreras de sincronizacion explicitas, atencion particionada por consulta, preservacion de la aritmetica empaquetada de un solo token en las recurrencias Q8/Q16 y una cache de borradores multimodal que usa posiciones fisicas de secuencia mientras mantiene las posiciones rotatorias originales.
+
+El pipeline de decodificacion especulativa DFlash2 combina un modelo borrador con el modelo objetivo, con cadencias de prefill configurables (16), umbrales (8192) y tamanos de chunk (1120). La planificacion nativa acotada permite que las respuestas en curso sigan decodificando mientras llegan prompts largos, a costa de aumentar el TTFT de los recien llegados. No hay informacion disponible sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con comportamiento de chat preservado del modelo Ornith.
-- Soporte de tool calling / function calling a través de API compatible con OpenAI.
-- Soporte de agentes multi-paso y razonamiento en cadena.
-- Contexto largo de 262.144 tokens con prefijado en caché.
-- Hasta 8 solicitudes concurrentes con pool de estado compartido.
-- Decodificación especulativa adaptativa DFlash2 para reducir latencia.
-- Optimizado para código asistido, según los tests de velocidad con HumanEval 0-9.
+- Generacion de texto y razonamiento multi-turno con ventana de 262.144 tokens.
+- Procesamiento de vision: entrada image-text-to-text con soporte de imagenes intercaladas en la conversacion.
+- Tool calling y function calling, con pruebas de continuacion de imagen, herramienta y artefacto documentadas.
+- Modo de razonamiento explicito (etiquetas think) activable y desactivable por configuracion.
+- Ejecucion agentica multi-paso con hasta ocho peticiones concurrentes en el planificador.
+- Continuacion de artefactos y reentrada de direcciones nativas en flujos de agente.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente de programación en local: puede analizar archivos de código con contexto largo (hasta 256K tokens) y generar o modificar código con baja latencia, gracias al runtime optimizado para Strix Halo.
-- Agente autónomo de desarrollo: con tool calling, se integra en entornos de edición o pipelines de integración continua para ejecutar comandos, consultar APIs y completar tareas de manera encadenada.
-- API interna de chat para equipos: sirve hasta 8 usuarios simultáneos con 262K de ventana de contexto, lo que permite mantener conversaciones largas y reutilizar historiales mediante prefijado en caché.
-- Análisis de logs y documentación extensa: el prefill en frío a 64K alcanza 1.287 tok/s, lo que permite ingerir rápidamente grandes volúmenes de texto o registros antes de generar respuestas.
-- Automatización de flujos de trabajo con herramientas: el soporte de tool calling permite conectar el modelo con sistemas externos, bases de datos o servicios internos para automatizar procesos multi-paso.
-- Prototipado y evaluación en hardware AMD: sirve como banco de pruebas para técnicas de cuantización 4-bit y decodificación especulativa en APUs con memoria unificada, útil para investigadores que evalúan rendimiento en hardware de consumo.
+- Agente de atencion al cliente con contexto largo: el modelo puede mantener conversaciones multi-turno sobre documentos extensos o historiales completos gracias a los 262.144 tokens de ventana, con vision para adjuntos de capturas o facturas.
+- Automatizacion de soporte tecnico con tool calling: integrado en vLLM sobre Strix Halo, puede invocar APIs de ticketing, consultar bases de conocimiento y encadenar varios pasos de diagnostico en una sola sesion.
+- Procesamiento de documentacion tecnica con imagenes: extraccion y resumen de manuales que combinan texto y diagramas, aprovechando el pipeline image-text-to-text y el modo de razonamiento.
+- Asistente de desarrollo en local: generacion y revision de codigo con contexto de repositorio amplio, desplegado en una estacion de trabajo AMD sin GPU de datacenter.
+- Servicio de inferencia para equipos pequenos: con ocho slots concurrentes y throughput medido de 52,50 tokens/s en C2 y 151,85 tokens/s en C8, puede atender a un equipo interno con una sola maquina.
+- Analisis de imagenes medicas o industriales asistido: clasificacion y descripcion preliminar de imagenes con razonamiento explicito, siempre con supervision humana dado el riesgo de alucinacion.
+- Backend de agentes de larga duracion: la planificacion acotada mantiene respuestas existentes mientras llegan prompts nuevos, util en pipelines donde conviven tareas cortas y analisis de 128k tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, GSM8K, HumanEval como evaluación de capacidades) en la información disponible. Los datos existentes son métricas de velocidad y concurrencia medidas en AMD Strix Halo:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos publicados son mediciones internas del runtime Ciru:
 
-| Workload | Métrica | Valor |
+| Medicion | Valor | Contexto |
 |---|---|---|
-| HumanEval 0-9, 1 request | Decodificación media | 178.17 tok/s |
-| HumanEval 0-9, 1 request | Latencia primer token | 0.166 s |
-| HumanEval 0-9, 8 requests | Decodificación media | 55.84 tok/s |
-| HumanEval 0-9, 8 requests | Latencia primer token | 0.709 s |
-| HumanEval 0-9, 8 requests | Throughput agregado | 294.89 tok/s |
-| Cold prefill a 64K | Tokens por segundo | 1.287 tok/s |
-| Cold prefill cerca de 256K | Tokens por segundo | 668 tok/s |
-| Cached C1 decode a 63K historial | Tokens por segundo | 123 tok/s |
-
-Se reportan 60/60 comprobaciones de salud (health checks) superadas. La comparación con otros modos de la misma infraestructura se presenta en la sección de comparativa.
+| Throughput C2 | 52,50 tokens/s | Generacion nativa solapada, version 4.1.4 |
+| Throughput C8 | 151,85 tokens/s | Generacion nativa solapada, version 4.1.4 |
+| Throughput salida, perfil 16 GiB | 0,6 % a 1,6 % inferior al perfil 44 GiB | 1, 4 y 8 peticiones concurrentes |
+| TG muestreado 512 tokens, 8k | -1,43 % | 4.1.3 frente a 4.1.2 |
+| TG muestreado 512 tokens, 64k | +110,30 % | 4.1.3 frente a 4.1.2 |
+| Throughput C8 en frio | -11,42 % | 4.1.3 frente a 4.1.2 |
+| Calidad de codigo | +4,07 % (44 GiB); +5,89 % (16 GiB) | Comparativas de salida completa |
+| Calidad JSON | +4,76 % (16 GiB) | Comparativas de salida completa |
+| TTFT prompt nuevo 128k | 154,7 s (antes 114,5 s) | Piloto de llegada 8k/128k |
+| Pausa maxima de entrega existente | 1,54 s (antes 5,63 s) | Piloto de llegada 8k/128k |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido tradicional. La APU utiliza memoria unificada; el pico observado durante la campaña de producción fue de 95.35 GB del sistema, incluyendo otros procesos del host.
-- GPU recomendada: AMD Radeon 8060S (gfx1151) integrada en Ryzen AI Max+ 395. El modelo está diseñado específicamente para este hardware, no para GPUs dedicadas estándar como A100 o H100.
-- Memoria total del sistema: se recomienda 128 GB de memoria unificada para reproducir el perfil medido.
-- Opciones de despliegue: runtime vLLM/ROCm personalizado incluido en el repositorio. No se menciona soporte para llama.cpp ni Ollama.
-- Latencia estimada: primer token en 0.166 s con una solicitud, 0.709 s con 8 solicitudes concurrentes.
-- Throughput estimado: 178 tok/s en una solicitud, 295 tok/s agregado con 8 solicitudes concurrentes.
+- VRAM estimada: el repositorio pesa 25,2 GB en safetensors; el perfil de cache KV estandar reserva 44 GiB y el experimental 16 GiB, sobre memoria unificada.
+- Hardware objetivo: AMD Ryzen AI Max+ 395 con grafica integrada Strix Halo (gfx1151) y ROCm; presupuesto simulado de 64 GB en las pruebas documentadas.
+- No cabe en GPUs de consumo convencionales con 8-24 GB de VRAM dedicada salvo cuantizaciones mas agresivas no documentadas.
+- GPU de datacenter (A100, H100, RTX 4090): no se documenta soporte ni rendimiento en la informacion disponible.
+- Despliegue: vLLM con wheels fijados por el proyecto Ciru; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia: TTFT de 154,7 s para un prompt nuevo de 128k durante una respuesta en curso; throughput de 52,50 tokens/s en C2 y 151,85 tokens/s en C8.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos externos de la misma categoría en la información proporcionada. La única comparación disponible es entre los diferentes modos y cuantizaciones de la misma infraestructura, medida sobre el mismo lote de 10 preguntas de HumanEval:
+| Modelo | Parametros | Contexto | Vision | Licencia | Despliegue objetivo |
+|---|---|---|---|---|---|
+| Ornith1.5-Ciru-Halo-Agent | 35B totales / 3B activos | 262.144 | Si | MIT | AMD Strix Halo, vLLM/ROCm |
+| Ornith-1.5-35B-A3B (base) | 35B totales / 3B activos | 262.144 | Si | no disponible | Generico |
+| Alternativas MoE de 30-40B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Configuración | Batch 10 preguntas | Decodificación media | Latencia primer token |
-|---|---|---|---|
-| Ciru Halo Agent (1 request) | 10.65 s | 178.17 tok/s | 0.166 s |
-| Q4_K_XL + DFlash2 (7 tokens) | 17.32 s | 131.65 tok/s | 0.351 s |
-| ROCmFP4 C1 MTP4 | 19.56 s | 113.31 tok/s | no disponible |
-
-La compilación Ciru Halo Agent completa el lote 1.63× más rápido que Q4_K_XL + DFlash2 y 1.84× más rápido que ROCmFP4 C1 MTP4.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Diseñado exclusivamente para AMD Strix Halo (gfx1151). No se garantiza su funcionamiento en otro hardware.
-- Requiere el runtime personalizado incluido en el repositorio; instalar vLLM estándar no reproduce la build ni el rendimiento descrito.
-- La memoria pico observada (95.35 GB) es un valor de sistema completo, no el tamaño del modelo ni una garantía de memoria mínima.
-- El pool compartido de 44 GiB no permite 8 historias completas de 256K tokens simultáneamente; las solicitudes adicionales entran en cola.
-- No se han publicado evaluaciones de calidad (MMLU, GSM8K, HumanEval como benchmark de capacidades) en la información disponible.
-- La licencia MIT cubre el modelo y su build; sin embargo, no hay datos sobre sesgos, riesgos de alucinación o limitaciones de idioma en la documentación proporcionada.
-- Es un checkpoint cuantizado de terceros, no un release oficial del modelo Ornith.
+- Las cifras de rendimiento son mediciones internas del proyecto Ciru, no comparaciones completas del modelo ni resultados de benchmarks estandar.
+- El autor reconoce que la calidad agentica sin restricciones "permanece sin puntuar" (unscored) en varias versiones.
+- Riesgo de alucinacion inherente al modelo base; no se documentan evaluaciones de factualidad.
+- Idiomas soportados no documentados; el comportamiento multilingue no esta verificado.
+- El perfil de 16 GiB es experimental y se valido con un presupuesto de memoria simulado, no en hardware real con esa restriccion.
+- El rendimiento depende criticamente de la version del runtime Ciru; las actualizaciones han introducido regresiones de hasta el 38 % en TG con EOS natural.
+- La reparacion de slots fisicos de DFlash se describe como "scoped runtime repair", no como una nueva puntuacion completa de agente ni una cualificacion KLD.
+- El soporte esta limitado a hardware AMD Strix Halo con ROCm; no hay garantias en otras plataformas.
+- Aunque la licencia es MIT, el modelo base puede tener condiciones adicionales no reflejadas en esta ficha.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jcbtc/Ornith1.5-Ciru-Halo-Agent-vllm-strix-halo
-- Página de investigación y benchmarks: https://llm.ciru.ai/research/ornith-strix/
-- Código fuente e instrucciones de build: https://github.com/ciru-ai/ornith-ciru-halo-agent
+- Modelo en Hugging Face: https://huggingface.co/jcbtc/Ornith1.5-Ciru-Halo-Agent-vllm-strix-halo
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Paper arXiv (según tags): arxiv:2602.06036
+- Repositorio del proyecto Ciru: https://github.com/ciru-ai/ornith-ciru-halo-agent
+- Pull request de la comunidad: https://github.com/ciru-ai/ornith-ciru-halo-agent/pull/2
+- Notas de parche 4.1.7: PATCH-NOTES-4.1.7.md (en el repositorio del proyecto)
+- Notas de parche 4.1.3: PATCH-NOTES-4.1.3.md (en el repositorio del proyecto)
+- Instrucciones de instalacion: INSTALL.md (en el repositorio del proyecto)
+- Resultados detallados: RESULTS.md (en el repositorio del proyecto)
+- Validacion 4.1.6: evaluation/CIRU-V4.1.6-VALIDATION.json (en el repositorio del proyecto)
+- Validacion 4.1.5: evaluation/CIRU-V4.1.5-VALIDATION.json (en el repositorio del proyecto)
+- Validacion 4.1.4: evaluation/CIRU-V4.1.4-VALIDATION.json (en el repositorio del proyecto)
+- Paper referenciado: arXiv:2602.06036

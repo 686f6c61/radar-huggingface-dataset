@@ -2,50 +2,52 @@
 
 ## Resumen
 
-matrixyao-1.5b-lora es un modelo de lenguaje conversacional de aproximadamente 1.500 millones de parametros (1.543.714.304 exactos, segun los pesos en safetensors) publicado por el usuario matrixyao20260809 en Hugging Face. El nombre sugiere que se trata de un ajuste fino mediante LoRA sobre una base de 1.5B, aunque la model card no documenta cual es el modelo base ni el proceso de entrenamiento seguido.
+MatrixYao 1.5B es un ajuste fino mediante LoRA del modelo Qwen2.5-1.5B-Instruct de Alibaba, desarrollado por el usuario matrixyao20260809 y publicado con licencia Apache 2.0. Su propósito es muy específico: servir como motor de inferencia local y completamente offline dentro de la aplicación Android MatrixYao (方寸衍), una app gratuita, sin anuncios ni cuentas que ofrece herramientas de la cultura tradicional china como la adivinación con el I Ching, el almanaque lunar (Tong Shu) y las cartas de estrellas voladoras (紫白飛星). El modelo se distribuye en formato GGUF con cuantización Q4_K_M de aproximadamente 986 MB, pensado para ejecutarse en dispositivos móviles mediante llama.cpp o llama.rn.
 
-El repositorio, de 1,0 GB, incluye pesos en formato GGUF, lo que indica que esta pensado para inferencia en CPU o en GPUs de gama baja mediante llama.cpp u Ollama. El tag "endpoints_compatible" sugiere compatibilidad con la infraestructura de Inference Endpoints de Hugging Face. La ficha tecnica disponible es extremadamente escasa: no se declara licencia, idiomas, pipeline ni datos de entrenamiento.
+Arquitectura y tamaño: se trata de un transformer denso de la familia Qwen2, con 1.543.714.304 parámetros totales según los safetensors del repositorio. El ajuste LoRA se ha fusionado con el modelo base y posteriormente se ha cuantizado a 4 bits para reducir el espacio en disco y los requisitos de memoria, de modo que quepa y funcione en un teléfono Android de gama media.
 
-Por su tamano y su enfoque conversacional, el modelo se situa en la categoria de modelos pequenos para despliegue local, pero la ausencia de documentacion y de benchmarks hace imposible validar su calidad o su idoneidad para produccion. En el momento de redactar esta ficha cuenta con 0 descargas y 1 like.
+La relevancia de este modelo es acotada pero clara: ejemplifica el patrón de modelos pequeños, cuantizados y especializados que se despliegan en el borde (on-device) para preservar la privacidad del usuario, ya que todas las consultas, historiales y notas permanecen en el dispositivo sin subir a la nube. No está pensado como un modelo de propósito general ni compite en benchmarks de razonamiento o código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, sin confirmar) |
-| Parametros totales | 1.543.714.304 (~1,5B) |
-| Parametros activos | no aplica (no es MoE, segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors y GGUF |
-| Tamano del repositorio | 1,0 GB |
-| Fecha de publicacion | 2026-12-05 |
+| Arquitectura | Transformer denso tipo Qwen2 (fine-tuning LoRA fusionado y cuantizado) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, no declarada en la model card) |
+| Tipos de cuantizacion | GGUF Q4_K_M (4 bits, ~986 MB) |
+| Idiomas soportados | Chino tradicional (zh-Hant) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repositorio de 1.0 GB); safetensors disponibles en el modelo base |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
+| Runtime objetivo | llama.cpp / llama.rn en Android |
+| Tamano del repositorio | 1.0 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. El nombre "lora" indica que se ha aplicado un ajuste fino de bajo rango (Low-Rank Adaptation) sobre un modelo base de 1.5B, pero ni la model card ni los metadatos del repositorio identifican dicho modelo base, el dataset utilizado, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer denso con atención causal estándar de la familia Qwen2. Sobre esa base se aplicó un ajuste fino con LoRA (Low-Rank Adaptation), cuyos adaptadores se fusionaron posteriormente con los pesos originales y se cuantizaron a GGUF Q4_K_M para su distribución. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación adicionales como RLHF o DPO más allá de las ya presentes en el modelo base.
 
-Tampoco se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, mezcla de expertos, etc.). La unica informacion estructural fiable es el recuento de parametros obtenido de los tensores en safetensors y la presencia de pesos GGUF, que confirma que el modelo puede ejecutarse con llama.cpp.
+La innovación técnica principal no reside en la arquitectura, sino en el pipeline de despliegue: un modelo de 1.5B parámetros comprimido a menos de 1 GB que se ejecuta íntegramente en el dispositivo mediante llama.cpp, sin conexión a red. Esto permite integrar inferencia generativa en una app Android con requisitos de almacenamiento y memoria moderados, y con la garantía de que ningún dato del usuario abandona el teléfono.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" es el unico indicador funcional declarado por el autor.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue ni idiomas concretos.
-- No se documenta modo de razonamiento (thinking), vision, audio ni ninguna capacidad multimodal.
-- El tag "endpoints_compatible" sugiere que puede desplegarse en Hugging Face Inference Endpoints, aunque no se detalla la configuracion.
+- Generación de texto conversacional en chino tradicional e inglés, orientada a la interpretación contextual de tiradas del I Ching y consultas del almanaque.
+- Interpretación de hexagramas del I Ching (hexagrama original y transformado) y de elementos del almanaque lunar (deidades regentes, actividades auspiciosas, direcciones de conflicto).
+- Soporte de conversación multi-turno dentro de la app, con historial gestionado localmente.
+- Inferencia 100% offline en dispositivos Android mediante llama.cpp / llama.rn.
+- Capacidades multilingües limitadas a chino tradicional e inglés según la model card.
+- No se declara soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Prototipado local de chatbots: al ser un modelo de 1,5B en GGUF, puede ejecutarse en un portatil para experimentar con interfaces conversacionales sin coste de API, aunque la falta de benchmarks impide garantizar la calidad de las respuestas.
-- Pruebas de integracion con llama.cpp u Ollama: sirve para validar pipelines de inferencia local y medir latencia en hardware modesto antes de migrar a modelos mayores.
-- Fines educativos: util para estudiar como se publica y consume un ajuste LoRA en formato GGUF, asi como para analizar el recuento de parametros y la estructura del repositorio.
-- Evaluacion comparativa interna: puede incluirse como linea base de 1,5B en experimentos propios de evaluacion, siempre que se validen sus respuestas con criterios externos.
-- Despliegue en entornos con recursos muy limitados: su tamano permite ejecucion en CPU o en GPUs con poca VRAM, util para demos offline.
-- Generacion de texto de baja criticidad: borradores, respuestas cortas o tareas de relleno donde el coste computacional prima sobre la precision.
+- Interpretación de tiradas del I Ching en la app MatrixYao: el modelo recibe el hexagrama obtenido y genera una lectura contextual personalizada, aprovechando su ajuste específico sobre textos culturales chinos y funcionando sin conexión.
+- Consulta del almanaque diario: el usuario pregunta por actividades auspiciosas o direcciones de conflicto del día y el modelo responde combinando los datos del almanaque con explicaciones en lenguaje natural.
+- Diario de reflexión personal: el modelo puede mantener conversaciones de acompañamiento reflexivo sobre las notas del usuario, con la garantía de que todo el contenido permanece en el dispositivo.
+- Aplicaciones Android de nicho cultural: sirve como plantilla para desarrolladores que quieran integrar un LLM pequeño y cuantizado en apps de patrimonio cultural, religión comparada o divinización tradicional sin depender de APIs en la nube.
+- Despliegue en entornos con conectividad limitada o requisitos estrictos de privacidad: al no requerir red, es adecuado para dispositivos sin datos móviles o para usuarios que no quieren que sus consultas salgan del teléfono.
+- Prototipado de asistentes on-device: con menos de 1 GB de pesos, es un candidato para experimentar con inferencia local en Android mediante llama.rn antes de escalar a modelos mayores.
+- Educación sobre cultura tradicional china: puede explicar conceptos del I Ching, el Tong Shu y las estrellas voladoras a usuarios angloparlantes o sinohablantes en un contexto conversacional.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en FP16, unos 3,1 GB solo para pesos (1,54B x 2 bytes); en cuantizacion de 8 bits, aproximadamente 1,5-1,8 GB; en 4 bits, en torno a 1,0-1,2 GB. El repositorio ocupa 1,0 GB, coherente con pesos cuantizados.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente en cuantizacion; en FP16 basta con 6-8 GB (RTX 3060, RTX 4060 Ti). Para lotes grandes o contexto largo se recomienda RTX 4090 o A100, aunque el modelo no los necesita.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 4 GB o mas, y tambien en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y potencialmente Hugging Face Inference Endpoints (por el tag "endpoints_compatible"). vLLM y TGI son posibles con los safetensors, pero no estan confirmados por el autor.
-- Latencia y throughput: no disponibles. En un modelo de este tamano, en una RTX 4090 se esperaria un throughput alto (cientos de tokens por segundo), pero no hay mediciones publicadas.
+- VRAM/RAM estimada para inferencia: en torno a 1-1,5 GB de memoria para el archivo GGUF Q4_K_M de ~986 MB, más overhead del runtime y del contexto.
+- GPU recomendadas: no aplica en el escenario objetivo; el modelo está diseñado para CPU móvil (ARM) mediante llama.cpp. En escritorio podría ejecutarse en cualquier GPU consumer, aunque no es su propósito.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM (por ejemplo, GTX 1050 Ti o superior), aunque el objetivo declarado es Android.
+- Opciones de despliegue: llama.cpp y llama.rn (runtime oficial de la app); otras herramientas compatibles con GGUF como Ollama o LM Studio podrían cargarlo, aunque no están declaradas por el autor.
+- Latencia y throughput: no disponibles. Dependerán del SoC del dispositivo Android y de la longitud de contexto utilizada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| matrixyao-1.5b-lora | ~1,54B | no disponible | no disponible | safetensors, GGUF | Hugging Face |
-| Qwen2.5-1.5B | 1,54B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| SmolLM2-1.7B | 1,7B | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Llama 3.2-1B | 1,24B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face |
+| MatrixYao 1.5B (este) | 1,54B | No disponible | Apache 2.0 | Cultura tradicional china, on-device Android | GGUF en Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (modelo base) | Apache 2.0 | Asistente general | Safetensors, GGUF, múltiples runtimes |
+| Gemma 2 2B Instruct | 2,6B | 8.192 tokens | Gemma Terms of Use | Asistente general | Safetensors, GGUF |
+| Phi-3.5-mini Instruct | 3,8B | 128.000 tokens | MIT | Razonamiento y código | Safetensors, GGUF |
 
-La comparativa se ofrece solo como referencia de categoria: no hay datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
+La comparativa es orientativa: MatrixYao es un ajuste de nicho sobre Qwen2.5-1.5B y no se han publicado métricas que permitan comparar su rendimiento con las alternativas. Su ventaja diferencial es el tamaño reducido (menos de 1 GB cuantizado) y la especialización cultural, no el rendimiento generalista.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan datos de entrenamiento, licencia, idiomas ni limitaciones, lo que impide evaluar su idoneidad para cualquier uso.
-- Licencia no declarada: no puede asumirse que sea apta para uso comercial; en ausencia de licencia explicita, los derechos de uso quedan indeterminados.
-- Riesgo de alucinacion: en un modelo de 1,5B sin datos de alineacion documentados, la probabilidad de respuestas inventadas es alta.
-- Sesgos desconocidos: al no conocerse el dataset de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Contexto desconocido: se desconoce la ventana de contexto, por lo que no debe asumirse soporte para conversaciones largas.
-- Idiomas desconocidos: no hay garantia de calidad en castellano ni en ningun otro idioma.
-- Repositorio sin traccion: 0 descargas y 1 like en el momento de la consulta, sin evidencia de validacion por parte de la comunidad.
-- No apto para produccion sin evaluacion previa: la falta de benchmarks y de documentacion desaconseja su uso en sistemas criticos.
+- El modelo está ajustado para un dominio muy concreto (I Ching, almanaque, estrellas voladoras); su rendimiento fuera de ese ámbito será inferior al del modelo base Qwen2.5-1.5B-Instruct.
+- Riesgo de alucinación en interpretaciones culturales: puede generar lecturas plausibles pero inventadas de hexagramas o del almanaque; la app lo presenta como referencia cultural, no como asesoramiento.
+- Idiomas limitados a chino tradicional e inglés según la model card; no se declara soporte de castellano ni de otros idiomas.
+- La model card incluye un descargo explícito: el modelo no proporciona consejo médico, psicológico, legal, financiero ni de inversión.
+- La cuantización Q4_K_M introduce pérdida de precisión respecto al modelo base; no se han publicado evaluaciones de la degradación.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo se distribuye asociado a una app concreta.
+- No se declaran capacidades de tool calling, agentes ni visión, lo que limita su uso en pipelines automatizados complejos.
+- La longitud de contexto efectiva no está documentada; conviene asumir la del modelo base (32.768 tokens) con cautela y verificar en el runtime.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/matrixyao20260809/matrixyao-1.5b-lora
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/matrixyao20260809/matrixyao-1.5b-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Google Play (Android): https://play.google.com/store/apps/details?id=com.matrixyao.app
+- Sitio oficial (inglés): https://matrixyao2026.github.io/matrixyao/en/
+- Sitio oficial (chino tradicional): https://matrixyao2026.github.io/matrixyao/
+- Política de privacidad: https://matrixyao2026.github.io/matrixyao/privacy.html

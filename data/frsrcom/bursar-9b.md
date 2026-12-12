@@ -2,83 +2,102 @@
 
 ## Resumen
 
-Bursar-9b es un modelo de lenguaje especializado en agentes de pago, desarrollado por el usuario frsrcom y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un fine-tuning del modelo base Qwen/Qwen3.5-9B, orientado a la ejecución segura de pagos mediante el protocolo x402 sobre la red Solana. Su propuesta central es integrar en los propios pesos del modelo un "circuito compilado": una computadora RISC-V embebida en las capas de la red neuronal que el modelo invoca mediante tool calling para calcular con exactitud importes, direcciones, cuentas de token y comisiones antes de firmar cualquier transacción.
+Bursar-9B es un ajuste fino (fine-tune) de Qwen/Qwen3.5-9B publicado por el usuario frsrcom en Hugging Face, orientado a la ejecución de pagos en blockchain mediante un agente conversacional. El modelo incorpora, según la model card, una "computadora RISC-V compilada en sus pesos", lo que permite que las comprobaciones exactas de importes, tokens y destinatarios se realicen dentro de las propias capas del modelo en lugar de en código externo. El caso de uso declarado son los pagos x402 en Solana mainnet, con verificación previa a la firma de la transacción.
 
-El problema que aborda es concreto: los agentes autónomos que pagan por servicios necesitan verificar cifras exactas, y los modelos de lenguaje tienden a aproximar o alucinar números y direcciones. Bursar resuelve esto delegando los cálculos críticos en el circuito compilado dentro de sus pesos, de modo que la verificación no puede ser sustituida ni envenenada en tiempo de ejecución. El modelo nunca accede a la clave privada; la firma se realiza con una clave almacenada en el llavero de macOS, y existen límites duros por pago (0,05 USDC) y por sesión (1 USDC).
+La propuesta técnica es poco habitual: en lugar de delegar la validación de transacciones a una librería externa, el autor afirma haber compilado una pequeña máquina virtual dentro de los pesos del transformer, de modo que el modelo ejecuta tool calls como `sol ui 5000 6` o `sol fee 2 20000 1` para obtener valores exactos. Según la model card, cada comprobación genera un recibo reproducible y el resultado se usa para decidir APPROVE o STOP antes de firmar con una clave almacenada en el llavero de macOS.
 
-El modelo se distribuye en formato MLX para ejecución local en Apple Silicon, con un tamaño de repositorio de 0,2 GB (lo que sugiere pesos cuantizados). La información pública disponible es limitada en cuanto a especificaciones técnicas formales, pero la model card documenta un pago real en mainnet de Solana y tres escenarios de ataque bloqueados correctamente.
+El modelo se distribuye en formato MLX (librería `mlx`), con un tamaño de repositorio de 0,2 GB, lo que sugiere pesos cuantizados o parciales más que el checkpoint completo de 9B. La licencia es Apache 2.0 y el modelo base declarado es Qwen/Qwen3.5-9B. La información pública disponible es escasa: cero descargas, cero likes, sin pipeline declarado y sin idiomas especificados en la ficha de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tuning de Qwen/Qwen3.5-9B) con circuito RISC-V compilado en los pesos |
-| Parametros totales | 9B (heredados del modelo base, no confirmado de forma explícita en la model card) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (fine-tune de Qwen/Qwen3.5-9B) con "computadora compilada" en pesos según el autor; no disponible el detalle exacto |
+| Parametros totales | 9B (heredados del modelo base Qwen3.5-9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo ocupa 0,2 GB, compatible con cuantización agresiva en MLX) |
+| Tipos de cuantizacion | no disponible (el repo usa formato MLX; tamano de 0,2 GB sugiere cuantizacion) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (librería mlx) |
+| Formato de pesos | MLX (libreria `mlx`); no se indica GGUF ni safetensors |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Tamano del repositorio | 0,2 GB |
+| Fecha de creacion | 2026-11-06 |
+| Ultima actualizacion | 2026-11-14 |
 
 ## Arquitectura y entrenamiento
 
-Bursar-9b parte de Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 9.000 millones de parámetros, y se distribuye como fine-tuning. La innovación técnica principal no reside en la arquitectura del transformer sino en la incorporación de un circuito compilado: una computadora RISC-V embebida en las capas del modelo que este invoca mediante tool calling (herramientas como `sol ui`, `sol fee`, `sol ata` y `sol x402 check`). El modelo ejecuta estas llamadas localmente, en el propio dispositivo, y devuelve resultados exactos que el CLI de Bursar utiliza para decidir entre APPROVE y STOP.
+El modelo parte de Qwen3.5-9B, un transformer denso de 9 mil millones de parametros. El autor no documenta en la model card el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO o SFT). La innovación declarada es la inclusión de una "computadora RISC-V compilada en las capas del modelo", que se invoca mediante tool calls y devuelve valores exactos calculados dentro de los pesos. Según la model card, las comprobaciones de firmware tardan alrededor de 794 ms a 1.062 ms en emulador, mientras que las ejecuciones en vivo sobre un Mac tardan entre 2,8 s y 4,5 s por operación, y hasta unos 55 s para el cálculo de una token account (ATA).
 
-La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifican innovaciones como decodificación especulativa o atención lineal. La información disponible se centra en el comportamiento del sistema en producción: los cálculos en pesos se ejecutan en tiempos de entre 2 y 5 segundos por operación (hasta unos 55 segundos para el cálculo de cuentas de token asociadas), medidos en un MacBook. El firmware de verificación de transacciones se ejecuta actualmente en un emulador de referencia, ya que una transacción completa excede la longitud de una única llamada al modelo; el soporte para pasar la transacción como fichero se anuncia como característica futura del runtime.
+No se especifica si el ajuste fino se realizó con datos de pagos x402, con trazas de tool calling o con ambos. Tampoco se detalla la composición del dataset ni si se aplicaron técnicas de alineación. La model card menciona que el modelo "no ve" la clave de firma, que reside en el llavero de macOS, y que el CLI imprime cada tool call y su resultado para permitir la auditoría. La verificación de la transacción se describe como una comprobación de firmware que valida que haya exactamente un `TransferChecked` del mint y cantidad correctos al token account del destinatario.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Qwen3.5-9B.
-- Tool calling orientado a operaciones financieras: `sol ui` (conversión de unidades atómicas a importes legibles), `sol fee` (cálculo de comisiones), `sol ata` (derivación de cuentas de token asociadas) y `sol x402 check` (verificación de transacciones x402).
-- Ejecución de un circuito RISC-V compilado dentro de los pesos del modelo, con resultados deterministas y verificables.
-- Decisión binaria APPROVE/STOP basada en reglas: beneficiario conocido, importe dentro de límites, comisión calculada.
-- Verificación de integridad de transacciones: comprueba que existe exactamente un `TransferChecked` con el mint e importe correctos hacia la cuenta de token del beneficiario.
-- Resistencia a ataques de servidor hostil documentados: precio multiplicado por 1000, beneficiario sustituido tras la primera petición y cambio de un carácter en la dirección.
-- Integración con el protocolo x402 sobre Solana mainnet y con el llavero de macOS para la firma (el modelo nunca ve la clave).
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento general, heredados del modelo base Qwen3.5-9B.
+- Tool calling orientado a operaciones de pago: `sol x402 check`, `sol ui`, `sol fee`, `sol ata`, según los ejemplos de la model card.
+- Ejecución de una "computadora RISC-V" embebida en los pesos para calcular importes en unidades atómicas, conversiones a unidades UI y fees.
+- Verificación de transacciones x402 antes de la firma: comprobación de mint, cantidad, destinatario y fee.
+- Decisión binaria APPROVE/STOP basada en reglas (destinatario conocido, límite por pago).
+- Generación de recibos reproducibles por cada comprobación.
+- Integración con el llavero de macOS para la firma (el modelo no accede a la clave).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Pago automatizado de servicios x402 en Solana: un agente solicita un recurso, recibe un 402 Payment Required, y Bursar verifica importe, beneficiario y comisión con el circuito compilado antes de firmar. Es adecuado porque los cálculos exactos se ejecutan en los pesos y no dependen de la precisión del modelo generativo.
-- Defensa frente a servidores maliciosos: en entornos donde el servidor que responde al 402 puede estar comprometido, Bursar bloquea importes inflados, beneficiarios sustituidos y direcciones manipuladas, lo que lo hace apto para agentes que operan contra servicios de terceros no confiables.
-- Gestión de una cartera de prepago con límites duros: el modelo aplica límites de 0,05 USDC por pago y 1 USDC por sesión, lo que permite desplegarlo en agentes con presupuesto acotado y sin supervisión humana constante.
-- Verificación de transacciones antes de firma: el firmware comprueba la estructura de la transacción no firmada (mint, importe, destinatario), útil en pipelines donde la firma se delega en un componente separado del razonamiento.
-- Automatización de pagos por API de datos: servicios como citable.run que cobran por consulta pueden integrarse en flujos de investigación o monitorización donde el agente paga de forma autónoma por cada llamada.
-- Derivación y caché de cuentas de token: el modelo calcula la cuenta de token asociada a un beneficiario una sola vez (unos 55 segundos) y la reutiliza, lo que simplifica el alta de nuevos destinatarios en el flujo `bursar add`.
-- Entornos de desarrollo y auditoría de agentes financieros: la trazabilidad de cada tool call con su etiqueta (`live (model, Mac)`, `firmware check (emulator)`, `replayed`) facilita la depuración y la auditoría de decisiones de pago.
+- Pagos automatizados en Solana mainnet mediante x402: el modelo recibe el 402 de un servidor, invoca sus tool calls para decodificar importe, token, destinatario y fee, y emite APPROVE o STOP antes de que el CLI firme. Es adecuado porque los valores exactos se calculan dentro de los pesos y no dependen de código externo que pueda ser manipulado.
+- Defensa frente a prompt injection en respuestas de servidor: si un servidor hostil altera el precio, cambia el destinatario o modifica un carácter de la dirección, el modelo detiene el pago según las reglas. La model card documenta tres ataques de este tipo con resultado STOP.
+- Agente de pagos para servicios de API de pago por uso (x402): el modelo puede gestionar el flujo completo de solicitud, verificación y pago de recursos como `citable.run`, con un límite por pago configurable.
+- Auditoría y reproducibilidad de pagos: cada comprobación genera un recibo que puede reproducirse, lo que facilita la trazabilidad en entornos donde se exige justificar cada transacción.
+- Integración en CLI de monedero para agentes: el modelo se invoca desde `bursar pay <url>` y devuelve una línea de decisión legible, lo que permite incorporarlo a pipelines de agentes que operan con claves en el llavero del sistema.
+- Cálculo de token accounts (ATA) para nuevos destinatarios: el modelo computa la dirección de token account una vez y la cachea, de modo que los pagos posteriores la leen sin recalcular.
+- Verificación de fees y conversiones de unidades: útil en flujos donde el importe llega en unidades atómicas y debe presentarse en unidades UI antes de la firma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente documenta mediciones operativas en un MacBook: cálculos en pesos de entre 2 y 5 segundos por operación (token accounts alrededor de 55 segundos) y una verificación de firmware en emulador de 794 ms. No se proporcionan resultados de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente métricas de latencia de las comprobaciones:
+
+| Operacion | Tiempo declarado |
+|---|---|
+| Comprobacion de firmware x402 (emulador) | 794 ms - 1.062 ms |
+| `sol ui 5000 6` (modelo en vivo, Mac) | 2.881 ms |
+| `sol fee 2 20000 1` (modelo en vivo, Mac) | 3.057 ms |
+| `sol ui 10001 9` (modelo en vivo, Mac) | 4.556 ms |
+| `sol ata` (token account, modelo en vivo, Mac) | 55.155 ms |
+
+No se proporcionan resultados de MMLU, HumanEval, GSM8K ni de evaluaciones de tool calling.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 0,2 GB, lo que indica pesos cuantizados en formato MLX; un modelo de 9B en cuantización de 4 bits requiere típicamente entre 5 y 6 GB de memoria unificada.
-- GPU recomendadas: la model card documenta ejecución en un MacBook con Apple Silicon mediante MLX. No se mencionan GPU NVIDIA.
-- Compatibilidad con GPU de consumo: previsiblemente sí en Apple Silicon con memoria unificada suficiente (no confirmado en la información disponible).
-- Opciones de despliegue: MLX (librería declarada en el repo) y servidor local en `localhost:8000` según el flujo descrito en la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: cálculos individuales en pesos de 2 a 5 segundos; derivación de cuenta de token de aproximadamente 55 segundos; verificación de firmware en emulador de 794 ms. No se proporcionan cifras de throughput de generación de tokens.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 0,2 GB en formato MLX, lo que sugiere una cuantización agresiva; un modelo de 9B en 4 bits requiere típicamente entre 5 y 7 GB de memoria unificada o VRAM.
+- GPU recomendadas: no disponibles. El autor ejecuta las pruebas "live on a Mac", lo que indica inferencia en Apple Silicon con MLX.
+- Compatibilidad con GPU de consumo: probable en Apple Silicon con memoria unificada suficiente; no se confirma para RTX 4090 u otras GPU NVIDIA.
+- Opciones de despliegue: MLX (librería declarada). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: las latencias por tool call en vivo sobre Mac oscilan entre 2,8 s y 4,5 s, con 55 s para el cálculo de ATA. No se proporciona throughput agregado.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (agentes de pago con circuitos compilados en los pesos). El único modelo relacionado mencionado en la búsqueda web es frsrcom/Bursar-9b-v0.2, una variante del mismo autor orientada a pagos sobre Stellar, que no constituye una alternativa independiente.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de la misma categoría (agentes de pago o fine-tunes de Qwen3.5-9B). El modelo base Qwen/Qwen3.5-9B podría servir de referencia, pero no se aportan datos comparativos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La verificación de transacciones completas se ejecuta actualmente en un emulador de firmware, no en los pesos del modelo; el soporte para pasar transacciones como fichero se anuncia como característica futura, lo que limita el uso en producción plena.
-- La derivación de cuentas de token tarda alrededor de 55 segundos, lo que puede ser inaceptable en flujos interactivos.
-- El modelo está diseñado específicamente para Solana y el protocolo x402; no es un modelo de propósito general y su rendimiento fuera de ese dominio no está documentado.
-- No se especifican datos sobre sesgos, composición del dataset de entrenamiento ni evaluación de alucinación en tareas generales.
-- Los límites duros (0,05 USDC por pago, 1 USDC por sesión) están codificados en las reglas del CLI, no necesariamente en los pesos, y deben revisarse antes de modificar el flujo.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre la seguridad de las claves y la configuración del llavero recae en el operador.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y el autor no ofrece métricas de evaluación independientes.
-- El repositorio es de 0,2 GB, lo que sugiere cuantización; la precisión de los pesos originales no está documentada.
+- La model card es fundamentalmente una descripción de producto y una demostración; no incluye detalles de entrenamiento, dataset ni evaluación independiente.
+- El repositorio tiene cero descargas y cero likes, y no hay pipeline declarado, lo que dificulta verificar la reproducibilidad de los resultados declarados.
+- El tamaño del repositorio (0,2 GB) es muy inferior al esperado para un modelo de 9B en precisión completa, lo que sugiere cuantización o pesos parciales; conviene verificar qué se descarga exactamente.
+- Las afirmaciones sobre una "computadora RISC-V compilada en los pesos" no están respaldadas por documentación técnica en la información disponible; deben tratarse como declaraciones del autor.
+- No se especifican los idiomas soportados ni el comportamiento multilingüe.
+- No se documentan sesgos conocidos ni tasas de alucinación.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B puede tener sus propias condiciones que conviene revisar.
+- El modelo está orientado a pagos con claves reales; cualquier fallo en la verificación tiene consecuencias económicas directas. La model card indica que la clave nunca llega al modelo, pero la seguridad del conjunto depende también del CLI y del llavero.
+- Las latencias de 2,8-4,5 s por tool call y de 55 s para ATA pueden ser prohibitivas en flujos de pago con requisitos de tiempo real.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/frsrcom/bursar-9b
-- Variante v0.2 (Stellar): https://huggingface.co/frsrcom/Bursar-9b-v0.2
-- Transacción real en Solana mainnet: https://explorer.solana.com/tx/2MSFP4BiqvhsxmwJUE9S2iqB8k2sZFAV7fK7rPCDKnxbPeSwfkFFQPp7QYuTHDtbiUNuBmT4aXtecxaMuQ3hiCGo
-- Transcripción completa del pago: `docs/runs/pay-citable.txt` (referenciada en la model card, sin URL directa disponible)
+- Hugging Face: https://huggingface.co/frsrcom/bursar-9b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Demo en video (YouTube): https://youtu.be/uNJsN67hZ2E
+- Código, pruebas y verificación (GitHub): https://github.com/fraserbrownirl/bursar-near
+- Agent briefing (llms.txt): https://github.com/fraserbrownirl/bursar-near/blob/main/llms.txt
+- Transcripción del pago a citable.run: docs/runs/pay-citable.txt (en el repositorio de GitHub)
+- Transcripción de ataques: docs/runs/attacks.txt (en el repositorio de GitHub)
+- Transacción en Solana Explorer: https://explorer.solana.com/tx/2MSFP4BiqvhsxmwJUE9S2iqB8k2sZFAV7fK7rPCDKnxbPeSwfkFFQPp7QYuTHDtbiUNuBmT4aXtecxaMuQ3hiCGo

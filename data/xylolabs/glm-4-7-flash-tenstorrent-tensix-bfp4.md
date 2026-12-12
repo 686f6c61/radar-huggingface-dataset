@@ -2,98 +2,92 @@
 
 ## Resumen
 
-GLM-4.7-Flash-Tenstorrent-Tensix-BFP4 es una distribucion cuantizada del modelo zai-org/GLM-4.7-Flash, preparada por Xylolabs para su ejecucion sobre aceleradores Tenstorrent Tensix (arquitectura tt-metal/ttnn/tt-forge). No se trata de un modelo nuevo entrenado desde cero, sino de una conversion de pesos a formato block floating point bfloat4_b (BFP4) con el objetivo de reducir el peso en disco y permitir el despliegue en NPUs de Tenstorrent, manteniendo el resto de la red en bf16/float32.
+GLM-4.7-Flash-Tenstorrent-Tensix-BFP4 es una cuantización del modelo zai-org/GLM-4.7-Flash realizada por Xylolabs, orientada específicamente a la inferencia sobre NPUs Tensix de Tenstorrent (arquitectura Blackhole y Wormhole, con soporte declarado para TT-QuietBox 2). No se trata de un modelo nuevo, sino de una redistribución de pesos del modelo base de Z.ai cuantizados en formato BFP4 (block floating point de 4 bits, `bfloat4_b`), un formato nativo de la pila `tt-metal`/`ttnn` de Tenstorrent que reduce el peso del repositorio de decenas de gigabytes a 17,76 GB empaquetados.
 
-El modelo base pertenece a la familia GLM-4.5/GLM-4.7 de Zhipu AI (Z.ai), orientada a razonamiento agéntico, codigo y tareas ARC (Agentic, Reasoning, Coding). La arquitectura declarada en los tags es glm4_moe_lite, un transformer con mezcla de expertos dispersos (MoE) y atencion multi-cabeza latente (MLA). El checkpoint cuantizado contiene 31.221.488.576 parametros totales, un tamano de repositorio de 62,5 GB y una carpeta bfp4/ empaquetada de 17,764 GB.
+El modelo base GLM-4.7-Flash pertenece a la familia GLM-4.5/4.7 de Z.ai, con arquitectura MoE ligera (`glm4_moe_lite`) y aproximadamente 31.221 millones de parámetros totales según los safetensors publicados. Está pensado para generación de texto, razonamiento agéntico y código, con soporte de inglés y chino. La relevancia de esta ficha concreta está en que permite ejecutar el modelo en hardware no-GPU (NPUs Tensix) con una pérdida de calidad medida: la divergencia KL media respecto a BF16 es de 0,093059 sobre 16.288 posiciones de texto en inglés y coreano.
 
-La relevancia de esta ficha radica en que ejemplifica el ecosistema emergente de pesos optimizados para hardware no-GPU (Tenstorrent), con una licencia MIT heredada del modelo original y una perdida de calidad medida (KL medio de 0,093059 frente a BF16 sobre 16.288 posiciones). Es una opcion a considerar si el objetivo es desplegar un MoE de ~31B en infraestructura Tensix, no en GPUs convencionales.
+La licencia es MIT, heredada del modelo original, lo que facilita su uso comercial. El repositorio incluye scripts de empaquetado y verificación (`pack_tensix.py`, `verify_grid.py`) bajo Apache-2.0, además de un fichero `quant4.json` que describe el formato de cuantización por capa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con MLA (tag glm4_moe_lite), 47 capas decodificadoras |
+| Arquitectura | MoE ligera (`glm4_moe_lite`), transformer con atención MLA |
 | Parametros totales | 31.221.488.576 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4 (bfloat4_b) en MLA, MLP densa, MLP enrutada y compartida; resto en bf16/float32 |
-| Idiomas soportados | en, zh (coreano usado solo en el conjunto de evaluacion KL) |
+| Tipos de cuantizacion | BFP4 (`bfloat4_b`) en MLA, MLP densa, MLP enrutada y compartida; resto en bf16/float32 |
+| Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (carpeta bfp4/), con metadatos quant4.json e indice de safetensors |
+| Formato de pesos | safetensors (empaquetados en `bfp4/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-4.7-Flash emplea una arquitectura transformer con mezcla de expertos (MoE) y atencion multi-cabeza latente (MLA), segun el tag glm4_moe_lite y la referencia al paper arXiv:2508.06471 (GLM-4.5: Agentic, Reasoning, and Coding Foundation Models). El checkpoint distribuido por Xylolabs conserva 47 capas decodificadoras y aplica cuantizacion block floating point de 4 bits (bfloat4_b) a las proyecciones MLA, a la MLP densa y a las MLP enrutada y compartida; el resto de tensores permanece en bf16 o float32. Esta decision reduce el peso empaquetado a 17,764 GB frente a los 62,5 GB del repositorio completo.
+El modelo base es un transformer con mezcla de expertos (MoE) ligera, identificado en los tags como `glm4_moe_lite`, que emplea atención multi-cabeza latente (MLA) en sus 47 capas de decodificador. Esta ficha no modifica la arquitectura ni el entrenamiento: solo aplica cuantización post-entrenamiento con GPTQ sobre bloques en formato block floating point de 4 bits. La cuantización cubre las proyecciones MLA, las MLP densas y las MLP enrutadas y compartidas; el resto de tensores se mantienen en bf16 o float32 para preservar precisión. Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, fases de RLHF/DPO) no se detallan en la información proporcionada.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineamiento (RLHF/DPO) en la informacion proporcionada. La model card unicamente documenta el proceso de cuantizacion: se reordenan q_b_proj y kv_a_proj_with_mqa en cada una de las 47 capas (conservando las primeras 192 y 512 filas respectivamente y permutando las 64 filas finales en orden par/impar) antes del empaquetado, y se incluyen los scripts pack_tensix.py y verify_grid.py para validar el round-trip de los valores empaquetados. La perdida de fidelidad se cuantifica con una divergencia KL media de 0,093059 respecto a BF16 sobre 16.288 posiciones de texto ingles y coreano (WikiText-2 test y Wikipedia en coreano), tanto en texto plano como con la plantilla de chat.
+La innovación técnica de esta ficha es el pipeline de cuantización y empaquetado para Tensix: los pesos se reordenan antes del empaquetado (permutación par/impar en los sufijos rotatorios de `q_b_proj` y `kv_a_proj_with_mqa` en cada una de las 47 capas) y se validan con un round-trip a `ttnn`. El script `verify_grid.py` comprueba la integridad del grid empaquetado. La model card advierte que aún no hay resultados principales publicados sobre Blackhole (TT-QuietBox 2).
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino, con soporte de plantilla de chat (apply_chat_template).
-- Razonamiento y codigo heredados del modelo base GLM-4.7-Flash, orientado a tareas ARC (Agentic, Reasoning, Coding) segun la citacion del paper GLM-4.5.
-- Ejecucion en Transformers 5.22.2 o superior mediante AutoModelForCausalLM con dtype bfloat16 y device_map auto.
-- Despliegue nativo en Tenstorrent Tensix mediante ttnn (bfloat4_b, TILE_LAYOUT, DRAM_MEMORY_CONFIG) y scripts de empaquetado y verificacion.
-- Compatibilidad con el formato block floating point bfloat4_b para las proyecciones MLA y MLP.
-- Soporte de tool calling y modo agente: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto en inglés y chino.
+- Razonamiento y resolución de problemas de varios pasos (herencia de la familia GLM-4.5/4.7 orientada a ARC: agéntico, razonamiento y código).
+- Generación y asistencia de código, según la orientación del modelo base.
+- Soporte de plantilla de chat (`apply_chat_template`) para conversaciones multi-turno.
+- Cuantización compatible con la pila `ttnn`/`tt-metal` para despliegue en NPUs Tensix.
+- No se documentan en esta ficha capacidades de visión, audio, tool calling explícito ni modo de razonamiento con etiquetas think; consúltese la model card del modelo base para confirmarlo.
 
 ## Casos de uso
 
-- Despliegue en infraestructura Tenstorrent: cargar la carpeta bfp4/ con ttnn.as_tensor en formato bfloat4_b permite ejecutar el MoE de ~31B en NPUs Tensix sin depender de GPUs NVIDIA, reduciendo el peso empaquetado a 17,764 GB.
-- Prototipado en Transformers: usar AutoModelForCausalLM con dtype bfloat16 y device_map auto sirve para validar respuestas del checkpoint cuantizado antes de migrar a la ruta Tensix, con una perdida de fidelidad medida de KL 0,093059.
-- Generacion de texto bilingue en/zh: el modelo conserva los idiomas originales y puede emplearse en asistentes conversacionales o resumenes para usuarios angloparlantes y sinohablantes.
-- Investigacion en cuantizacion block floating point: los scripts pack_tensix.py y verify_grid.py permiten reproducir el empaquetado y medir el impacto del formato bfloat4_b en las proyecciones MLA y MLP.
-- Evaluacion de fidelidad de pesos cuantizados: el KL medio publicado frente a BF16 sobre 16.288 posiciones facilita comparar variantes de cuantizacion y decidir si el ahorro de memoria justifica la degradacion.
-- Integracion en pipelines de inferencia con ttnn: el ejemplo de empaquetado de una matriz (model.layers.0.mlp.down_proj.weight) sirve como base para construir kernels personalizados sobre tt-metal y tt-forge.
-- Fine-tuning ligero o evaluacion downstream: al estar en safetensors y licencia MIT, puede adaptarse o evaluarse en tareas de codigo y razonamiento, aunque el checkpoint esta pensado para inferencia en Tensix.
+- Despliegue en NPUs Tenstorrent: usar el repo `bfp4/` para ejecutar GLM-4.7-Flash en TT-QuietBox 2 u otras máquinas Tensix sin GPU, aprovechando el formato `bfloat4_b` nativo de `ttnn`.
+- Inferencia en entornos con restricciones de memoria: los 17,76 GB empaquetados permiten cargar el modelo en DRAM de NPU o en configuraciones de GPU con menos VRAM que la versión BF16 completa.
+- Investigación en cuantización: el fichero `quant4.json` y el script `pack_tensix.py` sirven como referencia para replicar GPTQ con block floating point en otros modelos MoE.
+- Generación de texto bilingüe inglés-chino en producción: chat multi-turno con plantilla de chat para asistentes y atención al cliente en esos dos idiomas.
+- Asistencia de código en pipelines internos: al heredar las capacidades del modelo base GLM-4.7-Flash, puede integrarse en herramientas de autocompletado o revisión, siempre que se valide la pérdida de calidad por cuantización.
+- Validación de hardware: usar `verify_grid.py` con `--device` para comprobar el round-trip de pesos empaquetados antes de desplegar en un cluster Tensix.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| KL medio a BF16 (BFP4) | 0,093059 |
-| Posiciones evaluadas | 16.288 (WikiText-2 test y Wikipedia en coreano, plano y con plantilla de chat) |
-| Tamano empaquetado bfp4/ | 17,764 GB |
-| Tamano del repositorio | 62,5 GB |
+| KL media a BF16 (BFP4) | 0,093059 |
+| Posiciones evaluadas | 16.288 (WikiText-2 test + Wikipedia coreano, plantilla plana y chat) |
+| Tamano empaquetado | 17,764 GB |
+| Resultados en Blackhole (TT-QuietBox 2) | no disponible (sin resultado principal publicado) |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card remite a BENCHMARKS.md para la comparacion completa de variantes.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el peso empaquetado bfp4/ ocupa 17,764 GB, por lo que se requiere al menos esa cantidad de memoria en el acelerador, mas overhead de activaciones y KV cache.
-- GPU recomendadas: no aplica de forma nativa; el checkpoint esta optimizado para Tenstorrent Tensix (tt-metal, ttnn, tt-forge).
-- Compatibilidad con GPU de consumo: no confirmada; el ejemplo de Transformers usa dtype bfloat16 y device_map auto, lo que implicaria cargar pesos en bf16 y superar ampliamente la memoria de una RTX 4090 (24 GB).
-- Opciones de despliegue: Transformers 5.22.2 o superior; ttnn sobre Tenstorrent Tensix; scripts pack_tensix.py y verify_grid.py incluidos en bfp4/.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita; el repo empaquetado ocupa 17,76 GB, por lo que se necesita al menos esa cantidad de memoria de dispositivo más overhead de activaciones y KV cache.
+- Hardware objetivo: NPUs Tensix de Tenstorrent (Blackhole, Wormhole; TT-QuietBox 2 mencionado en la model card).
+- GPU consumer: no confirmado; el tamaño empaquetado sugiere que podría caber en GPUs con 24 GB o más, pero no hay validación publicada.
+- Despliegue: `transformers` 5.22.2 o superior para el quickstart en decoder; `ttnn`/`tt-metal` para ejecución en Tensix.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GLM-4.7-Flash-Tenstorrent-Tensix-BFP4 (este) | 31,2B totales | no disponible | MIT | Hugging Face, formato BFP4 para Tensix |
-| zai-org/GLM-4.7-Flash (base) | no disponible en la informacion | no disponible | MIT | Hugging Face, pesos originales |
-| GLM-4.5 (familia ARC) | no disponible en la informacion | no disponible | no disponible | paper arXiv:2508.06471 |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. La unica comparacion publicada es la divergencia KL de la version BFP4 frente a BF16 (0,093059).
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| GLM-4.7-Flash-Tenstorrent-Tensix-BFP4 | 31,2 B | no disponible | MIT | safetensors BFP4 | Cuantizado para Tensix |
+| zai-org/GLM-4.7-Flash (base) | 31,2 B | no disponible | MIT | safetensors BF16 | Modelo original sin cuantizar |
+| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion BFP4 introduce una degradacion medible (KL medio 0,093059 frente a BF16); no es un checkpoint lossless y puede afectar a tareas sensibles a precision.
-- El checkpoint esta optimizado para Tenstorrent Tensix; su uso en GPUs convencionales requiere cargar pesos en bf16 y no esta validado en la informacion disponible.
-- Idiomas soportados limitados a ingles y chino; el coreano solo aparece en el conjunto de evaluacion KL, no como idioma declarado.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad en la informacion proporcionada.
-- La longitud de contexto y el numero de parametros activos no estan disponibles, lo que limita la planificacion de despliegues con ventanas largas.
-- El proceso de empaquetado exige reordenar q_b_proj y kv_a_proj_with_mqa en las 47 capas; una implementacion incorrecta del orden par/impar puede romper la coherencia de los pares rotatorios.
-- Licencia MIT heredada del modelo base, apta para uso comercial, pero el NOTICE identifica la revision de origen y los cambios; conviene revisar ambos documentos antes de redistribuir.
-- Los scripts pack_tensix.py y verify_grid.py tienen licencia Apache-2.0 (LICENSE-CODE), distinta de la del modelo.
+- La cuantización BFP4 introduce una divergencia media de KL de 0,093059 frente a BF16; puede degradar tareas sensibles a precisión (matemáticas, código complejo).
+- Solo se declaran idiomas inglés y chino; el rendimiento en castellano no está garantizado.
+- No hay resultados principales publicados en Blackhole (TT-QuietBox 2), por lo que el rendimiento real en ese hardware es incierto.
+- El pipeline de empaquetado exige reordenar `q_b_proj` y `kv_a_proj_with_mqa`; un uso incorrecto del orden rompe la equivalencia con el modelo base.
+- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas en esta ficha.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia MIT permite uso comercial, pero el `NOTICE` identifica la revisión de origen y los cambios; conviene conservarlo.
+- Los scripts `pack_tensix.py` y `verify_grid.py` tienen licencia Apache-2.0, distinta de la del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/GLM-4.7-Flash-Tenstorrent-Tensix-BFP4
 - Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Repositorio de codigo: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion Tenstorrent: https://docs.tenstorrent.com
-- Paper GLM-4.5 (arXiv): https://arxiv.org/abs/2508.06471
-- Benchmarks de la variante: BENCHMARKS.md en el repositorio de Hugging Face
-- Licencia del modelo: LICENSE en el repositorio de Hugging Face
-- Licencia del codigo: LICENSE-CODE en el repositorio de Hugging Face
+- Repositorio de código: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentación de Tenstorrent: https://docs.tenstorrent.com
+- Paper citado (arXiv:2508.06471): https://arxiv.org/abs/2508.06471
+- Benchmarks del repo: BENCHMARKS.md (en el propio repositorio de Hugging Face)

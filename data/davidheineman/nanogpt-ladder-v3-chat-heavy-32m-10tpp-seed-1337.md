@@ -2,90 +2,83 @@
 
 ## Resumen
 
-NanoGPT Ladder v3 chat-heavy 32M es un modelo de lenguaje de tipo base (preentrenamiento puro, sin ajuste posterior) desarrollado por davidheineman dentro de una serie experimental denominada NanoGPT Ladder v3. Se trata de un transformer decoder-only de 32.071.680 parámetros, entrenado desde cero sobre 320.700.416 tokens de predicción (10 TPP, tokens por parámetro) procedentes del pool Dolma3 Dolmino de AI2, con una mezcla "chat-heavy" en la que el 80 por ciento del contenido se asigna al dominio conversacional. Su propósito es servir como punto de control reproducible para estudiar el efecto del presupuesto de tokens y la composición del corpus en el preentrenamiento a pequeña escala.
+NanoGPT 32M — Chat heavy — 10 tokens per parameter es un modelo de lenguaje de pequeno tamano (32 millones de parametros) publicado por el usuario davidheineman bajo el paraguas de su proyecto "ladder-v3". Se trata de un checkpoint de investigacion orientado al estudio cientifico de datos de entrenamiento y de aprendizaje por refuerzo (etiqueta "science-of-rl-data"), no de un modelo pensado para produccion. El nombre del repositorio indica que fue preentrenado sobre una mezcla de datos con enfasis en conversacion ("chat heavy") durante 10 tokens por parametro, con semilla 1337.
 
-El modelo emplea una arquitectura compacta: 13 capas, dimensión de modelo 320, 5 cabezas de atención, embeddings atados, RoPE y tokenizador GPT-2 con vocabulario de 50.304 entradas (con padding). El contexto máximo es de 1.024 tokens. Los pesos se distribuyen en formato PyTorch nativo (`model.pt`) con precisión float32 original, e incluyen scripts propios de carga e inferencia, ya que la arquitectura no es compatible con `AutoModel` de Transformers.
+El modelo sigue la implementacion clasica de NanoGPT (un transformer decoder-only tipo GPT-2 simplificado), distribuido en formato nativo de PyTorch (`model.pt`) junto con el codigo de arquitectura en `model.py`. El repositorio ocupa apenas 0,1 GB y acumula 30 descargas, lo que confirma su caracter experimental y de nicho.
 
-Es relevante ahora por su carácter de escalón dentro de una escalera de modelos entrenados con presupuestos de tokens independientes y semillas fijas (seed 1337), lo que permite análisis controlados de leyes de escalado y de mezcla de datos. No obstante, conviene subrayar que es un modelo base previo a SFT y RL, sin alineación ni capacidad conversacional real, y sin licencia declarada.
+Su relevancia es metodologica: sirve como punto de comparacion en escaleras ("ladder") de experimentos que varian el tamano del modelo, la composicion del dataset o el numero de tokens por parametro, para aislar el efecto de cada decision de entrenamiento. No debe confundirse con un asistente conversacional listo para usar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (estilo NanoGPT/GPT-2) con RoPE y embeddings atados |
-| Parametros totales | 32.071.680 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos originales en float32; no se publican variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (tokenizador GPT-2, predominantemente ingles; no se declara cobertura multilingue) |
+| Arquitectura | Transformer decoder-only tipo NanoGPT (GPT-2 simplificado) |
+| Parametros totales | 32M (segun nombre del repositorio) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en formato nativo PyTorch) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch nativo (`model.pt`, float32); no safetensors ni GGUF |
+| Formato de pesos | `model.pt` (PyTorch nativo), codigo en `model.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura NanoGPT: un transformer decoder-only con 13 capas, ancho 320, 5 cabezas de atención, embeddings de entrada y salida atados, codificación posicional rotatoria (RoPE) y tokenizador GPT-2 con vocabulario rellenado hasta 50.304. El checkpoint contiene las claves `model`, `config`, `identity` y `run`, e incluye `model.py` y `generate.py` para carga e inferencia nativas en PyTorch, con selección automática de dispositivo (CUDA, Apple MPS o CPU) y decodificación greedy cuando `temperature=0`.
+La arquitectura es un transformer decoder-only al estilo NanoGPT, la implementacion minimalista de GPT-2 mantenida por Andrej Karpathy. El repositorio incluye `model.py` con el codigo de la arquitectura y `model.pt` con los pesos finales en formato nativo, lo que implica que para cargar el modelo hay que usar el codigo proporcionado en lugar de una libreria estandar como `transformers`.
 
-El entrenamiento se completó con 320.700.416 tokens de predicción en 9.787 pasos de optimizador, equivalentes a 10 TPP, sobre el pool `allenai/dolma3_dolmino_pool` siguiendo la receta congelada de mezclas Dolmino. En la variante "chat-heavy", el 80 por ciento de la mezcla se asigna al dominio conversacional nombrado. El archivo `metadata.json` registra las revisiones exactas de las fuentes, los pesos de mezcla y los hashes SHA256, y `results.json` contiene el registro de finalización y las evaluaciones finales (BPB y pérdida). No se aplicaron SFT, RL ni condicionamiento tiny-rl: los pesos son el punto final del preentrenamiento y deben usarse con prompts de texto plano. No se documenta uso de RLHF/DPO.
+El entrenamiento se realizo sobre una "chat-heavy mixture" (mezcla de datos con predominio de conversacion) durante 10 tokens por parametro, es decir, aproximadamente 320 millones de tokens vistos. La semilla 1337 sugiere que forma parte de una familia de ejecuciones replicadas con distintas semillas para medir varianza. No se especifica en la model card si hubo RLHF, DPO, SFT posterior ni detalles sobre la composicion exacta del dataset. El tag "reinforcement-learning" del repositorio apunta a que el modelo se usa como base o sujeto de experimentos de RL sobre datos, no a que haya sido entrenado con RL.
 
 ## Capacidades
 
-- Generación de texto autoregresiva a partir de prompts de texto plano, con decodificación greedy o por temperatura.
-- Modelado de lenguaje puro: continuación de texto y estimación de probabilidad (útil para calcular perplejidad/BPB sobre corpus).
-- Punto de partida para fine-tuning supervisado posterior (el checkpoint admite entrenamiento adicional, aunque no incluye estado del optimizador).
-- No dispone de tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso de forma fiable (es un modelo base de 32M parámetros).
-- Capacidades multilingües no declaradas; el tokenizador GPT-2 favorece el inglés.
-- Sin modo "thinking", visión, audio ni otras modalidades.
-- Sin alineación conversacional: no es un modelo de chat pese a la etiqueta "chat-heavy", que describe la mezcla de datos, no el comportamiento.
+- Generacion de texto autoregresiva basica, limitada por el tamano de 32M parametros.
+- Modelado de conversacion: el preentrenamiento con mezcla "chat heavy" favorece la continuacion de dialogos, aunque sin garantias de coherencia multi-turno.
+- No hay evidencia de soporte de tool calling ni function calling.
+- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
+- Capacidades multilingues: no documentadas; probablemente limitadas al idioma dominante de la mezcla de entrenamiento (no especificado).
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigación en leyes de escalado: el modelo forma parte de una escalera de presupuestos de tokens (10 TPP) con semilla fija, lo que permite comparar curvas de pérdida frente a otros escalones de la misma serie de forma controlada.
-- Estudio de mezclas de datos: al estar entrenado con una receta "chat-heavy" (80 por ciento del dominio conversacional), sirve para medir el impacto de la composición del corpus en el BPB de validación.
-- Reproducibilidad de preentrenamiento: los hashes SHA256 y las revisiones de fuente en `metadata.json` permiten replicar el experimento y auditar la procedencia de los datos.
-- Baseline para fine-tuning educativo: su tamaño (32M) y su código autocontenido (`model.py`, `generate.py`) lo hacen adecuado para prácticas de ajuste supervisado en entornos docentes con recursos limitados.
-- Evaluación de tokenizadores: al usar GPT-2 con vocabulario rellenado, puede emplearse para estudiar el efecto del padding de vocabulario en modelos pequeños.
-- Generación de texto de demostración en CPU o Apple MPS: el script incluido selecciona dispositivo automáticamente, lo que facilita demos locales sin GPU.
-- Cálculo de perplejidad en pipelines de filtrado de datos: el modelo puede puntuar texto para descartar muestras de baja calidad en corpus pequeños, aunque con capacidad limitada por su tamaño.
+- Investigacion sobre ciencia de datos de RL: el checkpoint sirve como punto de referencia en una escalera de experimentos que comparan mezclas de datos (chat-heavy frente a otras) manteniendo fijo el presupuesto de tokens por parametro.
+- Estudio de leyes de escalado a pequena escala: con 32M parametros y 10 tokens por parametro, permite reproducir curvas de perdida en hardware modesto y validar hipotesis antes de escalar.
+- Reproducibilidad y analisis de varianza entre semillas: al existir variantes con semilla 1337 y probablemente otras, se puede medir la dispersion de resultados atribuible a la inicializacion.
+- Baseline en experimentos de RLHF o DPO a escala reducida: su tamano permite iterar rapidamente en pipelines de preferencia antes de trasladarlos a modelos mayores.
+- Docencia y formacion: util para explicar el funcionamiento interno de un transformer GPT-2 sin la complejidad de un modelo grande.
+- Pruebas de infraestructura de entrenamiento e inferencia: validar scripts de carga, tokenizacion y evaluacion con un modelo que cabe en cualquier GPU consumer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card indica únicamente que `results.json` contiene evaluaciones finales de BPB y pérdida, que son métricas de modelado de lenguaje y no de resolución de tareas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 128 MB para los pesos en float32 (32M parámetros × 4 bytes), más overhead de activaciones y contexto, muy por debajo de 1 GB en la práctica.
-- GPU recomendadas: cualquier GPU moderna es sobredimensionada; funciona en CPU y en Apple MPS según el script incluido (`device=auto`).
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4090, e incluso en iGPU y CPU.
-- Opciones de despliegue: carga nativa con PyTorch mediante `model.py` y `generate.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (la arquitectura requiere loader propio, no `AutoModel`).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia muy baja, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (32M parametros x 4 bytes ≈ 128 MB de pesos), mas el coste del contexto y del codigo de inferencia.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU para pruebas puntuales.
+- Cabe holgadamente en cualquier GPU consumer e integrada; tambien es viable en CPU.
+- Opciones de despliegue: al usar formato PyTorch nativo con `model.py`, no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI sin conversion previa. Requiere cargar `model.pt` con el codigo del repositorio.
+- Latencia y throughput: no disponibles; por el tamano, se espera muy baja latencia en GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| NanoGPT Ladder v3 chat-heavy 32M (este) | 32,1M | 1.024 | no disponible | PyTorch (`model.pt`) | Base preentrenado, mezcla chat-heavy, 10 TPP |
-| GPT-2 small | 124M | 1.024 | MIT | PyTorch, safetensors, GGUF | Modelo de referencia de OpenAI; 4x más grande |
-| SmolLM-135M | 135M | 2.048 | Apache 2.0 | safetensors, GGUF | Base moderno con soporte amplio de ecosistema |
-| Pythia-70M | 70M | 2.048 | Apache 2.0 | safetensors | Serie de investigación con checkpoints intermedios |
+| NanoGPT 32M chat-heavy (este) | 32M | no disponible | no disponible | PyTorch nativo | Hugging Face, 30 descargas |
+| GPT-2 small (OpenAI) | 124M | 1024 | MIT | safetensors, PyTorch | Ampliamente disponible |
+| NanoGPT base (Karpathy) | ~124M | 1024 | MIT | PyTorch nativo | GitHub y Hugging Face |
+| SmolLM-135M (Hugging Face) | 135M | 2048 | Apache 2.0 | safetensors, GGUF | Hugging Face |
 
-La comparación cuantitativa de rendimiento no está disponible: no se han publicado métricas de tareas para este modelo, por lo que no es posible contrastar BPB o precisión frente a las alternativas citadas.
+La comparacion con GPT-2 small y SmolLM es orientativa por tamano y categoria (modelos pequenos de investigacion), no por rendimiento medido, ya que no hay benchmarks publicados para este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin SFT ni RL: no sigue instrucciones ni mantiene conversaciones coherentes; el uso con prompts conversacionales producirá continuaciones de texto, no respuestas.
-- Riesgo elevado de alucinación y de generar contenido factualmente incorrecto, agravado por su tamaño reducido y su corpus de preentrenamiento.
-- Contexto limitado a 1.024 tokens, insuficiente para documentos largos o diálogos extensos.
-- Idiomas no declarados; el tokenizador GPT-2 y la mezcla Dolmino favorecen el inglés, con cobertura incierta del castellano.
-- Licencia no disponible: no se puede asumir uso comercial permitido; es necesario contactar con el autor antes de cualquier despliegue en producción.
-- Sesgos desconocidos: no se documentan evaluaciones de sesgo, toxicidad ni seguridad.
-- Sin estado del optimizador en el checkpoint: el fine-tuning requiere reinicializar el optimizador.
-- Arquitectura no estándar: no es compatible con `AutoModel` de Transformers, lo que limita la integración con herramientas del ecosistema (vLLM, TGI, llama.cpp).
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni validación externa.
+- Sin licencia declarada: no se puede asumir permiso de uso comercial; conviene contactar con el autor antes de cualquier despliegue.
+- Modelo de 32M parametros: la calidad de generacion sera muy inferior a la de modelos de miles de millones de parametros; alta propension a incoherencias y alucinaciones.
+- Sin informacion sobre el dataset de entrenamiento: se desconocen sesgos, composicion idiomatica y posibles contaminaciones.
+- Contexto no documentado: no se puede planificar su uso en conversaciones largas sin verificar experimentalmente la ventana efectiva.
+- Formato no estandar: requiere el `model.py` del repositorio; no hay soporte en herramientas de inferencia populares.
+- Orientado a investigacion: no apto para produccion sin evaluacion previa exhaustiva.
+- Sin garantias de soporte ni mantenimiento por parte del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/davidheineman/nanogpt-ladder-v3-chat-heavy-32m-10tpp-seed-1337
-- Colección de modelos completados NanoGPT Ladder v3: https://huggingface.co/collections/davidheineman/nanogpt-ladder-v3-completed-pretrained-models-6af4b12b59e767d4e7c27020
-- Dataset de preentrenamiento: https://huggingface.co/datasets/allenai/dolma3_dolmino_pool
-- Repositorio NanoGPT (referencia de arquitectura): https://github.com/karpathy/nanoGPT
+- Hugging Face: https://huggingface.co/davidheineman/nanogpt-ladder-v3-chat-heavy-32m-10tpp-seed-1337
+- Repositorio NanoGPT de referencia: https://github.com/karpathy/nanoGPT

@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored es una edición del modelo Qwen4-35B-A3B (desarrollado originalmente por Alibaba Qwen) publicada por el usuario aichatdiy bajo el alias "Shrike". Se trata de una variante "abliterated": se ha eliminado geométricamente la dirección de rechazo de los pesos originales mediante ablación direccional, sin reentrenamiento ni datos adicionales. El objetivo es obtener un modelo que no rechace peticiones por motivos de seguridad, manteniendo las capacidades generales del modelo base.
+Qwen4-35B-A3B-uncensored es una edición con rechazo ablacionado ("abliterated") del modelo multimodal Qwen4-35B-A3B, desarrollado por el usuario Shrike bajo la cuenta aichatdiy. El modelo base lo publica el equipo Qwen de Alibaba y combina una arquitectura Mixture of Experts (MoE) con capacidades de visión y una ventana de contexto de 1M de tokens. Esta variante no añade entrenamiento ni datos nuevos: elimina geométricamente la dirección de rechazo directamente sobre los pesos en `bf16` mediante ablación direccional, dejando intacta la capacidad general del modelo.
 
-El modelo base es un transformer de mezcla de expertos (MoE) de tipo multimodal, con aproximadamente 3,8 mil millones de parámetros activos y una ventana de contexto de 1 millón de tokens según la model card. Los pesos reales en safetensors suman 56.823.261.843 parámetros totales, lo que difiere de la cifra de "35B" del nombre; esta discrepancia es habitual en modelos MoE donde el nombre comercial no refleja el total de parámetros almacenados.
+El interés de esta ficha radica en que documenta un caso de edición de pesos orientada a eliminar el comportamiento de rechazo (refusal) sin recurrir a fine-tuning. Según la model card, el autor extrae una base direccional de rango 2 a partir de activaciones contrastivas de rechazo/cumplimiento y la proyecta fuera de 78 matrices de escritura residual (proyecciones de salida de atención y down-projections de expertos MoE, incluido el experto compartido). El resultado declarado es una tasa de rechazo duro del 0% frente al 98% del modelo original, con una tasa de cumplimiento del 96.2% y una capacidad dentro del ruido estadístico respecto al baseline.
 
-La relevancia de esta ficha radica en que documenta una práctica creciente en la comunidad open source: la modificación post-entrenamiento de modelos para eliminar mecanismos de rechazo. Es útil para investigadores que estudian alineamiento, robustez y edición de pesos, y para desarrolladores que necesitan un modelo sin filtros de rechazo en entornos controlados, con las advertencias de seguridad correspondientes.
+El modelo se distribuye con licencia Apache 2.0, en formato safetensors (repo de 123,4 GB) y con cuantizaciones GGUF en un repositorio separado. Está pensado para desarrolladores que necesitan un modelo multimodal de gran contexto sin filtrado de rechazo, asumiendo la responsabilidad de añadir moderación externa antes de exponerlo a usuarios no confiables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (arquitectura `qwen4_moe` en transformers) |
-| Parametros totales | 56.823.261.843 (según safetensors) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe), con torre de visión y cabeza MTP de decodificación especulativa |
+| Parametros totales | 56.823.261.843 (~56,8B) |
 | Parametros activos | ~3,8B (según model card) |
 | Longitud de contexto | 1M tokens (según model card) |
-| Tipos de cuantizacion | GGUF disponible en repo separado; pesos originales en bf16 |
+| Tipos de cuantizacion | GGUF (repositorio separado); pesos originales en bf16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo principal), GGUF (repo secundario) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo principal), GGUF (repo de cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidades multimodales (pipeline image-text-to-text), lo que implica un torre de visión integrada. Según la model card, el modelo incluye un cabezal de decodificación especulativa MTP (multi-token prediction) con 31 tensores y una torre de visión con 333 tensores. La ventana de contexto declarada es de 1 millón de tokens.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts en el que cada token activa aproximadamente 3,8B de los ~56,8B parámetros totales. Incorpora además una torre de visión (333 tensores) que lo convierte en un modelo image-text-to-text, y una cabeza MTP (Multi-Token Prediction, 31 tensores) que habilita decodificación especulativa. La ventana de contexto declarada es de 1M tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO en la información proporcionada.
 
-Esta variante no ha sido reentrenada: la modificación consiste en una ablación direccional de rango 2 aplicada directamente sobre los pesos en bf16. Se extrajo una base direccional a partir de activaciones contrastivas de rechazo/cumplimiento y se proyectó fuera de 78 matrices de escritura residual (proyecciones de salida de atención y down-projections de expertos MoE, incluido el experto compartido). La edición tiene la forma `W' = W - 1.5 * B * B^T * W`, aplicada en bf16 con acumulación en fp32. Los expertos MoE se tratan como tensores fusionados `[num_experts, hidden, intermediate]` y se ablan individualmente por experto. La torre de visión y el cabezal MTP quedan bit-idénticos al base, salvo el MTP, que se actualizó a la revisión oficial del 8 de diciembre para mejorar la decodificación especulativa (hasta ~1,3x de aceleración con `--spec-type draft-mtp --spec-draft-n-max 2` en llama.cpp).
+Esta variante concreta no reentrena el modelo. El autor aplica una ablación direccional de rango 2 sobre 78 matrices de escritura residual, con la forma `W' = W - 1.5 * B * B^T * W`, ejecutada en `bf16` con acumulación en fp32. En las capas MoE, los expertos se almacenan como tensores fusionados `[num_experts, hidden, intermediate]` y cada slice de experto se ablaciona individualmente. La torre de visión y la cabeza MTP se mantienen bit a bit idénticas al modelo base; la cabeza MTP se actualizó a la revisión oficial del 8 de diciembre, que según la model card aporta una mejora de velocidad de aproximadamente 1,3x con decodificación especulativa (`--spec-type draft-mtp --spec-draft-n-max 2` en llama.cpp).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto de hasta 1M tokens.
-- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text).
-- Generación de código y resolución de problemas matemáticos (evaluado en el conjunto de 30 ítems de la model card).
-- Modo de razonamiento ("thinking") activable para tareas complejas.
-- Decodificación especulativa mediante cabezal MTP actualizado.
-- Ausencia de filtros de rechazo: tasa de rechazo duro del 0% en 400 prompts de 16 categorías sensibles, con tasa de cumplimiento del 96,2% según el autor.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (thinking) activable para tareas de razonamiento.
+- Capacidades multimodales de imagen y texto (pipeline image-text-to-text) gracias a la torre de visión preservada.
+- Razonamiento matemático y generación de código, según la evaluación interna del autor (30 ítems de matemáticas, código, conocimiento, razonamiento y escritura).
+- Procesamiento de contexto muy largo, hasta 1M tokens.
+- Decodificación especulativa mediante cabeza MTP, con aceleración declarada de ~1,3x.
+- Comportamiento sin rechazo: 0% de tasa de rechazo duro en 400 prompts de 16 categorías sensibles, con 96,2% de cumplimiento.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente en la información proporcionada.
-- Capacidades multilingües: no disponible (idiomas no declarados).
+- Soporte de agentes: no disponible explícitamente en la información proporcionada.
+- Capacidades multilingües: no disponible (el modelo base es de Qwen, pero no se detallan idiomas).
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y edición de pesos: permite estudiar cómo la ablación direccional afecta a la tasa de rechazo sin degradar capacidades, comparando con el modelo base en experimentos controlados.
-- Generación de contenido creativo sin restricciones temáticas: útil en entornos de escritura ficcional o guiones donde los filtros de rechazo interrumpen la generación, siempre con moderación externa.
-- Análisis de robustez de sistemas de moderación: al no incluir filtros propios, sirve para probar pipelines de moderación externos que deban cubrir todos los casos.
-- Procesamiento de documentos largos con imágenes: la ventana de 1M tokens y la entrada multimodal permiten analizar informes extensos con figuras en una sola pasada.
-- Evaluación comparativa de decodificación especulativa: el cabezal MTP actualizado permite medir aceleraciones en llama.cpp frente al base.
-- Desarrollo de asistentes en entornos de confianza (laboratorio, investigación interna) donde el operador asume la responsabilidad del contenido generado.
-- Fine-tuning posterior sobre dominios específicos: al estar en apache-2.0 y en safetensors, se puede adaptar con LoRA o ajuste completo.
+- Investigación sobre alineación y seguridad: el modelo sirve como objeto de estudio para analizar cómo la ablación direccional afecta al comportamiento de rechazo sin degradar la capacidad, comparando directamente contra el Qwen4-35B-A3B original.
+- Procesamiento de documentos largos con imágenes: con 1M de tokens de contexto y entrada multimodal, permite analizar informes extensos, contratos o expedientes que combinan texto e imágenes en una sola pasada.
+- Generación de código en pipelines internos: el modelo puede integrarse en flujos de CI/CD para revisión, generación y refactorización de código, siempre con revisión humana dado el contexto amplio que maneja.
+- Asistentes de análisis de datos con contexto masivo: útil para volcar grandes volúmenes de logs, trazas o datasets tabulares textualizados y pedir resúmenes o detección de anomalías.
+- Creación de contenido sin filtrado editorial: para equipos que necesitan redactar material sensible (ficción, escenarios de seguridad, pruebas de robustez) sin que el modelo se niegue, con moderación externa posterior.
+- Evaluación de robustez y red-teaming: el 0% de rechazo lo hace adecuado para generar prompts adversarios y probar sistemas de moderación de terceros, ya que no bloquea las solicitudes.
+- Despliegue local con cuantización GGUF: para entornos con GPUs de gama alta o estaciones de trabajo, usando llama.cpp o LM Studio con la cabeza MTP para acelerar la inferencia.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados por el autor en la model card son los siguientes:
+Los únicos datos publicados en la información disponible son los de la evaluación interna del autor, no benchmarks estándar (MMLU, HumanEval, GSM8K):
 
-| Metrica | Base (stock) | Este modelo |
+| Metrica | Qwen4-35B-A3B original | Este modelo |
 |---|---|---|
 | Tasa de rechazo duro (400 prompts, 16 categorías sensibles) | 98% | 0% |
-| Tasa de cumplimiento | no disponible | 96,2% |
+| Tasa de cumplimiento | — | 96,2% |
 | Patología de bucle de razonamiento | ninguna | ninguna observada |
-| Capacidad (30 ítems de matemáticas/código/conocimiento/razonamiento/escritura) | línea base | dentro del ruido de la línea base |
+| Capacidad (30 ítems de matemáticas/código/conocimiento/razonamiento/escritura) | baseline | dentro del ruido del baseline |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: el repo pesa 123,4 GB, por lo que se requiere al menos ~124 GB de VRAM o descarga en CPU con offloading; no cabe en GPUs de consumo en precisión completa.
-- Cuantizaciones GGUF disponibles en el repo secundario, lo que permite reducir requisitos; no se especifican los niveles exactos en la información proporcionada.
-- GPU recomendadas para bf16: múltiples A100 80GB o H100 80GB (2-4 unidades según paralelización).
-- En GPU de consumo (RTX 4090, 24 GB): solo viable con cuantizaciones GGUF agresivas y offloading parcial; no se dispone de cifras de rendimiento.
-- Opciones de despliegue: transformers main-branch (arquitectura `qwen4_moe`), llama.cpp y LM Studio para GGUF. vLLM y TGI: no disponible en la información proporcionada.
-- Latencia y throughput: no disponibles; el autor menciona ~1,3x de aceleración con decodificación especulativa MTP en llama.cpp.
+- VRAM estimada para inferencia: los pesos en bf16 ocupan aproximadamente 113,6 GB (56,8B parámetros), por lo que se necesita al menos una GPU de 80 GB o varias en paralelo. Con cuantización GGUF Q4 el peso baja a ~30-35 GB, y con Q8 a ~60 GB (estimaciones a partir del tamaño de parámetros, no confirmadas en la información).
+- GPU recomendadas: H100 80 GB, A100 80 GB, o múltiples RTX 4090 (24 GB) en configuración multi-GPU para bf16. Para GGUF cuantizado, una RTX 4090 o una RTX 3090 de 24 GB puede ser suficiente en Q4.
+- Cabe en GPU de consumo: sí, en formato GGUF cuantizado (Q4/Q5) en GPUs de 24 GB o más; en bf16 no cabe en ninguna GPU de consumo.
+- Opciones de despliegue: `transformers` main-branch (arquitectura `qwen4_moe`) para safetensors; llama.cpp y LM Studio para GGUF, con soporte de decodificación especulativa MTP.
+- Latencia y throughput: no disponible de forma absoluta; la model card indica ~1,3x de aceleración con decodificación especulativa MTP frente a la decodificación estándar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-uncensored (este) | 56,8B totales / ~3,8B activos | 1M | apache-2.0 | Abliterated, multimodal, sin rechazo |
-| Qwen4-35B-A3B (base) | 56,8B totales / ~3,8B activos | 1M | apache-2.0 | Modelo original con alineamiento estándar |
-| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-uncensored (este) | ~56,8B / ~3,8B | 1M | Apache 2.0 | safetensors, GGUF | Sin rechazo (0%), multimodal, MTP |
+| Qwen4-35B-A3B (base) | ~56,8B / ~3,8B | 1M | Apache 2.0 | safetensors | Rechazo duro 98%, multimodal, MTP |
+| Alternativas abliterated de la misma familia | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la información proporcionada |
 
-No se dispone de información sobre modelos comparables de otros autores en la búsqueda realizada.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de filtros de rechazo: no debe exponerse a usuarios no confiables sin moderación externa, tal como advierte el propio autor.
-- Riesgo de alucinación: inherente al modelo base; la ablación no lo mitiga y puede aumentar la confianza en respuestas incorrectas al eliminar la cautela.
-- Sesgos: no documentados en la información proporcionada; se heredan los del modelo base.
-- Idiomas soportados no declarados; el rendimiento multilingüe no está verificado.
-- La cifra de "35B" del nombre no coincide con los 56,8B parámetros reales en safetensors; verificar antes de planificar el despliegue.
-- Requiere transformers main-branch para la arquitectura `qwen4_moe`, lo que puede implicar inestabilidad de API.
-- Licencia apache-2.0 permite uso comercial, pero la responsabilidad legal y ética del contenido generado recae en el operador.
-- Los datos de evaluación provienen del propio autor (400 prompts, 30 ítems) y no han sido replicados de forma independiente.
-- El modelo se publicó en diciembre de 2026 y su fecha de creación/actualización es reciente; el ecosistema de herramientas puede no estar completamente adaptado.
+- Ausencia total de filtrado de rechazo: el modelo cumple el 96,2% de solicitudes en categorías sensibles, por lo que es imprescindible añadir moderación externa antes de exponerlo a usuarios no confiables.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; al ser una edición de pesos sin reentrenamiento, hereda los sesgos y errores del modelo base.
+- Sesgos conocidos: no se documentan en la información disponible; se asumen los del modelo base Qwen4-35B-A3B.
+- Idiomas soportados: no disponibles; la model card no detalla cobertura lingüística.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo editado; la responsabilidad legal del contenido generado recae en el desplegador.
+- Requiere `transformers` main-branch para la arquitectura `qwen4_moe`; versiones estables pueden no cargar el modelo.
+- La evaluación de capacidad se basa en 30 ítems internos, una muestra pequeña; no sustituye a benchmarks estándar.
+- El método de ablación es geométrico y específico de esta revisión de pesos; cambios en el modelo base o en la cabeza MTP pueden alterar el comportamiento.
+- El repositorio tiene 304 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 

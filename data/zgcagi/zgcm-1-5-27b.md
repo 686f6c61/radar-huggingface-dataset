@@ -2,107 +2,112 @@
 
 ## Resumen
 
-ZGCM-1.5-27B es un modelo de lenguaje multimodal con capacidades de agente, desarrollado por el ZGCM Team del Zhongguancun Academy y el Zhongguancun Institute of Artificial Intelligence. Se trata de un post-entrenamiento sobre Qwen3.8-27B que incorpora comprensión de imagen y texto, razonamiento paso a paso nativo, tool calling multi-paso y una ventana de contexto de 262.144 tokens (256K). El modelo está diseñado como un estudio abierto sobre cuándo el post-entrenamiento guiado por benchmarks mejora realmente la utilidad de los agentes en la práctica.
+ZGCM-1.5-27B es un modelo de lenguaje multimodal y agéntico de 27.356 millones de parámetros, desarrollado por el ZGCM Team del Zhongguancun Academy y el Zhongguancun Institute of Artificial Intelligence. Se trata de un post-entrenamiento sobre Qwen3.8-27B que combina comprensión de imagen y texto, razonamiento paso a paso nativo, uso de herramientas en varios pasos y una ventana de contexto de 262.144 tokens (256K). Su pipeline es image-text-to-text y se distribuye con licencia Apache 2.0.
 
-La innovación metodológica central es Environment–Task RSI (recursive self-improvement), un bucle que diagnostica carencias de capacidad a partir de fallos del modelo en benchmarks públicos, sintetiza nuevas tareas y entornos ejecutables cribados por contaminación y recoge trayectorias de ejecución verificadas para SFT supervisado. El modelo cubre dominios como ingeniería de software, operación de terminal, investigación financiera, flujos de oficina, uso procedimental de herramientas y análisis de datos biológicos.
+El modelo se presenta como un estudio abierto sobre los beneficios y límites del "benchmaxxing" en post-entrenamiento: es decir, hasta qué punto optimizar contra benchmarks públicos produce agentes realmente útiles en la práctica. Para ello emplea una metodología denominada Environment-Task RSI (recursive self-improvement), que diagnostica carencias a partir de fallos en benchmarks, sintetiza nuevas tareas ejecutables libres de contaminación y recoge trayectorias verificadas para SFT.
 
-Con 27.356.728.560 parámetros reales (según safetensors), licencia Apache 2.0 y pesos en safetensors, ZGCM-1.5-27B se posiciona como una alternativa abierta de escala media con enfoque agéntico. El equipo publica además el framework de entrenamiento SFT Megatron-LM FP8 a 262K sin parches (3,23× más rápido) y recetas de post-entrenamiento con cuantización MXFP4 (3,16× más rápido en inferencia).
+Es relevante ahora porque, según la model card, supera a su modelo base en las 16 configuraciones objetivo y logra transferencia a evaluaciones fuera de distribución como ALE, OfficeQA-Pro V2, HLE y SWE-bench Pro, además de publicar pesos, datos, código de entrenamiento y recetas de cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.8-27B), tag `qwen3_5`; no se detalla si es densa o MoE |
+| Arquitectura | Transformer multimodal (base Qwen3.8-27B), tag qwen3_5 |
 | Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | MXFP4 (quantization-aware post-training); FP8 en entrenamiento; no se listan GGUF ni otras |
+| Tipos de cuantizacion | MXFP4 (W4A8) publicada; FP8 en entrenamiento |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 54,7 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors; MXFP4 (W4A8) en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B y se post-entrena con un pipeline de SFT supervisado sobre trayectorias de ejecución verificadas. La metodología Environment–Task RSI descompone capacidades a partir de fallos en benchmarks públicos, construye nuevas tareas ejecutables con validación de calidad y descontaminación, y recolecta trayectorias para el ajuste. El entrenamiento combina destilación directa del profesor, destilación del profesor asistida por habilidades y autodestilización asistida por habilidades, internalizando la guía procedimental en los pesos del estudiante para eliminar la necesidad de skills en tiempo de inferencia.
+El modelo parte de Qwen3.8-27B y se post-entrena como modelo multimodal image-text-to-text con capacidades de razonamiento y uso de herramientas. La model card no detalla la composición interna de capas ni la proporción de parámetros de visión, por lo que esos datos quedan como no disponibles. El entrenamiento se realiza con un framework SFT sobre Megatron-LM en FP8 con contexto de 262K y sin parches, que según el autor logra un entrenamiento 3,23 veces más rápido (de 40 h 58 min a 12 h 41 min en 3 épocas sobre 64 GPUs), gracias a empaquetado THD balanceado L² a 262K, caché de replay asíncrono en host con FlashAttention-3 y FP8 por bloques.
 
-El harness de entrenamiento está optimizado por un agente AI4AI e incluye empaquetado THD a 262K con balance L², caché de replay asíncrono en host con FlashAttention-3 y FP8 por bloques, lo que reduce el tiempo de pared de 3 épocas de SFT conjunto en 64 GPUs de 40 h 58 m a 12 h 41 m (3,23× de aceleración). La receta MXFP4 con vLLM W4A8 reduce la memoria de pesos por GPU un 65,7% (de 50,22 a 17,23 GiB), baja el TTFT P95 un 75,4% y alcanza 3,16× de throughput en dos GPUs frente a BF16 (5.302 frente a 1.678 tokens/s). El modelo soporta razonamiento nativo mediante etiquetas think y tool calling multi-paso.
+La innovación metodológica central es Environment-Task RSI: los fallos en benchmarks públicos guían la descomposición de capacidades y la construcción de nuevas tareas ejecutables con validación de calidad y descontaminación. Sobre esas trayectorias se aplican tres formas de destilación: destilación directa del profesor, destilación del profesor asistida por habilidades y autodestilización asistida por habilidades, de modo que la guía procedimental queda internalizada en los pesos y no requiere skills en el prompt de inferencia. Además se publica una receta de post-entrenamiento con cuantización consciente MXFP4 (screening de sensibilidad) que, servida con vLLM en W4A8, acelera la inferencia 3,16 veces y reduce la memoria de pesos en una sola GPU.
 
 ## Capacidades
 
-- Generación de texto y razonamiento paso a paso nativo (etiquetas think).
+- Generación de texto conversacional multi-turno con contexto largo de hasta 262.144 tokens.
+- Razonamiento paso a paso nativo mediante etiquetas think.
 - Comprensión de imagen y texto (pipeline image-text-to-text).
-- Tool calling y function calling multi-paso.
-- Comportamiento agéntico: razonamiento multi-paso, operación de terminal, uso procedimental de herramientas.
-- Generación y razonamiento sobre código (software engineering, NL2Repo, SWE Atlas QnA).
-- Investigación financiera y análisis de datos (FrontierFinance, BioMysteryBench).
-- Flujos de oficina y workspace (Workspace-Bench / Lite, OfficeQA-Pro V2).
-- Capacidades multilingües limitadas a inglés y chino.
-- Contexto largo de 262.144 tokens para tareas con documentación extensa o trayectorias largas.
+- Generación y razonamiento sobre código, incluyendo tareas de repositorio (NL2Repo, SWE Atlas QnA).
+- Uso de herramientas en varios pasos (multi-step tool calling) y flujos agénticos.
+- Operación de terminal y entornos de línea de comandos (Terminal-Bench 2.1).
+- Investigación financiera y flujos de oficina/workspace (FrontierFinance, Workspace-Bench).
+- Análisis de datos biológicos (BioMysteryBench).
+- Capacidades multilingües limitadas a inglés y chino según la model card.
+- Modo de razonamiento con herramientas y sin ellas (resultados HLE w/ Tools).
 
 ## Casos de uso
 
-- Ingeniería de software asistida: el modelo puede resolver tareas de reparación y generación de repositorios (evaluado en NL2Repo y SWE-bench Pro) integrándose en pipelines de CI/CD para proponer parches y validar cambios con contexto de 256K tokens.
-- Operación de terminal y automatización de sistemas: con soporte de tool calling multi-paso, puede ejecutar secuencias de comandos, diagnosticar fallos y encadenar acciones sobre entornos de shell (Terminal-Bench 2.1, AutomationBench).
-- Investigación financiera automatizada: análisis de documentos y datos financieros con razonamiento multi-paso y contexto largo, adecuado para informes y extracción de métricas (FrontierFinance).
-- Análisis de datos biológicos: resolución de preguntas y tareas de análisis sobre datos biomédicos (BioMysteryBench), con capacidad de razonar sobre resultados experimentales.
-- Flujos de oficina y workspace: automatización de tareas documentales y hojas de cálculo con comprensión de imagen y texto (Workspace-Bench / Lite, OfficeQA-Pro V2).
-- Agentes de atención al cliente multi-turno: gestión de conversaciones largas gracias a la ventana de 262K tokens y al razonamiento estructurado con etiquetas think.
-- Asistente multimodal de documentación técnica: extracción de información de capturas, diagramas y texto combinados en tareas de soporte o auditoría.
+- Automatización de ingeniería de software: el modelo puede recibir un repositorio y una descripción en lenguaje natural y generar los cambios necesarios (NL2Repo, SWE-bench Pro), integrándose en pipelines de CI/CD para proponer parches y validarlos con tests.
+- Agente de terminal: ejecución de secuencias de comandos en entornos shell para tareas de administración, diagnóstico y automatización, aprovechando su rendimiento en Terminal-Bench 2.1 (83,15%).
+- Asistente de investigación financiera: análisis de documentos y datos financieros con contexto largo para producir informes y responder preguntas de dominio (FrontierFinance, 59,02%).
+- Flujos de oficina y workspace: automatización de tareas ofimáticas multi-paso con uso de herramientas (Workspace-Bench / Lite), por ejemplo generación y edición de documentos a partir de instrucciones.
+- Análisis de datos biológicos: interpretación de resultados experimentales y resolución de preguntas de investigación (BioMysteryBench, 62,20%).
+- Atención al cliente multimodal: gestión de conversaciones multi-turno con imágenes adjuntas (capturas, fotos de producto) gracias a su pipeline image-text-to-text y a la ventana de 256K tokens.
+- Agente de razonamiento con herramientas: resolución de preguntas complejas que requieren búsqueda, cálculo y verificación en varios pasos (HLE w/ Tools, +4,70 puntos sobre la base).
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| GDPval-AA v2 | 1602 Elo (mejor entre modelos abiertos <400B) |
-| NL2Repo | 50,01% (mejor entre modelos abiertos <400B) |
-| SWE Atlas QnA | 58,06% (mejor entre modelos abiertos <400B) |
-| FrontierFinance | 59,02% (mejor entre modelos abiertos <400B) |
-| SkillsBench | 51,82% (mejor entre modelos abiertos <400B) |
-| BioMysteryBench | 62,20% (mejor entre modelos abiertos <400B) |
-| Terminal-Bench 2.1 | 83,15% (segundo puesto) |
-| AutomationBench | 50,08% (segundo puesto) |
-| OfficeQA-Pro V2 (OOD) | +10,00 pts sobre la base |
-| SWE-bench Pro (OOD) | +5,50 pts sobre la base |
-| HLE w/ Tools (OOD) | +4,70 pts sobre la base |
-| ALE pass rate (OOD) | 21,50% (desde 17,14%) |
+Datos publicados en la model card (comparación con Qwen3.8-27B como base):
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval o GSM8K.
+| Benchmark | Resultado ZGCM-1.5-27B | Nota |
+|---|---|---|
+| GDPval-AA v2 | 1602 Elo | Mejor entre modelos open-weight <400B |
+| NL2Repo | 50,01% | Mejor entre open-weight <400B |
+| SWE Atlas QnA | 58,06% | Mejor entre open-weight <400B |
+| FrontierFinance | 59,02% | Mejor entre open-weight <400B |
+| SkillsBench | 51,82% | Mejor entre open-weight <400B |
+| BioMysteryBench | 62,20% | Mejor entre open-weight <400B |
+| Terminal-Bench 2.1 | 83,15% | Segundo puesto |
+| AutomationBench | 50,08% | Segundo puesto |
+| OfficeQA-Pro V2 | +10,00 pts vs base | OOD |
+| SWE-bench Pro | +5,50 pts vs base | OOD |
+| HLE w/ Tools | +4,70 pts vs base | OOD |
+| ALE (pass rate) | 21,50% (desde 17,14%) | OOD |
+
+No se han publicado en la información disponible los resultados absolutos de MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 54,7 GB de pesos, por lo que requiere al menos 2 GPUs de 40 GB o una de 80 GB para inferencia cómoda.
-- Con cuantización MXFP4 (W4A8): memoria de pesos reducida a 17,23 GiB por GPU, lo que permite inferencia en una sola GPU de 24 GB.
-- GPUs recomendadas: A100 80 GB, H100 80 GB para BF16; RTX 4090 (24 GB) viable con MXFP4.
-- Despliegue: vLLM con soporte W4A8 para MXFP4; el framework de entrenamiento es Megatron-LM con FP8. No se mencionan llama.cpp, Ollama ni TGI.
-- Throughput MXFP4 en dos GPUs: 5.302 tokens/s frente a 1.678 tokens/s en BF16 (3,16×); TTFT P95 reducido un 75,4%.
+- VRAM estimada: los pesos en safetensors ocupan 54,7 GB en el repositorio; en MXFP4 (W4A8) el autor indica aproximadamente 19 GB.
+- GPU recomendadas: para FP16/BF16 se necesita al menos una GPU de 80 GB (A100, H100) o varias; para MXFP4 (W4A8) cabe en una sola GPU de 24 GB o superior según el autor ("single-GPU deployment guide").
+- Cabe en GPU de consumo: sí, en formato MXFP4 (19 GB) en tarjetas con 24 GB o más (RTX 4090, RTX 3090); en precisión completa no cabe en GPU de consumo.
+- Opciones de despliegue: vLLM con W4A8 (soporte citado por el autor), transformers; el autor menciona una guía de despliegue en un solo GPU en el repositorio ZGCM-Infer.
+- Latencia y throughput: el autor reporta inferencia MXFP4 3,16 veces más rápida que la referencia, sin cifras absolutas de tokens por segundo en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ZGCM-1.5-27B | 27,36B | 262K | Apache 2.0 | Multimodal, agéntico, tool calling |
-| Qwen3.8-27B (base) | 27B aprox. | no disponible | no disponible | Modelo base del post-entrenamiento |
-| Alternativas <400B open-weight | no disponible | no disponible | no disponible | ZGCM-1.5 supera a la base en 16 settings; mejor en GDPval-AA v2, NL2Repo, SWE Atlas QnA, FrontierFinance, SkillsBench y BioMysteryBench |
+| ZGCM-1.5-27B | 27,36B | 262.144 | Apache 2.0 | Pesos, datos y código abiertos |
+| Qwen3.8-27B (base) | 27B (aprox.) | no disponible | no disponible | no disponible |
+| Alternativas de 27B open-weight | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos concretos de otros modelos comparables (nombres, parámetros, contexto y licencia) para completar una comparativa detallada.
+La model card compara principalmente contra su modelo base Qwen3.8-27B y menciona el subconjunto de modelos open-weight por debajo de 400B de parámetros, pero no ofrece una tabla comparativa detallada con modelos concretos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y chino; no se declara soporte de castellano.
-- Riesgo de alucinación inherente a modelos generativos, especialmente en tareas de razonamiento financiero o biomédico.
-- El estudio se centra en los límites del benchmaxxing: las mejoras en benchmarks pueden no traducirse íntegramente en utilidad real; el propio equipo documenta esta cautela.
-- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datos de entrenamiento (dataset ZGCM-1.5-Data).
-- Contexto de 262K tokens: el rendimiento puede degradarse en los extremos de la ventana; no se publican curvas de degradación.
-- No se documentan sesgos específicos ni evaluaciones de seguridad en la información disponible.
-- El soporte de cuantización se limita a MXFP4 y FP8; no hay pesos GGUF publicados para despliegue en CPU o llama.cpp.
+- Idiomas: solo se declaran inglés y chino; el rendimiento en castellano no está garantizado ni evaluado.
+- Riesgo de alucinación: no se documentan tasas específicas; como modelo generativo, puede producir contenido incorrecto, especialmente en dominios especializados.
+- Sesgos: no se detallan sesgos conocidos en la model card; al derivar de Qwen3.8-27B, puede heredar los de este.
+- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos publicados.
+- Contexto: aunque soporta 256K tokens, el rendimiento efectivo en contextos extremos no está cuantificado en la información disponible.
+- Dependencia de herramientas: parte de su rendimiento se mide con herramientas (HLE w/ Tools), por lo que en modo sin herramientas los resultados pueden diferir.
+- Despliegue: el formato MXFP4 requiere vLLM con soporte W4A8; en otros runtimes la ventaja de memoria y velocidad puede no aplicarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zgcagi/ZGCM-1.5-27B
+- Pesos MXFP4 (W4A8): https://huggingface.co/zgcagi/ZGCM-1.5-27B-MXFP4
 - Dataset: https://huggingface.co/datasets/zgcagi/ZGCM-1.5-Data
-- Tech report (arXiv): https://arxiv.org/abs/2612.09708
-- Project page: https://zgcagi.github.io/ZGCM-1.5/
+- Informe técnico (arXiv): https://arxiv.org/abs/2612.09708
+- Página del proyecto: https://zgcagi.github.io/ZGCM-1.5/
 - Vídeo de introducción: https://zgcagi.github.io/ZGCM-1.5/#video
 - Póster: https://zgcagi.github.io/ZGCM-1.5/poster/
 - Código de entrenamiento: https://github.com/zgcagi/ZGCM-1.5
+- Guía de despliegue en una GPU: https://github.com/zgcagi/ZGCM-Infer
 - Discusiones: https://huggingface.co/zgcagi/ZGCM-1.5-27B/discussions

@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Qwen3-ForcedAligner-AIPod-HF es un repositorio de artefactos en etapa de desarrollo publicado por el usuario manateelazycat, que empaqueta un modelo de alineamiento forzado (forced alignment) basado en la familia Qwen3 junto con los archivos de runtime necesarios para ejecutarlo en un dispositivo denominado "AI Pod". No se trata de un modelo entrenado desde cero por el autor, sino de una distribución preparada para despliegue que referencia snapshots verificados del modelo original mediante revisiones inmutables declaradas en `model/model.json`. El repositorio ocupa 3,6 GB y contiene, además del modelo, archivos de runtime y de plano de control con licencias independientes.
+Qwen3-ForcedAligner-AIPod-HF es un repositorio de artefactos en desarrollo publicado por el usuario manateelazycat, no un modelo entrenado desde cero. Su funcion es empaquetar un modelo Qwen3 junto con el codigo de inferencia necesario para realizar alineamiento forzado (forced alignment), es decir, asignar marcas temporales a nivel de palabra o fonema sobre un audio dado un texto de transcripcion. El repositorio se presenta explicitamente como una etapa de desarrollo y no como una release LPK completa ni una aceptacion de instalacion.
 
-La tarea de alineamiento forzado consiste en, dada una transcripción de audio y la señal de audio correspondiente, determinar con precisión temporal en qué instante se pronuncia cada palabra o fonema. Es una pieza habitual en pipelines de subtitulado, sincronización de locuciones y anotación de corpus de voz. El uso de un backbone Qwen3 sugiere un enfoque multimodal audio-texto, aunque la model card no detalla la arquitectura concreta del cabezal de alineamiento ni los datos de entrenamiento empleados.
+El contenido incluye snapshots del modelo Qwen3 referenciados por revisiones inmutables en `model/model.json`, junto con archivos de runtime y planos de control separados. El peso del repositorio es de 10,8 GB, lo que sugiere la presencia de pesos en precision completa o semi-precision, aunque no se detalla la variante exacta de Qwen3 utilizada. La licencia es mixta: el modelo Qwen y el codigo de inferencia son Apache-2.0, mientras que los archivos de runtime incluyen componentes con licencias separadas, entre ellos componentes de NVIDIA en el archivo Thor.
 
-La relevancia de esta ficha es limitada pero concreta: documenta un artefacto de despliegue en fase temprana, con cero descargas y cero likes en el momento de la consulta, cuya licencia es heterogénea (Apache-2.0 para el modelo y el código de inferencia, licencias separadas para los binarios de runtime, incluidos componentes de NVIDIA en el archivo para Thor). El autor advierte explícitamente de que no es una release LPK final ni una aceptación de instalación.
+La relevancia de este repositorio es limitada fuera de su contexto de desarrollo: no tiene descargas ni likes, no declara pipeline, idiomas ni resultados de benchmarks, y su model card es fundamentalmente un aviso legal y de estado. Resulta util unicamente como referencia para quien necesite replicar el entorno de alineamiento forzado sobre Qwen3 en un AI Pod con hardware Thor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre indica backbone Qwen3; la model card no especifica la arquitectura del cabezal de alineamiento) |
+| Arquitectura | no disponible (el repositorio empaqueta un modelo Qwen3; no se especifica la variante) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | component-specific-licenses (modelo e inferencia Apache-2.0; runtimes con licencias separadas, incluidos componentes NVIDIA en el archivo Thor) |
-| Formato de pesos | no disponible (repo de 3,6 GB con snapshots referenciados en `model/model.json`; no se detalla safetensors, GGUF ni otros) |
+| Licencia | component-specific-licenses (modelo y codigo de inferencia Apache-2.0; runtime con componentes de terceros, incluidos NVIDIA) |
+| Formato de pesos | no disponible (repo de 10,8 GB; snapshots referenciados en `model/model.json`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo. El nombre del repositorio indica que se apoya en Qwen3, pero la model card no confirma si se trata de un transformer denso, de una variante MoE o de un modelo multimodal con encoder de audio. Tampoco se especifica la función de pérdida ni el esquema de alineamiento (CTC, atención cruzada supervisada, alineamiento por atención, etc.).
+No se dispone de informacion sobre la arquitectura interna del modelo Qwen3 empaquetado, ni sobre el numero de parametros, tokens de entrenamiento, composicion del dataset o tecnicas de alineacion como RLHF o DPO. El repositorio no documenta estos aspectos.
 
-Respecto al entrenamiento, no se publican datos sobre número de tokens, composición del corpus, idiomas de entrenamiento ni si hubo etapas de ajuste fino supervisado o preferencias. La model card se limita a describir el empaquetado: snapshots verificados por revisión inmutable, separación de las puertas de release de modelo, runtime y plano de control, y suministro de avisos y código fuente correspondiente en el directorio `licenses/`. Cualquier afirmación sobre innovaciones técnicas del modelo (decodificación especulativa, atención lineal, cuantización nativa) carecería de respaldo documental.
+Lo que si se describe es la estructura del artefacto: snapshots del modelo verificados mediante revisiones inmutables, codigo de inferencia Apache-2.0, archivos de runtime con licencias separadas y avisos legales en el directorio `licenses/`. El autor indica que las puertas de release del modelo, del runtime y del plano de control son independientes, lo que implica que la validacion del modelo no garantiza la del entorno de ejecucion. No se menciona ninguna innovacion tecnica de decodificacion, atencion o entrenamiento.
 
 ## Capacidades
 
-- Alineamiento forzado entre audio y transcripción: la función declarada por el nombre del artefacto es obtener marcas temporales de palabras o segmentos a partir de audio y su texto.
-- Empaquetado para despliegue en dispositivo "AI Pod": incluye runtime y plano de control además del modelo.
-- Verificación por revisión inmutable: los snapshots del modelo se referencian mediante revisiones fijas, lo que facilita la reproducibilidad del despliegue.
-- Generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes o modo thinking: no disponible en la documentación; no se confirma ninguna de estas capacidades.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales adicionales (audio, visión, thinking): no disponible.
+- Alineamiento forzado de audio y texto: el proposito declarado del repositorio es producir marcas temporales sobre una transcripcion, presumiblemente a nivel de palabra o fonema.
+- Inferencia sobre Qwen3: el paquete incluye el modelo y el codigo necesario para ejecutarlo, aunque no se detallan las capacidades del modelo base.
+- Integracion en un AI Pod: los artefactos estan preparados para un entorno de ejecucion concreto, con runtime y plano de control separados.
+- Generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Subtitulado automático con marcas temporales a nivel de palabra: el modelo recibiría el audio y una transcripción ya generada por un ASR y devolvería los tiempos de inicio y fin de cada palabra, lo que permite generar subtítulos con sincronización fina y formato karaoke.
-- Sincronización de locuciones en doblaje: dado un guion y la pista de voz grabada, el alineador permitiría detectar desviaciones de ritmo respecto al texto previsto y ajustar la mezcla o la duración de cada toma.
-- Anotación de corpus de voz para investigación: permite etiquetar corpus con alineamientos a nivel de fonema o palabra de forma automática, reduciendo el coste de anotación manual en estudios de fonética y reconocimiento de habla.
-- Control de calidad en pipelines de transcripción: comparar los tiempos devueltos por el alineador con los del ASR original ayuda a detectar segmentos mal transcritos o desincronizados antes de publicar el resultado.
-- Búsqueda y navegación dentro de archivos de audio: con marcas temporales por palabra se puede construir un índice que permita saltar al instante exacto en el que se pronuncia un término en una grabación larga.
-- Despliegue en dispositivos edge tipo AI Pod: el repositorio incluye runtime y artefactos preparados para un dispositivo concreto, lo que apunta a escenarios de alineamiento en local sin depender de servicios en la nube, útil cuando hay requisitos de privacidad o de latencia.
+- Subtitulado y sincronizacion de transcripciones: dado un audio y su texto, el alineador puede generar marcas temporales por palabra para producir subtitulos sincronizados, una tarea clasica de forced alignment.
+- Analisis fonetico y linguistico: la alineacion a nivel de fonema permite estudiar duraciones, pausas y patrones de habla en corpus de investigacion.
+- Anotacion de datasets de voz: util para generar etiquetas temporales automaticas en corpus de ASR antes de entrenar o evaluar modelos de reconocimiento.
+- Verificacion de calidad de transcripciones: comparar la alineacion de una transcripcion con el audio permite detectar segmentos omitidos, duplicados o mal transcritos.
+- Integracion en pipelines de un AI Pod con hardware Thor: el repositorio esta preparado para desplegarse en ese entorno concreto, con runtime y plano de control separados.
+- Reproduccion de entornos de desarrollo: al fijar snapshots por revision inmutable, sirve para replicar exactamente un entorno de inferencia en pruebas internas.
+- Busqueda y navegacion en audio: las marcas temporales permiten indexar y saltar a fragmentos concretos de una grabacion a partir de una busqueda textual.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +51,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (3,6 GB) incluye modelo, runtime y artefactos de control, por lo que no permite derivar directamente la huella de memoria del modelo.
-- GPU recomendadas: no disponible. La model card menciona un archivo de runtime para NVIDIA Thor, lo que indica soporte para esa plataforma, pero no se detallan otras GPU compatibles.
+- VRAM estimada para inferencia: no disponible. El tamano del repo (10,8 GB) sugiere pesos en precision completa o semi-precision, pero no se especifica la variante ni la cuantizacion.
+- GPU recomendadas: no disponible. El unico hardware mencionado es el archivo Thor de NVIDIA, asociado a plataformas embebidas de NVIDIA.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el repositorio está orientado a un runtime propio del dispositivo AI Pod; no se confirma soporte de vLLM, llama.cpp, Ollama, TGI ni otros servidores de inferencia estándar.
+- Opciones de despliegue: el repositorio incluye su propio codigo de inferencia y archivos de runtime; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-ForcedAligner-AIPod-HF | no disponible | no disponible | Alineamiento forzado audio-texto empaquetado para AI Pod | component-specific-licenses (modelo Apache-2.0) | Repositorio Hugging Face, 0 descargas, etapa de desarrollo |
-| Alternativas de alineamiento forzado (por ejemplo, herramientas tipo Montreal Forced Aligner o wav2vec2-based aligners) | no disponible en esta ficha | no disponible en esta ficha | Alineamiento forzado audio-texto | variable según herramienta | no disponible en esta ficha |
-
-No se dispone de datos verificados de parámetros, contexto ni rendimiento de alternativas concretas en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion con alternativas de alineamiento forzado.
 
 ## Limitaciones y advertencias
 
-- Artefacto en etapa de desarrollo: el autor indica explícitamente que no es una release LPK completada ni una aceptación de instalación, por lo que no debería tratarse como listo para producción.
-- Licencia heterogénea: el modelo y el código de inferencia son Apache-2.0, pero los archivos de runtime contienen componentes con licencias separadas, incluidos componentes de NVIDIA en el archivo Thor. Es obligatorio revisar `licenses/` antes de cualquier uso comercial o redistribución.
-- Ausencia de datos de evaluación: no hay benchmarks, métricas de precisión temporal ni comparaciones publicadas, lo que impide estimar la calidad del alineamiento.
-- Idiomas no declarados: se desconoce qué lenguas cubre el modelo y con qué calidad, lo que limita su uso en entornos multilingües sin validación previa.
-- Riesgo de desalineamiento en audio ruidoso o con solapamiento de hablantes: no documentado, pero es una limitación inherente a la tarea y no hay información sobre robustez.
-- Dependencia de un runtime específico: el empaquetado está pensado para el dispositivo AI Pod, lo que reduce la portabilidad a infraestructura estándar de servidores GPU.
-- Cero tracción comunitaria: 0 descargas y 0 likes en el momento de la consulta implican ausencia de validación externa y de reportes de errores.
-- Fecha de creación futura en los metadatos (2026-10-29): conviene verificar la integridad y procedencia del repositorio antes de confiar en sus snapshots.
+- Estado de desarrollo: el autor indica explicitamente que no es una release LPK completa ni una aceptacion de instalacion; no debe tratarse como un artefacto listo para produccion.
+- Licencia mixta: el modelo y el codigo de inferencia son Apache-2.0, pero los archivos de runtime incluyen componentes con licencias separadas, incluidos componentes de NVIDIA en el archivo Thor. Es obligatorio revisar `licenses/` antes de cualquier uso comercial o redistribucion.
+- Ausencia de datos tecnicos: no se declaran parametros, contexto, idiomas, cuantizaciones ni benchmarks, lo que impide evaluar su idoneidad para un caso concreto.
+- Cero adopcion: sin descargas ni likes, no hay evidencia externa de funcionamiento correcto.
+- Riesgo de alucinacion y sesgos: no evaluables sin informacion sobre el modelo base ni sobre el proceso de alineamiento.
+- Dependencia de hardware especifico: parte de los artefactos estan ligados a un entorno concreto (AI Pod con Thor), lo que limita su portabilidad.
+- Fechas de creacion y actualizacion en el futuro (2026): conviene verificar la autenticidad y vigencia del repositorio antes de confiar en el.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/manateelazycat/Qwen3-ForcedAligner-AIPod-HF
-- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código o demos.
+- [Hugging Face: manateelazycat/Qwen3-ForcedAligner-AIPod-HF](https://huggingface.co/manateelazycat/Qwen3-ForcedAligner-AIPod-HF)

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "GlucoseDao/WHAT_IF_FORECAST-Timestral_28M-R.81-2h-announced_meals-physio_consistency",
+  "slug": "glucosedao-what_if_forecast-timestral_28m-r-81-2h-announced_meals-physio_consistency",
+  "author": "GlucoseDao",
+  "url": "https://huggingface.co/GlucoseDao/WHAT_IF_FORECAST-Timestral_28M-R.81-2h-announced_meals-physio_consistency",
+  "created_at": "2026-10-28T14:38:03.000Z",
+  "updated_at": "2026-12-12T06:52:37.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "time-series",
+    "glucose-forecasting",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 113981639,
+  "storage_human": "114 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

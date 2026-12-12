@@ -2,99 +2,99 @@
 
 ## Resumen
 
-GLM-5.3-Flash es un modelo multimodal nativo de la serie GLM-5 desarrollado por Z.ai (zai-org). Se trata del primer modelo de la familia con capacidades de visión integradas desde el entrenamiento base, con 320B parámetros totales y solo 18B parámetros activos gracias a una arquitectura de mezcla de expertos (MoE). El repositorio analizado (drawthingsai/GLM-5.3-Flash) es una réplica del modelo original publicado por zai-org.
+GLM-5.3-Flash es el primer modelo nativamente multimodal de la serie GLM-5, desarrollado por Z.ai (Zhipu AI). Se trata de un modelo de arquitectura híbrida que combina atención dispersa y atención lineal, con 320.000 millones de parámetros totales y solo 18.000 millones activos por token (MoE), lo que reduce drásticamente el coste de servicio en contextos largos manteniendo capacidades de razonamiento prolongado.
 
-El modelo parte de una base recién entrenada con un corpus multimodal de 30 billones de tokens y una receta de entrenamiento rediseñada en torno a la eficiencia. Su principal innovación técnica es una arquitectura híbrida que combina atención dispersa y atención lineal, reduciendo drásticamente el coste de servicio en contextos largos sin sacrificar precisión. Además incorpora Manifold-Constrained Hyper-Connections (mHC) para mejorar la eficiencia de escalado.
+El modelo parte de una base entrenada desde cero y se ha preentrenado sobre un corpus multimodal de 30 billones de tokens. Incorpora Manifold-Constrained Hyper-Connections (mHC) para mejorar la eficiencia de escalado, y según el autor supera a GLM-5.2 en benchmarks y cargas reales a una décima parte del precio, acercándose a Claude Opus 4.8 en tareas de código y agentes.
 
-Es relevante ahora porque, según la model card, supera a GLM-5.2 en benchmarks y cargas reales a una décima parte del precio, y se aproxima a Claude Opus 4.8 en tareas de código y agentes. Está disponible bajo licencia MIT, lo que facilita su adopción comercial y su despliegue local mediante SGLang, vLLM, TokenSpeed, Transformers, KTransformers y Unsloth.
+Es relevante ahora porque representa la entrada de la familia GLM en el terreno multimodal nativo con una relación calidad/coste agresiva, y porque su licencia MIT permite uso comercial sin restricciones, algo poco habitual en modelos de este tamaño. El repositorio en Hugging Face ocupa 350,5 GB y está pensado para despliegue con SGLang, vLLM, TokenSpeed, Transformers, KTransformers y Unsloth.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (dispersa + lineal) y Manifold-Constrained Hyper-Connections (mHC) |
-| Parametros totales | 320B (321B según el repositorio de zai-org) |
+| Arquitectura | Transformer híbrido con atención dispersa y lineal (sparse + linear attention), MoE, Manifold-Constrained Hyper-Connections (mHC) |
+| Parametros totales | 320B |
 | Parametros activos | 18B |
-| Longitud de contexto | Hasta 1M tokens (evaluado en NL2Repo con 1M de contexto); 300K en evaluaciones con gestión de contexto |
-| Tipos de cuantizacion | No disponible (la model card no detalla los formatos de cuantización publicados) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Longitud de contexto | Hasta 1M tokens citado en evaluaciones (NL2Repo); contexto de servicio de 300K en HLE con gestión de contexto |
+| Tipos de cuantizacion | No disponible (el autor no detalla cuantizaciones oficiales; se menciona soporte de Unsloth y KTransformers) |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (la model card no especifica safetensors ni GGUF de forma explícita) |
+| Formato de pesos | No disponible (repo de 350,5 GB en Transformers; no se especifica safetensors/GGUF) |
 
 ## Arquitectura y entrenamiento
 
-GLM-5.3-Flash es un transformer de mezcla de expertos con 320B parámetros totales y 18B activos por token. La innovación principal es una arquitectura híbrida que combina atención dispersa con atención lineal, lo que reduce el coste de servicio en contextos largos manteniendo la precisión en razonamiento de contexto extendido. Se añade Manifold-Constrained Hyper-Connections (mHC) para mejorar la eficiencia de escalado. El modelo parte de una base entrenada desde cero con un corpus multimodal de 30 billones de tokens.
+GLM-5.3-Flash emplea una arquitectura híbrida que combina atención dispersa con atención lineal, diseñada para reducir el coste de servicio en contextos largos sin sacrificar precisión en recuperación de información lejana. Sobre esa base se añade un esquema MoE con 320B parámetros totales y 18B activos, más Manifold-Constrained Hyper-Connections (mHC), una innovación que según el autor mejora la eficiencia de escalado. El modelo es nativamente multimodal (pipeline image-text-to-text), no un LLM con adaptador visual añadido a posteriori.
 
-La model card no detalla la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO, aunque el énfasis en benchmarks de código y agentes sugiere un post-entrenamiento orientado a tareas agénticas. El modelo expone un parámetro `reasoning_effort` con tres niveles (`low`, `high`, `max`; por defecto `max`) que permite controlar el presupuesto de razonamiento. En la plantilla de chat, `clear_thinking` es `false` por defecto y se recomienda pasar `true` explícitamente en escenarios conversacionales.
+El preentrenamiento se realizó sobre un corpus multimodal de 30 billones de tokens. La model card no detalla la composición del dataset ni si hubo fases de RLHF o DPO, aunque la presencia de un parámetro `reasoning_effort` con niveles low/high/max y de un modo de pensamiento controlable sugiere entrenamiento orientado a razonamiento con presupuesto ajustable. El informe técnico asociado es "GLM-5: from Vibe Coding to Agentic Engineering" (arXiv:2602.15763).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: procesa entradas de imagen y texto (pipeline `image-text-to-text`).
-- Razonamiento con presupuesto controlable mediante `reasoning_effort` (`low`, `high`, `max`).
-- Generación de código y tareas de "vibe coding" y ingeniería agéntica, según el informe técnico GLM-5.
-- Soporte de tool calling y uso de herramientas: evaluado en HLE w/ tools, Toolathlon Verified y AutomationBench.
-- Capacidades agénticas multi-paso: evaluado en Terminal-Bench 2.1, DeepSWE, NL2Repo y Agent's Last Exam.
-- Capacidades multilingües limitadas a inglés y chino.
-- Visión: evaluado en BabyVision con imágenes redimensionadas a un lado corto mínimo de 1.5K píxeles.
-- Contexto largo: soporta hasta 1M tokens en escenarios de generación de repositorios completos (NL2Repo).
+- Generación de texto y razonamiento multi-step con modo de pensamiento controlable mediante `reasoning_effort` (low, high, max; por defecto max).
+- Comprensión de imágenes y texto combinados (image-text-to-text), con evaluación específica en BabyVision.
+- Generación de código y tareas de ingeniería de software: evaluado en DeepSWE, NL2Repo y Terminal-Bench 2.1.
+- Uso de herramientas y function calling: evaluado en Toolathlon Verified, AutomationBench y HLE con herramientas.
+- Capacidades agénticas en entornos reales: Terminal-Bench 2.1 ejecutado en Claude Code, DeepSWE con mini-swe-agent.
+- Razonamiento con contexto muy largo: hasta 1M tokens en NL2Repo y 300K con gestión de contexto en HLE.
+- Multilingüe limitado a inglés y chino.
+- Control de pensamiento en plantilla de chat mediante `clear_thinking` (por defecto false; se recomienda true en escenarios de chat).
 
 ## Casos de uso
 
-- Ingeniería de software agéntica: el modelo puede operar en entornos tipo terminal (evaluado en Terminal-Bench 2.1 dentro de Claude Code) para tareas de refactorización, depuración y ejecución de comandos con contexto de hasta 400K tokens.
-- Generación de repositorios completos a partir de descripciones en lenguaje natural: evaluado en NL2Repo con contexto de 1M tokens, adecuado para scaffolding de proyectos y generación de código multi-archivo.
-- Automatización de flujos de trabajo con herramientas: su rendimiento en AutomationBench y Toolathlon lo hace apto para orquestar APIs y servicios externos en pipelines de automatización.
-- Asistentes de atención al cliente multimodal: puede gestionar conversaciones multi-turno con imágenes adjuntas (capturas, documentos) gracias a su pipeline image-text-to-text y su contexto largo.
-- Análisis de documentos e imágenes técnicas: la capacidad de visión con resolución de al menos 1.5K píxeles en el lado corto permite leer diagramas, capturas de pantalla y documentación escaneada.
-- Razonamiento profundo con control de coste: el parámetro `reasoning_effort` permite ajustar el presupuesto de cómputo según la tarea, usando `low` para consultas simples y `max` para reproducir benchmarks o resolver problemas complejos.
-- Despliegue local en infraestructura propia: al ser open-weight con licencia MIT, puede servirse con SGLang, vLLM, TokenSpeed, KTransformers o Unsloth para entornos con requisitos de soberanía de datos.
+- Agentes de ingeniería de software: el modelo puede operar en terminales y entornos tipo Claude Code durante sesiones de hasta 6 horas (timeout usado en Terminal-Bench 2.1), lo que lo hace adecuado para tareas de refactorización, depuración y generación de repositorios completos (NL2Repo).
+- Automatización de flujos con herramientas externas: su rendimiento en Toolathlon y AutomationBench lo sitúa como candidato para orquestar APIs, hojas de cálculo y servicios SaaS en pipelines de automatización empresarial.
+- Análisis de documentos largos con imágenes: al ser nativamente multimodal y soportar contextos de hasta 1M tokens, puede procesar informes, contratos o manuales técnicos con figuras y tablas en una sola pasada.
+- Asistencia en investigación científica: el modo `reasoning_effort=max` y el contexto de 300K con gestión permiten razonamiento profundo sobre literatura y datos experimentales, con evaluación en HLE.
+- Generación de código en producción: soporta tool calling y despliegue en vLLM y SGLang, lo que facilita integrarlo en CI/CD para revisión automática de PRs, generación de tests y migraciones.
+- Atención al cliente bilingüe (inglés/chino): conversaciones multi-turno con contexto largo y modo de pensamiento desactivado (`clear_thinking=true`) para respuestas rápidas y baratas.
+- Despliegue en infraestructura propia con cuantización: el soporte de KTransformers y Unsloth permite servir el modelo en hardware más modesto que el requerido por los 320B en precisión completa.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen de benchmarks (`bench_53.png`) pero no presenta los valores numéricos en texto. Los pies de página detallan la metodología de evaluación de varios benchmarks, pero no sus resultados. Por tanto:
+La model card incluye una imagen de benchmarks (`bench_53.png`) pero no una tabla con valores numéricos en el texto proporcionado. Se citan las siguientes evaluaciones sin cifras concretas: HLE con herramientas, NL2Repo, DeepSWE, Terminal-Bench 2.1, Agent's Last Exam, Toolathlon Verified, AutomationBench v1.0.6, GDPval-AA v2 y BabyVision. El autor afirma que supera a GLM-5.2 en benchmarks y cargas reales y que se acerca a Claude Opus 4.8 en código y agentes, pero no se han publicado los números en la información disponible.
 
-No se han publicado resultados numéricos de benchmarks en la información disponible. Los benchmarks mencionados en la metodología son: HLE w/ tools, NL2Repo, DeepSWE, Terminal-Bench 2.1, Agent's Last Exam, Toolathlon Verified, AutomationBench, GDPval-AA v2 y BabyVision.
+No se han publicado resultados de benchmarks numéricos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 320B parámetros totales y 18B activos, el modelo requiere infraestructura de múltiples GPU; el peso completo en precisión de 16 bits superaría los 600 GB.
-- GPU recomendadas: no disponible de forma explícita; por el tamaño del modelo se requiere un clúster multi-GPU (A100/H100/H200). No cabe en GPU de consumo.
-- Opciones de despliegue: SGLang, vLLM, TokenSpeed, Transformers, KTransformers y Unsloth (según la model card).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card. Con 320B parámetros totales y 18B activos, en BF16 los pesos ocuparían aproximadamente 640 GB; en cuantizaciones de 4 bits se podría reducir a unos 160-180 GB, aunque el autor no confirma formatos oficiales.
+- GPU recomendadas: no especificadas. Por tamaño, se requiere un nodo multi-GPU (8x H100 80GB o 8x A100 80GB) para precisión completa; configuraciones con menos VRAM dependerán de cuantización y del soporte de KTransformers.
+- Cabe en GPU consumer: improbable en precisión completa; posible únicamente con cuantización agresiva y offloading vía KTransformers o llama.cpp, sin datos confirmados por el autor.
+- Opciones de despliegue: SGLang, vLLM, TokenSpeed, Transformers, KTransformers y Unsloth, con cookbooks y recetas enlazados en la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash | 320B | 18B | Hasta 1M | MIT | Multimodal nativo, atención híbrida |
-| GLM-5.2 | No disponible | No disponible | No disponible | No disponible | Predecesor; superado por 5.3-Flash según la model card |
-| Claude Opus 4.8 | No disponible (propietario) | No disponible | No disponible | Propietaria | Referencia de comparación en código y agentes |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Multimodal | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GLM-5.3-Flash | 320B | 18B | hasta 1M (evaluado) | MIT | Sí (nativo) | Hugging Face, API Z.ai |
+| GLM-5.2 | no disponible | no disponible | no disponible | no disponible | no disponible | Serie GLM-5 |
+| Claude Opus 4.8 | no disponible | no disponible | no disponible | Propietaria | no disponible | API Anthropic |
 
-No se dispone de datos numéricos de benchmarks para establecer una comparación cuantitativa con alternativas de la misma categoría.
+El autor sitúa a GLM-5.3-Flash por encima de GLM-5.2 y cerca de Claude Opus 4.8 en código y agentes, pero no se aportan cifras que permitan una comparación cuantitativa. No se dispone de datos suficientes para comparar con otras alternativas open source de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y chino; no se declara soporte para castellano ni otras lenguas.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan tasas específicas.
-- Sesgos conocidos: no documentados en la información disponible.
-- La model card advierte de que `clear_thinking` es `false` por defecto; en producción conversacional debe pasarse `true` explícitamente para evitar filtrar trazas de razonamiento.
-- El valor por defecto de `reasoning_effort` es `max`, lo que incrementa el coste de cómputo si no se ajusta manualmente.
-- El repositorio analizado (drawthingsai/GLM-5.3-Flash) registra 0 descargas y 0 likes; el modelo original se publica en zai-org/GLM-5.3-Flash.
-- Aunque la licencia es MIT, conviene verificar los términos del modelo base original y de los datasets de entrenamiento antes de un uso comercial a gran escala.
-- El despliegue local exige infraestructura multi-GPU; no es viable en hardware de consumo.
+- Idiomas: solo inglés y chino; el rendimiento en castellano no está evaluado ni garantizado.
+- Sesgos: no se documentan análisis de sesgo en la model card; al entrenarse sobre corpus web y multimodal, es previsible que herede sesgos de esos datos.
+- Alucinación: no se reportan tasas de alucinación ni evaluaciones de fidelidad factual; el modo de razonamiento `max` por defecto puede aumentar latencia y coste.
+- Contexto: aunque se citan 1M tokens en evaluaciones, el servicio práctico se documenta con 300K y gestión de contexto; no se garantiza el rendimiento a máxima ventana.
+- Licencia MIT: permite uso comercial sin restricciones, pero el autor no ofrece garantías ni indemnización; conviene revisar las dependencias de los frameworks de despliegue.
+- Producción: la model card advierte de que en chat hay que pasar `clear_thinking=true` explícitamente, ya que por defecto es false; ignorarlo puede degradar la calidad conversacional.
+- Repositorio de 350,5 GB y 0 descargas en el momento de la consulta: ecosistema todavía incipiente, sin validación comunitaria amplia.
+- No se detallan cuantizaciones oficiales ni formatos GGUF, lo que puede complicar el despliegue en hardware limitado.
 
 ## Enlaces
 
-- Hugging Face (réplica analizada): https://huggingface.co/drawthingsai/GLM-5.3-Flash
-- Hugging Face (original): https://huggingface.co/zai-org/GLM-5.3-Flash
-- Blog de GLM-5.3-Flash: https://z.ai/blog/glm-5.3-flash
-- Informe técnico GLM-5 (arXiv): https://arxiv.org/abs/2602.15763
-- Documentación API Z.ai: https://docs.z.ai/guides/llm/glm-5.3-flash
-- Repositorio GitHub GLM-5: https://github.com/zai-org/GLM-5
-- Discord: https://discord.gg/QR7SARHRxK
-- Cookbook SGLang: https://cookbook.sglang.io/autoregressive/GLM/GLM-5.3-Flash
-- Recetas vLLM: https://recipes.vllm.ai/zai-org/GLM-5.3-Flash
+- Hugging Face: https://huggingface.co/drawthingsai/GLM-5.3-Flash
+- Blog GLM-5.3-Flash: https://z.ai/blog/glm-5.3-flash
+- Informe técnico GLM-5 (arXiv:2602.15763): https://arxiv.org/abs/2602.15763
+- API Z.ai: https://docs.z.ai/guides/llm/glm-5.3-flash
+- Repositorio GLM-5 en GitHub: https://github.com/zai-org/GLM-5
+- SGLang cookbook: https://cookbook.sglang.io/autoregressive/GLM/GLM-5.3-Flash
+- vLLM recipes: https://recipes.vllm.ai/zai-org/GLM-5.3-Flash
 - TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#glm-5-3-flash
-- Documentación Transformers: https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/glm5_next.md
-- Tutorial KTransformers: https://github.com/kvcache-ai/ktransformers/blob/main/doc/en/kt-kernel/GLM-5.3-Flash-Tutorial.md
-- Guía Unsloth: https://unsloth.ai/docs/models/glm-5.3
-- Análisis externo (Fello AI): https://felloai.com/glm-5-3-flash/
+- Transformers docs (GLM-5): https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/glm5_next.md
+- KTransformers tutorial: https://github.com/kvcache-ai/ktransformers/blob/main/doc/en/kt-kernel/GLM-5.3-Flash-Tutorial.md
+- Unsloth guide: https://unsloth.ai/docs/models/glm-5.3
+- Discord: https://discord.gg/QR7SARHRxK
+- AutomationBench PR #13: https://github.com/zapier/AutomationBench/pull/13

@@ -2,83 +2,81 @@
 
 ## Resumen
 
-cocoat/cocoamix es un repositorio alojado en Hugging Face por el usuario cocoat, creado el 14 de septiembre de 2024 y actualizado por última vez el 22 de septiembre de 2026. El repositorio ocupa 635,1 GB y acumula 5 likes y 0 descargas. No declara pipeline, licencia ni idiomas, y la única etiqueta asociada es region:us. La model card no incluye ninguna ficha técnica convencional: su texto se limita a una serie de condiciones de uso redactadas en inglés.
+Cocoamix es un modelo publicado en Hugging Face por el usuario cocoat el 14 de septiembre de 2024. A partir de la model card se deduce que se trata de un modelo de generacion de imagenes (no de lenguaje), ya que el autor advierte explicitamente sobre "problemas con las imagenes generadas" y establece condiciones sobre la venta de imagenes, la ejecucion en servicios de pago y la publicacion en Civitai. El repositorio ocupa 738,3 GB, un tamano coherente con un checkpoint de difusion de gran formato o con un merge de varios modelos de difusion empaquetados junto con sus pesos en distintos formatos.
 
-El contenido de esa model card apunta a un modelo de generación de imágenes y no a un modelo de lenguaje: menciona "generated images", exige acreditar a los modelos Pony, permite su uso en Civitai y prohíbe compartir merges sin permiso del autor. Ese vocabulario es propio del ecosistema de checkpoints de difusión (Stable Diffusion y derivados) que se distribuyen en comunidades como Civitai. No obstante, no hay confirmación oficial de la arquitectura, el número de parámetros, la resolución soportada ni el dataset de entrenamiento.
+La model card no proporciona informacion tecnica sobre arquitectura, parametros, contexto ni datos de entrenamiento. Se limita a una declaracion de responsabilidad y a un conjunto de permisos de uso. El autor menciona que los "modelos Pony requieren atribucion", lo que sugiere que cocoamix es un merge que incorpora componentes de la familia Pony Diffusion, aunque esto no se confirma de forma explicita en el texto disponible.
 
-La relevancia del repositorio es limitada a efectos de evaluación técnica: no hay pipeline declarado, no hay benchmarks, no hay descargas y la búsqueda web no devuelve ningún resultado relacionado con el modelo (los enlaces recuperados tratan sobre geografía de Bosnia y Herzegovina y no guardan relación alguna). Cualquier uso en producción exige contactar previamente con el autor para aclarar la licencia.
+La relevancia de esta ficha es limitada por la escasez de datos publicados: no hay benchmarks, no hay especificaciones tecnicas y la licencia no esta declarada formalmente en los metadatos de Hugging Face. Cualquier evaluacion en produccion requeriria inspeccionar directamente los archivos del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card sugiere un modelo de generacion de imagenes por difusion, sin confirmar) |
+| Arquitectura | no disponible (por la model card, modelo de generacion de imagenes; no se especifica si es difusion, merge o pipeline) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
-| Longitud de contexto | no aplica / no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card impone condiciones de uso personalizadas en lugar de una licencia estandar) |
-| Formato de pesos | no disponible (el repositorio ocupa 635,1 GB, lo que sugiere multiples archivos de pesos, sin confirmar formato safetensors o ckpt) |
+| Licencia | no disponible en metadatos; la model card impone restricciones de uso personalizadas (ver seccion de limitaciones) |
+| Formato de pesos | no disponible (el repositorio ocupa 738,3 GB, lo que sugiere multiples checkpoints o formatos empaquetados) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion tecnica sobre la arquitectura en la informacion disponible. El repositorio no declara pipeline y la model card no describe capas, tipo de red, mecanismo de atencion, resolucion nativa ni variante de scheduler. Los unicos indicios son indirectos: las referencias a "generated images", a la acreditacion obligatoria de "The Pony models" y a la prohibicion de "Share merges using this model" situan el artefacto en la familia de checkpoints de difusion obtenidos por merge de modelos previos, habituales en el ecosistema de Stable Diffusion.
+No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos de Hugging Face. El unico indicio es la referencia del autor a los "modelos Pony", lo que apunta a que cocoamix podria ser un merge de modelos de difusion de la familia Pony Diffusion (basada en Stable Diffusion XL). No obstante, esta hipotesis no se confirma en el texto disponible.
 
-Tampoco hay datos sobre volumen de entrenamiento, composicion del dataset, resolucion de las imagenes de entrenamiento, uso de RLHF, DPO, fine-tuning con LoRA o cualquier otra innovacion tecnica. El peso del repositorio (635,1 GB) es compatible con varios checkpoints en precision completa (fp32 o fp16) o con versiones multiples del mismo modelo, pero no permite inferir el numero de parametros sin acceso al listado de archivos.
+Tampoco hay datos sobre el dataset de entrenamiento, el numero de pasos, el uso de tecnicas como LoRA, fine-tuning completo o merges ponderados, ni sobre procesos de RLHF/DPO (que no aplican a modelos de imagen en el sentido habitual). No se dispone de informacion sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal, ya que el modelo no es de lenguaje.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto: es la unica capacidad que se deduce del contenido de la model card, que habla de "generated images" y de responsabilidad sobre las imagenes generadas. No hay confirmacion oficial ni ejemplos publicados.
-- Acreditacion de modelos Pony: la model card exige acreditar a los modelos Pony cuando se use este checkpoint, lo que implica ascendencia directa o derivada de esa familia.
-- Uso en Civitai: permitido de forma explicita.
-- Comparticion de merges: prohibida salvo permiso expreso del autor.
-- Generacion de contenido NSFW: prohibida de forma explicita por la model card.
-- Tool calling, function calling, agentes, razonamiento multi-paso y capacidades multilingues: no aplica, dado que no hay indicios de que sea un modelo de lenguaje.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de imagenes a partir de prompts de texto (inferido de la model card, que menciona "imagenes generadas").
+- Ajuste fino o merge orientado a estilos concretos (no confirmado; la referencia a Pony sugiere estilos anime o ilustracion).
+- No se documentan capacidades de tool calling, function calling ni agentes.
+- No se documentan capacidades multilingues ni de vision (mas alla de la generacion de imagen).
+- No se documenta un modo de razonamiento ni etiquetas think.
+- No se documentan capacidades de audio, video ni matematicas.
 
 ## Casos de uso
 
-Advertencia previa: no hay documentacion tecnica que confirme el comportamiento real del modelo. Los casos siguientes se plantean bajo la hipotesis, sugerida por la model card, de que se trata de un checkpoint de difusion para generacion de imagenes, y quedan condicionados a las restricciones de uso que el propio autor impone (prohibicion de vender imagenes, de ejecutarlo en servicios que generen ingresos y de compartir merges sin permiso).
-
-- Ilustracion conceptual en fase de preproduccion: uso interno para explorar variaciones de estilo y composicion antes de encargar arte final. La model card no restringe el uso interno no comercial, aunque tampoco lo autoriza explicitamente.
-- Creacion de assets para prototipos de videojuegos o animacion: generacion de bocetos de personajes, entornos o props para validar direccion artistica. Requiere verificar con el autor que el uso en un estudio con animo de lucro no queda cubierto por la prohibicion de "services that generate for money".
-- Publicacion de galerias en Civitai: es el unico destino de publicacion autorizado de forma explicita, lo que lo convierte en el caso de uso mas claro permitido por el autor.
-- Comparacion de variantes de merge en investigacion sobre difusion: el tamano del repositorio (635,1 GB) sugiere que puede contener varias versiones del checkpoint, lo que permitiria estudiar diferencias de comportamiento entre merges si el autor confirma su contenido.
-- Entrenamiento de LoRA o adaptadores derivados para uso interno: tecnicamente viable si el modelo base es un checkpoint de difusion, pero la distribucion de esos adaptadores queda limitada por la clausula que exige permiso del autor para compartir merges.
-- Exploracion de sesgos esteticos y de representacion en modelos de imagen: analisis interno de como un checkpoint derivado de Pony representa distintos tipos corporales, etnias o contextos culturales. Requiere acceso previo al modelo y no esta documentado por el autor.
-- Despliegue en servicios de pago: descartado. La model card prohibe ejecutarlo en servicios que generen ingresos y prohibe vender imagenes generadas.
+- Ilustracion de personajes para proyectos personales: el modelo permitiria generar imagenes de personajes con un estilo consistente, siempre que se respeten las restricciones de la model card (sin NSFW y sin uso comercial de las imagenes).
+- Prototipado visual en diseno de videojuegos indie: util para explorar conceptos de arte sin coste de licencia comercial, dado que el autor prohibe vender las imagenes generadas, lo que limita su uso a fases internas de exploracion.
+- Publicacion en Civitai: la model card permite explicitamente ejecutar el modelo en Civitai, por lo que es adecuado para compartir resultados en esa plataforma.
+- Experimentacion con merges de modelos de difusion: el tamano del repositorio (738,3 GB) sugiere que contiene varios checkpoints, lo que puede interesar a quien quiera estudiar tecnicas de merge, aunque el autor prohibe compartir merges derivados sin permiso.
+- Generacion de arte conceptual no comercial: para blogs personales o portfolios, siempre citando o no al creador segun los terminos (la atribucion es opcional salvo para los componentes Pony).
+- Investigacion sobre estilos de difusion: util para analizar como se comporta un merge de gran tamano en terminos de coherencia y fidelidad al prompt, aunque sin benchmarks publicados la comparacion es puramente cualitativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye FID, CLIP score, evaluaciones humanas ni comparaciones cuantitativas con otros checkpoints. Tampoco hay resultados de MMLU, HumanEval o GSM8K, que no serian aplicables si el artefacto es un modelo de difusion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se conoce el numero de parametros ni la precision de los pesos, por lo que no es posible calcular un requisito fiable.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (738,3 GB) no equivale al de un unico checkpoint; si se trata de un merge de SDXL, un checkpoint en fp16 rondaria los 6-7 GB, pero este dato no se confirma.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. El repositorio ocupa 635,1 GB, por lo que el almacenamiento necesario para descargarlo completo excede la capacidad tipica de un equipo de consumo (se necesitan al menos 650 GB de disco libre unicamente para el repositorio).
-- Opciones de despliegue: no disponible en cuanto a herramientas concretas (vLLM, llama.cpp, Ollama, TGI u otras no son aplicables a un modelo de difusion). La model card solo menciona dos destinos: Civitai (permitido) y servicios que generan ingresos (prohibido).
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; si el checkpoint base es SDXL, cabria en GPUs con 8-12 GB de VRAM, pero es una suposicion no verificada.
+- Opciones de despliegue: no disponibles (no se indica ComfyUI, Automatic1111, Diffusers ni otras herramientas).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica otros checkpoints de la misma familia ni ofrece metricas que permitan una comparacion objetiva. La unica referencia nominal es "The Pony models", mencionada en la model card como linaje del que deriva este modelo, pero sin datos de parametros, contexto, rendimiento ni licencia que permitan construir una tabla comparativa.
+No disponible. La model card no identifica el modelo base ni ofrece puntos de comparacion verificables, y no se han publicado benchmarks que permitan situarlo frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay pipeline, ni arquitectura, ni parametros, ni dataset, ni benchmarks. Evaluar el modelo antes de descargar 635,1 GB es practicamente imposible.
-- Licencia no estandar y potencialmente restrictiva: la model card prohibe vender las imagenes generadas, ejecutar el modelo en servicios que generen ingresos, vender el modelo o sus merges y compartir merges sin permiso. Solo permite su uso en Civitai y el uso sin acreditacion del creador (con la excepcion de los modelos Pony, que si requieren credito).
-- Clausula ambigua sobre reimpresion: el autor indica que "there will be a fee if you use to reprint the model other site", una condicion sin base legal clara ni cifra definida, lo que introduce riesgo juridico en cualquier redistribucion.
-- Prohibicion explicita de generar contenido NSFW.
-- Descargas nulas (0) y ausencia de comunidad: no hay evidencia de que el modelo haya sido validado por terceros, ni issues, ni ejemplos de resultados.
-- Riesgo de alucinacion o artefactos: no evaluable, al no existir informacion sobre calidad de generacion. En modelos de difusion el equivalente serian artefactos anatomicos, incoherencias de composicion o sesgos en la representacion, pero no hay datos que lo confirmen para este checkpoint especifico.
-- Trazabilidad del linaje incompleta: se menciona la obligacion de acreditar a los modelos Pony, pero no se detalla la cadena completa de merges ni las licencias heredadas de cada componente, lo que complica determinar la licencia efectiva.
-- Resultados de busqueda web no relacionados: las consultas devuelven exclusivamente material sobre geografia de Bosnia y Herzegovina, sin ninguna mencion al modelo.
-- Fecha de actualizacion posterior a la de creacion (2026 frente a 2024): sugiere modificaciones del repositorio sin registro de cambios publico.
+- La licencia no esta declarada en los metadatos de Hugging Face; las condiciones reales son las que figuran en la model card, que son restrictivas y no estandar.
+- Prohibido vender las imagenes generadas.
+- Prohibido ejecutar el modelo en servicios que generen imagenes a cambio de dinero.
+- Prohibido compartir merges derivados sin permiso explicito del autor.
+- Prohibido vender el modelo o merges basados en el.
+- Prohibido generar contenido NSFW.
+- El autor declara que el uso es "bajo tu propio riesgo" y no asume responsabilidad por problemas derivados de las imagenes generadas.
+- Se menciona una tarifa si se reimprime el modelo en otro sitio distinto de Civitai, lo que introduce una restriccion adicional poco habitual.
+- No hay informacion sobre sesgos, riesgo de alucinacion (en el sentido de fidelidad al prompt) ni limitaciones de idioma.
+- La ausencia de benchmarks y de especificaciones tecnicas impide evaluar su calidad de forma objetiva antes de desplegarlo.
+- El gran tamano del repositorio (738,3 GB) implica requisitos de almacenamiento considerables y tiempos de descarga elevados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cocoat/cocoamix
-- No se han encontrado enlaces relevantes en la busqueda web. Los resultados recuperados (wordwall.net, kvizoman.com, skolica.net, net.hr) tratan sobre geografia de Bosnia y Herzegovina y no guardan ninguna relacion con el modelo.
-- No se dispone de paper, blog tecnico, repositorio de codigo ni demo asociados al modelo en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/cocoat/cocoamix
+- Perfil del autor: https://huggingface.co/cocoat
+- Civitai (plataforma mencionada en la model card): https://civitai.com

@@ -5,7 +5,7 @@
   "author": "dank02",
   "url": "https://huggingface.co/dank02/GLM-5.3-Flash-EXL3-2.66bpw-DankAI",
   "created_at": "2026-12-10T02:51:04.000Z",
-  "updated_at": "2026-12-10T20:10:08.000Z",
+  "updated_at": "2026-12-12T06:22:59.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 240,
+  "downloads_30d": 322,
   "trending_score": 0,
   "parameters": 55525771358,
   "parameters_human": "55.53B",

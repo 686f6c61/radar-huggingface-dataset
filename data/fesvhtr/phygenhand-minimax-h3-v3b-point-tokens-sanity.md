@@ -2,80 +2,89 @@
 
 ## Resumen
 
-`phygenhand-minimax-h3-v3b-point-tokens-sanity` es un adaptador experimental publicado por el usuario `fesvhtr` sobre el modelo de generacion de video `MiniMaxAI/MiniMax-H3`, en su variante Ref2VA. No se trata de un modelo completo, sino de un conjunto de pesos adicionales (un `PointTokenAdapter` de 189,7 millones de parametros) que se acopla al modelo base para inyectar informacion de estado de puntos, presumiblemente orientada a la manipulacion de manos y objetos en la generacion de video.
+PGH MiniMax-H3 v3-B point tokens (sanity run) es un adaptador de tokens de estado de punto (point-state token adapter) desarrollado por el usuario fesvhtr sobre el modelo base MiniMaxAI/MiniMax-H3, orientado a la tarea de image-to-video. El adaptador consta de un encoder, compuertas (gates) por bloque y una LoRA aplicada a filas de tokens, con un total de 189,7 millones de parametros, y fue entrenado mediante DiffusionNFT.
 
-El propio autor lo etiqueta explicitamente como una *sanity run*, es decir, una ejecucion de comprobacion tecnica y no un modelo utilizable. Se entreno durante solo 50 pasos sobre 6 condiciones en 4 GPU H200 mediante DiffusionNFT, y las compuertas internas del adaptador siguen practicamente a cero (media de 5,6e-3), sin mejora medible y con desajustes entre los prompts de caja y varilla y sus fotos de primer fotograma. La relevancia de esta ficha es, por tanto, documental: sirve para entender el diseno del adaptador y el pipeline de entrenamiento del proyecto `phygenhand`, no para su uso en produccion.
+Se trata, segun la propia model card, de una ejecucion de comprobacion (sanity run) y no de un modelo utilizable: solo se completaron 50 pasos de entrenamiento sobre 6 condiciones en 4 GPU H200, las compuertas permanecen practicamente a cero (media de 5,6e-3) y no se observa ninguna mejora medible. Ademas, las prompts de caja y varilla de esta ejecucion no coinciden con sus fotos de primer fotograma, lo que invalida cualquier evaluacion cualitativa.
 
-El repositorio ocupa 0,8 GB y contiene unicamente el state dict del adaptador y el fichero de configuracion de entrenamiento. No se declara licencia ni idiomas soportados, y no hay descargas ni interacciones registradas.
+El interes del artefacto es, por tanto, metodologico mas que practico: documenta un experimento de adaptacion sobre MiniMax-H3 con un estado intermedio reproducible (state dict del adaptador y configuracion de entrenamiento con su sha256), pero no debe emplearse en produccion ni como referencia de calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador sobre transformer de difusion para video (MiniMax-H3 Ref2VA); `PointTokenAdapter` con encoder, compuertas por bloque y LoRA de filas de tokens |
-| Parametros totales | 189,7 M (solo el adaptador; el modelo base no se incluye en el repo) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Adaptador sobre transformer de difusion (MiniMax-H3); encoder, compuertas por bloque y LoRA en filas de tokens |
+| Parametros totales | 189,7 M (adaptador); el modelo base no se distribuye en este repo |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizar declarada) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`step-50-adapter.safetensors`) + JSON de configuracion |
+| Formato de pesos | safetensors (`step-50-adapter.safetensors`) |
+| Tamano del repo | 0,8 GB |
+| Metodo de entrenamiento | DiffusionNFT |
+| Paso de entrenamiento publicado | 50 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se compone de tres piezas segun la model card: un encoder de tokens de estado de puntos, compuertas (gates) por bloque del transformer subyacente y un LoRA aplicado sobre filas de tokens. Esta estructura sugiere una inyeccion de senal condicional en la red de difusion de MiniMax-H3, modulada bloque a bloque mediante compuertas aprendidas que, en teoria, permitirian al modelo base ignorar o incorporar la informacion de puntos segun convenga. El adaptador se entrena sobre la variante Ref2VA del modelo base, orientada a generacion de video condicionada por imagen de referencia.
+El adaptador se acopla a MiniMax-H3, un modelo de generacion de video condicionado por imagen (pipeline image-to-video). La componente anadida es un `PointTokenAdapter` compuesto por un encoder, compuertas por bloque y una LoRA restringida a filas de tokens, con 189,7 M de parametros. El entrenamiento utiliza DiffusionNFT, un esquema de ajuste por preferencias o recompensa aplicado a modelos de difusion, en lugar de un ajuste supervisado clasico.
 
-El entrenamiento se realizo con DiffusionNFT, un metodo de ajuste para modelos de difusion, durante 50 pasos sobre 6 condiciones y con 4 GPU H200. El resultado es un ajuste practicamente nulo: las compuertas tienen una media de 5,6e-3, lo que indica que la red apenas ha aprendido a abrir el paso de la informacion de puntos, y no se observa mejora medible. Ademas, los prompts de caja y varilla empleados en esta ejecucion no coinciden con sus fotos de primer fotograma, lo que invalida la evaluacion cualitativa del adaptador. No se documentan volumen de tokens de entrenamiento, composicion del dataset ni etapas de RLHF o DPO.
+La ejecucion documentada es deliberadamente minima: 50 pasos sobre 6 condiciones, distribuidos en 4 GPU H200. Las compuertas por bloque presentan una media de 5,6e-3, es decir, practicamente sin activacion, lo que explica la ausencia de mejora medible. La model card indica ademas que las prompts de caja y varilla no se corresponden con las fotos de primer fotograma de esta ejecucion, un desajuste entre condicion visual y texto que compromete la senal de entrenamiento. No se especifican volumen de tokens, composicion del dataset ni detalles del reward o del proceso de optimizacion.
 
 ## Capacidades
 
-- Generacion de video condicionada por imagen (image-to-video) a traves del modelo base MiniMax-H3 Ref2VA, no de forma autonoma.
-- Inyeccion de senal de estado de puntos mediante el adaptador, pensada para el control de manos y objetos en la escena.
-- No se ha demostrado ninguna capacidad funcional adicional: el autor indica que no hay mejora medible en esta ejecucion.
-- Soporte de tool calling, function calling, agentes, razonamiento multi-paso y capacidades multilingues: no disponible (no es un modelo de lenguaje).
-- Modo de pensamiento, vision o audio: no disponible.
+- Generacion de video a partir de una imagen de entrada (image-to-video), heredada del modelo base MiniMax-H3, condicionada por el adaptador de tokens de punto.
+- Control mediante puntos de estado (point-state tokens) sobre la escena, segun la nomenclatura del adaptador.
+- Ajuste fino ligero sobre el modelo base, sin redistribuir los pesos originales.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes ni modo thinking.
+- Capacidades multilingues: no disponibles.
+- Vision, audio o cualquier otra modalidad distinta de image-to-video: no disponible.
 
 ## Casos de uso
 
-- Documentacion de arquitectura de adaptadores: el state dict y el `training_config.json` sirven como referencia para reproducir el diseno del `PointTokenAdapter` (encoder, compuertas por bloque, LoRA de filas) en otros proyectos de investigacion.
-- Reproduccion de experimentos: el repositorio permite verificar la configuracion exacta (sha256 incluido) del entrenamiento de 50 pasos con DiffusionNFT sobre 4 GPU H200.
-- Base para un reentrenamiento a mayor escala: el adaptador puede servir como punto de partida para una ejecucion con mas pasos y datos corregidos, siempre que se respete la licencia del modelo base.
-- Analisis de compuertas: los pesos permiten estudiar por que las compuertas permanecen cerca de cero y que hiperparametros o datos habria que ajustar.
-- Docencia y divulgacion: ejemplo real de una *sanity run* fallida, util para explicar la diferencia entre un experimento de validacion y un modelo publicable.
-- No es adecuado para generacion de video en produccion, demos publicas ni evaluacion de calidad, dado que el propio autor lo desaconseja.
+- Investigacion sobre adaptadores de difusion: el artefacto sirve como punto de partida reproducible para estudiar el comportamiento de compuertas por bloque y LoRA en filas de tokens durante el ajuste con DiffusionNFT, comparando el estado a 50 pasos con ejecuciones mas largas.
+- Reproduccion de experimentos: el `training_config.json` con sha256 permite verificar la configuracion exacta de esta ejecucion y reutilizarla como linea base en nuevos entrenamientos.
+- Depuracion de pipelines de image-to-video: util para comprobar la integracion tecnica del adaptador con MiniMax-H3 (carga del state dict, formas de los tensores, compatibilidad de bloques) antes de lanzar entrenamientos reales.
+- Analisis de senal de entrenamiento: las compuertas cercanas a cero y el desajuste entre prompts y primeros fotogramas permiten documentar fallos tipicos (condicionamiento incorrecto, pasos insuficientes) en metodologias de ajuste por recompensa.
+- Docencia y formacion: ejemplo real de sanity run con sus metricas y limitaciones explicitas para ilustrar buenas practicas de validacion en modelos generativos.
+- No apto para produccion: no debe emplearse en generacion de video comercial, atencion al cliente, sintesis de contenido ni ninguna aplicacion final, dado que el propio autor lo declara no utilizable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta el valor medio de las compuertas (5,6e-3) tras 50 pasos y la ausencia de mejora medible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay mejora medible en esta ejecucion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el adaptador: no disponible; el adaptador pesa 189,7 M de parametros, pero requiere cargar el modelo base MiniMax-H3 completo, cuyo tamano no se especifica en la informacion proporcionada.
-- GPU empleadas en el entrenamiento: 4x H200.
-- GPU recomendadas para inferencia: no disponible.
-- Compatibilidad con GPU de consumo: no disponible, dependera del modelo base.
-- Opciones de despliegue: no disponible (no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI).
+- VRAM estimada para inferencia: no disponible para el adaptador de forma aislada; depende del modelo base MiniMax-H3, cuyos requisitos no se detallan en la informacion proporcionada.
+- GPU recomendadas: el entrenamiento documentado se realizo en 4 GPU H200; para inferencia no se especifican modelos de GPU.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador de difusion para video, requeriria el pipeline del modelo base.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 0,8 GB, correspondiente al state dict del adaptador y a la configuracion de entrenamiento.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada adaptadores comparables sobre MiniMax-H3 ni alternativas de la misma categoria con datos verificables de parametros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PGH MiniMax-H3 v3-B point tokens (sanity run) | 189,7 M (adaptador) | no disponible | sin mejora medible declarada | no disponible | Hugging Face, 0 descargas |
+| MiniMaxAI/MiniMax-H3 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face (referenciado como base) |
+| Otros adaptadores sobre MiniMax-H3 | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre alternativas comparables en la misma categoria dentro de la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que es una *sanity run* y no un modelo utilizable.
-- Las compuertas siguen cerca de cero (media 5,6e-3): el adaptador no aporta senal apreciable.
-- No hay mejora medible tras 50 pasos de entrenamiento.
-- Los prompts de caja y varilla no coinciden con sus fotos de primer fotograma, lo que invalida la evaluacion cualitativa.
-- Licencia no declarada: no se puede asumir uso comercial; ademas, los terminos del modelo base MiniMax-H3 condicionan cualquier uso derivado.
-- No se declaran idiomas soportados ni sesgos conocidos; al no ser un modelo de lenguaje, el riesgo de alucinacion textual no aplica, pero si el de generar video incoherente con la condicion de entrada.
-- El repositorio solo contiene el adaptador, no el modelo base; sin este ultimo los pesos son inutilizables.
-- Sin descargas ni validacion de la comunidad: no hay evidencia externa de funcionamiento.
+- El autor declara explicitamente que es un sanity run y no un modelo utilizable; no debe desplegarse en produccion.
+- Las compuertas estan practicamente a cero (media 5,6e-3), por lo que el adaptador apenas modifica el comportamiento del modelo base.
+- No hay mejora medible tras 50 pasos de entrenamiento; el ajuste es insuficiente.
+- Desajuste entre las prompts de caja y varilla y las fotos de primer fotograma de esta ejecucion, lo que invalida la evaluacion cualitativa.
+- Licencia no disponible: no puede asumirse permiso de uso comercial.
+- Idiomas soportados no documentados.
+- El codigo y el analisis asociados residen en un repositorio privado, lo que limita la reproducibilidad externa.
+- Riesgo de alucinacion y sesgos: no evaluados en esta ejecucion; sin datos.
+- Solo se publica el estado a 50 pasos; no hay checkpoints intermedios ni finales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fesvhtr/phygenhand-minimax-h3-v3b-point-tokens-sanity
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Repositorio de codigo: https://github.com/Nicous20/phygenhand
-- Rutas de entrenamiento citadas: `scripts/v3/train/`
-- Documento de analisis citado: `docs/v3b_sanity_1521512.md`
+- Repositorio de codigo PGH: privado, no accesible publicamente (referencias internas `scripts/v3/train/` y `docs/v3b_sanity_1521512.md`)

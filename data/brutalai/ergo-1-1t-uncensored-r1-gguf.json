@@ -5,7 +5,7 @@
   "author": "brutalai",
   "url": "https://huggingface.co/brutalai/ergo-1.1t-uncensored-r1-GGUF",
   "created_at": "2026-12-04T07:47:17.000Z",
-  "updated_at": "2026-12-04T12:33:31.000Z",
+  "updated_at": "2026-12-11T08:42:41.000Z",
   "license": "amazon-ergo-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 2099,
+  "downloads_30d": 6674,
   "trending_score": 0,
   "parameters": 1105550933760,
   "parameters_human": "1105.55B",

@@ -2,111 +2,118 @@
 
 ## Resumen
 
-Laguna-XS-2.1 es un modelo de lenguaje publicado originalmente por ggml-org en formato GGUF (checkpoint `Laguna-XS-2.1-Q4_K_M.gguf`). La ficha que nos ocupa no es el modelo en sí, sino un paquete de despliegue empaquetado por el usuario `loom-fun-staging` para el runtime AMD Loom, orientado a las GPU AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y Radeon AI PRO R9700 (gfx1201, 32 GB). El paquete incluye programas `.loom` y un `model.json` que describen cómo servir el GGUF sin modificarlo.
+Laguna-XS-2.1-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) que empaqueta el checkpoint GGUF sin modificar `Laguna-XS-2.1-Q4_K_M.gguf`, publicado originalmente por el colectivo ggml-org y atribuido en el ejemplo de petición al espacio `poolside/Laguna-XS-2.1`. El paquete lo genera el flujo de trabajo loom-skills y lo distribuye la cuenta loom-fun-staging, y su objetivo no es ofrecer un modelo nuevo, sino un artefacto listo para servir el modelo base sobre GPUs AMD concretas: el Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y la Radeon AI PRO R9700 (gfx1201, 32 GB).
 
-La relevancia de este artefacto es operativa: demuestra el flujo de trabajo `loom-skills` para generar paquetes servibles con API compatible con OpenAI (`/v1/chat/completions`), tool calling, modo de razonamiento opcional y decodificación especulativa DFlash de profundidad 3 con un drafter separado. El modelo subyacente es de tipo mixture-of-experts (MoE), según se deduce de la metodología de roofline del propio autor, con una longitud de contexto nativa de 262.144 tokens.
+La relevancia del artefacto es de infraestructura más que de modelado: incluye presets de memoria, comandos de `loom-serve` y mediciones de rendimiento comparadas con llama.cpp (ROCm y Vulkan) usando el mismo GGUF y el mismo tipo de runner. Incorpora además decodificación especulativa con un drafter DFlash (`dev7a/Laguna-XS-2.1-DFlash-GGUF`, cuantización Q8_0) y un interruptor de modo de razonamiento opcional en la plantilla de chat.
 
-No se dispone de datos sobre el número de parámetros, la composición del dataset de entrenamiento, los idiomas soportados ni la licencia del checkpoint base en la información proporcionada. El paquete está pensado exclusivamente para hardware AMD con el runtime Loom, no para llama.cpp ni para GPU NVIDIA.
+Conviene subrayar que la información disponible describe el paquete y su rendimiento de servicio, no las características internas del modelo base (arquitectura, número de parámetros, datos de entrenamiento o benchmarks de calidad). Por tanto, los apartados que dependen de esos datos se marcan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo mixture-of-experts (MoE), según la metodología de roofline del autor; detalles no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 262.144 tokens por petición (nativa); en Radeon AI PRO R9700 limitada a 72.704 tokens por el pool de memoria |
-| Tipos de cuantización | Q4_K_M (GGUF) |
+| Arquitectura | no disponible (modelo base: ggml-org/Laguna-XS-2.1; el paquete no documenta la arquitectura) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 65536 tokens configurados en los argumentos de llama.cpp del benchmark (`-c 65536`); no confirmado como máximo del modelo |
+| Tipos de cuantizacion | Q4_K_M para el modelo principal; Q8_0 para el drafter DFlash |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (`Laguna-XS-2.1-Q4_K_M.gguf`) empaquetado como artefacto Loom (`.loom` + `model.json`) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (`Laguna-XS-2.1-Q4_K_M.gguf`), empaquetado como artefacto Loom (`.loom` + `model.json`) |
+| Identificador del modelo en API | `poolside/Laguna-XS-2.1` |
+| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB) |
+| Version de herramienta | `hrx-loom[hf]==0.3.0` |
+| Decodificacion especulativa | DFlash, profundidad de borrador 3 en Loom (`--spec-draft-n-max 15` en llama.cpp) |
+| Modo de razonamiento | opcional, desactivable con `chat_template_kwargs.enable_thinking=false` |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base es un GGUF cuantizado a Q4_K_M de un modelo denominado Laguna-XS-2.1. La información disponible indica que se trata de un modelo de mezcla de expertos (MoE): la sección de roofline del paquete asume explícitamente que "las cuatro secuencias se enrutan a los mismos expertos" al calcular el techo de rendimiento agregado de 4 streams, lo que confirma la presencia de enrutamiento por expertos. No se proporcionan detalles sobre el número de capas, dimensión oculta, número de expertos, tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO.
+No disponible. La model card del paquete no describe la arquitectura del modelo base (transformer, MoE, híbrido u otra), ni el número de parámetros, ni el volumen o composición de los datos de entrenamiento, ni si hubo fases de RLHF o DPO. El paquete se limita a envolver el checkpoint GGUF Q4_K_M publicado por ggml-org sin modificarlo.
 
-El paquete Loom añade una capa de ejecución específica para AMD: kernels generados y validados contra implementaciones de referencia (`kernel_tests`), comparación token a token con la salida de llama.cpp sobre el mismo GGUF (`golden` y `compare`), y decodificación especulativa DFlash con profundidad 3 y un drafter independiente (`dev7a/Laguna-XS-2.1-DFlash-GGUF`). El servidor expone una API compatible con OpenAI y permite activar el modo de razonamiento mediante `chat_template_kwargs: {"enable_thinking": true}`.
+La única información técnica relevante a nivel de sistema es la del stack de servicio: Loom ejecuta el GGUF sobre ROCm con un pool de memoria de asignación fija (`--pool_backing=fixed`) y espera activa de finalizaciones de GPU (`completion_spin_ns=4294967295`), parámetro que consume CPU mientras hay trabajo en vuelo en la GPU y que se usa en todas las mediciones de rendimiento de la card. El paquete integra decodificación especulativa con un modelo borrador DFlash independiente en Q8_0, con profundidad de borrador 3 en Loom. La plantilla de chat expone un modo de razonamiento opcional (etiquetas think) que el ejemplo de petición desactiva explícitamente.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" opcional (desactivado por defecto).
-- Tool calling / function calling con formato OpenAI (`tools` y `tool_calls`).
-- Decodificación especulativa DFlash activada por defecto, con profundidad 3 y drafter separado.
-- Contexto largo: hasta 262.144 tokens por petición en Strix Halo; hasta 72.704 tokens en Radeon AI PRO R9700 por límite de memoria.
-- Concurrencia de hasta 4 peticiones simultáneas.
-- Salida máxima de 4.096 tokens mediante el preset `max_tokens`.
-- Muestreo configurable: `temperature`, `top_p`, `top_k`, `seed`.
-- Sin soporte de imagen ni de audio (marcado como "not applicable" en la model card).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto conversacional vía API compatible con OpenAI (`/v1/chat/completions`), con soporte multi-turno mediante el campo `messages`.
+- Modo de razonamiento opcional, controlable por petición con `chat_template_kwargs.enable_thinking`; el ejemplo de la card lo desactiva.
+- Decodificación especulativa con drafter DFlash para reducir latencia en generación de un solo flujo.
+- Servicio multi-flujo: la card reporta pruebas con 4 peticiones paralelas y throughput agregado.
+- Procesamiento de contextos largos: se miden prefijos de hasta 32k tokens y decodificación tras 32k tokens de contexto.
+- Despliegue en GPUs AMD de consumo profesional y en APU Strix Halo mediante ROCm.
+- Capacidades de código, matemáticas, tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con AMD Strix Halo: el paquete permite servir el modelo con `loom-serve` sobre la iGPU gfx1151 con un pool de memoria de 81 GB, adecuado para prototipado y pruebas de integración sin depender de GPU discretas.
-- Servicio en Radeon AI PRO R9700: con 32 GB de VRAM y `--memory_bytes=34000000000`, el modelo atiende peticiones de hasta 72.704 tokens, suficiente para asistentes de documentación técnica y análisis de repositorios medianos.
-- Automatización de agentes con tool calling: la API compatible con OpenAI y el soporte de `tool_calls` permiten integrar el modelo en frameworks de agentes existentes (LangChain, LlamaIndex, etc.) sin adaptadores personalizados.
-- Procesamiento de documentos largos: la ventana de 262.144 tokens en Strix Halo permite resumir, extraer entidades o responder preguntas sobre contratos, informes o bases de código extensas en una sola petición.
-- Razonamiento con esfuerzo controlado: el modo `enable_thinking` permite activar cadena de pensamiento para tareas de matemáticas o lógica y desactivarlo para respuestas de baja latencia en producción.
-- Servicio multiusuario ligero: los 4 streams concurrentes con decodificación agregada (techo de 322,4 tok/s en Strix Halo) permiten atender a un pequeño equipo interno con una sola máquina.
-- Evaluación comparativa de runtimes: el paquete incluye puertas de corrección (`golden`, `compare`) que permiten verificar la fidelidad del runtime Loom frente a llama.cpp sobre el mismo GGUF, útil para equipos que validan portabilidad de inferencia en AMD.
+- Asistente conversacional local en estación de trabajo AMD: servir el paquete con `loom-serve` en una Radeon AI PRO R9700 permite exponer un endpoint compatible con OpenAI en `127.0.0.1:8080` sin depender de CUDA ni de servicios en la nube.
+- Prototipado en APU Strix Halo: el preset para gfx1151 permite ejecutar el modelo en un equipo compacto con memoria unificada, útil para demos y desarrollo offline con 42,7 tok/s en decodificación de prompt corto.
+- Procesamiento de documentos largos: con prefijos de hasta 32k tokens medidos a 1482,6 tok/s de prefill, el paquete es adecuado para resumir o extraer información de documentos extensos en una sola pasada.
+- Servicio multiusuario ligero: con 4 flujos paralelos y 171,2 tok/s agregados en Strix Halo (frente a 148,4 de llama.cpp ROCm), puede atender un pequeño equipo interno con un único nodo.
+- Evaluación comparativa de motores de inferencia: al incluir metodología, comandos y enlaces a las ejecuciones de DevLab, sirve como base reproducible para comparar Loom frente a llama.cpp ROCm y Vulkan sobre el mismo GGUF.
+- Integración en pipelines internos vía API HTTP: el endpoint compatible con OpenAI permite conectar el modelo a orquestadores, frameworks de agentes o scripts existentes sin adaptadores propios.
+- Pruebas de decodificación especulativa en hardware AMD: el paquete documenta el uso del drafter DFlash y su tasa de aceptación (6 % en las mediciones), útil para calibrar configuraciones de speculative decoding.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden al techo de roofline calculado por el autor para Strix Halo (216 GB/s, 59 TFLOP/s), no a mediciones directas de Loom ni de llama.cpp: las columnas de ambos runtimes aparecen como "no medidas" en la tabla original. Se reproducen los valores de roofline tal cual.
+Los datos disponibles son de rendimiento de inferencia (no de calidad del modelo), medidos en runners AMD DevLab Dispatch con Strix Halo. Loom se compara con llama.cpp ROCm `llamacpp-rocm/b1374` y llama.cpp Vulkan `llamacpp-vulkan/b12211`, con el mismo GGUF y los mismos prompts; valores medianos de 3 sesiones (2 en el caso de 4 flujos).
 
-| Métrica | llama.cpp | Loom | Roofline (techo) |
-|---|---|---|---|
-| Decode tok/s, prompt corto | no medido | no medido | 62,9 |
-| Decode tok/s, contexto 2k | no medido | no medido | 54,7 |
-| Decode tok/s, contexto 32k | no medido | no medido | 58,3 |
-| Prefill tok/s, documento 1k | no medido | no medido | 10.055,9 |
-| Prefill tok/s, documento 2k | no medido | no medido | 9.763,7 |
-| Prefill tok/s, documento 8k | no medido | no medido | 8.397,6 |
-| Prefill tok/s, documento 16k | no medido | no medido | 7.077,2 |
-| Prefill tok/s, documento 32k | no medido | no medido | 5.384,2 |
-| 4 streams, decode agregado | no medido | no medido | 322,4 |
-| Tokens aceptados en decodificación especulativa | n/a | n/a | n/a |
+| Metrica | Loom | Roofline | % de roofline | llama.cpp Vulkan | Margen vs mejor llama.cpp |
+|---|---|---|---|---|---|
+| Decode tok/s, prompt corto | 42,7 | 66,4 | 64 % | — | — |
+| Decode tok/s, contexto 2k | 33,4 | 57,4 | 58 % | — | — |
+| Decode tok/s, contexto 32k | 16,6 | 61,6 | 27 % | — | — |
+| Prefill tok/s, documento 1k | 1959,8 | 7465,3 | 26 % | — | — |
+| Prefill tok/s, documento 2k | 2105,5 | 7248,3 | 29 % | — | — |
+| Prefill tok/s, documento 8k | 2231,8 | 6234,1 | 36 % | — | — |
+| Prefill tok/s, documento 16k | 1792,3 | 5254,0 | 34 % | — | — |
+| Prefill tok/s, documento 32k | 1482,6 | 3997,1 | 37 % | — | — |
+| 4 flujos, decode agregado tok/s | 171,2 | 367,6 | 47 % | 151,6 | +13 % vs ROCm (148,4) |
+| Speculative decoding, tokens aceptados | 6 % | n/a | n/a | — | — |
 
-Metodología declarada por el autor: comparación contra llama.cpp ROCm (build no registrada) con el mismo GGUF, mismo runner DevLab y mismos prompts; Loom servido con espera activa. Las filas de un solo stream usan DFlash profundidad 3 en Loom y sin drafting en llama.cpp (elección distinta entre motores). Los 4 streams se ejecutan sin drafting en ambos. La aceptación del drafter medida fue del 4 % en decode corto y del 1 % a 2k de contexto. Los runners DevLab varían entre sesiones. Para Radeon AI PRO R9700 los resultados no se han vuelto a medir.
+Notas de metodología relevantes: llama.cpp se midió el 2026-11-13 y Loom el 2026-12-01, con el mismo tipo de runner pero ejecuciones distintas; no hubo barrido de ajuste en ninguno de los dos motores. El drafter DFlash no carga en llama.cpp b1374 (ROCm) ni b12211 (Vulkan), por lo que las filas de un solo flujo no tienen comparación válida en esos backends. Un margen dentro de ±3 % se considera empate. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/pool de memoria: 81 GB configurados para Strix Halo (`--memory_bytes=81000000000`); 34 GB para Radeon AI PRO R9700 (`--memory_bytes=34000000000`).
-- GPU soportadas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB). No se menciona soporte para NVIDIA ni para otras GPU AMD.
-- GPU de consumo: no disponible; el paquete está orientado a iGPU Strix Halo y a la R9700 profesional, no a tarjetas de consumo convencionales.
-- Despliegue: exclusivamente mediante el runtime Loom (`pip install "hrx-loom[hf]==0.1.0"`, `loom-fetch`, `loom-serve`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Servidor: escucha en `127.0.0.1:8080` y responde a peticiones estilo OpenAI.
-- Throughput: techos de roofline de 62,9 tok/s en decode corto y 322,4 tok/s agregados con 4 streams en Strix Halo; no hay mediciones reales publicadas.
-- Latencia: no disponible.
+- GPU objetivo: AMD Radeon AI PRO R9700 (gfx1201, 32 GB de VRAM) o APU AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151, memoria unificada).
+- VRAM estimada: no disponible de forma explícita; el paquete incluye presets por GPU y el preset de la R9700 asume 32 GB. El tamaño del GGUF Q4_K_M no se detalla en la card.
+- Memoria del drafter: el DFlash se sirve en Q8_0 como modelo auxiliar, con consumo adicional no cuantificado en la información disponible.
+- Cabe en GPU de consumo: sí, al menos en la R9700 (32 GB) y en Strix Halo; no hay datos para GPUs NVIDIA ni para modelos AMD de gama inferior.
+- Opciones de despliegue: `hrx-loom[hf]==0.3.0` con `loom-fetch` y `loom-serve` (flujo documentado); llama.cpp ROCm y llama.cpp Vulkan como alternativas medidas; vLLM, TGI, Ollama y llama.cpp CUDA no se mencionan en la información disponible.
+- Throughput medido: 42,7 tok/s de decodificación con prompt corto y 16,6 tok/s con contexto de 32k en Strix Halo; 171,2 tok/s agregados con 4 flujos.
+- Prefill medido: entre 1482,6 y 2231,8 tok/s según longitud del documento en Strix Halo.
+- Ajustes relevantes: `completion_spin_ns=4294967295` (espera activa, consume CPU) y `--pool_backing=fixed` (reserva el pool de memoria por adelantado).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma familia, tamaño o tarea en la documentación proporcionada. El único punto de comparación explícito es el propio GGUF servido con llama.cpp ROCm, frente al cual el autor plantea la comparación de rendimiento (sin valores medidos en la tabla publicada).
+No disponible. La información proporcionada no incluye datos de otros modelos de la misma familia o tamaño (parámetros, contexto, benchmarks de calidad o licencia), por lo que no es posible establecer una comparativa de modelo. La única comparación documentada es de motores de inferencia sobre el mismo checkpoint.
 
-| Modelo | Parámetros | Contexto | Licencia | Runtime |
-|---|---|---|---|---|
-| Laguna-XS-2.1 (paquete Loom) | no disponible | 262.144 (72.704 en R9700) | no disponible | Loom (AMD) |
-| Laguna-XS-2.1 (GGUF original de ggml-org) | no disponible | no disponible | no disponible | llama.cpp y otros compatibles GGUF |
-| Alternativas de misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Motor | Versión | Estado en la comparación | Throughput 4 flujos (Strix Halo) |
+|---|---|---|---|
+| Loom | hrx-loom 0.3.0 | Medido el 2026-12-01 | 171,2 tok/s |
+| llama.cpp ROCm | b1374 | Medido el 2026-11-13 | 148,4 tok/s |
+| llama.cpp Vulkan | b12211 | Medido el 2026-11-13 | 151,6 tok/s |
 
 ## Limitaciones y advertencias
 
-- El paquete está atado al runtime Loom y a hardware AMD concretos (gfx1151 y gfx1201); no es portable a otras GPU ni a otros motores de inferencia.
-- La licencia del checkpoint base no está indicada, por lo que no puede confirmarse el uso comercial.
-- No hay datos publicados sobre sesgos, idiomas soportados ni calidad multilingüe.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad factual.
-- Las puertas de corrección (`kernel_tests`, `golden`, `compare`, `vision`) no se han vuelto a ejecutar sobre este paquete; el último pase corresponde a un build anterior (sha256 `1908184`).
-- Los benchmarks publicados son techos de roofline, no mediciones reales de Loom ni de llama.cpp; las columnas de ambos motores están vacías en la tabla original.
-- La comparación de rendimiento usa configuraciones distintas de drafting entre motores (DFlash activo en Loom, desactivado en llama.cpp), lo que invalida una comparación directa de tok/s.
-- En Radeon AI PRO R9700 el contexto efectivo se reduce a 72.704 tokens por el pool de memoria de 34 GB.
-- El límite de salida por defecto es de 4.096 tokens, lo que puede ser insuficiente para generaciones largas sin ajustar el preset.
-- La concurrencia está limitada a 4 peticiones simultáneas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto de staging sin validación comunitaria.
+- El paquete no modifica el modelo: cualquier limitación de sesgo, alucinación o calidad del modelo base Laguna-XS-2.1 se hereda sin cambios, y la card no documenta ninguna.
+- Idiomas soportados no declarados; no hay garantía de cobertura multilingüe más allá del comportamiento del modelo base.
+- Las mediciones de rendimiento proceden de ejecuciones en fechas distintas (llama.cpp el 2026-11-13, Loom el 2026-12-01) y de runners que difieren entre sesiones, por lo que los márgenes deben tomarse con cautela; el propio autor fija el ruido en ±3 %.
+- El drafter DFlash no carga en las versiones de llama.cpp probadas (b1374 ROCm y b12211 Vulkan), de modo que la decodificación especulativa solo está verificada en Loom.
+- La tasa de aceptación del drafter es baja (6 %), lo que limita la ganancia real de la decodificación especulativa.
+- El rendimiento cae con contextos largos: 16,6 tok/s a 32k frente a 42,7 tok/s con prompt corto, y solo el 27 % de la roofline.
+- La espera activa (`completion_spin_ns=4294967295`) consume CPU de forma continua mientras hay trabajo en GPU; en entornos con CPU limitada puede degradar otras cargas.
+- El paquete está acotado a dos GPUs AMD concretas; no hay evidencia de funcionamiento en otras GPU AMD, NVIDIA o CPU.
+- Licencia MIT declarada, lo que en principio permite uso comercial, pero la licencia del modelo base debe verificarse en su repositorio original antes de producción.
+- Artefacto de un repositorio de staging con 0 descargas y 0 likes, creado y actualizado el mismo día (2026-12-01): madurez y soporte no verificables.
+- El contexto máximo real del modelo no se declara; los 65536 tokens son la configuración usada en el benchmark, no una especificación confirmada.
 
 ## Enlaces
 
-- Paquete Loom en Hugging Face: https://huggingface.co/loom-fun-staging/ggml-org-Laguna-XS-2.1-loom
-- Checkpoint GGUF base: https://huggingface.co/ggml-org/Laguna-XS-2.1-GGUF
+- Repositorio del paquete en Hugging Face: https://huggingface.co/loom-fun-staging/ggml-org-Laguna-XS-2.1-loom
+- Modelo base GGUF: https://huggingface.co/ggml-org/Laguna-XS-2.1-GGUF
+- Modelo de referencia citado en la API: `poolside/Laguna-XS-2.1` (sin URL verificada en la información disponible)
 - Drafter DFlash: https://huggingface.co/dev7a/Laguna-XS-2.1-DFlash-GGUF
-- Repositorio del runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
+- Repositorio de Loom (ROCm): https://github.com/ROCm/hrx-system
+- Flujo loom-skills: https://github.com/loom-fun/loom-skills
+- Ejecución de medición de llama.cpp: https://github.com/loom-fun/loom-skills/actions/runs/43390795404/job/131769975620
+- Ejecución de medición de Loom: https://github.com/loom-fun/loom-skills/actions/runs/46557011160
 - Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/

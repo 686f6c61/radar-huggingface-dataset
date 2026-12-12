@@ -2,113 +2,109 @@
 
 ## Resumen
 
-SO-101 tabletop (Isaac Sim) es un entorno de simulación para robótica publicado por el equipo LeRobot en Hugging Face, no un modelo de lenguaje. Se distribuye a través de LeRobot EnvHub y reproduce, sobre NVIDIA Isaac Sim 6.2, una escena de manipulación tabletop con un brazo SO-101, cuatro cubos de madera de 3 cm y una caja verde abierta. La física la resuelve PhysX y el renderizado corre sobre RTX.
+SO-101 tabletop (Isaac Sim) es un entorno de simulación robótica publicado en el EnvHub de LeRobot por el equipo de Hugging Face. No es un modelo de lenguaje ni una política entrenada: es un escenario físico simulado que reproduce un brazo robótico SO-101 de sobremesa, cuatro cubos de madera de 3 cm y una caja verde abierta, construido de forma nativa sobre NVIDIA Isaac Sim 6.2 con física PhysX y renderizado RTX. Su propósito es servir de banco de pruebas reproducible para evaluar políticas de manipulación entrenadas con LeRobot.
 
-Su relevancia radica en que replica exactamente la disposición, cámaras, observaciones, acciones y variable de entorno `LEROBOT_SIM` de la versión MuJoCo (`lerobot/so101-tabletop-mujoco`), de modo que una misma política entrenada con LeRobot puede evaluarse contra ambos simuladores sin cambios en el código. Esto permite validar la transferibilidad de políticas de imitación y de modelos visión-lenguaje-acción (VLA) entre motores físicos distintos.
+El entorno replica la misma disposición, cámaras, observaciones, acciones y variable `LEROBOT_SIM` que su versión gemela en MuJoCo (`lerobot/so101-tabletop-mujoco`), de modo que una misma política y los mismos comandos funcionan contra ambas implementaciones. La tarea es "meter todos los cubos en la caja verde", con recompensa proporcional al número de cubos colocados (0, 0,25, 0,5, 0,75 o 1).
 
-El entorno expone observaciones multimodales (dos cámaras RGB de 480×640 y seis posiciones articulares) y una acción de seis dimensiones a 30 fps, con una tarea de recompensa densa ("meter todos los cubos en la caja verde"). Es una pieza de infraestructura para evaluación reproducible de políticas robóticas, no un modelo generativo.
+Es relevante ahora porque estandariza la evaluación de políticas de robot learning end-to-end en un simulador con renderizado fotorrealista y física de alta fidelidad, reduciendo la brecha sim-to-real sin exigir hardware físico. El repositorio tiene 0 GB de tamaño declarado, licencia Apache-2.0 y 9 likes, sin descargas registradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Entorno de simulacion robotica sobre NVIDIA Isaac Sim 6.2 (fisica PhysX, renderizado RTX); no es una red neuronal |
+| Arquitectura | Entorno de simulacion robotica sobre NVIDIA Isaac Sim 6.2 (PhysX + RTX); no es un modelo neuronal |
 | Parametros totales | no disponible (no aplica) |
 | Parametros activos | no disponible (no aplica) |
 | Longitud de contexto | no disponible (no aplica) |
 | Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (el entorno no procesa lenguaje natural; la tarea es una cadena fija) |
-| Licencia | Apache-2.0 (el propio entorno, incluida `textures/wood.png`); el asset `so101_new_calib/` es de NVIDIA bajo Apache-2.0; Isaac Sim se rige por la licencia de NVIDIA Isaac Sim |
-| Formato de pesos | no disponible; el repositorio contiene codigo Python (`env.py`), assets USD y texturas (tamano del repo: 0.0 GB) |
-
-Especificaciones adicionales del entorno:
-
-| Parametro | Valor |
-|---|---|
-| Observacion `pixels` | `front` (camara de escena) y `wrist` (camara del gripper), RGB 480×640 |
-| Observacion `agent_pos` | 6 posiciones articulares |
-| Accion | 6 objetivos absolutos de posicion articular: `shoulder_pan`, `shoulder_lift`, `elbow_flex`, `wrist_flex`, `wrist_roll` en grados y `gripper` 0-100 (unidades de `so101_follower` con `use_degrees=True`) |
-| Frecuencia de control | 30 fps (8 pasos de PhysX por paso de control) |
-| Tarea | "Put all the cubes in the green box." |
-| Recompensa | fraccion de cubos en la caja en cada paso (0, 0.25, ... 1); `info["cubes_in_box"]` da el conteo |
-| Fin de episodio | exito cuando los cuatro cubos estan en la caja; truncado a los 3600 pasos (2 minutos), configurable con `episode_length` |
-| Reset | posiciones y yaws de cubos con semilla, ruido articular |
-| Numero de entornos | `make_env` acepta `n_envs=1` (un unico mundo) |
+| Idiomas soportados | no disponible (el entorno no procesa lenguaje natural; la tarea es una instruccion fija) |
+| Licencia | Apache-2.0 (el entorno); Isaac Sim se rige por la NVIDIA Isaac Sim License |
+| Formato de pesos | no disponible (no hay pesos; el entorno se define en `env.py` y assets USD) |
+| Observacion | `pixels`: camara `front` (escena) y `wrist` (pinza), RGB 480x640; `agent_pos`: 6 posiciones articulares |
+| Accion | 6 objetivos absolutos de posicion articular: `shoulder_pan`, `shoulder_lift`, `elbow_flex`, `wrist_flex`, `wrist_roll` en grados y `gripper` 0-100 |
+| Frecuencia de control | 30 fps (8 pasos PhysX por paso de control) |
+| Fin de episodio | exito (terminated) con los 4 cubos en la caja; truncado a los 3600 pasos (2 minutos) |
+| Entornos paralelos | 1 (`n_envs=1`), un unico mundo por proceso |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento de red neuronal implicito en este repositorio. La "arquitectura" es la construccion de la escena en la API Python de Isaac Sim 6. El brazo utiliza el asset de NVIDIA `RobotStudio/so101_new_calib`, incluido en `so101_new_calib/` y referenciado con `stage_utils.add_reference_to_stage`, accionado mediante `Articulation`. La habitacion, la mesa, los cubos, la caja y las luces se crean con `GroundPlane`, prims `Cube` escalados, `DomeLight` y `DistantLight`, con colisionadores `GeomPrim`, cuerpos `RigidPrim` y `RigidBodyMaterial`.
+El entorno se construye con la API Python de Isaac Sim 6.2. El brazo utiliza el asset `RobotStudio/so101_new_calib` de NVIDIA, incluido en el repositorio y referenciado con `stage_utils.add_reference_to_stage`, controlado mediante `Articulation`. La habitacion, la mesa, los cubos, la caja y las luces se generan con prims `GroundPlane`, `Cube` escalados, `DomeLight` y `DistantLight`, con colisionadores `GeomPrim`, cuerpos `RigidPrim` y `RigidBodyMaterial`.
 
-El apartado visual emplea `OmniPbrMaterial` para los cubos de madera (textura `textures/wood.png` tintada por cubo, con UV proyectadas porque los cubos USD no las traen) y para el color del brazo (sobrescritura del material del asset), y `PreviewSurfaceMaterial` para la mesa y la caja brillante. Los colores son los valores sRGB de la escena MuJoCo convertidos al espacio lineal de Isaac. Las camaras usan `RtxCamera` junto con `CameraSensor` (anotador RGB), y la camara de muneca cuelga del enlace `gripper` del brazo. El avance se hace con la linea temporal pausada, `SimulationManager.step` para la fisica y un paso de captura de Replicator para las camaras.
+Los materiales usan `OmniPbrMaterial` para los cubos de madera (textura `textures/wood.png` tintada por cubo, con UV proyectadas porque los cubos USD no las traen) y para el color del brazo, y `PreviewSurfaceMaterial` para la mesa y la caja brillante; los colores son los valores sRGB de la escena MuJoCo convertidos al espacio lineal de Isaac. Las camaras son `RtxCamera` con `CameraSensor` (anotador RGB), con la camara de muneca emparentada al enlace `gripper` del brazo. El stepping pausa la linea de tiempo y avanza con `SimulationManager.step` para la fisica y un paso de captura de Replicator para las camaras.
 
-El arranque de Isaac Sim se realiza una vez por proceso en `make_env`: unos 20 s, mas varios minutos de compilacion de shaders la primera vez en una maquina o contenedor. Un paso tarda unos 80 ms en una RTX 3080 Laptop GPU, por lo que la evaluacion en lockstep es exacta pero la ejecucion en tiempo real va por debajo de 30 fps. El asset del brazo va incluido, de modo que el entorno no necesita red en tiempo de ejecucion.
+No hay entrenamiento de ningun tipo: el entorno no incorpora pesos ni dataset. El reinicio usa posiciones y orientaciones (yaw) de cubos sembradas con semilla y ruido en las articulaciones, lo que garantiza reproducibilidad entre ejecuciones. Isaac Sim arranca una vez por proceso en `make_env`, con unos 20 s de inicializacion mas varios minutos de compilacion de shaders la primera vez en una maquina o contenedor. Cada paso tarda unos 80 ms en una RTX 3080 Laptop GPU, por lo que la evaluacion en lockstep es exacta pero la ejecucion en tiempo real va por debajo de los 30 fps. El asset del brazo esta incluido, de modo que el entorno no requiere red en tiempo de ejecucion.
 
 ## Capacidades
 
-- Simulacion fisica de una tarea de manipulacion pick-and-place con cuatro objetos y contenedor, con recompensa densa y condicion de exito verificable.
-- Observaciones multimodales: dos vistas RGB (escena y gripper) mas estado articular, aptas para politicas visomotoras.
-- Interfaz de accion compatible con el robot real SO-101 mediante las unidades de `so101_follower` con `use_degrees=True`.
-- Compatibilidad binaria de interfaz con la version MuJoCo (`lerobot/so101-tabletop-mujoco`): mismas observaciones, acciones y `LEROBOT_SIM`.
-- Integracion con el servidor de simulacion LeRobot (`lerobot-env-server --docker --envhub=...`) y con `lerobot-rollout` y `lerobot-eval`.
-- Ejecucion en proceso mediante `make_env(..., trust_remote_code=True)`.
-- Mapeo de observaciones a nombres estandar de politica (`observation.images.front`, `observation.images.wrist`, `observation.state`) con soporte de `--rename_map`.
-- Reproducibilidad mediante reset con semilla (posiciones y yaws de cubos, ruido articular).
-- No incluye generacion de texto, razonamiento, codigo, matematicas, tool calling ni capacidades multilingues.
+- Simulacion fisica de un brazo SO-101 de 6 grados de libertad (5 articulaciones mas pinza) con control de posicion absoluta a 30 fps.
+- Renderizado fotorrealista con RTX de dos camaras RGB 480x640: vista frontal de escena y vista de muneca.
+- Tarea de manipulacion pick-and-place con recompensa densa por numero de cubos en la caja y conteo expuesto en `info["cubes_in_box"]`.
+- Reproducibilidad mediante semillas en posiciones de cubos y ruido articular en el reinicio.
+- Compatibilidad de interfaz con la version MuJoCo: mismas observaciones, acciones, camaras y variable `LEROBOT_SIM`, lo que permite evaluar la misma politica en ambos simuladores.
+- Integracion con el servidor de simulacion de LeRobot (`lerobot-env-server`) y con las herramientas `lerobot-rollout` y `lerobot-eval`.
+- Ejecucion en proceso mediante `make_env` con `HubEnvConfig`.
+- Soporte de renombrado de observaciones con `--rename_map` para checkpoints con nombres de camara distintos.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo generativo.
 
 ## Casos de uso
 
-- Evaluacion de politicas de imitacion: ejecutar un checkpoint SO-101 entrenado en LeRobot contra la tarea de los cuatro cubos y medir la fraccion media de cubos en la caja por episodio, con recompensa densa que facilita curvas de aprendizaje.
-- Validacion cruzada de simuladores: comparar el rendimiento de una misma politica en Isaac Sim y en MuJoCo gracias a la paridad de observaciones, acciones y `LEROBOT_SIM`, detectando sobreajuste al motor fisico de entrenamiento.
-- Benchmark de modelos VLA: usar la escena como banco de pruebas estandarizado para politicas vision-lenguaje-accion que consumen dos camaras y estado articular y emiten acciones de 6 dimensiones a 30 fps.
-- Pruebas de robustez a ruido: aprovechar el reset con posiciones y yaws sembrados y el ruido articular para medir la varianza de exito de una politica ante condiciones iniciales distintas.
-- Desarrollo de pipelines de evaluacion en CI: lanzar `lerobot-eval` con `--env.type=envhub` en un contenedor con NVIDIA Container Toolkit para regresion automatizada de checkpoints antes de desplegarlos en el robot real.
-- Generacion de datos sinteticos de demostracion: ejecutar politicas o controladores scriptados en el entorno para producir pares observacion-accion con renderizado RTX, utiles para preentrenamiento o aumento de datasets.
-- Docencia y prototipado de robotica: ejemplo compacto de la API Python de Isaac Sim 6 (articulaciones, colisionadores, materiales PBR, camaras RTX) reutilizable como plantilla para nuevas escenas.
+- Evaluacion de politicas de imitacion: ejecutar un checkpoint SO-101 entrenado con LeRobot contra este entorno y medir la tasa de exito en la tarea de los cuatro cubos, con recompensa densa que permite comparar curvas de aprendizaje.
+- Validacion cruzada sim-to-sim: correr la misma politica en la version Isaac Sim y en la version MuJoCo para detectar sobreajuste a un motor fisico concreto antes de pasar a hardware real.
+- Generacion de datos sinteticos: capturar pares de observacion (imagenes front y wrist mas estado articular) y accion a 30 fps para aumentar datasets de entrenamiento con variaciones sembradas de posicion de cubos.
+- Regresion continua de politicas: integrar `lerobot-eval` en un pipeline de CI para verificar que una nueva version de un checkpoint no degrada la tasa de exito respecto a la anterior.
+- Desarrollo de algoritmos de RL: usar la recompensa escalonada (0 a 1) y el conteo de cubos como senal de aprendizaje en experimentos de refuerzo con reinicio sembrado.
+- Pruebas de robustez de percepcion: evaluar como afecta el renderizado RTX con materiales PBR y camara de muneca al rendimiento de politicas entrenadas originalmente con renderizado MuJoCo.
+- Docencia y demostraciones: desplegar el entorno en un contenedor con NVIDIA Container Toolkit para mostrar manipulacion robotica end-to-end sin disponer de un brazo fisico.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-Los unicos datos de rendimiento facilitados son operativos: arranque de Isaac Sim de unos 20 s por proceso (mas varios minutos de compilacion de shaders la primera vez), unos 80 ms por paso en una RTX 3080 Laptop GPU y ejecucion en tiempo real por debajo de 30 fps.
+Los unicos datos de rendimiento proporcionados son operativos: aproximadamente 20 s de arranque de Isaac Sim por proceso, varios minutos de compilacion de shaders la primera vez, y unos 80 ms por paso en una RTX 3080 Laptop GPU.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA RTX obligatoria; el servidor en Docker requiere ademas el NVIDIA Container Toolkit.
+- GPU NVIDIA RTX obligatoria; el entorno no funciona en CPU ni en GPU sin soporte RTX.
+- Referencia medida por el autor: unos 80 ms por paso en una RTX 3080 Laptop GPU, lo que sitúa la evaluacion en lockstep por debajo de los 30 fps en tiempo real.
 - VRAM estimada: no disponible en la informacion proporcionada.
-- Referencia medida por el autor: RTX 3080 Laptop GPU, con unos 80 ms por paso de control.
-- No cabe en hardware sin GPU NVIDIA: Isaac Sim 6.2 depende de RTX para el renderizado y de PhysX para la fisica.
-- Despliegue mediante el servidor de simulacion LeRobot: `lerobot-env-server --docker --envhub=lerobot/so101-tabletop-isaac` (instala `packages.txt` y `requirements.txt`, con Isaac Sim 6.2 desde PyPI y el indice de NVIDIA, Python 3.12).
-- Despliegue en proceso: instalar Isaac Sim 6.2 junto a LeRobot (`uv pip install -r requirements.txt` con `UV_INDEX_STRATEGY=unsafe-best-match`, o `pip install -r requirements.txt`).
-- Evaluacion y rollout: `lerobot-eval` y `lerobot-rollout` con `--robot.endpoint=tcp/127.0.0.1:7448` o en proceso con `trust_remote_code=true`.
-- Throughput: limitado a un unico mundo (`n_envs=1`), por lo que no hay paralelizacion de entornos dentro de un proceso.
-- Latencia: unos 80 ms por paso en la GPU de referencia; la evaluacion en lockstep es exacta aunque no alcance los 30 fps en tiempo real.
+- GPU recomendadas: no disponible de forma explicita; por requisito de RTX y PhysX se puede asumir la familia RTX (3080, 4090) y las GPU de datacenter NVIDIA, aunque el autor solo cita la RTX 3080 Laptop.
+- Cabe en GPU de consumo: si, al menos en RTX 3080 Laptop segun la medicion del autor.
+- Despliegue: servidor de simulacion de LeRobot con Docker (`lerobot-env-server --docker=true`), que requiere NVIDIA Container Toolkit e instala Isaac Sim 6.2 desde PyPI y el indice de NVIDIA con Python 3.12; o ejecucion en proceso con `make_env` tras instalar Isaac Sim 6.2 junto a LeRobot.
+- Limitacion de paralelismo: `make_env` solo acepta `n_envs=1` porque Isaac Sim mantiene un unico mundo por proceso.
+- Latencia y throughput: aproximadamente 12,5 pasos por segundo en la GPU de referencia; no se proporcionan datos para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Entorno | Motor fisico / render | Observaciones | Acciones | Tarea | Licencia |
-|---|---|---|---|---|---|
-| `lerobot/so101-tabletop-isaac` | Isaac Sim 6.2 (PhysX + RTX) | 2 camaras RGB 480×640 + 6 posiciones articulares | 6 objetivos articulares a 30 fps | 4 cubos a caja verde | Apache-2.0 (entorno); Isaac Sim bajo licencia NVIDIA |
-| `lerobot/so101-tabletop-mujoco` | MuJoCo | Mismas observaciones y nombres | Mismas acciones y unidades | Misma tarea | no disponible en la informacion proporcionada |
+| Entorno | Motor fisico | Renderizado | Observaciones | Acciones | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| so101-tabletop-isaac | PhysX (Isaac Sim 6.2) | RTX, materiales PBR | front y wrist 480x640, 6 articulaciones | 6 objetivos absolutos, 30 fps | Apache-2.0 (entorno); Isaac Sim License | Hugging Face EnvHub |
+| so101-tabletop-mujoco | MuJoCo | no RTX (segun model card, misma interfaz) | identicas | identicas | no disponible en la informacion | Hugging Face EnvHub |
+| Entornos de robot learning genericos | variable | variable | variable | variable | variable | no disponible |
 
-No se dispone de datos de otros entornos comparables en la informacion proporcionada.
+La comparativa se limita a la version MuJoCo del mismo escenario, que comparte layout, camaras, observaciones, acciones y variable `LEROBOT_SIM`. No se dispone de datos de otros entornos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, codigo ni respuestas; cualquier uso como modelo linguistico o VLA es un error de categoria.
-- Un solo mundo por proceso (`n_envs=1`), lo que limita el paralelismo y el throughput de evaluacion.
-- Arranque costoso: unos 20 s por proceso y varios minutos de compilacion de shaders la primera vez en una maquina o contenedor.
-- Rendimiento por debajo de tiempo real en la GPU de referencia (80 ms por paso frente a los 33 ms de 30 fps), lo que afecta a evaluaciones en tiempo real pero no a las de lockstep.
-- Dependencia estricta de GPU NVIDIA RTX y de la aceptacion de la EULA de Isaac Sim: `env.py` establece `OMNI_KIT_ACCEPT_EULA=YES` y ejecutar el entorno implica aceptar la licencia de NVIDIA Isaac Sim.
-- La licencia Apache-2.0 cubre el entorno y la textura de madera, pero no el simulador Isaac Sim ni, mas alla de lo indicado en su carpeta, los terminos del asset de NVIDIA.
-- Escena y tarea fijas: cuatro cubos de 3 cm y una caja verde; no hay variacion de objetos, iluminacion ni layout salvo la posicion y yaw sembrados de los cubos y el ruido articular.
-- Dependencia de nombres de observacion concretos; si el checkpoint usa otros nombres de camara hay que recurrir a `--rename_map`.
-- No hay datos publicados de sesgos, alucinacion ni evaluaciones de robustez sim-to-real en la informacion disponible.
+- No es un modelo de IA: no genera texto, no razona y no procesa lenguaje; la tarea es una instruccion fija en ingles ("Put all the cubes in the green box.").
+- Solo admite un entorno por proceso (`n_envs=1`), lo que limita el paralelismo y el throughput de evaluacion.
+- La ejecucion en tiempo real es mas lenta que los 30 fps nominales en la GPU de referencia (unos 80 ms por paso), por lo que la evaluacion debe hacerse en lockstep.
+- La primera ejecucion en una maquina o contenedor implica varios minutos de compilacion de shaders, lo que penaliza pipelines de CI con arranques frecuentes.
+- Requiere aceptar la NVIDIA Isaac Sim License: `env.py` establece `OMNI_KIT_ACCEPT_EULA=YES`, y ejecutar el entorno implica aceptar dicho acuerdo, adicionalmente a la licencia Apache-2.0 del propio entorno.
+- El servidor solicita consentimiento con `--trust_remote_code=true` porque ejecuta codigo del repositorio; se recomienda leer `env.py`, `requirements.txt` y `packages.txt` y fijar el commit concreto.
+- Dependencia de hardware NVIDIA RTX y del NVIDIA Container Toolkit en despliegue con Docker; no hay soporte documentado para CPU ni para GPU sin RTX.
+- El asset del brazo es de NVIDIA y se distribuye sin cambios bajo Apache-2.0 en su carpeta, pero el renderizado y la fisica subyacentes dependen de software propietario de NVIDIA.
+- No se han publicado resultados de benchmarks ni tasas de exito de referencia, por lo que no existe una linea base publica para comparar politicas.
+- El realismo del renderizado RTX puede inducir una brecha distinta a la de MuJoCo respecto al mundo real; no se documentan experimentos sim-to-real en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lerobot/so101-tabletop-isaac
-- Version MuJoCo de referencia: https://huggingface.co/lerobot/so101-tabletop-mujoco
+- Repositorio del entorno en Hugging Face: https://huggingface.co/lerobot/so101-tabletop-isaac
+- Version MuJoCo del mismo escenario: https://huggingface.co/lerobot/so101-tabletop-mujoco
 - Documentacion de LeRobot EnvHub: https://huggingface.co/docs/lerobot/envhub
-- Assets de robots manipuladores en Isaac Sim 6.2 (incluye `RobotStudio/so101_new_calib`): https://docs.isaacsim.omniverse.nvidia.com/6.2.0/assets/usd_assets_robots_manipulator.html#robots-manipulator-robotstudio
+- Documentacion de LeRobot: https://huggingface.co/docs/lerobot/index
+- Documentacion del SO-101 en LeRobot: https://huggingface.co/docs/lerobot/so101
+- Repositorio GitHub de LeRobot: https://github.com/huggingface/lerobot
+- Codigo fuente de LeRobot: https://github.com/huggingface/lerobot/tree/main/src/lerobot
+- Paper de LeRobot: https://arxiv.org/abs/2602.22818
+- Asset SO-101 en la libreria de Isaac Sim 6.2: https://docs.isaacsim.omniverse.nvidia.com/6.2.0/assets/usd_assets_robots_manipulator.html#robots-manipulator-robotstudio
 - Licencia de NVIDIA Isaac Sim: https://docs.isaacsim.omniverse.nvidia.com/latest/common/NVIDIA_Omniverse_License_Agreement.html
-- Ficha de terceros: https://openbot.ai/models/so101-tabletop-isaac

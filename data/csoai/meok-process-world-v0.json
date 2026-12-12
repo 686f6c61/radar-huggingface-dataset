@@ -5,7 +5,7 @@
   "author": "csoai",
   "url": "https://huggingface.co/csoai/meok-process-world-v0",
   "created_at": "2026-11-10T02:16:23.000Z",
-  "updated_at": "2026-11-10T02:16:23.000Z",
+  "updated_at": "2026-12-07T01:51:53.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "tabular-regression",

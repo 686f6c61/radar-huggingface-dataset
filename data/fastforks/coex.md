@@ -2,136 +2,132 @@
 
 ## Resumen
 
-CoEx es un modelo de estimación de disparidad estéreo publicado originalmente por Bangunharcana et al. en 2021, que combina características extraídas con MobileNetV2, un volumen de correlación ponderado por atención, agregación 3-D con "guided cost excitation", soft-argmax top-2 y un módulo de upsampling basado en superpíxeles, con una disparidad máxima de 192 píxeles. El repositorio `fastforks/coex` no contiene pesos propios: es una model card que documenta cómo el framework fastforks descarga los pesos de los autores originales y los valida mediante SHA-256.
+CoEx es un modelo de estimación de disparidad estéreo (stereo matching) publicado originalmente por Bangunharcana et al. en 2021, distribuido aquí a través del ecosistema fastforks como referencia de inferencia optimizada. El modelo calcula un mapa de disparidad a partir de un par de imágenes rectificadas izquierda/derecha, resolviendo el problema de correspondencia densa entre vistas, paso previo habitual en pipelines de profundidad estéreo, reconstrucción 3D y robótica. La arquitectura combina características de MobileNetV2 con un volumen de correlación ponderado por atención, agregación 3D con excitación guiada de coste, soft-argmax top-2 y sobremuestreo por superpíxeles, con una disparidad máxima de 192 píxeles.
 
-La relevancia actual de esta ficha no está en el modelo en sí (es un trabajo de 2021), sino en la infraestructura que lo envuelve: fastforks ofrece dos backends de inferencia (`portable` en PyTorch y `kernels` con kernels CUDA propios) y publica mediciones de latencia y memoria comparadas con el código original. En una RTX 5060 Ti de 16 GB, el backend `kernels` procesa un par estéreo de 994x1482 en 23,48 ms frente a los 94,9 ms del código original en fp32, con un pico de memoria de 495 MiB asignados.
+El repositorio de Hugging Face es únicamente una model card: no aloja pesos. fastforks descarga los pesos de los autores desde su enlace original y los valida contra el SHA-256 registrado en la card. Existe una única variante, `coex-sceneflow@1`, entrenada sobre Freiburg SceneFlow (FlyingThings3D, Driving, Monkaa), lo que la hace útil principalmente como referencia de latencia y no como modelo listo para producción sobre imágenes reales.
 
-El modelo resuelve una tarea concreta: dado un par de imágenes rectificadas izquierda/derecha, produce un mapa de disparidad en píxeles de la vista izquierda. Está entrenado exclusivamente con Freiburg SceneFlow, por lo que su utilidad práctica principal es servir como referencia de latencia y como banco de pruebas de los backends de fastforks, no como solución lista para producción en imágenes reales.
+La relevancia actual del artefacto es de ingeniería más que de investigación: la card documenta con detalle las mediciones de latencia y memoria de tres backends (original, portable y kernels CUDA propios), así como la paridad numérica con el código original, lo que permite evaluar el coste real de desplegar CoEx en GPUs de consumo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN con backbone MobileNetV2, volumen de correlación ponderado por atención, agregación 3-D con guided cost excitation, soft-argmax top-2 y superpixel upsampling |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | fp32 (original), fp16 (por defecto en portable y kernels) |
-| Idiomas soportados | no disponible |
-| Licencia | Código GPL-3.0-only; licencia de pesos no declarada por los autores (weights licence unstated) |
-| Formato de pesos | checkpoint `.ckpt` (sceneflow.ckpt), descargado desde enlace externo de los autores; no se alojan en Hugging Face |
-| Tarea | stereo matching / depth estimation |
-| Entrada | par de imágenes rectificadas izquierda/derecha, cualquier H x W >= 32, con padding a múltiplo de 32 |
-| Salida | mapa de disparidad `[H, W]` float32 a resolución de entrada |
-| Disparidad máxima | 192 píxeles |
-| Backends | `portable` (PyTorch), `kernels` (CUDA: igev, cutlass_conv, cudnn_hacc, stereo_ops) |
-| Variantes | `coex-sceneflow@1` |
-| SHA-256 (12 hex) | `e618be2d75cd` |
-| Dataset de entrenamiento | Freiburg SceneFlow (FlyingThings3D, Driving, Monkaa) |
-| Librería | fastforks |
+| Arquitectura | CNN estéreo: MobileNetV2 como extractor de características, volumen de correlación ponderado por atención, agregación 3D con guided cost excitation, soft-argmax top-2 y upsampling por superpíxeles |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | fp32 y fp16 (documentados); no se mencionan otras cuantizaciones |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | Código GPL-3.0-only; los autores no declaran licencia separada para los pesos. La card indica "commercial use: yes" para `coex-sceneflow@1`, pero la licencia de pesos se describe como "assumed from code" |
+| Formato de pesos | Checkpoint `.ckpt` de PyTorch descargado del enlace de los autores (no alojado en Hugging Face); no se ofrece GGUF ni safetensors |
+| Tarea | Stereo matching (pipeline `depth-estimation`) |
+| Salida | Mapa de disparidad `[H, W]` float32 a la resolución de entrada, vista izquierda, en píxeles |
+| Disparidad máxima | 192 |
+| Tamaño de entrada | Cualquier H x W >= 32, con padding a múltiplo de 32 |
+| Backends | `portable` y `kernels` (kernels CUDA propios: `igev`, `cutlass_conv`, `cudnn_*`) |
 
 ## Arquitectura y entrenamiento
 
-CoEx sigue un diseño de matching estéreo denso en dos etapas. Primero extrae características de ambas imágenes con un backbone MobileNetV2 y construye un volumen de correlación al que aplica ponderación por atención, de modo que el modelo aprende a priorizar regiones del volumen más informativas para la correspondencia. Después agrega ese volumen en 3-D mediante convoluciones guiadas por "guided cost excitation", un mecanismo que modula las características agregadas con información de coste para refinar la estimación.
+CoEx sigue el diseño presentado por Bangunharcana et al. (2021). Un extractor MobileNetV2 genera características de ambas imágenes; sobre ellas se construye un volumen de correlación ponderado por atención que reduce el coste de agregación en regiones ambiguas. La agregación 3D se realiza mediante guided cost excitation, y la disparidad se obtiene con un soft-argmax top-2 seguido de un módulo de upsampling basado en superpíxeles que refina el mapa a resolución completa. La disparidad máxima está acotada a 192 píxeles, lo que condiciona el rango de profundidades resolubles según la línea base y la focal de la cámara.
 
-La predicción final de disparidad se obtiene con un soft-argmax top-2, que combina las dos hipótesis de mayor probabilidad en lugar de tomar únicamente el máximo, y con un módulo de upsampling basado en superpíxeles que recupera la resolución original. La disparidad máxima está fijada en 192 píxeles. El entrenamiento se realizó exclusivamente sobre Freiburg SceneFlow, compuesto por FlyingThings3D, Driving y Monkaa; no se documenta en la información disponible el uso de RLHF, DPO ni fases de ajuste posteriores, algo esperable en un modelo de visión de 2021.
-
-La innovación técnica relevante en este repositorio no es del modelo, sino del framework: fastforks implementa un backend `portable` en PyTorch y un backend `kernels` con kernels CUDA propios, y verifica la paridad numérica contra las salidas doradas del código original en su commit fijado (`a98b37d33f37`). En CPU y float32 la diferencia máxima absoluta es <= 0,002; en GPU y float16, tanto en portable como en kernels, la diferencia media es <= 0,02 px y el p99 <= 0,25 px.
+El entrenamiento se realizó exclusivamente sobre Freiburg SceneFlow, compuesto por FlyingThings3D, Driving y Monkaa. No se documentan en la información disponible detalles sobre número de tokens o épocas, composición exacta del dataset, ni si hubo ajuste fino con RLHF/DPO (no aplicable en un modelo de visión). La innovación destacable del paquete fastforks no está en el modelo sino en la implementación: kernels CUDA propios y una ruta `portable` que reproducen el comportamiento del código original con paridad numérica verificada (máximo |diff| <= 0.002 en CPU float32; media |diff| <= 0.02 px y p99 <= 0.25 px en GPU float16).
 
 ## Capacidades
 
-- Estimación de disparidad estéreo densa a partir de un par de imágenes rectificadas.
-- Generación de mapas de profundidad derivados de la disparidad (pipeline `depth-estimation`).
-- Procesamiento a resolución arbitraria con H x W >= 32, con padding automático a múltiplo de 32.
-- Ejecución en GPU con fp16 por defecto o en CPU cuando no hay GPU disponible.
-- Selección automática de backend con `mode="auto"`, que elige `kernels` cuando puede ejecutarse y registra la decisión.
-- Backend `kernels` con kernels CUDA especializados (`igev`, `cutlass_conv`, `cudnn_hacc`, `stereo_ops`), con descarga de kernels precompilados por arquitectura de GPU desde `fastforks/kernels`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo puramente visual de una sola tarea.
+- Estimación de disparidad densa a partir de un par de imágenes estéreo rectificadas.
+- Generación de mapas de profundidad tras conversión de disparidad con los parámetros intrínsecos y la línea base de la cámara (la conversión no la realiza el modelo).
+- Procesamiento a resolución arbitraria con H y W >= 32 (padding interno a múltiplo de 32), hasta 3000x4000 probado en fp16.
+- Ejecución en dos backends: `portable` (PyTorch) y `kernels` (kernels CUDA propios), con selección automática del preferido según las mediciones registradas.
+- Compatibilidad con `torch.compile` y exportación a TensorRT fp16 (documentadas con tiempos de compilación y construcción de motor).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de una sola pasada.
+- No incluye modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Referencia de latencia para pipelines estéreo: el modelo sirve para medir el coste de un matching estéreo denso en un hardware concreto (por ejemplo, 4,3 ms a 640x480 con el backend `kernels` en una RTX 5060 Ti), útil para dimensionar sistemas de percepción antes de elegir un modelo de producción.
-- Validación de backends y kernels CUDA: al publicar paridad numérica contra el código original, CoEx permite verificar que una implementación nueva de kernels reproduce los resultados de referencia con diferencias <= 0,02 px de media.
-- Pruebas de regresión en frameworks de inferencia: los hashes SHA-256 de los pesos y las salidas doradas permiten integrar el modelo en suites de test que detecten cambios en la descarga, la carga o la ejecución.
-- Prototipado de reconstrucción 3-D en escenas sintéticas: con pesos entrenados en SceneFlow, es adecuado para experimentos sobre imágenes sintéticas o datasets con dominio similar (FlyingThings3D, Monkaa, Driving), donde la disparidad estimada puede convertirse en nube de puntos.
-- Benchmarking de memoria en GPUs de consumo: las mediciones publicadas (por ejemplo, 8660 MiB asignados a 12 MP en portable frente a 3190 MiB en kernels) permiten comparar el consumo de memoria de distintos backends en tarjetas de 16 GB.
-- Docencia y reproducción de resultados: al fijar el commit original y documentar la procedencia de los pesos, el repositorio facilita reproducir el artículo de Bangunharcana et al. 2021 en un entorno controlado.
-- Evaluación comparativa de frameworks estéreo: sirve como baseline de latitud y memoria frente a otros modelos estéreo integrados en fastforks, con protocolo de medición documentado en `docs/benchmarks.md`.
+- Referencia de latencia para pipelines estéreo: sirve para medir el coste real de un matcher denso en una GPU concreta antes de adoptar un modelo mayor; la card aporta tiempos a 480x640, 720x1280, 1080x1920 y 12 MP en ambos backends.
+- Validación de implementaciones propias: la paridad numérica documentada frente al código original permite usar CoEx como oráculo para verificar un port, una optimización o un cambio de precisión (fp32 a fp16).
+- Prototipado de profundidad en robótica e interiores simulados: al estar entrenado solo con SceneFlow, encaja en entornos sintéticos o en pruebas de concepto donde la distribución de las imágenes se parezca a la del dataset de entrenamiento.
+- Benchmarking de kernels CUDA: los kernels `igev`, `cutlass_conv` y `cudnn_*` documentados permiten comparar el rendimiento de implementaciones propias de convolución y correlación contra una línea base conocida.
+- Evaluación de exportación a TensorRT y `torch.compile`: útil para estudiar la ganancia de latencia (49.9 ms portable frente a 20.6 ms TensorRT fp16 a 994x1482) y el coste de preparación (56.6 s de construcción de motor).
+- Docencia y reproducción de resultados: al fijar el commit del código original y el SHA-256 de los pesos, facilita la reproducción exacta de las métricas publicadas en ETH3D y Middlebury 2014.
+- No se recomienda como componente de producción sobre imágenes reales sin reentrenamiento o ajuste fino, dado el bajo rendimiento zero-shot declarado por el propio autor.
 
 ## Benchmarks y rendimiento
 
-### Precisión en datasets públicos
+Precisión en datasets públicos (original = código original con el mismo checkpoint y protocolo):
 
-| Variante | Dataset | Original | Portable | Kernels | Nota |
+| Variante | Dataset | Original fp32 | Original fp16 | Portable | Kernels |
 |---|---|---|---|---|---|
-| `coex-sceneflow` | ETH3D two-view train, bad > 1 px % / EPE | 33,46 / 15,994 | 33,46 / 15,989 | 33,46 / 16,000 | — |
-| `coex-sceneflow` | Middlebury 2014 trainingH, bad > 2 px % / EPE | 32,24 / 7,418 | 32,32 / 7,427 | 32,31 / 7,421 | — |
+| `coex-sceneflow` | ETH3D two-view train, bad > 1 px % / EPE | 33.43 / 16.021 | 33.46 / 15.995 | 33.46 / 15.989 | 33.46 / 16.000 |
+| `coex-sceneflow` | Middlebury 2014 trainingH, bad > 2 px % / EPE | 32.25 / 7.417 | 32.24 / 7.418 | 32.32 / 7.428 | 32.31 / 7.421 |
 
-Medido en NVIDIA GeForce RTX 5060 Ti, torch 2.14.1+cu130, 2026-10-27.
+Latencia y memoria en Middlebury 2014 half (994x1482), RTX 5060 Ti 16 GB:
 
-### Latencia y memoria (Middlebury 2014 half, 994x1482)
-
-| Modelo | Tiempo (ms): original fp32 | Original | Portable | Kernels | Aceleración kernels vs original | vs portable | Memoria pico (MiB, asignada / reservada): original | Portable | Kernels |
+| Modelo | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | vs portable | Memoria pico original (MiB) | Portable (MiB) | Kernels (MiB) |
 |---|---|---|---|---|---|---|---|---|---|
-| `coex-sceneflow` | 94,9 | 60,0 | 49,93 | 23,48 | 2,6x | 2,1x | 2098 / 2160 | 1136 / 1254 | 495 / 886 |
+| `coex-sceneflow` | 94.9 | 60.0 | 49.9 | 23.5 | 2.6x | 2.1x | 2098 / 2160 | 1136 / 1254 | 495 / 886 |
 
-### Arranque y primera llamada
+Latencia y memoria a tamaños fijos (tiempo ms / memoria asignada / reservada en MiB):
 
-| Modelo | Carga (s): original | Portable | Kernels | Primera llamada (s): original | Portable | Kernels |
-|---|---|---|---|---|---|---|
-| `coex-sceneflow` | – | 0,16 | 0,09† | 0,63 (375x1242) | 0,06† | 0,04† |
-
-### Velocidad y memoria pico a tamaños fijos
-
-| Modelo | Modo | 640x480 | 1280x720 | 1920x1080 | 12 MP 4000x3000 |
+| Modelo | Modo | 480x640 | 720x1280 | 1080x1920 | 12 MP (3000x4000) |
 |---|---|---|---|---|---|
-| `coex-sceneflow` | portable | 11,2 ms / 225 / 312 | 28,5 ms / 671 / 890 | 70,0 ms / 1485 / 1916 | 554,7 ms / 8660 / 10964 |
-| `coex-sceneflow` | kernels | 4,3 ms / 103 / 322 | 13,7 ms / 256 / 400 | 32,9 ms / 559 / 804 | 211,1 ms / 3190 / 4410 |
+| `coex-sceneflow` | portable | 11.2 / 225 / 312 | 28.5 / 671 / 890 | 70.0 / 1485 / 1916 | 554.7 / 8660 / 10964 |
+| `coex-sceneflow` | kernels | 4.3 / 103 / 322 | 13.7 / 256 / 400 | 32.9 / 559 / 804 | 211.1 / 3190 / 4410 |
 
-Celdas de tamaño fijo: tiempo (ms) / memoria pico asignada / memoria pico reservada (MiB). Hardware y protocolo: RTX 5060 Ti 16 GB, sm_120.
+Otras mediciones documentadas:
+
+| Métrica | Original | Portable | Kernels |
+|---|---|---|---|
+| Carga del modelo (s) | no disponible | 0.16 | 0.09 |
+| Primera llamada (s) | 0.63 (375x1242) | 0.06 | 0.04 |
+| `torch.compile` a 994x1482 (ms) | no aplica | 29.4 | no aplica |
+| TensorRT fp16 a 994x1482 (ms) | no aplica | 20.6 | no aplica |
+| Memoria pico TensorRT (MiB) | no aplica | 438 / 452 | no aplica |
+
+No se han publicado resultados de benchmarks de comparación con otros modelos estéreo en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 103 MiB asignados (322 reservados) a 640x480 con backend `kernels`; 559 MiB asignados (804 reservados) a 1920x1080; 3190 MiB asignados (4410 reservados) a 12 MP. Con backend `portable`, 225 MiB a 640x480 y 8660 MiB a 12 MP.
-- GPU recomendadas: cualquier NVIDIA con soporte para los kernels precompilados de `fastforks/kernels` y driver reciente; las mediciones publicadas usan una RTX 5060 Ti 16 GB (sm_120).
-- Cabe en GPU de consumo: sí, incluso en tarjetas de gama media para resoluciones habituales; a 12 MP el backend `portable` requiere unos 8,5 GiB asignados, mientras que `kernels` baja a unos 3,1 GiB.
-- Opciones de despliegue: `pip install fastforks` y la API `stereo.load("coex-sceneflow")`; backend `portable` en PyTorch (GPU o CPU) y backend `kernels` con kernels CUDA propios. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 4,3 ms a 640x480, 13,7 ms a 1280x720, 32,9 ms a 1920x1080 y 211,1 ms a 12 MP con `kernels`; con `portable`, 11,2 ms, 28,5 ms, 70,0 ms y 554,7 ms respectivamente.
-- Carga del modelo: 0,09 s con `kernels` y 0,16 s con `portable`; primera llamada de 0,04 s y 0,06 s respectivamente.
-- Tamaño máximo probado: 3000x4000 en `portable` fp16, con 8,5 GiB de pico asignado y 10,7 GiB reservado en una RTX 5060 Ti de 16 GB.
-- El backend `kernels` requiere un kernel precompilado para la arquitectura de GPU; si no existe, lanza `BackendUnavailableError` con el motivo y no hace fallback silencioso.
+- VRAM estimada para inferencia (mediciones de memoria pico asignada, backend `portable`): 225 MiB a 480x640, 671 MiB a 720x1280, 1485 MiB a 1080x1920 y 8660 MiB a 12 MP (3000x4000). Con backend `kernels` baja a 103, 256, 559 y 3190 MiB respectivamente.
+- GPU recomendada según las mediciones: NVIDIA RTX 5060 Ti 16 GB (sm_120). No se documentan pruebas en A100, H100 ni otras GPU, por lo que su comportamiento en ellas es no disponible.
+- Cabe en GPU de consumo: sí, con 16 GB se ejecuta a 12 MP en fp16; a resoluciones de 1080p el consumo asignado ronda 1.5 GiB en `portable` y 0.6 GiB en `kernels`.
+- Opciones de despliegue: paquete `fastforks` (`pip install fastforks`), con backend `portable` (PyTorch), backend `kernels` (CUDA propio), `torch.compile` y TensorRT fp16. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión de este tipo.
+- Latencia: 23.5 ms con kernels a 994x1482; 20.6 ms con TensorRT fp16 con backend portable. Throughput no expresado en imágenes por segundo en la información disponible.
+- Coste de preparación: compilación con `torch.compile` de 22.4 s (primera llamada en frío) y construcción de ONNX más motor TensorRT de 56.6 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / resolución | Precisión (Middlebury 2014 trainingH, bad > 2 px %) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CoEx (`coex-sceneflow`) | CNN estéreo, disparidad máx. 192 | no disponible | cualquier H x W >= 32, múltiplo de 32 | 32,24 (original) / 32,32 (portable) / 32,31 (kernels) | Código GPL-3.0-only; pesos sin licencia declarada | Pesos en enlace externo de los autores; wrapper en fastforks |
-| IGEV-Stereo | Modelo estéreo iterativo | no disponible en la información proporcionada | no disponible | no disponible | no disponible | Kernel `igev` referenciado en el backend de fastforks, sin ficha comparativa en esta información |
-| Modelos estéreo de la familia RAFT-Stereo | Modelo estéreo basado en flujo óptico | no disponible en la información proporcionada | no disponible | no disponible | no disponible | No referenciado en la información disponible |
+No se dispone de datos de otros modelos estéreo en la información proporcionada. La comparación interna entre variantes de ejecución del propio CoEx es la siguiente:
 
-No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoría; los únicos datos numéricos son los de CoEx frente a su propio código original.
+| Criterio | Original (fp32) | Original (fp16) | Portable | Kernels |
+|---|---|---|---|---|
+| Latencia a 994x1482 (ms) | 94.9 | 60.0 | 49.9 | 23.5 |
+| Memoria pico (MiB) | 2098 / 2160 | no disponible | 1136 / 1254 | 495 / 886 |
+| Paridad numérica con el original | referencia | EPE 15.995 | EPE 15.989 | EPE 16.000 |
+| Licencia | GPL-3.0-only | GPL-3.0-only | GPL-3.0-only | GPL-3.0-only |
+
+Comparativa con alternativas de la misma categoría (IGEV, CREStereo, RAFT-Stereo, entre otras): no disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos son exclusivamente de SceneFlow: el rendimiento zero-shot sobre imágenes reales es pobre, por lo que el modelo se plantea principalmente como referencia de latencia y no como solución de producción.
-- Los pesos de KITTI del código original (presentes en su repositorio git) no están incluidos en esta integración.
-- La licencia del código es GPL-3.0-only (copyleft); los autores no declaran una licencia separada para los pesos, por lo que el uso comercial de los pesos queda en una zona jurídicamente ambigua pese a que la model card indique "commercial use: yes" como suposición.
-- El código se distribuye en la distribución separada `fastforks-nc` (`pip install 'fastforks-core[nc]'`), lo que condiciona su uso en productos comerciales.
-- El backend `kernels` depende de kernels precompilados por arquitectura de GPU y de un driver NVIDIA reciente; si no hay kernel disponible, la ejecución falla con `BackendUnavailableError` en lugar de degradar a `portable`.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de disparidades erróneas en regiones ocluidas, texturas repetitivas o superficies sin textura, habitual en matching estéreo.
-- Sesgos conocidos: no documentados en la información disponible; el entrenamiento en dominios sintéticos (FlyingThings3D, Driving, Monkaa) puede introducir sesgo hacia ese tipo de escenas.
-- Limitaciones de idioma: no aplica, es un modelo de visión sin capacidades lingüísticas.
-- La disparidad máxima está fijada en 192 píxeles, lo que limita la profundidad mínima detectable en función de la línea base y la focal de la cámara.
-- Requiere pares de imágenes rectificadas; no incluye rectificación ni calibración.
-- El repositorio no aloja pesos: la disponibilidad depende de un enlace externo de Dropbox y de la verificación SHA-256, lo que añade un punto de fallo en la cadena de suministro.
+- Pesos entrenados solo con SceneFlow: el rendimiento zero-shot sobre imágenes reales es pobre, según declara el propio autor; el modelo funciona principalmente como referencia de latencia.
+- Los pesos de KITTI del repositorio original no están incluidos en este paquete.
+- Licencia ambigua: el código es GPL-3.0-only (copyleft) y los autores no declaran licencia separada para los pesos; la card asume GPL-3.0 para ellos y, a la vez, marca "commercial use: yes". Conviene verificar la licencia antes de cualquier uso comercial.
+- El paquete se distribuye en la variante `fastforks-nc` (`pip install 'fastforks-core[nc]'`), lo que puede implicar restricciones adicionales de uso no comercial.
+- El repositorio de Hugging Face no contiene pesos: la descarga depende de un enlace externo (Dropbox) y de la verificación SHA-256, lo que introduce un punto de fallo en la cadena de suministro.
+- Disparidad máxima limitada a 192 píxeles: no cubre escenas con disparidades superiores sin reescalado de la entrada.
+- Sin capacidades lingüísticas, de agente ni de tool calling; no es un modelo de propósito general.
+- No se documentan sesgos ni tasas de alucinación, aunque en un modelo de correspondencia densa los errores se manifiestan como disparidades incorrectas en regiones oclusivas, texturas repetitivas y superficies sin textura.
+- La validación de rendimiento se limita a una única GPU (RTX 5060 Ti, sm_120) y a una versión concreta de PyTorch (2.14.1+cu130); el comportamiento en otros entornos es no disponible.
 
 ## Enlaces
 
 - Model card en Hugging Face: https://huggingface.co/fastforks/coex
-- Código del framework fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Repositorio de fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
 - Código original de CoEx: https://github.com/antabangun/coex (commit `a98b37d33f37`)
 - Licencia del código original: https://github.com/antabangun/coex/blob/a98b37d33f37754582b1e71f38216af8c69f2347/LICENSE
-- Pesos `sceneflow.ckpt` (enlace de los autores): https://www.dropbox.com/s/c1v2r74tlbrrmsr/sceneflow.ckpt?dl=1
-- `card.toml` con los hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/coex/card.toml
-- Documentación de benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Pesos `sceneflow.ckpt`: https://www.dropbox.com/s/c1v2r74tlbrrmsr/sceneflow.ckpt?dl=1
+- Ficha de definición del modelo (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/coex/card.toml
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Paper de CoEx (Bangunharcana et al., 2021): no disponible en la información proporcionada.

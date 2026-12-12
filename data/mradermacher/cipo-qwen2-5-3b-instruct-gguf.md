@@ -2,95 +2,102 @@
 
 ## Resumen
 
-CIPO-Qwen2.5-3B-Instruct-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF generadas por mradermacher a partir del modelo CIPO-Qwen2.5-3B-Instruct, publicado originalmente por el usuario guosss en Hugging Face. El modelo base parte de Qwen2.5-3B-Instruct, un transformer decoder-only de 3.000 millones de parametros desarrollado por Alibaba Qwen, sobre el que se ha aplicado algun tipo de ajuste fino o alineamiento adicional bajo la denominacion CIPO (cuyos detalles tecnicos no se documentan en la informacion disponible).
+CIPO-Qwen2.5-3B-Instruct-GGUF es la version cuantizada en formato GGUF del modelo guosss/CIPO-Qwen2.5-3B-Instruct, un ajuste fino del conocido Qwen2.5-3B-Instruct de Alibaba. La cuantizacion la ha realizado mradermacher, un conocido mantenedor de versiones GGUF en Hugging Face, y esta pensada para facilitar el despliegue local del modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-La relevancia de este repositorio es practica: ofrece el modelo en multiples niveles de cuantizacion (desde Q2_K hasta Q8_0, ademas de F16 e IQ4_XS), lo que permite desplegarlo en hardware de consumo con llama.cpp y derivados. Al tratarse de una mera conversion de pesos, no aporta innovaciones arquitectonicas propias; su valor depende enteramente del modelo base CIPO-Qwen2.5-3B-Instruct.
+El modelo base parte de la arquitectura transformer densa de Qwen2.5 con 3.085.938.688 parametros (aproximadamente 3,09 mil millones). El ajuste fino incorpora las etiquetas "cipo", "reinforcement-learning", "retrieval" y "question-answering", lo que sugiere una especializacion hacia tareas de recuperacion de informacion y respuesta a preguntas, aunque la model card del cuantizador no aporta detalles sobre el proceso de entrenamiento ni sobre los datos utilizados.
 
-La informacion publicada es muy limitada: no se especifican licencia, idiomas, pipeline ni detalles del entrenamiento del modelo base. Cualquier evaluacion rigurosa requiere consultar el repositorio original de guosss.
+La relevancia de esta ficha radica en que ofrece un paquete listo para usar en entornos con recursos limitados: los cuantizados van desde 1,4 GB (Q2_K) hasta 6,3 GB (f16), lo que permite ejecutar el modelo en GPUs consumer e incluso en CPU. No obstante, la informacion publicada por el autor del cuantizado es escasa en cuanto a benchmarks, composicion del dataset y detalles del ajuste fino, por lo que muchos apartados de esta ficha deben indicarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B-Instruct) |
-| Parametros totales | 3.000 millones (aproximado, segun modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-3B-Instruct soporta hasta 32.768 tokens, segun documentacion de Qwen) |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el repositorio original) |
+| Arquitectura | Transformer denso (basado en Qwen2.5-3B-Instruct) |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | qwen-research (license: other) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura propia, pero al derivar de Qwen2.5-3B-Instruct hereda el diseno de Qwen2.5: un transformer decoder-only con atencion por cabezas agrupadas (GQA), embeddings rotatorios (RoPE) y normalizacion RMSNorm. El modelo base Qwen2.5-3B-Instruct fue entrenado por Alibaba con un corpus multilingue de varios billones de tokens y posteriormente alineado mediante instrucciones y preferencias humanas.
+El modelo base es un transformer denso derivado de Qwen2.5-3B-Instruct, con 3.085.938.688 parametros. El ajuste fino CIPO anade las etiquetas de reinforcement learning, retrieval y question-answering, lo que apunta a un entrenamiento orientado a tareas de recuperacion y respuesta a preguntas, posiblemente con tecnicas de aprendizaje por refuerzo. Sin embargo, la model card del cuantizador no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO.
 
-El sufijo CIPO indica que guosss aplico un ajuste adicional sobre ese base, pero la model card del repositorio GGUF no detalla la naturaleza de ese ajuste (si es SFT, DPO, un metodo de alineamiento propio u otra tecnica), ni el volumen de datos, ni la composicion del dataset. La conversion a GGUF realizada por mradermacher es una cuantizacion estatica sin modificaciones de arquitectura, generada con herramientas de llama.cpp (se observa `quantize_version: 2` y `output_tensor_quantised: 1` en los metadatos).
+La innovacion principal de este repositorio no esta en el modelo en si, sino en el proceso de cuantizacion estatica realizado por mradermacher, que genera 12 variantes GGUF con distintos niveles de compromiso entre tamano y calidad. El autor indica que los cuantizados ponderados o con imatrix no estan disponibles por el momento, y que los cuantizados IQ suelen ser preferibles a los no-IQ de tamano similar.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones conversacionales, heredadas de Qwen2.5-3B-Instruct.
-- Razonamiento basico y respuesta a preguntas de dominio general.
-- Generacion de codigo y matematicas a nivel de modelo pequeno (3B), con calidad limitada frente a modelos mayores.
-- Soporte multilingue probable (el base Qwen2.5 cubre decenas de idiomas), aunque no confirmado para esta variante CIPO.
-- Capacidad de tool calling y function calling heredada del formato de chat de Qwen2.5-Instruct, no verificada en esta variante.
-- Ejecucion local en CPU y GPU de consumo gracias a las cuantizaciones GGUF.
-- No se documentan capacidades de vision, audio ni modo thinking explicito.
+- Generacion de texto conversacional, heredada de Qwen2.5-3B-Instruct.
+- Respuesta a preguntas (question-answering) como pipeline principal declarado.
+- Recuperacion de informacion (retrieval), segun las etiquetas del modelo.
+- Razonamiento de varios pasos y aprendizaje por refuerzo, segun las etiquetas del ajuste fino.
+- Soporte multilingue limitado: la model card solo declara ingles (en).
+- Capacidades de tool calling y function calling: no disponibles en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: con la cuantizacion Q4_K_M el modelo ocupa aproximadamente 2 GB, lo que permite probar chatbots en un portatil sin GPU dedicada usando llama.cpp u Ollama.
-- Generacion de codigo en entornos con recursos limitados: util para autocompletado o explicacion de fragmentos en editores, aceptando la menor calidad frente a modelos de 7B o superiores.
-- Clasificacion y extraccion de informacion: tareas de etiquetado de texto, resumen extractivo o parsing de documentos donde un modelo de 3B cuantizado a Q5_K_M ofrece un equilibrio razonable entre coste y precision.
-- Educacion y experimentacion: permite a estudiantes ejecutar un modelo instruido en hardware modesto (por ejemplo, una RTX 3060 de 12 GB o incluso CPU) para estudiar comportamiento de LLM.
-- Agentes simples con tool calling: si la variante CIPO conserva el formato de herramientas de Qwen2.5, puede integrarse en pipelines ligeros de automatizacion con llamadas a APIs, siempre validando su fiabilidad.
-- Despliegue en dispositivos perifericos o edge: la version Q2_K o Q3_K_S reduce el peso por debajo de 1,5 GB, apta para entornos con memoria muy restringida donde la precision no es critica.
-- Base para ajuste fino ligero: al ser un modelo pequeno, sirve como punto de partida para LoRA o QLoRA en tareas especificas antes de cuantizar de nuevo a GGUF.
+- Respuesta a preguntas sobre documentacion tecnica: el modelo puede integrarse en un pipeline de retrieval-augmented generation (RAG) para responder consultas sobre manuales y bases de conocimiento, aprovechando su especializacion declarada en question-answering y retrieval.
+- Asistente conversacional local en ingles: con cuantizados Q4_K_M de 2,0 GB, puede desplegarse en un portatil con GPU integrada o CPU para mantener conversaciones multi-turno sin conexion.
+- Clasificacion y extraccion de informacion: su tamano reducido permite procesar lotes de documentos en entornos con recursos limitados para tareas de extraccion de entidades o resumen.
+- Prototipado rapido de agentes: al ser un modelo pequeno y ligero, sirve para validar flujos de agente y razonamiento multi-paso antes de escalar a modelos mayores.
+- Despliegue en dispositivos de borde: la variante Q2_K de 1,4 GB puede ejecutarse en Raspberry Pi o mini-PC para tareas de asistencia basica.
+- Educacion e investigacion: util para experimentar con tecnicas de RL y retrieval en un modelo de 3B sin requerir infraestructura de datacenter.
+- Generacion de codigo basica: aunque no se declara explicitamente, hereda capacidades de Qwen2.5-3B-Instruct para tareas de programacion sencillas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos verificables sobre el rendimiento de la variante CIPO ni comparaciones con el Qwen2.5-3B-Instruct original.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos mas overhead de contexto, aproximada):
-  - Q8_0: ~3,2 GB.
-  - Q6_K: ~2,5 GB.
-  - Q5_K_M: ~2,2 GB.
-  - Q4_K_M: ~1,9 GB.
-  - Q3_K_M: ~1,5 GB.
-  - Q2_K: ~1,2 GB.
-  - F16: ~6 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4/Q5 (GTX 1650, RTX 3050, RTX 4060). Para F16 se recomienda 8 GB o mas (RTX 3060 Ti, RTX 4070). En A100 o H100 el modelo es sobredimensionado para su tamano y solo tendria sentido en despliegues masivos por lotes.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 4 GB o mas, e incluso en CPU con RAM suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, llama-cpp-python; vLLM y TGI no consumen GGUF de forma nativa (requeririan el repositorio original en safetensors).
-- Latencia y throughput: no disponibles. En una RTX 4060 con Q4_K_M se puede esperar un throughput del orden de decenas de tokens por segundo, pero no hay mediciones publicadas para esta variante.
+- VRAM estimada para inferencia (aproximada, segun cuantizacion):
+  - Q2_K: ~1,4 GB
+  - Q3_K_S: ~1,6 GB
+  - Q3_K_M: ~1,7 GB
+  - Q3_K_L: ~1,8 GB
+  - IQ4_XS: ~1,9 GB
+  - Q4_K_S: ~1,9 GB
+  - Q4_K_M: ~2,0 GB
+  - Q5_K_S / Q5_K_M: ~2,3 GB
+  - Q6_K: ~2,6 GB
+  - Q8_0: ~3,4 GB
+  - f16: ~6,3 GB
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para cuantizados Q4; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor comodidad; A100/H100 no son necesarias para este tamano.
+- Cabe en GPU consumer: si, practicamente cualquier GPU moderna con 4-8 GB de VRAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que se recomienda llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| CIPO-Qwen2.5-3B-Instruct-GGUF | ~3B | no disponible | no disponible | GGUF | Variante ajustada de origen incierto |
-| Qwen2.5-3B-Instruct | 3B | 32.768 tokens | Apache 2.0 (Qwen2.5) | safetensors, GGUF | Base oficial de Alibaba, ampliamente validado |
-| Llama 3.2 3B Instruct | 3B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Alternativa de Meta con contexto muy superior |
-| Phi-3.5-mini-instruct | 3,8B | 128.000 tokens | MIT | safetensors, GGUF | Buen rendimiento en razonamiento para su tamano |
+| CIPO-Qwen2.5-3B-Instruct-GGUF | 3,09B | no disponible | qwen-research | GGUF | Ajuste fino con RL y retrieval |
+| Qwen2.5-3B-Instruct (original) | 3,09B | 32.768 tokens (segun documentacion de Qwen) | Apache 2.0 (original) | safetensors, GGUF | Modelo base sin ajuste fino |
+| Llama 3.2 3B Instruct | 3,21B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Alternativa de Meta con contexto mayor |
+| Phi-3.5-mini-instruct | 3,8B | 128.000 tokens | MIT | safetensors, GGUF | Alternativa de Microsoft con licencia permisiva |
 
-La comparativa es orientativa: no hay datos de rendimiento de la variante CIPO que permitan afirmar si mejora o degrada al Qwen2.5-3B-Instruct original.
+La comparativa se basa en caracteristicas generales de modelos de tamano similar; no se dispone de datos de rendimiento comparativo para el modelo CIPO en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Origen y licencia inciertos: no se especifica la licencia del modelo CIPO, lo que impide confirmar si el uso comercial esta permitido. El base Qwen2.5 es Apache 2.0, pero el ajuste adicional podria introducir restricciones no documentadas.
-- Falta de documentacion del ajuste CIPO: se desconoce que datos, metodo y objetivos se usaron, por lo que no se puede evaluar su calidad ni sus sesgos.
-- Riesgo de alucinacion: como todo LLM de 3B, tiende a inventar hechos, especialmente en tareas de conocimiento factual o matematicas complejas.
-- Capacidad limitada por tamano: no es adecuado para razonamiento multi-paso exigente, generacion de codigo en produccion ni tareas que requieran contexto largo, salvo verificacion exhaustiva.
-- Idiomas no confirmados: aunque el base Qwen2.5 es multilingue, el ajuste CIPO podria haber degradado idiomas distintos del ingles o el chino.
-- Cuantizaciones agresivas (Q2_K, Q3_K_S) degradan notablemente la calidad; no se recomiendan para uso en produccion.
-- Sin garantias de soporte: repositorio con 0 descargas y 0 likes en el momento de la consulta, sin mantenimiento conocido.
-- Fecha de creacion futura (2026-12-09) en los metadatos, lo que sugiere posible error de registro o publicacion programada; conviene verificar la integridad del repositorio.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Qwen2.5, puede heredar sesgos del corpus de entrenamiento original.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de 3B parametros, especialmente en tareas de retrieval y QA sin contexto suficiente.
+- Limitaciones de contexto o idioma: la model card solo declara ingles; el soporte de otros idiomas no esta confirmado. La longitud de contexto no se especifica.
+- Restricciones de licencia: la licencia es "qwen-research" (license: other), lo que implica restricciones para uso comercial. Es necesario revisar el archivo LICENSE del repositorio antes de cualquier despliegue en produccion.
+- Caveat importante: la model card del cuantizador no documenta el proceso de ajuste fino, los datos de entrenamiento ni los benchmarks; se recomienda validar el modelo en el caso de uso concreto antes de adoptarlo.
+- Los cuantizados de baja calidad (Q2_K, Q3_K_M) pueden degradar notablemente el rendimiento; se recomienda Q4_K_M o superior para uso practico.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/CIPO-Qwen2.5-3B-Instruct-GGUF
-- Modelo base CIPO: https://huggingface.co/guosss/CIPO-Qwen2.5-3B-Instruct
-- Qwen2.5-3B-Instruct (origen arquitectonico): https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- llama.cpp (herramienta de cuantizacion): https://github.com/ggerganov/llama.cpp
+- Repositorio Hugging Face del cuantizado: https://huggingface.co/mradermacher/CIPO-Qwen2.5-3B-Instruct-GGUF
+- Modelo base: https://huggingface.co/guosss/CIPO-Qwen2.5-3B-Instruct
+- Pagina de resumen del modelo en mradermacher: https://hf.tst.eu/model#CIPO-Qwen2.5-3B-Instruct-GGUF
+- Repositorio de solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- README de referencia de TheBloke sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizados de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Reflexiones de Artefact2 sobre cuantizados: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- GitHub de mradermacher: https://github.com/mradermacher

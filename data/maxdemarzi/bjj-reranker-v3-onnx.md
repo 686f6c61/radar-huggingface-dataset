@@ -2,99 +2,104 @@
 
 ## Resumen
 
-`maxdemarzi/bjj-reranker-v3-onnx` es un re-ranker de tipo cross-encoder especializado en dominios de Brazilian Jiu-Jitsu (BJJ), desarrollado por maxdemarzi como parte del proyecto `bjj-coach`. Se trata de un ajuste fino del modelo base `BAAI/bge-reranker-base` (278M parametros, arquitectura XLM-RoBERTa) sobre un conjunto de 4.076 tripletas verificadas de BJJ con negativos duros, y exportado a formato ONNX (opset 17) para inferencia en CPU sin dependencia de PyTorch. Su proposito es reordenar candidatos recuperados por un motor de busqueda previo, distinguiendo entre tecnicas, posiciones y transiciones de BJJ que son lexica y semanticamente muy proximas.
+BJJ Cross-Encoder Re-Ranker v3.4 es un modelo de reordenación (reranking) de tipo cross-encoder especializado en el dominio del jiu-jitsu brasileño (BJJ). Lo desarrolla Max DeMarzi (usuario `maxdemarzi` en Hugging Face) y parte de `BAAI/bge-reranker-base`, un transformer de 278 millones de parámetros basado en la arquitectura XLM-RoBERTa. El modelo resuelve un problema concreto: mejorar la precisión de la recuperación de fragmentos documentales en un corpus técnico de BJJ, donde la terminología específica (posiciones, sumisiones, transiciones) genera ambigüedad semántica que los rerankers genéricos no resuelven bien.
 
-El modelo resuelve un problema concreto: los re-rankers genericos confunden terminos tecnicos del dominio (por ejemplo, `half-butterfly` frente a `butterfly-guard`, o `darce-choke` frente a `anaconda-choke`) porque carecen de la granularidad mecanica necesaria. El ajuste fino con negativos duros especificos del dominio mejora la discriminacion en tareas de recuperacion de citas y demostraciones visuales dentro de una aplicacion de entrenamiento asistida por IA.
+El autor lo ha ajustado sobre 4.346 tripletas verificadas de cinco vías con negativos duros, compuestas por 3.596 tripletas de citas de guías con contexto de lección y capítulo, 450 tripletas de demostraciones visuales con keyframes y 300 tripletas de taxonomía desambiguada (por ejemplo, `cow-catcher` frente a `knee-tap`, o `half-butterfly` frente a `butterfly-guard`). El resultado se distribuye en formato ONNX, tanto en FP32 (1,06 GB) como en UINT8 cuantizado dinámicamente (266 MB, 4 veces más pequeño), lo que permite inferencia en CPU sin dependencia de PyTorch.
 
-Es relevante ahora porque demuestra un patron reproducible de adaptacion de dominio sobre un re-ranker pequeno y desplegable en CPU, con una mejora medible en metricas de ranking (MRR@10 +0,0525, Recall@1 +10 puntos) sobre el modelo base, y porque el formato ONNX permite integrarlo en servicios ligeros sin infraestructura GPU.
+Su relevancia actual es doble: por un lado, demuestra un patrón de adaptación de dominio muy económico (fine-tuning de un reranker pequeño para un vertical concreto); por otro, la exportación a ONNX con cuantización INT8 lo convierte en una pieza desplegable en entornos sin GPU, algo habitual en aplicaciones de nicho donde el coste de infraestructura es determinante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en XLM-RoBERTa (heredada de `BAAI/bge-reranker-base`) |
-| Parametros totales | 278M |
+| Arquitectura | Cross-encoder basado en XLM-RoBERTa (transformer) |
+| Parametros totales | 278 millones (modelo base `BAAI/bge-reranker-base`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 384 tokens (`max_length=384` en la exportacion ONNX, ejes dinamicos) |
-| Tipos de cuantizacion | No disponible (el repo se distribuye en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | `max_length=384` en la exportación ONNX (eje dinámico de secuencia) |
+| Tipos de cuantizacion | FP32 (`model.onnx`, 1,06 GB) y UINT8 dinámica (`model_int8.onnx`, 266 MB) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17), con tokenizer de Hugging Face `tokenizers` |
+| Formato de pesos | ONNX (FP32 e INT8 dinámico) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en la arquitectura XLM-RoBERTa del re-ranker `BAAI/bge-reranker-base`, con 278M parametros. Recibe un par (consulta, documento) y produce una puntuacion de relevancia directamente, a diferencia de los bi-encoders que generan embeddings independientes. La exportacion a ONNX utiliza ejes dinamicos en `batch_size` y `sequence_length`, con `max_length=384`, y se sirve mediante `onnxruntime` con `CPUExecutionProvider` y el tokenizer de Hugging Face.
+El modelo es un cross-encoder: recibe un par (consulta, documento) y produce una puntuación de relevancia, a diferencia de los bi-encoders que generan embeddings independientes. Se construye sobre `BAAI/bge-reranker-base`, un XLM-RoBERTa de 278 millones de parámetros, y se exporta a ONNX con ejes dinámicos en `batch_size` y `sequence`, con una longitud máxima de 384 tokens. La inferencia se sirve con `onnxruntime` usando `CPUExecutionProvider` y preferencia automática por el modelo INT8.
 
-El ajuste fino se realizo sobre 4.076 tripletas verificadas de BJJ con negativos duros, compuestas por 3.526 tripletas de citas de guias, 350 tripletas de keyframes de demostracion visual y 200 tripletas de taxonomia recien desambiguadas (incluyendo pares como `half-butterfly` frente a `butterfly-guard`, `ouchi-gari`, `osoto-gari`, `bridge-and-roll`, `von-flue-choke` y `paper-cutter-choke`). La funcion de perdida combina un objetivo listwise InfoNCE de 5 vias (tau = 0,5) con una perdida pairwise de margen ranking (m = 1,0, alpha = 0,5). Los negativos duros se construyeron a partir de segmentos adyacentes del mismo instructor sin el micro-ajuste mecanico especifico, confusores de posicion hermana, confusores de rol opuesto (escape del defensor frente a finalizacion del atacante) y solapamiento lexico sin senales mecanicas accionables.
+El entrenamiento combina dos objetivos: una pérdida InfoNCE listwise de cinco vías con temperatura τ = 0,7 y una pérdida de ranking por márgenes pairwise con margen m = 1,25 y peso α = 0,25. El corpus de ajuste son 4.346 tripletas de cinco vías con negativos duros, divididas en 3.596 tripletas de citas de guías (con contexto de lección y capítulo antepuesto y deduplicación de párrafos co-positivos), 450 tripletas de demostraciones visuales con keyframes y 300 tripletas de taxonomía desambiguada que cubren términos como `cow-catcher`, `knee-tap`, `whizzer`, `body-lock`, `front-headlock`, `half-butterfly` frente a `butterfly-guard`, `ouchi-gari`, `osoto-gari`, `bridge-and-roll`, `von-flue-choke` y `paper-cutter-choke`. La innovación técnica principal es la inclusión de contexto antepuesto (lección, capítulo y cita textual) para desambiguar fragmentos que, aislados, serían indistinguibles.
 
 ## Capacidades
 
-- Re-ranking de pares (consulta, documento) para recuperacion de informacion en el dominio de BJJ.
-- Discriminacion fina entre tecnicas, posiciones y transiciones con alta similitud lexica y semantica.
-- Puntuacion de relevancia para citas de guias de instruccion y keyframes de demostracion visual.
-- Distincion entre roles (atacante frente a defensor) en descripciones de tecnicas.
-- Inferencia en CPU sin PyTorch mediante ONNX Runtime.
-- Soporte de lotes con ejes dinamicos en `batch_size` y `sequence_length`.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo de ranking, no generativo.
-- Capacidad multilingue limitada al ingles.
+- Reordenación de pares consulta-documento con puntuación de relevancia calibrada para el dominio BJJ.
+- Desambiguación de terminología técnica específica de jiu-jitsu brasileño (posiciones, sumisiones, barridos, transiciones).
+- Manejo de contexto documental antepuesto: lección, capítulo y citas en bloque dentro del propio fragmento.
+- Procesamiento de descripciones de demostraciones visuales mediante keyframes.
+- Inferencia en CPU sin PyTorch gracias a la exportación ONNX.
+- Cuantización INT8 con degradación mínima (las métricas reportadas corresponden a la versión ONNX + INT8).
+- Idioma: únicamente inglés; no se documenta soporte multilingüe.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso; es un modelo de ranking, no generativo.
 
 ## Casos de uso
 
-- Busqueda semantica en una aplicacion de entrenamiento de BJJ: el modelo reordena los resultados recuperados por un motor de embeddings previo, priorizando la tecnica exacta solicitada frente a variantes lexicamente proximas, gracias a su entrenamiento con negativos duros de posicion hermana.
-- Asistente de instruccion con citas verificadas: al integrarse en `embed/server.py` del proyecto `bjj-coach`, permite que las respuestas del asistente citen segmentos concretos de guias con mayor precision (Recall@1 del 78% frente al 68% del base).
-- Recuperacion de demostraciones visuales: los 350 tripletas de keyframes permiten al modelo puntuar fotogramas de video como relevantes para una consulta mecanica concreta, util en herramientas de analisis de tecnica.
-- Desambiguacion de taxonomia en bases de conocimiento: el modelo distingue pares como `half-butterfly` frente a `butterfly-guard` o `darce-choke` frente a `anaconda-choke`, adecuado para normalizar ontologias de artes marciales.
-- Despliegue en entornos sin GPU: al exportarse a ONNX con `CPUExecutionProvider`, puede servirse en contenedores ligeros o dispositivos de borde dentro de una aplicacion web de coaching.
-- Filtrado de resultados en un pipeline RAG especializado: como segunda etapa de ranking sobre los candidatos de un retriever, mejora la precision del contexto entregado a un LLM generativo en un dominio tecnico acotado.
-- Evaluacion de calidad de anotaciones: el modelo puede puntuar pares (consulta, anotacion) para detectar descripciones ambiguas o mal etiquetadas en un corpus de BJJ.
+- Búsqueda semántica en una base de conocimiento de BJJ: tras una recuperación inicial con un bi-encoder, el reranker reordena los 10-50 candidatos y coloca en primera posición el fragmento correcto, con un Recall@1 del 95,6 % en los pools de evaluación del autor.
+- Asistente conversacional de entrenamiento: integrado en un chatbot que responde dudas técnicas ("¿cómo se defiende un triangle desde la guardia cerrada?"), el modelo selecciona el pasaje más relevante del corpus antes de que un LLM genere la respuesta.
+- Desambiguación de nomenclatura en taxonomías de técnicas: distingue términos que comparten léxico parcial (`half-butterfly` frente a `butterfly-guard`, `ouchi-gari` frente a `osoto-gari`), útil en glosarios y sistemas de etiquetado.
+- Indexación de contenido audiovisual: las tripletas de keyframes permiten puntuar descripciones de fotogramas clave de demostraciones y enlazarlas con la lección textual correspondiente.
+- Despliegue en entornos sin GPU: gracias al modelo INT8 de 266 MB, puede ejecutarse en contenedores CPU de bajo coste o en hardware de borde, con `onnxruntime` como única dependencia de inferencia.
+- Filtrado de resultados en un motor de búsqueda vertical: como segunda etapa de un pipeline de recuperación en una web o aplicación de contenido marcial, reduciendo falsos positivos del primer nivel.
+- Evaluación de calidad de un corpus documental: el reranker puede usarse para detectar fragmentos mal etiquetados o duplicados semánticos en una base de datos de técnicas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 250 tripletas 5-way reservadas (`data/reranker_v3_eval_report.json`):
+Evaluación sobre 250 pools retenidos de 10 candidatos (`data/reranker_v3_eval_report.json`), comparando con el modelo base:
 
-| Metrica | Baseline (`BAAI/bge-reranker-base`) | `bjj-reranker-v3.1` (ONNX) | Delta |
+| Metrica | Baseline (`BAAI/bge-reranker-base`) | `bjj-reranker-v3.4` (ONNX + INT8) | Delta |
 |---|---|---|---|
-| MRR@10 | 0,8224 | 0,8749 | +0,0525 |
-| Recall@1 | 68,0% | 78,0% | +10,0% |
-| Recall@3 | 93,6% | 97,6% | +4,0% |
-| Recall@6 | 99,2% | 99,2% | 0,0% |
+| MRR@10 | 0,8217 | 0,9780 | +0,1563 |
+| Recall@1 | 67,2 % | 95,6 % | +28,4 % |
+| Recall@3 | 94,0 % | 100,0 % | +6,0 % |
+| Recall@6 | 99,6 % | 100,0 % | +0,4 % |
+| Mean Rank | 1,44 | 1,04 | -0,40 |
 
-No se han publicado resultados en benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo es un re-ranker de dominio y no un modelo generativo.
+No se han publicado resultados en benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible; el modelo no está orientado a esas tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo esta disenado para CPU mediante ONNX Runtime (`CPUExecutionProvider`).
-- GPU recomendadas: no aplica; cualquier GPU compatible con ONNX Runtime CUDA podria usarse, pero no se documenta.
-- Cabe en GPU de consumo: si, aunque el caso de uso previsto es CPU. El repo ocupa 1,1 GB, lo que sugiere pesos en precision completa o mixta.
-- Opciones de despliegue: `onnxruntime` (CPU o CUDA), con tokenizer de Hugging Face `tokenizers`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un cross-encoder de ranking).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no requiere GPU; el modelo está pensado para inferencia en CPU con `onnxruntime`.
+- Modelo FP32: 1,06 GB en disco; pico de memoria en CPU del orden de 1,5-2 GB según lote y longitud de secuencia.
+- Modelo INT8: 266 MB en disco; pico de memoria en CPU del orden de 500 MB-1 GB.
+- GPU recomendadas: no se documentan; cualquier GPU compatible con ONNX Runtime (por ejemplo, A100, H100, RTX 4090) podría usarse con `CUDAExecutionProvider`, pero el autor solo valida `CPUExecutionProvider`.
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU; el caso de uso declarado es CPU.
+- Opciones de despliegue: `onnxruntime` (Python), servidor propio del autor (`embed/server.py` en el repositorio `maxdemarzi/bjj-coach`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Formato |
 |---|---|---|---|---|---|
-| `maxdemarzi/bjj-reranker-v3-onnx` | 278M | 384 tokens | Apache 2.0 | ONNX | Cross-encoder especializado en BJJ |
-| `BAAI/bge-reranker-base` | 278M | 512 tokens (tipico en el base) | MIT (segun el modelo original) | safetensors / PyTorch | Cross-encoder generico multilingue |
-| `BAAI/bge-reranker-large` | 560M | 512 tokens (tipico) | MIT (segun el modelo original) | safetensors / PyTorch | Cross-encoder generico de mayor tamano |
-| `cross-encoder/ms-marco-MiniLM-L-6-v2` | ~22M | 512 tokens | Apache 2.0 | PyTorch | Cross-encoder ligero para MS MARCO |
+| `maxdemarzi/bjj-reranker-v3-onnx` | 278 M | 384 tokens | BJJ (inglés) | Apache 2.0 | ONNX FP32/INT8 |
+| `BAAI/bge-reranker-base` | 278 M | 512 tokens (típico) | General multilingüe | MIT | Safetensors/PyTorch |
+| `BAAI/bge-reranker-large` | 560 M | 512 tokens (típico) | General multilingüe | MIT | Safetensors/PyTorch |
+| `cross-encoder/ms-marco-MiniLM-L-6-v2` | 22 M | 512 tokens | General (MS MARCO) | Apache 2.0 | PyTorch/ONNX |
 
-La comparativa se limita a la familia de re-rankers cross-encoder; el modelo de maxdemarzi se diferencia por su especializacion de dominio y su empaquetado ONNX para CPU, no por tamano o contexto. Los datos de contexto del modelo base y de los alternativos no se detallan en la informacion proporcionada y se indican como valores tipicos de la familia, no verificados en esta ficha.
+El modelo de este análisis sacrifica cobertura multilingüe y generalidad a cambio de una mejora sustancial en su vertical: +28,4 puntos de Recall@1 frente a su propio modelo base en los pools de evaluación del autor. Frente a alternativas genéricas más pequeñas como `ms-marco-MiniLM-L-6-v2`, la comparación directa no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: entrenado exclusivamente para BJJ; su rendimiento fuera de ese dominio no esta evaluado y probablemente sea inferior al del modelo base.
-- Solo ingles: el modelo declara `en` como unico idioma soportado, pese a que XLM-RoBERTa es multilingue en origen; el ajuste fino puede haber degradado el rendimiento en otros idiomas.
-- Contexto limitado a 384 tokens: pares mas largos se truncan, lo que puede perder informacion mecanica relevante en documentos extensos.
-- Riesgo de sobreajuste a los negativos duros del conjunto de entrenamiento: la mejora en Recall@1 no se traduce en Recall@6 (sin cambio), lo que sugiere que la ganancia se concentra en la cabeza del ranking.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento; solo puntua pares.
-- Sin datos de sesgo: no se documentan evaluaciones de sesgo, robustez adversarial ni calibracion de puntuaciones.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base `BAAI/bge-reranker-base` tiene su propia licencia que conviene verificar antes de redistribuir.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- El nombre del modelo en el repo (`v3-onnx`) y en la model card (`v3.1`) difiere; conviene confirmar la version exacta antes de integrarlo en produccion.
+- Especialización extrema: el modelo solo está ajustado para contenido de BJJ en inglés; su rendimiento fuera de ese dominio no está evaluado y probablemente sea inferior al de un reranker genérico.
+- Evaluación limitada: las métricas provienen de 250 pools retenidos del propio autor, no de un benchmark independiente; el tamaño y la composición del conjunto de evaluación no están detallados más allá de "10 candidatos por pool".
+- Sesgo de dominio: el corpus de entrenamiento procede de guías y demostraciones concretas, por lo que puede favorecer el vocabulario y el estilo de esas fuentes.
+- Riesgo de falsos positivos en términos léxicamente próximos no cubiertos por las 300 tripletas de desambiguación.
+- Idioma único: no soporta consultas ni documentos en castellano; requiere traducción previa o un modelo multilingüe.
+- Longitud de contexto limitada a 384 tokens; documentos más largos deben truncarse o dividirse, con posible pérdida de señal.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `BAAI/bge-reranker-base` (MIT) y de los datasets de entrenamiento, cuyos términos no se detallan.
+- Sin datos de latencia ni throughput publicados; el rendimiento en producción debe medirse en el hardware objetivo.
+- Cero descargas y cero likes en el momento de la consulta: no hay validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/maxdemarzi/bjj-reranker-v3-onnx
+- Modelo en Hugging Face: https://huggingface.co/maxdemarzi/bjj-reranker-v3-onnx
 - Modelo base: https://huggingface.co/BAAI/bge-reranker-base
+- Dataset de evaluación: https://huggingface.co/datasets/maxdemarzi/bjj-bench-500
+- Dataset de evaluación: https://huggingface.co/datasets/maxdemarzi/bjj-bench-250
 - Repositorio del proyecto: https://github.com/maxdemarzi/bjj-coach
-- Informe de evaluacion referenciado: `data/reranker_v3_eval_report.json` (dentro del repositorio del proyecto)
+- Servidor de inferencia: `embed/server.py` dentro del repositorio anterior

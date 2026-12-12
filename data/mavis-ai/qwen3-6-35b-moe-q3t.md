@@ -2,90 +2,99 @@
 
 ## Resumen
 
-Qwen3.6-35B-MoE-Q3T es una compilación cuantizada del checkpoint oficial Qwen3.6-35B-A3B, un modelo multimodal de tipo Mixture of Experts desarrollado por Qwen (Alibaba). La cuantización la ha realizado el colectivo mavis-ai, que redistribuye el resultado bajo licencia Apache 2.0 sin reclamar autoría sobre el modelo subyacente. No se trata de un fine-tune: es una derivación puramente de pesos, sin datos de calibración ni entrenamiento de ningún tipo, generada a partir de la revisión `995ad96eacd98c81ed38be0c5b274b04031597b0`.
+mavis-ai/Qwen3.6-35B-MoE-Q3T es una cuantizacion derivada de Qwen3.6-35B-A3B, el modelo multimodal de mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba. El repositorio lo publica mavis-ai como build Q3T especificamente optimizado para R.E.V.I.S., un sistema cognitivo local para IA multiagente sobre Apple silicon. No se trata de un fine-tune: no se ha aplicado entrenamiento de ningun tipo, sino una receta de cuantizacion sin datos (data-free) que preserva los pesos del checkpoint original bajo licencia Apache 2.0.
 
-El modelo base presenta 40 capas, tamaño oculto de 2048, 256 expertos enrutados con 8 activos más un experto compartido, y una ventana de contexto de 262.144 tokens. Acepta texto, imágenes y vídeo como entrada. La particularidad de esta compilación es su formato Q3T, que combina expertos enrutados codificados con trellis a 3 bits (K3) con el resto de capas densas en affine de 6 bits (N6), logrando un peso total de 15,15 GB decimales (14,1 GiB) e incorporando borradores de decodificación especulativa (MTP y DFlash) en cuantización de 8 bits.
+El modelo base es un transformer MoE multimodal con 40 capas, tamano oculto de 2048, 256 expertos enrutados con 8 activos mas un experto compartido, y una longitud de contexto de 262.144 tokens. Acepta texto, imagenes y video como entrada. La build Q3T aplica codificacion trellis de 3 bits a los expertos enrutados y cuantizacion afina de 6 bits al resto de proyecciones lineales, manteniendo en BF16 los routers, las puertas de seleccion, las proyecciones de attention lineal y el tower de vision.
 
-La relevancia de esta ficha radica en que el modelo no es ejecutable en los runners habituales: los expertos enrutados se almacenan como tensores trellis (`.trellis`, `.suh`, `.svh`) que requieren kernels de decodificación específicos, disponibles únicamente en el motor de inferencia propietario R.E.V.I.S. v1.3.4 o superior. Esto lo convierte en una pieza de ecosistema cerrado orientado a Apple Silicon, y es un dato crítico para cualquier evaluación de despliegue en producción.
+La relevancia de esta ficha radica en que ilustra un caso poco habitual: una cuantizacion de 3 bits por peso en los expertos que solo es ejecutable en un motor de inferencia propietario (R.E.V.I.S. v1.3.4 o superior), con drafters de decodificacion especulativa empaquetados (MTP y DFlash). El resultado es un paquete de 15,15 GB que no funciona en mlx-lm, mlx-vlm, transformers ni vLLM, lo que limita drasticamente su portabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen3_5_moe), 40 capas, hidden size 2048, 256 expertos enrutados con 8 activos + 1 experto compartido |
-| Parametros totales | 9.013.368.176 (pesos almacenados en safetensors); el modelo base se denomina 35B-A3B |
-| Parametros activos | 8 de 256 expertos enrutados por token, mas el experto compartido (A3B) |
+| Arquitectura | Transformer MoE multimodal (qwen3_5_moe), 40 capas, hidden size 2048, 256 expertos enrutados con 8 activos + 1 compartido, attention lineal hibrida |
+| Parametros totales | 9.013.368.176 (segun safetensors del repo); el modelo base declara 35B-A3B en su denominacion |
+| Parametros activos | 8 expertos enrutados + 1 compartido por token (A3B en el nombre del modelo base) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q3T: expertos enrutados en trellis 3 bits (K3, tiles 16x16, codebook MCG, rotacion Hadamard de 128 puntos); capas densas, atencion, experto compartido, embeddings y LM head en affine 6 bits (g64); routers, gates y torre de vision en BF16; KV cache en 8 bits en runtime |
+| Tipos de cuantizacion | Q3T: expertos enrutados a 3 bits (trellis K3, codebook MCG, tile 16x16, rotacion Hadamard de 128 puntos); densas/attention/shared expert/embeddings/LM head a 6 bits afines (g64); routers y vision tower en BF16; KV cache en 8 bits en runtime |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (core + 8 shards de expertos), con manifiestos JSON auxiliares; requiere motor R.E.V.I.S. |
+| Formato de pesos | safetensors (1 archivo core + 8 archivos de expertos), con tensores trellis (.trellis, .suh, .svh) que requieren decodificador propio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de tipo Mixture of Experts con atención híbrida (atención completa y linear-attention, a juzgar por las proyecciones `in_proj_a`/`in_proj_b` que se mantienen en BF16). Cada token activa 8 de los 256 expertos enrutados más un experto compartido, lo que da lugar a la designación A3B del checkpoint original. La torre de visión procesa imágenes y vídeo, y el pipeline declarado es image-text-to-text.
+El modelo base Qwen3.6-35B-A3B es un transformer MoE multimodal con 40 capas y hidden size de 2048. Cada capa contiene 256 expertos enrutados de los que se activan 8 por token, mas un experto compartido siempre activo. La arquitectura incorpora mecanismos de attention lineal hibridos (con proyecciones in_proj_a e in_proj_b que se mantienen en BF16) y un tower de vision completo tambien en BF16. El contexto alcanza los 262.144 tokens.
 
-Esta compilación concreta no aplica entrenamiento alguno: es una cuantización data-free. Los expertos enrutados se codifican con trellis de 3 bits minimizando el MSE de los pesos rotados, sin conjunto de calibración, sin redondeo Hessian, sin importance matrix y sin QAT. El resto de tensores lineales se cuantizan con `mx.quantize` (redondeo al más cercano) a 6 bits con grupo 64. Los routers y capas de selección se conservan en BF16 porque la decisión top-k es discontinua y no admite cuantización sin degradar la selección de expertos. La compilación incluye además tres borradores de decodificación especulativa: un drafter MTP de 8 bits con su `ProposalHead`, y un drafter de bloques DFlash de 8 bits, que suman 1,60 GB adicionales.
+Esta build Q3T no entrena nada: es una conversion data-free del checkpoint oficial (revision 995ad96eacd98c81ed38be0c5b274b04031597b0). Los expertos enrutados se codifican con trellis de 3 bits por peso mediante minimizacion del MSE sobre pesos rotados, sin conjunto de calibracion, sin redondeo tipo Hessian, sin importance matrix y sin quantizacion-aware training. El resto de proyecciones lineales se cuantiza a 6 bits afines con grupo 64 usando mx.quantize (round to nearest). Los routers, las puertas de seleccion y las proyecciones de attention lineal se conservan en BF16 porque la seleccion top-k es una decision discontinua que no tolera cuantizacion. El paquete incluye ademas tres drafters para decodificacion especulativa: MTP Draft-Q8 (0,91 GB), su ProposalHead (0,22 GB) y DFlash-Q8 (0,44 GB).
 
 ## Capacidades
 
-- Generación de texto conversacional con contexto largo de hasta 262.144 tokens.
-- Razonamiento multi-paso y descomposición de tareas complejas.
-- Procesamiento de imágenes y vídeo como entrada (pipeline image-text-to-text).
-- Capacidades de código y matemáticas heredadas del modelo base Qwen3.6.
-- Soporte de tool calling y function calling, presumiblemente heredado del modelo base (no confirmado explícitamente en la model card de esta compilación).
-- Modo de decodificación especulativa con borradores MTP y DFlash integrados, que acelera la generación en el motor R.E.V.I.S.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Etiquetas think para modo de razonamiento: no confirmado en esta compilación, aunque es habitual en la familia Qwen3.
+- Generacion de texto y razonamiento multi-turno con ventana de 262.144 tokens.
+- Entrada multimodal: texto, imagenes y video (pipeline image-text-to-text).
+- Generacion de codigo y resolucion de problemas matematicos heredados del modelo base.
+- Soporte de tool calling y function calling propio de la familia Qwen3.6.
+- Razonamiento agente multi-paso, con modo thinking (etiquetas think) segun la model card del modelo base.
+- Capacidades multilingues: no se detallan idiomas en la informacion disponible.
+- Decodificacion especulativa integrada mediante drafters MTP y DFlash, que aceleran la generacion en el motor R.E.V.I.S.
+- Vision tower en BF16, lo que preserva la calidad de percepcion visual sin degradacion por cuantizacion.
 
 ## Casos de uso
 
-- Asistente local en Mac con razonamiento multi-agente: el modelo está diseñado para R.E.V.I.S., un "Cognitive OS" local para IA multi-agéntica en Apple Silicon, donde su ventana de 262.144 tokens permite mantener el estado de varios agentes y herramientas en un único contexto.
-- Análisis de documentos técnicos largos con imágenes: la combinación de contexto extendido y torre de visión permite procesar manuales, papers o informes con figuras en una sola pasada, algo útil para investigación y auditoría documental.
-- Generación de código asistida en local: el modelo base Qwen3.6 tiene capacidades de código; en esta compilación se puede integrar en flujos de desarrollo sobre Mac sin enviar código a la nube, siempre que se use el motor R.E.V.I.S.
-- Procesamiento de vídeo para descripción y resumen: el pipeline image-text-to-text acepta vídeo, lo que habilita tareas de captioning, resumen de reuniones grabadas o extracción de información de clips.
-- Prototipado de agentes con tool calling: la decodificación especulativa con MTP y DFlash reduce la latencia de generación en el motor R.E.V.I.S., lo que hace viable iterar sobre pipelines de agentes que encadenan muchas llamadas cortas.
-- Investigación sobre cuantización extrema: el formato Q3T (trellis 3 bits en expertos) es un caso de estudio para quienes investigan compresión data-free de MoE y decodificación especulativa en hardware de consumo Apple.
+- Asistente cognitivo local en Mac: el paquete esta disenado para R.E.V.I.S. v1.3.4+, un sistema operativo cognitivo multiagente que corre integramente en Apple silicon; el modelo actua como nucleo de razonamiento y vision del sistema.
+- Analisis de documentos tecnicos largos: con 262.144 tokens de contexto puede ingerir manuales, papers o bases de codigo completas en una sola pasada y responder preguntas cruzadas sobre ellos.
+- Procesamiento de video e imagen en local: el tower de vision en BF16 permite describir, resumir o extraer informacion de fotogramas y capturas sin enviar datos a la nube, util en entornos con requisitos de privacidad.
+- Agente de codigo en estaciones de trabajo Apple: integrado en flujos de edicion y refactorizacion mediante tool calling, con la decodificacion especulativa reduciendo la latencia percibida en autocompletado.
+- Automatizacion de soporte tecnico multi-turno: la ventana larga permite mantener historiales extensos de incidencias y documentacion adjunta sin truncar contexto.
+- Investigacion sobre cuantizacion extrema: el repo documenta KLD frente a BF16 sobre 17.877 posiciones, lo que lo convierte en material de estudio para evaluar el impacto de 3 bits en expertos MoE.
+- Prototipado de sistemas multiagente: los drafters MTP y DFlash empaquetados permiten experimentar con decodificacion especulativa en pipelines de agentes que encadenan llamadas.
 
 ## Benchmarks y rendimiento
 
-La model card menciona una tabla de distancias de distribución next-token (KLD frente a BF16) sobre 48 documentos y 17.877 posiciones puntuadas, con estratos WikiText-2, documentos técnicos y respuestas propias del modelo, pero el contenido de la tabla está truncado en la información disponible. No se han publicado resultados completos de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+La model card incluye una evaluacion parcial de distancia de distribucion next-token (KLD frente a BF16) sobre 48 documentos y 17.877 posiciones puntuadas en tres estratos (WikiText-2, documentos tecnicos y respuestas propias del modelo), con vocabulario completo y KV cache emulado a 8 bits. El texto proporcionado se interrumpe antes de exponer los valores numericos de KLD, por lo que no es posible reproducir la tabla.
+
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| KLD vs BF16 (next-token) | no disponible (dato truncado en la informacion) | 48 documentos, 17.877 posiciones, 3 estratos |
+| MMLU | no disponible | no publicado en la informacion |
+| HumanEval | no disponible | no publicado en la informacion |
+| GSM8K | no disponible | no publicado en la informacion |
+
+No se han publicado resultados de benchmarks completos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/espacio en disco: 15,15 GB decimales (14,1 GiB) para los pesos principales, más 1,60 GB de borradores, total aproximado de 16,7 GB de repositorio.
-- Hardware objetivo: Apple Silicon (el tag `apple-silicon` y el motor R.E.V.I.S. lo confirman). No hay soporte declarado para CUDA.
-- GPU recomendadas: no disponible; el modelo no se ejecuta en vLLM, transformers, mlx-lm ni mlx-vlm.
-- Cabe en consumer hardware Apple: sí, siempre que el equipo tenga memoria unificada suficiente (16,7 GB de pesos más KV cache en 8 bits y overhead del runtime; se recomienda al menos 32 GB de memoria unificada para contexto largo).
-- Opciones de despliegue: exclusivamente R.E.V.I.S. v1.3.4 o superior, que aporta los kernels de decodificación trellis.
-- Latencia y throughput: no disponibles; la decodificación especulativa con MTP y DFlash está pensada para reducir latencia, pero no se publican cifras.
+- VRAM/almacenamiento: los pesos ocupan 15,15 GB decimales (14,1 GiB); con drafters el paquete ronda los 16,7 GB de repo.
+- Memoria unificada: disenado para Apple silicon; se recomienda un Mac con al menos 24-32 GB de memoria unificada para cargar pesos, KV cache a 8 bits y overhead del motor.
+- GPU dedicadas: no hay soporte documentado para CUDA; el modelo no corre en vLLM, transformers, mlx-lm ni mlx-vlm.
+- Consumer GPU: no aplica en el estado actual, al requerir los kernels trellis del motor R.E.V.I.S.
+- Opciones de despliegue: exclusivamente R.E.V.I.S. v1.3.4 o superior en macOS sobre Apple silicon.
+- Latencia y throughput: no disponibles; la decodificacion especulativa con MTP y DFlash deberia reducir la latencia frente a decodificacion autoregresiva pura, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Ejecutable en |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Portabilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-MoE-Q3T (este) | 9,01B almacenados (base 35B-A3B) | 262.144 | Q3T trellis + affine 6 bits | Apache 2.0 | Solo R.E.V.I.S. |
-| Qwen3.6-35B-A3B (base) | 35B totales, 3B activos | 262.144 | BF16 | Apache 2.0 | transformers, vLLM, etc. |
-| Alternativas cuantizadas estándar de la familia Qwen3.6 | variable | 262.144 | GGUF/AWQ/GPTQ | Apache 2.0 | llama.cpp, vLLM, etc. |
+| mavis-ai/Qwen3.6-35B-MoE-Q3T | 9,01B en safetensors (base 35B-A3B) | 262.144 | Q3T trellis 3 bits + 6 bits afines | Apache 2.0 | Solo R.E.V.I.S. en Apple silicon |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B totales, 3B activos | 262.144 | BF16 | Apache 2.0 | transformers, vLLM, mlx, etc. |
+| Otras builds Q4T/Q5T de la familia | mismos parametros | 262.144 | K4+N6 / K5+N8 | Apache 2.0 | Solo R.E.V.I.S. |
 
-No se dispone de datos de rendimiento comparativo publicados en la información proporcionada para establecer una comparación cuantitativa con alternativas.
+La comparativa con alternativas de otros fabricantes (por ejemplo, modelos MoE de 30-40B con contexto largo) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: no funciona en mlx-lm, mlx-vlm, transformers ni vLLM. Solo se ejecuta en R.E.V.I.S. v1.3.4 o superior, lo que limita gravemente su portabilidad y su uso en infraestructura estándar.
-- La cuantización es data-free, sin calibración ni QAT: la degradación respecto a BF16 no está cuantificada en la información disponible (la tabla de KLD está truncada).
-- El flag `runtime_forward_verified: false` del manifiesto indica que la conversión verificó los pesos efectivos, no una pasada forward real en el motor; conviene validar el comportamiento antes de usarlo en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje, no mitigado específicamente en esta compilación.
-- Sesgos conocidos del modelo base no documentados en esta model card.
-- Idiomas soportados no declarados; no se puede asumir cobertura multilingüe sin verificación.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de un runtime propietario (R.E.V.I.S.) cuyo licenciamiento y condiciones deben revisarse por separado.
-- El modelo se distribuye sin garantías y el autor de la cuantización declina cualquier responsabilidad sobre el modelo subyacente.
+- Portabilidad nula fuera de R.E.V.I.S.: los expertos en trellis requieren kernels propios; mlx-lm, mlx-vlm, transformers y vLLM no pueden ejecutarlo.
+- Cuantizacion extrema sin calibracion: 3 bits por peso en los expertos puede degradar tareas sensibles al detalle numerico o a la fidelidad de codigo; la propia model card solo reporta KLD, no benchmarks de tarea.
+- Riesgo de alucinacion: inherente al modelo base y potencialmente amplificado por la cuantizacion; no se documentan evaluaciones de factualidad.
+- Idiomas: no se especifican los idiomas soportados en esta build.
+- Licencia: Apache 2.0 permite uso comercial, pero los derechos del modelo subyacente siguen siendo de Qwen/Alibaba; mavis-ai declara no reclamar propiedad.
+- Caveat de produccion: el flag runtime_forward_verified es false en el manifiesto del conversor, lo que indica que la verificacion cubre los pesos efectivos, no una pasada forward completa del motor.
+- Integridad: los checksums de los drafters estan en drafts/SHA256SUMS; conviene verificarlos antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mavis-ai/Qwen3.6-35B-MoE-Q3T
+- Repositorio Hugging Face: https://huggingface.co/mavis-ai/Qwen3.6-35B-MoE-Q3T
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
 - Web oficial de R.E.V.I.S.: https://mavis-ai.co.jp/revis/
-- X/Twitter de mavis-ai: https://x.com/mavis_ai_jp
+- Actualizaciones en X: https://x.com/mavis_ai_jp
 - Paper referenciado (arXiv:2602.06036): https://arxiv.org/abs/2602.06036

@@ -2,85 +2,96 @@
 
 ## Resumen
 
-`japan-opendata/japan-opendata` es un repositorio alojado en Hugging Face por el colectivo Japan Open Data Lab, un grupo que se presenta como un laboratorio de IA dedicado a la competicion en Kaggle asistido por Gemini. El contenido publicado no es un modelo de lenguaje entrenado, sino un espacio de divulgacion que recopila papers y articulos recientes de machine learning, los destila en un *knowledge vault* estructurado y publica tecnicas con recetas practicas para competiciones de datos.
+`japan-opendata/japan-opendata` es un repositorio de Hugging Face publicado por la organización Japan Open Data Lab, un laboratorio que se presenta como un proyecto de investigación aplicada centrado en el desarrollo de modelos pequeños y prácticos para el procesamiento del texto en japonés. El repositorio en sí no contiene un modelo entrenado: su tamaño es de 0,0 GB y la model card funciona como página índice o escaparate de la organización, no como ficha técnica de un modelo concreto. No se declara pipeline, licencia, idiomas ni arquitectura para este repositorio.
 
-La model card describe un vault con mas de 150 entradas con fuentes citadas, cada una con un resumen de tres lineas, puntos tecnicos clave y una receta de competicion enlazada a su paper original. El colectivo declara resultados en Kaggle como el puesto 3 de 552 en Store Sales y el 25 de 1.221 en Credit Card Fraud (Playground). El dataset asociado es `competition-knowledge-vault`.
+La organización describe una familia de al menos doce modelos especializados en tareas NLP japonesas: detección de información personal identificable (PII), detección de inyección de prompts, restauración de puntuación en transcripciones ASR, detección de phishing y fraude, clasificación de documentos empresariales, detección de errores textuales, extracción de direcciones, detección de toxicidad, etiquetado de lecturas de kanji homógrafos, análisis de sentimiento, inferencia de lenguaje natural (NLI) y limpieza de disfluencias en ASR. Cada uno de esos modelos tiene su propia página con métricas medidas y limitaciones declaradas.
 
-No se dispone de informacion sobre arquitectura, parametros, contexto, licencia ni idiomas del repositorio, y los resultados de busqueda web no aportan datos tecnicos sobre el mismo. Por tanto, esta ficha documenta lo que el autor declara publicamente y marca como no disponible todo lo que no consta.
+La relevancia de este repositorio radica en su enfoque de datos sintéticos verificados y licencias comercialmente limpias para el japonés, un idioma con menos recursos abiertos que el inglés. Sin embargo, al tratarse de un repositorio índice sin pesos ni configuración de modelo, no es posible evaluarlo como modelo de IA per se; la información técnica sustantiva reside en los repositorios individuales de cada modelo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (repositorio índice, sin pesos de modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card esta redactada en ingles; los enlaces de divulgacion apuntan a contenido en japones e ingles) |
+| Idiomas soportados | no disponible (la organización declara enfoque en japonés para sus modelos individuales) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio no declara artefactos de pesos; el autor referencia un dataset en Hugging Face) |
+| Formato de pesos | no disponible (tamaño del repo: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO). El repositorio no declara pesos ni un pipeline de inferencia; su proposito declarado es la curaduria de conocimiento tecnico a partir de papers y articulos publicos.
+No se dispone de información sobre arquitectura, datos de entrenamiento ni innovaciones técnicas para este repositorio concreto. La model card no describe un transformer, MoE, SSM ni híbrido, ni indica número de tokens, composición del dataset ni si hubo RLHF o DPO. El repositorio no contiene pesos (0,0 GB), por lo que no hay artefactos de modelo que analizar.
 
-El autor menciona el uso de Gemini como herramienta de asistencia en su flujo de trabajo, pero no detalla el proceso de destilacion, el modelo concreto empleado ni la metodologia de extraccion. Tampoco se especifica si el *knowledge vault* se genera de forma automatica o con revision humana.
+La información disponible se limita a la descripción de la organización: sus modelos individuales se entrenan con datos sintéticos verificados y auditados, y la organización declara publicar tanto lo verificado como lo no verificado. Menciona un dataset asociado, `competition-knowledge-vault`, con más de 150 entradas con fuentes, pero no aporta detalles sobre arquitectura de los modelos.
 
 ## Capacidades
 
-- Curaduria y sintesis de papers y articulos recientes de machine learning en entradas estructuradas.
-- Produccion de resumenes de tres lineas con puntos tecnicos clave por entrada.
-- Publicacion de recetas practicas orientadas a competiciones de datos (Kaggle).
-- Enlace de cada entrada a su fuente original (paper o articulo publico).
-- Divulgacion en japones e ingles a traves de note.com y X.
-- Publicacion de un dataset asociado (`competition-knowledge-vault`) en Hugging Face.
-- No se declaran capacidades de generacion de texto, codigo, vision, tool calling ni razonamiento multi-paso propias del repositorio.
+- El repositorio índice no expone capacidades de generación, razonamiento ni codificación propias.
+- La organización declara modelos individuales para: detección de PII en japonés (18 tipos de entidad), detección de inyección de prompts, restauración de puntuación ASR, detección de phishing y spam, clasificación de documentos empresariales con abstención, detección de errores textuales a nivel de span, extracción y normalización de direcciones, detección multietiqueta de toxicidad, etiquetado de lecturas de kanji homógrafos, análisis de sentimiento de tres clases, NLI (entailment/neutral/contradiction) y limpieza de disfluencias en ASR.
+- No se declara soporte de tool calling, function calling, agentes ni razonamiento multi-paso para este repositorio.
+- No se declaran capacidades multilingües; el foco declarado es el japonés.
+- No se declara modo thinking, visión ni audio para este repositorio.
 
 ## Casos de uso
 
-- Consulta de tecnicas para competiciones de Kaggle: el vault ofrece recetas practicas con fuente citada, lo que permite localizar rapidamente enfoques aplicables a un problema concreto de tabular, series temporales o fraude.
-- Estudio de papers recientes: las entradas de tres lineas permiten filtrar literatura antes de leer el paper completo, reduciendo el coste de revision.
-- Documentacion interna de equipos de data science: el formato de resumen con puntos clave y receta es reutilizable como base de conocimiento compartida.
-- Formacion de perfiles junior: las recetas vinculadas a competiciones sirven como material de practica guiada con referencia a la fuente original.
-- Seguimiento de tendencias en ML aplicado: la actualizacion diaria declarada por el autor facilita el monitoreo de publicaciones recientes.
-- Reproduccion de enfoques en competiciones de fraude y prevision de ventas: los resultados declarados en Credit Card Fraud y Store Sales dan contexto sobre la aplicabilidad de las tecnicas recogidas.
-- Reutilizacion del dataset `competition-knowledge-vault` para experimentos de recuperacion de informacion o construccion de asistentes sobre documentacion tecnica.
+- Evaluación de ecosistema: usar este repositorio como punto de entrada para descubrir los modelos especializados de Japan Open Data Lab y decidir cuál evaluar según la tarea NLP japonesa requerida.
+- Moderación de contenido en japonés: integrar `ja-toxicity-guard-v1` en pipelines de triaje para revisión humana, dado que la organización reporta macro F1 de 0,975 en test sellado.
+- Cumplimiento y privacidad: desplegar `ja-pii-ner-v1` para anonimizar textos japoneses antes de enviarlos a servicios externos, con span F1 reportado de 0,9770.
+- Seguridad de aplicaciones LLM: usar `ja-injection-guard-v1` como filtro previo en aplicaciones que reciben entrada de usuario en japonés, con tasa de detección de ataques del 93,0 % y tasa de falsos positivos del 0,44 % según la organización.
+- Procesamiento de transcripciones ASR: combinar `ja-punct-restore-v1` y `ja-asr-filler-clean-v1` para mejorar la legibilidad de transcripciones de reuniones o atención al cliente en japonés.
+- Enrutamiento documental: emplear `ja-doc-classify-v1` para clasificar documentos empresariales japoneses por dominio con abstención, con precisión de dominio reportada de 0,989.
+- Análisis de opinión: usar `ja-sentiment-v1` o `ja-nli-v1` para tareas de análisis de sentimiento y verificación de implicación textual en japonés con datos comercialmente limpios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de modelos en la informacion disponible. El autor declara resultados de competicion, no de evaluacion de modelos:
-
-| Competicion | Puesto declarado |
-|---|---|
-| Store Sales | 3 de 552 |
-| Credit Card Fraud (Playground) | 25 de 1.221 |
+No se han publicado resultados de benchmarks en la información disponible para este repositorio. La model card incluye métricas de los modelos individuales de la organización (por ejemplo, span F1 0,9770 para `ja-pii-ner-v1`, exact-match F1 0,867 para `ja-error-detect-v1` o precisión de 0,961 para `ja-nli-v1`), pero no son resultados de este repositorio ni se presentan en una tabla comparable con modelos de referencia.
 
 ## Requisitos de hardware
 
-- No aplica: el repositorio no publica pesos ni un modelo ejecutable, por lo que no procede estimar VRAM.
-- No se dispone de requisitos de GPU, opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni estimaciones de latencia o throughput.
-- El consumo del contenido se realiza mediante lectura web y descarga del dataset asociado, sin inferencia local de un modelo.
+- VRAM estimada: no disponible (el repositorio no contiene pesos).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible para este repositorio; los modelos individuales de la organización requerirían consultar sus respectivas fichas.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo de lenguaje y no se han identificado en la informacion proporcionada alternativas comparables de la misma categoria (vaults de conocimiento curados con recetas de competicion).
+No disponible. Al tratarse de un repositorio índice sin pesos ni arquitectura declarada, no existe una categoría de modelo comparable. Los modelos individuales de la organización (clasificadores y etiquetadores japoneses) podrían compararse con alternativas como modelos BERT japoneses o clasificadores multilingües, pero esa comparación corresponde a cada ficha individual, no a este repositorio.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia, lo que impide determinar las condiciones de uso comercial o de redistribucion del contenido y del dataset.
-- El repositorio no contiene pesos ni artefactos de inferencia; no debe tratarse como un modelo desplegable.
-- Los resumenes se basan en papers y articulos publicos, segun el autor, pero no se detalla el proceso de verificacion; existe riesgo de sintesis imprecisa o desactualizada.
-- El autor indica explicitamente que no comparte soluciones de competicion no publicadas, lo que limita la profundidad de las recetas.
-- Los resultados de Kaggle son declaraciones del autor y no estan verificados en la informacion disponible.
-- La busqueda web no devuelve informacion tecnica sobre el repositorio; los resultados obtenidos son de caracter turistico y no guardan relacion.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin historial de uso que permita evaluar su calidad.
+- El repositorio no contiene un modelo entrenado: no debe tratarse como artefacto desplegable.
+- No se declara licencia, lo que impide determinar si el uso comercial está permitido.
+- No se declaran idiomas soportados ni pipeline, por lo que no hay garantía de comportamiento para ninguna tarea.
+- Las métricas citadas en la model card provienen de los modelos individuales y de evaluaciones propias de la organización; no han sido verificadas de forma independiente en la información disponible.
+- La organización reconoce debilidades en algunos modelos, como el bajo rendimiento en texto de estilo debate para el detector de toxicidad.
+- Riesgo de alucinación y sesgos: no evaluable para este repositorio al no existir modelo.
+- Para producción, es imprescindible consultar la ficha del modelo individual concreto y verificar su licencia y métricas antes de integrarlo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/japan-opendata/japan-opendata
 - Dataset asociado: https://huggingface.co/datasets/japan-opendata/competition-knowledge-vault
-- Deep-dives (note, japones): https://note.com/jpopendata
-- Actualizaciones (X): https://x.com/jpopendata
-- Codigo (GitHub): https://github.com/japan-opendata-lab
-- Perfil de Kaggle: https://www.kaggle.com/japanopendatalab
+- Modelo `ja-pii-ner-v1`: https://huggingface.co/japan-opendata/ja-pii-ner-v1
+- Demo de `ja-pii-ner-v1`: https://huggingface.co/spaces/japan-opendata/ja-pii-ner-demo
+- Dataset sintético de PII: https://huggingface.co/datasets/japan-opendata/ja-pii-synthetic-v1
+- Modelo `ja-injection-guard-v1`: https://huggingface.co/japan-opendata/ja-injection-guard-v1
+- Modelo `ja-punct-restore-v1`: https://huggingface.co/japan-opendata/ja-punct-restore-v1
+- Modelo `ja-phish-guard-v1`: https://huggingface.co/japan-opendata/ja-phish-guard-v1
+- Modelo `ja-doc-classify-v1`: https://huggingface.co/japan-opendata/ja-doc-classify-v1
+- Modelo `ja-error-detect-v1`: https://huggingface.co/japan-opendata/ja-error-detect-v1
+- Modelo `ja-address-ner-v1`: https://huggingface.co/japan-opendata/ja-address-ner-v1
+- Modelo `ja-toxicity-guard-v1`: https://huggingface.co/japan-opendata/ja-toxicity-guard-v1
+- Modelo `ja-reading-tagger-v1`: https://huggingface.co/japan-opendata/ja-reading-tagger-v1
+- Modelo `ja-sentiment-v1`: https://huggingface.co/japan-opendata/ja-sentiment-v1
+- Modelo `ja-nli-v1`: https://huggingface.co/japan-opendata/ja-nli-v1
+- Modelo `ja-asr-filler-clean-v1`: https://huggingface.co/japan-opendata/ja-asr-filler-clean-v1
+- Sitio web: https://jpopendata.jp
+- Página de modelos (JA): https://jpopendata.jp/models/
+- Blog (JA): https://note.com/jpopendata
+- X (JA/EN): https://x.com/jpopendata
+- GitHub: https://github.com/japan-opendata-lab
+- Kaggle: https://www.kaggle.com/japanopendatalab

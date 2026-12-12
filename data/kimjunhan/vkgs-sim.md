@@ -1,80 +1,98 @@
 # kimjunhan/vkgs-sim
 
 ## Resumen
-vkgs-sim es un simulador de conduccion closed-loop basado en Vulkan y 3D Gaussian Splatting (3DGS), construido sobre el mapa de Singapur del dataset nuScenes. No es un modelo de lenguaje ni un modelo de vision-lenguaje-accion (VLA): es una infraestructura de evaluacion que permite a modelos VLM/VLA observar seis imagenes de camara, emitir ordenes de direccion y aceleracion, y recibir nuevas observaciones renderizadas desde la nueva pose del vehiculo. A diferencia de la evaluacion open-loop, que reproduce logs originales, aqui la accion del modelo modifica la siguiente observacion.
 
-El proyecto lo desarrolla el usuario kimjunhan y se encuentra en fase temprana de desarrollo. La etapa 0 (entorno local con CUDA, Vulkan y PyTorch, capa de datos nuScenes) esta completada y validada; la etapa 1 (reconstruccion 3DGS con inicializacion LiDAR y entrenamiento con gsplat) ha superado la linea base diurna con un PSNR estatico de 25,62 dB en la escena scene-0003, mientras que las condiciones nocturnas y de lluvia siguen sin resolver; la etapa 2 (renderizador Vulkan) tiene completada la ruta de billboard, con una coincidencia de 56 dB frente a gsplat; y la etapa 3 (entorno closed-loop y puente VLA) no se ha iniciado.
+vkgs-sim no es un modelo de lenguaje, sino un simulador de conduccion cerrado (closed-loop) construido sobre Vulkan 3D Gaussian Splatting y mapas de nuScenes en Singapur. Lo desarrolla el usuario kimjunhan y su proposito es evaluar modelos VLM/VLA de conduccion autonoma de forma interactiva: el modelo recibe seis imagenes de camara (1600x900 cada una), emite una accion de direccion y aceleracion, y el simulador integra esa accion con un modelo de bicicleta restringido por el grafo de carriles de Singapur y vuelve a renderizar las seis vistas desde la nueva pose. A diferencia de la evaluacion open-loop que reproduce logs, aqui la accion del modelo modifica la observacion siguiente.
 
-El interes actual del proyecto radica en que aborda un cuello de botella concreto en la evaluacion de modelos de conduccion autonoma: la falta de simuladores ligeros, reproducibles y ejecutables en hardware de consumo que permitan probar politicas de forma interactiva. Su restriccion de diseno mas visible es una GPU RTX 3060 Ti de 8 GB, lo que condiciona tanto el numero de gaussianas como la resolucion y la frecuencia de renderizado.
+El repositorio de Hugging Face (0,4 GB) contiene el codigo fuente, configuracion, entorno (`environment.yml`, `docker/`) y dependencias de terceros para compilar el visor. Los datos pesados se distribuyen aparte: el dataset `kimjunhan/vkgs-sim-singapore` (284 escenas diurnas de Singapur, 696 tramos, unos 335 GB, licencia CC BY-NC-SA 4.0) y el dataset de aumentacion `kimjunhan/vkgs-sim-aug` con pesos de ArtiFixer.
+
+El estado del proyecto es temprano: las fases 0 (entorno local CUDA+Vulkan+PyTorch y capa de datos nuScenes) y 1 (reconstruccion 3DGS con inicializacion LiDAR y entrenamiento gsplat, PSNR estatico de 25,62 dB en scene-0003) estan completadas o con linea base superada; la fase 2 (renderizador Vulkan) tiene la ruta billboard terminada con coincidencia de 56 dB frente a gsplat; y la fase 3 (entorno closed-loop y puente VLA) no se ha iniciado. No es un modelo entrenado con pesos publicados en el repo principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal; simulador con renderizador 3D Gaussian Splatting sobre Vulkan y capa de datos en Python |
-| Parametros totales | no disponible (no aplica) |
+| Arquitectura | Simulador closed-loop basado en 3D Gaussian Splatting (renderizador Vulkan propio) sobre mapas nuScenes; no es un modelo neuronal |
+| Parametros totales | no disponible (no aplica; el repo contiene codigo, no pesos de un modelo) |
 | Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (documentacion y codigo en coreano e ingles) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible; el repositorio contiene codigo fuente, scripts y artefactos derivados (indice de escenas en JSON/JSON.GZ) |
+| Longitud de contexto | no disponible (no aplica; ventana de observacion de 6 camaras a 1600x900) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (documentacion y model card en coreano) |
+| Licencia | no disponible en el repo principal; el dataset asociado `vkgs-sim-singapore` es CC BY-NC-SA 4.0 |
+| Formato de pesos | no disponible (reconstrucciones 3DGS y archivos de runtime en el dataset asociado; codigo C++/Vulkan y Python en el repo) |
 
 ## Arquitectura y entrenamiento
-El sistema se compone de cuatro capas. La primera es una capa de datos (`src/nusim/`) que indexa el dataset nuScenes v1.0-trainval mediante un parser de streaming (`nusim.io.jsonstream`), capaz de recorrer `sample_data.json` (2,63 millones de filas) con un pico de RSS de 30 MB. El indice resultante cubre 383 escenas de Singapur (singapore-onenorth 183, singapore-queenstown 115, singapore-hollandvillage 85), con 532.157 imagenes de seis camaras a aproximadamente 12 Hz durante 20 segundos por escena. La construccion del indice tarda 35,8 s con un pico de 0,51 GB de memoria y genera 35 MB; cargar una escena individual cuesta 7 ms.
 
-La segunda capa es la reconstruccion 3DGS: inicializacion a partir de LiDAR y entrenamiento con gsplat 1.4.0 sobre CUDA 12.1 y PyTorch 2.4.1. La tercera es el renderizador en C++/Vulkan (`src/vkgs/`), actualmente con la ruta de billboard operativa y una ruta de compute tiles pendiente; el binario `vkgs_probe` valida la cadena Vulkan en el dispositivo real. La cuarta capa, aun no iniciada, integraria el bucle closed-loop con integracion del estado ego mediante modelo de bicicleta y restricciones del grafo de carriles de Singapur, mas el puente hacia modelos VLA. No se documenta entrenamiento de ningun modelo neuronal propio ni uso de RLHF/DPO.
+El sistema se compone de tres capas. La capa de datos construye un indice de escenas a partir de nuScenes v1.0-trainval mediante un parser de streaming (`nusim.io.jsonstream`) que recorre `sample_data.json` (1,35 GB, 2,63 millones de filas) y `ego_pose.json` (645 MB) con un pico de RSS de 30 MB, generando un catalogo y ficheros por escena (`scene-XXXX.json.gz`). El indice completo de 383 escenas ocupa 35 MB y se construye en 35,8 segundos con 0,51 GB de pico de memoria; cargar una escena tarda 7 ms.
+
+La capa de reconstruccion usa 3D Gaussian Splatting: inicializacion desde LiDAR y entrenamiento con gsplat 1.4.0 sobre CUDA 12.1 y PyTorch 2.4.1. Cada gaussiana en fp32 ocupa unos 236 B (12 de posicion, 12 de escala, 16 de rotacion, 4 de opacidad y 192 de coeficientes SH). El renderizador Vulkan (`src/vkgs`) implementa primero una ruta billboard y despues una ruta de rasterizacion por tiles en computo, que es requisito para alcanzar 10 Hz con 8,6 Mpixel por fotograma (6 camaras a 1600x900). El bucle closed-loop integra el estado del ego con un modelo de bicicleta restringido por el grafo de carriles de Singapur. No se documentan datos de entrenamiento con RLHF/DPO ni ajuste de un modelo de lenguaje; el entrenamiento se limita a las reconstrucciones 3DGS por escena.
 
 ## Capacidades
-- Renderizado de seis camaras a 1600x900 por paso de simulacion (8,6 Mpixel por fotograma), con reconstruccion 3DGS de escenas de Singapur.
-- Simulacion closed-loop: la accion del modelo (direccion y aceleracion) se integra en el estado ego y genera nuevas observaciones renderizadas.
-- Integracion del estado ego mediante modelo de bicicleta y restriccion por el grafo de carriles del mapa de Singapur.
-- Indexado y consulta rapida del dataset nuScenes: busqueda por escena, filtrado por condiciones (por ejemplo, lluvia) y visualizacion de la configuracion de camaras de una escena.
-- Visor con superposicion de mapa (map overlay viewer) sobre la ruta de billboard.
-- Herramientas de diagnostico de entorno (`vkgs-doctor`) que verifican CUDA, Vulkan, dataset e indice.
-- Soporte de ejecucion local sin sudo mediante micromamba, y alternativa con Docker.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling ni agentes, al no tratarse de un modelo de lenguaje.
+
+- Renderizado de seis camaras simultaneas a 1600x900 desde poses arbitrarias del ego.
+- Simulacion closed-loop: la accion del modelo VLM/VLA (direccion y aceleracion) altera la observacion siguiente.
+- Integracion de estado del ego mediante modelo de bicicleta con restricciones del grafo de carriles de Singapur.
+- Evaluacion con HD-Score y politica de replay (`nusim sim run scene-0402_easy --policy replay`).
+- Visor de mapa con superposicion y modo autopilot (`nusim render map singapore-onenorth -- --autopilot`).
+- Indexado y consulta de escenas por condiciones (por ejemplo, busqueda de escenas nocturnas o con lluvia con `nusim index list --grep rain`).
+- Comprobacion de entorno CUDA/Vulkan/dataset con `vkgs-doctor` y validacion de la ruta Vulkan con `vkgs_probe`.
+- Aumentacion de puntos de vista mediante el dataset `vkgs-sim-aug` y pesos de ArtiFixer.
+- No soporta tool calling, agentes de texto ni capacidades multilingues propias: es infraestructura de simulacion.
 
 ## Casos de uso
-- Evaluacion closed-loop de modelos VLM/VLA de conduccion: el simulador permite cerrar el bucle accion-observacion, de modo que un modelo que emite direccion y aceleracion recibe imagenes renderizadas desde la nueva pose, algo que la reproduccion de logs no permite.
-- Desarrollo de politicas de conduccion en escenarios urbanos de Singapur: las 383 escenas cubren distrito de negocios y campus de investigacion (onenorth), zonas residenciales y aparcamientos (queenstown) y condiciones nocturnas y de lluvia (hollandvillage), lo que permite estratificar la evaluacion por tipo de entorno.
-- Investigacion en reconstruccion 3DGS aplicada a conduccion: la linea base documentada (PSNR 25,62 dB en scene-0003 en condiciones diurnas) sirve como punto de comparacion reproducible para nuevas tecnicas de reconstruccion con inicializacion LiDAR.
-- Pruebas de renderizado en hardware de consumo: con una RTX 3060 Ti de 8 GB como objetivo de diseno, el proyecto sirve para medir que limites practicos tiene 3DGS en GPUs de gama media, con un techo estimado de unos 20 millones de gaussianas solo para renderizado en fp32.
-- Benchmarking de latencia de renderizadores: la comparacion entre la ruta de billboard y la de compute tiles, con una coincidencia medida de 56 dB frente a gsplat en la ruta billboard, permite evaluar el coste y la fidelidad de cada estrategia.
-- Prototipado rapido de pipelines de datos nuScenes: el indice precalculado (35 MB, carga de 7 ms por escena) evita el coste de 2-3 minutos y mas de 10 GB de RAM que impone `NuScenes()` del devkit, util para iterar en bucles de simulacion o reconstruccion.
-- Validacion de entorno y portabilidad: `vkgs-doctor` y `vkgs_probe` permiten verificar una instalacion CUDA/Vulkan completa antes de lanzar experimentos, util en maquinas de laboratorio heterogeneas.
+
+- Evaluacion closed-loop de modelos VLA de conduccion: el modelo recibe las seis vistas renderizadas, emite control y el simulador genera la siguiente observacion, permitiendo medir como reacciona el modelo a sus propias acciones en lugar de a un log fijo.
+- Generacion de datos sinteticos para entrenamiento: a partir de las 284 escenas y 696 tramos del dataset de Singapur se pueden renderizar trayectorias y vistas nuevas con el modo autopilot, utiles para aumentar la diversidad de un dataset de conduccion.
+- Pruebas de regresion de planificadores: la politica de replay y el HD-Score permiten comparar el comportamiento de un planificador frente a una referencia reproducible por escena.
+- Investigacion en reconstruccion 3DGS: el pipeline LiDAR + gsplat sirve como banco de pruebas para estudiar calidad de reconstruccion por condiciones (la linea base diurna alcanza 25,62 dB de PSNR en scene-0003; noche y lluvia siguen sin resolver).
+- Desarrollo de renderizadores Vulkan para 3DGS: la ruta billboard ya coincide con gsplat a 56 dB de PSNR, lo que permite validar tecnicas de rasterizacion por tiles en hardware consumer.
+- Prototipado en una sola GPU de 8 GB: el proyecto esta disenado explicitamente para una RTX 3060 Ti de 8 GB, con limites documentados de unos 20 millones de gaussianas en inferencia y 1-2 millones por escena en entrenamiento con downscale 2x, lo que facilita reproducir experimentos en estaciones de trabajo modestas.
+- Analisis de condiciones adversas: el mapa singapore-hollandvillage concentra escenas nocturnas y con lluvia, util para estudiar la degradacion de la reconstruccion y del modelo en esas condiciones.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de modelos en la informacion disponible. Los unicos datos cuantitativos del proyecto son metricas internas del simulador:
+
+No se han publicado resultados de benchmarks de modelos en la informacion disponible. Los unicos datos cuantitativos son de rendimiento del propio simulador y de calidad de reconstruccion:
 
 | Metrica | Valor | Contexto |
 |---|---|---|
-| PSNR estatico (scene-0003, diurno) | 25,62 dB | Reconstruccion 3DGS con gsplat, linea base superada |
-| Coincidencia renderizador Vulkan vs gsplat | 56 dB | Ruta billboard |
-| Tiempo de construccion del indice | 35,8 s | RTX 3060 Ti, dataset sobre NFS |
-| Pico de memoria en indexado | 0,51 GB | Incluye sample_data.json (1,35 GB) y ego_pose.json (645 MB) |
+| PSNR reconstruccion estatica (scene-0003) | 25,62 dB | Linea base diurna, gsplat |
+| Coincidencia renderizador Vulkan vs gsplat | 56 dB PSNR | Ruta billboard |
+| Construccion del indice de escenas | 35,8 s | RTX 3060 Ti, datos en NFS |
+| Pico de memoria en indexado | 0,51 GB | 383 escenas |
 | Tamano del indice | 35 MB | 383 escenas |
-| Tiempo de carga por escena | 7 ms | Desde el indice cacheado |
-| Pico de RSS del parser de streaming | 30 MB | Sobre 2,63 millones de filas |
-| Escenas nocturnas y de lluvia | sin resolver | Estado declarado por el autor |
+| Carga de una escena | 7 ms | Desde cache |
+| Pico de RSS del parser de streaming | 30 MB | `sample_data.json` de 2,63 M filas |
+| Escenas y tramos del dataset | 284 escenas, 696 tramos | Singapur, diurno |
+| Imagenes del dataset | 532.157 | 6 camaras, ~12 Hz, 20 s |
+
+## Requisitos de hardware
+
+- VRAM: la referencia del proyecto es una RTX 3060 Ti de 8 GB. En inferencia caben unas 20 millones de gaussianas (236 B por gaussiana en fp32); en entrenamiento el limite practico baja a 1-2 millones por escena con downscale de imagen 2x.
+- GPU recomendadas: RTX 3060 Ti (minimo documentado); GPUs con mas VRAM permiten mas gaussianas por escena y renderizado a resolucion completa. No se documentan requisitos para A100 o H100.
+- Cabe en GPU consumer: si, el proyecto esta disenado para ello (RTX 3060 Ti de 8 GB).
+- Despliegue: instalacion local con micromamba sin sudo (`scripts/local_setup.sh`, `scripts/local_env.sh`) o via Docker (`scripts/host_install_docker.sh`, `scripts/build.sh`, `scripts/run.sh`). Stack: CUDA 12.1, PyTorch 2.4.1, gsplat 1.4.0, Vulkan, CMake con Ninja.
+- Latencia y throughput: renderizar 6 camaras a 1600x900 supone 8,6 Mpixel por fotograma; alcanzar 10 Hz exige la ruta de rasterizacion por tiles, que aun no esta completa (solo la ruta billboard esta terminada). No se publican cifras de latencia por fotograma.
 
 ## Comparativa con modelos similares
-No disponible. La informacion proporcionada no incluye comparaciones con otros simuladores closed-loop ni con alternativas de renderizado 3DGS, y no se dispone de datos verificables sobre proyectos equivalentes en el material consultado.
+
+No disponible. La informacion proporcionada no incluye comparaciones con otros simuladores closed-loop ni con frameworks de reconstruccion 3DGS, y no se dispone de datos verificables para establecer una tabla comparativa con alternativas.
 
 ## Limitaciones y advertencias
-- Proyecto en desarrollo temprano: la etapa 3 (entorno closed-loop y puente VLA), que es el objetivo central del proyecto, no se ha iniciado; el repositorio no ofrece todavia un simulador closed-loop funcional.
-- Cobertura geografica limitada: solo se tratan escenas de Singapur; las 467 escenas de boston-seaport quedan explicitamente fuera de alcance, lo que reduce la diversidad de entornos.
-- Condiciones adversas sin resolver: la reconstruccion 3DGS no alcanza calidad en escenarios nocturnos y de lluvia, que se concentran en hollandvillage.
-- Restriccion de hardware severa: la RTX 3060 Ti de 8 GB impone un techo de unas 20 millones de gaussianas en fp32 solo para renderizado, y un rango practico de 1 a 2 millones por escena para entrenamiento con downscale de imagen 2x.
-- Frecuencia de renderizado: alcanzar 10 Hz con seis camaras a 1600x900 exige un rasterizador por tiles; la ruta billboard actual no lo consigue.
-- Dependencia de datos externos: requiere nuScenes v1.0-trainval completo montado en una ruta concreta y en modo lectura, lo que condiciona la reproducibilidad fuera de ese entorno.
-- Licencia no declarada: no se especifica licencia en la informacion disponible, por lo que el uso comercial no puede asumirse y debe verificarse con el autor.
-- Sin senales de adopcion: cero descargas y cero likes en el momento de la consulta, y sin pipeline ni idiomas declarados en Hugging Face.
-- Riesgo de alucinacion no aplicable al no ser un modelo generativo; el riesgo equivalente es la fidelidad del renderizado, ya cuantificada en las metricas anteriores.
+
+- Proyecto en desarrollo: la fase 3 (entorno closed-loop y puente VLA) no se ha iniciado; el renderizador Vulkan solo tiene completa la ruta billboard, no la de tiles necesaria para tiempo real.
+- Cobertura geografica limitada: solo escenas de Singapur (383 escenas de nuScenes; las 467 de boston-seaport quedan fuera de alcance).
+- Condiciones adversas sin resolver: noche y lluvia no estan resueltas en la reconstruccion, lo que limita la validez de la evaluacion en esos escenarios.
+- Licencia del repo principal no declarada; el dataset asociado es CC BY-NC-SA 4.0, lo que restringe el uso comercial de los datos y derivados.
+- El repo principal no contiene pesos de un modelo neuronal; quien busque un modelo de lenguaje o vision debe acudir a otro recurso.
+- Requiere nuScenes original (`NUSCENES_ROOT`) para rehacer reconstruccion y aumentacion; sin el, solo se puede ejecutar con los datos descargados de Hugging Face.
+- Dependencia de un stack concreto (CUDA 12.1, PyTorch 2.4.1, gsplat 1.4.0, Vulkan) que puede complicar la reproducibilidad en otros entornos.
+- Documentacion y model card en coreano, lo que puede dificultar su adopcion por parte de equipos no coreanoparlantes.
+- Al ser un simulador, no genera texto ni responde a prompts: no debe evaluarse con criterios de un LLM (benchmarks como MMLU o HumanEval no aplican).
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/kimjunhan/vkgs-sim
-- Plan de desarrollo: docs/roadmap.md (referenciado en la model card, dentro del repositorio)
-- Documentacion de arquitectura: docs/architecture.md (referenciado en la model card, dentro del repositorio)
-- Dataset nuScenes: https://www.nuscenes.org (mencionado como dependencia de datos)
-- gsplat: https://github.com/nerfstudio-project/gsplat (mencionado como dependencia, version 1.4.0)
+
+- Repositorio Hugging Face: https://huggingface.co/kimjunhan/vkgs-sim
+- Dataset de mapas de Singapur: https://huggingface.co/datasets/kimjunhan/vkgs-sim-singapore
+- Dataset de aumentacion y pesos de ArtiFixer: https://huggingface.co/datasets/kimjunhan/vkgs-sim-aug
+- Plan del proyecto: docs/roadmap.md (dentro del repositorio)
+- Documento de arquitectura: docs/architecture.md (dentro del repositorio)

@@ -5,7 +5,7 @@
   "author": "SC117",
   "url": "https://huggingface.co/SC117/Sage-A1.5-abliterated-MTP-FIT-GGUF",
   "created_at": "2026-10-30T10:51:25.000Z",
-  "updated_at": "2026-10-31T01:39:30.000Z",
+  "updated_at": "2026-12-11T14:41:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 10551,
+  "downloads_30d": 10241,
   "trending_score": 0,
   "parameters": 446571248,
   "parameters_human": "446.6M",
@@ -58,11 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Facebook",
-      "url": "https://fr-fr.facebook.com/messages/",
-      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
-    }
-  ]
+  "sources": []
 }

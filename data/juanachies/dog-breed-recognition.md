@@ -2,82 +2,83 @@
 
 ## Resumen
 
-`juanachies/dog-breed-recognition` es un repositorio de Hugging Face que contiene dos modelos de visión por computador entrenados para la clasificación de razas de perro: una ResNet-18 preentrenada en ImageNet y afinada para la tarea, y una CNN personalizada entrenada desde cero. Ambos están implementados en PyTorch y se distribuyen junto con el código de definición de arquitectura, preprocesado e inferencia alojado en un repositorio de GitHub externo.
+Dog Breed Recognition es un repositorio de modelos de visión por computador publicados por el usuario juanachies en Hugging Face, orientados a la clasificación de razas de perro. El paquete incluye dos aproximaciones distintas: un ResNet-18 preentrenado en ImageNet y ajustado fino, y una CNN personalizada entrenada desde cero, ambas implementadas en PyTorch. El repositorio ocupa 0,2 GB y no declara pipeline, licencia ni idiomas en los metadatos de Hugging Face.
 
-El modelo resuelve una tarea de clasificación de imágenes cerrada sobre 70 razas de perro, empleando el dataset público "70 Dog Breeds Image Dataset". No se trata de un modelo de lenguaje ni de un modelo fundacional multimodal: es un conjunto de pesos de clasificación de imágenes de propósito específico, orientado a experimentación y demostración.
+El problema que aborda es acotado y bien definido: dada una imagen de un perro, asignarla a una de las 70 razas del dataset "70 Dog Breeds Image Dataset". No se trata de un modelo de propósito general ni de un modelo de lenguaje, sino de un clasificador de imágenes de dominio específico, probablemente concebido como proyecto práctico o demostración de fine-tuning frente a entrenamiento desde cero.
 
-Su relevancia es limitada en el ecosistema actual: el repositorio no declara licencia, pipeline, idiomas ni métricas de evaluación, tiene cero descargas y cero likes, y su tamaño es de aproximadamente 0,1 GB. Resulta útil como referencia docente o como punto de partida para proyectos de clasificación de imágenes, pero no como componente de producción sin una evaluación adicional por parte del integrador.
+La relevancia es limitada fuera de ese contexto: no hay información publicada sobre métricas, licencia, composición exacta del dataset ni detalles del pipeline de inferencia más allá de la referencia al repositorio de GitHub del autor. Cualquier evaluación en producción requeriría inspeccionar directamente los pesos y el código asociado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 (preentrenada en ImageNet y afinada) y CNN personalizada entrenada desde cero |
-| Parametros totales | no disponible |
+| Arquitectura | ResNet-18 (preentrenada en ImageNet y ajustada) y CNN personalizada (entrenada desde cero) |
+| Parametros totales | no disponible (ResNet-18 estándar: ~11,7 M; la CNN personalizada no se detalla) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Longitud de contexto | no aplica (modelo de visión) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no disponible (las etiquetas de clase serían nombres de raza, presumiblemente en inglés) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (se infiere PyTorch, no confirmado en la model card) |
+| Formato de pesos | no disponible (framework declarado: PyTorch; el formato concreto de los artefactos no se especifica) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio incluye dos arquitecturas diferenciadas. La primera es una ResNet-18, red neuronal convolucional residual de 18 capas con conexiones skip, preentrenada en ImageNet y posteriormente afinada sobre el dataset de 70 razas de perro. La segunda es una CNN personalizada entrenada desde cero, sin especificar en la model card el número de capas, los filtros por capa ni la estrategia de regularización empleada.
+Se publican dos arquitecturas. La primera es una ResNet-18, red convolucional residual de 18 capas con conexiones skip, preentrenada en ImageNet y posteriormente ajustada fino sobre el dataset de razas caninas. La segunda es una CNN personalizada entrenada desde cero, sin que la model card detalle el número de capas, los filtros por bloque ni la estrategia de regularización empleada.
 
-No se documentan en la información disponible el número de épocas, el tamaño del conjunto de entrenamiento/validación/test, las técnicas de aumento de datos, la función de pérdida, el optimizador ni la resolución de entrada. Tampoco se indica si hubo ajuste fino completo o congelación de capas en la ResNet-18. El dataset empleado es el "70 Dog Breeds Image Dataset", de origen público, pero no se detalla su composición exacta ni su licencia en la model card.
+El dataset de entrenamiento es el "70 Dog Breeds Image Dataset", con 70 clases. No se indica el número de imágenes totales, el reparto train/validation/test, las resoluciones de entrada, las técnicas de aumento de datos ni si se aplicó algún esquema de ajuste de hiperparámetros. Tampoco se documenta el número de épocas, la función de pérdida ni el optimizador. No hay mención a innovaciones técnicas como decodificación especulativa, atención lineal ni distillation; es un pipeline de clasificación de imágenes convencional.
 
 ## Capacidades
 
-- Clasificación de imágenes de perros en 70 razas mediante la ResNet-18 afinada.
-- Clasificación de imágenes de perros en 70 razas mediante la CNN personalizada entrenada desde cero.
-- Comparación experimental entre transferencia de aprendizaje (ResNet-18 + ImageNet) y entrenamiento desde cero sobre el mismo dataset.
-- Inferencia en PyTorch, con pipeline de preprocesado definido en el repositorio de GitHub asociado.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingües, generación de texto, código, matemáticas, audio ni visión general más allá de la clasificación de razas.
-- No se documenta modo thinking, visión multimodal ni otras capacidades especiales.
+- Clasificación de imágenes de perros en 70 categorías de raza.
+- Dos variantes de modelo: ResNet-18 con transferencia de aprendizaje y CNN propia desde cero.
+- Implementación en PyTorch, lo que facilita su integración en pipelines de Python existentes.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agéntico.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo de razonamiento (etiquetas think) ni de visión más allá de la clasificación de imagen única.
+- No se documentan capacidades de detección, segmentación ni localización de objetos.
 
 ## Casos de uso
 
-- Prototipado de clasificadores de imagen: sirve como base para validar un pipeline de entrenamiento y evaluación en PyTorch antes de escalar a un dataset propio de razas caninas.
-- Aplicación educativa de transferencia de aprendizaje: la comparación entre ResNet-18 preentrenada y CNN desde cero permite ilustrar el impacto del preentrenamiento en ImageNet con un caso concreto.
-- Demo de clasificación en una app web o móvil: los pesos, al ocupar aproximadamente 0,1 GB en el repositorio, se pueden integrar en un backend ligero para inferencia sobre imágenes subidas por el usuario.
-- Filtrado o etiquetado semiautomático de imágenes en un archivo fotográfico: el modelo puede preetiquetar imágenes de perros con una de las 70 razas para revisión humana posterior.
-- Base para fine-tuning sobre un subconjunto de razas: si el proyecto solo necesita distinguir entre 5 o 10 razas, la ResNet-18 afinada puede reentrenarse con un dataset más pequeño y específico.
-- Benchmark interno de infraestructura de inferencia: al ser un modelo pequeño de clasificación, es útil para medir latencia y throughput de un entorno de despliegue (CPU, GPU, ONNX Runtime) antes de pasar a modelos mayores.
+- Clasificación automática de fotos en aplicaciones de adopción: dado un conjunto de imágenes subidas por refugios, el modelo asigna una etiqueta de raza para filtrar y organizar anuncios, aprovechando que la salida es una de 70 clases cerradas.
+- Etiquetado de archivos fotográficos personales: un script en Python con PyTorch puede recorrer un directorio de imágenes y renombrar o mover ficheros según la raza predicha, usando la ResNet-18 por su equilibrio entre coste y precisión.
+- Demo educativa de transferencia de aprendizaje: comparar en un cuaderno la ResNet-18 ajustada frente a la CNN desde cero permite ilustrar el valor del preentrenamiento en ImageNet con un dataset pequeño.
+- Prototipo de aplicación móvil o web: al ser un modelo pequeño (repo de 0,2 GB, ResNet-18 de ~11,7 M de parámetros), puede exportarse y servirse detrás de una API ligera para una demo interactiva de identificación de razas.
+- Filtrado previo en un pipeline veterinario o de seguros: como primera etapa para separar imágenes caninas de otras especies antes de un análisis más costoso, siempre que se valide la tasa de falsos positivos.
+- Investigación sobre sesgo de raza en visión artificial: analizar si el modelo confunde sistemáticamente razas visualmente similares (por ejemplo, husky frente a malamute) permite estudiar la granularidad de las representaciones aprendidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Para una ResNet-18 en FP32, el orden de magnitud habitual es inferior a 1 GB, pero no se confirma en la información proporcionada.
-- GPU recomendadas: no disponibles. Por el tamaño típico de ResNet-18, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente, pero no se documenta.
-- Compatibilidad con GPU consumer: probable por el tamaño del modelo (0,1 GB de repositorio), aunque no confirmada.
-- Opciones de despliegue: PyTorch es el framework declarado. No se documentan exportaciones a ONNX, TorchScript, TensorRT ni integraciones con vLLM, llama.cpp, Ollama o TGI (estas últimas no aplican a un modelo de visión).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: muy baja; una ResNet-18 en FP32 ocupa del orden de 45 MB de pesos, por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: cualquier GPU moderna sirve; para lotes grandes, una RTX 3060, RTX 4090, A100 o H100 aceleran el throughput, pero no son necesarias para inferencia individual.
+- Cabe en GPU consumer: sí, en prácticamente cualquier modelo con soporte CUDA, e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: PyTorch nativo, TorchScript, ONNX Runtime, o exportación a TensorRT; no se documenta soporte para vLLM, llama.cpp ni Ollama, que no aplican a un clasificador de imágenes.
+- Latencia y throughput estimados: no disponible; dependerá del hardware, del tamaño de entrada y del batch, sin cifras publicadas por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| juanachies/dog-breed-recognition | Clasificación de 70 razas de perro | no disponible | no aplica | no disponible | Hugging Face, 0 descargas |
-| ResNet-18 original (torchvision) | Clasificación ImageNet (1000 clases) | ~11,7 M | no aplica | BSD-3-Clause | Ampliamente disponible |
-| Otros clasificadores de razas caninas en Hugging Face | Clasificación de razas | variable | no aplica | variable | variable |
+| Modelo | Arquitectura | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| juanachies/dog-breed-recognition | ResNet-18 + CNN propia | ~11,7 M (ResNet-18) | no aplica | no disponible | no disponible | Hugging Face |
+| torchvision ResNet-18 (ImageNet) | ResNet-18 | ~11,7 M | no aplica | ~69,8 % top-1 en ImageNet | BSD-3-Clause | torchvision |
+| Stanford Dogs con fine-tuning de ResNet | ResNet variantes | 11-25 M | no aplica | ~80-85 % accuracy en Stanford Dogs según literatura | depende del checkpoint | múltiples repositorios |
+| EfficientNet-B0 ajustado | EfficientNet | ~5,3 M | no aplica | superior a ResNet-18 en ImageNet con menos parámetros | Apache-2.0 (referencia) | torchvision / timm |
 
-No se dispone de datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa con alternativas. La comparación con la ResNet-18 original de torchvision es estructural (misma arquitectura base), no de resultados.
+La comparación es orientativa: no hay métricas publicadas para este repositorio concreto, por lo que no puede afirmarse que iguale o supere a las alternativas citadas.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia, lo que impide determinar si el uso comercial está permitido; debe contactarse con el autor antes de cualquier uso en producción.
-- No se publican métricas de accuracy, precisión, recall ni matriz de confusión, por lo que se desconoce el rendimiento real del modelo.
-- No se documenta la composición del dataset de entrenamiento ni su balance de clases, lo que impide evaluar sesgos por raza, iluminación, fondo o calidad de imagen.
-- Riesgo de sobreajuste y de generalización deficiente fuera de la distribución del dataset de entrenamiento (por ejemplo, fotos de usuario con fondos no controlados).
-- La CNN personalizada entrenada desde cero, sin datos de entrenamiento ni regularización documentados, es especialmente susceptible a sobreajuste.
-- El modelo solo clasifica entre 70 razas; cualquier imagen que no sea de perro o que corresponda a una raza no incluida se forzará a una de las clases disponibles.
-- No hay información sobre el pipeline de preprocesado en la model card; hay que consultar el repositorio de GitHub para conocer resolución de entrada y normalización.
-- El repositorio tiene cero descargas y cero likes, lo que sugiere ausencia de validación por parte de la comunidad.
+- Ausencia total de métricas: no se publican accuracy, matriz de confusión ni resultados por clase, lo que impide estimar su fiabilidad real.
+- Licencia no declarada: no puede asumirse uso comercial; es necesario contactar con el autor o inspeccionar el repositorio de GitHub antes de integrarlo en producción.
+- Dataset no documentado: se desconoce el número de imágenes, el equilibrio entre clases y la procedencia, lo que impide evaluar sesgos de representación.
+- Riesgo de confusión entre razas visualmente próximas y de degradación ante imágenes con oclusión, mala iluminación o ángulos no vistos en entrenamiento.
+- Dominio cerrado: solo predice entre 70 razas; cualquier imagen que no sea un perro de esas razas se forzará a una de las clases, sin opción de rechazo documentada.
+- Sin información sobre formato de pesos ni pipeline de preprocesado en Hugging Face: la inferencia depende del código del repositorio de GitHub, lo que añade un paso de integración manual.
+- Repositorio con 0 descargas y 1 like: no hay evidencia de validación por parte de la comunidad.
 
 ## Enlaces
 

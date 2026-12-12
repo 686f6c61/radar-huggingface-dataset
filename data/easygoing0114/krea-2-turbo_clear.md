@@ -2,88 +2,98 @@
 
 ## Resumen
 
-Krea-2-Turbo_clear es un ajuste fino (fine-tune) del modelo Krea-2-Turbo, desarrollado por el usuario easygoing0114 y publicado en Hugging Face. El objetivo principal es reducir el ruido en las imágenes generadas para obtener un aspecto más limpio y nítido, además de conseguir una expresión de color más viva y saturada, especialmente en ilustraciones de estilo anime. El modelo también añade un ligero tinte rojizo en los tonos de piel, lo que mejora la calidez de los retratos.
+Krea-2-Turbo_clear es un ajuste fino (fine-tune) del modelo de generacion de imagenes Krea-2-Turbo, publicado por el usuario easygoing0114 en Hugging Face. Se trata de un modelo de difusion text-to-image que hereda la base de krea/Krea-2-Turbo y la modifica para reducir el ruido granular de la imagen final y reforzar la saturacion del color, con especial enfasis en ilustracion anime y en resultados fotorealistas. El autor lo posiciona como una variante de "aspecto mas limpio" frente al original.
 
-Este modelo es relevante porque parte de la base Krea-2-Turbo, un generador de imágenes de alta calidad, y lo optimiza para dos casos de uso concretos: ilustración plana anime y fotorealismo. El ajuste fino se ha realizado prestando especial atención a la reducción de grano y a la fidelidad cromática, lo que lo hace especialmente útil para artistas y diseñadores que necesitan resultados más pulidos sin perder la velocidad de generación del modelo original.
+El modelo no aporta cambios de arquitectura ni de tamano respecto a su base: es una refinacion de pesos orientada a la estetica de salida. Su interes practico esta en que ofrece color mas vivo, menor ruido en ampliaciones y una ligera dominante rojiza en tonos de piel, ademas de una tendencia a realzar azules y atenuar amarillos y verdes. Se distribuye con flujos de trabajo de ComfyUI y variantes cuantizadas en INT8.
 
-La arquitectura subyacente no se detalla en la información proporcionada, pero el modelo requiere un text encoder (qwen3vl_4b) y un VAE (qwen_image_vae) específicos, según el workflow de ComfyUI incluido. El repositorio tiene un tamaño de 51,4 GB, lo que sugiere un checkpoint completo en BF16, aunque también se ofrecen versiones cuantizadas en INT8.
+La relevancia de esta ficha es limitada pero concreta: es un ejemplo de fine-tune comunitario sobre un modelo comercial con licencia propia, empaquetado con cuantizaciones de nueva generacion (INT8_ConvRot) y con un ecosistema de guias externas. La informacion tecnica publicada es escasa y se limita practicamente a la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (basada en Krea-2-Turbo, sin detalles publicados) |
+| Arquitectura | no disponible (modelo de difusion text-to-image, base Krea-2-Turbo) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (modelo de difusion, no MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image) |
-| Tipos de cuantizacion | BF16, INT8_ConvRot, INT8_ConvRot_HQ |
-| Idiomas soportados | no disponibles (el text encoder qwen3vl_4b soporta multiples idiomas, pero no se especifica) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no aplica (generacion de imagen) |
+| Tipos de cuantizacion | BF16, INT8_ConvRot, INT8_ConvRot_HQ (personalizada); se mencionan FP8_svd_scaled, MXFP8 y NVFP4 en guias externas |
+| Idiomas soportados | no disponible (el text encoder es qwen3vl_4b) |
 | Licencia | krea-2-community-license |
-| Formato de pesos | safetensors (presumible, dado el tamaño y el uso en ComfyUI; no se confirma explicitamente) |
+| Formato de pesos | no disponible de forma explicita; el repo ocupa 81.7 GB y se mencionan variantes BF16 e INT8 |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles tecnicos sobre la arquitectura interna del modelo ni sobre el proceso de entrenamiento. Se sabe que es un ajuste fino del checkpoint Krea-2-Turbo, pero no se indica el numero de tokens de entrenamiento, la composicion del dataset ni si se utilizaron tecnicas como RLHF o DPO. El autor menciona que el ajuste se centra en reducir el ruido y aumentar la saturacion, con un enfasis particular en los tonos de piel y en los azules, pero no ofrece informacion sobre la metodologia empleada.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Krea-2-Turbo ni sobre el proceso de entrenamiento del fine-tune. La model card no indica numero de parametros, tipo de backbone (UNet o transformer de difusion), numero de pasos de entrenamiento ni composicion del dataset utilizado para el ajuste.
 
-Para la inferencia, el modelo requiere un text encoder llamado qwen3vl_4b y un VAE llamado qwen_image_vae, ambos disponibles en el repositorio de Comfy-Org. Esto sugiere que el modelo sigue la arquitectura tipica de los modelos de difusion de Krea, con un encoder de texto multimodal (posiblemente basado en Qwen3-VL) y un VAE propio.
+Lo que si se documenta es el pipeline de inferencia: el modelo se usa en ComfyUI con el text encoder qwen3vl_4b y el VAE qwen_image_vae, ambos alojados en el repositorio Comfy-Org/Krea-2. Los ajustes recomendados son sampler euler, scheduler normal y entre 8 y 12 pasos, lo que sugiere un modelo destilado o "turbo" de pocos pasos. La innovacion tecnica destacable del empaquetado es el formato INT8_ConvRot, soportado oficialmente por ComfyUI desde el 1 de julio de 2026, que ocupa aproximadamente la mitad que BF16 con precision comparable; la variante HQ mantiene las capas primera y ultima en BF16 por su impacto en la calidad de imagen.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) con estilos anime y fotorealista.
-- Mayor saturacion de color comparado con el modelo original, con un tinte rojizo en los tonos de piel.
-- Reduccion de ruido y grano, produciendo colores mas limpios y planos, ideal para ilustraciones anime.
-- Enfasis en tonos azules, mientras que los tonos amarillos y verdes se ven atenuados.
-- Soporte para cuantizacion INT8 (formatos INT8_ConvRot e INT8_ConvRot_HQ) que reduce el uso de memoria manteniendo una precision comparable a BF16.
-- Compatible con ComfyUI, con un workflow incluido en el repositorio.
-- No se mencionan capacidades de tool calling, agentes ni razonamiento multimodal, ya que es un modelo puramente generativo de imagenes.
+- Generacion de imagenes a partir de texto (text-to-image) en estilos anime y fotorealista.
+- Produccion de ilustraciones anime planas con colorido limpio y bajo ruido granular.
+- Generacion fotorealista con mayor saturacion y una ligera dominante rojiza en tonos de piel.
+- Perfil cromatico orientado a realzar azules y atenuar amarillos y verdes.
+- Inferencia en pocos pasos (8-12) gracias a la naturaleza turbo del modelo base.
+- Integracion con ComfyUI mediante flujo de trabajo incluido en el PNG de ejemplo.
+- Ejecucion con cuantizacion INT8 para reducir requisitos de memoria.
+- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento, ya que es un modelo generativo de imagen.
 
 ## Casos de uso
 
-- Ilustracion anime plana: el modelo produce colores limpios y sin grano, lo que lo hace adecuado para ilustraciones digitales de estilo anime donde se busca un acabado pulido y uniforme.
-- Diseno de personajes: la mejora en los tonos de piel y la saturacion permite crear conceptos de personajes con paletas de color mas vibrantes y expresivas.
-- Arte conceptual para videojuegos: la velocidad de Krea-2-Turbo combinada con la claridad de este ajuste fino permite iterar rapidamente sobre bocetos y conceptos visuales.
-- Fotorealismo mejorado: aunque el modelo se enfoca en anime, tambien funciona en estilos fotorealistas, ofreciendo una reproduccion del color mas calida y con menos ruido que el original.
-- Generacion de assets para produccion: gracias a la cuantizacion INT8, se puede desplegar en entornos con recursos limitados, como estaciones de trabajo con GPUs de gama media, manteniendo una calidad cercana a BF16.
-- Creacion de contenido para redes sociales: la generacion rapida (8-12 pasos con sampler euler) permite producir imagenes atractivas y coloridas para publicaciones, banners o miniaturas.
+- Ilustracion anime para publicaciones y redes: el modelo esta optimizado para ilustracion plana con color limpio y baja granularidad, lo que reduce el retoque posterior en piezas de estilo anime.
+- Generacion de arte conceptual fotorealista: la mayor saturacion y el tono calido en pieles resultan utiles para retratos y escenas con iluminacion calida, aunque requieren validacion del balance de color.
+- Creacion de assets para videojuegos indie: al integrarse en ComfyUI y admitir INT8, puede ejecutarse en estaciones de trabajo modestas para prototipar sprites, fondos y retratos de personajes.
+- Prototipado rapido de moodboards: con 8-12 pasos por imagen y sampler euler, permite iterar muchas variantes en poco tiempo durante fases de direccion de arte.
+- Produccion editorial de ilustracion: la reduccion de ruido en ampliaciones facilita el uso de las imagenes a mayor resolucion sin artefactos visibles.
+- Pruebas de comparacion de cuantizaciones: el autor publica comparativas BF16 frente a INT8_ConvRot_HQ, lo que lo convierte en un banco de pruebas practico para evaluar el impacto de la cuantizacion en calidad de imagen.
+- Automatizacion de pipelines de generacion por lotes en ComfyUI para catalogos o contenido editorial, combinando el modelo con el text encoder qwen3vl_4b.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no proporciona metricas cuantitativas como FID, CLIP score ni comparaciones numericas con otros modelos. Las unicas comparaciones son visuales, mostrando ejemplos lado a lado con el modelo original Krea-2-Turbo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye comparativas visuales cualitativas (BF16 frente a INT8_ConvRot_HQ y comparaciones con el modelo original) sin metricas numericas como FID, CLIP score o similares.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 51,4 GB, correspondiente al checkpoint en BF16. Para cargar el modelo en memoria se recomienda una GPU con al menos 24 GB de VRAM (por ejemplo, RTX 3090, RTX 4090, A100 40GB o superior).
-- La cuantizacion INT8_ConvRot reduce el uso de memoria aproximadamente a la mitad, por lo que podria caber en GPUs con 12-16 GB de VRAM, como una RTX 4070 Ti o RTX 4080.
-- El formato INT8_ConvRot_HQ mantiene las primeras y ultimas capas en BF16, lo que incrementa ligeramente el requisito de memoria pero mejora la calidad final.
-- Se recomienda el uso de ComfyUI como interfaz, aunque tambien es posible usar otros frameworks compatibles con safetensors.
-- Para inferencia, se sugiere un sampler euler con scheduler normal y 8-12 pasos, lo que permite una generacion rapida incluso en GPUs consumer.
-- No se proporcionan datos de latencia o throughput especificos.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 81.7 GB, lo que sugiere pesos en BF16 de gran tamano; la variante INT8_ConvRot ocupa aproximadamente la mitad que BF16 segun el autor.
+- GPU recomendadas: no disponibles. Por el tamano del repo, un despliegue en BF16 requiere GPU de clase profesional con 80 GB o mas (A100, H100); la variante INT8 reduce el requisito aproximadamente a la mitad.
+- Compatibilidad con GPU de consumo: no confirmada. La cuantizacion INT8_ConvRot podria hacer viable la inferencia en GPU de consumo de gama alta con 24 GB o mas, pero no se documenta.
+- Opciones de despliegue: ComfyUI es el entorno documentado y soporta oficialmente INT8_ConvRot desde el 1 de julio de 2026. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a modelos de difusion de imagen.
+- Latencia y throughput: no disponibles. Solo se indica el rango de 8-12 pasos con sampler euler y scheduler normal.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Krea-2-Turbo_clear | no disponible | no aplica | Mejor calidad visual (menos ruido, mas saturacion) | krea-2-community-license | Hugging Face, Civitai |
-| Krea-2-Turbo (original) | no disponible | no aplica | Referencia base, mas ruido y colores menos vivos | krea-2-community-license | Hugging Face, Krea |
-| Krea 2 (modelo completo) | no disponible | no aplica | Mayor calidad pero mas lento | krea-2-community-license | Krea (servicio) |
+| Krea-2-Turbo_clear | no disponible | no aplica | Comparativas visuales cualitativas; sin metricas | krea-2-community-license | Hugging Face, Civitai |
+| Krea-2-Turbo (original) | no disponible | no aplica | Base del fine-tune; mas ruido granular y menor saturacion segun el autor | krea-2-community-license | Hugging Face |
+| Krea-2-Nippon_clear | no disponible | no aplica | Otro fine-tune del mismo autor orientado a anime; sin metricas | no disponible | Hugging Face, segun guias externas |
 
-La comparativa se limita a los modelos de la familia Krea, ya que no se dispone de datos suficientes para comparar con otros modelos de difusion como SDXL o Flux. El ajuste fino se posiciona como una alternativa intermedia: mas limpio que Krea-2-Turbo, pero manteniendo su velocidad.
+No se dispone de datos numericos para comparar rendimiento objetivo entre estos modelos; la comparacion disponible es exclusivamente visual y cualitativa.
 
 ## Limitaciones y advertencias
 
-- La licencia krea-2-community-license puede tener restricciones para uso comercial; se recomienda revisar el documento LICENSE.pdf incluido en el repositorio.
-- No se dispone de informacion sobre sesgos del modelo ni sobre su comportamiento con prompts fuera de los estilos anime y fotorealista.
-- El modelo puede presentar alucinaciones visuales (elementos incoherentes) en escenas complejas, especialmente con pocos pasos de inferencia.
-- La reduccion de ruido y el aumento de saturacion pueden no ser adecuados para todos los estilos artisticos; los tonos amarillos y verdes se ven atenuados, lo que podria distorsionar paletas especificas.
-- El autor no proporciona detalles sobre el proceso de entrenamiento ni sobre los datos utilizados, por lo que se desconoce la robustez del modelo ante dominios fuera de los evaluados.
-- El tamaño del checkpoint (51,4 GB en BF16) puede ser un obstaculo para despliegues en entornos con recursos limitados, aunque la cuantizacion INT8 alivia este problema.
+- Sesgos esteticos deliberados: el modelo realza azules, atenua amarillos y verdes y anade una dominante rojiza en tonos de piel, lo que puede ser indeseable en flujos que requieran fidelidad cromatica.
+- Riesgo de artefactos y alucinacion visual: como todo modelo generativo de imagen, puede producir detalles anatomicos o textuales incorrectos; no se documenta ningun sistema de mitigacion.
+- Informacion tecnica incompleta: no se publican parametros, arquitectura, dataset ni metricas, lo que dificulta evaluar su comportamiento fuera de las comparativas del autor.
+- Idiomas: no se especifican los idiomas soportados en los prompts; el text encoder es qwen3vl_4b, pero no se confirma el multilingue.
+- Licencia restrictiva: la krea-2-community-license es una licencia propia con posibles restricciones de uso comercial; debe revisarse el PDF antes de cualquier despliegue en produccion.
+- Dependencia de ComfyUI: el flujo documentado y el formato INT8_ConvRot estan ligados a ComfyUI, lo que limita la portabilidad a otros entornos.
+- Repositorio de gran tamano (81.7 GB): el almacenamiento y la transferencia de pesos suponen un coste logistico relevante.
+- Sin adopcion contrastada: cero descargas y dos likes en el momento de la consulta, sin validacion independiente de la comunidad.
 
 ## Enlaces
 
-- [Repositorio en Hugging Face](https://huggingface.co/easygoing0114/Krea-2-Turbo_clear)
-- [Pagina en Civitai](https://civitai.com/models/2786476/krea-2-turboclear)
-- [Guia en ingles (ai-image-journey.com)](https://www.ai-image-journey.com/2026/07/krea-2-turbo-clear.html)
-- [Guia en japones (note.com)](https://note.com/ai_image_journey/n/n0e3ea469d98a)
-- [Modelo base Krea-2-Turbo en Hugging Face](https://huggingface.co/krea/Krea-2-Turbo)
-- [Text encoder qwen3vl_4b](https://huggingface.co/Comfy-Org/Krea-2/tree/main/text_encoders)
-- [VAE qwen_image_vae](https://huggingface.co/Comfy-Org/Krea-2/tree/main/vae)
+- Modelo en Hugging Face: https://huggingface.co/easygoing0114/Krea-2-Turbo_clear
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
+- Licencia (PDF): https://huggingface.co/krea/Krea-2-Turbo/blob/main/LICENSE.pdf
+- Civitai: https://civitai.com/models/2786476/krea-2-turboclear
+- Guia en ingles: https://www.ai-image-journey.com/2026/07/krea-2-turbo-clear.html
+- Guia en japones: https://note.com/ai_image_journey/n/n0e3ea469d98a
+- Comparativa de precisiones (ingles): https://www.ai-image-journey.com/2026/06/floating-point-precision-speed.html
+- Comparativa de precisiones (japones): https://note.com/ai_image_journey/n/n99d0ed2f1c1d
+- Krea-2-Nippon_clear (ingles): https://www.ai-image-journey.com/2026/10/krea-2-nippon-clear-anime.html
+- Krea-2-Nippon_clear (japones): https://note.com/ai_image_journey/n/n7bfda3ae29a2
+- Krea-2 (ingles): https://www.ai-image-journey.com/2026/07/krea-2.html
+- Krea-2 (japones): https://note.com/ai_image_journey/n/n7b0bcfccd618
+- Text encoder qwen3vl_4b: https://huggingface.co/Comfy-Org/Krea-2/tree/main/text_encoders
+- VAE qwen_image_vae: https://huggingface.co/Comfy-Org/Krea-2/tree/main/vae

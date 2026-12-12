@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Connexion ou inscription – Dropbox",
-      "url": "https://www.dropbox.com/fr/login",
-      "snippet": "Connectez-vous à Dropbox. Emportez vos documents, vos photos et vos vidéos partout où vous allez, et conservez vos fichiers à l’abri."
-    },
-    {
-      "title": "Dropbox: Secure cloud storage, file sharing, and more",
-      "url": "https://www.dropbox.com/",
-      "snippet": "Send videos exactly as you captured them—no compression, no hassle. With Dropbox, you can share large files securely and keep …"
-    },
-    {
-      "title": "Dropbox",
-      "url": "https://marketing.dropbox.com/login",
-      "snippet": "Securely access and collaborate on your Dropbox account with ease. Log in to manage your files, share content, and stay organized."
-    },
-    {
-      "title": "Dropbox — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Dropbox",
-      "snippet": "Dropbox est un site d'hébergement de fichiers américain proposant comme service le stockage (pour sauvegarde par exemple), le …"
-    },
-    {
-      "title": "Télécharger et installer l’application de bureau Dropbox - Aide de Dropbox",
-      "url": "https://help.dropbox.com/fr-fr/installs/download-dropbox",
-      "snippet": "Mar 6, 2025 · L’application de bureau Dropbox est disponible sur les systèmes d’exploitation Windows, macOS et Linux. Découvrez …"
-    }
-  ]
+  "sources": []
 }

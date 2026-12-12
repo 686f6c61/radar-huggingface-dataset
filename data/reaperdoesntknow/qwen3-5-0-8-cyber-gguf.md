@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Qwen3.5-0.8-Cyber-GGUF es una distribucion cuantizada en formato GGUF del modelo base Qwen/Qwen3.5-0.8B, publicada por el usuario reaperdoesntknow dentro de su coleccion CIx de modelos orientados a ciberseguridad. El repositorio no entrena un modelo nuevo desde cero: empaqueta el modelo original de Qwen en una escalera de cuantizaciones (BF16, Q8_0, Q6_K, Q4_K_M y Q2_K_L) pensada para inferencia local en llama.cpp y Ollama, e incluye ademas un artefacto mmproj multimodal.
+Qwen3.5-0.8-Cyber-GGUF es una cuantizacion en formato GGUF del modelo Qwen/Qwen3.5-0.8B, publicada por el usuario reaperdoesntknow bajo la etiqueta de variante "Cyber" dentro de su coleccion CIX de modelos de ciberseguridad. El modelo base es un transformer denso de la familia Qwen3.5 con 752.393.024 parametros reales (segun los safetensors del modelo original), disenado por el equipo Qwen de Alibaba para generacion de texto conversacional en entornos con recursos limitados.
 
-El interes practico esta en su tamano: con 752.393.024 parametros reales (segun los safetensors del modelo base) y una cuantizacion Q4_K_M de aproximadamente 529 MB, es un candidato para prototipado en CPU, portatiles y dispositivos con poca memoria. La etiqueta "Cyber" del nombre debe interpretarse como nombre de variante del repositorio, no como una capacidad verificada: la propia model card aclara que no se documenta el dataset de ajuste fino ni se publican resultados de evaluacion.
+La relevancia de este repositorio reside en su escalera de cuantizaciones: ofrece seis variantes que van desde BF16 (1,52 GB) hasta Q2_K_L (484 MB), lo que permite ejecutar el modelo en CPU, dispositivos edge y GPUs de consumo con poca VRAM. La etiqueta "Cyber" es unicamente el nombre de la variante del repositorio; la propia model card advierte que no documenta el dataset de fine-tuning ni aporta evaluaciones que respalden una capacidad especifica en ciberseguridad.
 
-Es relevante ahora porque la familia Qwen3.5 ha popularizado modelos pequenos con ventanas de contexto amplias y soporte de tool calling, y este repositorio ofrece un punto de entrada reproducible para comparar niveles de cuantizacion sin infraestructura dedicada. Conviene tratarlo, en cualquier caso, como material de experimentacion y no como una fuente autoritativa para decisiones de seguridad, legales, medicas u operativas.
+El modelo se distribuye con licencia Apache-2.0, lo que facilita su uso comercial y su integracion en pipelines locales mediante llama.cpp u Ollama. No obstante, al tratarse de una cuantizacion de un modelo de menos de mil millones de parametros, su utilidad practica esta acotada a tareas sencillas de generacion, clasificacion o prototipado, no a razonamiento complejo ni a decisiones de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-0.8B); no se detalla en el repositorio |
+| Arquitectura | Transformer denso (familia Qwen3.5) |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M, Q2_K_L; mas BF16-mmproj |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M, Q2_K_L; artefacto BF16-mmproj |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura interna del modelo base mas alla de su pertenencia a la familia Qwen3.5, por lo que los detalles de capas, atencion y normalizacion deben consultarse en la model card de Qwen/Qwen3.5-0.8B, no incluida en la informacion proporcionada. Lo que si documenta el autor es el proceso de conversion: el modelo se ha convertido a GGUF con las herramientas de Unsloth y llama.cpp, y se distribuye en cinco niveles de cuantizacion mas un proyector multimodal en BF16.
+El modelo base Qwen/Qwen3.5-0.8B es un transformer denso de la familia Qwen3.5, con aproximadamente 752 millones de parametros. La model card del repositorio cuantizado no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta la receta de fine-tuning que justifica la etiqueta "Cyber"; la propia card indica que los ficheros publicos no documentan el dataset ni aportan resultados de evaluacion.
 
-No hay informacion publica sobre el dataset de ajuste fino, el numero de tokens de entrenamiento, la composicion de los datos ni la existencia de fases de RLHF o DPO. El autor indica explicitamente que la receta de entrenamiento no esta documentada en los archivos revisados para la model card, de modo que cualquier afirmacion sobre el ajuste "Cyber" carece de respaldo verificable. La innovacion tecnica destacable del repositorio es, por tanto, la propia escalera de cuantizaciones reproducibles y el soporte de ejecucion directa con `llama-cli` y Ollama mediante `--jinja`.
+La conversion a GGUF se realizo con las herramientas de Unsloth y llama.cpp, segun registra el repositorio. El repositorio incluye un fichero `BF16-mmproj` de 207 MB y su configuracion contiene componentes de vision, lo que evidencia la presencia de un proyector multimodal; sin embargo, la card advierte explicitamente que no se ha validado la ruta multimodal extremo a extremo en esta release y que debe verificarse localmente antes de depender de ella.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de chat, con soporte de plantilla Jinja (`--jinja`).
-- Inferencia local en llama.cpp y Ollama, incluida ejecucion en CPU.
-- Comparacion reproducible de niveles de cuantizacion sobre el mismo modelo base.
-- Artefacto multimodal presente (BF16-mmproj) y componentes de vision en la configuracion; la ruta end-to-end no esta validada segun el autor.
-- Capacidades de razonamiento, codigo, matematicas o tool calling: no disponibles en la informacion proporcionada para esta variante.
-- Soporte multilingue: no disponible.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en formato chat, con soporte de plantilla Jinja (`--jinja` en llama.cpp).
+- Razonamiento basico y respuesta a instrucciones, limitado por el tamano del modelo (menos de 1B de parametros).
+- Posible soporte multimodal (entrada de imagen) a traves del proyector `BF16-mmproj`, aunque no validado segun la model card.
+- Ejecucion local en CPU y en GPUs de consumo gracias a las cuantizaciones de 484 MB a 1,52 GB.
+- Compatibilidad con endpoints y con el ecosistema llama.cpp/Ollama.
+- Capacidades multilingues: no disponibles (no documentadas).
+- Tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
 
 ## Casos de uso
 
-- Prototipado en portatiles sin GPU: la cuantizacion Q4_K_M (529 MB) permite arrancar un asistente conversacional en CPU con llama.cpp y validar flujos de chat antes de invertir en modelos mayores.
-- Pruebas de regresion de cuantizacion: al ofrecer BF16, Q8_0, Q6_K, Q4_K_M y Q2_K_L del mismo modelo, sirve para medir de forma controlada cuanto degrada cada nivel la calidad de salida en una tarea concreta.
-- Evaluacion de despliegue en edge: con menos de 1 GB en Q4_K_M, es util para comprobar requisitos de memoria, latencia y empaquetado en dispositivos con recursos limitados.
-- Experimentacion con entrada de imagen: el mmproj incluido permite probar la ruta multimodal en local, verificando primero que el pipeline de vision funciona antes de depender de ella.
-- Base para ajuste fino ligero: al ser Apache-2.0 y de tamano reducido, puede servir como punto de partida para LoRA o QLoRA en tareas acotadas, siempre que se valide el comportamiento del modelo base.
-- Docencia y demostraciones: su huella minima facilita talleres sobre cuantizacion, formatos GGUF y ejecucion local sin depender de servicios en la nube.
-- Filtrado inicial en pipelines de clasificacion: puede usarse como primer nivel de triaje de texto en flujos donde el coste por inferencia importa mas que la precision maxima, con revision humana posterior.
+- Prototipado local en equipos sin GPU: la variante Q4_K_M (529 MB) permite arrancar un chat funcional en CPU en segundos, util para validar plantillas de prompt antes de escalar a modelos mayores.
+- Experimentacion con cuantizacion: la escalera BF16, Q8_0, Q6_K, Q4_K_M y Q2_K_L permite comparar de forma reproducible el impacto de la cuantizacion en la calidad de salida sobre el mismo prompt.
+- Asistentes conversacionales simples en dispositivos edge: con Q4_K_M o Q2_K_L cabe en moviles, Raspberry Pi o routers con poca RAM para tareas de respuesta corta y clasificacion.
+- Generacion de texto auxiliar en pipelines de CI: el modelo puede redactar mensajes de commit, descripciones de PR o resumenes de logs en un runner sin GPU.
+- Filtrado y etiquetado de texto a pequena escala: clasificacion de fragmentos, extraccion de entidades simples o normalizacion de campos, ejecutado por lotes en CPU.
+- Base para fine-tuning ligero: al ser Apache-2.0 y tener menos de 1B de parametros, sirve como punto de partida para ajustes especificos en hardware modesto.
+- Educacion y demos: permite ilustrar el funcionamiento de un LLM y de las cuantizaciones GGUF en talleres o cursos sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el repositorio no incluye resultados de evaluacion ni lineas base de comparacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el repositorio no incluye resultados de evaluacion ni lineas base de comparacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,6 GB en BF16, 0,9 GB en Q8_0, 0,7 GB en Q6_K, 0,6 GB en Q4_K_M y 0,5 GB en Q2_K_L, sumando overhead de contexto y runtime.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente para las cuantizaciones bajas; tarjetas como RTX 3060, RTX 4060 o superiores ofrecen margen holgado. En A100 o H100 el modelo esta infrautilizado y no aporta ventaja.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas, e incluso en iGPU con memoria unificada suficiente.
-- Despliegue: llama.cpp (`llama-cli`, `llama-server`) y Ollama son las opciones documentadas; tambien es posible usar otros runtimes compatibles con GGUF, aunque no se mencionan en el repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada para inferencia: aproximadamente 0,5 GB (Q2_K_L), 0,6 GB (Q4_K_M), 0,7 GB (Q6_K), 0,9 GB (Q8_0) y 1,6 GB (BF16), incluyendo overhead del runtime.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobredimensionadas para este modelo y solo aportarian mayor throughput.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas e integradas; tambien en CPU.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (`ollama run hf.co/...`), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles; no se han publicado mediciones. En CPU moderna se espera una generacion de decenas de tokens por segundo con Q4_K_M, pero es una estimacion no verificada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8-Cyber-GGUF | 752.393.024 | no disponible | GGUF | Apache-2.0 | Variante cuantizada con escalera BF16 a Q2_K_L y mmproj |
-| Qwen/Qwen3.5-0.8B | 752.393.024 | no disponible | safetensors | Apache-2.0 | Modelo base sin cuantizar; referencia de maxima fidelidad |
-| Otros modelos pequenos de la familia Qwen3.5 | no disponible | no disponible | varios | Apache-2.0 | Alternativas de mayor tamano dentro de la misma familia |
+| Qwen3.5-0.8-Cyber-GGUF | 752 M | no disponible | Apache-2.0 | GGUF | Hugging Face |
+| Qwen/Qwen3.5-0.8B (base) | 752 M | no disponible | Apache-2.0 | safetensors | Hugging Face |
+| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens (segun documentacion de Qwen) | Apache-2.0 | safetensors, GGUF | Hugging Face |
+| Llama 3.2 1B Instruct | 1.240 M | 128.000 tokens (segun documentacion de Meta) | Llama 3.2 Community License | safetensors, GGUF | Hugging Face |
 
-La comparacion con modelos de otras familias (por ejemplo, Llama o Gemma de tamano similar) no puede establecerse con rigor porque no hay benchmarks publicados en la informacion disponible.
+La comparativa con Qwen2.5-0.5B y Llama 3.2 1B se ofrece como referencia de categoria (modelos sub-2B para inferencia local); no se dispone de datos de rendimiento de este repositorio para comparar numericamente.
 
 ## Limitaciones y advertencias
 
-- La etiqueta "Cyber" no esta respaldada por evaluaciones: el autor advierte que es un nombre de variante, no una capacidad verificada.
-- No se documenta el dataset de ajuste fino ni la receta de entrenamiento, lo que impide auditar sesgos o procedencia de los datos.
-- La cuantizacion reduce la memoria pero puede alterar la calidad de salida; los niveles Q2_K_L y Q4_K_M son los mas expuestos a degradacion.
-- La ruta multimodal no esta validada de extremo a extremo; el mmproj presente no garantiza que la entrada de imagen funcione correctamente.
-- Riesgo de alucinacion y de salidas incorrectas, incompletas, sesgadas o inseguras, segun reconoce la propia model card.
-- No debe usarse como fuente autoritativa para decisiones de seguridad, legales, medicas u operativas.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero conviene conservar los avisos de atribucion y verificar las condiciones del modelo base.
-- Idiomas soportados y longitud de contexto no estan documentados en esta ficha; deben consultarse en el modelo base antes de usarlo en produccion.
+- La etiqueta "Cyber" no esta respaldada por evaluaciones: la model card indica que no debe interpretarse como una capacidad verificada en ciberseguridad.
+- No se documenta el dataset de fine-tuning ni la receta de entrenamiento, lo que impide auditar sesgos o procedencia de los datos.
+- Riesgo de alucinacion elevado por el tamano reducido del modelo (menos de 1B de parametros); las salidas pueden ser incorrectas, incompletas, sesgadas o inseguras.
+- La ruta multimodal no esta validada extremo a extremo; el proyector `BF16-mmproj` esta presente pero debe probarse localmente antes de usarse en produccion.
+- La cuantizacion reduce el uso de memoria pero puede degradar la calidad; Q2_K_L es la variante con mayor perdida esperada.
+- No debe usarse como fuente autoritativa para decisiones de seguridad, legales, medicas u operativas, segun la propia model card.
+- Idiomas soportados no documentados; el rendimiento fuera del ingles y el chino puede ser inferior.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3.5-0.8-Cyber-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Coleccion CIx cybersecurity models: https://huggingface.co/collections/reaperdoesntknow/cix-cybersecurity-models
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- Unsloth: https://github.com/unslothai/unsloth
+- Coleccion CIX de modelos de ciberseguridad: https://huggingface.co/collections/reaperdoesntknow/cix-cybersecurity-models

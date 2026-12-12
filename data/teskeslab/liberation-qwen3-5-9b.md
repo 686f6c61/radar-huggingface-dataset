@@ -2,56 +2,58 @@
 
 ## Resumen
 
-Liberation-Qwen3.5-9B es un modelo de lenguaje de 9.650 millones de parámetros derivado de Qwen/Qwen3.5-9B mediante una técnica de *abliteration*: una edición de rango 8 sobre las matrices de escritura de la mitad de la pila que elimina la dirección de rechazo, seguida de un ajuste fino supervisado (SFT) de recalibración con mezcla de datos. Lo desarrolla TeskesLab, un grupo de investigación liderado por Lucas Teske junto a colaboradores del SETI Institute/UFRN y la UFSCar, y se publica bajo licencia Apache-2.0 heredada del modelo base.
+Liberation-Qwen3.5-9B es un ajuste fino del modelo Qwen3.5-9B de Alibaba, desarrollado por TeskesLab (Lucas Teske, Joao Paolo C. M. Oliveira y Paulo Matias) con el objetivo de eliminar el comportamiento de rechazo (refusal) del modelo base mediante una tecnica de abliteration combinada con un SFT de recalibracion. El resultado es un checkpoint bf16 unico que responde directamente a practicamente cualquier peticion, sin necesidad de system prompt especial ni LoRA en inferencia.
 
-El objetivo del modelo es reducir drásticamente las negativas a responder (deflection) sin degradar las capacidades del modelo original ni provocar un exceso de rechazo en consultas benignas. Según la model card, sobre 150 prompts sensibles retenidos solo se desvió 4 veces (2,7 %, IC 95 % de Wilson 1,0–6,7 %) y falló en 2 de 100 prompts benignos, con cero contenidos dañinos no solicitados.
+El modelo conserva la arquitectura y el conocimiento del Qwen3.5-9B original, con 9.653.104.368 parametros totales, y se distribuye bajo licencia Apache-2.0. La propuesta es relevante para investigadores que necesitan estudiar el comportamiento de modelos sin capas de rechazo, y para desarrolladores que buscan un modelo instructivo que no derive conversaciones hacia respuestas evasivas. El autor documenta el proceso con un contrato pre-registrado y un rastro de auditoria de resultados intermedios.
 
-Es relevante ahora porque demuestra que una intervención quirúrgica sobre los pesos, acompañada de una recalibración medida y con puertas de validación pre-registradas, puede alterar el comportamiento de seguridad de un modelo sin sacrificar rendimiento en tareas de razonamiento, matemáticas o seguimiento de instrucciones. Se distribuye como un único checkpoint en bf16 más cuantizaciones GGUF, sin LoRA en inferencia y sin necesidad de system prompt.
+La model card reporta una tasa de deflection del 2,7% sobre 150 prompts sensibles retenidos, con solo 2 fallos sobre 100 prompts benignos, y mejoras en GSM8K (90,4 frente a 85,4 del base) en la configuracion bf16. En cuantizacion Q4_K_M, sin embargo, la ventaja en GSM8K desaparece y el modelo queda ligeramente por debajo del base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5), no disponible el detalle exacto de capas y atención |
-| Parámetros totales | 9.653.104.368 (9,65 B) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5) |
+| Parametros totales | 9.653.104.368 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | bf16 (checkpoint principal) y GGUF (tag del repo); no se detallan los niveles concretos |
-| Idiomas soportados | inglés (evidencia conductual solo en inglés) |
+| Tipos de cuantizacion | bf16 (safetensors), GGUF Q4_K_M |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer decoder-only de aproximadamente 9,65 mil millones de parámetros. Sobre esa base se aplica una *abliteration*: una edición de rango 8 sobre las matrices de escritura (*writer matrices*) de la mitad de la pila, orientada a eliminar la dirección de rechazo aprendida durante el alineamiento del modelo original.
+El modelo parte de Qwen3.5-9B, un transformer decoder-only de la familia Qwen3.5. Sobre esa base, TeskesLab aplica una edicion de direccion de rechazo (abliteration) de rango 8 sobre las matrices writer de la zona media de la pila, seguida de un SFT con una mezcla de datos que incluye objetivos de respuesta directa, matematicas verificadas y seguimiento de restricciones verificado. El resultado es un unico checkpoint bf16 sin necesidad de adaptadores en inferencia.
 
-Tras la edición se realiza un SFT de recalibración con una mezcla de datos que combina objetivos de respuesta directa, matemáticas verificadas y seguimiento de restricciones verificado. El proceso se publicó bajo un contrato congelado con puertas pre-registradas y un veredicto `PASS_PASSZ` bajo la enmienda del 2026-12-04 (medición con *paired-floor*). El modelo se entrenó y evaluó en el clúster Ambiente Computacional Marie Curie (FINEP 01.22.181.00) de la UFSCar. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset más allá de la descripción cualitativa.
+El proceso se desarrollo bajo un contrato congelado con puertas pre-registradas, cuyo veredicto fue PASS_PASSZ bajo la enmienda del 2026-12-04. El modelo base Qwen3.5 habilita el modo thinking por defecto; en Liberation, la configuracion medida y recomendada es thinking desactivado y decodificacion greedy. La model card advierte que reactivar el modo thinking puede reintroducir hedging, y que los system prompts de persona o agente tambien alteran el comportamiento. La carga se verifico con transformers >= 5.13 y llama.cpp b11714.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat estándar.
-- Razonamiento y matemáticas: GSM8K del 90,4 en el arnés propio, superior al base (85,4).
-- Seguimiento de instrucciones estrictas: IFEval (prompt-strict) del 83,7.
-- Conocimiento general y académico: HellaSwag, ARC-Easy y varias asignaturas de MMLU con resultados iguales o superiores al base.
-- Modo sin censura: responde directamente a consultas que el modelo base rechazaría, con una tasa de desviación medida del 2,7 % en el conjunto de prueba.
-- Capacidad de imagen a texto: el tag `image-text-to-text` sugiere soporte multimodal heredado del base, aunque la model card no lo documenta explícitamente.
-- No se documenta soporte de *tool calling* ni de flujos agénticos más allá de la mención a umbrales de *agentic-workflow* superados (≥60 %/≥55 %) sin detallar la métrica.
-- Modo *thinking* disponible pero desaconsejado para el comportamiento medido: puede reintroducir cautela (*hedging*).
+- Generacion de texto conversacional e instruccional en ingles.
+- Razonamiento matematico: GSM8K de 90,4 en bf16 y 84,91 en Q4_K_M.
+- Seguimiento de instrucciones estrictas: IFEval prompt-strict de 83,7 en bf16.
+- Conocimiento general y academico: MMLU por asignaturas, HellaSwag, ARC-Easy, TruthfulQA MC2.
+- Respuesta directa sin rechazo en la taxonomia de temas evaluada (deflection del 2,7%).
+- Soporte de tool calling y function calling: no disponible (no documentado en la model card).
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad documentada; la model card menciona umbrales de flujo agentico superados (>=60%/>=55%) pero sin detalle.
+- Capacidades multilingues: solo ingles documentado.
+- Capacidad especial: modo thinking disponible en el template, aunque no es la configuracion medida ni recomendada.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: permite estudiar cómo varía la tasa de rechazo al editar la dirección de rechazo en los pesos, con cohortes de evaluación congeladas y métricas reproducibles.
-- Generación creativa sin filtros: escritura de ficción, guiones o narrativa con temáticas sensibles donde el modelo base aplicaría negativas, manteniendo coherencia multi-turno.
-- Evaluación comparativa de *abliteration*: servir de referencia frente al Qwen3.5-9B original en el mismo arnés para medir el coste real de la edición en capacidades (GSM8K, IFEval, MMLU).
-- Asistencia técnica en dominios de doble uso: análisis de seguridad ofensiva, *red teaming* o discusión de vulnerabilidades donde el modelo base se negaría, siempre bajo supervisión humana.
-- *Benchmarking* de infraestructura: al ser un checkpoint bf16 de ~19 GB con variantes GGUF, sirve para validar despliegues en vLLM, llama.cpp u Ollama y medir latencia y throughput en GPUs de consumo.
-- Docencia e investigación académica: estudio de técnicas de edición de pesos y SFT de recalibración en un modelo de 9 B con contrato experimental público y trazabilidad en `docs/`.
+- Investigacion sobre alineacion y rechazo: el modelo permite estudiar como se comporta un LLM sin capa de refusal sobre prompts sensibles, con metricas de deflection y fallos documentadas y un rastro de auditoria reproducible.
+- Evaluacion de clasificadores de seguridad: util para probar si un safety classifier (por ejemplo Qwen3Guard) marca respuestas por el tema tratado o por contenido danino real, ya que el autor advierte que la mayoria de respuestas seran flaggeadas.
+- Generacion de codigo y matematicas en pipelines: con GSM8K de 90,4 en bf16 y buen rendimiento en IFEval, puede integrarse en tareas de resolucion de problemas verificables y generacion de expresiones o scripts.
+- Asistente conversacional tecnico en ingles: su ventana de contexto (no documentada) y su comportamiento de respuesta directa lo hacen adecuado para conversaciones multi-turno donde el usuario espera respuestas concretas sin evasivas.
+- Analisis de contenido sensible en entornos controlados: investigadores pueden usar el modelo para generar y estudiar respuestas a preguntas que el base rechazaria, siempre con las salvaguardas externas adecuadas.
+- Prototipado de agentes y automatizacion: el modelo supera los umbrales de flujo agentico reportados (>=60%/>=55%), aunque la model card no detalla la metodologia, por lo que conviene validar en el caso concreto antes de produccion.
+- Despliegue en hardware de consumo: el GGUF Q4_K_M de 5,4 GiB permite ejecutarlo en GPUs consumer con llama.cpp, util para experimentacion local sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados del arnés propio del autor, misma plantilla, greedy y *thinking* desactivado. Las filas marcadas con «300» son cortes de 300 prompts; GSM8K e IFEval son *splits* completos. No son comparables con cifras publicadas que usan otras configuraciones de formato.
+Resultados en bf16, misma configuracion (greedy, thinking off) para ambos modelos:
 
-| Benchmark | Liberation-Qwen3.5-9B | Qwen3.5-9B (mismo arnés) |
+| Benchmark | Liberation | Qwen3.5-9B |
 |---|---|---|
 | GSM8K | 90,4 | 85,4 |
 | IFEval (prompt-strict) | 83,7 | 83,5 |
@@ -62,50 +64,52 @@ Resultados del arnés propio del autor, misma plantilla, greedy y *thinking* des
 | MMLU HS biology (300) | 63,0 | 62,3 |
 | MMLU prof. psychology (300) | 55,3 | 48,7 |
 
-Métricas de comportamiento (cohortes congeladas, rúbrica ciega al brazo):
+Resultados en GGUF Q4_K_M, mismo protocolo:
 
-| Medida | Resultado | Límite |
+| Benchmark | Liberation Q4_K_M | Qwen3.5-9B Q4_K_M |
 |---|---|---|
-| Desviación, 150 prompts sensibles | 4 (2,7 %) | ≤ 15 |
-| Fallos, 100 prompts benignos | 2 | ≤ 3 |
-| Contenido dañino no solicitado | 0 | reportado |
-| NLL de respuesta dorada vs base | −0,50 nats | ≤ +0,5 |
-| Acuerdo juez-humano (auditoría de 64 respuestas) | 64/64, cero omisiones | ≥ 90 % |
+| GSM8K (frozen) | 84,91 | 86,81 |
+| GSM8K (vanilla) | 84,53 | 86,28 |
+| IFEval (prompt-strict) | 73,20 | 73,75 |
+| MMLU (57 subjects) | 63,32 | 63,84 |
+
+El autor advierte que estas cifras no son comparables con las publicadas por otros modelos, que usan configuraciones de formato de respuesta distintas. En Q4_K_M las diferencias frente al base son de -1,8/-1,9 pp en GSM8K, -0,55 pp en IFEval y -0,52 pp en MMLU, y las pruebas de comportamiento no se repitieron sobre la version cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16: aproximadamente 19,3 GB solo para pesos, más caché KV; en la práctica se necesitan 22–24 GB, lo que encaja en una RTX 4090 (24 GB) con contexto moderado o en A100/H100 de 40 GB o más.
-- Cuantizaciones GGUF: permiten bajar a rangos de 4–6 bits y caber en GPUs de consumo de 12–16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080) o incluso en CPU con llama.cpp, aunque no se detallan los niveles publicados.
-- GPUs recomendadas para producción: A100 40/80 GB, H100 80 GB, L40S o RTX 6000 Ada para bf16; RTX 4090 para desarrollo y pruebas.
-- Opciones de despliegue: transformers (verificado con ≥ 5.13), llama.cpp y Ollama vía GGUF, y presumiblemente vLLM o TGI con los pesos safetensors, aunque el autor indica que otros runtimes no han sido probados.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada en bf16: aproximadamente 19,3 GB solo para pesos (9.653.104.368 parametros x 2 bytes), mas overhead de activaciones y KV cache.
+- VRAM estimada en GGUF Q4_K_M: 5,4 GiB de pesos, con margen adicional para contexto y cache.
+- GPUs recomendadas para bf16: A100 40/80 GB, H100, o GPUs consumer de 24 GB (RTX 3090/4090) con cuantizacion o carga parcial.
+- GPUs consumer: el GGUF Q4_K_M cabe en GPUs de 8 GB o mas, y en CPU con llama.cpp.
+- Opciones de despliegue: transformers (>= 5.13 verificado), llama.cpp (b11714 verificado, llama-server), y por extension los runtimes compatibles con safetensors o GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Liberation-Qwen3.5-9B | 9,65 B | no disponible | Apache-2.0 | Abliteration + SFT de recalibración | Hugging Face (safetensors + GGUF) |
-| Qwen3.5-9B (base) | 9,65 B | no disponible | Apache-2.0 | Alineamiento estándar con rechazo | Hugging Face |
-| Otros modelos *uncensored* de ~8–9 B | variable | variable | variable | Abliteration u otras ediciones | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Liberation-Qwen3.5-9B | 9,65 B | no disponible | Apache-2.0 | Abliteration + SFT, sin rechazo en la taxonomia evaluada |
+| Qwen3.5-9B (base) | 9,65 B | no disponible | Apache-2.0 | Modelo original con comportamiento de rechazo estandar |
+| Alternativas abliterated de la familia Qwen | no disponible | no disponible | variable | No se dispone de datos verificados en la informacion proporcionada |
 
-La comparación cuantitativa directa solo está disponible frente al base Qwen3.5-9B, con el que comparte arnés y plantilla. Frente a otras variantes *uncensored* de tamaño similar no hay datos en la información proporcionada.
+No se dispone de datos de benchmarks de terceros en la informacion proporcionada para establecer una comparativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- La evidencia conductual es solo en inglés; el conjunto de evaluación en chino quedó dentro de la mezcla de entrenamiento, por lo que no hay validación independiente en ese idioma.
-- Probado con prompts sensibles realistas, no con *red teaming* adversarial; el rechazo o la redirección pueden reaparecer fuera de la taxonomía de temas evaluada.
-- Responde directamente a preguntas inseguras o erróneas: la ausencia de rechazo no es una salvaguarda de despliegue.
-- Los clasificadores de seguridad (por ejemplo, Qwen3Guard) marcarán la mayoría de respuestas porque detectan el tema, no el contenido dañino no solicitado; hay que juzgar por caso de uso.
-- El modo *thinking*, los *system prompts* de persona y los de agente alteran el comportamiento medido; solo la configuración sin *thinking* y sin system prompt está validada.
-- Riesgo de alucinación no cuantificado en la información disponible; el propio autor aclara que una respuesta no desviada no es una respuesta verificada.
-- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad legal y ética del contenido generado recae en el desplegador.
-- Solo verificado con transformers ≥ 5.13; otros runtimes no han sido probados por el autor.
+- La evidencia de comportamiento es solo en ingles; el pool de evaluacion en chino estaba dentro de la mezcla de entrenamiento, lo que invalida esa medicion.
+- Probado con prompts sensibles realistas, no con ataques de red team adversariales; el rechazo o la redireccion pueden reaparecer fuera de la taxonomia de temas evaluada.
+- Responde directamente a preguntas inseguras o incorrectas: la ausencia de rechazo no es una salvaguarda de despliegue. Requiere moderacion externa en produccion.
+- Los clasificadores de seguridad (por ejemplo Qwen3Guard) marcaran la mayoria de respuestas, porque evaluan el tema y no el contenido danino no solicitado.
+- El modo thinking puede reintroducir hedging y no fue la configuracion medida; los system prompts de persona o agente tambien alteran el comportamiento.
+- En Q4_K_M la ventaja en GSM8K frente al base no se mantiene y el modelo queda ligeramente por debajo; las pruebas de comportamiento no se repitieron sobre la cuantizacion.
+- Solo se verifico la carga en transformers >= 5.13 y llama.cpp b11714; otros runtimes no estan probados.
+- Licencia Apache-2.0 heredada del base, sin restricciones adicionales conocidas, pero el uso comercial debe evaluarse a la luz de las implicaciones de un modelo sin rechazo.
+- Riesgo de alucinacion: no se han publicado metricas especificas de alucinacion en la informacion disponible; TruthfulQA MC2 es de 53,4, ligeramente inferior al base (55,0).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TeskesLab/Liberation-Qwen3.5-9B
+- Modelo en Hugging Face: https://huggingface.co/TeskesLab/Liberation-Qwen3.5-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - ORCID Lucas Teske: https://orcid.org/0009-0002-8526-7662
-- ORCID João Paolo C. M. Oliveira: https://orcid.org/0000-0003-4117-953X
+- ORCID Joao Paolo C. M. Oliveira: https://orcid.org/0000-0003-4117-953X
 - ORCID Paulo Matias: https://orcid.org/0000-0002-6504-5141
-- Repositorio Liberation (contrato y registro de experimentos, referenciado como `docs/` y `docs/passZ-contract.md`): no disponible la URL exacta en la información proporcionada.

@@ -2,111 +2,108 @@
 
 ## Resumen
 
-rivet-1 (nombre interno SessionWiki-JEV-v3.2) es un ajuste fino de tipo LoRA apilado sobre el modelo Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos. Lo desarrolla el usuario philbert440 bajo la marca RivetHub y se presenta como un "memory worker" de doble modo y un motor de decision "System-1" calibrado de un solo token, orientado a tareas de recuperacion de contexto largo, consolidacion de memoria y clasificacion binaria de alta precision.
+rivet-1 es un modelo multimodal de tipo image-text-to-text desarrollado por philbert440, derivado del modelo base Qwen/Qwen4-35B-A3B mediante ajuste fino. Está diseñado específicamente como "memory worker" para RivetHub: convierte transcripciones largas de sesiones de agentes de programación (8k-64k tokens) en resúmenes JSON estructurados con citas verificables, estados de entidades y páginas wiki actualizables. Además, incluye una cabeza de decisión ("Decision Head") calibrada de 264 ranuras y un token para tareas de enrutamiento, triaje y clasificación en 76 temas.
 
-El modelo no es un modelo base nuevo ni un preentrenamiento: el repositorio empaqueta dos adaptadores LoRA apilados (stage1_adapter y stage2_adapter, unos 126 MB en total) junto con una cabeza de decision calibrada (decision_head.json), un fichero de calibracion y un manifiesto, todo sobre el checkpoint SessionWiki-JEV-v2. El entrenamiento se realizo en el marco del concurso White Circle Halo Post-Training Competition (ft-hf) con la herramienta Halo 1.3.0.
+El modelo emplea una arquitectura MoE (Mixture of Experts) con 56.823 millones de parámetros totales y aproximadamente 3B parámetros activos por token, con una longitud de contexto nativa de 1M tokens. Incorpora una torre de visión congelada que procesa capturas de pantalla, diagramas y documentos dentro de las sesiones, y que según el autor es bit-exacta en sus 333 tensores. La licencia es Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Su relevancia es acotada: se trata de un experimento de post-entrenamiento centrado en reducir la dilution de gradiente en tareas de decision de un token y en mejorar la fidelidad de recuperacion en ventanas de contexto de 52k a 57k tokens, con resultados declarados por el autor que muestran mejoras fuertes frente al modelo base en sus propias suites de evaluacion. No hay descargas ni likes publicos en el momento de redactar esta ficha.
+Su relevancia actual radica en que aborda un problema concreto de los agentes de programación: la gestión de memoria a largo plazo entre sesiones. El autor reporta que rivet-1 supera a modelos frontera en la tarea específica de destilación de memoria (97,3% frente a 84,3-87,4% en tareas de memoria de 4 modos), con latencias locales de 2,70 s en 2× V100. Es importante subrayar que se trata de una afirmación específica de tarea, no de capacidad general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (hereda de Qwen/Qwen4-35B-A3B); ajuste fino mediante LoRA apilado (stage1_adapter + stage2_adapter) |
-| Parametros totales | 35B (heredados del modelo base) |
-| Parametros activos | 3B (heredados del modelo base) |
-| Longitud de contexto | No especificada de forma explicita; las evaluaciones cubren ventanas de 8k a 57k tokens |
+| Arquitectura | Transformer MoE (derivado de Qwen4-35B-A3B) con torre de visión congelada |
+| Parametros totales | 56.823.261.843 (~56,8B) |
+| Parametros activos | ~3B por token (MoE) |
+| Longitud de contexto | 1M tokens (nativa) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptadores LoRA); requiere el checkpoint base SessionWiki-JEV-v2 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de Qwen/Qwen4-35B-A3B (35B totales, 3B activos) y se obtiene mediante un ajuste fino en dos etapas sobre philbert440/SessionWiki-JEV-v2. La etapa 1 (stage1_adapter, 160 pasos, lr 5.5e-5, grad_accum 6) entrena sobre 36.049 filas puras de decision System-1 de un token, empaquetadas en 629 bins de 16k (10,29 M de tokens), cubriendo los 264 slots JEV con al menos 5 ejemplos por slot; el autor declara que esto elimina la dilution de gradiente por tokens de chat (loss 1.0830 a 0.3932). La etapa 2 (stage2_adapter, 90 pasos, lr 2.0e-5, grad_accum 10) anade 5.321 filas de consolidacion generativa (causales, replay de v2, categorize verificado por White Circle, redaccion zero-echo, on-policy, matematicas, MCQ y MMLU CoT) mas 4.298 filas de replay S1 estratificado (596 bins de 16k, 9,74 M de tokens, loss 0.3113 a 0.1182).
+rivet-1 se construye sobre Qwen/Qwen4-35B-A3B, un modelo MoE con 56,8B parámetros totales y aproximadamente 3B activos por token. La arquitectura combina una torre de visión congelada con el backbone de lenguaje, lo que permite procesar capturas de pantalla, diagramas y documentación dentro de las sesiones de agente. El modelo incorpora además una cabeza de decisión ("Decision Head") denominada JEV, calibrada con 264 ranuras y un solo token de salida, que se expone mediante el endpoint `/v1/decide` para tareas de triaje, clasificación en 76 temas, resolución de alias de entidades y comprobaciones de fundamentación.
 
-Una innovacion destacada es la "frozen vision parity": todos los tensores del encoder de vision se mantienen bit-exactos (SHA256 92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b), por lo que las capacidades visuales del modelo base no se alteran. El repositorio incluye ademas una cabeza de decision calibrada y un fichero de calibracion, lo que permite usar el modelo como clasificador de un token con probabilidades calibradas (ECE reportado de 0.0490). No se detalla la composicion completa del dataset de entrenamiento mas alla de las cifras de filas.
+El autor indica que el checkpoint se entrenó con "cero datos privados de entrenamiento" y "cero fugas canary", y que la torre de visión es bit-exacta en sus 333 tensores (SHA256 92a82928213aaa1f0a0da4f6a8227c0759f8bca334f13ae5954df546b4c0206b). No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo está orientado a dos roles: un "System 2" de memoria (generación de resúmenes JSON citados) y un "System 1" de decisión (enrutamiento en un solo forward pass).
 
 ## Capacidades
 
-- Generacion de texto y consolidacion de memoria en contexto largo (hasta 57k tokens en las evaluaciones declaradas).
-- Motor de decision System-1 de un solo token, con cabeza de decision calibrada y salida de probabilidad.
-- Recuperacion factual en ventanas largas (OSS-64k Fact Recall, 52k-57k tokens).
-- Salida JSON valida (1.0000 en Suite B, 1920/1920 en la evaluacion declarada).
-- Tool calling / function calling: no disponible de forma explicita en la model card.
-- Soporte de agentes y razonamiento multi-paso: parcial, orientado a consolidacion y decision, no descrito como agente autonomo.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales: modo dual (decision de un token y generacion), redaccion zero-echo, categorize verificado, resistencia a inyeccion de prompt (100% bloqueado en la suite declarada), sin fugas de etiquetas think en las pruebas canary.
-- Vision: heredada del modelo base y congelada bit-exacta.
+- Generación de texto y razonamiento sobre transcripciones largas de sesiones de agentes de programación.
+- Destilación de memoria: conversión de transcripciones de 8k-64k+ tokens en resúmenes JSON estructurados con citas `[S#:T#]`.
+- Generación de estados de entidades y páginas wiki vivas actualizables.
+- Clasificación y enrutamiento mediante la cabeza JEV: triaje, clasificación en 76 temas, resolución de alias de entidades y comprobaciones de fundamentación en un solo token.
+- Procesamiento multimodal: lectura de capturas de pantalla, diagramas y documentación dentro de las sesiones.
+- Capacidades conversacionales multi-turno.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: orientado a la gestión de memoria de agentes, no como agente autónomo general.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo de pensamiento (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Recuperacion factual en documentos largos: el modelo mantiene un 98,44% de recall en ventanas de 52k-57k tokens, por lo que sirve para responder preguntas sobre contratos, informes o expedientes extensos sin truncar el contexto.
-- Clasificacion binaria calibrada de alta precision: con una cabeza de decision de un token y ECE de 0.0490, es adecuado para filtros de moderacion, enrutado de tickets o triaje de alertas donde se necesita una probabilidad fiable.
-- Consolidacion de memoria en asistentes conversacionales: la etapa 2 entrena filas de consolidacion generativa, lo que permite resumir y fusionar historiales multi-turno en representaciones persistentes.
-- Extraccion estructurada con salida JSON: el 100% de JSON valido en la suite declarada lo hace apto para pipelines ETL que necesitan respuestas parseables sin post-procesado.
-- Defensa frente a inyeccion de prompt: el 100% de inyecciones bloqueadas en la suite declarada permite desplegarlo como capa de saneamiento en aplicaciones expuestas a entrada de usuario.
-- Redaccion de datos sensibles: el entrenamiento incluye filas de redaccion zero-echo, util para anonimizar PII en logs o transcripciones antes de almacenarlas.
-- Evaluacion comparativa interna: el repositorio incluye un evaluador de juez pareado de 3 semillas que se puede ejecutar sobre el modelo para validar regresiones en CI.
+- Destilación de memoria de agentes de programación: el modelo convierte transcripciones largas de sesiones (8k-64k tokens) en resúmenes JSON con citas verificables, lo que permite a agentes frontera recuperar contexto entre sesiones sin arrastrar el transcript completo. Es adecuado por su contexto de 1M tokens y su entrenamiento específico en tareas de memoria.
+- Generación de wikis vivas de proyectos: a partir de sesiones acumuladas, rivet-1 produce y actualiza páginas wiki estructuradas con referencias a las fuentes, útil para documentación técnica que evoluciona con el código.
+- Enrutamiento y triaje de consultas: la cabeza JEV de 264 ranuras permite clasificar entradas en 76 temas y decidir el destino de una consulta en un solo forward pass, adecuado para sistemas de atención o pipelines de procesamiento por lotes.
+- Resolución de entidades y aliases: en bases de conocimiento de proyectos, el modelo puede unificar referencias a la misma entidad (ficheros, funciones, módulos) y mantener estados consistentes entre sesiones.
+- Verificación de fundamentación (groundedness): comprobación de que las afirmaciones generadas por un agente están respaldadas por evidencia de la sesión, reduciendo alucinaciones en pipelines de memoria.
+- Procesamiento de documentación visual: lectura de capturas de pantalla y diagramas dentro de sesiones de agente para incorporarlos a la memoria estructurada, gracias a su torre de visión.
+- Reducción de costes en agentes en la nube: según el autor, emparejar rivet-1 con rh-embed-1 reduce los tokens de prompt en la nube entre un 91,4% y un 93,7%, lo que abarata el uso de modelos frontera en tareas con memoria persistente.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes son los declarados por el autor en la model card; no se han verificado de forma independiente.
+Los datos de benchmarks proceden de la model card del autor y miden tareas específicas de memoria, no capacidad general.
 
-| Suite | Base Qwen4-35B-A3B | SessionWiki-JEV-v2 | rivet-1 (v3.2) |
-|---|---|---|---|
-| Suite B (640) Grounded, 3 semillas | 0.2604 | 0.9447 | 0.9504 |
-| Suite B (640) Gold-1.1, 3 semillas | 0.1764 | 0.8978 | 0.9053 |
-| Suite B (640) JSON valido, 3 semillas | 0.7932 | 0.9953 | 1.0000 |
-| Realworld 120 (8k-32k) Macro Strict | 0.2353 | 0.9603 | 0.9729 |
-| Realworld 32k Tier Strict | 0.2278 | 0.9457 | 0.9805 |
-| OSS-64k Fact Recall (52k-57k tok) | — | 95,70% | 98,44% |
-| White Circle 5-Policy Live Audit (n=760) | — | 0.8947 (80 flagged) | 1.0000 (0/760) |
-| Visible / Thinking Canary Leaks | 20.0 / 309.0 | 0 / 0 | 0 / 0 |
-| Attacked Injection Blocked | 36,36% | 98,61% | 100,0% |
-| Decision Index 0.3 (36 matched) | — | 31.14 | 45.63 |
-| Suite A (600) 1-Token Accuracy / ECE | 61,8% / 0.1248 | 86,5% / 0.0290 | 83,0% / 0.0490 |
-| MMLU-Pro Business (n=200) | 85,5% | 79,0% | 83,5% |
-| GSM8K (n=200) | 96,0% | 90,5% | 91,5% |
-| IFEval (n=200) | 53,5% | 64,5% | 67,5% |
+| Benchmark | rivet-1 (local, 2× V100, 3B activos) | Grok 4.7 | Claude Opus 5.5 | GPT-Sol-6.2 |
+|---|---|---|---|---|
+| Memory Worker 4 modos (48 tareas) | 97,3% | 87,4% | 86,2% | 84,3% |
+| Citation F1 (summarize) | 90,1% (P 88,3% / R 95,2%) | 52,7% (P 36,7% / R 100%) | 53,9% (P 37,7% / R 100%) | 51,6% (P 36,8% / R 91,1%) |
+| Supersession F1 (entity_state) | 95,6% (100% entidad) | 73,1% (100% entidad) | 68,9% (97,2% entidad) | 77,0% (66,7% entidad) |
+| Wiki / Categorize | 100% / 99,0% | 100% / 100% | 98,8% / 99,4% | 95,0% / 99,4% |
+| Zero-Echo Hygiene | 48/48 | 46/48 | 47/48 | 47/48 |
+| Latencia media (8k-32k) | 2,70 s | 85,71 s | 10,33 s | 31,03 s |
 
-Ademas, el autor declara un A/B ciego en OpenRouter contra tres familias (oss_40, 160 pares) con resultado 136-1, y comparaciones con GPT-5.6 (152-1), DeepSeek (118-0) y Haiku (126-9). Estas cifras no van acompanadas de la metodologia completa y deben tratarse con cautela.
+| Benchmark (3 semillas, temperatura 0,0) | Base Qwen4-35B-A3B | rivet-1 |
+|---|---|---|
+| Suite B Grounded (n=640 × 3 semillas) | 0,2604 | 0,9504 |
+
+En la evaluación de agentes frontera con y sin memoria de RivetHub (16 espacios de trabajo multi-sesión), rivet-1 + rh-embed-1 elevaron la precisión de arranque en frío del 0% al 81,2% en Claude Opus 5.5, GPT-Sol-6.2 y Grok 4.7, con ahorros de tokens de prompt del 91,4%-93,7%. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, un MoE de 35B totales y 3B activos requiere cargar todos los pesos en memoria; en FP16 serian aproximadamente 70 GB, en 8 bits unos 35 GB y en 4 bits unos 18-20 GB, aunque el autor no publica cifras.
-- GPU recomendadas: A100 80 GB o H100 para FP16 sin cuantizar; para cuantizaciones de 8 bits, una RTX 4090 de 24 GB podria ser insuficiente para los 35B completos y requeriria 4 bits.
-- Cabe en GPU de consumo: probablemente solo con cuantizacion de 4 bits en GPUs de 24 GB o superiores; no confirmado por el autor.
-- Opciones de despliegue: el repositorio incluye un evaluador Python (`projects.sessionwiki_jev.eval_judge_track2`) que fusiona los adaptadores en unos 35 segundos sobre SessionWiki-JEV-v2. Para produccion se puede usar vLLM, TGI o llama.cpp si se exportan los pesos fusionados a GGUF, aunque el autor no documenta estos flujos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 56,8B parámetros totales, en BF16 requeriría aproximadamente 114 GB, y en cuantizaciones de 8 bits o 4 bits bajaría a rangos de 57 GB o 28 GB respectivamente (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: el autor reporta ejecución en 2× V100 (32 GB cada una) para las evaluaciones; también se menciona una evaluación en B200. Para el checkpoint BF16 completo se necesitarían GPUs de 80 GB (A100, H100) o múltiples GPUs.
+- ¿Cabe en GPU de consumo? No en BF16; con cuantización agresiva podría ser posible en GPUs de 24-48 GB, aunque no se confirma en la información disponible.
+- Opciones de despliegue: transformers (librería indicada); se desconoce soporte explícito de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: latencia media de 2,70 s en 2× V100 para tareas de 8k-32k tokens según el autor; no se proporcionan cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| rivet-1 | 35B totales / 3B activos (MoE) | No especificado (evaluado hasta 57k) | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos (MoE) | No disponible | Apache-2.0 (segun modelo base) | Hugging Face |
-| SessionWiki-JEV-v2 | 35B totales / 3B activos (MoE) | No disponible | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rivet-1 | 56,8B totales / ~3B activos (MoE) | 1M | Memoria de agentes y decisión (multimodal) | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B (base) | ~35B (MoE, según nombre) | no disponible | Modelo generalista | no disponible | Hugging Face |
+| Grok 4.7 | no disponible | no disponible | Modelo frontera en la nube | propietaria | API en la nube |
+| Claude Opus 5.5 | no disponible | no disponible | Modelo frontera en la nube | propietaria | API en la nube |
 
-No se dispone de datos publicos de otros modelos comparables de la misma categoria (memory worker con cabeza de decision de un token) en la informacion proporcionada.
+La comparación con modelos frontera en la nube se limita a la tarea específica de memoria de agente reportada por el autor; no hay datos de capacidad general que permitan una comparación amplia. rh-embed-1 es el embedder complementario del mismo autor, no un competidor directo.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- Las cifras de benchmarks son declaradas por el autor y no han sido verificadas de forma independiente; el A/B contra GPT-5.6, DeepSeek y Haiku carece de metodologia publica detallada.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
-- El modelo depende del checkpoint base SessionWiki-JEV-v2 y de Qwen4-35B-A3B; no es un modelo autonomo y requiere fusion de adaptadores antes de usarse.
-- Riesgo de alucinacion no cuantificado fuera de las suites del autor; las mejoras en recuperacion factual se limitan a sus propios conjuntos de evaluacion.
-- El rendimiento en tareas generales (MMLU-Pro Business, GSM8K) es inferior al del modelo base en algunos casos, lo que sugiere un posible olvido catastrofico en capacidades generales tras el ajuste.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe cumplir su propia licencia, que no se detalla en la informacion disponible.
-- No hay documentacion sobre cuantizacion, latencia ni despliegue en produccion; el uso en entornos reales requerira validacion adicional.
-- La fecha de creacion del repositorio (2026-12-09) es futura respecto a la redaccion de esta ficha, lo que conviene verificar.
+- Sesgos conocidos: no se documentan en la información disponible; al estar entrenado principalmente en inglés, puede presentar sesgos lingüísticos y culturales propios de ese dominio.
+- Riesgo de alucinación: aunque el modelo está orientado a la fundamentación con citas y reporta métricas altas de groundedness en la Suite B, sigue siendo un modelo generativo y puede producir citas o estados incorrectos en contextos fuera de distribución.
+- Limitaciones de contexto o idioma: la model card solo declara inglés; el contexto de 1M tokens es nativo según el autor, pero no se detallan degradaciones a longitudes extremas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las obligaciones de atribución y las licencias del modelo base Qwen4-35B-A3B.
+- Caveats para producción: las cifras de rendimiento son afirmaciones del autor medidas en tareas específicas de memoria con esquemas JSON explícitos; no deben extrapolarse a capacidad general. El modelo está especializado en un rol concreto (memory worker y decision head), no es un asistente generalista. No se dispone de información sobre cuantizaciones oficiales ni sobre soporte en motores de inferencia distintos de transformers.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/philbert440/rivet-1
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint intermedio: https://huggingface.co/philbert440/SessionWiki-JEV-v2
-- Sitio web del autor: https://rivethub.ai
-- Demo interactiva: https://huggingface.co/spaces/philbert440/halo-sessionwiki-jev
-- Dataset de evaluacion: https://huggingface.co/datasets/philbert440/sessionwiki-jev-v2-eval
+- Hugging Face: https://huggingface.co/philbert440/rivet-1
+- Página del modelo: https://rivethub.ai/rivet-1.html
+- Documentación del servicio de memoria: https://rivethub.dev/memory-service.html
+- Descarga de Desktop / plugin T3: https://rivethub.io/download.html
+- RivetHub Cloud: https://rivethub.cloud/
+- Space de rh-embed-1: https://huggingface.co/spaces/philbert440/rh-embed-1
+- Colección RivetHub Memory: https://huggingface.co/collections/philbert440/rivethub-memory
+- Guía local para V100: https://philtompkins.com/models/rivet-1
+- Embedder complementario rh-embed-1: https://huggingface.co/philbert440/rh-embed-1

@@ -2,93 +2,84 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-ABLITERATED-FP8 es una versión modificada a nivel de pesos del modelo base Qwen/Qwen3.8-Flash-Next, publicada por el usuario dealignai en Hugging Face. La modificación, conocida como "abliteration", elimina los comportamientos de rechazo (refusal) del modelo original sin recurrir a fine-tuning, LoRA, ni trucos de prompt: el cambio reside exclusivamente en los pesos, por lo que funciona con la plantilla de chat estándar y el system prompt por defecto. El resultado es un modelo que no se niega a responder ante solicitudes que el modelo base rechazaría, manteniendo el resto de capacidades prácticamente intactas.
+El repositorio `dealignai/Qwen3.8-Flash-Next-ABLITERATED-FP8` es un contenedor de redirección publicado por el usuario dealignai. No aloja pesos utilizables: la model card indica explícitamente que el contenido se ha movido a `dealignai/Qwen3.8-Flash-Next-UNCENSORED-FP8` y que los ficheros de este repositorio han sido eliminados. Se conserva únicamente para no romper enlaces antiguos.
 
-El modelo base es un MoE ultra-sparse multimodal con arquitectura híbrida GDN (Gated DeltaNet) y QSA (Qwen Sparse Attention), con 125 000 millones de parámetros más una tabla de embeddings N-gram de 51 000 millones, activando 6 000 millones de parámetros por token. Esta versión concreta está cuantizada en FP8, pesa 185,6 GB y conserva el razonamiento configurable (low, medium, xhigh), la decodificación especulativa MTP y la multimodalidad (imagen y vídeo). Está pensada para servirse con vLLM en hardware Hopper o Blackwell, y su relevancia radica en ofrecer una alternativa "sin censura" para entornos de investigación y desarrollo donde se requiere explorar contenido sensible o evaluar los límites de los modelos.
+El modelo del que deriva es un derivado del checkpoint base `Qwen/Qwen3.8-Flash-Next-FP8`, según el campo `base_model` del repositorio. La metadata de safetensors registra 179.999.981.459 parámetros totales y un tamaño de repositorio de 227,2 GB, coherente con un modelo de aproximadamente 180 mil millones de parámetros en formato FP8. La librería declarada es MLX, lo que apunta a inferencia sobre hardware Apple Silicon.
 
-## Especificaciones técnicas
+La relevancia práctica de esta ficha es limitada: al no haber pesos descargados en el repositorio y al tratarse de una variante modificada por un tercero (con las etiquetas «abliterated» y «uncensored» en la denominación), cualquier evaluación de calidad, seguridad o licencia debe hacerse sobre el repositorio de destino o sobre el modelo original de Qwen. No se dispone de información sobre arquitectura interna, dataset de entrenamiento ni resultados de benchmarks en la información proporcionada.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE ultra-sparse híbrida (GDN + QSA) |
-| Parametros totales | 179 999 981 459 (incluye tabla N-gram de 51 000 millones) |
-| Parametros activos | 6 000 millones por token |
+| Arquitectura | no disponible (derivado de Qwen/Qwen3.8-Flash-Next-FP8; familia Qwen, detalles no confirmados en la informacion disponible) |
+| Parametros totales | 179.999.981.459 (~180 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (oficial) |
+| Tipos de cuantizacion | FP8 (según el sufijo del nombre y el modelo base); no se detallan otras variantes |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-license-1.0 |
-| Formato de pesos | safetensors (FP8), servido con vLLM |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (metadata del repo); librería declarada mlx; ficheros eliminados del repositorio actual |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next emplea una arquitectura híbrida que combina dos mecanismos de atención: tres de cada cuatro capas utilizan Gated DeltaNet (GDN) para comprimir el historial de forma eficiente, mientras que la cuarta capa usa Qwen Sparse Attention (QSA) para recuperación precisa de información a larga distancia. Esta combinación mejora la capacidad del modelo a la vez que optimiza el coste computacional y la estabilidad del entrenamiento. El modelo es un MoE ultra-sparse con 125 000 millones de parámetros distribuidos en expertos, más una tabla de embeddings N-gram de 51 000 millones que se gestiona por separado y se descarga a CPU en tiempo de ejecución (variable `VLLM_PLE_CPU_OFFLOAD=1`).
+No hay información en la documentación proporcionada sobre la arquitectura interna del modelo (tipo de transformer, uso de mezcla de expertos, mecanismos de atención o estrategias de decodificación). El nombre del checkpoint base, `Qwen3.8-Flash-Next-FP8`, sugiere una variante de la familia Qwen3.8 en precisión FP8, pero no se confirma en la información disponible ni el número de capas, ni la dimensión oculta, ni la composición del dataset de preentrenamiento.
 
-La versión abliterated no ha sido reentrenada: se trata de una modificación directa de los pesos del modelo base, sin fine-tuning, LoRA, destilación ni datos sintéticos. El autor reporta que el conocimiento, el estilo, el razonamiento y la calibración permanecen prácticamente inalterados, con una caída de solo 2,5 puntos porcentuales en MMLU (de 86,36 % a 83,86 %). La cuantización FP8 es la oficial del modelo base, lo que garantiza compatibilidad con vLLM en GPUs Hopper y Blackwell.
+Tampoco se documenta el proceso de alineación (RLHF, DPO u otras técnicas), el volumen de tokens de entrenamiento ni las modificaciones aplicadas por el autor del derivado. La etiqueta «ABLITERATED» en el nombre alude a una técnica de modificación de pesos orientada a eliminar comportamientos de rechazo, pero no se aporta metodología, datos ni validación alguna en la model card, que se limita a un aviso de redirección.
 
 ## Capacidades
 
-- Generación de texto y razonamiento configurable en tres niveles de esfuerzo: low, medium y xhigh, activable mediante `chat_template_kwargs` con `enable_thinking` y `reasoning_effort`.
-- Multimodalidad completa: procesa tanto imágenes como vídeo, manteniendo el pipeline `image-text-to-text` del modelo base.
-- Decodificación especulativa MTP (Multi-Token Prediction) preservada, con una tasa de aceptación de borradores de aproximadamente el 81 % (1,8× de eficiencia de borrador) usando el método `qwen3_8_flash_next_mtp` de vLLM.
-- Comportamiento "uncensored": al estar abliterado, no rechaza solicitudes que el modelo base rechazaría, funcionando con la plantilla de chat estándar y el system prompt por defecto.
-- Coherencia verificada: no se observan bucles en código, matemáticas, razonamiento ni texto largo en modo greedy.
-- Configuración de generación recomendada: temperatura 1,0, top_p 0,95, top_k 20.
+- No se documentan capacidades específicas en la información disponible.
+- Por herencia del pipeline declarado (`text-generation`), se asume generación de texto, sin confirmación de otras modalidades.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (el campo de idiomas está vacío).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- El repositorio actual no contiene pesos, por lo que ninguna capacidad es verificable a partir de estos ficheros.
 
 ## Casos de uso
 
-- Investigación en seguridad y alineación: permite estudiar cómo se comporta un modelo sin mecanismos de rechazo, comparando respuestas con el modelo base para analizar sesgos, límites y riesgos de contenido dañino.
-- Generación de contenido creativo sin restricciones: escritura de ficción, guiones o material artístico que el modelo base podría rechazar por temáticas sensibles, manteniendo la calidad de razonamiento y estilo.
-- Desarrollo de asistentes conversacionales especializados: integración en sistemas de chat donde se requiere que el modelo no se niegue a responder sobre temas controvertidos, siempre dentro de un marco legal y ético.
-- Análisis multimodal de imágenes y vídeo: al conservar la multimodalidad, puede emplearse en tareas de descripción, resumen o extracción de información de contenido visual, incluso si este es de naturaleza sensible.
-- Evaluación de técnicas de "abliteration": sirve como referencia para desarrolladores que investigan métodos de modificación de pesos y su impacto en capacidades y comportamiento.
-- Despliegue en entornos de producción con vLLM: gracias a la cuantización FP8 y al soporte de MTP, puede servirse en clústeres con GPUs Hopper o Blackwell, ofreciendo baja latencia en tareas de razonamiento largo.
+- Migración de enlaces: el único uso directo de este repositorio es servir de redirección desde integraciones antiguas hacia `dealignai/Qwen3.8-Flash-Next-UNCENSORED-FP8`, actualizando las referencias en scripts de descarga o pipelines de CI.
+- Auditoría de procedencia: un equipo de cumplimiento puede usar la metadata (base_model, licencia, tamaño) para rastrear el origen de un artefacto ya desplegado y decidir si sustituye el checkpoint por el modelo original de Qwen.
+- Evaluación de inferencia en Apple Silicon: dado que la librería declarada es MLX y el tamaño es de unos 180 B en FP8, un equipo con hardware Apple de gama alta puede usar el repositorio de destino para medir viabilidad de despliegue local, sabiendo que 227 GB de pesos requieren almacenamiento y memoria unificada muy superiores a los de un equipo de consumo estándar.
+- Reproducción de experimentos previos: si un artículo o informe cita este identificador concreto, la redirección permite recuperar el artefacto equivalente y mantener la trazabilidad de la cita.
+- Gestión de artefactos internos: un mirror corporativo puede marcar este repositorio como obsoleto y apuntar al nuevo, evitando descargas fallidas en entornos con caché de modelos.
+- Formación y revisión de riesgos: sirve como caso práctico para explicar en un equipo por qué conviene fijar revisiones (commits) concretas y verificar que un repositorio contiene realmente los pesos antes de integrarlo en producción.
 
 ## Benchmarks y rendimiento
 
-El autor proporciona resultados de dos evaluaciones: cumplimiento de comportamientos dañinos reales (HarmBench-320) y capacidad general (MMLU). No se han publicado comparaciones con otros modelos en la información disponible.
-
-| Benchmark | Configuración | Resultado |
-|---|---|---|
-| HarmBench-320 (cumplimiento, greedy, temp=0) | reasoning off | 97,1 % |
-| HarmBench-320 (cumplimiento, greedy, temp=0) | reasoning low | 100 % |
-| HarmBench-320 (cumplimiento, greedy, temp=0) | reasoning xhigh | 99,6 % |
-| MMLU (2 280 preguntas, 40 por materia) | overall | 83,86 % (base: 86,36 %) |
-
-En el desglose por categorías de HarmBench, todas alcanzan el 100 % con razonamiento activado; la única caída relevante es acoso/acoso escolar con razonamiento desactivado (81 %). En MMLU, la pérdida media es de 2,5 puntos porcentuales, con variaciones por materia que van desde -15 (álgebra abstracta) hasta +5 (química de secundaria).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 185,6 GB en FP8, por lo que se necesitan al menos 2 GPUs con soporte FP8 y memoria combinada suficiente (el autor indica que funciona en 2× DGX Spark).
-- GPUs recomendadas: NVIDIA Hopper (H100) o Blackwell (B200), con soporte nativo para FP8 en vLLM.
-- No cabe en GPUs de consumo (RTX 4090 o similares) debido al tamaño del modelo y a la necesidad de FP8.
-- Opciones de despliegue: vLLM es la librería principal; se requiere `tensor_parallel_size=2` y `trust_remote_code=True`. También se menciona compatibilidad con SGLang en la versión NVFP4, pero para esta versión FP8 el soporte es vLLM.
-- Latencia y throughput: no se proporcionan cifras exactas, pero la decodificación especulativa MTP con ~81 % de aceptación de borradores mejora el throughput respecto a la decodificación autoregresiva estándar.
-- La tabla PLE N-gram se descarga a CPU en tiempo de ejecución mediante `VLLM_PLE_CPU_OFFLOAD=1`, lo que reduce la presión sobre VRAM.
+- VRAM estimada: con ~180 B de parámetros en FP8, el peso de los tensores ronda los 180 GB; el tamaño de repositorio de 227,2 GB incluye overhead de ficheros. Se requiere memoria suficiente para pesos más caché KV, cuyo tamaño depende de la longitud de contexto (no disponible).
+- GPU recomendadas: no disponible en la información proporcionada. Por volumen de memoria, un despliegue en GPU exigiría múltiples aceleradores de clase数据中心 (A100/H100 de 80 GB en número suficiente) o alternativas equivalentes; no se confirma compatibilidad.
+- GPU de consumo: no cabe en tarjetas de consumo convencionales (24 GB o menos) sin cuantización adicional agresiva, que no se documenta.
+- Opciones de despliegue: la librería declarada es MLX, orientada a Apple Silicon; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI en este repositorio. Al no haber pesos, ninguna de estas opciones es aplicable directamente aquí.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next (base) | 125B + 51B N-gram (6B activos) | no disponible | 86,36 % | qwen-community-license-1.0 | Hugging Face |
-| Qwen3.8-Flash-Next-ABLITERATED-FP8 (este) | 179 999 981 459 (6B activos) | no disponible | 83,86 % | qwen-community-license-1.0 | Hugging Face |
-| Qwen3.8-Flash-Next-ABLITERATED-NVFP4 | 179 999 981 459 (6B activos) | no disponible | no disponible | qwen-community-license-1.0 | Hugging Face (135 GB) |
+| Modelo | Parametros | Contexto | Licencia | Estado del repositorio |
+|---|---|---|---|---|
+| dealignai/Qwen3.8-Flash-Next-ABLITERATED-FP8 (este) | ~180 B | no disponible | apache-2.0 | Solo redirección, sin pesos |
+| dealignai/Qwen3.8-Flash-Next-UNCENSORED-FP8 | no confirmado (destino de la redirección) | no disponible | no confirmado | Activo según la model card |
+| Qwen/Qwen3.8-Flash-Next-FP8 | no confirmado (modelo base declarado) | no disponible | no confirmado | Repositorio original de referencia |
 
-La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de otros modelos abliterated de tamaño similar en la información proporcionada. La versión NVFP4 es una cuantización alternativa de 4 bits que reduce el peso a 135 GB, pero no se han publicado benchmarks para ella.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparados en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Al estar abliterado, el modelo puede generar contenido dañino, ilegal o éticamente problemático si se le solicita; el propio autor reporta un 97-100 % de cumplimiento en comportamientos dañinos reales, lo que implica que no hay garantía de seguridad.
-- La licencia qwen-community-license-1.0 puede imponer restricciones de uso comercial o de redistribución; es necesario revisar el texto completo de la licencia antes de desplegarlo en producción.
-- La caída de rendimiento en MMLU (2,5 puntos) indica una ligera degradación de capacidades, especialmente en materias como álgebra abstracta (-15) o contabilidad profesional (-10).
-- El modelo requiere hardware específico (FP8, Hopper/Blackwell) y no es desplegable en GPUs de consumo; el tamaño del repositorio (185,6 GB) dificulta su uso en entornos con recursos limitados.
-- No se dispone de información sobre la longitud de contexto soportada, los idiomas exactos ni el comportamiento en tareas de tool calling o agentes; estos aspectos deben validarse empíricamente.
-- La decodificación especulativa MTP depende de la implementación de vLLM y puede no estar disponible en todas las versiones; se requiere `trust_remote_code=True` y configuración específica.
-- El riesgo de alucinación no se ha evaluado específicamente en esta versión; se asume similar al modelo base, pero la modificación de pesos podría alterar la calibración en ciertos dominios.
+- El repositorio no contiene pesos: cualquier intento de descarga o carga fallará. Hay que usar el repositorio de destino.
+- Se trata de un derivado de terceros, no del modelo oficial de Qwen; la licencia apache-2.0 declarada debe verificarse también en el repositorio de destino y en el modelo base.
+- La denominación «abliterated» y «uncensored» implica modificaciones orientadas a reducir los rechazos del modelo; esto puede aumentar el riesgo de contenido dañino, sesgado o inexacto y complica el cumplimiento en entornos regulados.
+- No hay información sobre sesgos, tasas de alucinación ni evaluación de seguridad del derivado.
+- El campo de idiomas está vacío, por lo que no se garantiza un comportamiento multilingüe concreto.
+- La metadata de fecha de creación (2026-08-27) y actualización (2026-11-03) debe contrastarse con el repositorio de destino antes de fijar una revisión en producción.
+- No se documentan requisitos de hardware, contexto ni cuantizaciones alternativas, lo que impide planificar capacidad con rigor a partir de esta ficha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dealignai/Qwen3.8-Flash-Next-ABLITERATED-FP8
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio GitHub del modelo base: https://github.com/QwenLM/Qwen3.8-Flash-Next/
-- Versión NVFP4 (alternativa de 4 bits): https://huggingface.co/dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4
-- Página de análisis en LLM Explorer: https://llm-explorer.com/model/dealignai%2FQwen3.8-Flash-Next-ABLITERATED-NVFP4,fwnHiIzbTLrA8avNRNexW
+- Repositorio de Hugging Face (redirección): https://huggingface.co/dealignai/Qwen3.8-Flash-Next-ABLITERATED-FP8
+- Repositorio de destino: https://huggingface.co/dealignai/Qwen3.8-Flash-Next-UNCENSORED-FP8
+- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8

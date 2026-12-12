@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/MiniCPM5-15B-A2.5B-Uncensored-Abliterated-MLX-6bit",
   "created_at": "2026-12-11T07:55:55.000Z",
-  "updated_at": "2026-12-11T08:03:15.000Z",
+  "updated_at": "2026-12-12T09:27:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": 15002556640,
   "parameters_human": "15.00B",

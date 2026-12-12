@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Qal small es un modelo de lenguaje de tipo GPT entrenado desde cero específicamente para el tigriña (ti), una lengua semítica etíope de bajos recursos. Lo desarrolla el autor independiente farefaine como parte de la serie "Building Qal", que entrena cinco tamanos distintos con los mismos datos, tokenizer y receta para permitir comparaciones controladas. Esta es la variante *small*, con 13,4 millones de parámetros.
+Qal small es un modelo de lenguaje de tipo GPT entrenado desde cero para tigriña (ti), una lengua semítica etíope de bajos recursos. Lo desarrolla el autor independiente farefaine dentro de la serie *Building Qal*, que entrena cinco tamanos con el mismo corpus, tokenizador y receta para permitir comparaciones controladas. Esta es la variante pequena, con 13,4 millones de parametros, 4 capas y una ventana de contexto de solo 128 tokens.
 
-El modelo resuelve el problema de la escasez de modelos nativos para lenguas de bajos recursos: en lugar de adaptar un modelo multilingue grande, se entrena un transformer pequeño y monolingue sobre un corpus de aproximadamente 79 millones de tokens por época, mayoritariamente texto periodístico. La arquitectura es un transformer decoder-only de 4 capas, 6 cabezas de atención y dimensión de embedding 384, con embeddings posicionales absolutos aprendidos y un vocabulario BPE de 8.192 tokens.
+El modelo resuelve un problema concreto: la practicamente nula oferta de modelos de lenguaje abiertos especializados en tigriña. Frente a los modelos multilingues generalistas, que dedican una fraccion minima de su capacidad a esta lengua, Qal small concentra toda su capacidad en un corpus de aproximadamente 79 millones de tokens de texto noticioso y academico en tigriña, con un vocabulario BPE de 8.192 tokens adaptado al alfabeto ge'ez.
 
-Es relevante ahora como referencia reproducible de entrenamiento desde cero para lenguas de bajos recursos: el código está publicado, el dataset es abierto y los resultados de validación y test están documentados (perplejidad 32,5 y 32,9). No obstante, su contexto de 128 tokens y su falta de ajuste por instrucciones lo sitúan como una pieza de investigación más que como un modelo listo para producción.
+Es relevante ahora como pieza de investigacion reproducible y como base para experimentacion en procesamiento de lengua tigriña: es pequeno (0,1 GB de pesos), entrenable en una sola GPU y publica su receta completa. No obstante, sus dimensiones lo sitúan como modelo de investigacion, no como asistente listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only estilo GPT |
-| Parametros totales | 13.434.624 (13,4M) |
+| Parametros totales | 13.434.624 (segun model card); 13.500.160 en safetensors |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 128 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Tipos de cuantizacion | no disponible (pesos en BF16; sin GGUF publicados) |
 | Idiomas soportados | tigriña (ti) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (libreria pytorch) |
-| Capas | 4 |
-| Cabezas de atencion | 6 |
-| Dimension de embedding | 384 |
-| Vocabulario | 8.192 (BPE) |
-| Embeddings posicionales | absolutos aprendidos |
-| Tamano del repo | 0,1 GB |
+| Formato de pesos | safetensors, PyTorch (libreria pytorch) |
+
+Otros datos de arquitectura: 4 capas, 6 cabezas de atencion, dimension de embedding 384, vocabulario de 8.192 tokens (BPE) y embeddings posicionales absolutos aprendidos.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only convencional con 4 capas, 6 cabezas de atención, dimensión oculta de 384 y embeddings posicionales absolutos aprendidos. Usa un tokenizer BPE con vocabulario de 8.192 tokens entrenado sobre el corpus tigriña. No incorpora innovaciones como atención lineal, decodificación especulativa ni mezcla de expertos: es una implementación canónica y minimalista pensada para reproducibilidad.
+Se trata de un transformer decoder-only clasico con atencion causal, embeddings posicionales absolutos aprendidos y tokenizador BPE de 8.192 unidades. No incorpora innovaciones como atencion lineal, decodificacion especulativa ni mezcla de expertos; el interes esta en la receta de entrenamiento reproducible y en la adaptacion del vocabulario al tigriña.
 
-El entrenamiento se realizó durante 30 épocas (96.420 pasos) sobre una versión limpiada del dataset `farefaine/tigrinya-pretraining`, con aproximadamente 79 millones de tokens por época. Se usó batch de 192 secuencias de 128 tokens, optimizador AdamW (betas 0,9 y 0,99), weight decay 0,1, dropout 0,1, precisión mixta BF16 y una única GPU. El schedule de learning rate es warmup-stable-decay con pico de 0,003, manteniendo la tasa durante el 80% del entrenamiento y decayendo después. No se documenta RLHF, DPO ni ajuste por instrucciones. Las fuentes de datos son TLMD, el corpus de SeReT Foundation y TiQuAD.
+El entrenamiento uso una version limpiada del dataset `farefaine/tigrinya-pretraining`, con unos 79 millones de tokens por epoca, durante 30 epocas (96.420 pasos). El batch fue de 192 secuencias de 128 tokens, con AdamW (betas 0,9 y 0,99), weight decay 0,1, dropout 0,1, precision mixta BF16 en una sola GPU y un schedule warmup-stable-decay con pico de learning rate 0,003 mantenido durante el 80% del entrenamiento. No se menciona RLHF ni DPO; es un modelo puramente preentrenado. Las fuentes de datos citadas son TLMD (Gaim, Yang y Park, 2021), el Tigrinya NLP Corpus de la SeReT Foundation y TiQuAD (Gaim, Yang, Park y Park, 2023).
 
 ## Capacidades
 
-- Generación de texto autoregresivo en tigriña, con salida fluida a nivel de forma pero no fiable a nivel de contenido factual.
-- Modelado de lenguaje puro: no ha sido ajustado para seguir instrucciones ni para formatos de diálogo.
+- Generacion de texto autoregresiva en tigriña, con calidad de fluidez limitada por el tamano y el corpus.
+- Continuacion de texto y modelado de lenguaje: es su funcion principal, no la instruccion.
+- No dispone de ajuste por instrucciones: no responde de forma fiable a comandos directos.
 - Sin soporte de tool calling ni function calling.
 - Sin capacidades de agente ni razonamiento multi-paso.
-- Sin capacidades de visión, audio ni modo de razonamiento extendido.
-- Monolingue: solo tigriña; no traduce ni responde en otros idiomas.
-- Capacidad de completar texto y continuar secuencias cortas dentro de la ventana de 128 tokens.
+- Sin modo de razonamiento explicito (thinking mode).
+- Sin vision ni audio.
+- Monolingue en la practica: solo tigriña, con vocabulario BPE especializado.
 
 ## Casos de uso
 
-- Investigación en lenguas de bajos recursos: sirve como línea base reproducible para comparar recetas de entrenamiento, tokenizers y tamanos dentro de la serie Qal, ya que los cinco modelos comparten datos y configuración.
-- Evaluación de tokenizers para tigriña: permite medir la eficiencia de un vocabulario BPE de 8.192 tokens sobre texto real y comparar con alternativas multilingues.
-- Generación de datos sintéticos de texto tigriña para aumentación: puede producir continuaciones cortas que, filtradas y revisadas, alimenten corpus de mayor tamano.
-- Estudio de dinámicas de entrenamiento a pequena escala: su tamano permite reproducir el entrenamiento completo en una sola GPU y analizar curvas de pérdida, warmup-stable-decay y efectos del dropout.
-- Pruebas de infraestructura de despliegue: por su tamano (0,1 GB) es útil para validar pipelines de inferencia, serialización safetensors y carga con la clase GPT del repositorio antes de escalar a modelos mayores.
-- Ensenanza y divulgación: ejemplo didáctico completo de un transformer GPT entrenado desde cero, con código, datos y métricas publicadas.
-- Prototipado de correctores o completadores de texto muy acotados: con contexto de 128 tokens y supervisión humana, puede asistir en tareas de continuación de frases en dominios periodísticos similares a los de entrenamiento.
+- Investigacion en lenguas de bajos recursos: servir como linea base reproducible (13,4 M de parametros) para comparar tecnicas de tokenizacion, curricula o aumentos de datos en tigriña, gracias a que la serie Qal entrena cinco tamanos con la misma receta.
+- Generacion de texto sintetico y aumento de datos: producir continuaciones de texto en tigriña para ampliar corpus de entrenamiento de modelos mayores, aceptando la necesidad de filtrado por calidad.
+- Experimentos de destilacion o inicializacion: usar sus pesos como punto de partida para ajuste fino supervisado en tareas concretas (clasificacion de noticias, etiquetado), dado su tamano manejable.
+- Evaluacion de modelos de lenguaje en tigriña: medir perplejidad (32,9 en test) como referencia frente a modelos multilingues generalistas en esta lengua.
+- Docencia y divulgacion: ejemplo didactico completo de entrenamiento de un GPT desde cero, con codigo publico, dataset y pesos, apto para cursos de NLP.
+- Prototipado de bajo coste en entornos sin GPU dedicada: inferencia en CPU o GPU consumer por su reducido tamano (0,1 GB) y ventana de 128 tokens, adecuado para demos de continuacion de texto.
 
 ## Benchmarks y rendimiento
 
+Los unicos datos publicados son de perdida y perplejidad sobre el corpus de tigriña:
+
 | Split | Loss | Perplexity |
 |---|---|---|
-| Validación | 3,481 | 32,5 |
+| Validacion | 3,481 | 32,5 |
 | Test | 3,492 | 32,9 |
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni equivalentes en tigriña) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: inferior a 1 GB en FP32 (13,4M parámetros equivalen a unos 54 MB de pesos); en BF16, unos 27 MB. La memoria real vendrá dominada por el runtime de PyTorch.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo se entrenó en una única GPU y la inferencia cabe en tarjetas integradas o incluso en CPU.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, GTX 1650, etc.) y en CPU sin problema.
-- Opciones de despliegue: la vía documentada es PyTorch con la clase `GPT` del repositorio de GitHub y el tokenizer de Hugging Face. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados.
-- Latencia y throughput: no disponibles en la información proporcionada; a este tamano se espera latencia de milisegundos por token en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en BF16 (13,4 M de parametros); cabe holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: cualquiera; no requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada es suficiente.
+- Cabe en GPU consumer: si, en todas las gamas actuales; tambien en CPU.
+- Opciones de despliegue: el autor solo documenta inferencia con PyTorch y el codigo del repositorio `farefaine/qal` (clase `GPT.from_pretrained`). No hay soporte oficial para vLLM, llama.cpp, Ollama ni TGI, ni pesos GGUF publicados.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el cuello de botella practico es la generacion token a token en Python puro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qal small | 13,4M | 128 | tigriña | CC BY-SA 4.0 | Hugging Face + GitHub |
-| Qal (otras tallas de la serie) | no disponible | no disponible | tigriña | no disponible | mismas fuentes, datos no publicados en esta ficha |
-| Modelos multilingues grandes (p. ej. familia tipo GPT multilingue) | cientos de millones a miles de millones | miles de tokens | decenas de idiomas | variable | amplia |
+No se dispone de datos de benchmarks comparables en tigriña en la informacion proporcionada. Como referencia estructural, se compara con otras familias de modelos pequenos y multilingues:
 
-La serie Qal entrena cinco tamanos con la misma receta, lo que la convierte en su comparador natural, pero los datos de las otras tallas no están disponibles en la información proporcionada. Frente a modelos multilingues grandes, Qal small ofrece un vocabulario y tokenizer nativos para tigriña a costa de un contexto muy corto y sin ajuste por instrucciones.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qal small | 13,4 M | 128 | tigriña | CC BY-SA 4.0 | Entrenado desde cero para tigriña |
+| GPT-2 small | 124 M | 1.024 | ingles | MIT | Referencia de arquitectura GPT; no cubre tigriña |
+| Modelos multilingues tipo mT5-small | ~300 M | 512 | ~100 | Apache 2.0 | Cobertura de tigriña marginal |
+| Qal (otros tamanos de la serie) | no disponible | no disponible | tigriña | CC BY-SA 4.0 | Misma receta y datos; comparacion directa prevista por el autor |
+
+Los datos de GPT-2 small y mT5-small son de conocimiento general y no proceden de la informacion proporcionada; no se dispone de comparaciones de rendimiento en tigriña.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeño entrenado con unos 79M tokens por época y mayoritariamente texto periodístico: produce tigriña de apariencia fluida pero no es fiable para datos factuales.
-- No ha sido ajustado por instrucciones: no responde a comandos, no mantiene diálogos y no sigue formatos.
-- Contexto de solo 128 tokens, insuficiente para documentos, conversaciones multi-turno o razonamiento de cadena larga.
-- Monolingue: no comprende ni genera otros idiomas.
-- Hereda los sesgos de sus fuentes (TLMD, corpus de SeReT Foundation y TiQuAD), incluyendo posibles sesgos de género, políticos y geográficos.
-- Riesgo alto de alucinación en cualquier consulta factual.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
-- Sin garantías de soporte, mantenimiento ni actualizaciones por parte del autor.
-- No hay pesos cuantizados publicados, por lo que el despliegue requiere PyTorch y el código del repositorio.
+- Modelo entrenado sobre unos 79 millones de tokens de texto mayoritariamente noticioso: produce tigriña con apariencia fluida pero no es fiable para hechos.
+- No ha sido ajustado por instrucciones; no debe usarse como asistente conversacional sin ajuste fino previo.
+- Ventana de contexto muy corta (128 tokens), lo que limita tareas de documento largo o conversaciones multi-turno.
+- Hereda los sesgos de sus fuentes (prensa y corpus academicos), sin filtrado documentado.
+- Riesgo alto de alucinacion en cualquier tarea factual.
+- Licencia CC BY-SA 4.0: permite uso comercial con atribucion y obliga a compartir las obras derivadas bajo la misma licencia (copyleft), lo que puede ser incompatible con productos propietarios.
+- Vocabulario BPE de 8.192 tokens muy especializado: no apto para mezclar texto en otros idiomas.
+- Sin soporte oficial de runtimes de inferencia optimizados ni pesos cuantizados publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/farefaine/qal-small
-- Repositorio de código: https://github.com/farefaine/qal
-- Serie "Building Qal": https://farefaine.substack.com
+- Codigo del proyecto: https://github.com/farefaine/qal
+- Serie de blogs *Building Qal*: https://fanus.dev/blogs
 - Dataset de preentrenamiento: https://huggingface.co/datasets/farefaine/tigrinya-pretraining
-- TLMD (Gaim, Yang & Park, 2021): https://zenodo.org/records/5139094
+- TLMD (Gaim, Yang y Park, 2021): https://zenodo.org/records/5139094
 - Tigrinya NLP Corpus (SeReT Foundation): https://github.com/TigrinyaNLP/corpus
-- TiQuAD (Gaim, Yang, Park & Park, 2023): https://github.com/fgaim/TiQuAD
+- TiQuAD (Gaim, Yang, Park y Park, 2023): https://github.com/fgaim/TiQuAD

@@ -2,82 +2,77 @@
 
 ## Resumen
 
-Kroma es un modelo de generación de imágenes de texto a imagen (text-to-image) desarrollado por el equipo de lodestones. Se trata de un fine-tune del modelo base Krea 2, que emplea una arquitectura de diffusion transformer (DiT). El modelo está diseñado para integrarse en ComfyUI, el popular entorno de generación de imágenes por nodos, y se distribuye en dos variantes principales: una versión base y una versión turbo optimizada para inferencia rápida.
+Kroma es un fine-tune del modelo de difusion texto-a-imagen Krea 2, desarrollado por el usuario lodestones y publicado en Hugging Face. La version recomendada, v0.3.1 OPD, aplica una destilacion on-policy sobre el checkpoint base para obtener un modelo tipo "turbo" que genera imagenes en 8-12 pasos sin la perdida de calidad habitual de la destilacion clasica. El modelo se distribuye como pesos de difusion en safetensors para su uso en ComfyUI, y requiere el text encoder y el VAE de Krea 2 por separado.
 
-La relevancia de Kroma radica en que ofrece una alternativa de alta calidad para la generación de imágenes con un flujo de trabajo compatible con ComfyUI, además de incluir cuantizaciones INT8 que reducen significativamente los requisitos de VRAM. Aunque la información pública es limitada, el modelo ha recibido 269 likes en Hugging Face, lo que sugiere un interés notable dentro de la comunidad. La versión v0.2 publicada en agosto de 2026 representa un checkpoint completo (no un LoRA), lo que facilita su uso directo sin necesidad de cargar pesos adicionales.
+El modelo resuelve el problema de la inferencia lenta en generacion de imagenes: al integrar el delta de Krea 2 Turbo como un LoRA de rango 512 y entrenar sobre las trayectorias reales del estudiante, mantiene la distribucion del modelo original, lo que evita el colapso de modos y permite reutilizar LoRAs entrenados contra el teacher o el base sin reentrenamiento. Es relevante para quienes necesitan iteracion rapida en pipelines de generacion visual dentro de ComfyUI.
+
+El repositorio ocupa 302,1 GB e incluye multiples checkpoints (turbo, base, teacher). La licencia del fine-tune es MIT, pero los pesos base de Krea 2 estan sujetos a la Krea 2 Community License, que impone restricciones adicionales. El modelo esta etiquetado como not-for-all-audiences y vinculado a contenido tipo booru.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) basado en Krea 2 |
+| Arquitectura | modelo de difusion texto-a-imagen (base Krea 2); detalles del backbone no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | FP16 (original), INT8 (cuantizacion ConvRot de la comunidad) |
-| Idiomas soportados | no disponible (presumiblemente ingles, sin confirmar) |
-| Licencia | no disponible (etiqueta "license:other" en Hugging Face) |
-| Formato de pesos | safetensors (checkpoint completo y LoRA) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; condicionamiento via text encoder Qwen3-VL de 12 capas) |
+| Tipos de cuantizacion | no disponible (pesos safetensors; cuantizaciones de la comunidad no documentadas en la model card) |
+| Idiomas soportados | no disponible (prompts en lenguaje natural; sin listado oficial) |
+| Licencia | MIT para el fine-tune; Krea 2 Community License para los pesos base |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Kroma se basa en la arquitectura Krea 2, un modelo de difusion de tipo transformer (DiT) que procesa texto y genera imagenes mediante un proceso iterativo de denoising. La version v0.1 se publico como un LoRA con rank reducido a 256 y alpha 256, que incluia los tensores de normalizacion y modulacion como deltas de pesos, permitiendo reproducir el comportamiento del fine-tune sobre el modelo base. La version v0.2, en cambio, es un checkpoint completo que integra todos los pesos del fine-tune, simplificando su despliegue.
+Kroma se construye sobre Krea 2, un modelo de difusion texto-a-imagen cuyo backbone y numero de parametros no se detallan en la informacion disponible. El condicionamiento textual se realiza mediante un text encoder Qwen3-VL truncado a 12 capas, que en ComfyUI se carga con el tipo CLIPLoader `krea2`, junto con un VAE especifico de Krea 2. La version v0.2 se obtuvo por fine-tuning completo continuado del checkpoint K2 detras de Kroma v0.1, sin la compresion de delta LoRA de rango 256 usada en v0.1, y despues se fusiono el delta de Krea 2 Turbo como un LoRA de rango 512.
 
-No se han publicado detalles sobre el dataset de entrenamiento, el numero de pasos, ni si se utilizaron tecnicas como RLHF o DPO. La unica informacion disponible es que el fine-tune se realizo sobre Krea 2 y que la version turbo esta optimizada para reducir el numero de pasos de inferencia. La cuantizacion INT8 (ConvRot) ha sido generada por la comunidad (Stabhappy) para permitir una ejecucion mas rapida y con menor consumo de VRAM en ComfyUI.
+La innovacion principal de v0.3.1 es la destilacion on-policy (OPD): en lugar de imitar al teacher sobre un calendario de muestreo fijo, el estudiante genera sus propias trayectorias y el teacher corrige exactamente en esos puntos. El entrenamiento solo ocurre sobre estados que el modelo visita realmente, de modo que el modelo destilado permanece dentro de la distribucion del original. Esto permite velocidad turbo sin el coste tipico de la destilacion (colapso de modos, perdida de detalle, prompts que dejan de funcionar) y garantiza que las LoRAs entrenadas de forma normal contra el teacher o el base se carguen sin cambios sobre el checkpoint turbo. No se especifican el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas y artisticas a partir de descripciones textuales.
-- Soporte para flujos de trabajo en ComfyUI mediante el cargador nativo de INT8 o el checkpoint estandar.
-- Variante turbo que reduce el numero de pasos de inferencia, acelerando la generacion sin perdida significativa de calidad.
-- Compatibilidad con cuantizacion INT8 (ConvRot) para entornos con VRAM limitada.
-- Capacidad de fine-tuning adicional sobre el checkpoint base para adaptarlo a dominios especificos.
-- Integracion con el ecosistema de herramientas de ComfyUI (samplers, schedulers, controlnet, etc.).
+- Generacion de imagenes texto-a-imagen de alta calidad a partir de prompts en lenguaje natural.
+- Inferencia rapida en 8-12 pasos con CFG entre 1,0 y 1,5 y shift de 1,15, gracias al delta Turbo fusionado.
+- Compatibilidad directa con LoRAs existentes entrenadas contra el teacher o el base, sin reentrenamiento.
+- Integracion nativa en ComfyUI mediante los nodos Load Diffusion Model, Load CLIP (tipo `krea2`), Load VAE y KSampler.
+- Estilo orientado a contenido tipo booru (etiqueta not-for-all-audiences), adecuado para ilustracion y personajes.
+- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo thinking; es un modelo puramente generativo de imagen.
 
 ## Casos de uso
 
-- Generacion de arte conceptual para videojuegos y produccion audiovisual: Kroma permite crear bocetos y conceptos visuales rapidamente a partir de prompts descriptivos, acelerando la fase de preproduccion.
-- Ilustracion editorial y diseno grafico: los disenadores pueden generar imagenes de alta calidad para portadas, infografias o material promocional sin depender de bancos de imagenes.
-- Prototipado visual para marketing: los equipos de marketing pueden generar variaciones de imagenes para campanas publicitarias, probando diferentes estilos y composiciones en minutos.
-- Creacion de assets para entornos virtuales: Kroma puede generar texturas, fondos y elementos decorativos para mundos virtuales o experiencias de realidad aumentada.
-- Asistencia en diseno de producto: los disenadores industriales pueden visualizar conceptos de productos a partir de descripciones tecnicas, facilitando la comunicacion con clientes o fabricantes.
-- Generacion de imagenes para investigacion en IA: los investigadores pueden utilizar Kroma como modelo base para experimentos de fine-tuning, evaluacion de calidad de generacion o estudios de sesgos en modelos de difusion.
+- Prototipado rapido de conceptos visuales: con 8-12 pasos por imagen, permite iterar decenas de variaciones en minutos dentro de ComfyUI, lo que acelera la exploracion de direcciones artisticas antes de fijar un estilo.
+- Ilustracion de personajes y contenido tipo booru: el fine-tune esta orientado a este dominio, por lo que resulta adecuado para generar ilustraciones de personajes con prompts descriptivos y etiquetas.
+- Produccion de assets para videojuegos o narrativa visual: la velocidad turbo y la compatibilidad con LoRAs permiten mantener un estilo consistente mediante LoRAs de personaje o de estilo entrenadas contra el teacher.
+- Pipelines automatizados de generacion por lotes: al integrarse como nodo de ComfyUI, se puede encadenar con nodos de upscaling, inpainting o postprocesado para generar catalogos de imagenes de forma desatendida.
+- Investigacion sobre destilacion on-policy: el repositorio incluye checkpoints base y teacher, lo que lo convierte en un caso de estudio practico para comparar tecnicas de destilacion y medir la fidelidad de distribucion.
+- Experimentacion con LoRA training: al cargar las LoRAs resultantes sobre el checkpoint turbo sin conversion, sirve para flujos de personalizacion rapida de estilo o sujeto.
+- Generacion de material de referencia para artistas: imagenes de boceto o composicion que luego se retocan manualmente, aprovechando la baja latencia por imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos sobre FID, CLIP score, ni comparaciones cuantitativas con otros modelos de generacion de imagenes.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, comparativas de calidad) ni mediciones de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para la version FP16, se estima un consumo de 8-12 GB de VRAM, dependiendo de la resolucion de salida y el numero de pasos. Con la cuantizacion INT8, el consumo puede reducirse a 4-6 GB.
-- GPU recomendadas: NVIDIA RTX 3060 (12 GB) o superior para FP16; RTX 4060 (8 GB) o superior para INT8. Para produccion a gran escala, se recomienda RTX 4090 o A100.
-- Compatibilidad con GPU de consumo: si, siempre que se utilice la cuantizacion INT8 o se reduzca la resolucion de salida.
-- Opciones de despliegue: ComfyUI (principal), con soporte nativo para el cargador INT8. No se menciona compatibilidad con vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponible. La variante turbo esta disenada para reducir el numero de pasos, pero no se han publicado cifras concretas.
+- VRAM estimada: no disponible de forma oficial. El repositorio completo ocupa 302,1 GB, pero el checkpoint turbo individual es un subconjunto; el peso exacto del safetensors no se detalla en la model card.
+- GPU recomendadas: no disponibles. Por el tipo de modelo (difusion de imagen con text encoder Qwen3-VL de 12 capas), se requiere una GPU con VRAM suficiente para el checkpoint de difusion mas el encoder y el VAE; no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; depende del tamano real del checkpoint y de la posibilidad de descargar el text encoder a CPU.
+- Opciones de despliegue: ComfyUI con soporte nativo de Krea 2 (master actualizado). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; la model card solo indica que el muestreo turbo requiere 8-12 pasos, lo que reduce el coste frente a un muestreo completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Kroma (Krea 2 fine-tune) | DiT | no disponible | no disponible | safetensors | Hugging Face |
-| Stable Diffusion XL (SDXL) | U-Net + VAE | 3.5B | OpenRAIL++ | safetensors | Ampliamente disponible |
-| FLUX.1 [dev] | DiT (rectified flow) | 12B | Apache 2.0 (no comercial) | safetensors | Hugging Face |
-| Stable Diffusion 3.5 | DiT (MMDiT) | 8B | Stability Community License | safetensors | Hugging Face |
-
-Kroma se posiciona como un fine-tune especializado sobre Krea 2, mientras que SDXL, FLUX y SD 3.5 son modelos base. Sin datos de rendimiento, no es posible comparar calidad de generacion. La principal ventaja de Kroma es su integracion directa con ComfyUI y la disponibilidad de cuantizaciones INT8 para hardware modesto.
+No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria (difusion texto-a-imagen con destilacion turbo) ni metricas que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: el modelo se distribuye con la etiqueta "license:other", lo que implica que los terminos de uso no estan claros. No se recomienda su uso comercial sin verificar los derechos de uso con el autor.
-- Sesgos y alucinaciones visuales: al ser un modelo de difusion, puede generar imagenes con distorsiones anatomicas, texto incorrecto o elementos inconsistentes, especialmente en prompts complejos.
-- Limitaciones de idioma: no se ha confirmado el soporte multilingue. Es probable que el modelo funcione mejor con prompts en ingles, dado el origen del fine-tune.
-- Dependencia de Krea 2: Kroma es un fine-tune, por lo que requiere el modelo base Krea 2 para funcionar correctamente. Si el modelo base no esta disponible o cambia su licencia, Kroma podria verse afectado.
-- Requisitos de hardware: aunque la cuantizacion INT8 reduce la VRAM, la generacion de imagenes a alta resolucion (1024x1024 o superior) puede requerir mas de 8 GB de VRAM incluso en INT8.
-- Sin garantias de produccion: al ser un modelo reciente (agosto de 2026) y con documentacion limitada, no se recomienda su uso en entornos de produccion sin pruebas exhaustivas previas.
+- La licencia del fine-tune es MIT, pero los pesos base de Krea 2 estan sujetos a la Krea 2 Community License; el fine-tune no concede derechos sobre los pesos base y el uso comercial queda condicionado por esa licencia.
+- El modelo esta etiquetado como not-for-all-audiences y su dominio de entrenamiento apunta a contenido tipo booru; puede generar contenido no apto para todos los publicos y requiere moderacion en entornos de produccion.
+- Riesgo de sesgos y de alucinacion visual (artefactos, anatomia incorrecta, texto ilegible en la imagen) inherente a los modelos de difusion; no se documentan evaluaciones de sesgo.
+- Dependencia estricta del text encoder correcto: si se carga con un tipo distinto de `krea2` o con un stack distinto de 12 capas de Qwen3-VL, la salida sera incorrecta.
+- Los ajustes de muestreo (8-12 pasos, CFG 1,0-1,5, shift 1,15) son los de destilacion; desviarse de ellos degrada la calidad.
+- La documentacion mezcla nombres de fichero (v0.2-turbo en las instrucciones de ComfyUI frente a v0.3.1-turbo-opd como recomendado), lo que puede provocar confusion al desplegar; conviene verificar el checkpoint descargado.
+- No hay informacion sobre idiomas soportados en los prompts ni sobre el rendimiento con prompts en castellano.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/lodestones/Kroma)
-- [Kroma v0.1 LoRA en Tensor.Art](https://tensor.art/models/1028617042430843013)
-- [Kroma v0.2: articulo en ComfyUI Wiki](https://comfyui-wiki.com/en/news/2026-08-09-kroma-v0-2)
-- [Cuantizacion INT8 de Stabhappy](https://huggingface.co/Stabhappy/kroma-v0.2-base-INT8-convrot)
+- Hugging Face: https://huggingface.co/lodestones/Kroma
+- Modelo base: https://huggingface.co/Krea/Krea-2

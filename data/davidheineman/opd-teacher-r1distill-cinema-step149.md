@@ -2,50 +2,49 @@
 
 ## Resumen
 
-El modelo `davidheineman/opd-teacher-R1Distill-Cinema-step149` es un ajuste fino de `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` desarrollado por David Heineman (estudiante de doctorado en Stanford, centrado en preentrenamiento, datos y evaluacion de modelos de lenguaje). Se trata de un "teacher" (profesor) entrenado especificamente para destilacion on-policy (OPD), un paradigma en el que un modelo profesor proporciona retroalimentacion sobre las salidas reales del estudiante para reducir el error compuesto durante el entrenamiento, en lugar de una imitacion de un solo paso.
+El modelo `opd-teacher-R1Distill-Cinema-step149` es un ajuste fino (fine-tune) del modelo destilado `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`, publicado por el usuario davidheineman bajo la etiqueta de proyecto "science-of-rl-data". Se trata de un "teacher" (modelo profesor) entrenado sobre una tarea de razonamiento concreta denominada "Cinema", presumiblemente dentro de un pipeline de destilación o de investigación sobre datos de aprendizaje por refuerzo. El sufijo "step149" sugiere que corresponde a un checkpoint intermedio de un proceso de entrenamiento por pasos.
 
-El ajuste se realizo durante 150 pasos sobre prompts de dificultad 0 de un entorno denominado "Cinema", usando cuatro prompts y 16 rollouts por paso, con el algoritmo GRPO y sin filtrado de prompts DAPO. Forma parte de la coleccion "RLVE OPD Teachers" del mismo autor, que cubre 32 de 400 entornos posibles vinculados al trabajo RLVE. Los pesos publicados corresponden al paso 149 y estan pensados para servir como profesores en pipelines de destilacion especificos por entorno.
+El modelo hereda la arquitectura Qwen2 del modelo base, con aproximadamente 1.777 millones de parámetros (1,7B), y se distribuye en formato safetensors con un tamaño de repositorio de 3,6 GB. Su relevancia es limitada y muy específica: no es un modelo de propósito general, sino una pieza de un experimento de investigación sobre datos de RL, con solo 4 descargas y ningún "like" en el momento de la consulta, lo que indica un uso prácticamente nulo fuera del contexto del autor.
 
-Con 1.777.088.000 parametros (aproximadamente 1,78 mil millones) y un repositorio de 3,6 GB en formato safetensors, es un modelo pequeno que cabe en GPU de consumo. Su relevancia radica en su caracter experimental y de investigacion dentro del campo de la destilacion on-policy, mas que como modelo de proposito general listo para produccion.
+La información pública es muy escasa: la model card es mínima (una frase descriptiva y un snippet de carga), no se declara licencia, no se especifican idiomas soportados y no se publican resultados de benchmarks. Por tanto, esta ficha debe interpretarse como una descripción de lo que se puede inferir del modelo base y de los metadatos disponibles, marcando explícitamente como "no disponible" todo aquello que el autor no ha documentado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (derivada del modelo base DeepSeek-R1-Distill-Qwen-1.5B) |
-| Parametros totales | 1.777.088.000 (aprox. 1,78B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Qwen2), heredada del modelo base DeepSeek-R1-Distill-Qwen-1.5B |
+| Parametros totales | 1.777.088.000 (1,7B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2 suele soportar contextos de 32K, pero no se confirma para este fine-tune) |
+| Tipos de cuantizacion | No disponible (el repo solo contiene safetensors en el momento de la consulta) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a Qwen2, heredada del modelo base `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`, que a su vez deriva de la familia Qwen2.5. No se especifican en la informacion disponible detalles adicionales sobre la configuracion interna (numero de capas, dimensiones ocultas, cabezas de atencion) ni sobre la ventana de contexto efectiva de este ajuste concreto.
+El modelo es un fine-tune del destilado DeepSeek-R1-Distill-Qwen-1.5B, que a su vez es un Qwen2 de 1,7B parámetros ajustado por DeepSeek para imitar el comportamiento de razonamiento de R1. La arquitectura es, por tanto, un transformer decoder-only denso con atención causal estándar, sin mezcla de expertos ni mecanismos híbridos SSM. El nombre del repositorio indica que el entrenamiento se realizó sobre una tarea o conjunto de datos llamado "Cinema", dentro de un proyecto etiquetado como "science-of-rl-data" y "reinforcement-learning", lo que apunta a un proceso de ajuste orientado a generar datos de razonamiento de alta calidad para destilación (de ahí la denominación "teacher").
 
-El entrenamiento consistio en 150 pasos sobre prompts de dificultad 0 del entorno "Cinema", con cuatro prompts y 16 rollouts por paso, empleando GRPO (Group Relative Policy Optimization) y sin filtrado de prompts DAPO. El objetivo declarado es producir un modelo profesor para destilacion on-policy especifica por entorno. El proyecto de entrenamiento figura como `david-heineman/rl-data-opd-teachers-r1-distil` y el grupo de entrenamiento como `opd-teachers-r1-nofilter16-20260929-231458`. Los pesos publicados son los finales del paso 149.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o RL con verificación. El sufijo "step149" sugiere un checkpoint intermedio, pero se desconoce el número total de pasos, el tamaño de batch, la tasa de aprendizaje u otros hiperparámetros. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.). Toda esta sección debe considerarse, por tanto, incompleta por falta de documentación del autor.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del modelo base DeepSeek-R1-Distill-Qwen-1.5B, orientado a tareas de razonamiento con cadenas de pensamiento.
-- Destilacion on-policy: funcion principal del modelo, actuar como profesor que proporciona retroalimentacion sobre las salidas de un estudiante.
-- Ajuste especifico por entorno: especializado en el entorno "Cinema" de dificultad 0.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente; el entrenamiento con rollouts multiples sugiere capacidad de razonamiento multi-paso, pero no se confirma.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generación de texto autoregresiva en formato conversacional (el tag `conversational` está presente).
+- Razonamiento multi-paso, heredado del modelo base destilado de R1, que emplea cadenas de razonamiento extensas (etiquetas think) antes de responder.
+- Generación de código y resolución de problemas matemáticos, capacidades típicas del modelo base R1-Distill-Qwen-1.5B.
+- Soporte de tool calling / function calling: no documentado para este fine-tune; el modelo base Qwen2 lo soporta parcialmente, pero no se confirma aquí.
+- Soporte de agentes y razonamiento multi-paso: plausible por herencia del modelo base, pero no verificado ni documentado.
+- Capacidades multilingües: no disponibles; no se declara ningún idioma.
+- Capacidades especiales (visión, audio, thinking mode explícito): solo el modo de razonamiento heredado del destilado de R1; no hay visión ni audio.
 
 ## Casos de uso
 
-- Destilacion on-policy de modelos estudiantes: el uso principal es servir como profesor que evalua y corrige las salidas de un estudiante durante el entrenamiento, reduciendo el error compuesto segun el paradigma OPD descrito en la literatura.
-- Investigacion en algoritmos de RL: al estar entrenado con GRPO y 16 rollouts por paso, sirve como referencia para estudiar la estabilidad y el comportamiento de GRPO en entornos pequenos y controlados.
-- Generacion de datos sinteticos para el entorno Cinema: puede emplearse para producir ejemplos de alta calidad sobre prompts de dificultad 0 de ese entorno concreto.
-- Experimentos de destilacion cross-teacher: util como componente en estudios sobre sesgo de estilo en destilacion entre profesores, area cubierta por trabajos como "Lightning OPD 2.0".
-- Reproduccion de experimentos academicos: al publicarse los metadatos de entrenamiento (grupo, proyecto, pasos), permite reproducir o auditar el proceso de ajuste.
-- Base para ajustes posteriores en entornos similares: al ser un modelo pequeno con pesos safetensors, puede partirse de el para extender el entrenamiento a otros entornos de la coleccion RLVE.
-- Evaluacion comparativa de profesores por entorno: sirve para comparar el rendimiento de distintos profesores especificos de entorno dentro de la misma coleccion.
+- Investigación sobre datos de RL: el modelo está pensado como "teacher" para generar trazas de razonamiento que luego se usan para entrenar modelos más pequeños o para estudiar la calidad de los datos de entrenamiento. Su uso principal es dentro de pipelines de investigación, no en producción.
+- Generación de datos sintéticos de razonamiento: se puede emplear para producir cadenas de pensamiento etiquetadas sobre problemas de un dominio concreto ("Cinema"), que luego se filtran y se usan como dataset de destilación.
+- Experimentos de destilación de conocimiento: al ser un destilado de R1 ajustado, sirve para comparar la calidad de las trazas generadas por distintos checkpoints (por ejemplo, step149 frente a otros pasos) en un estudio controlado.
+- Reproducción de experimentos de "science of RL data": investigadores que quieran replicar o extender el estudio del autor pueden cargar este checkpoint con `transformers` y evaluar su comportamiento en la tarea Cinema.
+- Evaluación de la degradación por fine-tune: útil para medir cuánto se pierde o se gana en capacidades generales (matemáticas, código) tras el ajuste específico, comparando con el modelo base.
+- Prototipado interno de asistentes de razonamiento en dominios acotados: con 1,7B parámetros cabe en GPUs de consumo, por lo que puede servir para pruebas locales de generación de razonamiento, siempre que se acepte la falta de garantías de licencia y calidad.
 
 ## Benchmarks y rendimiento
 
@@ -53,43 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en FP16: aproximadamente 3,6 GB solo para los pesos, mas overhead de activaciones y cache KV.
-- VRAM para inferencia en cuantizacion de 4 bits: del orden de 1-1,5 GB para los pesos, aunque el tipo de cuantizacion no esta confirmado en la informacion disponible.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090). Para FP16 sin cuantizar, 8 GB es suficiente.
-- GPU de centro de datos (A100, H100): sobredimensionadas para este tamano; utiles solo si se ejecutan muchos rollouts en paralelo para destilacion.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas modernas con 8 GB o mas.
-- Opciones de despliegue: al estar en safetensors, es compatible con frameworks como vLLM, TGI, transformers y, tras conversion, llama.cpp u Ollama. No se confirma soporte explicito de GGUF en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,5-4 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 5-6 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: ~2 GB de pesos; en 4 bits: ~1 GB de pesos, más overhead.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070); para cuantización 4/8 bits, GPUs con 4-6 GB (GTX 1650 Super, RTX 3050).
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 6-8 GB o más, especialmente cuantizado.
+- Opciones de despliegue: `transformers` (soporte nativo, según la model card), `text-generation-inference` (tag presente), y previsiblemente llama.cpp/Ollama si se generan GGUF a partir de los safetensors (no publicados en el repo).
+- Latencia y throughput estimados: no disponibles; al ser un modelo de 1,7B, en una RTX 4090 se espera un throughput alto (decenas de tokens por segundo), pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| opd-teacher-R1Distill-Cinema-step149 | 1,78B | no disponible | sin benchmarks publicados | no disponible | Hugging Face |
-| DeepSeek-R1-Distill-Qwen-1.5B (modelo base) | 1,78B | no disponible | benchmarks publicados por DeepSeek | MIT en el modelo base | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (segun Qwen) | benchmarks publicados por Qwen | Apache 2.0 (segun Qwen) | Hugging Face |
+| opd-teacher-R1Distill-Cinema-step149 | 1,7B | no disponible | no disponible | Hugging Face (4 descargas) | Fine-tune de investigación, sin benchmarks |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B | 1,7B | 32K (según model card del base) | MIT (según el modelo base) | Hugging Face, ampliamente usado | Modelo base del que deriva; benchmarks públicos de razonamiento y matemáticas |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32K | Apache 2.0 | Hugging Face, muy popular | Alternativa generalista con licencia permisiva y buen soporte multilingüe |
+| meta-llama/Llama-3.2-1B-Instruct | 1,2B | 128K | Llama 3.2 Community License | Hugging Face, muy popular | Alternativa de tamaño similar con contexto largo y licencia con restricciones |
 
-Nota: los datos del modelo base y de Qwen2.5 corresponden a conocimiento general de esos modelos; la informacion proporcionada solo confirma los datos del modelo objeto de esta ficha. La comparativa con alternativas del mismo tamano puede considerarse orientativa, ya que no se dispone de benchmarks del modelo ajustado.
+La comparación directa de rendimiento no es posible porque este fine-tune no publica resultados; los modelos alternativos sí tienen benchmarks públicos y licencias claras, lo que los hace preferibles para cualquier uso en producción.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: es un artefacto de investigacion para destilacion on-policy, no un modelo de proposito general optimizado para produccion.
-- Especializacion estrecha: entrenado unicamente sobre prompts de dificultad 0 del entorno "Cinema", por lo que su comportamiento fuera de ese dominio es incierto.
-- Riesgo de alucinacion: heredado del modelo base; no se han publicado evaluaciones de fiabilidad en la informacion disponible.
-- Licencia no especificada: aunque el modelo base DeepSeek-R1-Distill-Qwen-1.5B dispone de licencia propia, la licencia de esta derivacion no esta declarada, lo que genera incertidumbre para uso comercial.
-- Idiomas: no se especifican los idiomas soportados.
-- Contexto: no se confirma la longitud de contexto efectiva tras el ajuste.
-- Sesgos conocidos: no disponible.
-- Cero descargas y cero "likes" en el momento de la consulta: modelo sin adopcion ni validacion por parte de la comunidad.
-- Fecha de creacion registrada como 2026-09-30, coherente con los identificadores de entrenamiento del mismo ano.
+- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor o tratar el modelo como no licenciado para producción.
+- Idiomas no declarados: se desconoce si el fine-tune conserva el multilingüismo del modelo base o lo ha degradado hacia el inglés.
+- Riesgo de alucinación: heredado de los modelos destilados de R1, que pueden generar cadenas de razonamiento plausibles pero incorrectas, especialmente en dominios fuera de la tarea de entrenamiento.
+- Sesgos: no documentados; al ser un fine-tune sobre un dataset específico ("Cinema"), puede amplificar sesgos presentes en esos datos.
+- Checkpoint intermedio ("step149"): no es necesariamente la versión final ni la mejor del entrenamiento; su calidad puede ser inferior a la de un checkpoint posterior.
+- Sin benchmarks ni evaluación publicada: no hay evidencia de rendimiento en MMLU, HumanEval, GSM8K ni otras tareas estándar.
+- Uso previsto de investigación: el modelo está etiquetado como parte de un proyecto de "science-of-rl-data"; no se recomienda su despliegue en producción sin una evaluación propia.
+- Contexto no confirmado: aunque el modelo base Qwen2 soporta ventanas largas, no se garantiza que este fine-tune las preserve.
+- Repositorio con muy poca actividad (4 descargas, 0 likes): no hay comunidad ni soporte; los problemas no están documentados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/davidheineman/opd-teacher-R1Distill-Cinema-step149
-- Coleccion RLVE OPD Teachers: https://huggingface.co/collections/davidheineman/rlve-opd-teachers
-- Perfil del autor: https://huggingface.co/davidheineman
-- Web personal del autor: https://davidheineman.com/
-- Paper RLVE referenciado: https://arxiv.org/abs/2511.07317
-- Lightning OPD 2.0: https://arxiv.org/html/2607.28449
-- Survey of On-Policy Distillation: https://arxiv.org/html/2604.00626v3
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+- Perfil del autor: https://huggingface.co/davidheineman
+- Paper de DeepSeek-R1 (referencia del modelo base): https://arxiv.org/abs/2501.12948

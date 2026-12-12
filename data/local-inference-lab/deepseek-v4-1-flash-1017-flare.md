@@ -2,98 +2,105 @@
 
 ## Resumen
 
-DeepSeek V4.1 Flash 1017 FLARE es un paquete de inferencia firmado y preparado para el runtime nativo Flare, construido a partir del checkpoint `deepseek-ai/DeepSeek-V4.1-Flash-1017`. No se trata de un modelo nuevo entrenado por el autor del repositorio, sino de una redistribucion optimizada de los pesos originales de DeepSeek, empaquetada para servir en cuatro GPU en paralelo de tensor. El modelo subyacente es un transformer de mezcla de expertos (MoE) multimodal, capaz de procesar texto e imagenes, con una ventana de contexto de 1.048.576 tokens.
+DeepSeek-V4.1-Flash-1017-FLARE es un paquete de pesos preparados y firmados para el runtime de inferencia Flare, desarrollado por NVIDIA, que empaqueta el modelo DeepSeek V4.1 Flash 1017 de DeepSeek para servir en configuraciones tensor-parallel de 3 y 4 GPUs. No se trata de un modelo nuevo, sino de una distribucion optimizada del checkpoint original: pesos precompilados, kernels compilados, grafos de ejecucion capturados y metadatos firmados que permiten arrancar el modelo sin Python ni compilacion en tiempo de ejecucion.
 
-La relevancia de este repositorio reside en el formato de despliegue: Flare es un runtime escrito en Rust, desarrollado por NVIDIA, que ejecuta paquetes precompilados y firmados directamente sobre la GPU, sin Python ni compilacion en tiempo de ejecucion. Esto permite servir el modelo con una API compatible con OpenAI en configuraciones de hardware locales concretas: cuatro RTX PRO 6000 Blackwell de 96 GB en un solo host (revision `gb202`) o cuatro DGX Spark GB10 distribuidos en cuatro hosts (revision `gb10`). El checkpoint base se distribuye bajo licencia MIT y almacena los pesos de los expertos en MXFP4 con bloques de 32x32 y escalas E8M0.
+El modelo base es un transformer de tipo mixture-of-experts multimodal (texto e imagen) con 40 capas, anchura oculta de 5.120, 64 cabezas de atencion, 384 expertos enrutados mas un experto compartido, enrutamiento top-6 y un vocabulario de 129.280 entradas. Su ventana de contexto alcanza 1.048.576 tokens por peticion, e incorpora tres capas MTP (multi-token prediction) para decodificacion especulativa. Los pesos de los expertos se almacenan en MXFP4 con bloques 32x32 y escalas E8M0.
 
-El repositorio ocupa 1.774,5 GB e incluye pesos preparados, kernels compilados, grafos de ejecucion capturados y metadatos de firma. Es importante subrayar que este formato no es cargable por Transformers, vLLM, SGLang ni llama.cpp: solo funciona con Flare.
+La relevancia de este repositorio es practica: permite desplegar un modelo de contexto de un millon de tokens en hardware local de gama alta (RTX PRO 6000 Blackwell de 96 GB o DGX Spark GB10) con una API compatible con OpenAI, verificacion de firma del publicador y soporte multi-host mediante Orbit. El paquete completo ocupa aproximadamente 481 GiB en la variante gb202 y unos 490 GB en la variante gb10.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto e imagen) con 40 capas y 3 capas MTP de borrador |
+| Arquitectura | Transformer MoE multimodal (texto e imagen) con 3 capas MTP |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (384 expertos enrutados + 1 compartido, enrutamiento top-6) |
-| Longitud de contexto | 1.048.576 tokens por peticion |
-| Tipos de cuantizacion | MXFP4 en pesos de expertos (bloques 32x32, escalas E8M0); escalas CSF comprimidas sin perdida |
+| Parametros activos | no disponible (384 expertos enrutados + 1 compartido, top-6) |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | MXFP4 (expertos, bloques 32x32, escalas E8M0); CSF inline para escalas de expertos |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Paquete Flare firmado (`model.safetensors` como metadato primario + ficheros companion direccionados por contenido + `publisher.json`); no compatible con safetensors estandar, GGUF ni otros formatos de vLLM/SGLang/llama.cpp |
-
-Otros datos tecnicos del checkpoint base: anchura oculta de 5.120, 64 cabezas de atencion, vocabulario de 129.280 entradas.
+| Formato de pesos | Paquete Flare propietario (model.safetensors de metadatos, ficheros companion content-addressed, publisher.json); no compatible con Transformers, vLLM, SGLang ni llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 40 capas, 64 cabezas de atencion y una capa de experto compartido junto a 384 expertos enrutados con seleccion top-6. Incorpora tres capas MTP (multi-token prediction) que actuan como borradores para decodificacion especulativa, verificada de forma adaptativa por el runtime. Los pesos de los expertos se almacenan en MXFP4 con bloques de 32x32 y escalas E8M0, lo que reduce la huella de memoria del checkpoint.
+El modelo base sigue una arquitectura transformer con mezcla de expertos: 40 capas, hidden width de 5.120, 64 cabezas de atencion, 384 expertos enrutados mas uno compartido con enrutamiento top-6, y un vocabulario de 129.280 tokens. Incorpora tres capas MTP (multi-token prediction) que habilitan decodificacion especulativa adaptativa (MTP-7 en la configuracion gb202-tp4). El checkpoint almacena los pesos de los expertos en MXFP4 con bloques de 32x32 y escalas E8M0, lo que reduce el espacio ocupado por los expertos manteniendo precision razonable.
 
-El repositorio no documenta el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO). La model card indica explicitamente que no se ha ejecutado una evaluacion exhaustiva de precision del modelo. La aportacion del autor del repositorio es el empaquetado: Flare prepara el checkpoint para cada plataforma, conservando en `gb202` las escalas CSF comprimidas sin perdida y anadiendo en `gb10` escalas CSF en linea, cabezas con pesos en streaming SM121 `.cs` y colectivos de fila RoCEv2 solapados. Cada revision es un paquete TP4 autocontenido y firmado.
+El repositorio no documenta el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion corresponde a la model card del modelo base y no se incluye aqui. La innovacion tecnica destacable de este paquete es el formato Flare: pesos preparados y firmados con kernels precompilados y grafos de ejecucion capturados, sin Python ni compilacion en runtime. La variante gb202 comparte 443,4 GiB de shards canonicos LCM=12 entre los despliegues TP=4 y TP=3 en un unico paquete firmado, conservando las escalas CSF inline comprimidas sin perdida. La variante gb10 anade cabezas con weight-streaming SM121 .cs y colectivos RoCEv2 solapados por row-shard para servir a traves de cuatro hosts DGX Spark.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: procesa entradas de texto e imagen en una misma peticion.
-- Vision: acepta imagenes mediante items `image_url` de OpenAI en formato PNG, JPEG o WebP estatico, con cuatro peticiones de imagen simultaneas y un presupuesto de 4.096 tokens visuales por peticion.
-- Contexto largo: hasta 1.048.576 tokens por peticion, sujeto a la memoria KV disponible.
-- API compatible con OpenAI bajo el nombre de modelo `DeepSeek-V4.1-Flash`, con endpoint `/v1` y health check en `/health`.
-- Servicio concurrente: 32 peticiones simultaneas con prefills en fragmentos de 4.096 tokens.
-- Decodificacion especulativa mediante capas MTP con verificacion adaptativa.
-- Tablas de embeddings Engram alojadas en RAM del sistema o leidas desde disco local.
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Tool calling, function calling y razonamiento agente multi-paso: no documentado en la informacion disponible.
+- Generacion de texto y razonamiento multimodal: acepta entradas de texto e imagen (pipeline image-text-to-text).
+- Contexto ultralargo: hasta 1.048.576 tokens por peticion, adecuado para documentos extensos, bases de codigo completas o conversaciones de muchas vueltas.
+- Decodificacion especulativa mediante capas MTP: MTP-7 adaptativo en gb202-tp4, con prefill en fragmentos de 16.384 tokens y hasta 64 peticiones concurrentes.
+- Servicio de API compatible con OpenAI bajo el nombre de modelo `DeepSeek-V4.1-Flash`, con endpoint `/v1` y health check en `/health`.
+- Despliegue tensor-parallel: TP=3 y TP=4 en gb202 (3 o 4 RTX PRO 6000 Blackwell de 96 GB en un solo host), TP=4 multi-host en gb10 (4 DGX Spark).
+- Verificacion de firma del publicador antes de cargar el paquete, con trust store persistente para la aceptacion de licencia.
+- Soporte multi-host mediante Orbit para colectivos entre GPUs y hosts.
+- Capacidades de tool calling, agentes o thinking mode: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: el modelo puede ingerir contratos, informes o expedientes de cientos de miles de tokens junto con figuras y tablas escaneadas, gracias a la ventana de 1.048.576 tokens y al soporte de imagenes en la misma peticion.
-- Revision de codigo sobre repositorios completos: con contexto de un millon de tokens es viable cargar arboles de codigo enteros y plantear preguntas de arquitectura o deteccion de dependencias, siempre que se disponga del hardware TP4 requerido.
-- Procesamiento de imagenes medicas o tecnicas en lote: las cuatro peticiones de imagen simultaneas con presupuesto visual de 4.096 tokens permiten clasificar o describir imagenes en pipelines moderados.
-- Despliegue on-premise con requisitos de cumplimiento: al ejecutarse sobre hardware local con paquetes firmados y verificacion de firma antes de cargar, encaja en entornos donde los datos no pueden salir de la infraestructura.
-- Servicio de API interna compatible con OpenAI: equipos que ya usan el SDK de OpenAI pueden apuntar a `/v1` con el nombre `DeepSeek-V4.1-Flash` sin cambiar el codigo de cliente.
-- Prototipado en clústeres DGX Spark: la revision `gb10` permite montar un nodo de inferencia distribuido en cuatro hosts con instalacion via APT y colectivos RoCEv2.
-- Investigacion sobre decodificacion especulativa: las capas MTP y la verificacion adaptativa del runtime ofrecen un banco de pruebas para medir aceleracion de decodificacion en produccion.
+- Analisis de repositorios completos: con 1.048.576 tokens de contexto, el modelo puede ingerir una base de codigo entera o un monorepo de gran tamano en una sola peticion y responder preguntas sobre arquitectura, dependencias o cambios, sin necesidad de trocear el codigo.
+- Procesamiento de documentacion legal o cientifica extensa: contratos, expedientes o articulos de cientos de paginas caben en una unica ventana, lo que permite resumir, comparar clausulas o extraer entidades manteniendo la coherencia global del documento.
+- Asistentes multimodales sobre capturas y diagramas: al aceptar imagen y texto, sirve para interpretar diagramas de arquitectura, capturas de pantalla de errores o tablas escaneadas junto con instrucciones textuales en la misma peticion.
+- Inferencia local en infraestructura propia: el paquete Flare esta pensado para servirse en 3 o 4 GPUs de 96 GB en un solo host (gb202) o en cuatro DGX Spark (gb10), lo que permite mantener datos sensibles dentro del perimetro sin depender de APIs externas.
+- Servicio interno compatible con OpenAI: al exponer `/v1` con el nombre `DeepSeek-V4.1-Flash`, se puede conectar a clientes y frameworks que ya hablan el protocolo de OpenAI sin adaptadores adicionales.
+- Atencion al cliente con contexto largo: conversaciones multi-turno con historial extenso e imagenes adjuntas (por ejemplo, capturas de producto o facturas) caben en la ventana de un millon de tokens, con hasta 64 peticiones concurrentes en gb202-tp4.
+- Despliegue por lotes de evaluaciones: el prefill en fragmentos de 16.384 tokens y el soporte de 21,98M tokens KV en gb202-tp4 permiten procesar grandes volumenes de documentos en paralelo en un solo nodo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se ha ejecutado una evaluacion exhaustiva de precision del modelo.
+La informacion disponible incluye datos de rendimiento del runtime Flare, no del modelo frente a otros modelos:
+
+| Metrica | gb202-tp4 | gb202-tp3 | gb10-tp4 |
+|---|---|---|---|
+| GPUs | 4x RTX PRO 6000 Blackwell 96 GB | 3x RTX PRO 6000 Blackwell 96 GB | 4x DGX Spark GB10 (multi-host) |
+| Peticiones concurrentes | 64 | 16 | no disponible |
+| Prefill (fragmento) | 16.384 tokens | no disponible | no disponible |
+| Presupuesto KV | 21,98M tokens | 2,21M tokens | no disponible |
+| Tamano del paquete | ~481 GiB (compartido con tp3) | ~481 GiB (compartido con tp4) | ~490 GB |
+| Decodificacion especulativa | MTP-7 adaptativo | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: los paquetes TP4 requieren cuatro GPU. La revision `gb202` ocupa aproximadamente 515 GB y la `gb10` aproximadamente 490 GB, distribuidos entre las cuatro GPU.
-- GPU recomendadas: 4x RTX PRO 6000 Blackwell de 96 GB (SM120) en un solo host x86-64 con Linux, o 4x DGX Spark (GB10, SM121) distribuidos en cuatro hosts.
-- GPU de consumo: no es viable en GPU de consumo convencionales; el modelo exige el hardware Blackwell indicado y el formato de paquete Flare.
-- Despliegue: exclusivamente mediante el runtime Flare, instalado como paquete APT firmado (`/usr/bin/flare`) en Ubuntu o DGX OS, o mediante la imagen de contenedor `ghcr.io/local-inference-lab/flare:release` con NVIDIA Container Toolkit. No es compatible con vLLM, SGLang, llama.cpp ni Transformers.
-- Concurrencia: 32 peticiones simultaneas, prefills de 4.096 tokens y limite de 1.048.576 tokens por peticion sujeto a memoria KV.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM: el paquete gb202 ocupa ~481 GiB y requiere 3 o 4 GPUs de 96 GB; el paquete gb10 ocupa ~490 GB repartidos en 4 DGX Spark.
+- GPUs recomendadas: RTX PRO 6000 Blackwell de 96 GB (SM120) en un solo host para gb202; DGX Spark GB10 (SM121) en cuatro hosts para gb10.
+- Cabe en GPU de consumo: no; se necesitan GPUs profesionales o de centro de datos con 96 GB por unidad y un minimo de 3.
+- Opciones de despliegue: exclusivamente el runtime Flare (binario `flare` via APT firmado o imagen de contenedor `ghcr.io/local-inference-lab/flare:release`). No es compatible con vLLM, SGLang, llama.cpp, Ollama ni Transformers.
+- Alternativas para menos GPUs: los paquetes companion TrellisMX de 3,00 bpw (TP=1/2/3 con offload, 20,46M KV en 3 GPUs, 2.029 tok/s con C=32) y 2,35 bpw (TP=1/2 con offload, 7,03M KV en 2 GPUs, 1.105 tok/s con C=16) permiten servir en 1 o 2 GPUs de 96 GB con offload de expertos a CPU-RAM.
+- Latencia y throughput: solo se documenta throughput para los paquetes TrellisMX companion (2.029 tok/s y 1.105 tok/s en los escenarios indicados); para los paquetes gb202 y gb10 no se proporcionan cifras de latencia o throughput en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato de despliegue | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Hardware |
 |---|---|---|---|---|---|
-| DeepSeek V4.1 Flash 1017 (FLARE, este repo) | MoE, 40 capas, 384+1 expertos top-6 (totales no disponibles) | 1.048.576 tokens | Paquete Flare TP4 firmado | MIT | Hugging Face, requiere 4 GPU Blackwell |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (checkpoint base) | Los mismos | 1.048.576 tokens | Pesos originales del checkpoint | MIT | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-1017-FLARE (este) | MoE 384+1 expertos, top-6 | 1.048.576 | MIT | Paquete Flare firmado | 3-4x 96 GB (gb202) o 4x DGX Spark (gb10) |
+| DeepSeek-V4.1-Flash-1017 (base) | MoE 384+1 expertos, top-6 | 1.048.576 | MIT | safetensors (checkpoint original) | segun runtime (vLLM, SGLang, etc.) |
+| DeepSeek-V4.1-Flash-1017-TrellisMX-3.00bpw-FLARE | MoE, cuantizacion 3,00 bpw | 1.048.576 | MIT | Paquete Flare | 3x 96 GB o TP=3/2/1 con offload |
+| DeepSeek-V4.1-Flash-1017-TrellisMX-2.35bpw-FLARE | MoE, cuantizacion 2,35 bpw | 1.048.576 | MIT | Paquete Flare | 2x 96 GB o TP=2/1 con offload |
 
-No se dispone de datos de rendimiento comparado con otros modelos en la informacion proporcionada.
+La comparativa se limita a variantes del mismo modelo base porque la informacion proporcionada no incluye modelos de otros desarrolladores con los que contrastar. Las diferencias entre variantes estan en el nivel de cuantizacion, el numero de GPUs necesarias y el presupuesto KV resultante.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: el paquete solo carga en Flare; no es utilizable con Transformers, vLLM, SGLang ni llama.cpp, lo que limita la portabilidad y el ecosistema de herramientas.
-- Hardware muy especifico: requiere cuatro GPU Blackwell (RTX PRO 6000 o DGX Spark) y no cabe en GPU de consumo.
-- Sin evaluacion de precision publicada: la model card declara que no se ha ejecutado una evaluacion exhaustiva, por lo que el rendimiento real en tareas concretas es incierto.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; debe asumirse el riesgo habitual de los modelos generativos.
-- Sesgos: no documentados en la informacion proporcionada.
-- Idiomas: no se especifican los idiomas soportados.
-- Integridad del paquete: la firma cubre el primario y todos los companion; renombrar o mezclar ficheros entre revisiones provoca fallo de verificacion. No deben mezclarse ficheros de revisiones distintas.
-- Parametros de muestreo fijados en el paquete: temperatura 1.0, top-p 1.0, top-k desactivado, min-p 0 y penalizacion de repeticion 1.0 por defecto; la concurrencia, el tamano de prefill y el layout de tokens de borrador son propiedades del paquete y no se pueden cambiar sin otro paquete.
-- Memoria: el limite de contexto efectivo depende de la memoria KV disponible, no solo del maximo declarado.
-- Licencia MIT: permite uso comercial, pero conviene revisar los terminos del modelo base y del runtime Flare por separado.
+- Formato cerrado: el paquete Flare no se puede cargar con Transformers, vLLM, SGLang ni llama.cpp; obliga a usar el runtime Flare de NVIDIA y su flujo de descarga y verificacion.
+- Requisito de hardware estricto: minimo 3 GPUs de 96 GB (gb202) o 4 DGX Spark (gb10); no hay soporte para GPUs de consumo.
+- Integridad del paquete: el README advierte de mantener el fichero primario, todos los companion y `publisher.json` juntos con sus nombres originales, y de no mezclar ficheros entre revisiones.
+- Idiomas soportados: no disponibles en la informacion proporcionada; no se puede confirmar cobertura multilingue.
+- Sesgos y alucinacion: no hay informacion sobre sesgos conocidos ni tasas de alucinacion en la documentacion disponible; como modelo generativo, mantiene el riesgo habitual y requiere validacion en produccion.
+- Licencia MIT: permite uso comercial, pero la aceptacion de la licencia y del publicador se gestiona a traves del trust store de Flare, lo que anade un paso operativo en cada despliegue nuevo.
+- Presupuesto KV asimetrico entre despliegues: gb202-tp3 solo soporta 2,21M tokens KV frente a 21,98M en gb202-tp4; planificar la concurrencia en funcion del despliegue elegido.
+- Datos de entrenamiento y benchmarks del modelo no documentados en esta fuente; no se pueden verificar capacidades especificas (tool calling, agentes, thinking mode) a partir de la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Configuracion gb202: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/blob/gb202/README.md
-- Configuracion gb10: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/blob/gb10/README.md
 - Runtime Flare (GitHub): https://github.com/NVIDIA/flare-local-inference
-- Guia multi-host de Flare: https://github.com/NVIDIA/flare-local-inference/blob/main/docs/multi-host.md
-- Referencia de Orbit: https://github.com/NVIDIA/flare-local-inference/blob/main/docs/orbit.md
+- Guia de instalacion gb202: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/blob/gb202/README.md
+- Guia de instalacion gb10: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/blob/gb10/README.md
+- Variante TrellisMX 3,00 bpw: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-3.00bpw-FLARE
+- Variante TrellisMX 2,35 bpw: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-2.35bpw-FLARE
 - Imagen de contenedor: ghcr.io/local-inference-lab/flare:release

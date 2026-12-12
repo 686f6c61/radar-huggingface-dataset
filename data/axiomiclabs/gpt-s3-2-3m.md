@@ -2,92 +2,92 @@
 
 ## Resumen
 
-GPT-S3.2-3M es un modelo de lenguaje de 2.973.666 parámetros desarrollado por AxiomicLabs, un laboratorio que trabaja en modelos de lenguaje de escala muy reducida. Se trata de la tercera iteración de la arquitectura GPT-S3, reentrenada desde cero sobre una mezcla actualizada de datos centrada en un subconjunto filtrado del dataset DCLM-X. El modelo mantiene la arquitectura híbrida de su predecesor: seis capas con Gated DeltaNet-2 (atención lineal con compuertas) y dos capas con gated GQA (atención por grupos de consultas con compuerta de salida), junto con Full Attention Residuals y un tokenizador propio.
+GPT-S3.2-3M es un modelo de lenguaje de 2.973.666 parámetros desarrollado por AxiomicLabs, una versión reentrenada de su arquitectura propietaria GPT-S3. Se trata de un modelo deliberadamente minúsculo (por debajo de los 3 millones de parámetros) orientado a la investigación de arquitecturas híbridas de atención lineal y a la experimentación con técnicas de entrenamiento a muy pequeña escala. El modelo se entrena desde cero sobre aproximadamente 26.000 millones de tokens, una ratio de tokens por parámetro extraordinariamente alta (más de 8.700 tokens por parámetro), lo que lo convierte en un caso de estudio sobre eficiencia de datos.
 
-El interés de este modelo no reside en su capacidad bruta, sino en su diseño arquitectónico: combina mecanismos de atención lineal (GDN-2) con atención tradicional en una proporción 3:1, lo que reduce el coste computacional del contexto y explora alternativas a los transformers densos convencionales. Con 26B tokens de entrenamiento para apenas 3M de parámetros, la relación tokens/parámetros es extraordinariamente alta (unas 8.700 veces), lo que lo convierte en un caso de estudio sobre sobreentrenamiento a escala diminuta.
+La relevancia técnica del modelo reside en su arquitectura híbrida: combina capas de Gated DeltaNet-2 (atención lineal con compuertas) con capas de atención GQA con compuertas, e incorpora un mecanismo denominado Full Attention Residuals que sustituye el flujo residual convencional por agregaciones softmax aprendidas a lo largo de la profundidad. Emplea además un tokenizador propio byte-level BPE con división de dígitos y un vocabulario de solo 4.096 entradas.
 
-Según la model card, el modelo lidera la categoría de menos de 3M de parámetros en la Open SLM Leaderboard, una clasificación mantenida por el propio autor. Su ventana de contexto es de 1.024 tokens y solo soporta inglés. La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
+El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors y código de arquitectura personalizado (requiere `trust_remote_code`). Su contexto es de 1.024 tokens y está entrenado únicamente en inglés. Por su tamaño, no está pensado para uso en producción real, sino como banco de pruebas para investigar arquitecturas eficientes y comparar variantes dentro de la familia GPT-S3.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 6 capas Gated DeltaNet-2 (atención lineal) + 2 capas gated GQA (atención tradicional), con Full Attention Residuals |
-| Parámetros totales | 2.973.666 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer híbrido: 6 capas Gated DeltaNet-2 (atención lineal) + 2 capas de atención GQA con compuertas; Full Attention Residuals; SwiGLU; RoPE parcial |
+| Parametros totales | 2.973.666 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantización | No disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizaciones publicadas) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | no disponible (el repo no publica variantes GGUF ni cuantizadas) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Formato de pesos | safetensors (librería transformers, código personalizado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina dos mecanismos de mezcla de tokens. Seis de las ocho capas usan Gated DeltaNet-2, un mecanismo de atención lineal con tres cabezas de dimensión 48, compuertas de borrado y escritura por canal, proyecciones de decaimiento y de compuerta de salida de rango completo, convolución causal corta de kernel 4 y normalización L2 de q y k. Las capas 4 y 8 usan gated GQA con tres cabezas de consulta y una de clave/valor (ratio 3:1), dimensión de cabeza 48, QK-norm y compuerta de salida sigmoide. El flujo residual emplea Full Attention Residuals, con 17 agregaciones softmax aprendidas a lo largo de la profundidad, en lugar de sumas residuales convencionales. La codificación posicional es RoPE parcial sobre 24 de las 48 dimensiones de atención (theta = 10.000) en las capas GQA; las capas GDN-2 no requieren codificación posicional. La normalización es RMSNorm con upcast a float32, la feed-forward es SwiGLU con dimensión intermedia 352 (ratio 2,44x) y el embedding está atado (weight tying) a la cabeza de lenguaje.
+La arquitectura sigue un patrón repetido dos veces de tres capas GDN-2 seguidas de una capa de atención gated GQA, para un total de 8 capas (6 + 2). Las capas GDN-2 emplean 3 cabezas de dimensión 48, con compuertas de borrado (`b`) y escritura (`w`) por canal, proyecciones de decaimiento y de compuerta de salida a rango completo, una convolución causal corta de kernel 4 y normalización L2 de q y k. Las capas de atención usan 3 cabezas de consulta y 1 de clave/valor (ratio 3:1), dimensión de cabeza 48, QK-norm y compuerta de salida sigmoide. La codificación posicional es RoPE parcial sobre 24 de las 48 dimensiones de atención (theta = 10.000), y las capas GDN-2 no requieren codificación posicional.
 
-El entrenamiento se realizó desde cero con la herramienta interna TrainWork, sobre una mezcla principalmente compuesta por un subconjunto filtrado de DCLM-X, totalizando 26B tokens. El tokenizador es un BPE byte-level con vocabulario de 4.096 entradas y división de dígitos. El optimizador empleado fue Muon, según las etiquetas del repositorio. No se documentan fases de RLHF, DPO ni ajuste por instrucciones.
+El flujo residual se sustituye por Full Attention Residuals: 17 agregaciones softmax aprendidas a lo largo de la profundidad, que permiten a cada capa ponderar dinámicamente las representaciones de capas anteriores. La normalización es RMSNorm con upcast a float32, el feed-forward es SwiGLU con dimensión intermedia 352 (ratio 2,44x) y el embedding está atado a la cabeza LM (weight tying). El vocabulario es de 4.096 entradas con un tokenizador byte-level BPE de división de dígitos.
+
+El entrenamiento se realizó desde cero con la herramienta interna TrainWork sobre aproximadamente 26.000 millones de tokens, principalmente un subconjunto filtrado del dataset DCLM-X. El tag `muon` sugiere el uso del optimizador Muon. No se detalla en la información disponible la composición exacta del dataset, la presencia de fases de RLHF o DPO, ni la metodología de filtrado.
 
 ## Capacidades
 
-- Generación de texto en inglés: continuación de texto y generación libre dentro de la ventana de 1.024 tokens.
-- Razonamiento básico y respuesta a preguntas de conocimiento general, con rendimiento medido en HellaSwag, ARC y PIQA.
-- Aritmética de un solo dígito o de complejidad muy limitada, evaluada mediante ArithMark-4.
-- Capacidades multilingües: únicamente inglés; no se documenta soporte de otros idiomas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento explícito (thinking mode): no disponible.
-- Visión o audio: no disponible.
+- Generación de texto autoregresiva en inglés, con contexto limitado a 1.024 tokens.
+- Razonamiento básico y respuesta a preguntas de conocimiento general a escala muy reducida (resultados en HellaSwag, ARC y PIQA en torno al 23-61 %).
+- Aritmética simple: el benchmark interno ArithMark-4 reporta un 24,30 % de acierto.
+- Modelado de lenguaje con tokenizador propio de vocabulario pequeño (4.096 entradas).
+- No se documenta soporte de tool calling, function calling ni agentes.
+- No se documenta modo de razonamiento extendido (thinking mode), visión, audio ni multimodalidad.
+- Capacidad multilingüe limitada al inglés; no hay evidencia de otros idiomas.
 
 ## Casos de uso
 
-- Investigación en arquitecturas híbridas: el modelo sirve como banco de pruebas reproducible para estudiar el comportamiento de Gated DeltaNet-2 combinado con GQA en una escala de 3M de parámetros, permitiendo experimentos de ablación con coste computacional mínimo.
-- Docencia y divulgación: su tamaño permite ejecutar el modelo completo en cualquier portátil y examinar cada capa, compuerta y agregación residual con fines pedagógicos sobre mecanismos de atención.
-- Generación de texto corto en entornos embebidos: con 1.024 tokens de contexto y 3M de parámetros, puede desplegarse en microcontroladores o dispositivos de baja potencia para completar frases o plantillas en inglés.
-- Evaluación comparativa de tokenizadores: el tokenizador BPE byte-level con división de dígitos y vocabulario de 4.096 permite estudiar el impacto del vocabulario en el rendimiento aritmético y en la compresión de texto.
-- Pruebas de pipelines de entrenamiento: al entrenarse con TrainWork y el optimizador Muon, sirve para validar infraestructura de entrenamiento a pequeña escala antes de escalar configuraciones.
-- Baseline en benchmarks de modelos diminutos: su inclusión en la Open SLM Leaderboard lo hace útil como referencia para comparar nuevas arquitecturas por debajo de 3M de parámetros.
+- Investigación de arquitecturas de atención lineal: replicar y modificar el híbrido GDN-2/GQA para estudiar el equilibrio entre atención lineal y atención completa en modelos pequeños.
+- Estudio de Full Attention Residuals: analizar empíricamente cómo las 17 agregaciones softmax aprendidas afectan a la propagación de gradiente y a la calidad frente a residuales convencionales.
+- Experimentos de eficiencia de datos: servir como referencia de entrenamiento con ratio extrema de tokens por parámetro (más de 8.700) en un presupuesto de cómputo mínimo.
+- Pruebas de tokenizadores de vocabulario reducido: evaluar el impacto de un vocabulario de 4.096 entradas con división de dígitos en tareas aritméticas y de comprensión.
+- Benchmarking de juguete en hardware de consumo: ejecutar el modelo completo en CPU o en cualquier GPU modesta para validar pipelines de evaluación antes de escalar.
+- Educación y divulgación: ilustrar de forma ejecutable conceptos de atención con compuertas, RoPE parcial y weight tying en cursos o artículos técnicos.
+- Comparación de variantes de la familia GPT-S3: usar los resultados del leaderboard interno para trazar la evolución entre GPT-S3, GPT-S3.1 y GPT-S3.2.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluación interna):
+Resultados publicados por el autor en su evaluación interna (Open SLM Leaderboard, categoría <3M):
 
-| Modelo | Parámetros | Int Index | HellaSwag | ARC-Easy | ARC-Challenge | PIQA | ArithMark-4 |
+| Modelo | Parametros | Int Index | HellaSwag | ARC-Easy | ARC-Challenge | PIQA | ArithMark-4 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| GPT-S3.2-3M | 2,97M | 9,07 | 28,45% | 37,75% | 23,12% | 61,43% | 24,30% |
-| GPT-S3.1-3M | 2,97M | 7,83 | 28,25% | 38,09% | 22,61% | 59,19% | 24,53% |
-| GPT-S3-3M | 2,97M | 6,22 | 27,71% | 34,55% | 23,12% | 57,13% | 25,34% |
+| GPT-S3.2-3M | 2,97M | 9,07 | 28,45 % | 37,75 % | 23,12 % | 61,43 % | 24,30 % |
+| GPT-S3.1-3M | 2,97M | 7,83 | 28,25 % | 38,09 % | 22,61 % | 59,19 % | 24,53 % |
+| GPT-S3-3M | 2,97M | 6,22 | 27,71 % | 34,55 % | 23,12 % | 57,13 % | 25,34 % |
 
-No se han publicado resultados de benchmarks externos (MMLU, HumanEval, GSM8K) en la información disponible. Los datos proceden de la evaluación interna del autor y deben interpretarse con cautela dado el tamaño del modelo y la ausencia de verificación independiente.
+El autor afirma que GPT-S3.2-3M alcanza el primer puesto en la categoría <3M de su leaderboard interno, posición que ocupaba previamente su predecesor GPT-S3.1-3M. No se han publicado resultados de benchmarks externos independientes en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 50 MB en fp32 (3M de parámetros × 4 bytes ≈ 12 MB de pesos), por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; no requiere A100, H100 ni RTX 4090. Una GTX 1050 o una iGPU moderna son suficientes.
-- Cabe en consumer GPU: sí, en todas; también en Raspberry Pi y dispositivos similares.
-- Opciones de despliegue: transformers (librería indicada en la model card). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y la arquitectura personalizada (gpts3_hybrid con custom_code) probablemente requiera cargar el código remoto del repositorio.
-- Latencia y throughput estimados: no disponibles; por el tamaño, la latencia será de milisegundos en GPU y de decenas de milisegundos por token en CPU.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (los pesos ocupan aproximadamente 12 MB en fp32 y unos 6 MB en fp16); el cuello de botella es el contexto y el runtime, no el modelo.
+- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100, H100 ni RTX 4090. Una GTX 1650, una iGPU o incluso CPU son suficientes.
+- Cabe holgadamente en cualquier GPU de consumo, incluida la gama de entrada y placas integradas.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (arquitectura personalizada); no hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI, dado que requiere código de arquitectura propio y no se publican pesos GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño, se espera que sean muy bajos en latencia y altos en throughput, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---:|---:|---|---|
-| GPT-S3.2-3M | 2,97M | 1.024 | Apache 2.0 | Arquitectura híbrida GDN-2/GQA; solo inglés |
-| GPT-S3.1-3M | 2,97M | 1.024 | Apache 2.0 | Predecesor directo; mismos parámetros y arquitectura base |
-| GPT-S3-3M | 2,97M | 1.024 | Apache 2.0 | Primera iteración de la familia GPT-S3 |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---:|---|---|---|
+| GPT-S3.2-3M | 2,97M | 1.024 | Apache 2.0 | Hugging Face, código personalizado | Híbrido GDN-2/GQA, Full Attention Residuals |
+| GPT-S3.1-3M | 2,97M | no disponible | Apache 2.0 | Hugging Face (AxiomicLabs) | Predecesor directo, misma arquitectura base |
+| GPT-S3-3M | 2,97M | no disponible | Apache 2.0 | Hugging Face (AxiomicLabs) | Versión original de la familia |
 
-No se dispone de información sobre modelos comparables de otros autores en esta categoría de tamaño. La comparativa se limita a las iteraciones previas de la misma familia, todas ellas publicadas por AxiomicLabs.
+No se dispone en la información proporcionada de comparaciones con modelos de otros autores de tamaño equivalente (por ejemplo, modelos de juguete tipo TinyStories o variantes de menos de 10M parámetros); por tanto, la comparativa se limita a la propia familia GPT-S3.
 
 ## Limitaciones y advertencias
 
-- Escala extremadamente reducida: con 3M de parámetros, la capacidad de conocimiento factual, razonamiento y coherencia es muy limitada; no es apto para tareas de producción que requieran precisión.
-- Riesgo elevado de alucinación: la baja capacidad del modelo y su entrenamiento sin RLHF ni ajuste por instrucciones favorecen respuestas plausibles pero incorrectas.
-- Contexto muy corto: 1.024 tokens impiden conversaciones multi-turno largas, resumen de documentos extensos o cualquier tarea que requiera memoria amplia.
-- Solo inglés: no hay soporte documentado de castellano ni de otros idiomas.
-- Sesgos: no se documenta ninguna evaluación de sesgos; el entrenamiento sobre DCLM-X filtrado puede heredar sesgos del corpus web.
-- Sin ajuste por instrucciones: el modelo es un modelo base, no un asistente conversacional; requiere prompting de continuación de texto.
-- Arquitectura personalizada: depende de código remoto (custom_code) y de la clase gpts3_hybrid, lo que puede dificultar la portabilidad a otros runtimes de inferencia.
-- Benchmarks no verificados: los resultados proceden de la evaluación interna del autor y la leaderboard citada está mantenida por el propio AxiomicLabs.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo carece de garantías y el autor no ofrece soporte.
+- Escala mínima: con menos de 3 millones de parámetros, la calidad factual y de razonamiento es muy baja; los resultados en HellaSwag (28,45 %) y ARC-Challenge (23,12 %) están cerca del azar en tareas de opción múltiple.
+- Contexto muy corto: 1.024 tokens impiden conversaciones multi-turno largas, resumen de documentos o cualquier tarea que requiera memoria extensa.
+- Solo inglés: no hay evidencia de competencia en castellano ni en otros idiomas.
+- Riesgo elevado de alucinación y de incoherencia en generaciones largas; no apto para producción.
+- Sesgos: no se documenta ninguna evaluación de sesgos; al entrenarse sobre un subconjunto filtrado de DCLM-X, puede heredar sesgos del corpus web.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo requiere `trust_remote_code` para cargar código de arquitectura personalizado, lo que implica revisar y auditar dicho código antes de ejecutarlo.
+- No se publican pesos cuantizados ni integraciones con runtimes de inferencia estándar, lo que limita su despliegue fuera de transformers.
 
 ## Enlaces
 

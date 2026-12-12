@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Kairos Phronesis 2.0 Mini es un modelo de decisión multimodal bilingüe (inglés y portugués de Brasil) desarrollado por Walkowicz, afinado a partir de LiquidAI/d1-2B. Su propósito no es la generación de texto libre, sino la toma de decisiones estructuradas en un solo paso (single-pass), con capacidad de abstención activa cuando la información es insuficiente. Se distribuye principalmente en formato GGUF para inferencia local mediante llama.cpp, y su arquitectura hereda el mecanismo de atención tipo set-attention de la familia D1 de Liquid AI, con una ventana de contexto de 128K tokens.
+Kairos Phronesis 2.0 Mini es un ajuste fino del modelo LiquidAI/d1-2B, un transformer de 1.920 millones de parametros con arquitectura de atencion tipo set y ventana de contexto de 128K. Lo desarrolla el usuario independiente Walkowicz y esta disenado especificamente como modelo de decision: en lugar de generar texto libre, emite una decision estructurada (aceptar, rechazar o abstenerse) a partir de una entrada multimodal (texto e imagen). Se distribuye principalmente en formato GGUF para su uso con llama.cpp.
 
-El modelo se entrena mediante una combinación de SFT sobre logits de ranura (slot_logits SFT), aprendizaje por refuerzo con GRPO y verificación (RLVR) sobre una política de decisión, y una calibración de temperatura por bucket sobre datos reservados. Esta combinación busca que el modelo emita decisiones calibradas (ECE de 0,0175 según la model card) y que se abstenga de responder en lugar de alucinar cuando no dispone de evidencia suficiente.
+La propuesta del modelo es el "System One decision making": un unico paso de inferencia que produce un indice de decision calibrado, con abstencion activa cuando la confianza es insuficiente. El autor reporta un ECE de calibracion de 0.0175 y una latencia mediana de 75,9 ms, lo que lo situa en el terreno de los modelos ligeros orientados a produccion con requisitos de baja latencia.
 
-Con 1.728.801.600 parámetros reales en safetensors (la model card lo etiqueta como 1.92B), es un modelo pequeño orientado a despliegue en edge y entornos con recursos limitados. Su relevancia actual radica en la combinación de multimodalidad, contexto largo, abstención calibrada y un pipeline de evaluación propio (DecisionBench, Gauntlet 2.0) que el autor publica junto al modelo.
+El modelo es bilingue ingles y portugues de Brasil, con licencia Apache 2.0, y esta entrenado mediante SFT sobre slot_logits, GRPO con RLVR y calibracion de temperatura por bucket sobre datos held-out. Es relevante para quienes necesitan un clasificador de decision calibrado y multimodal que quepa en hardware de consumo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con set-attention (System One), heredada de LiquidAI/d1-2B |
-| Parámetros totales | 1.728.801.600 (safetensors); etiquetado como 1.92B en la model card |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer con atencion tipo set (System One), basado en LiquidAI/d1-2B |
+| Parametros totales | 1.728.801.600 (1,92B nominales) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 128K tokens |
-| Tipos de cuantización | GGUF Q5_K_M (recomendada); otras no disponibles |
-| Idiomas soportados | Inglés (en) y portugués de Brasil (pt-BR) |
+| Tipos de cuantizacion | GGUF (variantes no detalladas en la informacion disponible) |
+| Idiomas soportados | Ingles (en) y portugues de Brasil (pt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); safetensors en el repo base |
-| Pipeline | image-text-to-text (multimodal) |
-| Modelo base | LiquidAI/d1-2B |
-| Tamaño del repo | 5.1 GB |
-| Descargas | 1701 |
+| Formato de pesos | GGUF (repo de 5,1 GB); safetensors referenciados en metadatos |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/d1-2B, un transformer con mecanismo de set-attention (denominado System One en la model card) y 128K de contexto. Sobre esa base, el autor aplica un ajuste fino supervisado sobre logits de ranura (slot_logits SFT), lo que sugiere que la salida se estructura como una selección entre opciones predefinidas en lugar de texto libre. Posteriormente aplica GRPO con verificación por reglas (RLVR) sobre una política de decisión, y finalmente una calibración de temperatura por bucket sobre un conjunto reservado (held-out).
+El modelo parte de LiquidAI/d1-2B, un transformer de 1,92B parametros con atencion tipo set y contexto de 128K. El ajuste fino se realizo en tres fases segun la model card: SFT nativo sobre slot_logits (entrenamiento supervisado orientado a la cabeza de decision en lugar de a la generacion de texto), GRPO con RLVR (aprendizaje por refuerzo con recompensa verificable) sobre la politica de decision, y calibracion de temperatura por bucket sobre un conjunto held-out. El dataset de entrenamiento se describe como 50% ingles y 50% portugues de Brasil con "zero leakage" entre splits.
 
-El entrenamiento se realizó con una composición bilingüe equilibrada al 50% inglés / 50% portugués de Brasil, con un esquema de zero-leakage según la model card. La innovación destacable es la combinación de abstención activa (el modelo puede declinar responder) con calibración explícita de probabilidades, lo que lo diferencia de los ajustes finos convencionales orientados solo a precisión. No se detalla el número exacto de tokens de entrenamiento ni la composición completa del dataset en la información disponible.
+La innovacion principal es el enfoque de decision en un solo paso: el modelo no genera una cadena de razonamiento larga, sino que produce directamente una decision con una confianza calibrada. La cabeza slot_logits sustituye la decodificacion autoregresiva convencional por una clasificacion estructurada, lo que explica la baja latencia reportada (p50 de 75,9 ms). No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Toma de decisiones estructurada en un solo paso (single-pass), orientada a seleccionar entre opciones.
-- Abstención activa: puede declinar emitir una decisión cuando la evidencia es insuficiente, con calibración de confianza (ECE 0,0175 según la model card).
-- Multimodalidad de entrada: pipeline image-text-to-text, admite imágenes junto a texto.
-- Bilingüe nativo inglés y portugués de Brasil, con entrenamiento equilibrado al 50%.
-- Contexto largo de 128K tokens para decisiones sobre documentos extensos.
-- Calibración de probabilidades por bucket, útil para umbrales de confianza en producción.
-- No se documenta soporte explícito de tool calling ni de razonamiento multi-paso en la información disponible.
-- No se documenta modo thinking ni capacidades de audio.
+- Decision estructurada en un solo paso con salida calibrada (aceptar, rechazar o abstenerse).
+- Abstencion activa: el modelo puede declinar responder cuando la confianza es baja, con cero falsos positivos reportados en el conjunto de abstencion (14/14).
+- Entrada multimodal texto e imagen (pipeline image-text-to-text).
+- Bilinguismo nativo ingles y portugues de Brasil.
+- Calibracion de confianza por bucket (ECE 0.0175).
+- Inferencia de baja latencia (p50 de 75,9 ms).
+- Compatible con endpoints y con llama.cpp.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (el diseno es de un solo paso).
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo clasifica y decide la categoría o la acción a tomar sobre un ticket, con abstención cuando la información es ambigua, gracias a su calibración y a la ventana de 128K para hilos largos.
-- Moderación de contenido con abstención: decide si un contenido infringe políticas y se abstiene en casos límite, reduciendo falsos positivos (la model card reporta FP=0 en la prueba de abstención del Gauntlet 2.0).
-- Enrutamiento de consultas en un asistente: selecciona la herramienta o el departamento adecuado a partir de texto e imagen adjunta, en un solo paso y con baja latencia (p50 de 75,9 ms según la model card).
-- Análisis de documentos con imagen: recibe una captura o escaneo junto a una pregunta y decide la respuesta entre opciones, útil en verificación de formularios o recibos.
-- Despliegue en edge o local: al ser un GGUF Q5_K_M de ~2B, puede ejecutarse en portátiles y dispositivos con recursos limitados mediante llama.cpp, sin depender de la nube.
-- Atención al cliente en portugués de Brasil: al ser bilingüe nativo con entrenamiento equilibrado, puede gestionar decisiones de escalado o clasificación en ese idioma sin degradación frente al inglés.
-- Evaluación de riesgo en pipelines automatizados: emite una decisión calibrada con umbral de confianza, integrándose en flujos donde la abstención debe derivar a revisión humana.
+- Moderacion de contenido con abstencion: el modelo puede clasificar si un texto o imagen cumple una politica y abstenerse cuando el caso es ambiguo, derivando a revision humana gracias a su calibracion (ECE 0.0175) y a la abstencion activa.
+- Triaje de tickets de soporte en portugues e ingles: al ser bilingue nativo y de baja latencia (75,9 ms p50), puede etiquetar y enrutar tickets en tiempo real dentro de un pipeline de atencion al cliente.
+- Verificacion de pares imagen-texto: con entrada multimodal, puede decidir si una imagen y su descripcion son consistentes, util en catalogos de producto o control de calidad.
+- Filtrado previo en pipelines RAG: decidir si un documento recuperado es relevante para la consulta antes de pasarlo a un modelo generativo mayor, reduciendo coste y latencia.
+- Clasificacion de riesgo en formularios: decidir si una solicitud cumple criterios de aceptacion en procesos de onboarding o credito, con umbral de confianza configurable.
+- Deteccion de duplicados o twins: el modelo reporta 7/7 en el conjunto de pares twins, adecuado para deduplicacion de registros.
+- Evaluacion automatizada de respuestas: decidir si la salida de otro modelo cumple criterios de calidad, como juez ligero en pipelines de evaluacion.
+- Despliegue en edge: al ser un modelo de 1,92B en GGUF, puede ejecutarse en dispositivos con recursos limitados para decisiones en local.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card del autor:
+Datos reportados por el autor en la model card:
 
-| Benchmark | Resultado | Referencia base |
+| Benchmark | Resultado | Referencia |
 |---|---|---|
 | 14-Task DI Public Probe | 71,41 | Base 71,73 |
-| 5-Task (subset) | 61,68 | No disponible |
-| Unseen (tareas no vistas) | 59,31 | No disponible |
-| Hanno DecisionBench (23.900 filas) | 76,92% | No disponible |
+| 5-Task DI | 61,68 | no disponible |
+| Unseen DI | 59,31 | no disponible |
+| Hanno DecisionBench (23.900 filas) | 76,92% | no disponible |
 | 43-Task Macro | 70,16% | Frozen 68,91% |
 | Gauntlet 2.0 (80 casos) | 97,50% | Base 75,00% |
-| Gauntlet Twins | 7/7 | No disponible |
-| Gauntlet Abstain | 14/14 (FP=0) | No disponible |
-| Held-Out | 91,67% | No disponible |
-| Calibración ECE | 0,0175 | No disponible |
-| Latencia p50 | 75,9 ms | No disponible |
+| Twins | 7/7 | no disponible |
+| Abstain | 14/14 (FP=0) | no disponible |
+| Holdout | 91,67% | no disponible |
+| Calibracion ECE | 0,0175 | no disponible |
+| Latencia p50 | 75,9 ms | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los resultados anteriores provienen de evaluaciones propias del autor y deben interpretarse con cautela.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores son metricas propias del autor sobre sus conjuntos de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en torno a 1,5-2 GB para el GGUF Q5_K_M de un modelo de ~2B parámetros; el repo completo ocupa 5,1 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050 en adelante); en A100/H100 sobra capacidad y se puede ejecutar en CPU sin problema.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer modernas, e incluso en CPU.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF, cuantización realizada con llama.cpp-dory), y por extensión Ollama o servidores compatibles con llama.cpp. No se documenta soporte de vLLM o TGI en la información disponible.
-- Latencia: p50 de 75,9 ms reportado en la model card (condiciones de medición no detalladas). No se dispone de cifras de throughput.
+- VRAM estimada para inferencia: aproximadamente 1,5-2 GB en cuantizacion Q4, 2-3 GB en Q8 y 4-5 GB en FP16, segun el tamano de 1,92B parametros (estimacion, no confirmada en la informacion disponible).
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas (RTX 3060, RTX 4060, RTX 4090); tambien A100 o H100 para despliegues de alto throughput.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 6 GB o mas, e incluso en CPU.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y endpoints compatibles. vLLM y TGI: no confirmado en la informacion disponible.
+- Latencia y throughput: latencia mediana de 75,9 ms reportada por el autor; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Kairos Phronesis 2.0 Mini | 1,73B (etiquetado 1.92B) | 128K | Apache 2.0 | Decisión multimodal bilingüe con abstención |
-| LiquidAI/d1-2B (base) | ~1,92B | 128K | No disponible en la información | Modelo base multimodal |
-| Qwen2-VL-2B | ~2B | 32K (aprox.) | Apache 2.0 | Multimodal generalista |
-| SmolVLM-2B | ~2B | No disponible | Apache 2.0 | Multimodal generalista para edge |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kairos Phronesis 2.0 Mini | 1,92B | 128K | Decision calibrada multimodal | Apache 2.0 | Hugging Face (GGUF) |
+| LiquidAI/d1-2B (base) | 1,92B | 128K | Generacion multimodal | no disponible | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32K | Generacion de texto | Apache 2.0 | Hugging Face |
+| SmolVLM-2B | 2B | no disponible | Vision-lenguaje | Apache 2.0 | Hugging Face |
 
-La comparativa con modelos generalistas es aproximada: Kairos Phronesis está especializado en decisión estructurada y abstención, no en generación libre, por lo que las métricas de benchmarks estándar no son directamente comparables. No se dispone de datos de rendimiento de los alternativos en las mismas pruebas del autor.
+La comparativa con modelos de decision especificos no esta disponible, ya que Kairos Phronesis se posiciona como un ajuste de nicho sin equivalentes directos publicos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializado en decisión entre opciones: no está pensado como modelo generativo general; su uso fuera de ese dominio puede degradar la calidad.
-- Idiomas limitados a inglés y portugués de Brasil; no se documenta soporte de castellano.
-- Los benchmarks son propios del autor (DecisionBench, Gauntlet 2.0) y no han sido verificados de forma independiente.
-- Riesgo de alucinación reducido por la abstención calibrada, pero no eliminado; la calibración se midió sobre datos reservados del propio autor.
-- El pipeline image-text-to-text implica que la calidad multimodal depende del modelo base; no se detallan resoluciones ni tipos de imagen soportados.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base LiquidAI/d1-2B, cuya licencia no se detalla en la información disponible.
-- El modelo tiene pocas descargas (1701) y cero likes, lo que sugiere una validación comunitaria escasa.
-- No se documenta soporte de tool calling ni de agentes multi-paso, por lo que no debe asumirse en producción.
+- Modelo de nicho: no es un modelo generativo de proposito general; su salida esta restringida a decisiones estructuradas.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de LiquidAI/d1-2B hereda los sesgos del modelo base y de los datos de ajuste.
+- Riesgo de alucinacion: reducido por el diseno de decision cerrada, pero la calibracion reportada es sobre conjuntos propios del autor y puede no transferirse a dominios nuevos.
+- Cobertura linguistica limitada a ingles y portugues de Brasil; no se garantiza rendimiento en castellano.
+- Los benchmarks son autoinformados por el autor sobre conjuntos propios (DecisionBench, Gauntlet), sin validacion externa independiente.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base LiquidAI/d1-2B.
+- El modelo tiene 0 likes y 2.148 descargas en el momento de la consulta; la adopcion es limitada y el soporte comunitario puede ser escaso.
+- No hay informacion sobre tool calling, agentes ni razonamiento multi-paso, por lo que no debe asumirse su disponibilidad en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Walkowicz/kairos-phronesis-2.0-mini
-- GGUF Q5_K_M: https://huggingface.co/Walkowicz/kairos-phronesis-2.0-mini/blob/main/kairos-phronesis-2.0-mini.Q5_K_M.gguf
+- Modelo base: https://huggingface.co/LiquidAI/d1-2B
 - BENCHMARK.md (referenciado en la model card): https://huggingface.co/Walkowicz/kairos-phronesis-2.0-mini/blob/main/BENCHMARK.md
-- DATASET_CARD.md (referenciado en la model card): https://huggingface.co/Walkowicz/kairos-phronesis-2.0-mini/blob/main/DATASET_CARD.md
-- Modelo base LiquidAI/d1-2B: https://huggingface.co/LiquidAI/d1-2B
+- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada.

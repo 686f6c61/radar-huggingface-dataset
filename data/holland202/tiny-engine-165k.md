@@ -2,96 +2,106 @@
 
 ## Resumen
 
-tiny-engine-165k es un transformer de investigación de tamaño mínimo (165.120 parámetros, 0,66 MB) publicado por Chad Holland bajo el identificador `holland202/tiny-engine-165k`. No es un modelo de lenguaje: opera sobre tokens abstractos y su objetivo es demostrar empíricamente que un transformer muy pequeño, entrenado desde cero en una CPU de portátil en unos 6 minutos, puede adquirir tres capacidades de aprendizaje en contexto (continuar patrones periódicos, hacer lookup de pares clave-valor y copiar cadenas exactas) que generalizan más allá de las longitudes vistas durante el entrenamiento.
+tiny-engine-165k es un transformer minúsculo de 165.120 parámetros (0,66 MB) entrenado desde cero sobre CPU por Chad Holland (usuario holland202). No es un modelo de lenguaje: opera sobre tokens abstractos y su objetivo es estudiar cómo un modelo muy pequeño puede aprender a partir exclusivamente de su contexto de entrada. Concretamente, aprende a continuar patrones, recuperar hechos por clave-valor y copiar cadenas de texto, manteniendo el rendimiento en entradas hasta 8 veces más largas que las vistas durante el entrenamiento.
 
-La relevancia del modelo es metodológica más que práctica. El autor registró previamente los criterios de éxito (pass bar) en un repositorio público antes de entrenar, reporta resultados sobre 6 semillas independientes y documenta explícitamente el criterio que falló (copia de cadenas largas) en lugar de ocultarlo. Esto lo convierte en un ejemplo poco habitual de práctica de investigación reproducible y honesta en modelos minúsculos, útil para estudiar induction heads y el efecto de las posiciones rotatorias relativas en la generalización a longitudes mayores.
+La relevancia del modelo es puramente investigadora: sirve como banco de pruebas reproducible para estudiar mecanismos de inducción (induction heads), generalización en longitud y el fenómeno de copia por coincidencia de contenido, un área con literatura activa (Jelassi et al., ICML 2024). La versión 3, publicada el 20 de noviembre de 2026, modifica únicamente los datos de entrenamiento de la tarea de copia para incluir símbolos repetidos, y documenta los resultados contra una predicción registrada previamente.
 
-La arquitectura es attention-only (sin MLPs), 2 capas × 2 cabezas, anchura 128, con embeddings posicionales rotatorios y sin embeddings de posición absolutos. El modelo fue diseñado, entrenado y evaluado por un agente de IA (Claude Opus 5.5) bajo dirección humana, sin validación humana posterior ni reproducción independiente, lo que constituye su principal caveat de fiabilidad.
+El modelo se distribuye con seis semillas entrenadas de forma independiente en formato safetensors, junto con scripts de evaluación, resultados y demos. La model card declara explícitamente que fue diseñado, entrenado y evaluado por un sistema de IA (Claude Opus 5.5) sin validación humana posterior, lo que constituye una advertencia importante sobre su fiabilidad como referencia científica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer attention-only (sin MLPs), 2 capas × 2 cabezas, anchura 128 |
-| Parametros totales | 165.120 (0,66 MB) |
+| Arquitectura | Transformer solo atención (sin MLPs), 2 capas × 2 cabezas, anchura 128 |
+| Parametros totales | 165.120 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Entrenado con entradas de 32–128 tokens; evaluado hasta 4× la longitud vista (hasta ~512 tokens) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32/fp16) |
-| Idiomas soportados | no disponible (no procesa texto; opera sobre tokens abstractos) |
+| Longitud de contexto | Entrenamiento con entradas de 32–128 tokens; evaluado hasta 1.024 tokens (8× la longitud máxima de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión original) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; opera sobre tokens abstractos) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (6 ficheros, `weights/engine_seed{1..6}.safetensors`) |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de solo atención: no contiene capas feed-forward (MLPs), únicamente bloques de self-attention. Tiene 2 capas con 2 cabezas cada una y dimensión de modelo 128. Usa posiciones rotatorias relativas (RoPE) y prescinde por completo de embeddings de posición absolutos, lo que explica su capacidad de mantener el rendimiento con entradas más largas que las vistas en entrenamiento. La capa de salida está desacoplada de la embedding de entrada (untied); según el autor, atar ambas detuvo por completo el aprendizaje en sus pruebas.
+El modelo es un transformer compuesto exclusivamente por capas de atención, sin bloques MLP, con 2 capas y 2 cabezas por capa y una anchura de 128. La capa 0 utiliza codificaciones posicionales rotatorias (rotary positions), mientras que la capa 1 prescinde de codificación posicional y realiza la coincidencia únicamente por contenido; esta asimetría, inspirada en el diseño de Yang et al. (arXiv 2501.18795), es la que permitió corregir los fallos de copia larga en la versión 2. El modelo cuenta además con una capa de salida separada.
 
-El entrenamiento se realizó desde cero sobre una mezcla de tres tareas sintéticas (continuación de patrones, lookup clave-valor y copia de cadenas) con 128 tokens de contenido, secuencias de entrada de 32 a 128 tokens, optimizador AdamW con learning rate 1e-3 y 6.000 pasos. Se entrenaron 6 semillas independientes. No se reporta número total de tokens de entrenamiento ni uso de RLHF/DPO. La innovación destacable no es algorítmica (los induction heads y la ventaja de las posiciones relativas son resultados conocidos, p. ej. arXiv 2412.11459), sino la instancia abierta, pequeña y completamente testeada de dichos fenómenos.
+El entrenamiento se realizó sobre una mezcla de tres tareas sintéticas con 127 tokens de contenido, entradas de 32 a 128 tokens, optimizador AdamW y 6.000 pasos. Las tres tareas son continuación de patrones, recuperación de hechos clave-valor y copia de cadenas. La versión 3 introduce un único cambio en los datos: la mitad de las cadenas de copia incluyen símbolos repetidos (alfabetos de 2 a 127 símbolos), frente a símbolos todos distintos en versiones anteriores. No se emplearon datos naturales, RLHF ni DPO.
 
 ## Capacidades
 
-- Continuación de patrones periódicos, incluidos periodos no vistos en entrenamiento (precisión 0,998–0,999 en longitudes entrenadas; 0,967–0,995 a 4× la longitud).
-- Lookup de valores a partir de pares clave-valor presentados antes en el contexto (precisión 1,000 en longitudes entrenadas; 0,948–0,972 a 2×; 0,825–0,883 a 4×).
-- Copia exacta de cadenas de hasta 63 tokens (precisión 1,000); degradación a 0,53–0,77 para cadenas de 127 tokens.
-- Aprendizaje en contexto puro: todas las tareas se resuelven usando únicamente la información presente en la entrada.
+- Continuación de patrones periódicos, incluidos periodos nunca vistos en entrenamiento (por ejemplo, periodo 19) y a longitudes de hasta 1.024 tokens.
+- Recuperación de hechos en contexto (in-context learning) mediante pares clave-valor: 63 hechos aprendidos y recuperados tras 700 tokens irrelevantes.
+- Copia de cadenas de hasta 127 tokens, el doble de la longitud máxima vista en entrenamiento.
+- Generalización en longitud: mantiene puntuaciones por token superiores a 0,99 en continuación de patrones y recuperación de hechos a 1.024 tokens.
+- Copia con alfabetos reducidos y símbolos repetidos (mejora principal de la versión 3).
 - No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No procesa texto natural: trabaja sobre tokens abstractos definidos por los generadores de tareas del propio repositorio.
+- No dispone de modo de razonamiento explícito ni de etiquetas think.
 
 ## Casos de uso
 
-- Estudio de induction heads: el modelo sirve como banco de pruebas mínimo para analizar cómo emergen los circuitos de inducción en transformers de 2 capas, con 6 semillas para medir varianza.
-- Investigación sobre generalización posicional: permite experimentar con RoPE frente a posiciones absolutas en un entorno de entrenamiento de minutos y coste despreciable.
-- Docencia y formación: ejemplo ejecutable en portátil para explicar atención, aprendizaje en contexto y evaluación preregistrada de hipótesis.
-- Reproducción de resultados: los scripts `engine.py`, `demo.py` y `score.py` permiten replicar el pipeline completo (generación de tareas, entrenamiento y evaluación) en CPU.
-- Benchmark de metodología científica: el fichero `REGISTRATION.md` y el reporte explícito del criterio fallido lo convierten en caso de estudio de prácticas de evaluación honestas.
-- Prototipado de tareas sintéticas de memoria en contexto: útil para diseñar y validar generadores de tareas antes de escalar a modelos mayores.
-- Verificación de infraestructura de entrenamiento: al entrenar en ~6 minutos en CPU, sirve como smoke test de pipelines de PyTorch y safetensors.
+- Investigación sobre induction heads: el modelo permite reproducir experimentos sobre circuitos de inducción en un entorno de 0,66 MB entrenable en CPU en minutos, ideal para validar hipótesis antes de escalar a modelos mayores.
+- Estudio de generalización en longitud: sirve para medir cómo decae el rendimiento al extrapolar a contextos 8 veces mayores que los de entrenamiento, con resultados guardados por semilla y scripts de puntuación listos para reutilizar.
+- Análisis del fallo de copia con símbolos repetidos: la comparación entre versiones 2 y 3, con y sin repeticiones en los datos, ofrece un caso controlado para estudiar el fenómeno descrito por Jelassi et al.
+- Docencia y divulgación: un modelo de 165.120 parámetros que se entrena en CPU y se inspecciona por completo es adecuado para explicar atención, codificaciones posicionales y mecanismos de copia en cursos de aprendizaje automático.
+- Reproducibilidad de experimentos registrados: los ficheros de registro previo (REGISTRATION_003.md) y los resultados por semilla permiten practicar flujos de pre-registro y validación de predicciones en investigación empírica.
+- Pruebas de infraestructura de evaluación: los scripts eval3.py, score3.py y test_eval3.py, junto con las pruebas anti-vacuidad, sirven como plantilla para construir arneses de evaluación con controles de validez en proyectos propios.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre 6 semillas independientes, frente a un pass bar registrado antes del entrenamiento. Un modelo sin entrenar obtiene ~0,01 en todas las pruebas.
+Resultados publicados en la model card para la versión 3, comparados con la versión 2, sobre seis semillas (11–16). Las puntuaciones "por token" verifican cada token siguiente con los tokens correctos anteriores en su sitio; las copias no entrenadas puntúan por debajo de 0,05.
 
-| Tarea | Longitud entrenada | 2× longitud | 4× longitud |
-|---|---|---|---|
-| Continuar patrón periódico (incl. periodos no vistos) | 0,998–0,999 | no disponible | 0,967–0,995 |
-| Lookup clave-valor | 1,000 | 0,948–0,972 | 0,825–0,883 |
-| Copia exacta de cadena | 1,000 (hasta 63 tokens) | no disponible | 0,53–0,77 (cadenas de 127 tokens) |
+| Prueba (seis semillas) | Version 2 | Version 3 |
+|---|---|---|
+| Copia de cadena de 8 simbolos, 63 tokens (por token) | 0,6546–0,6891 | 0,8214–0,8679 |
+| Copia desde 32 simbolos, 127 tokens (por token) | 0,8789–0,9181 | 0,9464–0,9793 |
+| Copia completa de 127 tokens escrita por el modelo, exacta | 0,7100–0,9000 | 0,6800–1,0000 (5 semillas ≥ 0,94) |
+| Continuacion de patron nunca entrenado a 1.024 tokens (por token) | 0,9940–0,9983 | 0,9944–0,9995 |
+| Recuperacion de hechos a 1.024 tokens (por token) | 0,9997–1,0000 | 0,9995–1,0000 |
 
-Resultado global: 2 de 3 criterios registrados superados; el fallo en copia de cadenas largas se reporta explícitamente. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es un modelo de lenguaje.
+Resultados de versiones 1 y 2 en generación libre completa (100 intentos por prueba):
+
+| Respuesta completa exacta | Version 1 | Version 2 |
+|---|---|---|
+| Continuar patron de longitud nunca entrenada (periodo 19) | 74–85 % | 98–100 % |
+| Copiar 63 tokens | 99–100 % | 95–100 % |
+| Copiar 127 tokens | 0 % | 58–85 % |
+
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: despreciable (<10 MB); el modelo pesa 0,66 MB en safetensors.
-- GPU: no necesaria; entrenamiento e inferencia validados en CPU de clase portátil.
-- Cabe en cualquier GPU consumer e incluso en Raspberry Pi o entornos sin GPU.
-- Despliegue: PyTorch nativo con `torch`, `safetensors` y `numpy`; no se reporta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de tokens abstractos).
-- Latencia y throughput: no disponibles de forma numérica; el entrenamiento completo tarda ~6 minutos en CPU.
-- Reproducción: `pip install torch safetensors numpy` y `python demo.py weights/engine_seed1.safetensors`.
+- VRAM estimada: inferior a 10 MB para los pesos en safetensors; el modelo completo ocupa 0,66 MB.
+- GPU recomendadas: ninguna necesaria; el entrenamiento y la inferencia se realizaron en CPU Linux.
+- Cabe en cualquier GPU consumer y en la mayoría de entornos sin GPU; también en dispositivos de memoria muy limitada, aunque no se ha medido en teléfonos.
+- Opciones de despliegue: PyTorch con safetensors y numpy (dependencias declaradas en la model card); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; al ser un modelo de 2 capas y 165.120 parámetros, la inferencia es prácticamente instantánea en CPU, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tiny-engine-165k | 165.120 | 32–128 tokens (eval. hasta ~512) | Tareas sintéticas de ICL | MIT | Hugging Face |
-| GPT-2 small | 124 M | 1.024 tokens | Modelado de lenguaje | MIT | Hugging Face |
-| TinyStories-1M | ~1 M | 512 tokens | Generación de texto simple | MIT | Hugging Face |
-| Modelos de induction heads (p. ej. los de arXiv 2412.11459) | Variable | Variable | Estudio de circuitos | Variable | Papers, no siempre con pesos |
+| tiny-engine-165k | 165.120 | Entrenado 32–128; evaluado hasta 1.024 | Transformer solo atención, tareas sintéticas de copia y recuperación | MIT | Hugging Face |
+| Modelos de inducción de la literatura (p. ej. Jelassi et al., ICML 2024) | no disponible | no disponible | Estudios de copia por coincidencia de contenido | no disponible | Publicaciones académicas |
+| Diseño de Yang et al. (arXiv 2501.18795) | no disponible | no disponible | Codificación posicional mixta para copia | no disponible | Preprint |
 
-La comparación es aproximada: tiny-engine-165k no es un modelo de lenguaje y no es directamente comparable en rendimiento lingüístico con GPT-2 small ni con TinyStories. Su categoría real es la de modelos de investigación sobre mecanismos de atención, donde la comparación relevante son los experimentos de induction heads publicados en la literatura, que rara vez liberan pesos.
+No se dispone de comparativas cuantitativas con modelos de la misma categoría en la información proporcionada; las referencias anteriores son trabajos citados por el autor, no implementaciones comparables con resultados publicados en la model card.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera ni comprende texto natural; opera sobre tokens abstractos.
-- Punto débil conocido y reportado: la copia exacta de cadenas largas (127 tokens) cae a 0,53–0,77.
-- El rendimiento decae con la longitud: lookup a 4× la longitud entrenada baja a 0,825–0,883.
-- Autoevaluado: un agente de IA diseñó, entrenó y calificó el modelo; no ha habido validación humana ni reproducción independiente.
-- Nivel de revisión declarado por el autor: "direction only" (solo dirección humana).
-- Riesgo de alucinación: no aplica en el sentido habitual, pero los resultados deben tratarse como no verificados externamente.
-- Licencia MIT: permite uso comercial, pero el modelo no tiene aplicación comercial directa por su naturaleza de investigación.
-- Sin datos de sesgos, idiomas ni cuantizaciones; no apto para producción en tareas de NLP.
+- No es un modelo de lenguaje: trabaja sobre tokens abstractos, no sobre palabras, por lo que no puede usarse para generación de texto, código ni diálogo.
+- Las copias con repeticiones intensas fallan cuando el modelo genera de forma autónoma: con alfabeto de 8 símbolos, ninguna copia de 63 tokens salió exacta en ninguna semilla de ninguna versión (0,00).
+- Las copias de 127 tokens desde 8 símbolos siguen siendo débiles: 0,5680–0,7018 por token, registrado como límite probable de un modelo de 2 capas y 2 cabezas.
+- La semilla 16 es la más débil: solo acertó el 0,68 de las copias completas de 127 tokens y continuó el patrón de periodo 19 durante 10 de 38 tokens; para demos se recomienda la semilla 12.
+- No aporta un mecanismo nuevo: los induction heads, las codificaciones posicionales mixtas y la copia por coincidencia son conocidos, y la dificultad con repeticiones está documentada en la literatura.
+- Fue diseñado, entrenado y evaluado por un sistema de IA (Claude Opus 5.5) sin validación humana posterior; no ha sido reproducido de forma independiente. La responsabilidad declarada recae en Chad Holland con nivel de revisión "solo dirección".
+- Solo probado en CPU Linux; no se ha medido en dispositivos móviles ni en otras plataformas.
+- La licencia MIT permite uso comercial, pero el modelo no tiene aplicación comercial directa por su naturaleza de juguete de investigación.
+- Riesgo de alucinación no aplicable en el sentido habitual, pero el modelo puede producir continuaciones incorrectas en distribuciones fuera de las tareas sintéticas entrenadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/holland202/tiny-engine-165k
-- Criterios de evaluación preregistrados: https://github.com/holland202/principia-artificialis/blob/exp/tiny-engine-001/experiments/tiny_engine/REGISTRATION.md
-- Referencia sobre induction heads y posiciones relativas: arXiv 2412.11459
-- Repositorio del proyecto (según la model card): https://github.com/holland202/principia-artificialis
+- Registro previo del experimento 003: https://github.com/holland202/principia-artificialis/blob/main/experiments/tiny_engine/REGISTRATION_003.md
+- Repositorio principia-artificialis: https://github.com/holland202/principia-artificialis
+- Referencia sobre copia por coincidencia de contenido (Jelassi et al., ICML 2024): no disponible enlace directo en la información proporcionada
+- Referencia de diseño posicional mixto (Yang et al., arXiv 2501.18795): https://arxiv.org/abs/2501.18795

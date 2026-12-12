@@ -1,107 +1,92 @@
 # amd/Mistral-Large-4-1T-A52B-Quark-MXFP4
 
 ## Resumen
+Mistral-Large-4-1T-A52B-Quark-MXFP4 es una version cuantizada del modelo multimodal Mistral-Large-4-1T-A52B de Mistral AI, publicada por AMD. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 1 billon de parametros totales y 52.000 millones de parametros activos por token, capaz de procesar entradas de texto e imagen y generar texto. La cuantizacion, realizada con AMD Quark, aplica MXFP4 (formato de coma flotante de 4 bits definido por el Open Compute Project) exclusivamente a los pesos y activaciones de los expertos enrutados, manteniendo el resto de capas en su precision original.
 
-`amd/Mistral-Large-4-1T-A52B-Quark-MXFP4` es una versión cuantizada del modelo `mistralai/Mistral-Large-4-1T-A52B` de Mistral AI, publicada por AMD. Se trata de un modelo multimodal (texto e imagen) de arquitectura Mixture-of-Experts con 1 billón de parámetros totales y 52 mil millones de parámetros activos por token. AMD aplica su herramienta Quark para cuantizar únicamente los pesos y activaciones de los expertos enrutados en formato OCP MXFP4, manteniendo el resto de capas (atención, shared experts, vision encoder, cabezal de decodificación especulativa) en su precisión original.
+El modelo es relevante porque demuestra que es posible reducir drasticamente el peso en memoria de un modelo de escala billon sin practicamente perdida de calidad: las evaluaciones publicadas muestran diferencias de menos de un punto porcentual en la mayoria de benchmarks respecto al modelo base en BF16. Esta orientado a despliegue en hardware AMD Instinct MI350/MI355 con ROCm 10.0 y el motor de inferencia vLLM, lo que lo convierte en una pieza clave para infraestructuras de inferencia sobre GPUs AMD.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de escala frontera en hardware AMD Instinct MI350/MI355 con vLLM sobre ROCm 10.0, reduciendo el espacio de pesos respecto al checkpoint original. El repositorio ocupa 577,9 GB en safetensors, lo que da una idea de la huella en disco. La model card reporta una recuperación de rendimiento muy alta respecto al modelo base (entre el 98,9 % y el 100 % en los benchmarks evaluados), lo que convierte esta variante en una opción atractiva para despliegues en infraestructura AMD sin renunciar prácticamente a calidad.
-
-El modelo soporta contexto largo (hasta 262 144 tokens según el ejemplo de servidor vLLM) y dispone de niveles de esfuerzo de razonamiento (`low`/`medium`/`high`) a través del tokenizador Tekken v15. Está orientado a cargas de trabajo de razonamiento, matemáticas, código, visión y agentes, con decodificación especulativa DSpark integrada.
+La ficha se centra en la version cuantizada; los datos de arquitectura y entrenamiento del modelo base se derivan de la informacion disponible en la model card y en el repositorio del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PixtralForConditionalGeneration (transformer MoE multimodal, texto + imagen) |
-| Parametros totales | 1 billón (1T) |
-| Parametros activos | 52B (A52B) |
-| Longitud de contexto | 262 144 tokens (configurado en el ejemplo vLLM); el buscador externo menciona 1 048 576, no confirmado en la model card |
-| Tipos de cuantizacion | MXFP4 (OCP) en pesos y activaciones de expertos enrutados; resto de capas en precisión original |
-| Idiomas soportados | en |
+| Arquitectura | PixtralForConditionalGeneration (transformer MoE multimodal, texto e imagen) |
+| Parametros totales | 1 billon (1T) |
+| Parametros activos | 52.000 millones (A52B) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el benchmark DeepSWE registra picos de contexto de hasta 99.751 tokens por episodio) |
+| Tipos de cuantizacion | MXFP4 (OCP) estatico en pesos y dinamico en activaciones de expertos enrutados; resto de capas en precision original |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 577,9 GB) |
+| Formato de pesos | safetensors (shards cuantizados, repo de 577,9 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer con mezcla de expertos (MoE) de 1 billon de parametros totales y 52.000 millones activos, con codificador de vision integrado (arquitectura Pixtral), lo que le permite aceptar texto e imagenes como entrada. La version de AMD no reentrena el modelo: parte de los pesos de mistralai/Mistral-Large-4-1T-A52B y aplica cuantizacion post-entrenamiento mediante el flujo file-to-file de AMD Quark, que procesa los shards safetensors uno a uno para no materializar nunca el modelo completo de 1T en memoria.
 
-El modelo base es un transformer Mixture-of-Experts multimodal de Mistral AI con 1T de parámetros totales y 52B activos. La arquitectura `PixtralForConditionalGeneration` procesa entradas de texto e imagen y genera texto, incorporando un vision encoder, un patch merger y un adaptador visión-lenguaje. Los expertos enrutados son los únicos módulos cuantizados en esta variante; la atención, los shared experts, las capas feed-forward no enrutadas, las puertas (`gate`), la capa de salida y los módulos de visión se conservan en su precisión original.
-
-La cuantización se realizó con AMD Quark (versión 0.14, aún no publicada en el momento de la model card) mediante un flujo fichero a fichero: cada shard safetensors se cuantiza individualmente, de modo que el modelo de 1T nunca se materializa completo en memoria. Los pesos de los expertos enrutados usan MXFP4 estático y las activaciones MXFP4 dinámico. El checkpoint incluye un cabezal de borrador (`mtp_dspark.*`) para decodificación especulativa DSpark, excluido de la cuantización. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en el modelo base.
+La innovacion tecnica principal es la cuantizacion selectiva: solo los pesos (estaticos) y las activaciones (dinamicos) de los expertos enrutados se convierten a MXFP4, mientras que las capas de atencion, los expertos compartidos, las proyecciones feed-forward, las puertas de enrutamiento, la salida, el codificador de vision, el patch merger, el adaptador vision-lenguaje y el modulo MTP (multi-token prediction) se mantienen en la precision del modelo original. El tokenizer Tekken v15 incorpora niveles de esfuerzo de razonamiento bajo, medio y alto, y requiere mistral-common 1.13.0 o superior. No se dispone de informacion sobre el dataset de entrenamiento del modelo base en la documentacion proporcionada.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-paso con niveles de esfuerzo configurables (`low`, `medium`, `high`).
-- Razonamiento matemático de alta exigencia (evaluado en AIME26 y GPQA Diamond).
-- Generación y verificación de código científico (evaluado en SciCode-Verified).
-- Comprensión de imágenes y razonamiento visual (MMMU Pro en modalidad Standard y Vision).
-- Seguimiento de instrucciones complejas (IFBench).
-- Razonamiento sobre contexto largo (AA-LCR con ventanas extensas).
-- Decodificación especulativa DSpark con profundidad de borrador de 3 tokens.
-- Soporte de caché KV en fp8 y bf16.
-- Capacidades multilingües limitadas al inglés según la model card.
+- Generacion de texto y razonamiento complejo, con modo de razonamiento configurable en tres niveles de esfuerzo (bajo, medio, alto).
+- Comprension de imagenes y razonamiento multimodal (entrada de texto e imagen, salida de texto).
+- Razonamiento matematico de alto nivel (AIME26 con 98,75 de pass@1).
+- Generacion y resolucion de codigo cientifico (SciCode-Verified) y de tareas de ingenieria de software (DeepSWE).
+- Seguimiento de instrucciones complejas (IFBench) y comprension de contexto largo (AA-LCR).
+- Soporte de tool calling y ejecucion de agentes multi-paso (los resultados de DeepSWE incluyen llamadas a herramientas y compactacion de contexto).
+- Capacidad de prediccion multi-token (modulo MTP) para decodificacion especulativa.
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
-
-- Razonamiento científico y matemático asistido: el modelo obtiene 98,75 en AIME26 (mean@8) y 88,13 en GPQA Diamond, por lo que es adecuado para resolución de problemas de nivel experto con cadenas de razonamiento largas (más de 10 000 tokens de salida por respuesta en GPQA).
-- Análisis de documentación técnica con imágenes: gracias a su naturaleza multimodal y a MMMU Pro Vision (74,22), puede procesar diagramas, gráficos y capturas junto con texto en flujos de ingeniería.
-- Generación de código en pipelines de I+D: SciCode-Verified mide la capacidad de resolver problemas científicos con subproblemas; el modelo mantiene el mismo pass rate que el base (77,34 % en problema principal, 90,16 % en subproblemas), útil para asistentes de código especializado.
-- Evaluación de instrucciones y agentes: IFBench (74,87) y AA-LCR (78,44) indican buen desempeño en tareas de seguimiento estricto de instrucciones y razonamiento sobre contextos extensos, adecuado para orquestación de agentes multi-paso.
-- Despliegue en clústeres AMD Instinct: pensado para servirse con vLLM sobre 4× MI355X con tensor parallelism 4 y monokernel, lo que lo hace idóneo para entornos que ya operan hardware AMD y quieren evitar reescrituras de infraestructura.
-- Servicio de inferencia a gran escala con contexto largo: la configuración de ejemplo admite `--max-model-len 262144` y caché KV en fp8, útil para análisis de contratos, corpus legales o bases de código extensas.
-- Investigación en cuantización: sirve como referencia reproducible de cómo Quark cuantiza un MoE de 1T sin materializarlo, útil para equipos que estudian técnicas de compresión a escala frontera.
+- Razonamiento cientifico asistido: el modelo puede responder preguntas de nivel doctoral en fisica, quimica y biologia (GPQA Diamond ~88) para apoyar revision de literatura o generacion de hipotesis en entornos de investigacion.
+- Analisis de documentos tecnicos con imagenes: al aceptar imagenes, puede extraer informacion de graficos, diagramas y tablas escaneadas y combinarla con texto para tareas de documentacion tecnica.
+- Agentes de ingenieria de software: con soporte de tool calling y contexto de hasta ~100.000 tokens por episodio, puede integrarse en pipelines de resolucion automatica de incidencias y generacion de parches (DeepSWE ~49-53 de pass@1).
+- Generacion de codigo cientifico: resolucion de problemas de programacion numerica y simulacion (SciCode-Verified ~77 de pass@1 en problema principal) para prototipado en entornos de I+D.
+- Evaluacion de instrucciones y cumplimiento normativo: su buen rendimiento en IFBench (~75) lo hace util para validar que respuestas automatizadas cumplen restricciones formales en flujos de atencion o compliance.
+- Despliegue de inferencia a gran escala sobre AMD: pensado para servir en clusters MI350/MI355 con vLLM o SGLang, reduciendo el coste por token frente al modelo en BF16 gracias a la cuantizacion MXFP4 de los expertos.
+- Razonamiento matematico y verificacion: con AIME26 en 98,75 y maj@8 en 100, puede emplearse en sistemas de tutoria o verificacion de soluciones paso a paso.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card comparando el modelo base y esta variante MXFP4, con las mismas tareas y parámetros de muestreo:
+| Benchmark | Metrica | Mistral-Large-4-1T-A52B (base) | Este modelo (MXFP4) |
+|---|---|---:|---:|
+| GPQA Diamond | pass@1 | 88,89 | 88,13 |
+| AIME26 | pass@1 | 98,75 | 98,75 |
+| MMMU Pro, Standard (10 opciones) | pass@1 | 77,66 | 77,37 |
+| MMMU Pro, Vision | pass@1 | 74,60 | 74,22 |
+| SciCode-Verified | main problem pass@1 | 77,34 | 77,34 |
+| AA-LCR | pass@1 | 79,31 | 78,44 |
+| IFBench | prompt_level_loose pass@1 | 75,27 | 74,87 |
+| MMLU-Pro, chat | pass@1 | 85,40 | 85,04 |
+| DeepSWE v1.1 | pass@1 | 52,92 | 49,38 |
 
-| Benchmark | Base `Mistral-Large-4-1T-A52B` | MXFP4 (este modelo) | Recuperación |
-|---|---:|---:|---:|
-| GPQA Diamond (mean@8) | 88,89 | 88,13 | 99,15 % |
-| AIME26 (mean@8) | 98,75 | 98,75 | 100,00 % |
-| MMMU Pro Standard (mean@2) | 77,66 | 77,37 | 99,63 % |
-| MMMU Pro Vision (mean@2) | 74,60 | 74,22 | 99,49 % |
-| SciCode-Verified main (mean@4) | 77,34 | 77,34 | 100,00 % |
-| AA-LCR (mean@16) | 79,31 | 78,44 | 98,90 % |
-| IFBench prompt_level_loose (mean@5) | 75,27 | 74,87 | 99,47 % |
-| MMLU-Pro chat (mean@1) | 85,40 | 85,04 | 99,58 % |
-
-Datos adicionales: en GPQA Diamond el maj@8 sube de 89,39 a 89,90 con MXFP4; en AIME26 el maj@8 es 100,00 en ambos. En SciCode-Verified el pass rate de subproblemas mejora de 88,41 a 90,16. El consumo medio de tokens de salida es similar entre ambos checkpoints (por ejemplo, 10 389 vs 10 505 en GPQA; 12 032 vs 12 574 en AIME26).
+La degradacion por cuantizacion es inferior a un punto en la mayoria de tareas, salvo en DeepSWE v1.1, donde cae 3,54 puntos (de 52,92 a 49,38). En SciCode y AIME26 el rendimiento es identico. Los resultados se obtuvieron con los mismos parametros de muestreo y longitudes maximas en ambos checkpoints, sobre el mismo host.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el buscador externo indica aproximadamente 636 GB a Q4_K_M para el modelo base, cifra no confirmada en la model card para esta variante MXFP4. El repo ocupa 577,9 GB en safetensors.
-- GPU recomendadas: AMD Instinct MI350/MI355 (gfx950). El ejemplo oficial usa 4× MI355X con `--tensor-parallel-size 4`.
-- No cabe en GPU de consumo (RTX 4090, etc.) por el tamaño del checkpoint y la necesidad de hardware AMD específico.
-- Opciones de despliegue: vLLM sobre ROCm 10.0 (HIP runtime 7.15.26333), PyTorch 2.13.0+rocm10.0.0, Transformers 5.20.2, imagen `vllm/vllm-openai-rocm:nightly-rocm100-...`. También se referencia SGLang cookbook.
-- Flags relevantes: `--monokernel` (solo MI350X/MI355X, TP=4), `--kv-cache-dtype fp8`, `--max-model-len 262144`, `--max-num-batched-tokens 8192`, `--gpu-memory-utilization 0.85`, `--reasoning-parser mistral`, `--speculative-config '{"method": "dspark", "num_speculative_tokens": 3}'`.
-- Tokenizador: `mistral-common[image]>=1.13.0` (Tekken v15).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el repositorio ocupa 577,9 GB en MXFP4; se requiere un nodo con al menos esa capacidad agregada para cargar los pesos, mas memoria para KV cache y activaciones.
+- Hardware validado: AMD Instinct MI350 y MI355, con ROCm 10.0 (HIP runtime 7.15.26333), PyTorch 2.13.0+rocm10.0.0 y Transformers 5.20.2.
+- No cabe en GPUs de consumo (RTX 4090, etc.); requiere un servidor multi-GPU de clase Instinct.
+- Motores de despliegue: vLLM (imagen vllm/vllm-openai-rocm nightly) y SGLang (cookbook de Mistral-Large-4). No se documenta soporte para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Los resultados de DeepSWE indican picos de contexto de ~93.700-99.800 tokens por episodio y ~51.000-56.000 tokens de escritura por tarea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| `amd/Mistral-Large-4-1T-A52B-Quark-MXFP4` | 1T | 52B | 262 144 (config. vLLM) | no disponible | AMD MI350/MI355 |
-| `mistralai/Mistral-Large-4-1T-A52B` (base) | 1T | 52B | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La información proporcionada solo permite comparar esta variante con su modelo base, sobre el que se observa una recuperación de rendimiento de entre el 98,9 % y el 100 % en los benchmarks evaluados. No se dispone de datos de otros modelos comparables de 1T de parámetros en la información disponible.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Mistral-Large-4-1T-A52B (base) | 1T totales / 52B activos | no disponible | no disponible | Referencia en BF16; ligeramente superior en benchmarks |
+| Mistral-Large-4-1T-A52B-Quark-MXFP4 (este) | 1T totales / 52B activos | no disponible | no disponible | Cuantizado MXFP4, optimizado para MI350/MI355 |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos comparables en la informacion disponible |
 
 ## Limitaciones y advertencias
-
-- Idiomas: la model card solo declara inglés (`en`); el rendimiento en castellano u otros idiomas no está evaluado.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo base `mistralai/Mistral-Large-4-1T-A52B` antes de producción.
-- Hardware restringido: `--monokernel` solo funciona en MI350X/MI355X (gfx950, 256 CUs) con TP=4; no es portable a otras GPU sin reconfigurar el despliegue.
-- Dependencia de versiones concretas: ROCm 10.0, PyTorch 2.13.0+rocm10.0.0, Transformers 5.20.2, `mistral-common>=1.13.0` y una imagen nightly de vLLM; la madurez de estas versiones puede afectar a la estabilidad.
-- Riesgo de alucinación: no cuantificado en la model card; como todo modelo generativo de gran escala, requiere verificación en dominios críticos.
-- La cuantización MXFP4 solo afecta a expertos enrutados; el resto de capas mantiene precisión original, lo que limita la reducción total de memoria respecto a una cuantización completa.
-- En SciCode-Verified, el modelo MXFP4 alcanzó 7 pasos que superaron el límite de tiempo de evaluación (1 800 s por entorno) frente a 4 del base, lo que puede indicar cierta variabilidad en latencia bajo cargas de razonamiento prolongado.
-- Sesgos conocidos: no documentados en la información disponible.
+- Solo se declara soporte de ingles; el rendimiento en otros idiomas no esta documentado.
+- La cuantizacion MXFP4 introduce una perdida medible en tareas de agente e ingenieria de software (DeepSWE cae 3,54 puntos), por lo que conviene validar en el dominio objetivo antes de produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala; no se documentan mitigaciones especificas en la model card.
+- La licencia no esta indicada en la informacion disponible, por lo que no puede confirmarse el uso comercial; debe consultarse la licencia del modelo base.
+- Requiere versiones muy concretas de software (ROCm 10.0, PyTorch 2.13, Transformers 5.20.2, mistral-common 1.13.0+) y una imagen nightly de vLLM, lo que implica riesgo de inestabilidad en produccion.
+- La cuantizacion solo cubre los expertos enrutados; el resto de capas mantiene la precision original, de modo que el ahorro de memoria es parcial respecto a una cuantizacion completa.
+- El modelo base no esta entrenado especificamente para este formato cuantizado; los sesgos del modelo original se heredan sin cambios.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/amd/Mistral-Large-4-1T-A52B-Quark-MXFP4
+- Repositorio Hugging Face: https://huggingface.co/amd/Mistral-Large-4-1T-A52B-Quark-MXFP4
 - Modelo base: https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B
-- Documentación de AMD Quark: https://quark.docs.amd.com/latest/index.html
-- Receta de vLLM para el modelo base: https://recipes.vllm.ai/mistralai/Mistral-Large-4-1T-A52B
-- Cookbook de SGLang: https://docs.sglang.io/cookbook/
-- Referencia externa (VRAM y despliegue): https://llmconfigurator.com/en/models/mistral-large-4/mistral-large-4-1t-a52b
+- Documentacion de AMD Quark: https://quark.docs.amd.com/latest/index.html
+- Receta de despliegue en vLLM: https://recipes.vllm.ai/mistralai/Mistral-Large-4-1T-A52B?hardware=mi355x&variant=mxfp4
+- Cookbook de SGLang para Mistral-Large-4: https://docs.sglang.io/cookbook/autoregressive/Mistral/Mistral-Large-4

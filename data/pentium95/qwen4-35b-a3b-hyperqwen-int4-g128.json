@@ -5,7 +5,7 @@
   "author": "Pentium95",
   "url": "https://huggingface.co/Pentium95/Qwen4-35B-A3B-HyperQwen-int4-g128",
   "created_at": "2026-12-10T01:31:10.000Z",
-  "updated_at": "2026-12-10T01:41:42.000Z",
+  "updated_at": "2026-12-12T01:13:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

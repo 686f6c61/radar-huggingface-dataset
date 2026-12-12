@@ -2,96 +2,90 @@
 
 ## Resumen
 
-Karume MOSS-Image es una distribución del modelo de generación de imágenes texto-a-imagen MOSS-Image-SFT, desarrollado originalmente por OpenMOSS, empaquetado en el formato contenedor `.krm` del runtime de inferencia WebGPU Karume. El modelo combina un transformer de difusión de flujo único de aproximadamente 5.000 millones de parámetros con un codificador de texto Qwen3.5-9B y el VAE de FLUX.2 (variante small decoder), y está pensado para ejecutarse íntegramente en el navegador, en Node y en Deno mediante WebGPU.
+Karume-moss-image es una distribución no oficial del modelo de generación de imágenes texto-a-imagen MOSS-Image-SFT, publicada por el usuario hdae. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión de pesos existentes al formato de contenedor propietario del runtime de inferencia WebGPU denominado Karume (archivos `.krm`). El modelo subyacente, MOSS-Image, es un transformer de difusión de flujo único (single-stream diffusion transformer) de aproximadamente 5B de parámetros, desarrollado por OpenMOSS, que combina un codificador de texto Qwen3.5-9B con un VAE procedente de FLUX.2.
 
-La relevancia de esta distribución radica en que traslada un pipeline de difusión de gran tamaño a un entorno de ejecución web, con una gestión de memoria por etapas que evita mantener simultáneamente el codificador de texto y el transformer en la GPU. El transformador y el codificador de texto se almacenan en int8 (una escala por canal de salida), mientras que el VAE conserva los valores originales en f32. El repositorio ocupa 13,2 GB y se distribuye bajo licencia Apache 2.0.
+La relevancia de esta distribución radica en que permite ejecutar un pipeline completo de texto-a-imagen en el navegador, en Node y en Deno mediante WebGPU, sin depender de PyTorch ni de diffusers. Cada etapa (codificador de texto, transformer y VAE) se ejecuta secuencialmente en la GPU, cerrando una antes de abrir la siguiente, lo que reduce el pico de memoria. El repositorio ocupa 13,2 GB e incluye pesos parcialmente cuantizados a int8.
 
-No se trata de un lanzamiento oficial de OpenMOSS, del equipo de Qwen ni de Black Forest Labs: es una conversión de terceros (usuario hdae) que no ha sido reentrenada ni afinada, y que no es legible por diffusers al emplear un contenedor propio con grafo embebido.
+La licencia declarada es Apache 2.0, heredada de los pesos originales, aunque los componentes de Black Forest Labs arrastran políticas de uso adicionales que conviene revisar. El modelo no está afiliado ni respaldado por OpenMOSS, Alibaba Cloud ni Black Forest Labs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión de flujo único (single-stream DiT) con codificador de texto Qwen3.5-9B y VAE FLUX.2 |
-| Parametros totales | Transformer de aproximadamente 5.000 millones; codificador de texto Qwen3.5-9B (solo la torre de texto) |
+| Arquitectura | Transformer de difusión de flujo único (single-stream diffusion transformer) con codificador de texto Qwen3.5 y VAE FLUX.2 |
+| Parametros totales | Aproximadamente 5B en el transformer de difusión; el codificador de texto Qwen3.5-9B se distribuye solo como torre de texto |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende de la ventana del tokenizador Qwen3.5; no especificada en la información) |
-| Tipos de cuantizacion | `f32+dit8` (transformer int8, VAE f32) y `f32+dit8-a8-attn8-online` (por defecto); matrices de pesos del transformer y del codificador de texto en int8 con una escala por canal de salida; VAE en f32 |
-| Idiomas soportados | No disponible (el prompt se procesa mediante el tokenizador de Qwen3.5) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Matrices del transformer y del codificador de texto en int8 (una escala por canal de salida); VAE en f32 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor `.krm` (secuencia de partes; la primera contiene el grafo y los descriptores del modelo), manifiesto `karume.json` (versión `karume/5`) |
+| Formato de pesos | Contenedor `.krm` (secuencia de partes, la primera con grafo y descriptores); no legible por diffusers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline de difusión texto-a-imagen compuesto por tres etapas que se ejecutan secuencialmente en la GPU: codificador de texto, transformer de difusión y decodificador VAE. Cada etapa se cierra antes de abrir la siguiente, de modo que el codificador de texto y el transformer nunca residen simultáneamente en memoria. El transformer se divide en un grafo "text-refiner" y el grafo de secuencia conjunta, más una copia del mismo grafo sin el bloque 22 (indexado desde cero) que reutiliza sus pesos para la rama negativa del classifier-free guidance. El decodificador VAE se reparte en tres grafos alrededor de su atención central y decodifica sin mosaico (untiled), como el modelo original.
+El modelo subyacente es un transformer de difusión de flujo único de unos 5B de parámetros que opera sobre secuencias conjuntas de texto e imagen. El pipeline integra tres componentes: un codificador de texto Qwen3.5-9B (del que solo se redistribuye la torre de texto y su tokenizador), el transformer de difusión MOSS-Image y un decodificador VAE basado en FLUX.2 con el decodificador pequeño de FLUX.2 y estadísticas de normalización por lotes latentes tomadas de FLUX.2-klein-4B. La rama negativa del classifier-free guidance reproduce la del modelo original: el transformer sin el bloque 22 (indexado desde cero), de modo que con guidance 1 no se ejecuta rama negativa.
 
-La conversión no incluye reentrenamiento ni ajuste fino. Los cambios respecto a los pesos originales consisten en el almacenamiento en int8 de las matrices del transformer y del codificador de texto, la división en grafos descrita y la eliminación del codificador de texto de todo lo que no sea la torre de texto. El VAE conserva los valores f32 de origen. El ruido inicial lo genera un generador propio de Karume, no el de torch, por lo que una misma semilla no reproduce la imagen del modelo original. La exportación se realizó con `karume/0.15.1`.
+La conversión realizada por hdae no incluye reentrenamiento ni fine-tuning. Los cambios consisten en el almacenamiento de las matrices del transformer y del codificador de texto en int8, la división del transformer en un grafo de refinado de texto y el grafo de secuencia conjunta (más una copia de este sin el bloque 22 que reutiliza los pesos), la división del decodificador VAE en tres grafos alrededor de su atención central y la conservación únicamente de la torre de texto del codificador. El ruido sembrado lo genera el propio generador de Karume, no el de torch, por lo que una misma semilla no reproduce la imagen del modelo original. El exportador empleado es `karume/0.15.1` y el manifiesto de distribución es `karume.json` (`karume/6`).
 
 ## Capacidades
 
-- Generación de imágenes a partir de descripciones textuales (pipeline `text-to-image`), con resolución configurable en múltiplos de 16 píxeles (por defecto 1024x1024).
-- Control de pasos de muestreo (por defecto 50), escala de guidance (por defecto 3,0) y parámetro `shift` (por defecto 5,0).
-- Soporte de prompt negativo mediante la rama negativa del classifier-free guidance; con guidance igual a 1 no se ejecuta rama negativa.
-- Control de semilla para reproducibilidad dentro del propio runtime Karume.
-- Ejecución en navegador, Node y Deno mediante WebGPU.
-- API programática en TypeScript: `Pipeline.fromPretrained`, `pipeline.generate` e `imageToRgba` para convertir la salida f32 en RGBA de 8 bits.
-- Caché de pesos verificada mediante `size` y `sha256` del manifiesto, y encolado de llamadas concurrentes a `generate`.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente de generación de imágenes.
+- Generación de imágenes a partir de descripciones textuales (text-to-image) con el pipeline MOSS-Image.
+- Ejecución en navegador, Node y Deno mediante WebGPU, sin PyTorch ni diffusers.
+- Ejecución por etapas con cierre secuencial de cada grafo, lo que evita que el codificador de texto y el transformer estén residentes a la vez.
+- Decodificación VAE sin mosaico (untiled), como en el modelo original, con un área máxima determinada por el límite de enlace de almacenamiento del dispositivo (aproximadamente 2,8 millones de píxeles con 2 GiB).
+- Control de guidance con soporte de rama negativa (classifier-free guidance) y posibilidad de desactivarla con guidance 1.
+- Generación de ruido con semilla propia del runtime Karume.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo thinking.
 
 ## Casos de uso
 
-- Generación de imágenes en aplicaciones web sin backend: al ejecutarse en el navegador mediante WebGPU, permite ofrecer generación de imágenes en una aplicación cliente sin enviar los prompts a un servidor, lo que resulta adecuado para herramientas creativas con requisitos de privacidad.
-- Prototipado rápido de conceptos visuales: con la API de TypeScript y la caché de pesos, un equipo puede integrar la generación de bocetos en un cuaderno de ideas o en una herramienta interna de diseño sin montar infraestructura de GPU dedicada.
-- Maquetas y recursos para documentación técnica: la generación de ilustraciones a 1024x1024 con control de semilla permite producir imágenes reproducibles para manuales, presentaciones o materiales de marketing.
-- Herramientas de edición asistida en el navegador: la conversión directa de la salida f32 a RGBA de 8 bits facilita incorporar el resultado a un canvas HTML o a un editor de imágenes web.
-- Pruebas de concepto de pipelines de difusión en entornos edge: útil para evaluar el rendimiento de un DiT de 5B con codificador de 9B en hardware de consumo con WebGPU antes de invertir en infraestructura de servidor.
-- Automatización de generación de variaciones visuales: el control de semilla y de prompt negativo permite generar variantes controladas de una misma descripción para tareas de selección o curado de imágenes.
-- Educación y experimentación: al ser una distribución Apache 2.0 ejecutable en el navegador, sirve para estudiar el comportamiento de un pipeline de difusión completo (text encoder, DiT y VAE) sin necesidad de un entorno CUDA.
+- Generación de imágenes en aplicaciones web sin backend: al ejecutarse íntegramente en el navegador con WebGPU, permite ofrecer generación de imágenes en una aplicación cliente sin enviar prompts a un servidor, lo que resulta adecuado para demos interactivas y herramientas de edición creativa.
+- Prototipado rápido de pipelines texto-a-imagen: investigadores que quieran experimentar con MOSS-Image sin montar un entorno PyTorch pueden usar el contenedor Karume en Node o Deno para iterar sobre prompts y parámetros.
+- Herramientas de diseño asistido en el navegador: la ejecución local y por etapas permite integrar la generación de bocetos o variaciones visuales en editores web, con la ventaja de que los datos del usuario no salen del dispositivo.
+- Evaluación comparativa de runtimes WebGPU: sirve como caso de prueba para medir latencia, uso de memoria y límites de tamaño de imagen en distintos dispositivos, dado que el área máxima depende del límite de almacenamiento del dispositivo.
+- Generación de ilustraciones para documentación técnica o material divulgativo en entornos con restricciones de conectividad, donde no se dispone de acceso a APIs en la nube.
+- Investigación sobre cuantización int8 en difusión: al conservar el VAE en f32 y cuantizar transformer y codificador de texto, permite estudiar el impacto de la cuantización en la calidad de imagen dentro de un runtime concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo requiere una GPU con soporte de WebGPU; no se especifican modelos de GPU concretos en la información disponible.
-- El área máxima de imagen aceptada viene determinada por el límite de binding de almacenamiento del dispositivo: aproximadamente 2,8 millones de píxeles con 2 GiB.
-- El repositorio ocupa 13,2 GB, aunque la ejecución es por etapas y el codificador de texto y el transformer no residen simultáneamente en memoria.
-- No se proporcionan estimaciones de VRAM por cuantización, latencia ni throughput.
-- Opciones de despliegue: runtime Karume mediante el paquete `jsr:@karume/models/moss` en navegador, Node o Deno. No es compatible con diffusers, vLLM, llama.cpp, Ollama ni TGI.
-- Se recomienda fijar una revisión (commit) concreta del repositorio para compilaciones reproducibles, ya que sin ella se sigue la rama `main`.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 13,2 GB y la ejecución es por etapas, por lo que el pico de memoria corresponde a la etapa activa (codificador de texto, transformer o VAE), no al conjunto completo.
+- El área máxima de imagen aceptada depende del límite de enlace de almacenamiento del dispositivo: aproximadamente 2,8 millones de píxeles con 2 GiB.
+- GPU recomendadas: no disponible. Al requerir WebGPU, es necesario un dispositivo con soporte WebGPU (navegadores modernos, Node con implementación WebGPU inyectada, Deno).
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: runtime Karume (navegador, Node y Deno con WebGPU). No es compatible con diffusers, vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Ejecución en navegador |
 |---|---|---|---|---|---|
-| Karume MOSS-Image (esta ficha) | Transformer ~5B + text encoder 9B | No disponible | Apache 2.0 | `.krm`, runtime Karume (WebGPU) | Distribución de terceros, int8 en transformer y text encoder |
-| OpenMOSS-Team/MOSS-Image-SFT | Transformer ~5B + text encoder 9B | No disponible | Apache 2.0 | Pesos originales (formato no especificado) | Modelo base original; ejecutable con su propio pipeline |
-| black-forest-labs/FLUX.2-klein-4B | No disponible | No disponible | Apache 2.0 | Pesos originales | Origen de las estadísticas de normalización del VAE; no es un modelo texto-a-imagen comparable directamente en esta ficha |
+| Karume-moss-image (esta distribución) | ~5B en transformer + Qwen3.5-9B como codificador de texto | No disponible | `.krm` (Karume) | Apache 2.0 | Sí, vía WebGPU |
+| OpenMOSS-Team/MOSS-Image-SFT (original) | ~5B en transformer + Qwen3.5-9B | No disponible | Pesos originales (no especificado) | Apache 2.0 | No documentado |
+| black-forest-labs/FLUX.2-klein-4B | 4B (según nombre) | No disponible | No disponible | Apache 2.0 con políticas de uso adicionales | No documentado |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La comparación se limita a los modelos citados en la información disponible; no se dispone de datos de rendimiento comparativo entre ellos.
 
 ## Limitaciones y advertencias
 
-- No es un lanzamiento oficial de OpenMOSS, del equipo de Qwen ni de Black Forest Labs, y no está respaldado por ellos.
+- Distribución no oficial: no está afiliada ni respaldada por OpenMOSS, Alibaba Cloud ni Black Forest Labs.
 - No es legible por diffusers: utiliza un contenedor propio con grafo embebido y requiere un lector que implemente `moss-image/1`.
-- El generador de ruido es propio de Karume, por lo que una misma semilla no reproduce la imagen del modelo original.
-- El VAE decodifica sin mosaico, lo que limita el área máxima de imagen según el límite de binding de almacenamiento del dispositivo (unos 2,8 millones de píxeles con 2 GiB).
-- La cuantización int8 del transformer y del codificador de texto puede introducir diferencias de calidad respecto a los pesos originales en f32.
-- Solo se redistribuye la torre de texto del codificador Qwen3.5 y únicamente la ruta de decodificación del VAE; el codificador del VAE no está incluido.
-- No se especifican los idiomas soportados ni el comportamiento multilingüe del pipeline.
-- No se han publicado benchmarks ni evaluaciones de sesgo o alucinación en la información disponible.
-- Aunque la licencia es Apache 2.0, las model cards de los modelos de Black Forest Labs apuntan a su propia política de uso; esto se indica a título informativo y no forma parte de los términos de la licencia Apache 2.0.
-- Al seguir la rama `main` sin fijar una revisión, una actualización futura del repositorio (renombrado de archivos, nuevo formato de manifiesto) puede romper la aplicación.
+- La semilla no reproduce la imagen del modelo original, ya que el generador de ruido es propio de Karume.
+- El VAE se decodifica sin mosaico, lo que limita el área máxima de imagen según el límite de almacenamiento del dispositivo.
+- Solo se redistribuye la torre de texto del codificador Qwen3.5 y únicamente la ruta de decodificación del VAE; el codificador VAE no está incluido.
+- Los componentes de Black Forest Labs remiten a políticas de uso adicionales (FLUX Non-Commercial License para usuarios de pesos abiertos no comerciales, términos de servicio y política de uso) que prohíben la generación de contenido ilegal, difamatorio o abusivo; conviene revisarlas antes de un uso comercial.
+- No se documentan sesgos conocidos, riesgos de alucinación específicos ni limitaciones de idioma en la información disponible.
+- El repositorio no registra descargas ni likes, lo que dificulta evaluar su adopción y madurez.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hdae/karume-moss-image
-- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Codificador de texto: https://huggingface.co/Qwen/Qwen3.5-9B
-- VAE small decoder: https://huggingface.co/black-forest-labs/FLUX.2-small-decoder
-- Estadísticas del VAE: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Hugging Face: https://huggingface.co/hdae/karume-moss-image
+- Modelo base MOSS-Image-SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- Codificador de texto Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Decodificador FLUX.2 small: https://huggingface.co/black-forest-labs/FLUX.2-small-decoder
+- FLUX.2-klein-4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
 - Informe técnico de MOSS-Image: https://arxiv.org/abs/2610.23374
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Model card de FLUX.2-small-decoder: https://huggingface.co/black-forest-labs/FLUX.2-small-decoder/blob/a3efc24f613ef42d9428af62fdbd6f5fd8856c4a/README.md
-- Model card de FLUX.2-klein-4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/blob/e7b7dc27f91deacad38e78976d1f2b499d76a294/README.md
+- Texto de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

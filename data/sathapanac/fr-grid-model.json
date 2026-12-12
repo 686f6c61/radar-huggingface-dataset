@@ -5,7 +5,7 @@
   "author": "SathapanaC",
   "url": "https://huggingface.co/SathapanaC/fr-grid-model",
   "created_at": "2026-12-09T23:13:56.000Z",
-  "updated_at": "2026-12-09T23:31:32.000Z",
+  "updated_at": "2026-12-11T20:45:25.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,8 @@
     "forecasting",
     "electricity",
     "france",
+    "lightgbm",
+    "quantile-regression",
     "license:mit",
     "region:us"
   ],

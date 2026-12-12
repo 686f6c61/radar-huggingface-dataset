@@ -2,97 +2,104 @@
 
 ## Resumen
 
-`IteraCompute/prelude-base-MXFP4` es una cuantización de 4 bits en formato OCP MXFP4 del modelo base multilingüe `openeurollm/prelude-base`, desarrollado por OpenEuroLLM y cuantizado por IteraCompute. El modelo original emplea la arquitectura `Qwen3ForCausalLM` (transformer decoder-only) con 9.093.567.488 parámetros totales y está publicado bajo licencia Apache-2.0. Esta versión reduce el checkpoint de 16,94 GiB en BF16 a 7,44 GiB, un 56,1% menos, manteniendo los subsistemas críticos (`embed_tokens`, `lm_head` y capas de normalización) en BF16 nativo.
+IteraCompute/prelude-base-MXFP4 es una cuantización de 4 bits en formato OCP MXFP4 del modelo base `openeurollm/prelude-base`, un transformer denso de tipo `Qwen3ForCausalLM` con 9.093.567.488 parámetros desarrollado por OpenEuroLLM. La cuantización la firma IteraCompute y reduce el peso de los safetensors de 16,94 GiB a 7,44 GiB (un 56,1 % menos), lo que permite servir el modelo en GPUs de consumo de 10-12 GB con espacio para una caché KV de 32K tokens.
 
-La relevancia de esta ficha radica en que se trata de una cuantización de estándar abierto (OCP MXFP4 con `group_size=32` y escalas E8M0) pensada para despliegue multiplataforma: soporta GPUs NVIDIA Blackwell de forma nativa, kernels Marlin en Ampere y Hopper, y AMD ROCm. El formato `compressed-tensors` permite cargar el modelo directamente en vLLM con `--quantization compressed-tensors`. La calidad de reconstrucción reportada es de 19,007 dB de SQNR medio en las matrices lineales, con un mínimo de 18,80 dB.
+El modelo base es un modelo de fundación multilingüe orientado a lenguas europeas, y el propósito de esta versión es abaratar el despliegue sin destruir la calibración de probabilidades del vocabulario multilingüe: las capas de embeddings, `lm_head` y las RMSNorm se mantienen en BF16 nativo (4,00 GiB del total), y solo se cuantizan las 252 matrices lineales del backbone (3,44 GiB). La fidelidad medida es de 19,007 dB de SQNR medio en las capas lineales.
 
-Al ser un modelo base (no ajustado por instrucciones), su propósito es la generación de texto y servir como punto de partida para fine-tuning. No se dispone de información publicada sobre composición del dataset de entrenamiento, número de tokens ni resultados de benchmarks en la información proporcionada.
+Es relevante ahora porque emplea un formato abierto (OCP MXFP4 con `group_size=32` y escalas E8M0) compatible con Marlin en RTX 30/40 y Hopper, con Blackwell y con ROCm, lo que lo convierte en la opción de mayor cobertura de hardware frente a su hermano NVFP4, que ofrece mejor fidelidad pero queda restringido a Blackwell. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`Qwen3ForCausalLM`) |
+| Arquitectura | Transformer denso `Qwen3ForCausalLM` (familia Qwen3) |
 | Parametros totales | 9.093.567.488 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de vLLM con `--max-model-len 32768`) |
-| Tipos de cuantizacion | OCP MXFP4 (`mxfp4-pack-quantized`, `group_size=32`, escalas E8M0 con MSE de 3 candidatos); matrices del transformer en FP4, `embed_tokens`/`lm_head`/norms en BF16 |
-| Idiomas soportados | multilingüe (etiqueta `multilingual`; lista concreta no disponible) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con `compressed-tensors` (2 shards, 651 tensores, `SHA256SUMS` verificado) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona caché KV para 32K) |
+| Tipos de cuantizacion | MXFP4 (OCP MXFP4, `group_size=32`, escalas E8M0 en `uint8`), pesos empaquetados de 4 bits; embeddings, `lm_head` y RMSNorm en BF16 nativo |
+| Idiomas soportados | Ingles y multilingue (etiquetas `en`, `multilingual`); lista completa de idiomas no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors con `compressed-tensors` (`mxfp4-pack-quantized`), 2 shards, 651 tensores |
+| Tamano del checkpoint | 7,44 GiB (7,99 GB) frente a 16,94 GiB (18,19 GB) del base |
+| Modelo base | `openeurollm/prelude-base` (commit `cca9d8d3011da93ac28043d3afe35379b96f4858`) |
+| SQNR medio (capas lineales) | 19,007 dB (minimo 18,80 dB, ~11,21 % RMSE relativo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base subyacente es `openeurollm/prelude-base` (commit `cca9d8d3`), un transformer decoder-only de la familia Qwen3 con 9.093 millones de parámetros. Esta versión MXFP4 cuantiza 252 matrices lineales del transformer a 4 bits (3,44 GiB) y preserva en BF16 nativo los subsistemas sensibles a la cuantización: `embed_tokens`, `lm_head` y las capas de normalización (4,00 GiB en total). El esquema de escalas emplea E8M0 con selección por error cuadrático medio entre tres candidatos, y agrupación de 32 elementos.
+El modelo subyacente es un transformer denso decoder-only de la familia Qwen3, con 9.093 millones de parametros, implementado como `Qwen3ForCausalLM`. La cuantizacion afecta exclusivamente a las 252 matrices lineales del backbone (3,44 GiB), que se empaquetan en MXFP4 con tamano de grupo 32 y escalas de bloque E8M0 (`uint8`) seleccionadas mediante una búsqueda MSE entre tres candidatas. Los tensores de `embed_tokens`, `lm_head` y RMSNorm (4,00 GiB en total) se conservan byte a byte en BF16 nativo para preservar la calibración de probabilidades del vocabulario multilingüe.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base pasó por fases de RLHF, DPO o ajuste por instrucciones. El modelo es de tipo base, por lo que no incorpora alineación conversacional. La innovación técnica destacable de esta ficha es el propio pipeline de cuantización: exportación a un formato estándar OCP MXFP4 compatible con kernels de vLLM para Blackwell, Marlin (Ampere/Hopper) y ROCm, con verificación de integridad mediante SHA256.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF, DPO u otras fases de alineamiento. La model card tampoco documenta innovaciones de decodificacion (especulativa, attention lineal u otras). La innovacion destacable de esta ficha es la propia receta de cuantizacion: validacion estructural previa (`scripts/validate_artifact.py`), registro completo de SQNR por capa en `quantization-run.json` y sumas SHA256 publicadas en el repositorio `IteraCompute/qwen4-35b-a3b-quant` de GitHub.
 
 ## Capacidades
 
-- Generación de texto autoregresiva como modelo base (sin ajuste por instrucciones).
-- Capacidades multilingües, orientadas al ecosistema OpenEuroLLM (idiomas europeos; lista exacta no disponible).
-- Punto de partida para fine-tuning supervisado y ajuste por instrucciones.
-- Inferencia eficiente en 4 bits con kernels optimizados por hardware (Blackwell nativo, Marlin, ROCm).
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
-- No se documenta modo de razonamiento extendido ni etiquetas think.
+- Generacion de texto autoregresiva con el modelo base `prelude-base`, orientado a lenguas europeas.
+- Capacidades multilingues heredadas del vocabulario del modelo base, con proteccion explicita de la calibracion de tokens no ingleses.
+- Razonamiento y generacion de codigo y matematicas: presumibles por la familia Qwen3, aunque no verificadas en la informacion disponible.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking con etiquetas think: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles (modelo solo de texto).
+- Inferencia nativa en vLLM con kernels Marlin (RTX 30/40, Hopper), Blackwell y ROCm.
 
 ## Casos de uso
 
-- Fine-tuning de modelos multilingües europeos: el checkpoint de 7,44 GiB permite ajustar un modelo de 9B en una sola GPU de 24 GB con técnicas de adaptación de bajo rango, partiendo de una base ya cuantizada y lista para vLLM.
-- Servicio de generación de texto en producción con vLLM: la carga con `--quantization compressed-tensors` y `--max-model-len 32768` permite desplegar un endpoint de completado con contexto largo en hardware Blackwell, Ampere/Hopper o AMD.
-- Investigación en cuantización: sirve como referencia reproducible de OCP MXFP4 con SQNR medido (19,007 dB medio, 18,80 dB mínimo) para comparar esquemas de cuantización de 4 bits.
-- Despliegue en clústeres AMD ROCm: al soportar ROCm, permite servir el modelo en GPUs Instinct sin depender del ecosistema CUDA.
-- Evaluación comparativa de formatos FP4: junto con su gemelo NVFP4 (`IteraCompute/prelude-base-NVFP4`), permite medir diferencias de calidad y rendimiento entre MXFP4 y NVFP4 sobre el mismo modelo base.
-- Generación de texto multilingüe en entornos con restricciones de VRAM: el peso reducido facilita servir el modelo en GPUs de gama consumer con suficiente memoria para el contexto configurado.
-- Base para pipelines de destilación o generación de datos sintéticos multilingües, dado que el modelo base no requiere alineación conversacional.
+- Servicio de generacion de texto en una unica GPU de 12 GB: el checkpoint de 7,44 GiB deja margen para una cache KV de 32K tokens, de modo que se puede atender a varios usuarios concurrentes en una RTX 3060 de 12 GB o similar.
+- Asistente multilingue para lenguas europeas: al mantener embeddings y `lm_head` en BF16, se preserva la calibracion de tokens de idiomas minoritarios, lo que lo hace adecuado para traduccion y redaccion en lenguas de la UE.
+- Prototipado e investigacion en estaciones de trabajo con GPUs de consumo: permite experimentar con un modelo de 9B de fundacion sin acceso a A100/H100, acelerando iteraciones de evaluacion.
+- Fine-tuning ligero sobre el modelo cuantizado o sobre el base: sirve como referencia de calidad para comparar el impacto de la cuantizacion antes de decidir un despliegue en produccion.
+- Despliegue en infraestructura AMD (ROCm): es la variante recomendada frente a NVFP4 cuando el parque de GPUs es heterogeneo o incluye aceleradores AMD.
+- Generacion de embeddings o puntuacion de texto a gran escala en pipelines por lotes: el menor footprint permite mayor densidad de replicas por nodo.
+- Base para aplicaciones de chat y resumen de documentos largos, aprovechando la ventana de contexto del modelo base (longitud exacta no disponible).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de calidad reportado es la métrica de reconstrucción de la cuantización:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo aporta metricas de fidelidad de la cuantizacion:
 
-| Metrica | Valor |
-|---|---|
-| SQNR medio de reconstruccion lineal | 19,007 dB |
-| SQNR minimo | 18,80 dB |
-| RMSE relativo aproximado | 11,21% |
-| Reduccion de tamano del checkpoint | -56,1% (16,94 GiB a 7,44 GiB) |
-| Matrices cuantizadas | 252 |
-| Tensores totales | 651 (2 shards) |
+| Metrica | Base (BF16) | MXFP4 (este repo) | NVFP4 (hermano) |
+|---|---|---|---|
+| Tamano de safetensors | 16,94 GiB | 7,44 GiB (-56,1 %) | 7,64 GiB (-54,9 %) |
+| SQNR medio (capas lineales) | Referencia | 19,007 dB | 20,448 dB |
+| SQNR minimo por capa | No disponible | 18,80 dB | No disponible |
+| RMSE relativo | No disponible | ~11,21 % | No disponible |
+| Grupo de cuantizacion | No aplica | 32 | 16 |
+| Escalas de bloque | No aplica | E8M0 (`uint8`) | FP8-E4M3 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8 GB solo para pesos; con overhead de runtime y caché KV para 32.768 tokens, se recomienda un mínimo de 16-24 GB.
-- GPUs recomendadas: NVIDIA Blackwell (soporte nativo MXFP4), Ampere y Hopper mediante kernels Marlin (A100, H100, RTX 30/40), y AMD con ROCm.
-- Cabe en GPU consumer: sí, en tarjetas con 24 GB o más (RTX 3090, RTX 4090) para contextos moderados; contextos de 32K requieren margen adicional de VRAM.
-- Opciones de despliegue: vLLM con `--quantization compressed-tensors` (soporte documentado); otros runtimes no se mencionan en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 7,44 GiB de pesos mas cache KV; con 32K de contexto la model card apunta a un objetivo practico de 10-12 GB de VRAM.
+- GPU recomendadas: NVIDIA Blackwell (RTX 5070, 5080, 5090, B200), RTX 30/40 y Hopper mediante kernels Marlin, y GPUs AMD con ROCm.
+- Cabe en GPU de consumo: si, en tarjetas de 10-12 GB o superiores; es la ventaja principal frente al base de 16,94 GiB, que exige 24 GB o mas.
+- Opciones de despliegue: vLLM con soporte `compressed-tensors` y kernels Marlin; no se documentan en la informacion disponible otras rutas como llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| `IteraCompute/prelude-base-MXFP4` | 9,09B | 32.768 | MXFP4 (compressed-tensors) | Apache-2.0 | SQNR 19,007 dB; vLLM, Marlin, ROCm |
-| `IteraCompute/prelude-base-NVFP4` | 9,09B | no disponible | NVFP4 | Apache-2.0 | Gemelo del mismo autor con formato NVFP4 |
-| `openeurollm/prelude-base` | 9,09B | no disponible | BF16 | Apache-2.0 | Modelo base sin cuantizar, 16,94 GiB |
+| Modelo | Parametros | Contexto | Formato | SQNR / calidad | Licencia | Hardware |
+|---|---|---|---|---|---|---|
+| IteraCompute/prelude-base-MXFP4 | 9,09B | No disponible | MXFP4, `group_size=32` | 19,007 dB | Apache 2.0 | RTX 30/40, Hopper, Blackwell, ROCm |
+| IteraCompute/prelude-base-NVFP4 | 9,09B | No disponible | NVFP4, `group_size=16` | 20,448 dB | Apache 2.0 | Solo NVIDIA Blackwell |
+| openeurollm/prelude-base (BF16) | 9,09B | No disponible | Safetensors BF16 | Referencia | Apache 2.0 | 24 GB+ de VRAM |
 
-No se dispone de datos de rendimiento en tareas para comparar con modelos de otros autores.
+La comparativa con otros modelos de 9B de la familia Qwen3 no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no está ajustado por instrucciones ni alineado, por lo que puede generar contenido inapropiado o divagar sin formato conversacional.
-- La cuantización a 4 bits introduce pérdida de calidad medible (SQNR medio 19,007 dB, RMSE relativo ~11,21%); el impacto en tareas concretas no está documentado.
-- Riesgo de alucinación inherente a modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
-- La lista concreta de idiomas soportados no está disponible; la etiqueta `multilingual` no garantiza cobertura uniforme.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original.
-- El soporte de despliegue documentado se limita a vLLM con `compressed-tensors`; otros runtimes pueden no cargar el formato MXFP4 correctamente.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción.
-- No se documentan sesgos específicos ni evaluaciones de seguridad.
+- La cuantizacion introduce una perdida medible de fidelidad: 19,007 dB de SQNR medio y hasta ~11,21 % de RMSE relativo en las capas lineales, inferior a la variante NVFP4 (20,448 dB).
+- No se han publicado evaluaciones de tareas downstream que cuantifiquen la degradacion real en razonamiento, codigo o matematicas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- La cobertura de idiomas no esta detallada; solo se declaran ingles y multilingue, sin lista cerrada.
+- La longitud de contexto del modelo base no se especifica en la informacion disponible.
+- El soporte de tool calling y agentes no esta confirmado para este checkpoint.
+- Requiere un runtime con soporte de `compressed-tensors` y MXFP4 (vLLM con kernels Marlin o equivalentes); otras herramientas pueden no cargar los pesos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base `openeurollm/prelude-base`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/IteraCompute/prelude-base-MXFP4
+- Repositorio Hugging Face: https://huggingface.co/IteraCompute/prelude-base-MXFP4
 - Modelo base: https://huggingface.co/openeurollm/prelude-base
-- Gemelo NVFP4: https://huggingface.co/IteraCompute/prelude-base-NVFP4
-- Colección HF de cuantizaciones NVFP4 y MXFP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Toolkit de cuantización (GitHub): https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Sitio del autor: https://iteracompute.com/
+- Variante NVFP4: https://huggingface.co/IteraCompute/prelude-base-NVFP4
+- Coleccion de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Repositorio de scripts y sumas SHA256: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- API de IteraCompute: https://iteracompute.com/models/
+- IteraBot Desktop: https://iteracompute.com/harness/

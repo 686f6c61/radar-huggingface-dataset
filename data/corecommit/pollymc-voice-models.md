@@ -2,11 +2,11 @@
 
 ## Resumen
 
-corecommit/PollyMC-Voice-Models es un repositorio de Hugging Face publicado por el usuario corecommit el 1 de octubre de 2026 y actualizado el mismo dia, apenas siete minutos despues de su creacion. El repositorio ocupa 0,1 GB y lleva la etiqueta onnx junto con la licencia apache-2.0 y la region us. No cuenta con pipeline declarado, no tiene idiomas especificados y acumula 0 descargas y 1 like en el momento de la consulta.
+PollyMC-Voice-Models es un repositorio de modelos de voz publicado por el usuario corecommit en Hugging Face bajo licencia Apache 2.0. El repositorio se distribuye en formato ONNX, lo que sugiere que está pensado para inferencia portable en distintos runtimes (ONNX Runtime, navegadores, dispositivos edge) más que para entrenamiento o ajuste fino. El tamaño del repositorio es de aproximadamente 0,4 GB, lo que indica un conjunto de pesos de escala pequeña o media, coherente con modelos de voz orientados a despliegue ligero.
 
-La model card asociada es practicamente vacia: se limita a repetir el campo license: apache-2.0 sin ningun texto descriptivo, sin datos de arquitectura, sin ejemplo de uso y sin instrucciones de inferencia. No se ha publicado informacion sobre el numero de parametros, la longitud de contexto, el tipo de tarea (reconocimiento de voz, sintesis, conversion de voz o clonacion) ni el origen de los datos de entrenamiento. El nombre del repositorio sugiere un conjunto de modelos de voz vinculado al proyecto PollyMC, pero esta interpretacion no viene confirmada por ninguna fuente y no debe tomarse como un hecho.
+La model card publicada por el autor no contiene ninguna descripción técnica: se limita a la declaración de licencia. No hay información sobre arquitectura, parámetros, contexto, idiomas, datos de entrenamiento ni métricas. Tampoco se especifica si se trata de un modelo de reconocimiento automático del habla (ASR), de síntesis de voz (TTS), de conversión de voz a voz o de un conjunto de varios modelos. El nombre "PollyMC" sugiere una integración con el servicio Amazon Polly o un proyecto derivado, pero esto no está confirmado en la información disponible.
 
-Por todo ello, esta ficha debe leerse como un inventario de lo que se puede verificar y como una lista explicita de las incognitas pendientes. Cualquier evaluacion tecnica seria de este artefacto exige consultar directamente los archivos del repositorio, hecho que no se ha podido realizar con la informacion disponible.
+La relevancia actual del repositorio es limitada y difícil de evaluar: registra 0 descargas y 2 likes, fue creado el 1 de octubre de 2026 y actualizado el 5 de noviembre de 2026. Sin documentación ni benchmarks, cualquier evaluación rigurosa requiere inspeccionar directamente los ficheros ONNX del repositorio.
 
 ## Especificaciones tecnicas
 
@@ -14,84 +14,69 @@ Por todo ello, esta ficha debe leerse como un inventario de lo que se puede veri
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; la unica etiqueta de formato es onnx |
+| Tipos de cuantizacion | no disponible (pesos en ONNX; se desconoce si estan cuantizados) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | onnx (segun etiqueta del repositorio); no se detallan otros artefactos |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX |
+| Tamano del repositorio | 0,4 GB |
+| Pipeline declarado | no disponible |
+| Descargas | 0 |
+| Likes | 2 |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura, no indica si se trata de un transformer, un modelo convolucional, un sistema basado en difusion o un modelo acustico neuronal clasico, y no aporta ninguna cifra de parametros ni de tokens de entrenamiento. Tampoco hay referencia a tecnicas de ajuste fino como RLHF o DPO, ni a metodos de decodificacion.
+No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El único dato técnico objetivo es el formato de pesos (ONNX), que implica que el modelo ha sido exportado para inferencia con ONNX Runtime y que, por tanto, es compatible con despliegues multiplataforma (servidores x86, ARM, WebAssembly en navegador o aceleradores como DirectML y TensorRT). El tamaño de 0,4 GB acota el orden de magnitud de los pesos, pero sin conocer el número de parámetros ni la precisión de almacenamiento no es posible derivar un recuento fiable.
 
-Los unicos indicios objetivos son el tamano del repositorio (0,1 GB) y la etiqueta onnx. Un repositorio de ese tamano es compatible con pesos de un modelo compacto, con un conjunto de varios modelos pequenos o con pesos ya cuantizados, pero ninguna de estas posibilidades puede confirmarse sin inspeccionar los archivos. Del mismo modo, no hay constancia de la composicion del dataset, del idioma de los datos de entrenamiento ni de si los pesos derivan de un entrenamiento propio o de una conversion desde otro formato.
+Tampoco hay información sobre el corpus de entrenamiento, el número de tokens o horas de audio, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas. Cualquier afirmación al respecto sería especulativa y no se incluye en esta ficha.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad de forma oficial. La model card no incluye descripcion funcional.
-- Dado el nombre del repositorio y la etiqueta onnx, la hipotesis mas plausible es que contenga modelos orientados a tareas de voz, pero no hay verficacion disponible.
-- No hay evidencia de soporte de tool calling ni de function calling.
-- No hay evidencia de soporte para agentes ni de razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio de entrada o salida).
+- No se documenta ninguna capacidad concreta en la model card.
+- Por el nombre y el formato, es plausible que el repositorio contenga modelos relacionados con voz (reconocimiento, síntesis o conversión), pero la información disponible no lo confirma ni detalla qué tarea cubre cada fichero.
+- No hay evidencia de soporte de tool calling, function calling ni razonamiento multi-paso.
+- No hay información sobre capacidades multilingües ni sobre idiomas cubiertos.
+- No se documentan modos especiales (thinking mode, visión, audio bidireccional) más allá de la naturaleza presumiblemente de voz del repositorio.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y se plantean unicamente condicionados a que el contenido del repositorio corresponda a lo que sugiere su nombre. No deben presentarse como capacidades confirmadas.
+Dado que no se documenta la tarea ni las características del modelo, los siguientes casos son escenarios de aplicación genéricos para modelos de voz exportados a ONNX, no recomendaciones verificadas para este repositorio concreto:
 
-- Conversion de voz en tiempo real: si los artefactos ONNX implementan un modelo de conversion de timbre, podrian integrarse en una cadena de captura y reproduccion de audio de baja latencia para modificar la voz del hablante en directo, siempre que el rendimiento en CPU sea suficiente.
-- Doblaje y localizacion de contenido: un modelo de voz permite sustituir la pista vocal de un video manteniendo la sincronizacion temporal, lo que resulta util en produccion audiovisual de bajo presupuesto.
-- Audiolibros y narracion sintetica: si el modelo es de sintesis de voz, podria generar locuciones a partir de texto para catalogos largos donde el uso de locutores humanos no es viable economicamente.
-- Asistentes embebidos sin GPU: un modelo ONNX de menos de 100 MB puede ejecutarse en un navegador mediante onnxruntime-web o en un dispositivo de borde, lo que habilita asistentes de voz locales sin conexion.
-- Accesibilidad para personas con dificultades del habla: un sistema de conversion de voz puede reconstruir una voz inteligible a partir de senales de entrada limitadas, mejorando la comunicacion asistida.
-- Prototipado de personajes en videojuegos: los estudios independientes pueden emplear el modelo para generar bocetos de voz de personajes antes de contratar grabaciones definitivas.
-- Moderacion y anonimizacion de audio: la conversion de voz permite alterar la identidad vocal en grabaciones que deban publicarse, reduciendo el riesgo de reidentificacion.
+- Inferencia en navegador: al estar en ONNX, el modelo podría cargarse con ONNX Runtime Web para procesar audio localmente sin enviar datos a un servidor, lo que resulta adecuado para aplicaciones de privacidad estricta.
+- Despliegue en dispositivos edge: el tamaño de 0,4 GB permite evaluar su inclusión en dispositivos con memoria limitada, aunque habría que verificar la huella real en tiempo de ejecución.
+- Integración en pipelines de Python: ONNX Runtime ofrece una API estable para servir el modelo detrás de un microservicio, con independencia del framework original de entrenamiento.
+- Prototipado rápido de interfaces de voz: si el repositorio incluye un modelo ASR o TTS, podría usarse para validar flujos de dictado o lectura en aplicaciones de escritorio.
+- Evaluación comparativa de runtimes: útil para medir latencia de ONNX Runtime frente a otros backends en el mismo hardware, siempre que se conozca la tarea del modelo.
+- Uso como base para experimentación: la licencia Apache 2.0 permite modificar y redistribuir los pesos, lo que facilita su incorporación en proyectos derivados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay cifras de WER, MOS, EER, latencia ni throughput, ni comparaciones con otros sistemas de voz.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 0,1 GB, por lo que, salvo que contenga pesos en precision completa de un modelo grande, el conjunto cabe en RAM o VRAM de cualquier equipo de gama media. Esta estimacion procede unicamente del tamano del repositorio y no ha sido confirmada por el autor.
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponibles; si el modelo es realmente compacto, una GPU consumer de gama baja o incluso la CPU serian suficientes, pero no hay confirmacion.
-- Compatibilidad con GPU de consumo: probable segun el tamano del repositorio, sin datos oficiales que lo respalden.
-- Opciones de despliegue: al tratarse de formato ONNX, los runtimes coherentes son ONNX Runtime (CPU, CUDA, DirectML, TensorRT) y onnxruntime-web en navegador. No hay constancia de que el autor haya publicado variantes para llama.cpp, vLLM, TGI u Ollama, herramientas que en cualquier caso estan orientadas a modelos de lenguaje y no a voz.
+- VRAM estimada: no disponible. El repositorio ocupa 0,4 GB, pero se desconoce la memoria necesaria en ejecución (depende de la arquitectura, el tamaño de las entradas de audio y el backend).
+- GPU recomendadas: no disponible. Al ser ONNX, puede ejecutarse en CPU, GPU NVIDIA vía CUDA/TensorRT, GPU AMD vía DirectML o ROCm, y en aceleradores NPU compatibles con ONNX Runtime.
+- Compatibilidad con GPU de consumo: probablemente sí para cualquier GPU con varios GB de memoria libre, dado el tamaño del repositorio, pero no está verificado.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, Java, JavaScript), ONNX Runtime Web, posibles exportaciones adicionales a TensorRT o OpenVINO no documentadas.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque se desconocen los parametros, la tarea concreta y el rendimiento de este repositorio. La tabla siguiente resume la situacion.
-
-| Aspecto | corecommit/PollyMC-Voice-Models | Alternativas de la categoria de voz |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Contexto o capacidad de audio | no disponible | no disponible |
-| Rendimiento medido | no disponible | no disponible |
-| Licencia | apache-2.0 | no disponible |
-| Disponibilidad | repositorio publico en Hugging Face, 0 descargas | no disponible |
-
-Las familias que suelen emplearse como referencia en tareas de voz (RVC, so-vits-svc, Piper, XTTS y similares) aparecen mencionadas en las busquedas web realizadas, pero no se ha encontrado documentacion que relacione este repositorio con ninguna de ellas ni que permita atribuirle una tarea concreta. Cualquier tabla comparativa con cifras seria inventada.
+No disponible. No se conocen modelos comparables porque no se ha identificado la tarea (ASR, TTS u otra) ni el tamaño en parámetros del modelo, y la información pública del repositorio es insuficiente para establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe uso, limitaciones ni procedencia de los datos. Integrar este repositorio en produccion sin auditar los archivos es arriesgado.
-- Trazabilidad dudosa: el repositorio se creo y actualizo en un intervalo de siete minutos, con 0 descargas y 1 like, lo que es compatible con una subida automatizada o de prueba.
-- Sesgos conocidos: no disponibles, al no existir informacion sobre el dataset de entrenamiento.
-- Riesgo de alucinacion: no aplicable o no evaluable mientras no se determine la tarea del modelo.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: la licencia declarada es apache-2.0, que en principio permite uso comercial y modificacion con atribucion. Sin embargo, si los pesos derivan de un modelo o de un dataset con condiciones mas restrictivas, la licencia declarada podria no ser suficiente. Conviene verificar la procedencia antes de un uso comercial.
-- Uso de voz: cualquier aplicacion de clonacion o conversion de voz debe cumplir la normativa aplicable sobre derechos de imagen y voz, y obtener consentimiento explicito de la persona cuya voz se replica.
-- Proprietary runtime risk: no hay garantia de que los archivos ONNX sean compatibles con las versiones actuales de ONNX Runtime ni de que incluyan metadata de entrada y salida correcta.
-- Ausencia de mantenimiento: no hay evidencia de actualizaciones posteriores ni de soporte del autor.
+- Ausencia total de documentación: la model card solo declara la licencia, sin descripción, arquitectura, datos de entrenamiento ni evaluación.
+- Tarea no identificada: no es posible saber si el repositorio contiene un modelo ASR, TTS, de conversión de voz o varios modelos distintos.
+- Idiomas desconocidos: no se puede garantizar cobertura de castellano ni de ningún otro idioma.
+- Riesgo de sesgos y alucinaciones: no evaluable sin información sobre datos de entrenamiento y evaluación; en modelos de voz, los sesgos de acento, género y calidad de audio son habituales y deberían auditarse.
+- Licencia: Apache 2.0 permite uso comercial y modificación, pero el autor no ofrece garantías sobre el origen de los datos de entrenamiento ni sobre posibles reclamaciones de terceros.
+- Madurez: 0 descargas y 2 likes indican que el repositorio no ha sido validado por la comunidad; no se recomienda su uso en producción sin una evaluación propia.
+- Fecha de creación futura (2026): conviene verificar la integridad y procedencia de los ficheros antes de desplegarlos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/corecommit/PollyMC-Voice-Models
-- Top AI Voice Models for RVC (voice-models.com): https://voice-models.com/top
-- Foro de la comunidad Voice Models: https://voice-models.com/forum
-- Checkpoints, biblioteca de modelos de voz RVC: https://checkpoints.lol/
-- Documentacion sobre modelos de voz en aihub: https://docs.aihub.gg/essentials/voice-models/
-- Catalogo de voces sinteticas aivoices.gg: https://aivoices.gg/
+- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.

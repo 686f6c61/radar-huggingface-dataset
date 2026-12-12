@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "drmylesgarveylabs (Dr. Myles Garvey Labs) - Hugging Face",
-      "url": "https://huggingface.co/drmylesgarveylabs/models",
-      "snippet": "AI & ML interests ... Recent Activity updated a model 1 day ago ... published a model 2 days ago"
-    },
-    {
-      "title": "drmylesgarveylabs (Dr. Myles Garvey Labs) - Hugging Face",
-      "url": "https://huggingface.co/drmylesgarveylabs",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 23 hours ago ... published a model 2 days ago"
-    },
-    {
-      "title": "drmylesgarveylabs · GitHub",
-      "url": "https://github.com/drmylesgarveylabs",
-      "snippet": "GitHub is where drmylesgarveylabs builds software. Joined Jul 24, 2026 Block or report drmylesgarveylabs Block user Add an optional note"
-    },
-    {
-      "title": "When AI gets on your nerves: Physiologists use neural networks to ...",
-      "url": "https://phys.org/news/2025-01-ai-nerves-physiologists-neural-networks.html",
-      "snippet": "When AI gets on your nerves: Physiologists use neural networks to analyze function of ion channels by Friedrich-Alexander University Erlangen-Nurnberg Editors&#x27; notes The GIST Add as preferred ..."
-    },
-    {
-      "title": "ML Visualizer - Interactive AI & Machine Learning Demonstrations",
-      "url": "https://mlvisualizer.org/",
-      "snippet": "Explore neural networks, deep learning, and AI through interactive visualizations. Learn perceptrons, autoencoders, transformers, GANs, and more with real-time demos."
-    }
-  ]
+  "sources": []
 }

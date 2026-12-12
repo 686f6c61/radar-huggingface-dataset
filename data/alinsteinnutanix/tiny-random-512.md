@@ -2,86 +2,85 @@
 
 ## Resumen
 
-tiny-random-512 es un modelo BERT de pequeno tamano publicado por el usuario alinsteinnutanix bajo el identificador `alinsteinnutanix/tiny-random-512`. Se trata de un modelo con pesos inicializados de forma aleatoria y sin entrenamiento, disenado explicitamente como utilidad de pruebas: permite validar formas de salida, pipelines de extraccion de caracteristicas y configuraciones de servido sin consumir recursos reales de computo. No es un modelo apto para busqueda semantica, clasificacion ni ninguna tarea de comprension del lenguaje.
+tiny-random-512 es un modelo de extracción de características publicado por el usuario alinsteinnutanix en Hugging Face. Se trata de un `BertModel` de inicialización aleatoria, es decir, sus pesos no han sido entrenados: no ha visto corpus alguno ni ha pasado por ningún proceso de preentrenamiento o ajuste fino. Su única finalidad declarada es servir como modelo de prueba para validar pipelines de embeddings, integraciones con librerías y despliegues de infraestructura.
 
-El modelo produce un vector de 512 dimensiones (`hidden_size=512`) a partir de texto de entrada, con un total de 1.914.624 parametros y un peso de repositorio de aproximadamente 7,3 MB. Su interes radica en que reproduce la interfaz de un modelo BERT estandar (tokenizador, `AutoModel`, `pooler_output`) con un coste minimo, lo que lo convierte en una pieza util para tests de integracion, desarrollo de APIs y validacion de despliegues con `text-embeddings-inference` o endpoints compatibles.
+La arquitectura es la de un transformer encoder tipo BERT estándar, con un tamaño de representación oculta de 512 dimensiones, lo que da un total de 17.469.696 parámetros y un peso de aproximadamente 32 MB en bfloat16. Reutiliza el tokenizador WordPiece de `bert-base-uncased`, por lo que el vocabulario y la tokenización son los habituales del modelo BERT original en inglés.
 
-La ficha se elabora a partir de la informacion disponible en Hugging Face; no hay model card extendida, paper, ni resultados de evaluacion. La licencia y los idiomas soportados no estan declarados por el autor.
+Su relevancia es exclusivamente práctica y de andamiaje: permite probar el flujo completo de `transformers`, `text-embeddings-inference`, endpoints compatibles y mecanismos de carga de safetensors sin coste computacional ni dependencia de pesos con licencia. No debe emplearse para ninguna tarea que requiera semántica real, ya que las representaciones que produce son aleatorias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder) |
-| Parametros totales | 1.914.624 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer encoder tipo BERT (`BertModel`) |
+| Parametros totales | 17.469.696 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (arquitectura BERT estándar, típicamente 512 tokens; no confirmado en la model card) |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16; compatible con cuantización estándar de transformers, no documentada) |
+| Idiomas soportados | No disponible (tokenizador `bert-base-uncased`, orientado a inglés) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Dimension del embedding | 512 |
-| Tamano del repositorio | 0,0 GB (~7,3 MB segun model card) |
-| Pipeline | feature-extraction |
-| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura BERT clasica, un transformer encoder con atencion bidireccional, orientado a la extraccion de caracteristicas. La salida principal utilizada es `pooler_output`, un vector de 512 dimensiones obtenido tras aplicar la capa de pooling sobre la representacion del token `[CLS]`. El tamano de 1,9 millones de parametros corresponde a una configuracion muy reducida de BERT, coherente con la etiqueta `tiny` del nombre.
+El modelo es un `BertModel` con `hidden_size=512`, inicializado de forma aleatoria. No se ha realizado preentrenamiento con masked language modeling, ni ajuste fino supervisado, ni RLHF/DPO, ni ninguna otra fase de entrenamiento. La model card lo declara explícitamente como "randomly initialized" y lo etiqueta con `random-weights` y `test-model`.
 
-Los pesos estan inicializados de forma aleatoria y el modelo no ha sido entrenado. No existe informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, ni sobre tecnicas de ajuste como RLHF o DPO, porque el autor indica explicitamente que se trata de un modelo de pruebas. Tampoco se documentan innovaciones tecnicas adicionales.
+La única decisión de diseño documentada es el uso del tokenizador de `bert-base-uncased`, lo que mantiene compatibilidad con el vocabulario WordPiece estándar de BERT y facilita sustituir este modelo por uno real en pruebas de integración. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal ni variantes híbridas.
 
 ## Capacidades
 
-- Generacion de embeddings de 512 dimensiones a partir de texto de entrada.
-- Extraccion de caracteristicas por token y representacion agregada mediante `pooler_output`.
-- Compatibilidad con la API estandar de `transformers` (`AutoTokenizer`, `AutoModel`).
-- Etiquetado para `text-embeddings-inference` y `endpoints_compatible`, lo que permite probar despliegues de servido de embeddings.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades generativas, de vision, audio ni modo de pensamiento.
-- No tiene capacidades multilingues reales: al no estar entrenado, no aprende representaciones de ningun idioma.
+- Extracción de embeddings de 512 dimensiones a partir de texto tokenizado con WordPiece.
+- Compatibilidad con la API de `transformers` para `feature-extraction` y con `text-embeddings-inference`.
+- Compatible con endpoints de inferencia estándar (etiqueta `endpoints_compatible`).
+- No dispone de generación de texto, razonamiento, código, matemáticas ni visión.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles; el tokenizador es el de `bert-base-uncased`.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Pruebas de integracion de pipelines de embeddings: permite validar que la forma de salida es `[batch, 512]` y que el flujo tokenizador-modelo-pooling funciona antes de sustituir por un modelo real.
-- Validacion de APIs y contratos de servicio: util para comprobar que un endpoint de extraccion de caracteristicas responde con el esquema esperado, sin coste de GPU ni latencia significativa.
-- Desarrollo de infraestructura de servido: sirve para probar configuraciones de `text-embeddings-inference`, contenedores y orquestacion antes de desplegar modelos pesados.
-- Tests unitarios en CI/CD: su tamano de 7,3 MB y sus 1,9 millones de parametros permiten incluirlo en suites de pruebas automatizadas sin ralentizar la integracion continua.
-- Pruebas de carga y benchmarking de red: al ser practicamente instantaneo en CPU, aisla la latencia de red y de serializacion del coste de inferencia real.
-- Demostraciones y tutoriales: adecuado para ejemplos docentes sobre la API de `transformers` y sobre como se obtiene un vector de pooling, sin necesidad de descargar pesos grandes.
+- Pruebas de integración de pipelines de embeddings: permite validar la carga de un `BertModel` con `hidden_size=512` y comprobar que la dimensionalidad del vector de salida es la esperada antes de conectar un modelo real.
+- Validación de despliegues con text-embeddings-inference: al ser un modelo pequeño (~32 MB), sirve para verificar la configuración de contenedores, puertos y endpoints sin consumir recursos de GPU.
+- Pruebas de compatibilidad con endpoints: útil para comprobar el contrato de la API de inferencia (formato de entrada, formato de salida, códigos de error) en entornos de staging.
+- Benchmarking de infraestructura: permite medir latencia de arranque, tiempo de carga de safetensors y throughput base de un servidor de embeddings sin que el coste del modelo contamine la medición.
+- Desarrollo de tests unitarios en CI: al ser determinista en estructura y de tamaño reducido, se puede incluir en suites de integración que verifiquen la forma y el dtype de las representaciones.
+- Sustitución controlada en pruebas A/B de código: permite intercambiar un modelo real por uno aleatorio con la misma interfaz para aislar el comportamiento del código de aplicación del comportamiento del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un modelo con pesos aleatorios y sin entrenamiento, cualquier metrica de calidad (MMLU, GLUE, MTEB, etc.) careceria de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa; el modelo ocupa aproximadamente 7,3 MB en disco.
-- GPU recomendadas: no requiere GPU; funciona en CPU sin problemas. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es mas que suficiente.
-- Cabe en cualquier GPU consumer, e incluso en entornos sin GPU.
-- Opciones de despliegue: `transformers` de forma nativa, `text-embeddings-inference` (segun las etiquetas del repositorio) y endpoints compatibles. No se documenta soporte especifico para vLLM, llama.cpp, Ollama o TGI, aunque su naturaleza BERT estandar facilita la integracion.
-- Latencia y throughput: no disponibles de forma oficial; por su tamano, la inferencia en CPU es del orden de milisegundos para entradas cortas.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (~32 MB de pesos más overhead de activaciones y tokenizador).
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; también funciona en CPU sin problema.
+- Cabe en cualquier GPU de consumo (GTX 1050, RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
+- Opciones de despliegue: `transformers`, `text-embeddings-inference`, endpoints compatibles; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; por el tamaño, la latencia será muy baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Proposito |
 |---|---|---|---|---|
-| alinsteinnutanix/tiny-random-512 | 1.914.624 | no disponible | Pruebas de pipeline (pesos aleatorios) | no disponible |
-| BERT-base-uncased | ~110 millones | 512 tokens | Embeddings y comprension del lenguaje | Apache 2.0 |
-| all-MiniLM-L6-v2 | ~22 millones | 256 tokens | Embeddings semanticos | Apache 2.0 |
+| tiny-random-512 (este) | 17,5 M | No disponible | No disponible | Pruebas de integración con embeddings de 512 dim |
+| `prajjwal1/bert-tiny` | ~4,4 M | 512 | Apache 2.0 | Modelo BERT reducido para pruebas y prototipos |
+| `google/bert_uncased_L-2_H-128_A-2` | ~4,4 M | 512 | Apache 2.0 | BERT pequeño preentrenado para entornos con recursos limitados |
+| `sentence-transformers/all-MiniLM-L6-v2` | ~22,7 M | 256 | Apache 2.0 | Embeddings de frases con semántica real |
 
-La comparativa es orientativa: los dos modelos alternativos estan entrenados y producen representaciones con significado, mientras que tiny-random-512 solo replica la forma de la interfaz. No se dispone de datos de rendimiento para comparar numericamente.
+La comparación relevante es que tiny-random-512 no produce representaciones con significado, mientras que los tres alternativos sí están entrenados y pueden usarse en producción. Su ventaja es puramente estructural: dimensión 512 y tokenizador BERT estándar.
 
 ## Limitaciones y advertencias
 
-- Los pesos son aleatorios: los embeddings no tienen significado semantico y no deben usarse para busqueda, clustering, clasificacion ni similitud.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero cualquier interpretacion de sus vectores como representaciones utiles es erronea.
-- No hay informacion sobre sesgos porque no ha sido entrenado con datos.
-- La licencia no esta declarada, lo que impide asumir permisos de uso comercial; conviene contactar con el autor antes de cualquier uso en produccion.
-- No se documentan idiomas soportados ni longitud de contexto; la configuracion BERT tipica sugiere 512 tokens, pero no esta confirmado en la informacion disponible.
-- No debe utilizarse como sustituto de un modelo de embeddings real en entornos de produccion.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; se trata de un artefacto de pruebas sin mantenimiento documentado.
+- Los pesos son aleatorios: los embeddings no tienen ningún valor semántico y no deben usarse para búsqueda, clustering, clasificación ni similitud.
+- No ha sido entrenado, por lo que no se puede evaluar sesgo, alucinación ni calidad de representación.
+- La licencia no está disponible, lo que impide confirmar si se permite uso comercial; debe tratarse como no apto para producción hasta aclararlo.
+- No se documenta la longitud máxima de contexto soportada; asumir la de BERT estándar (512) es una suposición, no un dato confirmado.
+- El tokenizador es el de `bert-base-uncased`, orientado a inglés; no hay evidencia de soporte multilingüe.
+- Aunque las etiquetas incluyen `endpoints_compatible` y `text-embeddings-inference`, no hay documentación de configuración ni de rendimiento en esos entornos.
+- No debe confundirse con un modelo de embeddings utilizable: es un artefacto de prueba.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/alinsteinnutanix/tiny-random-512
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

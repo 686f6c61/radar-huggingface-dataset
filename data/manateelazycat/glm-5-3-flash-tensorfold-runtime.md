@@ -2,115 +2,81 @@
 
 ## Resumen
 
-GLM-5.3-Flash es un modelo multimodal nativo desarrollado por Z.ai (organización `zai-org`), presentado como el primer modelo de la familia GLM-5 con capacidades multimodales integradas desde el entrenamiento. Combina capas de atención lineal KDA con capas de atención dispersa aplicadas de forma periódica, una pila de feed-forward de mezcla de expertos (MoE) dispersa y conexiones hiperbólicas con restricción de variedad (manifold-constrained hyper-connections), todo ello con una capa nativa de predicción del siguiente token (MTP). Soporta una ventana de contexto de 1.000.000 de tokens y está orientado a flujos de trabajo de código y agentes con comprensión visual.
+GLM-5.3-Flash-TensorFold-Runtime es un artefacto de inferencia publicado por el usuario manateelazycat en Hugging Face. No se trata de un modelo de lenguaje con pesos entrenados, sino de un runtime de inferencia empaquetado para ARM64 SM110, orientado a dos nodos NVIDIA Thor con driver 595.78. El repositorio, de 18,7 GB, contiene binarios, manifiestos y artefactos de despliegue, y la propia model card indica explícitamente que no incluye pesos de modelo, datos de usuario, cachés de compilador ni superposiciones de test.
 
-La entrada de Hugging Face analizada en esta ficha no corresponde a los pesos del modelo, sino a un archivo de runtime en formato Docker-save publicado por el usuario `manateelazycat` (`GLM-5.3-Flash-TensorFold-Runtime`, 5,9 GB). Se trata de un entorno de inferencia empaquetado para dos nodos NVIDIA Thor T5000 con driver 595.78 y SM 11.0, que no contiene pesos y requiere descargar por separado las instantáneas del modelo objetivo y del borrador DFlash2. El runtime fija TensorFold 0.6.1 junto con Mia 1.3.2 y los parches validados de decodificador y comunicación para Thor.
+La versión documentada es la 0.5.25 y su cambio principal es una corrección del comportamiento del asignador de memoria durante la fase de prefill: solo los segmentos del pool por defecto completamente inactivos en la GPU actual cuentan para el umbral de liberación de 512 MiB, excluyendo pools privados de CUDA Graph retenidos y fragmentos divididos no liberables. Según la model card, los pesos y la precisión numérica no cambian respecto a 0.5.23.
 
-Su relevancia actual radica en que demuestra un despliegue de contexto de 1M tokens sobre hardware ARM64 de borde (Thor), con una capacidad por defecto de 1.048.576 tokens por petición y una reserva de KV compartida de 2.684.928 tokens repartida en cuatro flujos. La validación de referencia incluye compilación JIT de CUDA con caché vacía, visión, salida estructurada, herramientas y recuperación de tres posiciones a 1M de contexto con regex guiada solo en formato.
+Por tanto, esta ficha describe un componente de infraestructura de despliegue para los modelos GLM 5.3 Flash y DFlash2, no un modelo en sí. Los pesos deben descargarse por separado y bajo sus licencias respectivas, lo que condiciona cualquier evaluación de capacidades, benchmarks o requisitos de cómputo del modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: atención lineal KDA + atención dispersa periódica, MoE disperso, hyper-connections con restricción de variedad y capa nativa MTP |
+| Arquitectura | no disponible (runtime de inferencia para ARM64 SM110; el modelo subyacente no se detalla) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (confirmado como MoE disperso, sin cifra publicada) |
-| Longitud de contexto | 1.000.000 tokens (capacidad por defecto del runtime: 1.048.576 tokens por petición) |
-| Tipos de cuantizacion | Variantes citadas MLX-4bit y MLX oQ4-MTP; resto no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | ventana de petición de 1.048.576 tokens (según model card) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Checkpoint MIT; pesos DFlash2 bajo CC BY-NC-ND 4.0; el archivo de runtime se publica como `license: other` |
-| Formato de pesos | No disponible para el modelo base; el repositorio analizado es un archivo Docker-save (5,9 GB) sin pesos |
-| Autor del modelo | Z.ai (`zai-org`) |
-| Autor del runtime | manateelazycat |
-| Hardware objetivo del runtime | 2 nodos NVIDIA Thor T5000, driver 595.78, SM 11.0, arm64 |
-| Reseva KV compartida | 2.684.928 tokens, cuatro flujos |
-| Pila de software | TensorFold 0.6.1 + Mia 1.3.2 |
+| Licencia | other (pesos DFlash2 no comerciales, según model card) |
+| Formato de pesos | no aplica: el repositorio no contiene pesos; incluye binarios, manifiestos y artefactos de runtime |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de GLM-5.3-Flash es híbrida. Por un lado emplea capas de atención lineal KDA, que reducen el coste computacional y el tamaño de la caché KV frente a la atención densa clásica. Por otro, intercala periódicamente capas de atención dispersa que recuperan capacidad de modelado global. La pila de feed-forward es una mezcla de expertos dispersa, lo que implica que solo una fracción de los parámetros se activa por token. Adicionalmente incorpora conexiones hiperbólicas con restricción de variedad y una capa nativa de predicción del siguiente token (MTP), aprovechable para decodificación especulativa con un borrador (en este ecosistema, DFlash2).
+El artefacto es un runtime de inferencia, no un modelo entrenado, por lo que no procede hablar de datos de entrenamiento ni de RLHF/DPO. La model card describe un entorno de ejecución para ARM64 con arquitectura SM110 sobre dos nodos NVIDIA Thor y driver 595.78, con capacidad declarada de ocho streams concurrentes, una ventana de petición de 1.048.576 tokens y 2.662.400 slots de KV compartidos.
 
-El modelo fue entrenado sobre un corpus multimodal, de modo que la comprensión visual se integra directamente en flujos de código y agentes en lugar de añadirse como módulo posterior. No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset ni de si se aplicaron etapas de RLHF o DPO. La documentación consultada tampoco detalla la innovación de decodificación especulativa más allá de la existencia de la capa MTP y del borrador DFlash2.
+El cambio técnico de la versión 0.5.25 afecta a la gestión de memoria del asignador durante el prefill: se restringe el cómputo del umbral de liberación de 512 MiB a segmentos del pool por defecto completamente inactivos en la GPU actual, excluyendo pools privados de CUDA Graph y fragmentos divididos no liberables. Se mantienen habilitados los módulos Mia 0118, 0116 y 0119, la ventana de verificación de copia de 32 filas y el umbral de microbatch-half de 960 filas. La importación requiere encadenar de forma recursiva la cadena base inmutable de runtime-manifest.json antes de este incremento, con revisiones de Hub fijadas, SHA256 e identidad de imagen para cada archivo; se verificaron los 878 hashes del runtime.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con parámetros de texto declarados consistentes con GLM-5.3.
-- Capacidad multimodal nativa: comprensión de imágenes integrada en flujos de código y agentes.
-- Contexto largo de 1M tokens, con recuperación de múltiples posiciones verificada en la validación del runtime.
-- Soporte de salida estructurada, incluyendo restricciones por regex guiada (la regex limita etiquetas y sintaxis hexadecimal, no los valores esperados aleatorios).
-- Soporte de herramientas (tools) y function calling, validado en la aceptación del runtime.
-- Modo de razonamiento y decodificación asistida mediante capa nativa MTP y borrador DFlash2.
-- Capacidades multilingües: no disponible.
-- Capacidades de audio: no disponible.
+- Ejecución de inferencia para los modelos GLM 5.3 Flash y DFlash2 en hardware ARM64 SM110 (NVIDIA Thor).
+- Gestión de hasta ocho streams concurrentes.
+- Ventana de petición de hasta 1.048.576 tokens y 2.662.400 slots de KV compartidos.
+- Soporte de CUDA Graph con pools privados retenidos.
+- Verificación de integridad mediante hashes SHA256 e identidad de imagen por archivo.
+- Recuperación tras reinicio y desde SSD, según las pruebas descritas.
+- Capacidades del modelo subyacente (texto, código, tool calling, agentes, multilingüismo): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Análisis de repositorios completos: con 1M tokens de contexto, el modelo puede ingerir bases de código enteras y responder preguntas transversales entre ficheros sin troceado externo.
-- Agentes de codificación con visión: un agente puede recibir capturas de interfaz o diagramas junto al código fuente y proponer cambios coherentes con lo que se ve en pantalla.
-- Automatización de atención al cliente multturno: la ventana de 1M tokens permite mantener historiales largos de conversación y documentación de producto en el mismo contexto.
-- Extracción de datos estructurados: gracias al soporte de salida estructurada y regex guiada, encaja en pipelines que necesitan JSON o campos con formato fijo y validación estricta.
-- RAG sobre corpus extensos: la reserva KV compartida de 2.684.928 tokens y los cuatro flujos permiten atender varias consultas concurrentes sobre documentación extensa.
-- Asistente de revisión de documentación técnica: lectura de manuales, normativas y especificaciones largas con preguntas de seguimiento que requieren referencias cruzadas.
-- Despliegue en borde con hardware ARM64: el runtime empaquetado para Thor T5000 habilita inferencia en nodos de borde sin depender de GPUs de centro de datos.
-- Investigación en decodificación especulativa: la combinación de capa MTP y borrador DFlash2 sirve como banco de pruebas para medir ganancias de tokens aceptados frente a generación serial.
+- Despliegue en clústeres ARM64 con NVIDIA Thor: el runtime está empaquetado específicamente para SM110 y dos nodos Thor, lo que permite poner en marcha inferencia en ese hardware sin compilar el stack desde cero.
+- Servicio multiinquilino con ocho streams: la capacidad declarada de ocho flujos concurrentes encaja en escenarios de atención al cliente o asistentes internos con carga moderada y paralela.
+- Procesamiento de documentos muy largos: la ventana de 1.048.576 tokens y los 2.662.400 slots de KV compartidos permiten manejar contextos extensos, como expedientes completos o bases de código, en una sola petición.
+- Validación de integridad en producción: los hashes SHA256, las revisiones fijadas y la identidad de imagen permiten auditar el despliegue y garantizar que se ejecuta exactamente el artefacto aprobado.
+- Recuperación ante fallos: las pruebas de reinicio y recuperación desde SSD documentadas respaldan despliegues con requisitos de continuidad.
+- Medición y ajuste de rendimiento: la model card describe pruebas de prefill en frío con entrada fija, decodificación y cargas mixtas, útiles para calibrar latencia y throughput en el hardware objetivo.
+- Evaluación controlada de los modelos GLM 5.3 Flash y DFlash2: al separar runtime y pesos, permite probar distintas versiones de pesos bajo el mismo entorno de ejecución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La documentación aportada describe pruebas de aceptación del runtime, no métricas comparables de MMLU, HumanEval o GSM8K:
-
-| Prueba de aceptacion (runtime) | Resultado declarado |
-|---|---|
-| Compilación JIT de CUDA con caché vacía | superada (referencia de aceptación) |
-| Igualdad exacta de tokens serial / draft / concurrente | superada |
-| Reinicio del runtime | superada |
-| Recuperación de tres posiciones a 1M con regex guiada solo en formato | superada |
-| Recuperación sin guía a 1M | Recuperó los tres valores pero omitió las etiquetas; el chequeo estricto de formato falló y se conserva el recibo |
-| Benchmarks de tres ejecuciones | ejecutados (resultados en `runtime-manifest.json`, no incluidos en la información) |
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card solo menciona mediciones internas de prefill en frío con entrada fija, decodificación, tres ensayos de carga mixta, recuperación de 1M en frío y recuperación tras reinicio/SSD, sin cifras concretas de latencia o throughput.
 
 ## Requisitos de hardware
 
-- Objetivo declarado del runtime: dos nodos NVIDIA Thor T5000, driver 595.78, SM 11.0, arquitectura arm64.
-- Capacidad por defecto: 1.048.576 tokens por petición.
-- Reserva KV compartida: 2.684.928 tokens, cuatro flujos (la propia documentación aclara que capacidad no equivale a velocidad).
-- VRAM estimada para inferencia: no disponible (depende del número de parámetros y de la cuantización, dato no publicado).
-- GPU de consumo compatibles: no disponible para este runtime; las variantes MLX citadas sugieren despliegue en hardware Apple Silicon.
-- Despliegue: TensorFold 0.6.1 junto con Mia 1.3.2, sobre imagen Docker (`docker load`), con volúmenes de modelo montados en solo lectura y cachés de compilador separadas.
-- Verificación de integridad: comprobar `SHA256SUMS` antes de `docker load`.
-- Latencia y throughput: no disponible (los valores medidos están en `runtime-manifest.json`, no incluido en la información).
-- Otros runtimes (vLLM, llama.cpp, Ollama, TGI): no disponibles en la información proporcionada.
+- Hardware objetivo: ARM64 SM110, dos nodos NVIDIA Thor con driver 595.78.
+- VRAM estimada: no disponible (depende de los pesos, que se descargan por separado).
+- GPU recomendadas: NVIDIA Thor (según la model card); no se documentan otras GPU compatibles.
+- GPU de consumo: no disponible; el runtime está empaquetado para ARM64 SM110, no para arquitecturas x86 de consumo.
+- Opciones de despliegue: importación del runtime mediante runtime-manifest.json con cadena base inmutable; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en cifras; solo se indica que se realizaron mediciones de prefill y decodificación.
+- Almacenamiento: repositorio de 18,7 GB; los pesos se descargan aparte.
 
 ## Comparativa con modelos similares
 
-Con los datos disponibles solo puede compararse el propio modelo con sus variantes y con GLM-5.3 en cuanto a sucesión de familia. No se dispone de cifras de parámetros, contexto ni rendimiento de terceros alternativos.
-
-| Modelo | Contexto | Licencia | Disponibilidad | Datos de rendimiento |
-|---|---|---|---|---|
-| GLM-5.3-Flash (Z.ai) | 1M tokens | MIT (checkpoint) | Hugging Face `zai-org/GLM-5.3-Flash` | no disponible |
-| GLM-5.3-Flash-MLX-oQ4-MTP | no disponible | no disponible | Hugging Face `TensorFold/GLM-5.3-Flash-MLX-oQ4-MTP` | no disponible |
-| GLM-5.3-Flash-MLX-4bit-MTP | no disponible | no disponible | Referenciado en el runbook de TensorFold | no disponible |
-| GLM-5.3-Flash-DFlash2 (borrador) | no disponible | CC BY-NC-ND 4.0 | Hugging Face `incoai/GLM-5.3-Flash-DFlash2` | no disponible |
-| GLM-5.3 (modelo base de la familia) | no disponible | no disponible | No citado como snapshot abierto en la información | no disponible |
+No disponible. No se han proporcionado datos de modelos comparables ni especificaciones del modelo subyacente que permitan una comparación rigurosa de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio analizado no contiene pesos: es un archivo Docker-save de 5,9 GB. Sin las instantáneas del modelo objetivo y del borrador DFlash2 no es funcional.
-- Licencia del checkpoint MIT, pero el borrador DFlash2 está bajo CC BY-NC-ND 4.0: no permite modificación y solo autoriza despliegue no comercial. Su uso conjunto con el modelo arrastra esa restricción.
-- El archivo de runtime se publica como `license: other` y no concede derechos adicionales sobre los pesos; las licencias de los componentes se aplican de forma independiente.
-- Autoría del runtime ajena a Z.ai: `manateelazycat` es un tercero, por lo que conviene verificar procedencia e integridad (`SHA256SUMS`) antes de desplegar.
-- La validación de recuperación a 1M sin guía falló el chequeo estricto de formato (recuperó los tres valores pero omitió las etiquetas), lo que apunta a un riesgo real de incumplimiento de formato en tareas de recuperación larga.
-- La regex guiada en la prueba de aceptación restringe únicamente etiquetas y sintaxis hexadecimal, no los valores esperados; no es una garantía de corrección semántica.
-- La capacidad declarada (1M por petición, 2.684.928 tokens de pool KV) no implica velocidad: la propia documentación advierte que no es una afirmación de rendimiento.
-- Idiomas soportados, sesgos conocidos y comportamiento multilingüe: no disponibles en la información proporcionada.
-- Dependencia de versiones fijas (TensorFold 0.6.1, Mia 1.3.2, driver 595.78, SM 11.0, arm64); cualquier desviación invalida el entorno de referencia.
-- Riesgo de alucinación no cuantificado: no se han publicado evaluaciones de fidelidad en la información disponible.
+- No es un modelo: el repositorio no contiene pesos, por lo que no puede usarse directamente para inferencia sin descargar GLM 5.3 Flash o DFlash2 por separado.
+- Licencia "other": los pesos DFlash2 son no comerciales según la model card; es imprescindible revisar las licencias de los pesos antes de cualquier uso en producción.
+- Compatibilidad restringida: diseñado para ARM64 SM110 y dos nodos NVIDIA Thor con driver 595.78; no se documenta soporte para otras plataformas.
+- Dependencia de la cadena base: la importación exige la cadena base inmutable de runtime-manifest.json; un incremento aislado no es funcional.
+- Sin datos de calidad: no hay benchmarks del modelo subyacente ni evaluación de sesgos o alucinación en la información disponible.
+- Idiomas y cuantizaciones: no documentados.
+- Adopción nula: cero descargas y cero likes en el momento de la consulta, sin validación comunitaria independiente.
+- Las afirmaciones de pruebas (funcionales, de tokens de salida, de recuperación) provienen únicamente del autor y no se han verificado de forma externa.
 
 ## Enlaces
 
-- Repositorio analizado (runtime): https://huggingface.co/manateelazycat/GLM-5.3-Flash-TensorFold-Runtime
-- Modelo oficial: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Variante MLX oQ4-MTP: https://huggingface.co/TensorFold/GLM-5.3-Flash-MLX-oQ4-MTP
-- Runbook de TensorFold para GLM-5.3-Flash: https://github.com/atveit/tensorfold/blob/main/docs/recipes/glm-5.3-flash.md
-- Ficha del modelo en Modal: https://modal.com/library/zai/glm-5-3-flash
-- Documentación de Z.AI para `glm-5.3-flash` / `glm-5.3-flashx`: https://docs.z.ai/guides/vlm/glm-5.3-flash
-- Manifiesto de runtime citado por el autor: `runtime-manifest.json` (dentro del archivo; no se proporciona URL directa)
-- Sumas de verificación citadas por el autor: `SHA256SUMS` (dentro del archivo; no se proporciona URL directa)
+- Hugging Face: https://huggingface.co/manateelazycat/GLM-5.3-Flash-TensorFold-Runtime
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

@@ -2,95 +2,82 @@
 
 ## Resumen
 
-`commaai/openpilot_driving_models` es un repositorio de pesos publicado por comma.ai en Hugging Face, distribuido exclusivamente en formato ONNX y con licencia MIT. El repositorio ocupa 0,8 GB y, en el momento de la consulta, registra 0 descargas y 0 likes, con fecha de creación y última actualización el 18 de septiembre de 2026. Por el nombre y el emisor, se corresponde con el ecosistema openpilot, el sistema de asistencia a la conducción de código abierto de comma.ai, si bien la model card publicada está vacía (solo contiene la declaración de licencia), por lo que no hay información oficial sobre arquitectura, entrenamiento o rendimiento.
+`commaai/openpilot_driving_models` es un repositorio de modelos de conduccion publicado por comma.ai en Hugging Face, asociado al proyecto openpilot, el sistema de asistencia a la conduccion de codigo abierto de la compania. A diferencia de los modelos de lenguaje convencionales, estos pesos estan orientados a la percepcion y la prediccion de trayectorias en vehiculos, y se distribuyen en formato ONNX, lo que facilita su ejecucion en entornos de inferencia ligeros y su integracion en dispositivos embebidos.
 
-La relevancia de esta ficha es limitada y hay que ser explícito al respecto: no existe documentación técnica publicada, no se declaran idiomas, ni pipeline, ni parámetros, ni contexto. La única información verificable es el formato (ONNX), la licencia (MIT), el tamaño del repositorio (0,8 GB) y el autor. Cualquier evaluación de capacidades exige inspeccionar directamente los grafos ONNX y los metadatos internos de los ficheros.
+El repositorio tiene un tamano de 14,0 GB y esta publicado bajo licencia MIT, lo que permite uso comercial y modificacion con atribucion. La model card publicada es practicamente vacia: solo declara la licencia, sin describir arquitectura, datos de entrenamiento, contexto ni capacidades. Por tanto, la mayor parte de las especificaciones tecnicas no estan disponibles en la informacion proporcionada.
 
-Se advierte además de que los resultados de búsqueda web asociados a esta consulta no contienen ninguna referencia al modelo: devuelven páginas genéricas de History.com sobre el Día del Trabajo y efemérides, sin relación alguna con comma.ai ni con openpilot. Esa ausencia de cobertura externa refuerza la conclusión de que se trata de un artefacto sin documentación pública ni validación independiente.
+Su relevancia radica en que expone abiertamente los modelos de conduccion de openpilot, un caso poco habitual de pesos de percepcion para automocion con licencia permisiva. No obstante, al carecer de documentacion, cualquier evaluacion rigurosa exige inspeccionar los ficheros ONNX y el codigo del proyecto openpilot.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se declara que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; cuantizaciones adicionales no documentadas) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX (único formato declarado en los tags del repositorio) |
-| Tamano del repositorio | 0,8 GB |
-| Autor | commaai |
-| Fecha de creacion | 2026-09-18 |
-| Ultima actualizacion | 2026-09-18 |
-| Descargas / likes | 0 / 0 |
-| Pipeline declarado | no disponible |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No hay información disponible sobre la arquitectura. La model card no describe el tipo de red (transformer, CNN, híbrida u otra), ni el número de parámetros, ni la composición del dataset de entrenamiento, ni si se emplearon técnicas de ajuste como RLHF, DPO o supervisión por imitación. El único dato estructural cierto es el formato de serialización: ONNX, un formato de grafo de cómputo orientado a inferencia multiplataforma, lo que sugiere un uso de despliegue en producción más que de entrenamiento o investigación.
+No se ha publicado informacion sobre la arquitectura en la model card. El unico dato tecnico disponible es el formato de los pesos: ONNX, un estandar de representacion de grafos de computo pensado para inferencia portable entre frameworks y hardware. El tamano del repositorio, 14,0 GB, sugiere la presencia de varios modelos o variantes dentro del mismo repo, pero no permite deducir el numero de parametros ni la familia arquitectonica.
 
-Tampoco se documenta ninguna innovación técnica (decodificación especulativa, atención lineal, destilación, etc.). Para caracterizar el modelo sería necesario abrir los ficheros `.onnx` y examinar la firma de entradas y salidas, el número y tipo de operadores del grafo y las dimensiones de los tensores. Hasta que eso ocurra, cualquier afirmación sobre su funcionamiento interno sería especulativa.
+Tampoco hay datos sobre volumen de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa. Al tratarse de modelos de conduccion, es razonable esperar entradas de video o imagen y salidas de trayectoria, pero esta afirmacion no se puede confirmar con la informacion proporcionada.
 
 ## Capacidades
 
-No es posible enumerar capacidades verificadas a partir de la información disponible. La model card está vacía y no se declara pipeline de Hugging Face. A continuación se indica qué capacidades quedan sin confirmar y qué se puede afirmar con certeza:
-
-- Generación de texto, razonamiento, código o matemáticas: no disponible; nada indica que sea un modelo de lenguaje.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el campo de idiomas no está informado.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Lo único confirmable: el repositorio contiene pesos en formato ONNX, pensados por tanto para inferencia dentro de un runtime ONNX (ONNX Runtime, TensorRT, etc.).
+- No hay capacidades documentadas en la model card.
+- No se especifica soporte de generacion de texto, razonamiento, codigo ni matematicas.
+- No se documenta tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue.
+- No se documentan modos especiales (thinking mode, vision, audio).
+- Por el contexto del proyecto openpilot, se infiere un uso previsto en percepcion y conduccion asistida, pero sin confirmacion documental.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipótesis de trabajo derivadas del emisor (comma.ai), del ecosistema openpilot y del formato de despliegue, no de documentación oficial. Deben validarse experimentalmente antes de cualquier uso real:
-
-- Percepción y predicción de escena en asistencia a la conducción: si el modelo es un componente de percepción de openpilot, se integraría en la pila de conducción asistida para estimar estado de carril, objetos y trayectoria. El formato ONNX facilita el despliegue en hardware heterogéneo.
-- Investigación académica en conducción autónoma: sirve como artefacto de referencia reproducible (licencia MIT) para comparar arquitecturas de percepción o de política de conducción, siempre que se reconstruya su interfaz de entrada/salida.
-- Integración en simuladores de conducción: un modelo ONNX puede insertarse en simuladores como CARLA o MetaDrive para evaluar comportamiento en escenarios sintéticos antes de probar en vehículo.
-- Prototipado de sistemas de seguridad activa: detección y aviso de colisión o de salida de carril en plataformas embebidas, aprovechando la portabilidad de ONNX.
-- Despliegue en hardware de borde: ONNX Runtime permite ejecutar el modelo en CPU, GPU o aceleradores especializados (NPU, DSP) sin reescribir el código, algo relevante en automoción donde el consumo energético es crítico.
-- Auditoría y análisis de modelos de conducción: al ser un modelo abierto con licencia permisiva, permite inspeccionar el grafo para estudiar decisiones, sesgos de detección y modos de fallo, un requisito habitual en validación de sistemas de seguridad.
-- Docencia en robótica y vehículos autónomos: uso como ejemplo práctico de despliegue de modelos en formato de intercambio, con licencia que no restringe el uso académico ni comercial.
+- Investigacion en conduccion autonoma: el repositorio puede servir para estudiar las salidas de los modelos de openpilot y compararlas con las de otros sistemas, dado que los pesos son publicos y la licencia MIT permite su analisis.
+- Integracion en openpilot: al ser los modelos asociados al proyecto, su uso natural es alimentar el pipeline de asistencia a la conduccion de openpilot en vehiculos compatibles, siempre que se verifique la version y compatibilidad de los ficheros ONNX.
+- Despliegue en hardware embebido: el formato ONNX permite ejecutar los modelos con runtimes como ONNX Runtime en dispositivos de baja potencia, lo que encaja con el hardware de a bordo de un vehiculo.
+- Evaluacion de robustez: investigadores pueden someter los modelos a entradas sinteticas o grabaciones de camara para medir su comportamiento en condiciones adversas, aprovechando la licencia permisiva.
+- Desarrollo de sistemas ADAS propios: un equipo puede usar los pesos como referencia o punto de partida para construir su propio modulo de percepcion, respetando la atribucion de la licencia MIT.
+- Docencia y prototipado: el repositorio permite ilustrar en cursos o proyectos el ciclo completo de un modelo de conduccion, desde la carga del ONNX hasta la interpretacion de salidas, sin coste de licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card no incluye métricas, y los resultados de búsqueda web no contienen ningún material relacionado con el modelo, openpilot o comma.ai. No se dispone por tanto de valores de precisión, latencia, throughput, error de trayectoria ni de ningún otro indicador.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente. Como referencia orientativa, el repositorio completo ocupa 0,8 GB, por lo que los pesos en FP32 podrían ocupar una fracción de esa cifra si el repositorio contiene varios ficheros; esta estimación es una inferencia a partir del tamaño del repo y no un dato publicado.
-- GPU recomendadas: no disponible. Al ser ONNX, puede ejecutarse sobre cualquier backend soportado por el runtime (CUDA, TensorRT, DirectML, ROCm, OpenVINO, etc.).
-- Viabilidad en GPU de consumo: no verificada. Dado el tamaño reducido del repositorio (0,8 GB) es plausible que quepa en GPU de consumo, pero no hay confirmación ni requisitos declarados.
-- Opciones de despliegue: ONNX Runtime es la vía natural; también TensorRT (NVIDIA), OpenVINO (Intel), DirectML (Windows) o cualquier motor compatible con el estándar ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, lo cual es coherente con un modelo que no parece ser de lenguaje.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. Depende del numero de parametros y de la variante ONNX concreta, datos no publicados.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no se puede confirmar; el formato ONNX y el enfoque en hardware de a bordo sugieren que podria ejecutarse en aceleradores modestos, pero no hay datos.
+- Opciones de despliegue: ONNX Runtime es la opcion natural dado el formato de los pesos; otras opciones como TensorRT o vLLM no estan documentadas para este repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| commaai/openpilot_driving_models | no disponible | no disponible | MIT | ONNX | Hugging Face |
+| Alternativas de conduccion open source | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se ha identificado en la información proporcionada ningún modelo comparable: no hay datos de arquitectura, tamaño o dominio funcional que permitan establecer una categoría de comparación fiable. Alternativas del ámbito de la conducción asistida (pilas propietarias de fabricantes, modelos de percepción académicos) no son comparables sin conocer antes las entradas, salidas y métricas de este repositorio.
+No se dispone de informacion suficiente para establecer una comparativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card está vacía y no hay ficha técnica, paper ni blog asociado que describa el modelo.
-- Cero validación externa: 0 descargas y 0 likes en el momento de la consulta, sin resultados relevantes en búsqueda web, lo que impide contrastar su comportamiento con terceros.
-- Riesgo alto de interpretación errónea: sin conocer entradas y salidas, es imposible determinar qué problema resuelve realmente el modelo.
-- Sesgos conocidos: no disponible; no se puede evaluar el sesgo sin conocer los datos de entrenamiento.
-- Riesgo de alucinación: no aplicable o no evaluable según el tipo de modelo, que no está declarado.
-- Limitaciones de contexto e idioma: no disponible.
-- Licencia: MIT, permisiva y compatible con uso comercial, pero la licencia no cubre responsabilidades derivadas de un uso en seguridad crítica. Cualquier aplicación en vehículos reales exige validación funcional y de seguridad independiente (por ejemplo, conforme a ISO 26262), que este repositorio no aporta.
-- Uso en producción: desaconsejado sin una auditoría previa del grafo ONNX, pruebas de latencia en el hardware objetivo y verificación de que los pesos corresponden a la versión esperada de openpilot.
-- Fechas del repositorio: la creación y la actualización se registran el 18 de septiembre de 2026, con apenas seis minutos de diferencia entre ambas, lo que sugiere una subida única sin mantenimiento posterior visible.
+- La model card no documenta sesgos conocidos, pero al ser un modelo de percepcion entrenado con datos de conduccion, puede heredar sesgos de las condiciones geograficas y de iluminacion presentes en su dataset, dato no confirmado.
+- Riesgo de alucinacion no aplicable en el sentido de los modelos de lenguaje, pero si existe riesgo de predicciones erroneas de trayectoria o deteccion fallida, sin que haya metricas publicadas para cuantificarlo.
+- No hay informacion sobre limitaciones de contexto ni de idioma.
+- La licencia MIT permite uso comercial, pero el uso de un modelo de conduccion en produccion conlleva requisitos regulatorios y de seguridad que la licencia no cubre.
+- Ausencia total de documentacion: no se puede verificar la version, el proposito exacto de cada fichero ONNX ni los requisitos de entrada y salida sin inspeccionar el repositorio.
+- El repositorio tiene 0 descargas registradas, lo que no permite inferir validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/commaai/openpilot_driving_models
-- Repositorio del proyecto openpilot (enlace general del ecosistema, no aportado por la model card ni por la búsqueda web): https://github.com/commaai/openpilot
-- Sitio oficial de comma.ai (enlace general, no confirmado en la búsqueda): https://comma.ai
-- Papers, blogs, demos o documentación técnica específica de este repositorio: no disponible. Los resultados de búsqueda web recibidos no contenían ninguna referencia relevante al modelo.
+- Repositorio openpilot (proyecto asociado): https://github.com/commaai/openpilot
+- Web de comma.ai: https://comma.ai

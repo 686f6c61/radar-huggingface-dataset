@@ -2,101 +2,98 @@
 
 ## Resumen
 
-Qwen3-0.6B-isa-lm es una conversión cuantizada del modelo Qwen3-0.6B de Alibaba Qwen, publicada por jonpark0 para el runtime isa-lm, una implementación en C11 sin dependencias que ejecuta modelos de lenguaje en CPU sin necesidad de GPU. El paquete incluye tres variantes de pesos en formato propietario `.mlb` (Q4_0, Q4_0 mixta con capas sensibles en Q8_0 y Q8_0 completa) más un tokenizador en formato `.mlt`, todo derivado de los safetensors originales mediante las herramientas de conversión de isa-lm 0.5.0.
+Qwen3-0.6B-isa-lm es una conversión cuantizada del modelo Qwen3-0.6B de Alibaba Qwen, publicada por el desarrollador jonpark0 para el runtime Krafla, un motor de inferencia en C11 sin dependencias externas orientado exclusivamente a CPU. El modelo no introduce pesos nuevos ni reentrenamiento: se trata de los mismos parámetros del Qwen3-0.6B original convertidos a formatos INT4 e INT8 (Q4_0, Q8_0 y una variante mixta) empaquetados en archivos con extensión `.mlb`, legibles únicamente por el runtime Krafla.
 
-El modelo base es un transformer denso de 0,6 mil millones de parámetros con 4096 posiciones de contexto, pensado para generación de texto y razonamiento ligero. La propuesta de esta conversión no es mejorar el modelo, sino hacerlo desplegable en entornos sin acelerador: el binario Q4_0 ocupa 320 MiB y alcanza 343 tok/s en prefill y 80,6 tok/s en decodificación sobre un Xeon Platinum 8573C con 4 hilos y build AVX2, según las mediciones del autor.
+La relevancia de esta ficha es acotada pero específica: permite ejecutar un modelo de la familia Qwen3 en hardware sin GPU, desde servidores x86-64 con SSE2 hasta ARMv7 con NEON, pasando por AVX-512 VNNI, i8mm y SVE. El repositorio ocupa 2,9 GB e incluye tres variantes de pesos más el tokenizador convertido, con métricas de perplejidad y velocidad medidas por el autor sobre un runner de GitHub con CPU Intel Xeon Platinum 8370C a 2,80 GHz y 4 hilos.
 
-Es relevante para quienes necesitan inferencia local en CPU con huella mínima de memoria, soporte multiarquitectura (x86-64 desde SSE2 hasta AVX-512 VNNI, ARM desde ARMv7 NEON hasta i8mm y SVE) y sin cadena de dependencias de Python ni CUDA. La licencia Apache 2.0 del modelo original se mantiene.
+El Qwen3-0.6B subyacente es un transformer denso de 0,6 mil millones de parámetros con 40.960 posiciones de contexto registradas en los archivos, licencia Apache 2.0 y soporte de modo thinking mediante etiquetas think. Esta conversión hereda esas capacidades, aunque la model card no documenta idiomas soportados ni evaluación de calidad más allá de la perplejidad en wikitext-2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3-0.6B); runtime isa-lm en C11 |
-| Parametros totales | 0,6 mil millones (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 posiciones |
-| Tipos de cuantizacion | Q4_0 (4,5 bits/peso), Q4_0 mixta con `emb,v,o,down` en Q8_0, Q8_0 (8,5 bits/peso); escalas f16 por bloque de 32 pesos |
-| Idiomas soportados | no disponible (heredados del modelo base Qwen3-0.6B) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.mlb` (formato propietario de isa-lm); tokenizador `.mlt` |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-0.6B); runtime de inferencia Krafla en C11 |
+| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 40.960 posiciones registradas en los archivos; por defecto 4.096 en `ml_run` y `ml_server`, ampliable con `--ctx N` |
+| Tipos de cuantizacion | Q4_0 (4 bits por matriz), Q4_0 mixta (Q4_0 con `emb`, `v`, `o`, `down` en Q8_0), Q8_0 (8 bits por matriz); escalas f16 por bloque de 32 pesos (4,5 y 8,5 bits por peso) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (la del modelo original) |
+| Formato de pesos | `.mlb` (formato propietario de Krafla) más `tokenizer.mlt`; no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-0.6B, un transformer denso decoder-only de la familia Qwen3. Esta publicación no entrena ni afina el modelo: únicamente convierte los safetensors originales a los formatos de isa-lm mediante `tools/convert.py`, fijando `--max-seq 4096`. No se aporta información sobre el corpus de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card original de Qwen, no incluida aquí.
+La arquitectura es la del Qwen3-0.6B original, un transformer denso decoder-only de 0,6 mil millones de parámetros. Esta publicación no entrena ni ajusta el modelo: el proceso documentado consiste en ejecutar `tools/convert.py` sobre los safetensors de Qwen/Qwen3-0.6B con Krafla 0.8.0 (commit `0b527a0`, 3 de noviembre de 2026) para producir los archivos cuantizados, y `tools/convert_tokenizer.py` para convertir el `tokenizer.json` a formato `.mlt`. No hay información sobre datos de entrenamiento, número de tokens, composición del corpus ni etapas de RLHF o DPO en la información proporcionada.
 
-La innovación técnica está en el runtime y en el esquema de cuantización. isa-lm implementa kernels de decodificación para un espectro amplio de extensiones SIMD (SSE2, AVX2, AVX-512 VNNI en x86-64; NEON, i8mm y SVE en ARM), selecciona automáticamente el build más rápido que soporte la CPU y no requiere GPU. Q4_0 y Q8_0 usan una escala f16 por cada bloque de 32 pesos, lo que da 4,5 y 8,5 bits efectivos por peso respectivamente. La variante mixta mantiene en Q8_0 las matrices de embedding, proyección de valor, proyección de salida y down-projection de las MLP, que son las más sensibles a la cuantización agresiva.
+La innovación técnica está en el runtime, no en los pesos. Krafla es un motor de inferencia en C11 sin dependencias que compila rutas SIMD específicas según la ISA detectada: SSE2 hasta AVX-512 VNNI en x86-64, y ARMv7 NEON hasta i8mm y SVE en ARM. La cuantización Q4_0 y Q8_0 usa una escala f16 por cada bloque de 32 pesos, lo que equivale a 4,5 y 8,5 bits efectivos por peso respectivamente. La variante mixta mantiene en Q8_0 las matrices de embedding, proyección de valor, proyección de salida y proyección down, lo que reduce la perplejidad de 31,70 a 28,81 a costa de aumentar el tamaño de 320 MiB a 478 MiB.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con modo de razonamiento (`<think>`) y directiva `/no_think` para desactivarlo, tal como se muestra en el ejemplo de la model card.
-- Razonamiento de un solo turno y conversación multi-turno mediante la plantilla ChatML (`--chat chatml`).
-- Generación de código y matemáticas básicas, heredadas de las capacidades del modelo base Qwen3-0.6B (no verificadas con benchmarks en esta publicación).
-- Inferencia puramente en CPU sin dependencias externas, con binarios para Linux x86-64, AArch64, ARMv7 y Windows x86-64.
-- Selección automática de build SIMD en tiempo de ejecución según las extensiones disponibles en el procesador.
-- Soporte de cuantización mixta configurable por nombre de tensor (embeddings, atenciones, MLP).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni multimodalidad en esta model card.
+- Generación de texto autoregresiva en modo chat, con plantilla ChatML (`--chat chatml`).
+- Modo thinking heredado de Qwen3: el ejemplo de la model card muestra la generación de etiquetas think vacías cuando se solicita `/no_think`.
+- Razonamiento básico y respuesta a preguntas factuales simples, como el ejemplo del capital de Francia.
+- Servicio compatible con la API de OpenAI mediante `ml_server`, expuesto en `http://127.0.0.1:8080/v1`.
+- Inferencia exclusiva en CPU, sin requisito de GPU ni de bibliotecas de aceleración propietarias.
+- Ejecución multiplataforma: Linux x86-64, AArch64, ARMv7 y Windows x86-64.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni multilingüismo en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en servidores sin GPU: el binario Q4_0 de 320 MiB permite servir Qwen3-0.6B en máquinas virtuales o contenedores sin acelerador, con 80,6 tok/s de decodificación en un Xeon de 4 hilos.
-- Aplicaciones de escritorio y CLI: el runtime es un ejecutable único (`ml_run`) sin Python ni CUDA, adecuado para integrar un asistente de texto en herramientas de línea de comandos o aplicaciones nativas.
-- Entornos embebidos y ARM: los builds para ARMv7 NEON, AArch64, i8mm y SVE permiten ejecutar el modelo en placas SBC y dispositivos ARM modernos donde no hay GPU disponible.
-- Clasificación y extracción de texto por lotes: con 4096 tokens de contexto y prefill de 343 tok/s, es viable procesar documentos cortos en pipelines offline de etiquetado, resumen o extracción de entidades.
-- Prototipado y evaluación de cuantizaciones: las tres variantes (Q4_0, mixta, Q8_0) con perplejidad publicada sobre wikitext-2 permiten medir el compromiso entre tamaño y calidad antes de fijar una configuración en producción.
-- Pruebas de humo en CI: el reducido tamaño del repo (1,5 GB) y del binario Q4_0 (320 MiB) facilitan incluirlo en tests de integración que validen pipelines de inferencia sin depender de hardware especializado.
-- Chat de bajo consumo en el borde: con `/no_think` se evita el coste de tokens de razonamiento, útil en asistentes con latencia estricta sobre CPU.
+- Despliegue en entornos sin GPU: el modelo corre en servidores x86-64 con SSE2 o en dispositivos ARMv7 con NEON, lo que permite integrar generación de texto en infraestructura de bajo coste o en hardware embebido donde no hay acelerador disponible.
+- Prototipado local en estaciones de trabajo: con 320 MiB para la variante Q4_0, el modelo cabe holgadamente en RAM y permite iterar sobre prompts y plantillas sin aprovisionar instancias con GPU.
+- Servicio de chat interno con API compatible con OpenAI: `ml_server` expone un endpoint `/v1` que permite apuntar clientes existentes al runtime local sin cambiar el código de integración.
+- Pruebas de regresión de pipelines de inferencia: las tres variantes con perplejidad medida y hashes SHA-256 publicados sirven como referencia reproducible para validar conversiones y comparar precisiones.
+- Evaluación de runtimes alternativos: útil para comparar el rendimiento de Krafla frente a llama.cpp en el mismo modelo y hardware, según la documentación de benchmarks del propio proyecto.
+- Generación de texto de baja latencia en CPU para tareas acotadas: con 65,6 tok/s de decodificación en la variante Q4_0 sobre 4 hilos, es viable para respuestas cortas en asistentes de documentación o resúmenes breves.
+- Educación y experimentación con cuantización: el repositorio documenta los comandos exactos de conversión, lo que facilita reproducir el proceso y estudiar el impacto de Q4_0 frente a Q8_0 en perplejidad.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, medidos en un GitHub runner con Intel Xeon Platinum 8573C a 4 hilos y build AVX2 de isa-lm:
+El autor publica perplejidad en wikitext-2 (4 fragmentos de 512 tokens) y velocidad con `ml_bench -n 128` (128 tokens de prompt y 128 decodificados) sobre un Intel Xeon Platinum 8370C a 2,80 GHz con 4 hilos y build `avx2`.
 
-| Fichero | Pesos | Tamano | Perplejidad (wikitext-2) | Prefill (tok/s) | Decode (tok/s) |
-|---|---|---|---|---|---|
-| `Qwen3-0.6B-Q4_0.mlb` | Q4_0 en todas las matrices | 320 MiB | 31,70 | 343 | 80,6 |
-| `Qwen3-0.6B-Q4_0-mixed.mlb` | Q4_0 con `emb,v,o,down` en Q8_0 | 478 MiB | 28,81 | 286 | 53,9 |
-| `Qwen3-0.6B-Q8_0.mlb` | Q8_0 en todas las matrices | 604 MiB | 27,89 | 228 | 42,9 |
+| Archivo | Pesos | Tamano | Perplejidad | Prefill (tok/s) | Decode (tok/s) |
+|---|---|---:|---:|---:|---:|
+| `Qwen3-0.6B-Q4_0.mlb` | Q4_0 en todas las matrices | 320 MiB | 31,70 | 273 | 65,6 |
+| `Qwen3-0.6B-Q4_0-mixed.mlb` | Q4_0 con `emb,v,o,down` en Q8_0 | 478 MiB | 28,81 | 228 | 49,2 |
+| `Qwen3-0.6B-Q8_0.mlb` | Q8_0 en todas las matrices | 604 MiB | 27,89 | 185 | 40,4 |
 
-Metodología: perplejidad sobre el test set de wikitext-2 con 4 chunks de 512 tokens (`tools/perplexity.py --ctx 512 --chunks 4`); velocidad con `ml_bench -n 128`, 128 tokens de prompt y 128 tokens decodificados. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. La perplejidad solo es comparable entre archivos del mismo modelo, según advierte el autor.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica, el modelo se ejecuta en CPU y RAM del sistema. Huella aproximada de pesos: 320 MiB (Q4_0), 478 MiB (Q4_0 mixta) y 604 MiB (Q8_0), más overhead de runtime y caché KV para 4096 posiciones.
-- GPU: no requiere GPU; no se documenta backend CUDA, ROCm ni Metal.
-- CPU x86-64: desde SSE2 hasta AVX-512 VNNI; las mediciones publicadas usan AVX2 con 4 hilos.
-- CPU ARM: desde ARMv7 NEON hasta AArch64 con i8mm y SVE.
-- Cabe en cualquier equipo de consumo con al menos ~1 GB de RAM libre para la variante Q4_0; no se especifican mínimos oficiales.
-- Despliegue: exclusivamente mediante el runtime isa-lm (versión 0.5.0 o posterior), con binarios `ml_run` para Linux x86-64, AArch64, ARMv7 y Windows x86-64. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.mlb` es propietario.
-- Latencia y throughput: 343 tok/s de prefill y 80,6 tok/s de decode para Q4_0 en el hardware de referencia; 286/53,9 para la mixta y 228/42,9 para Q8_0.
+- VRAM: no aplica; la inferencia es exclusivamente en CPU. El requisito es RAM: aproximadamente 320 MiB (Q4_0), 478 MiB (Q4_0 mixta) o 604 MiB (Q8_0) para los pesos, más la caché KV cuyo tamaño depende de `--ctx N`.
+- GPU recomendadas: ninguna; el runtime no usa GPU.
+- CPU compatibles: x86-64 desde SSE2 hasta AVX-512 VNNI; ARMv7 con NEON hasta i8mm y SVE; también Windows x86-64.
+- Cabe en cualquier equipo de consumo: un Raspberry Pi de clase ARMv7 o superior, mini-PC x86-64 o portátil convencional son suficientes en términos de memoria.
+- Opciones de despliegue: binarios `ml_run` (CLI) y `ml_server` (API compatible con OpenAI) de las releases de Krafla, versión 0.8.0 o posterior. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con estos archivos `.mlb`.
+- Latencia y throughput: 273 tok/s de prefill y 65,6 tok/s de decode en Q4_0 con 4 hilos sobre Xeon Platinum 8370C; 185 y 40,4 tok/s respectivamente en Q8_0. Son cifras de referencia del autor y variarán según CPU e ISA disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-0.6B-isa-lm (esta ficha) | 0,6 B | 4096 | `.mlb` / isa-lm (CPU) | Apache 2.0 | Cuantización Q4_0/Q8_0, perplejidad publicada en wikitext-2 |
-| Qwen/Qwen3-0.6B (original) | 0,6 B | no disponible en esta ficha | safetensors / transformers, vLLM, etc. | Apache 2.0 | Pesos sin cuantizar, requiere framework Python o GPU |
-| Conversiones GGUF de Qwen3-0.6B (p. ej. para llama.cpp) | 0,6 B | no disponible en esta ficha | GGUF / llama.cpp, Ollama | Apache 2.0 | Ecosistema más amplio y soporte de GPU; no comparable en métricas con los datos disponibles |
+| Qwen3-0.6B-isa-lm (esta ficha) | 0,6 B | 40.960 (4.096 por defecto en el runtime) | `.mlb` para Krafla | Apache 2.0 | Hugging Face, 0 descargas |
+| Qwen/Qwen3-0.6B (original) | 0,6 B | 40.960 | safetensors | Apache 2.0 | Hugging Face, ampliamente distribuido |
+| Conversiones GGUF de Qwen3-0.6B para llama.cpp | 0,6 B | 40.960 | GGUF (Q4_0, Q8_0, etc.) | Apache 2.0 | Hugging Face, ecosistema amplio |
 
-No se dispone de datos de benchmarks comunes que permitan una comparación cuantitativa de calidad frente a otras cuantizaciones del mismo modelo base.
+La diferencia frente al original y frente a las conversiones GGUF no está en el modelo sino en el runtime: Krafla es un motor propio sin dependencias, mientras que GGUF se ejecuta en llama.cpp y derivados. No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento de esta conversión con las alternativas; la única métrica publicada es la perplejidad en wikitext-2, no comparable entre modelos distintos según el propio autor.
 
 ## Limitaciones y advertencias
 
-- Modelo de 0,6 B parámetros: capacidad de razonamiento y conocimiento factual limitada; alta probabilidad de alucinación en preguntas abiertas o especializadas.
-- La perplejidad en wikitext-2 empeora de 27,89 (Q8_0) a 31,70 (Q4_0), una degradación medible que conviene evaluar por tarea antes de elegir la variante más agresiva.
-- Solo se documentan 4096 posiciones de contexto; no se ha validado el comportamiento más allá de esa longitud.
-- No hay información sobre idiomas soportados en esta publicación; las capacidades multilingües dependen del modelo base y no están verificadas aquí.
-- El formato `.mlb` es propietario de isa-lm: no se puede cargar en llama.cpp, vLLM, Ollama, TGI ni en el ecosistema transformers sin reconvertir desde los safetensors originales.
-- El runtime está en versión 0.5.0 (commit `793026f`) y el proyecto tiene un solo mantenedor; la madurez y el soporte a largo plazo no están garantizados.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria independiente de las métricas publicadas.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, se recomienda revisar los términos del modelo base Qwen3-0.6B y las obligaciones de atribución.
-- En producción conviene fijar el build SIMD y el número de hilos, ya que el rendimiento depende fuertemente de las extensiones de la CPU anfitriona.
+- El formato `.mlb` es propietario de Krafla: los archivos no se pueden cargar en llama.cpp, vLLM, Ollama, TGI ni transformers sin reconvertir desde el modelo base.
+- La model card no documenta sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas; al heredar el comportamiento de Qwen3-0.6B, cabe esperar las limitaciones típicas de un modelo de 0,6 B, pero no hay evaluación publicada que lo respalde.
+- La perplejidad en wikitext-2 aumenta de 27,89 (Q8_0) a 31,70 (Q4_0), una degradación medible que conviene tener en cuenta si la tarea es sensible a la precisión.
+- El contexto por defecto es de 4.096 posiciones; usar las 40.960 completas requiere pasar `--ctx N` y aumenta proporcionalmente el tamaño de la caché KV y el consumo de RAM.
+- El repositorio registra 0 descargas y 0 likes, y fue creado en noviembre de 2026; no hay evidencia de uso en producción ni de validación independiente.
+- La licencia Apache 2.0 permite uso comercial, pero se aplica al modelo original; conviene verificar la licencia de los binarios de Krafla por separado, ya que la model card no la detalla.
+- Las cifras de velocidad proceden de un único hardware (Xeon Platinum 8370C, 4 hilos, build `avx2`) y no se extrapolan a otras CPU o configuraciones de hilos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jonpark0/Qwen3-0.6B-isa-lm
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio isa-lm: https://github.com/JonPark0/isa-lm
-- Releases de isa-lm: https://github.com/JonPark0/isa-lm/releases
-- Guía de usuario (formatos Q8/Q4/mixto): https://github.com/JonPark0/isa-lm/blob/main/docs/user-guide.md#q8-q4-or-mixed
-- Comparativa con llama.cpp: https://github.com/JonPark0/isa-lm/blob/main/docs/benchmarks.md
-- Commit de conversión: https://github.com/JonPark0/isa-lm/commit/793026fc45e780f03413f261193c715bfb6466eb
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Repositorio de Krafla: https://github.com/JonPark0/krafla
+- Releases de Krafla: https://github.com/JonPark0/krafla/releases
+- Guía de usuario de Krafla: https://github.com/JonPark0/krafla/blob/main/docs/user-guide.md
+- Benchmarks y comparación con llama.cpp: https://github.com/JonPark0/krafla/blob/main/docs/benchmarks.md
+- Commit de conversión: https://github.com/JonPark0/krafla/commit/0b527a04aebd4234ed3c2197bfbb0248a1628ac7

@@ -5,7 +5,7 @@
   "author": "fastforks",
   "url": "https://huggingface.co/fastforks/insid3",
   "created_at": "2026-11-15T21:15:04.000Z",
-  "updated_at": "2026-12-02T14:09:07.000Z",
+  "updated_at": "2026-12-07T13:26:15.000Z",
   "license": "dinov3-license",
   "license_family": "unknown",
   "pipeline_tag": "mask-generation",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "fastforks",
+    "insid3",
     "promptable_segmentation",
     "segment-anything",
     "promptable-segmentation",
@@ -24,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

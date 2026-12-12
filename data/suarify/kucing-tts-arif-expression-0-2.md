@@ -2,83 +2,84 @@
 
 ## Resumen
 
-Kucing TTS — Arif Expression 0.2 es un modelo de síntesis de voz (text-to-speech) en malayo desarrollado por Suarify, publicado bajo licencia Apache-2.0. Se trata de un modelo compacto orientado a la generación de audio con control de expresividad mediante etiquetas de estilo y de evento insertadas en el texto de entrada. El modelo forma parte del ecosistema Kucing TTS y se distribuye en formato ONNX cuantizado con un tamaño de 8,46 MB, lo que lo hace extremadamente ligero para despliegue en entornos con recursos limitados, incluidos navegadores mediante WebGPU.
+Kucing TTS: Arif Expression 0.2 es un modelo de síntesis de voz (text-to-speech) en malayo desarrollado por Suarify, distribuido en formato ONNX con un tamaño de 8,46 MB. Forma parte de la familia Kucing TTS y se centra en la variante de voz "Arif" con etiquetas de expresión que modifican el tono, el volumen y la velocidad del habla antes del vocoder. No es un modelo de lenguaje generativo ni un transformer de gran escala: es un sistema TTS compacto orientado a la inferencia ligera, probablemente en navegador o en dispositivos con recursos limitados.
 
-La versión 0.2 no introduce cambios en los pesos respecto a la 0.1: la actualización se centra en hacer el grafo ONNX compatible con WebGPU, eliminando operaciones en float64 y acotando los límites de los slices de int64. El modelo está especializado exclusivamente en malayo (`ms`) y su función principal es la conversión de texto a voz con matices emocionales, un nicho poco cubierto por los modelos TTS multilingües de gran tamaño.
+El modelo resuelve la necesidad de generar voz sintética en malayo con control estilístico básico mediante etiquetas textuales entre corchetes. Las etiquetas de estilo (`[sedih]`, `[gembira]`, `[marah]`, etc.) aplican multiplicadores fijos de prosodia, mientras que las etiquetas de evento (`[ketawa]`, `[hela]`, `[nangis]`, `[tercungap]`) insertan clips cortos con la voz de Arif. La versión 0.2 mantiene los pesos de la 0.1 pero introduce un grafo compatible con WebGPU.
 
-Su relevancia radica en la combinación de un tamaño mínimo, licencia permisiva y control expresivo explícito mediante etiquetas, lo que permite integrarlo en aplicaciones de asistencia por voz, narración o agentes conversacionales en malayo sin depender de infraestructura de GPU dedicada.
+Es relevante ahora por su licencia Apache-2.0, su tamaño reducido y su despliegue vía ONNX, lo que facilita integrarlo en aplicaciones web y prototipos sin infraestructura GPU dedicada. No obstante, la información pública es escasa: no se han publicado métricas de calidad (CER ni puntuaciones de escucha) para las variantes de expresión.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS basado en StyleTTS 2, segun tag `style_text_to_speech_2`) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | TTS estilo StyleTTS 2 (según tag `style_text_to_speech_2`); detalles no disponibles |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX cuantizado (`model_quantized.onnx`) |
-| Idiomas soportados | malayo (`ms`) |
+| Tipos de cuantización | modelo ONNX cuantizado (`onnx/model_quantized.onnx`) |
+| Idiomas soportados | malayo (ms) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (cuantizado) |
+| Formato de pesos | ONNX (8.462.021 bytes, 8,46 MB) |
 
 ## Arquitectura y entrenamiento
 
-La model card etiqueta el modelo con `style_text_to_speech_2`, lo que sugiere una arquitectura derivada de StyleTTS 2, un sistema TTS que separa la generación de estilo (prosodia, F0, energía) de la síntesis acústica y la vocoderización. Según la descripción del autor, las etiquetas de estilo modifican F0, velocidad y energía antes del vocoder, mientras que las etiquetas de evento insertan clips cortos pregenerados con la voz de Arif. El pipeline completo se ejecuta a través de la librería `kucing`, que carga el archivo ONNX cuantizado.
+La model card etiqueta el modelo como `style_text_to_speech_2`, lo que sugiere una arquitectura inspirada en StyleTTS 2, un sistema TTS de dos etapas con modelado de estilo y vocoder. Sin embargo, no se proporcionan detalles sobre el backbone, el vocoder, la composición del dataset ni el número de horas de audio empleadas en el entrenamiento. Tampoco se documenta si hubo ajuste fino con datos expresivos o si las etiquetas de estilo se implementan como post-procesado determinista.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino con preferencias. La versión 0.2 mantiene los pesos idénticos a la 0.1 y solo modifica el grafo exportado a ONNX para garantizar compatibilidad con WebGPU: se eliminan operaciones en float64 y se acotan los índices de los slices de int64. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+La innovación declarada en la versión 0.2 es un grafo "WebGPU-safe", es decir, compatible con ejecución en WebGPU, manteniendo los pesos idénticos a la versión 0.1. Las etiquetas de estilo no representan emoción actuada, sino multiplicadores fijos de pitch, loudness y velocidad aplicados antes del vocoder; las etiquetas de evento insertan clips pregrabados o sintetizados con la voz de Arif. No se dispone de información sobre RLHF, DPO ni datos de entrenamiento.
 
 ## Capacidades
 
-- Síntesis de voz en malayo a partir de texto plano.
-- Control expresivo mediante etiquetas de estilo: `[sedih]` (triste), `[gembira]` (feliz), `[marah]` (enfadado), `[takut]` (miedo), `[terkejut]` (sorpresa), `[tenang]` (calma), `[keliru]`/`[bingung]` (confusión), `[kecewa]` (decepción), `[penat]` (cansancio).
-- Inserción de eventos sonoros vocales: `[ketawa]` (risa), `[hela]` (suspiro), `[nangis]` (llanto), `[tercungap]` (jadeo).
-- Modificación de F0, velocidad y energía según la etiqueta de estilo antes de la vocoderización.
-- Ejecución en navegador mediante WebGPU gracias al grafo ONNX adaptado.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente TTS.
-- No dispone de capacidades multimodales de entrada (solo texto) ni de clonación de voz documentada.
+- Síntesis de voz en malayo a partir de texto con una voz concreta ("Arif").
+- Control de estilo mediante etiquetas de expresión: `[sedih]`, `[gembira]`, `[marah]`, `[takut]`, `[terkejut]`, `[tenang]`, `[keliru]`/`[bingung]`, `[kecewa]`, `[penat]`.
+- Inserción de eventos sonoros con la voz de Arif: `[ketawa]`, `[hela]`, `[nangis]`, `[tercungap]`.
+- Inferencia vía ONNX, con grafo compatible con WebGPU en la versión 0.2.
+- Uso mediante la librería `kucing` (`from kucing import Kucing`).
+- No dispone de tool calling, razonamiento multi-paso, visión, audio de entrada ni capacidades de agente.
+- Capacidad multilingüe limitada al malayo.
 
 ## Casos de uso
 
-- Asistentes de voz en malayo para aplicaciones móviles: el modelo puede generar respuestas habladas con matices emocionales (`[tenang]`, `[gembira]`) en tiempo real gracias a su tamaño de 8,46 MB y su ejecución ONNX.
-- Narración de audiolibros y contenido editorial: la inserción de etiquetas de estilo permite dar entonación variable a párrafos largos y añadir eventos como `[ketawa]` o `[hela]` en diálogos.
-- Sistemas de atención al cliente automatizada en malayo: integrado en un pipeline de IVR o chatbot, puede reproducir respuestas con tono empático (`[sedih]`, `[tenang]`) para mejorar la percepción del usuario.
-- Contenido para redes sociales y vídeos cortos: generación rápida de locuciones con expresividad marcada sin necesidad de estudio de grabación.
-- Videojuegos y experiencias interactivas: diálogos de personajes no jugadores (NPC) con estados emocionales dinámicos seleccionados por el motor del juego mediante etiquetas.
-- Accesibilidad: lectura de texto en voz alta para usuarios con discapacidad visual en aplicaciones malayas, con control de tono para distintos contextos (noticias, alertas, instrucciones).
-- Prototipado de interfaces de voz: al ser un modelo ligero y con licencia Apache-2.0, permite iterar rápidamente en el diseño de experiencias conversacionales sin coste de infraestructura.
+- Síntesis de voz para aplicaciones web: el modelo ONNX de 8,46 MB puede ejecutarse en el navegador con WebGPU, generando audio en malayo sin enviar texto a un servidor.
+- Prototipado de asistentes conversacionales en malayo: permite generar respuestas habladas con matices prosódicos básicos mediante etiquetas de estilo, útil para validar experiencias de voz antes de invertir en un TTS de mayor calidad.
+- Audiolibros y contenido narrado breve: las etiquetas de estilo permiten alternar tono triste, alegre o calmado en fragmentos concretos, aunque sin actuación emocional real.
+- Contenido educativo o de divulgación: inserción de eventos como `[ketawa]` o `[hela]` para dar naturalidad a diálogos y ejemplos.
+- Pruebas de accesibilidad y lectura en voz alta: integración en lectores de pantalla o herramientas de lectura para usuarios de malayo, con un coste computacional mínimo.
+- Demos y pruebas de concepto de TTS con control de estilo: útil para investigar la percepción de etiquetas prosódicas fijas frente a modelos con emoción aprendida.
+- Generación de audio sintético para prototipos de videojuegos o chatbots: clips cortos con voz consistente y licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se ha publicado CER ni puntuación de escucha para las variantes de expresión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el archivo ONNX cuantizado ocupa 8,46 MB y el grafo es compatible con ejecución en CPU y WebGPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Para ejecución en navegador se recomienda un dispositivo con soporte WebGPU (Chrome/Edge recientes).
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090) e incluso en dispositivos móviles con WebGPU.
-- Opciones de despliegue: ONNX Runtime (CPU o WebGPU), librería `kucing` (Python), integración en navegador mediante WebGPU. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada; el tamaño reducido sugiere latencias bajas en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB; el modelo ONNX pesa 8,46 MB, por lo que la memoria necesaria es mínima.
+- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. Para WebGPU, cualquier GPU integrada o dedicada compatible con el estándar es suficiente.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos móviles y navegadores.
+- Opciones de despliegue: ONNX Runtime (CPU o WebGPU), librería `kucing`, integración web vía WebGPU/WebAssembly.
+- Latencia y throughput estimados: no disponibles; al ser un modelo de 8,46 MB, se espera latencia baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Tamaño |
+| Modelo | Parámetros | Contexto | Idioma | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| Kucing TTS Arif Expression 0.2 | no disponible | no disponible | ms | Apache-2.0 | ONNX | 8,46 MB |
-| XTTS-v2 (Coqui) | ~467 M | no aplica | multilingüe (17) | CPML (no comercial) | PyTorch | ~1,8 GB |
-| Piper TTS | variable (5-20 M) | no aplica | multilingüe | MIT | ONNX | 20-60 MB |
-| StyleTTS 2 | ~50 M (estimado) | no aplica | inglés principalmente | MIT | PyTorch | ~200 MB |
+| Kucing TTS Arif Expression 0.2 | no disponible (ONNX 8,46 MB) | no disponible | ms | Apache-2.0 | ONNX | TTS con etiquetas de estilo y eventos |
+| StyleTTS 2 | no disponible | no disponible | inglés principalmente | MIT (según implementación original) | PyTorch | Referencia arquitectónica; no específico de malayo |
+| Piper TTS | modelos de decenas de MB | no disponible | múltiples | MIT | ONNX | TTS ligero para CPU; sin etiquetas de estilo equivalentes |
+| Coqui TTS (variantes) | variable | no disponible | múltiples | MPL-2.0 / otras | PyTorch | Suite TTS generalista; modelos malayos limitados |
 
-La comparativa se basa en características públicas de modelos TTS de propósito general; no se dispone de datos de rendimiento comparativo (MOS, similitud de hablante) para Kucing TTS Arif Expression. Frente a XTTS-v2, Kucing TTS es mucho más ligero y con licencia permisiva, pero limitado al malayo y sin clonación de voz documentada. Frente a Piper, ofrece control expresivo por etiquetas, una funcionalidad que Piper no incluye de serie.
+La comparación es aproximada: no se dispone de datos de rendimiento comparables ni de una evaluación objetiva de calidad para el modelo de Suarify.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta malayo (`ms`); no se ha validado para otros idiomas y probablemente produzca resultados deficientes fuera de él.
-- No se documentan sesgos específicos, pero al ser un modelo entrenado con datos no especificados, puede reflejar sesgos prosódicos o de pronunciación del corpus utilizado.
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero la síntesis puede producir artefactos acústicos o pronunciaciones incorrectas en palabras fuera del vocabulario de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no proporciona garantías sobre la calidad o idoneidad para producción.
-- Las etiquetas de evento insertan clips pregrabados de la voz de Arif, lo que puede generar discontinuidades tímbricas si no se gestionan adecuadamente.
-- No se dispone de información sobre el proceso de entrenamiento, lo que dificulta evaluar la robustez ante entradas ruidosas o dominios especializados.
-- El modelo está marcado como "independent Suarify model", sin relación con otros modelos Kucing TTS, lo que limita la comparabilidad.
+- No se han publicado métricas de calidad (CER, MOS) para esta variante de expresión, por lo que la calidad percibida no está validada públicamente.
+- Las etiquetas de estilo aplican multiplicadores fijos de prosodia; no representan emoción actuada ni comprensión semántica del texto.
+- El soporte lingüístico se limita al malayo; no se documentan otros idiomas.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero la síntesis puede producir pronunciaciones incorrectas en texto fuera del dominio de entrenamiento.
+- Licencia Apache-2.0 permite uso comercial, pero se solicita indicar que la voz es sintética cuando se utilice.
+- El modelo es independiente de Suarify; no se especifica la procedencia de los datos de voz ni posibles sesgos de la voz de Arif.
+- No hay información sobre el dataset de entrenamiento, lo que dificulta evaluar sesgos o cobertura lingüística.
+- El tamaño del repo es 0,0 GB según Hugging Face, aunque el archivo ONNX declarado es de 8,46 MB; posible inconsistencia en la metadata.
 
 ## Enlaces
 

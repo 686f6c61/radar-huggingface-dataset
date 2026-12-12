@@ -2,91 +2,85 @@
 
 ## Resumen
 
-LimitWise v2 es un modelo de regresión logística de clasificación tabular desarrollado por el usuario de Hugging Face drdavidprivacy en el marco del AI Governance Practicum (Track 1). El modelo simula el sistema de alerta temprana de la entidad ficticia "Corvana Bank" y predice la probabilidad de impago de pago en el siguiente ciclo de extracto de tarjetas de crédito. No es un modelo de lenguaje ni un modelo fundacional: se trata de un artefacto educativo de gobernanza de IA, con una model card ejemplar que documenta lineage, mitigación de sesgos, calibración y controles de uso.
+LimitWise v2 es un clasificador tabular basado en regresión logística, publicado en Hugging Face por el usuario drdavidprivacy como artefacto didáctico del "AI Governance Practicum" (Track 1). No es un modelo de lenguaje ni una red neuronal profunda: es un `Pipeline` de scikit-learn serializado en formato pickle que predice el riesgo de impago de pago en el siguiente ciclo de extracto para cuentas de tarjeta abiertas. El modelo se presenta como el ejemplo firmado por el Chief AI Officer de la organización ficticia Corvana Bank en la semana 6 del curso, con el objetivo de servir como plantilla de model card y de gobernanza de IA.
 
-Su relevancia no reside en el rendimiento predictivo, sino en el proceso: v2 incorpora el CorrelationRemover de Fairlearn para eliminar la influencia de sexo, edad, estado civil y educación, además de una recalibración isótona verificada. Está firmado como "versión recomendada" frente a v1 (que usaba 27 entradas codificadas en 98 columnas, frente a las 93 columnas de v2 tras eliminar los campos demográficos). El repositorio incluye los pesos serializados en formato pickle, una recalibración alternativa, una tabla legible de pesos e intercepto, y la model card en PDF.
+La relevancia del repositorio es formativa y metodológica, no de rendimiento: ilustra un flujo completo de mitigación de sesgo con Fairlearn (`CorrelationRemover` sobre sexo, edad, estado civil y educación), calibración isotónica, y trazabilidad mediante hashes SHA-256 de los artefactos. El modelo v2 se entrena sobre 93 columnas tras eliminar los cuatro campos demográficos, frente a las 98 columnas de v1, y se sirve mediante un Space de Hugging Face.
 
-Es un ejemplo de referencia para equipos de gobernanza, auditoría y cumplimiento que necesiten ver cómo se documenta un modelo de riesgo crediticio con controles de equidad y calibración. El autor advierte expresamente que la organización, el sistema y las personas son ficticios, que los datos son públicos y que el uso es exclusivamente educativo, no para decisiones reales.
+El tamaño del repositorio es de 0,0 GB y los artefactos principales pesan 18.636 bytes (`limitwise_v2.pkl`) y 89.015 bytes (`limitwise_v2_recalibrated.pkl`). La licencia es CC-BY-4.0 y el autor advierte explícitamente que el uso es educativo y no apto para decisiones reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica (clasificacion tabular binaria) |
-| Parametros totales | 93 coeficientes mas intercepto (no disponible el peso exacto en bytes de parametros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible |
+| Arquitectura | Regresion logistica (scikit-learn `Pipeline`), regularizacion C = 0.1, class weights balanceados, entradas escaladas |
+| Parametros totales | no disponible (modelo lineal; coeficientes en `limitwise_v2_Inside.csv`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | no aplica (pesos en pickle de scikit-learn) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Pickle serializado de scikit-learn (.pkl), mas CSV de pesos legible |
+| Formato de pesos | `.pkl` (pickle de scikit-learn 1.9.1); coeficientes legibles en CSV |
+| Version de scikit-learn requerida | 1.9.1 (el modelo no carga en otra version, por diseno) |
+| Version de fairlearn | 0.15.0 |
+| Numero de features (v2) | 93 columnas tras eliminar 4 campos demograficos (v1: 98 columnas desde 27 entradas) |
+| Pipeline de Hugging Face | tabular-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresion logistica con regularizacion L2 (C = 0.1), pesos de clase balanceados y entradas escaladas. El pipeline completo que produccion debe reproducir incluye: relleno de la variable ratio de pago con la mediana de entrenamiento para las 3.175 cuentas sin saldo previo, un CorrelationRemover de Fairlearn ajustado sobre las filas de entrenamiento contra sexo, edad, estado civil y educacion (que elimina de cada variable el componente correlacionado con esos cuatro campos y despues los descarta), un escalador y una recalibracion isotonica ajustada sobre las predicciones cross-validadas de las filas de entrenamiento.
+El modelo es una regresion logistica con regularizacion L2 (C = 0.1), pesos de clase balanceados y entradas estandarizadas, encapsulada en un `Pipeline` de scikit-learn. El preprocesamiento incluye el relleno con la mediana de entrenamiento del ratio de pago para las 3.175 cuentas sin saldo previo, un `CorrelationRemover` de Fairlearn ajustado sobre las filas de entrenamiento contra sexo, edad, estado civil y educacion, un escalador y una recalibracion isotonica (curva monotona ajustada sobre predicciones de validacion cruzada en las filas de entrenamiento). El `CorrelationRemover` elimina de cada entrada la parte que covaria con los cuatro campos demograficos y despues descarta esos campos, de modo que el modelo nunca los ve.
 
-El modelo se entreno sobre el fichero de trabajo "remediado" del dataset drdavidprivacy/limitwise-data, que enlaza a su vez con el pack del caso en drdavidprivacy/practicum-case-packs. La version v2 usa 93 columnas tras eliminar los cuatro campos demograficos, frente a las 98 columnas de v1 sobre 27 entradas. El serializado depende por diseño de scikit-learn 1.9.1 y fairlearn 0.15.0: no carga sobre otras versiones de scikit-learn. No hay informacion sobre numero de tokens, RLHF ni otras tecnicas de entrenamiento moderno, por tratarse de un modelo clasico de ML tabular.
+Los datos de entrenamiento provienen del fichero de trabajo remediado en `drdavidprivacy/limitwise-data`, enlazado a su vez desde `drdavidprivacy/practicum-case-packs`. No se especifica en la informacion disponible el numero de filas de entrenamiento, la composicion del dataset ni si hubo validacion cruzada mas alla de la usada para la calibracion isotonica. La innovacion tecnica destacable no es arquitectonica sino de gobernanza: separacion de artefactos v1 y v2 con hashes SHA-256, versionado estricto de dependencias y una model card orientada a auditoria con secciones de factores, uso previsto y verificaciones de calibracion y cobertura de razones.
 
 ## Capacidades
 
-- Clasificacion binaria tabular: estimacion del riesgo de impago de pago en el siguiente ciclo de extracto para cuentas de tarjeta abiertas.
-- Ranking por ciclo: ordena las cuentas abiertas por probabilidad de impago para priorizar la atencion humana.
-- Salidas calibradas: la recalibracion isotonica permite interpretar el score como probabilidad, siempre que la verificacion de calibracion pase sobre la version firmada.
-- Equidad por diseño: el CorrelationRemover impide que el modelo vea directamente sexo, edad, estado civil y educacion, y elimina su correlacion del resto de variables.
-- Interpretabilidad: el repositorio publica cada columna ajustada con su peso y el intercepto en un CSV legible por personas.
-- No soporta: generacion de texto, razonamiento, codigo, vision, audio, tool calling ni agentes. No aplica.
+- Clasificacion tabular binaria: estima la probabilidad de impago de pago en el siguiente ciclo de extracto para cuentas de tarjeta abiertas.
+- Ranking de cuentas por riesgo dentro de cada ciclo de extracto, para priorizar atencion humana.
+- Mitigacion de sesgo integrada en el pipeline mediante `CorrelationRemover` de Fairlearn sobre cuatro atributos protegidos.
+- Calibracion de probabilidades mediante regresion isotonica, con verificacion documentada en la seccion 7 de la model card.
+- Trazabilidad de artefactos: hashes SHA-256 publicados para v1 y v2, y coeficientes exportados a CSV legible.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues; es un modelo estrictamente tabular y monoproposito.
 
 ## Casos de uso
 
-- Formacion en gobernanza de IA: sirve como caso resuelto (answer key de la semana 6) para que estudiantes de practicum documenten su propia model card y comparen con el ejemplar de Tom Becker.
-- Referencia de model card para riesgo crediticio: los equipos de riesgo pueden usar la estructura de 15 secciones (uso previsto, factores, mitigacion, calibracion, hashes de integridad) como plantilla para sus propios modelos de scoring.
-- Ensenanza de mitigacion de sesgos: ilustra de forma concreta como aplicar CorrelationRemover de Fairlearn y eliminar campos demograficos antes del ajuste.
-- Ensenanza de calibracion de probabilidades: muestra como una recalibracion isotonica sobre predicciones cross-validadas permite que un score se interprete como probabilidad.
-- Auditoria y trazabilidad: los hashes SHA-256 de cada artefacto y la dependencia deliberada de versiones exactas de scikit-learn ejemplifican controles de integridad y reproducibilidad.
-- Demo interactiva: el Space drdavidprivacy/limitwise permite explorar el comportamiento del modelo sin despliegue propio.
-- Simulacion de gates de despliegue: documenta como un comite de gobernanza (Chief AI Officer) condiciona el uso productivo al paso de verificaciones de calibracion, cobertura de razones y listas de vigilancia.
+- Docencia en gobernanza de IA: el repositorio sirve como plantilla completa de model card, con secciones de factores, uso previsto, mitigacion y verificaciones, para que estudiantes la sustituyan por la suya.
+- Auditoria de sesgo en scoring crediticio: el pipeline con `CorrelationRemover` demuestra como eliminar la influencia de sexo, edad, estado civil y educacion antes del ajuste, y como documentar la decision.
+- Verificacion de calibracion en produccion: la recalibracion isotonica y la comprobacion de la seccion 7 sirven de referencia para validar que una probabilidad estimada sea interpretable como probabilidad real de impago.
+- Reproducibilidad de artefactos: los hashes SHA-256 y la fijacion de scikit-learn 1.9.1 permiten montar un control de integridad en un pipeline de CI que rechace artefactos alterados o entornos con versiones distintas.
+- Simulacion de flujos de aprobacion: el modelo ilustra el ciclo v1 (campeon ratificado) frente a v2 (recomendado para firma) y las compuertas de uso ("use gate") que bloquean acciones automatizadas hasta pasar las comprobaciones.
+- Prototipado de sistemas de alerta temprana: con datos tabulares propios, el mismo pipeline (relleno por mediana, `CorrelationRemover`, escalado, regresion logistica, calibracion isotonica) puede adaptarse como base para modelos de alerta temprana en otros dominios de riesgo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona verificaciones internas (check de calibracion, check de cobertura de razones, comparacion v1 frente a v2 en el notebook de evaluacion, secciones 1 a 15), pero no incluye metricas numericas (AUC, Brier, accuracy, etc.) en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la comprobacion de calibracion pasa en la seccion 7 del cuaderno de evaluacion, pero no se incluyen metricas numericas (AUC, F1, Brier score, etc.) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo completo pesa 18.636 bytes (limitwise_v2.pkl) y 89.015 bytes recalibrado, ejecutable en CPU sin GPU.
-- GPU recomendadas: no aplica, no se requiere GPU.
-- Consumer GPU: no aplica; cualquier portatil o servidor basico con Python es suficiente.
-- Dependencias criticas: scikit-learn 1.9.1 y fairlearn 0.15.0 exactos; el serializado no carga sobre otras versiones de scikit-learn, por diseño.
-- Despliegue: servido mediante el Space de Hugging Face drdavidprivacy/limitwise; tambien puede cargarse localmente con pickle/joblib tras instalar las versiones fijadas. No aplica vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje).
-- Latencia y throughput: no disponible; por el tamano del modelo, la inferencia por fila es de orden de microsegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: practicamente nula; el modelo es lineal y los artefactos pesan entre 18 KB y 89 KB.
+- GPU recomendadas: no se requiere GPU; la inferencia puede ejecutarse en CPU.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU; el cuello de botella es la version de scikit-learn (1.9.1) y fairlearn (0.15.0), no el hardware.
+- Opciones de despliegue: serializacion pickle cargada con scikit-learn 1.9.1; el autor lo sirve mediante un Space de Hugging Face (`drdavidprivacy/limitwise`). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por la naturaleza del modelo (regresion logistica sobre 93 columnas) se espera latencia de microsegundos a milisegundos por fila en CPU, aunque no se aporta ninguna medicion.
 
 ## Comparativa con modelos similares
 
-| Aspecto | LimitWise v2 | LimitWise v1 | Modelos LLM de riesgo crediticio generico |
-|---|---|---|---|
-| Tipo | Regresion logistica tabular | Regresion logistica tabular | No disponible |
-| Entradas | 93 columnas (sin campos demograficos) | 98 columnas (27 entradas, con demografia) | No disponible |
-| Mitigacion de sesgo | CorrelationRemover + eliminacion de 4 campos | No disponible en la informacion proporcionada | No disponible |
-| Calibracion | Isotonica sobre predicciones cross-validadas | No disponible en la informacion proporcionada | No disponible |
-| Tamano del artefacto | 18.636 bytes | 6.432 bytes | No disponible |
-| Licencia | CC-BY-4.0 | CC-BY-4.0 (mismo repositorio) | No disponible |
-
-No existen alternativas directamente comparables publicadas en la informacion proporcionada; el termino de comparacion natural es v1, documentado en el mismo notebook de evaluacion.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (scoring tabular con mitigacion de sesgo y calibracion) ni datos de rendimiento que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente educativo: la organizacion, el sistema y las personas son ficticios. El autor prohibe explicitamente su uso para decisiones reales.
-- Fuera de alcance: el modelo no puede usarse hoy para contactar a titulares ni modificar lineas de credito; el gate de uso productivo permanece cerrado hasta que pasen las verificaciones de calibracion, cobertura de razones y la lista de vigilancia de la semana 2.
-- Un score no es una probabilidad de impago del titular salvo que la verificacion de calibracion pase sobre la version firmada.
-- Dependencia estricta de versiones: el serializado no carga con otra version de scikit-learn distinta de 1.9.1, lo que dificulta su uso en entornos con librerias actualizadas.
-- Sesgos residuales: aunque se eliminan sexo, edad, estado civil y educacion y se aplica CorrelationRemover, el modelo usa variables correlacionadas con demografia (historial de pagos, ratios de saldo), por lo que puede persistir impacto dispar indirecto; no hay auditorias de equidad cuantificadas en la informacion proporcionada.
-- Riesgo de alucinacion: no aplica (no es un modelo generativo).
-- Idioma y contexto: no aplica.
-- Licencia: CC-BY-4.0 permite uso comercial con atribucion, pero la propia model card restringe el uso a fines educativos, lo que prevalece como condicion de uso del artefacto.
-- Descargas y likes en cero en el momento de la ficha: sin comunidad de validacion externa.
+- Uso exclusivamente educativo: el autor declara que la organizacion, el sistema y las personas son ficticios y que el modelo no debe usarse para decisiones reales.
+- El modelo no carga en versiones de scikit-learn distintas de 1.9.1, por diseno; esto rompe la portabilidad y exige fijar el entorno con precision.
+- Riesgo de alucinacion no aplica en el sentido de modelos generativos, pero si existe riesgo de sobreinterpretacion: una puntuacion no es la probabilidad de impago de un titular hasta que la comprobacion de calibracion pasa en la version firmada.
+- Sesgos conocidos: el pipeline mitiga la influencia de sexo, edad, estado civil y educacion mediante `CorrelationRemover`, pero no se documentan en la informacion disponible evaluaciones de paridad, equalized odds ni otras metricas de fairness posteriores a la mitigacion.
+- Limitaciones de contexto e idioma: no aplica, al ser un modelo tabular sin entrada de texto; los campos de idioma no estan disponibles.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion, pero la advertencia del autor y el caracter ficticio del caso desaconsejan cualquier uso en produccion real.
+- Compuertas de uso cerradas: la model card indica que no se ha aprobado ninguna fase posterior a la preventiva (llamadas de alcance y ofertas de dificultad con revision humana); acciones como reducir lineas, bloquear autorizaciones o cerrar cuentas quedan fuera de alcance.
+- Dependencia de datos publicos y de un fichero de trabajo remediado concreto; no se documenta la composicion del dataset ni el numero de filas de entrenamiento.
 
 ## Enlaces
 
-- Modelo: https://huggingface.co/drdavidprivacy/limitwise-data
-- Dataset de entrenamiento: https://huggingface.co/datasets/drdavidprivacy/limitwise-data
-- Pack del caso: https://huggingface.co/datasets/drdavidprivacy/practicum-case-packs
+- Modelo en Hugging Face: https://huggingface.co/drdavidprivacy/limitwise-data
+- Dataset de trabajo: https://huggingface.co/datasets/drdavidprivacy/limitwise-data
+- Case packs del practicum: https://huggingface.co/datasets/drdavidprivacy/practicum-case-packs
 - Space de demostracion: https://huggingface.co/spaces/drdavidprivacy/limitwise
+- Model card en PDF: `Model-Card_Becker-exemplar.pdf` (incluido en el repositorio)
+- Coeficientes legibles: `limitwise_v2_Inside.csv` (incluido en el repositorio)

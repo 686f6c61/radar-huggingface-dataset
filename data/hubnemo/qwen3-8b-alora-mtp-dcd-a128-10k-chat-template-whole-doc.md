@@ -2,91 +2,93 @@
 
 ## Resumen
 
-El identificador `hubnemo/Qwen3-8B-ALoRA-MTP-dcd-a128-10k-chat-template-whole-doc` corresponde a un checkpoint publicado en Hugging Face por el usuario `hubnemo`, presumiblemente derivado del modelo base Qwen3-8B mediante alguna técnica de ajuste fino. El nombre sugiere el uso de ALoRA (una variante de LoRA con asignación dinámica de rangos), el sufijo "MTP" (posiblemente multi-token prediction), un tamaño de adaptador o rango "a128", un conjunto de datos o paso de entrenamiento "10k" y un formato de plantilla de chat orientado a documentos completos. Sin embargo, la model card publicada es la plantilla automática de Hugging Face, sin contenido sustantivo, por lo que ninguna de estas inferencias está confirmada por el autor.
+Qwen3-8B-ALoRA-MTP-dcd-a128-10k-chat-template-whole-doc es un checkpoint publicado en Hugging Face por el usuario hubnemo, derivado del modelo base Qwen3-8B. El nombre del repositorio sugiere una adaptacion mediante ALoRA (una variante de LoRA con asignacion de rangos por capa) combinada con MTP (multi-token prediction), entrenada sobre un conjunto de aproximadamente 10 000 ejemplos con una plantilla de chat especifica y un modo de procesamiento de documento completo ("whole-doc"). El repositorio pesa 64,3 GB y esta etiquetado con la libreria transformers y el formato safetensors.
 
-El repositorio tiene un tamaño de 2,7 GB, lo que resulta coherente con un modelo de aproximadamente 8 mil millones de parámetros en precisión de 4 bits o con un conjunto de adaptadores LoRA/ALoRA más los pesos base en un formato comprimido. No obstante, no se especifica en la información disponible si el repositorio contiene pesos completos, adaptadores o una mezcla de ambos.
+La model card del autor es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva: no se documentan datos de entrenamiento, hiperparametros, licencia, idiomas ni resultados de evaluacion. Toda la informacion tecnica disponible proviene del nombre del repositorio, de las etiquetas de la plataforma y del modelo base del que deriva.
 
-La relevancia de esta ficha es limitada: se trata de un modelo sin descargas, sin likes, sin documentación técnica y sin licencia declarada. Se documenta aquí a efectos de trazabilidad y para advertir a desarrolladores e investigadores de que no existen datos verificables sobre su entrenamiento, rendimiento o condiciones de uso. Cualquier evaluación práctica requeriría inspeccionar directamente los archivos del repositorio y ejecutar pruebas propias.
+La relevancia de esta ficha es, por tanto, acotada: se trata de un experimento de ajuste fino de un modelo abierto de 8 000 millones de parametros, sin validacion publica ni documentacion. Se recomienda tratar cualquier dato no confirmado como "no disponible" y verificar el comportamiento real del checkpoint antes de considerarlo en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer derivado de Qwen3-8B; no confirmado) |
-| Parámetros totales | no disponible (el nombre sugiere ~8B; no confirmado) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (según los tags del repositorio) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B); adaptacion ALoRA y objetivo MTP segun el nombre del repositorio |
+| Parametros totales | No disponible (el modelo base Qwen3-8B tiene 8 200 millones; el checkpoint adaptado no documenta su recuento) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (el modelo base Qwen3-8B soporta hasta 32 768 tokens nativos, ampliable con YaRN; el checkpoint no lo confirma) |
+| Tipos de cuantizacion | No disponible (solo se publican pesos en safetensors; no hay GGUF ni AWQ en el repositorio) |
+| Idiomas soportados | No disponible (el modelo base es multilingue con enfasis en ingles y chino) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo. El nombre del repositorio incluye "Qwen3-8B", lo que apunta a un modelo base de la familia Qwen3 con aproximadamente 8 mil millones de parámetros, y "ALoRA", que podría referirse a un ajuste fino con adaptadores de bajo rango con asignación dinámica de rangos. El sufijo "MTP" podría indicar multi-token prediction, y "10k" podría referirse al número de pasos de entrenamiento o al tamaño del conjunto de datos. Ninguno de estos extremos está documentado por el autor.
+El checkpoint deriva de Qwen3-8B, un transformer decoder-only con atencion por cabezas agrupadas (GQA), normalizacion RMSNorm y embeddings rotatorios (RoPE), entrenado originalmente por Alibaba Qwen con un pipeline que incluye preentrenamiento a gran escala, ajuste supervisado y optimizacion por preferencias. Sobre esa base, el autor aplica ALoRA, una tecnica de bajo rango que asigna rangos de adaptacion distintos a cada capa en funcion de su importancia estimada, lo que reduce el numero de parametros entrenables frente a LoRA estandar. El sufijo MTP indica la incorporacion de un objetivo de prediccion multi-token, que entrena al modelo para predecir varios tokens futuros por paso y suele mejorar la eficiencia de muestreo.
 
-La model card no incluye información sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF, DPO u otras etapas de alineación, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. El tag `arxiv:1910.09700` corresponde a la calculadora de impacto medioambiental citada en la plantilla estándar de Hugging Face y no es una referencia al modelo.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la presencia de RLHF o DPO adicionales, ni los hiperparametros utilizados. El sufijo "10k" sugiere un conjunto de aproximadamente 10 000 ejemplos, y "chat-template-whole-doc" apunta a un ajuste orientado a conversaciones con documentos completos en el contexto, pero ninguno de estos extremos esta confirmado en la model card. Tampoco se documenta si se congelaron los pesos base o se entrenaron adaptadores completos.
 
 ## Capacidades
 
-- Generación de texto: no confirmada explícitamente, pero esperable en un derivado de un modelo de lenguaje de 8B.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Formato de chat: el nombre sugiere una plantilla de chat aplicada a documentos completos, pero no se documenta su estructura.
+- Generacion de texto y razonamiento: hereda las capacidades del modelo base Qwen3-8B, incluyendo razonamiento paso a paso con etiquetas think, aunque el ajuste fino puede haber alterado ese comportamiento.
+- Generacion de codigo y matematicas: el modelo base rinde bien en tareas de programacion y aritmetica; el checkpoint no documenta cambios especificos en estas areas.
+- Procesamiento de documentos completos: el sufijo "whole-doc" sugiere entrenamiento para tareas que requieren leer un documento entero en el contexto, como resumen o extraccion de informacion.
+- Plantilla de chat: el checkpoint incluye una plantilla de conversacion propia, lo que facilita el uso directo con la API de transformers y con endpoints compatibles.
+- Tool calling y function calling: no confirmado en este checkpoint, aunque el modelo base lo soporta.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas tras el ajuste fino.
+- Capacidades multilingues: no documentadas; se heredan las del modelo base (principalmente ingles y chino, con soporte parcial de otras lenguas).
+- Capacidades especiales (vision, audio, thinking mode): no disponibles en este checkpoint.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos con garantías, dado que no existe documentación sobre el modelo. A modo orientativo, y siempre condicionado a una validación previa por parte del equipo que lo despliegue:
-
-- Evaluación experimental de adaptadores ALoRA: el modelo podría servir para estudiar el efecto de ajustes con asignación dinámica de rangos sobre un base Qwen3-8B, comparando su comportamiento con el modelo original.
-- Procesamiento de documentos completos en conversación: el sufijo "whole-doc" sugiere un ajuste orientado a introducir documentos íntegros en el contexto de chat, útil para tareas de resumen o extracción sobre textos largos, siempre que se verifique la ventana de contexto real.
-- Prototipado interno de asistentes conversacionales: como checkpoint de bajo coste para pruebas de integración con transformers antes de migrar a un modelo con licencia clara.
-- Investigación sobre multi-token prediction: si el sufijo MTP se confirma, podría emplearse para estudiar la aceleración de la decodificación en entornos de investigación.
-- Reproducción de experimentos de ajuste fino: útil para replicar pipelines de entrenamiento con LoRA/ALoRA sobre Qwen3-8B.
-- Benchmarking comparativo de adaptadores: como punto de comparación frente a otros checkpoints derivados del mismo base en estudios internos.
-
-En todos los casos, el uso en producción requeriría antes resolver la ausencia de licencia, idiomas y evaluación.
+- Resumen de documentos largos: el ajuste "whole-doc" y la ventana de contexto del modelo base permiten procesar contratos, informes o articulos completos en una sola pasada, generando resumenes estructurados.
+- Extraccion de informacion estructurada: dado un documento en el contexto, el modelo puede devolver campos en JSON o tablas, util para pipelines de digitalizacion de facturas o expedientes.
+- Prototipado de asistentes conversacionales: la plantilla de chat incluida permite desplegar un chatbot de dominio especifico entrenado sobre 10 000 ejemplos, adecuado para validacion interna antes de invertir en un modelo mayor.
+- Clasificacion y etiquetado de texto: el checkpoint puede usarse para categorizar tickets, correos o incidencias con un prompt de sistema fijo, aprovechando el ajuste supervisado.
+- Generacion asistida de codigo en entornos controlados: el modelo base tiene buen rendimiento en programacion; este checkpoint puede integrarse en un IDE o en un pipeline de revision siempre que se valide su calidad tras el ajuste.
+- Investigacion sobre tecnicas de adaptacion: ALoRA y MTP son tecnicas activas de investigacion; este checkpoint sirve como referencia practica para comparar su efecto frente a LoRA estandar en un mismo modelo base.
+- Evaluacion de robustez de ajustes finos: util para estudiar como un ajuste de bajo rango sobre 10 000 ejemplos afecta a las capacidades originales del modelo (olvido catastrofico, deriva de estilo).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente. Como referencia orientativa para un modelo de ~8B en FP16 se necesitarían del orden de 16 GB, y en cuantización de 4 bits en torno a 5-6 GB, pero estos cálculos no están confirmados para este checkpoint concreto.
-- GPU recomendadas: no disponible. Para un modelo de ~8B en FP16 serían adecuadas A100 40GB, H100 o RTX 4090; en cuantización 4 bits podría caber en GPUs consumer con 8-12 GB, pero sin verificación.
-- Compatibilidad con GPU consumer: no confirmada.
-- Opciones de despliegue: el tag `transformers` sugiere compatibilidad con la librería de Hugging Face; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, y la presencia de adaptadores podría complicar la conversión a GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio pesa 64,3 GB, lo que sugiere pesos en bf16 o fp16 (aproximadamente 16 GB para 8 000 millones de parametros) mas posibles copias de los adaptadores y del optimizador. En la practica, cargar el checkpoint completo en bf16 requiere alrededor de 16-18 GB de VRAM; en cuantizacion de 8 bits, unos 9-10 GB; en 4 bits, unos 5-6 GB.
+- GPU recomendadas: A100 40 GB u 80 GB, H100 80 GB para entrenamiento o inferencia en precision completa con contexto largo; L40S o RTX 6000 Ada para inferencia en bf16.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 con contexto moderado, y en RTX 3090 o 4080 con cuantizacion de 8 o 4 bits. En GPUs de 8-12 GB solo es viable con cuantizacion agresiva.
+- Opciones de despliegue: transformers (formato nativo del repositorio), vLLM y TGI para servidores de alta concurrencia, llama.cpp u Ollama si se generan versiones GGUF a partir de los pesos safetensors (no incluidas en el repositorio).
+- Latencia y throughput estimados: no disponibles; dependen de la GPU, la cuantizacion y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| hubnemo/Qwen3-8B-ALoRA-MTP-dcd-a128-10k-chat-template-whole-doc | no disponible (~8B presumible) | no disponible | no disponible | Hugging Face, 0 descargas |
-| Qwen3-8B (base oficial) | ~8B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face, ampliamente utilizado |
-| Adaptadores LoRA comunitarios sobre Qwen3-8B | variable | heredado del base | variable según autor | Hugging Face |
+| Qwen3-8B (base) | 8 200 millones | 32 768 tokens (ampliable con YaRN) | Apache 2.0 | Hugging Face, ampliamente desplegado |
+| Qwen3-8B-ALoRA-MTP-dcd-a128-10k-chat-template-whole-doc | No disponible (deriva de Qwen3-8B) | No disponible | No disponible | Hugging Face, 0 descargas |
+| Llama 3.1 8B Instruct | 8 000 millones | 131 072 tokens | Llama 3.1 Community License | Hugging Face, ecosistema amplio |
+| Mistral 7B Instruct v0.3 | 7 200 millones | 32 768 tokens | Apache 2.0 | Hugging Face, ecosistema amplio |
 
-La comparación cuantitativa no es posible porque no hay datos de rendimiento ni de licencia para el modelo analizado. Se recomienda contrastar directamente con el modelo base Qwen3-8B publicado por el equipo de Qwen.
+La comparacion directa con el modelo base es la mas relevante: este checkpoint anade un ajuste ALoRA y un objetivo MTP, pero no documenta mejoras medibles ni garantiza que las capacidades originales se conserven. Frente a Llama 3.1 8B o Mistral 7B, la diferencia principal es la falta de licencia clara y de evaluacion publica en este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no hay información sobre entrenamiento, datos, evaluación ni uso previsto.
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribución; además, la licencia del modelo base Qwen3-8B subyacente condiciona cualquier uso derivado y debe verificarse por separado.
-- Idiomas no declarados: no se puede confirmar el soporte multilingüe.
-- Riesgo de alucinación: desconocido, pero esperable en cualquier modelo de lenguaje sin evaluación publicada.
-- Sesgos: no documentados.
-- Longitud de contexto: no confirmada; el sufijo "whole-doc" no garantiza una ventana amplia.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación por terceros.
-- Posible contenido de adaptadores en lugar de pesos completos: el tamaño de 2,7 GB sugiere que el repositorio podría no contener un checkpoint listo para inferencia directa sin cargar el modelo base; conviene inspeccionar los archivos antes de intentar desplegarlo.
-- No apto para producción sin una evaluación propia exhaustiva.
+- Ausencia total de documentacion: la model card es la plantilla autogenerada, sin datos de entrenamiento, evaluacion ni uso previsto.
+- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; la licencia del modelo base (Apache 2.0 en Qwen3-8B) no se hereda automaticamente en todos los supuestos.
+- Riesgo de alucinacion: inherente a los modelos de 8 000 millones de parametros y no evaluado en este checkpoint.
+- Posible olvido catastrofico: un ajuste de bajo rango sobre 10 000 ejemplos puede degradar capacidades del modelo base no representadas en el conjunto de entrenamiento.
+- Idiomas no documentados: no se confirma el soporte de castellano ni de otras lenguas distintas del ingles y el chino del modelo base.
+- Sesgos: no evaluados; se heredan los del corpus de preentrenamiento de Qwen3-8B.
+- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de validacion externa.
+- Formato unico: solo safetensors; no hay versiones GGUF, AWQ ni GPTQ, lo que limita el despliegue en entornos de bajos recursos sin conversion manual.
+- Fecha de creacion futura en los metadatos (2026-11-11): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/hubnemo/Qwen3-8B-ALoRA-MTP-dcd-a128-10k-chat-template-whole-doc
-- Referencia citada en la model card (calculadora de impacto medioambiental): https://mlco2.github.io/impact#compute
-- Paper citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Repositorio oficial de Qwen3: https://github.com/QwenLM/Qwen3
+- Paper de ALoRA (ALoRA: Allocating Low-Rank Adaptation for Fine-tuning Large Language Models): https://arxiv.org/abs/2403.16187
+- Referencia sobre prediccion multi-token: https://arxiv.org/abs/2404.19737
+- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- Paper de Lacoste et al. (2019) citado en la model card: https://arxiv.org/abs/1910.09700

@@ -16,7 +16,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 10,
+  "likes": 11,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Labor Day 2026: Facts, Date & Founding | HISTORY",
-      "url": "https://www.history.com/articles/labor-day",
-      "snippet": "Apr 13, 2010 · Labor Day, an annual celebration of workers and their achievements, originated during one of American labor history’s …"
-    },
-    {
-      "title": "This Day in HISTORY Daily Briefing",
-      "url": "https://www.history.com/this-day-in-history-daily-briefing",
-      "snippet": "History happens every day! Check in with your virtual assistant or wherever you get your podcasts to find out about the historical …"
-    },
-    {
-      "title": "What Happened on September 12 | HISTORY",
-      "url": "https://www.history.com/this-day-in-history/september-12",
-      "snippet": "Discover what happened on September 12 with HISTORY&#8217;s summaries of major events, anniversaries, famous births and …"
-    },
-    {
-      "title": "What Are the Origins of the ‘No White After Labor Day’ Rule? - HISTORY",
-      "url": "https://www.history.com/articles/no-white-after-labor-day-origins-fashion",
-      "snippet": "Aug 27, 2025 · Today, “No White After Labor Day” is considered outdated, as modern fashion is less about following rigid standards …"
-    },
-    {
-      "title": "What Happened on June 7 | HISTORY",
-      "url": "https://www.history.com/this-day-in-history/june-7",
-      "snippet": "Discover what happened on June 7 with HISTORY&#8217;s summaries of major events, anniversaries, famous births and notable …"
-    }
-  ]
+  "sources": []
 }

@@ -2,88 +2,93 @@
 
 ## Resumen
 
-ohara-d28-a1b-stage1-state es un artefacto de entrenamiento publicado en Hugging Face por el usuario joey00072, no un modelo listo para inferencia. Contiene el estado completo (checkpoint) del paso 242 de la ejecución de entrenamiento "stage 1" del proyecto ohara, con los shards del modelo y del optimizador en formato DCP (Distributed Checkpoint), el estado del RNG por rango, el fichero `trainer.json` con metadatos de entrenamiento, y en el directorio `run/` el código congelado, el manifiesto de datos, la configuración de la ejecución, el comando de lanzamiento, el plan, el identificador de la ejecución en W&B y los registros de métricas, salud y goodput.
+`joey00072/ohara-d28-a1b-stage1-state` no es un modelo listo para inferencia, sino un conjunto de estados de entrenamiento reanudables (checkpoints completos con pesos, optimizador, RNG y posición del data loader) de una ejecución de preentrenamiento del proyecto ohara. El autor es joey00072 y el repositorio alberga cuatro checkpoints del run `d28-a1b-stage1`, identificado en el nombre como un modelo de aproximadamente 28 mil millones de parámetros totales con 1,1 mil millones activos, lo que sugiere una arquitectura de mezcla de expertos (MoE). El checkpoint final (`step_00042385`) corresponde a 299.996.282.880 tokens procesados, es decir, unos 300 mil millones de tokens de entrenamiento.
 
-El nombre sugiere una configuración de tipo Mixture of Experts con 28 capas y aproximadamente 1.000 millones de parámetros activos (d28-a1b), aunque esta interpretación no está confirmada en la información disponible. El checkpoint corresponde al paso 242, tras 1.712.848.896 tokens procesados. El repositorio ocupa 216,2 GB, lo que es coherente con un estado completo de entrenamiento (pesos más estados del optimizador) de un modelo de ese orden de magnitud.
+El interés de este repositorio es fundamentalmente de investigación y de ingeniería de entrenamiento: permite reanudar exactamente una tirada de preentrenamiento en otro clúster, con verificación de integridad por sha256 y re-sharding automático de DCP al cargar. No incluye los datos de entrenamiento (los shards de tokens no están en el repo), pero sí el manifiesto que describe su composición: una mezcla de dclm, fineweb_edu, arxiv, pes2o, wikipedia, stackexchange, books, stack_edu, code_web, finemath, megamath_web_pro, dolmino y pdfs, entre otros.
 
-Su relevancia es fundamentalmente para investigación en entrenamiento distribuido: permite reanudar la ejecución con distinto world size (los DCP se re-shardean) y reproduce exactamente el RNG si se mantiene el mismo world size. Para inferencia o uso en producción no es un artefacto adecuado; el autor publica por separado una exportación de solo pesos en joey00072/ohara-d28-a1b-stage1.
+La relevancia ahora es que expone públicamente no solo pesos, sino el estado completo de optimizador con momento de Muon, sesgos del router y posición del data loader, algo poco habitual en releases abiertos. El tamaño del repositorio, 865,3 GB, refleja que cada checkpoint ocupa unos 216,3 GB, y la política de retención conserva solo los tres checkpoints completos más recientes más los hitos fijados (pinned).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere configuración tipo MoE d28-a1b, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (posible ~1B segun nomenclatura a1b, sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio contiene estado de entrenamiento en DCP, no pesos cuantizados) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | DCP (Distributed Checkpoint) con shards de modelo y optimizador; exportación de solo pesos en repositorio separado |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun la nomenclatura del nombre del modelo (d28-a1b); detalles no disponibles |
+| Parametros totales | Aproximadamente 28 mil millones (inferido de "d28") |
+| Parametros activos | Aproximadamente 1,1 mil millones (inferido de "a1b") |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuyen estados de entrenamiento en precision de entrenamiento, no cuantizaciones) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Shards DCP (Distributed Checkpoint) de PyTorch, con estado de modelo y de optimizador; no se ofrecen safetensors ni GGUF en este repositorio |
+| Tamano del repositorio | 865,3 GB |
+| Checkpoints incluidos | step_00029669 (pinned, pre_decay), step_00038880, step_00041197, step_00042385 (100 %) |
+| Tokens del checkpoint final | 299.996.282.880 |
+| Optimizador | Muon (se conserva el momento en el estado) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo. El identificador "d28-a1b" es consistente con una red de 28 capas y alrededor de 1.000 millones de parámetros activos, patrón habitual en arquitecturas Mixture of Experts con parámetros totales muy superiores a los activos, pero esta lectura no está confirmada por el autor en la model card. Tampoco se especifican el número total de parámetros, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado.
+La model card no describe la arquitectura interna más allá de la nomenclatura del run y de la mención explícita de Muon como optimizador y de un sesgo de router que forma parte del estado del modelo, lo que confirma una arquitectura de mezcla de expertos con enrutamiento aprendido. El tamaño declarado en el nombre, d28-a1b, apunta a unos 28 mil millones de parámetros totales con 1,1 mil millones activos por token, un régimen de MoE de alta dispersión. No se detallan número de capas, dimensión oculta, número de expertos ni estrategia de atención.
 
-Lo que sí está documentado es el estado del entrenamiento: en el momento del checkpoint se habían procesado 1.712.848.896 tokens (paso 242). El repositorio incluye el código congelado (`code.tar.gz`), el manifiesto de datos, la configuración de la ejecución, el comando de lanzamiento, el plan de entrenamiento, el identificador de la ejecución en W&B y los registros de métricas, salud y goodput. La reanudación se realiza mediante `scripts/launch/hf_pusher.py restore`, que re-shardea el DCP para cualquier world size; con el mismo world size se restaura el RNG de forma exacta. Solo se conserva el estado más reciente (el historial se aplana).
+El entrenamiento se organiza en etapas: el checkpoint `step_00029669` está marcado como `pre_decay` y fijado, lo que indica que precede a la fase de decaimiento de la tasa de aprendizaje, y el checkpoint `step_00042385` está marcado como `100pct`, es decir, el final de la etapa 1 con 300 mil millones de tokens vistos. La mezcla de datos cubre web (dclm, fineweb_edu, code_web), científico y académico (arxiv, pes2o, pdfs), matemáticas (finemath, finemath_4plus, megamath_web_pro), código (stack_edu), conocimiento enciclopédico y de comunidad (wiki, stackexchange, books) y datos de instrucción (dolmino). No se mencionan fases de RLHF, DPO ni ajuste instructivo en esta etapa.
+
+La innovación técnica destacable no está en el modelo sino en el formato de publicación: cada carpeta `checkpoints/step_NNNNNNNN/` contiene `state/` (shards DCP de modelo y optimizador, RNG por rango, `trainer.json` con paso, tokens y posición del data loader) y `run/` (configuración del modelo y del entrenamiento, manifiesto de datos, código congelado en `code.tar.gz`, comando de lanzamiento y logs). Un checkpoint solo se considera completo cuando existe `COMPLETE.json`, escrito en último lugar, con tamaños y sha256 de cada fichero.
 
 ## Capacidades
 
-- No es un modelo para inferencia: el repositorio contiene un estado de entrenamiento, no pesos listos para generar texto.
-- Reanudación de entrenamiento distribuido: permite continuar la ejecución desde el paso 242 con cualquier world size gracias al re-sharding de DCP.
-- Reproducibilidad exacta del RNG al reanudar con el mismo world size.
-- Auditoría del entrenamiento: incluye manifiesto de datos, configuración, plan, comando de lanzamiento y registros de métricas, salud y goodput.
-- Exportación de pesos: el autor mantiene un repositorio separado (ohara-d28-a1b-stage1) con los pesos únicamente, que sería el punto de partida para evaluación o inferencia.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
+- No es un modelo para inferencia directa: el repositorio contiene estados de entrenamiento, no un artefacto listo para generar texto.
+- Reanudación exacta de preentrenamiento: el estado incluye pesos, optimizador con momento de Muon, sesgos del router, RNG por rango y posición del data loader.
+- Re-sharding en carga: DCP redistribuye los shards, por lo que cualquier tamaño de mundo es válido, manteniendo `batch.batch_tokens` y `batch.seq_len` y ajustando `batch.micro_batch` para conservar el producto rangos × micro_batch.
+- Verificación de integridad: el script de descarga comprueba tamaños y sha256 contra `COMPLETE.json`.
+- Portabilidad entre clústeres: el manifiesto de datos permite apuntar a una raíz de tokens distinta con `--data-root`.
+- Selección de checkpoint por paso: `--step latest`, `--step pre_decay` o `--step N`.
+- Capacidades del modelo subyacente (generación, razonamiento, código, matemáticas, multilingüismo, tool calling): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Reanudación de una ejecución de entrenamiento interrumpida: restaurar el estado con `hf_pusher.py restore` y relanzar con `checkpoint.resume` apuntando a `step_00000242`, manteniendo la configuración de `run/launch_command.sh`.
-- Cambio de topología de cómputo: migrar la ejecución de un clúster a otro con distinto número de GPUs aprovechando el re-sharding de DCP, sin perder el progreso de los 1.712.848.896 tokens ya procesados.
-- Reproducción exacta de experimentos: reanudar con el mismo world size para restaurar el RNG bit a bit y comparar trayectorias de entrenamiento en condiciones idénticas.
-- Auditoría de datos y configuración: inspeccionar el manifiesto de datos, el plan y la configuración de la ejecución para verificar qué se entrenó y con qué hiperparámetros.
-- Análisis de salud del entrenamiento: revisar los registros de métricas, salud y goodput, y contrastarlos con la ejecución de W&B referenciada.
-- Base para evaluación posterior: combinar este estado con la exportación de solo pesos (ohara-d28-a1b-stage1) para evaluar el modelo en tareas downstream una vez completado o pausado el entrenamiento.
+- Reanudación de preentrenamiento en otro clúster: descargar el checkpoint con `hf_fetch_checkpoint.py`, verificar sha256 y relanzar con `checkpoint.resume=auto`; el estado del optimizador y la posición del loader permiten continuar sin repetir tokens.
+- Estudio de la fase de decaimiento: comparar el checkpoint `pre_decay` (209.993.859.072 tokens) con el `100pct` (299.996.282.880 tokens) para analizar el efecto del decaimiento de la tasa de aprendizaje sobre los pesos.
+- Investigación sobre optimizadores: al conservarse el momento de Muon, es posible inspeccionar la dinámica del optimizador y reproducir experimentos de ajuste del mismo.
+- Análisis de mezcla de datos: el manifiesto permite auditar qué fuentes y en qué proporción alimentaron el run, útil para estudios de ablación de datos.
+- Reproducibilidad de código: `code.tar.gz` congela la versión exacta del código de entrenamiento, lo que facilita replicar el pipeline desde el repositorio ohara.
+- Extracción de pesos para evaluación: convertir los shards DCP a safetensors y evaluar el modelo base en tareas de validación, aunque este flujo no está documentado en el repositorio.
+- Formación de equipos de entrenamiento: servir como ejemplo de estructura de checkpoint resumible con integridad verificable para proyectos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio no contiene pesos para inferencia y no se especifican parámetros totales.
-- Almacenamiento: el repositorio ocupa 216,2 GB, por lo que la restauración requiere espacio en disco equivalente más el espacio de trabajo para el re-sharding.
-- GPU recomendadas: no disponible; depende de la configuración de entrenamiento definida en `run/launch_command.sh` y `run/` (no incluida en la información proporcionada).
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño total del modelo y la configuración de paralelismo.
-- Opciones de despliegue: no aplica para inferencia; para reanudar el entrenamiento se usa el script `scripts/launch/hf_pusher.py` del propio repositorio junto con el comando de lanzamiento original.
+- Almacenamiento: 865,3 GB para el repositorio completo; cada checkpoint ocupa 216,3 GB, por lo que se necesita espacio libre equivalente al número de checkpoints que se descarguen.
+- Memoria para carga de estado: al tratarse de un MoE de unos 28 mil millones de parámetros con estado de optimizador, la carga completa en memoria distribuida requiere agregar la memoria de pesos más el momento de Muon; el tamaño exacto no está publicado.
+- GPU recomendadas: no disponible; el entrenamiento de un MoE de este tamaño sugiere clústeres multi-GPU, pero la model card no especifica modelos concretos.
+- GPU de consumo: no aplicable para el estado completo de entrenamiento; la inferencia del modelo base, si se extrajeran los pesos, dependería de la cuantización, que no está disponible.
+- Opciones de despliegue: el flujo documentado es el script `scripts/launch/hf_fetch_checkpoint.py` del repositorio ohara con `uv sync`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Uso previsto |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ohara-d28-a1b-stage1-state | no disponible | no disponible | no disponible | DCP (estado de entrenamiento) | Reanudar entrenamiento |
-| ohara-d28-a1b-stage1 | no disponible | no disponible | no disponible | pesos (exportación) | Evaluación / inferencia |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ohara-d28-a1b-stage1-state | ~28 B (inferido) | ~1,1 B (inferido) | no disponible | no disponible | Estado de entrenamiento en HF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables de la misma categoría (estados de entrenamiento publicados de proyectos similares) en la documentación proporcionada.
+No se dispone de información suficiente para establecer una comparativa fiable con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable para inferencia: contiene shards de modelo y optimizador en formato DCP, no pesos en safetensors ni GGUF.
-- Licencia no especificada: no se puede asumir uso comercial ni redistribución sin consultar al autor.
-- Idiomas soportados no documentados.
-- Arquitectura, tamaño total y contexto no confirmados; la interpretación "d28-a1b" es una inferencia a partir del nombre, no un dato del autor.
-- Solo se conserva el estado más reciente (historial aplanado): no hay checkpoints intermedios en este repositorio.
-- La reanudación con distinto world size no restaura el RNG de forma exacta; solo el mismo world size garantiza reproducibilidad bit a bit.
-- El estado corresponde al paso 242 de la fase stage 1, por lo que el modelo no está necesariamente entrenado hasta convergencia.
-- Riesgo de sesgos y alucinaciones: no evaluable sin la exportación de pesos y sin benchmarks publicados.
-- El tamaño del repositorio (216,2 GB) impone requisitos de almacenamiento y ancho de banda considerables para su descarga y restauración.
+- No es un modelo utilizable directamente: contiene estados de entrenamiento, no un artefacto de inferencia con tokenizador, plantilla de chat o pesos en safetensors.
+- Los datos de entrenamiento no están incluidos; sin acceso a los shards de tokens en la ruta original o una copia equivalente, la reanudación no es posible.
+- La restauración de RNG solo es válida con el mismo tamaño de mundo; en otro tamaño se pierde la reproducibilidad exacta de la aleatoriedad.
+- La retención agresiva (solo tres checkpoints completos más los fijados) implica que checkpoints intermedios pueden desaparecer del repositorio.
+- La licencia no está declarada, por lo que no puede asumirse uso comercial ni redistribución.
+- Los idiomas soportados no están documentados; la mezcla de datos sugiere predominio de inglés y código, pero no se confirma.
+- No hay información sobre sesgos, alucinación ni evaluación de seguridad, al tratarse de una etapa de preentrenamiento sin ajuste.
+- El tamaño del repositorio y la ausencia de cuantizaciones hacen inviable su uso en hardware de consumo.
+- El nombre del run sugiere 28 B totales y 1,1 B activos, pero esta cifra es una inferencia a partir de la nomenclatura y no una especificación confirmada por el autor.
 
 ## Enlaces
 
-- Repositorio del estado de entrenamiento: https://huggingface.co/joey00072/ohara-d28-a1b-stage1-state
-- Exportación de solo pesos: https://huggingface.co/joey00072/ohara-d28-a1b-stage1
-- Script de restauración: `scripts/launch/hf_pusher.py` (incluido en el repositorio)
-- Ejecución en W&B: identificador referenciado en `run/` (no disponible públicamente en la información proporcionada)
-- Paper, blog o demo: no disponible
+- Repositorio de estados de entrenamiento: https://huggingface.co/joey00072/ohara-d28-a1b-stage1-state
+- Exportación solo de pesos: https://huggingface.co/joey00072/ohara-d28-a1b-stage1
+- Repositorio de código ohara: https://github.com/joey00072/ohara

@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored",
   "created_at": "2026-12-05T01:33:28.000Z",
-  "updated_at": "2026-12-11T09:38:07.000Z",
+  "updated_at": "2026-12-12T09:27:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 402,
+  "downloads_30d": 451,
   "trending_score": 0,
   "parameters": 55964637040,
   "parameters_human": "55.96B",

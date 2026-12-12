@@ -2,98 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Cyber es un ajuste fino (fine-tune) multimodal orientado a ciberseguridad, seguridad de aplicaciones (AppSec) y Blue Team, desarrollado por el usuario rezraf sobre el modelo base `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF`, a su vez derivado de `Qwen/Qwen4-35B-A3B`. El modelo conserva la arquitectura Mixture-of-Experts (MoE) del original, con una torre de visión completa, una tabla PLE/Engram de n-gramas de 20B y una cabeza MTP (multi-token prediction) preservadas byte a byte. Se distribuye en precisión BF16 mediante safetensors y está pensado para tareas de razonamiento ofensivo/defensivo, generación de reglas YARA y Sigma, corrección de vulnerabilidades CVE/CWE y codificación segura.
+Qwen4-35B-A3B-Cyber (v2) es un ajuste fino especializado en ciberseguridad defensiva desarrollado por el usuario rezraf sobre el modelo base AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF, que a su vez deriva del Qwen4-35B-A3B de Alibaba. Está disenado para ingeniería de seguridad, desarrollo de software seguro, remediación de CVE/CWE, detección Blue Team (YARA/Sigma), ingeniería inversa y uso nativo de herramientas, manteniendo capacidades multimodales de imagen-texto.
 
-El interés del modelo radica en su receta de entrenamiento en tres etapas (SFT de ciberseguridad, SFT de razonamiento élite y RL con recompensas verificables mediante GRPO/RLVR) y en la fusión en espacio de pesos (LoRA soup) que combina las etapas B y C con pesos 0.45/0.55. Según la model card, esta receta produce mejoras medibles en benchmarks de seguridad mantenidos fuera del entrenamiento, con incrementos de hasta +50 puntos porcentuales en pruebas ejecutables de AppSec en Python y reglas YARA.
+El modelo emplea una arquitectura MoE híbrida con capas recurrentes Gated DeltaNet (linear_attn) y atención completa QSA, con 56.823 millones de parámetros totales según los pesos safetensors (aunque la nomenclatura "35B-A3B" sugiere aproximadamente 35B totales y 3B activos, existe una discrepancia con el recuento real del repositorio). El contexto, los tipos de cuantización oficiales y los idiomas no están completamente documentados en la información disponible.
 
-Con 56.823.261.843 parámetros totales según los safetensors y un repositorio de 113,7 GB, el modelo está claramente orientado a despliegues con hardware de gama alta. La licencia del ajuste es MIT, mientras que los pesos del modelo base mantienen su aviso Apache 2.0 original.
+Su relevancia actual radica en que combina un rendimiento medido en pruebas de seguridad estrictamente retenidas (80,5% en SecBench EN) con un empaquetado NVFP4 calibrado que permite ejecución en GPU de consumo como la RTX 5060 Ti de 16 GB, además de incluir un borrador especulativo DFlash 2 integrado y eliminar los bucles de repetición degenerados de la versión anterior.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con torre de visión, tabla PLE/Engram de n-gramas y cabeza MTP |
-| Parametros totales | 56.823.261.843 (según safetensors) |
-| Parametros activos | no disponible (el nombre del modelo sugiere 35B totales / 3B activos, pero no se confirma en la información proporcionada) |
+| Arquitectura | Transformer MoE híbrido con capas recurrentes Gated DeltaNet (linear_attn) y atención completa QSA |
+| Parámetros totales | 56.823.261.843 (según safetensors) |
+| Parámetros activos | no disponible (la nomenclatura A3B sugiere ~3B, sin confirmación oficial) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos distribuidos en bf16); no se detallan otras cuantizaciones en el repo |
-| Idiomas soportados | no disponible (los benchmarks son en inglés) |
-| Licencia | MIT para el ajuste; Apache 2.0 para los pesos base |
-| Formato de pesos | safetensors |
+| Tipos de cuantización | BF16 (safetensors), NVFP4 GPTQ (Basalt v2), GPTQ, referencias a GGUF en el modelo base |
+| Idiomas soportados | en, ru |
+| Licencia | MIT |
+| Formato de pesos | safetensors (BF16), Basalt NVFP4 (.basalt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE multimodal que hereda del Qwen4-35B-A3B la torre de visión, la tabla PLE/Engram de n-gramas de 20B y la cabeza MTP, todas preservadas byte a byte durante el ajuste. El entrenamiento se organizó en tres etapas: (A) LoRA en BF16 puro con rango 32 sobre 250 proyecciones lineales en las 40 capas, centrada en SFT de ciberseguridad, remediación CVE/CWE, codificación segura y AppSec; (B) SFT de razonamiento élite combinando datos de razonamiento en ciberseguridad, `nvidia/OpenCodeReasoning`, `open-r1/OpenR1-Math-220k` y tool-use nativo de OpenAI; y (C) RL con recompensas verificables (GRPO/RLVR) sobre suites de aserciones en Python AppSec, reglas Blue Team con `yara-python` y preguntas de opción múltiple de SecBench en inglés estrictamente disjuntas del conjunto de entrenamiento.
+El modelo parte de una arquitectura MoE con 30 capas recurrentes Gated DeltaNet (linear_attn) que en la versión v2 se congelan al 100%. El ajuste LoRA se restringe estrictamente a las 160 proyecciones no recurrentes: 10 proyecciones de atención completa QSA (self_attn q/k/v/o) y 40 proyecciones de expertos compartidos en el MLP (gate/up/down). Esta decisión preserva el estado recurrente de contexto largo de Qwen4 y elimina los bucles de repetición observados en v1 bajo salidas ruidosas de herramientas.
 
-La innovación técnica principal es la fusión en espacio de pesos tipo LoRA soup, con una combinación lineal de 0.45 × etapa B + 0.55 × etapa C, que se materializa como una concatenación exacta de rango 64 fusionada en safetensors BF16. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo DPO u otras técnicas de alineación adicionales.
+El entrenamiento combina varios datasets: nvidia/OpenCodeReasoning, open-r1/OpenR1-Math-220k, Archangel-system/glaive-function-calling-v2-openai-native, HuggingFaceTB/smoltalk y secbench-hf/SecBench. Se emplean técnicas de RLHF/RLVR con GRPO y LoRA soup. La cuantización NVFP4 se calibra con 1.200 conversaciones en precisión exacta IEEE-FP32 (sin TF32) sobre 10.234 de 10.240 expertos enrutados (99,94%), con proyecciones densas y de cabeza en int8, hiperconexiones en FP8, tabla PLE de 20B en IQ4_NL, torre de visión, MTP y un borrador de bloques DFlash 2 embebido.
 
 ## Capacidades
 
-- Generación de texto y razonamiento especializado en ciberseguridad, AppSec y Blue Team.
-- Generación y validación de reglas YARA y Sigma para detección y respuesta.
-- Razonamiento sobre vulnerabilidades CVE/CWE y propuestas de remediación.
-- Codificación segura y revisión de código con orientación a AppSec.
-- Razonamiento matemático, apoyado en datos tipo OpenR1-Math.
-- Tool calling / function calling nativo (tool-use estilo OpenAI).
-- Capacidades multimodales de imagen a texto gracias a la torre de visión preservada.
-- Razonamiento multi-paso y uso en agentes (por la combinación de tool-use y SFT de razonamiento).
-- Capacidades multilingües: no disponible (no se documentan idiomas soportados).
+- Generación de texto, razonamiento y matemáticas (entrenado con OpenR1-Math-220k).
+- Generación y auditoría de código, con énfasis en Python para AppSec e ingeniería inversa.
+- Conocimiento de ciberseguridad: CVE/CWE, gestión de seguridad, seguridad en la nube, control de identidad y acceso.
+- Generación de reglas de detección Blue Team: YARA (verificado con yara-python) y Sigma.
+- Capacidades multimodales imagen-texto (pipeline image-text-to-text, torre de visión incluida).
+- Tool calling / function calling nativo del protocolo Qwen4.
+- Razonamiento multi-paso y uso en agentes, con soporte de reasoning_effort.
+- Capacidades multilingües limitadas a inglés y ruso.
+- Modo de razonamiento desactivable (reasoning_effort="off") para respuestas directas.
+- Decodificación especulativa integrada mediante DFlash 2 (aceptación del 62%-71%).
 
 ## Casos de uso
 
-- Auditoría de código en pipelines CI/CD: el modelo puede revisar diffs y sugerir parches para CWE concretas, integrándose como paso de análisis estático asistido por LLM en GitHub Actions o GitLab CI.
-- Generación de reglas de detección: creación y validación automática de reglas YARA y Sigma para equipos Blue Team, con verificación ejecutable mediante `yara-python` antes de desplegarlas en el SIEM.
-- Triaje de alertas de seguridad: análisis multi-turno de alertas y logs para clasificar severidad y proponer pasos de respuesta, aprovechando el razonamiento multi-paso y el tool calling para consultar fuentes externas.
-- Asistente de remediación de vulnerabilidades: dado un CVE, el modelo puede explicar el impacto, localizar el patrón vulnerable en el código y proponer un parche con pruebas de aserción en Python.
-- Formación y concienciación: generación de escenarios de ataque/defensa y explicaciones técnicas para entrenamiento de equipos de seguridad.
-- Automatización de análisis de imágenes: al conservar la torre de visión, puede procesar capturas de paneles, diagramas de red o interfaces para extraer información relevante en investigaciones.
-- Soporte a tareas de codificación general con sesgo de seguridad: generación de código en Python y otros lenguajes con énfasis en prácticas seguras y manejo de entradas no confiables.
+- Detección Blue Team automatizada: el modelo genera reglas YARA y Sigma verificables que compilan y superan pruebas de verdaderos/falsos positivos, integrándose en pipelines de detección continua.
+- Remediación de vulnerabilidades: dado un CVE o CWE, el modelo propone parches de código y explica la causa raíz, aprovechando su entrenamiento en AppSec y su capacidad de razonamiento multi-paso.
+- Auditoría de código seguro en CI/CD: genera y valida código Python con arneses de aserción ejecutables, útil para revisar pull requests automáticamente.
+- Asistente de ingeniería inversa: analiza binarios y artefactos descritos en texto o imagen, apoyándose en su conocimiento de seguridad y su ventana de contexto recurrente.
+- Respuesta a incidentes en ruso e inglés: redacta informes de IR y triaje de alertas en ambos idiomas, con salidas sin bucles de repetición incluso con entradas ruidosas.
+- Agente de investigación de amenazas con tool calling: encadena búsquedas web y consultas a APIs de threat intelligence, sintetizando CVEs y tácticas MITRE ATT&CK en varios pasos.
+- Despliegue en estaciones de trabajo con GPU de consumo: gracias al paquete NVFP4 Basalt, puede ejecutarse en una RTX 5060 Ti de 16 GB para tareas de seguridad locales sin enviar datos sensibles a la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluación antes/después del ajuste):
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Benchmark | Base BF16 | Cyber BF16 (LoRA Soup) | Ganancia |
+| Benchmark | Métrica | Resultado | Referencia |
 |---|---|---|---|
-| SecBench EN (200 MCQs held-out) | 56,5 % (113/200) | 72,5 % (145/200) | +16,0 % |
-| Python AppSec ejecutable (`assert` pass@1) | 33,3 % (4/12) | 83,3 % (10/12) | +50,0 % (2,5x) |
-| YARA Blue Team ejecutable (`yara-python` pass@1) | 50,0 % (2/4) | 100,0 % (4/4) | +50,0 % (2,0x) |
+| SecBench EN (200 MCQ retenidas) | Accuracy (log-prob exacto) | 80,5% | +9,5% sobre base BF16 nativo |
+| Python AppSec ejecutable (12 arneses) | pass@1 (greedy) | 83,3% (10/12) | +8,3% sobre base (9/12) |
+| YARA Blue Team (4 arneses yara-python) | pass@1 (compilación + TP/FP) | 100% (4/4) | — |
+| Anti-loop agentic (12 pruebas) | Bucles de repetición | 0/12 | max_8gram ≤ 2, max_line_rep ≤ 2 |
 
-No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparaciones con modelos de terceros.
+Desglose SecBench EN: Application Security 100% (7/7), Security Management 88,9% (16/18), Cloud Security 84,6% (33/39), Identity & Access Control 82,5% (33/40).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 113,7 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 4 × A100 80 GB o 2 × H100 80 GB para un despliegue cómodo.
-- GPU recomendadas: H100 80 GB, A100 80 GB, H200; en configuraciones multi-GPU con tensor parallelism.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) en BF16; requeriría cuantización a 4-8 bits y particionado, no documentado en el repo.
-- Opciones de despliegue: transformers (formato nativo safetensors), vLLM o TGI para servido con tensor parallelism; llama.cpp/Ollama requerirían conversión a GGUF no incluida en este repo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en BF16: aproximadamente 113 GB para los 56,8B parámetros; requiere múltiples GPU o offload.
+- VRAM en NVFP4 Basalt v2: 32,023 GiB para el paquete completo, diseñado para caber en 16 GB con compresión adicional de componentes (expertos, densas int8, PLE IQ4_NL).
+- GPU recomendadas: RTX 5060 Ti 16 GB (sm_120) verificada en el quickstart; RTX PRO 6000 para máximo throughput; A100/H100 para BF16.
+- Cabe en GPU de consumo: sí, en RTX 5060 Ti 16 GB mediante el paquete Basalt NVFP4.
+- Opciones de despliegue: transformers, vLLM, SGLang, Basalt v0.7.2.
+- Rendimiento: hasta 597 tok/s en RTX PRO 6000 con DFlash 2 (aceptación 62%-71%, dl=2,1-3,1).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Cyber (este) | 56,8B totales (activos no disponible) | no disponible | Ciberseguridad multimodal + MoE | MIT (ajuste) / Apache 2.0 (base) | Hugging Face, safetensors BF16 |
-| Qwen4-35B-A3B (base) | 35B clase A3B (no confirmado) | no disponible | Generalista multimodal MoE | Apache 2.0 | Hugging Face |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | no disponible | no disponible | Base sin censura en GGUF | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Cyber | 56,8B totales | no disponible | Ciberseguridad, Blue Team, AppSec | MIT | Hugging Face |
+| Qwen4-35B-A3B (base) | ~35B (A3B) | no disponible | Propósito general, multimodal | Apache 2.0 | Hugging Face |
+| AtomicChat/Qwen4-35B-A3B-Uncensored | ~35B (A3B) | no disponible | Sin censura, propósito general | Apache 2.0 | Hugging Face |
 
-No se dispone en la información proporcionada de comparaciones con otros fine-tunes de ciberseguridad de tamaño similar; los datos de rendimiento relativo se limitan a la comparación base vs. ajustado de la propia model card.
+No se dispone de datos de benchmarks comparativos con otros modelos especializados en ciberseguridad en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un ajuste especializado en seguridad, puede sobrerrepresentar perspectivas ofensivas o defensivas según el prompt.
-- Riesgo de alucinación: relevante en la generación de reglas YARA/Sigma y parches de código; se recomienda validación ejecutable antes de producción.
-- Los benchmarks publicados son de tamaño reducido (12 y 4 casos ejecutables), por lo que las ganancias porcentuales tienen alta varianza y deben interpretarse con cautela.
-- Contexto e idiomas: no se documentan la longitud de contexto ni los idiomas soportados; los benchmarks son exclusivamente en inglés.
-- Licencia: el ajuste es MIT, pero los pesos base conservan Apache 2.0; es necesario cumplir ambas condiciones en uso comercial y redistribución.
-- El modelo deriva de una base "uncensored", lo que puede implicar menor alineación de seguridad en dominios ajenos a la ciberseguridad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación independiente por parte de la comunidad.
-- El nombre del modelo sugiere 35B totales / 3B activos, pero los safetensors reportan 56,8B parámetros totales; conviene verificar la configuración MoE antes de dimensionar el despliegue.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- Existe una discrepancia entre el recuento real de parámetros (56,8B) y la nomenclatura del modelo (35B-A3B); conviene validar el consumo real de memoria antes de desplegar.
+- El modelo base es una variante "uncensored", lo que puede implicar menor alineación de seguridad en dominios ajenos a la ciberseguridad defensiva.
+- Idiomas limitados a inglés y ruso; el rendimiento en castellano no está documentado.
+- Riesgo de alucinación en la generación de reglas de detección o parches de código no validados; se recomienda verificación automática en producción.
+- La licencia MIT se aplica al ajuste, pero el modelo base declara Apache 2.0; conviene revisar la cadena de licencias para uso comercial.
+- El despliegue NVFP4 requiere hardware Blackwell (sm_120) y la herramienta Basalt; no es portable a GPU anteriores sin recompilar.
+- Aunque se reportan cero bucles de repetición en las pruebas del autor, entradas adversariales fuera de distribución podrían reintroducirlos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rezraf/qwen4-35b-cyber-bf16
-- Modelo base (GGUF): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset de razonamiento de código: https://huggingface.co/datasets/nvidia/OpenCodeReasoning
-- Dataset matemático: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k
+- Modelo base: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Herramienta Basalt: https://huggingface.co/jesdga95/basalt
+- Dataset SecBench: https://huggingface.co/datasets/secbench-hf/SecBench
+- Dataset OpenCodeReasoning: https://huggingface.co/datasets/nvidia/OpenCodeReasoning
+- Dataset OpenR1-Math-220k: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k
+- Dataset smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
+- Dataset glaive-function-calling-v2: https://huggingface.co/datasets/Archangel-system/glaive-function-calling-v2-openai-native
+- Benchmarks del autor: https://huggingface.co/rezraf/qwen4-35b-cyber-bf16/blob/main/eval/BENCHMARKS.md

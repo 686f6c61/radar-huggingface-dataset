@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/SwitchXL-Think-SmolLM3-3B-GGUF",
   "created_at": "2026-12-05T09:45:29.000Z",
-  "updated_at": "2026-12-05T13:46:11.000Z",
+  "updated_at": "2026-12-11T12:56:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,6 +23,7 @@
     "switchable-reasoning-language",
     "en",
     "dataset:toroe/ReasonXL-SFT",
+    "dataset:BSC-LT/SwitchXL-Think-5lang-SFT",
     "base_model:BSC-LT/SwitchXL-Think-SmolLM3-3B",
     "base_model:quantized:BSC-LT/SwitchXL-Think-SmolLM3-3B",
     "license:apache-2.0",
@@ -31,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2949,
+  "downloads_30d": 4848,
   "trending_score": 0,
   "parameters": 3075098624,
   "parameters_human": "3.08B",
@@ -51,5 +52,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "mradermacher/Qwen3-30B-A3B-abliterated-GGUF · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF",
+      "snippet": "Instructions to use mradermacher/Qwen3-30B-A3B-abliterated-GGUF with libraries, inference providers, notebooks, and local apps. …Read more"
+    },
+    {
+      "title": "mradermacher · GitHub",
+      "url": "https://github.com/mradermacher",
+      "snippet": "Contribution activity December 2026 mradermacher has no activity yet for this period."
+    },
+    {
+      "title": "mradermacher/model_requests · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/model_requests",
+      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Mradermacher - Find Top AI Models on Hugging Face",
+      "url": "https://www.aimodels.fyi/creators/huggingFace/mradermacher",
+      "snippet": "Nov 22, 2026 · Overview A static GGUF quantization of the Qwen3.8-9B-Distill-uncensored-heretic model, maintained by …Read more"
+    }
+  ]
 }

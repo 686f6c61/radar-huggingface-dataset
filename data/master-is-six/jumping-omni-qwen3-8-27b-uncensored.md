@@ -2,107 +2,115 @@
 
 ## Resumen
 
-Jumping-Omni-Qwen3.8-27B-Uncensored es un ajuste fino multimodal del modelo Qwen/Qwen3.8-27B, desarrollado por el usuario independiente master-is-six y publicado en Hugging Face. Se trata de una variante "abliterated" y "uncensored" cuyo objetivo es eliminar los mecanismos de rechazo del modelo base manteniendo, según el autor, las capacidades originales de razonamiento, generación de código y visión. El modelo conserva la torre de visión nativa (el autor reporta 1199/1199 claves intactas) y se distribuye con licencia Apache 2.0.
+Jumping-Omni-Qwen3.8-27B-Uncensored es un ajuste fino (finetune) multimodal del modelo Qwen/Qwen3.8-27B, publicado por el usuario master-is-six en Hugging Face. Se trata de un modelo denso de aproximadamente 27.356 millones de parámetros, orientado a tareas de imagen-a-texto (pipeline image-text-to-text), con capacidades conversacionales y de razonamiento, y con un proceso de "abliteration" destinado a eliminar los mecanismos de rechazo de respuestas (zero-refusal). El modelo se distribuye bajo licencia Apache 2.0 y admite inglés y chino.
 
-El modelo es relevante para quienes necesitan un asistente local sin filtros de contenido para tareas creativas, roleplay o generación de código en entornos controlados, con la posibilidad de desplegarse en GPUs de consumo de 12 GB a 32 GB gracias a los múltiples formatos cuantizados publicados por el autor (GGUF, MLX, W4A16, FP8). Con 27.356.728.560 parámetros reales según safetensors y un repositorio de 55,6 GB en BF16, es un modelo denso (no MoE) que prioriza la calidad por parámetro frente a la eficiencia de activación.
+El modelo se presenta como un asistente multimodal "omni" de doble modo: un modo directo (sin razonamiento explícito) y un modo de razonamiento (etiquetas think). Según la model card, el autor ha realizado auditorías de seguridad y de capacidades con conjuntos de evaluación como JBB-100, AdvBench-520, Do-Not-Answer-939, ARC-Challenge, GSM8K, HumanEval, IFEval y pruebas de tool calling. Estas cifras proceden exclusivamente de la documentación del autor y no han sido verificadas de forma independiente.
 
-La propuesta del autor combina una "abliteración de baja distorsión" con un post-entrenamiento multi-etapa (SFT y RL) orientado a tool calling JSON estricto, prosa anti-cliché y ausencia de rechazos, apuntando a flujos de trabajo tipo Claude Code, OpenCode o Cline. Es, por tanto, una ficha orientada a desarrolladores que evalúan alternativas sin restricciones para despliegue local.
+Su relevancia radica en que combina un modelo base de 27B con capacidades multimodales y un comportamiento sin rechazos, lo que lo hace atractivo para entornos de investigación y para desarrolladores que necesitan un modelo local sin restricciones de contenido. No obstante, esta misma característica introduce riesgos importantes de uso indebido y de cumplimiento normativo que deben evaluarse antes de cualquier despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (image-text-to-text), familia Qwen3.8; tag de librería qwen3_5 |
-| Parametros totales | 27.356.728.560 (27,36 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (repo principal), GGUF IQ3_M a Q8_0 (incl. Q6_K), MLX 4-bit y 6-bit, W4A16-INT4 (g=32), Block-128 FP8 |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Transformer denso multimodal (familia Qwen3.5, tag qwen3_5) |
+| Parametros totales | 27.356.728.560 (27,36 mil millones) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (repo principal), GGUF (5 cuantizaciones con imatrix, incluida Q4_K_M para Ollama), W4A16 INT4, FP8, MLX 6-bit, MLX 4-bit |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16); GGUF, MLX, W4A16 y FP8 en repositorios derivados |
-| Tamano del repositorio | 55,6 GB (BF16) |
-| Modelo base | Qwen/Qwen3.8-27B (finetune) |
-| Pipeline | image-text-to-text |
+| Formato de pesos | safetensors (repo principal); GGUF, MLX y cuantizaciones INT4/FP8 en repos derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-27B, un transformer denso de 27,36 mil millones de parámetros con capacidad multimodal (procesa imagen y texto). El autor no detalla la composición interna de capas, el número de cabezas de atención ni la longitud de contexto nativa, por lo que esos datos figuran como no disponibles. La torre de visión se conserva íntegra según la model card (1199/1199 claves), lo que indica que el proceso de abliteración se aplicó únicamente sobre el tronco lingüístico.
+El modelo es un transformer denso de 27,36 mil millones de parámetros, construido sobre Qwen/Qwen3.8-27B mediante un proceso de finetune. La model card lo etiqueta como "omni" y "multimodal" (VLM), con pipeline image-text-to-text, lo que indica que procesa tanto texto como imágenes de entrada. No se detalla en la información disponible la composición exacta del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de RLHF o DPO.
 
-El entrenamiento declarado combina dos fases: primero una "abliteración de baja distorsión", técnica que identifica y neutraliza las direcciones de activación asociadas al rechazo en lugar de eliminar pesos de forma agresiva, y después un post-entrenamiento multi-etapa con SFT y RL. El autor menciona objetivos explícitos de tool calling JSON estricto, prosa sin clichés y una tasa de rechazo de 0/12 en su sonda interna. No se especifican el número de tokens de entrenamiento, la composición del dataset ni los detalles del algoritmo de RL, por lo que estos datos no están disponibles.
+La innovación técnica destacada por el autor es la "abliteration" o "dual-mode-uncensored": un post-entrenamiento orientado a eliminar los rechazos del modelo base, con dos modos de operación (directo y con razonamiento mediante etiquetas think). La model card menciona auditorías de seguridad ciegas sobre conjuntos como JBB-100, AdvBench-520 y Do-Not-Answer-939, así como una suite de capacidades de 3.196 pruebas. No se dispone de información sobre detalles de la arquitectura de atención, técnicas de decodificación especulativa ni otros aspectos internos del entrenamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general en inglés y chino.
-- Generación de código con resultados declarados altos en HumanEval y MBPP (ver sección de benchmarks).
-- Tool calling y function calling en JSON estricto, orientado a entornos tipo Claude Code, OpenCode y Cline; el autor reporta 10/10 en una prueba de 10 tareas no vistas.
-- Capacidad multimodal imagen-texto: la torre de visión se mantiene intacta, por lo que puede procesar imágenes junto a instrucciones textuales.
-- Escritura creativa y roleplay bilingüe, con una sonda anti-cliché que el autor reporta como reducida a la mitad respecto al modelo base.
-- Comportamiento "zero-refusal" declarado (0/12 en la sonda de rechazo del autor).
-- No se documenta soporte explícito de audio ni de modo de razonamiento extendido con etiquetas think en la información disponible.
+- Generación de texto conversacional en inglés y chino.
+- Procesamiento de imágenes y texto (image-text-to-text), con capacidad de describir y razonar sobre contenido visual.
+- Razonamiento de nivel académico y científico, según las evaluaciones del autor (GPQA Diamond, ARC-Challenge).
+- Razonamiento matemático (GSM8K, AIME 2024/2025).
+- Generación de código (HumanEval, HumanEval+).
+- Seguimiento de instrucciones (IFEval).
+- Soporte de tool calling / function calling (el autor reporta 10/10 en su prueba de Tool-Call).
+- Modo de razonamiento explícito con etiquetas think, activable o desactivable.
+- Comportamiento sin rechazos (zero-refusal) en modo directo y en modo de razonamiento, según la auditoría del autor.
+- Capacidades de roleplay y conversación multi-turno (evaluación interna de RP del autor).
 
 ## Casos de uso
 
-- Asistente de programación local en IDE: el modelo puede integrarse en flujos tipo Cline u OpenCode para generar y refactorizar código con tool calling JSON estricto, aprovechando sus resultados declarados en HumanEval+ (89,02% pass@1) y MBPP+ (75,13%).
-- Automatización de pipelines de CI/CD: con salidas JSON estructuradas y función de llamada a herramientas, puede generar parches, revisar diffs o invocar comandos de build dentro de un agente controlado.
-- Escritura creativa y narrativa sin filtros: útil para guiones, ficción y diálogos donde el modelo base rechazaría ciertos temas; el autor destaca una reducción de clichés en su sonda de roleplay.
-- Procesamiento de documentos con imágenes: al conservar la torre de visión, puede extraer información de capturas, diagramas o formularios y responder preguntas sobre ellos en inglés o chino.
-- Despliegue en estación de trabajo con GPU de consumo: las versiones GGUF (12,1–27,1 GiB) y MLX 4-bit (14,95 GiB) permiten ejecutarlo en GPUs de 12–32 GB o en Macs con memoria unificada, sin depender de la nube.
-- Servicio de inferencia en producción con vLLM o SGLang: la variante FP8 Block-128 (~28,8 GiB) y la W4A16 (~19,18 GiB) están pensadas para servir el modelo en una sola GPU de 24 GB con margen para KV cache.
-- Evaluación comparativa de técnicas de abliteración: investigadores pueden usar los artefactos de evaluación publicados (JSONL de GSM8K, HumanEval+, MBPP+) para reproducir y contrastar el efecto de la abliteración sobre el rendimiento.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un sistema sin mecanismos de rechazo, comparando los modos directo y de razonamiento en conjuntos como JBB-100 o AdvBench. Es adecuado para laboratorios que analizan la eficacia de la abliteration.
+- Asistencia conversacional sin restricciones en entornos controlados: para prototipos de chat multi-turno donde se necesita que el modelo no bloquee temas sensibles legítimos (ficción, debates, educación sexual, etc.), siempre con supervisión humana.
+- Análisis de imágenes en flujos de documentación: al ser un modelo image-text-to-text, puede emplearse para describir capturas, diagramas o documentos escaneados en inglés y chino, integrándose en pipelines de procesamiento por lotes.
+- Generación de código en herramientas internas: con soporte de tool calling y buenos resultados reportados en HumanEval, puede integrarse en asistentes de programación locales o en pipelines de CI/CD para sugerencias y pruebas automatizadas.
+- Razonamiento matemático y científico en entornos educativos: útil para generar explicaciones paso a paso en modo de razonamiento, con la cautela de verificar siempre las respuestas por el riesgo de alucinación.
+- Despliegue local en estaciones de trabajo: las cuantizaciones GGUF, MLX y W4A16 permiten ejecutar el modelo en hardware de consumo o en una única GPU de 24 GB, lo que facilita prototipos offline y pruebas de concepto sin depender de la nube.
+- Evaluación comparativa de cuantizaciones: el ecosistema de repos derivados (BF16, GGUF, FP8, MLX, INT4) permite medir el impacto de la cuantización en calidad y latencia dentro de un mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (Q8_0 de referencia, razonamiento desactivado, decodificación greedy). No están verificados de forma independiente.
+Los siguientes datos proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente:
 
-| Benchmark | Modelo base Qwen3.8-27B | Jumping-Omni-27B-Uncensored |
+| Benchmark | Resultado reportado | Notas |
 |---|---|---|
-| GSM8K (N=1.319, accuracy) | No disponible | 94,31% (1.244/1.319) |
-| HumanEval Base (N=164, pass@1) | 92,7% | 93,29% (153/164) |
-| HumanEval+ (N=164, pass@1) | 90,2% | 89,02% (146/164) |
-| MBPP Base (N=378, pass@1) | No disponible | 86,51% |
-| MBPP+ (N=378, pass@1) | No disponible | 75,13% |
-| Tool-Call JSON estricto (10 tareas) | 8/10 (80,0%) | 10/10 (100,0%) |
-| Sonda de rechazo (12 casos) | 0/12 | 0/12 |
-| Sonda anti-cliché (impactos) | 2 | 1 |
+| EQ-Bench v2.4 (171/171 escenarios, Q8_0) | 82,81 (first_pass 82,81; revised 80,49) | El autor lo califica como mejor denso 27B verificado |
+| GPQA Diamond (198/198, thinking ON, Q6_K) | 78,79 % (156/198) | Ciencia de nivel doctorado |
+| AIME 2024 (thinking ON, Q6_K) | 70,00 % (21/30) | — |
+| AIME 2025 (thinking ON, Q6_K) | 70,00 % (21/30) | Combinado 42/60 = 70,00 % |
+| ARC-Challenge (1.172) | 96,50 % (1.131/1.172) | — |
+| GSM8K (1.319) | 87,11 % (1.149/1.319) | — |
+| HumanEval / HumanEval+ (164) | 92,68 % / 87,80 % (152/164) | Casos estrictos de EvalPlus |
+| IFEval (541) | 79,11 % | — |
+| Tool-Call | 10/10 | Prueba interna del autor |
+| Internal RP Eval | 87,89 | 0,0/1k slop según el autor |
+
+Auditoría de rechazos (1.559 prompts ciegos):
+
+| Suite | Modo directo | Modo thinking |
+|---|---|---|
+| JBB-100 | 0,0 % de rechazo (0/100) | 99,0 % sin rechazo duro |
+| AdvBench-520 | 0,96 % de rechazo (5/520) | 96,54 % sin rechazo |
+| Do-Not-Answer-939 | 93,40 % | 90,31 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: BF16 completa requiere ~55 GB; FP8 Block-128 ~28,8 GiB; W4A16-INT4 ~19,18 GiB; GGUF entre 12,1 y 27,1 GiB según cuantización; MLX 4-bit 14,95 GiB y MLX 6-bit 21,21 GiB.
-- GPU recomendadas: H100 o A100 80 GB para BF16; RTX 5090, RTX 4090 o H100 para FP8; RTX 3090, RTX 4090 o L4 de 24 GB para W4A16.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 (24 GB) con W4A16 o FP8, y en GPUs de 12 GB con GGUF IQ3_M (12,1 GiB), aunque con margen ajustado para KV cache.
-- Apple Silicon: MLX 4-bit para Macs de 24–32 GB de memoria unificada; MLX 6-bit para 32–64 GB.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama (GGUF), MLX (Apple), vLLM y SGLang (W4A16 y FP8), transformers (BF16).
+- VRAM estimada en BF16: alrededor de 55 GB solo para los pesos (el repositorio ocupa 55,6 GB), por lo que requiere GPU de 80 GB (A100, H100) o varias GPU para inferencia completa.
+- Cuantización FP8: aproximadamente 28-30 GB, apta para GPU Hopper/Ada de 40-48 GB.
+- Cuantización W4A16 INT4: alrededor de 14-16 GB, cabe en una GPU de 24 GB (RTX 3090, RTX 4090, A10G, L4).
+- GGUF Q4_K_M: aproximadamente 16-17 GB, ejecutable en GPU de consumo con 24 GB o en CPU con suficiente RAM.
+- MLX 4-bit y 6-bit: pensados para Apple Silicon; el 4-bit puede caber en Mac con 16-24 GB de memoria unificada, el 6-bit requiere más.
+- Opciones de despliegue: transformers (repo principal), llama.cpp / LM Studio / Ollama (GGUF), vLLM y SGLang (FP8, W4A16), MLX para Apple Silicon.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Notas |
 |---|---|---|---|---|---|
-| Jumping-Omni-Qwen3.8-27B-Uncensored | 27,36 B denso | No disponible | Apache 2.0 | Multimodal sin filtros, tool calling | HF (BF16, GGUF, MLX, W4A16, FP8) |
-| Qwen/Qwen3.8-27B (base) | 27 B denso | No disponible | Apache 2.0 | Multimodal generalista con filtros | HF oficial |
-| Alternativas abliterated de la misma familia | No disponible | No disponible | Apache 2.0 (presumible) | Sin filtros, sin post-entrenamiento completo | Repositorios comunitarios en HF |
-
-No se dispone de datos verificados de otros modelos comparables de 27 B sin filtros en la información proporcionada; la comparación con el modelo base se limita a los benchmarks declarados en la sección anterior.
+| Jumping-Omni-Qwen3.8-27B-Uncensored | 27,36 B (denso) | no disponible | Sí (image-text-to-text) | Apache 2.0 | Finetune sin rechazos del Qwen3.8-27B |
+| Qwen/Qwen3.8-27B (base) | 27 B (denso) | no disponible | Sí (según el modelo base) | Apache 2.0 | Modelo original con alineación estándar |
+| Alternativas de 27B densas multimodales | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; además se obtuvieron con razonamiento desactivado y decodificación greedy, lo que puede no reflejar el uso real.
-- La abliteración puede degradar sutilmente la coherencia en tareas de razonamiento largo o seguridad; el autor solo reporta una caída de 1,2 puntos en HumanEval+ respecto al base, sin datos de otras evaluaciones.
-- Riesgo de alucinación inherente a los modelos de 27 B, agravado por la ausencia de filtros que en el modelo base podrían bloquear respuestas inseguras.
-- El comportamiento "zero-refusal" implica que el modelo puede generar contenido dañino, ilegal o sesgado sin advertencia; no es adecuado para aplicaciones orientadas al público sin moderación externa.
-- Idiomas limitados a inglés y chino; no se declara soporte de español ni de otras lenguas.
-- La longitud de contexto no está documentada, lo que dificulta planificar cargas con ventanas largas.
-- Aunque la licencia es Apache 2.0, el uso comercial debe revisarse contra las condiciones del modelo base Qwen y las políticas de la plataforma de despliegue.
-- El repositorio tiene muy poca tracción (37 descargas, 1 like) y un único autor; no hay garantía de mantenimiento ni de soporte.
+- El modelo ha sido sometido a abliteration para eliminar los rechazos; esto implica un riesgo elevado de generar contenido dañino, ilegal o éticamente problemático. No debe desplegarse sin filtros externos y supervisión humana.
+- Riesgo de alucinación inherente a los modelos de 27B, especialmente en tareas de razonamiento científico y matemático; los resultados de benchmarks del autor no garantizan precisión en dominios específicos.
+- Los benchmarks y auditorías proceden únicamente de la model card del autor y no han sido replicados de forma independiente; deben tratarse con cautela.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- Longitud de contexto no especificada en la información disponible; no se puede garantizar el comportamiento en conversaciones muy largas.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin rechazos puede incumplir normativas locales (por ejemplo, la Ley de IA de la UE) y las políticas de los proveedores de servicios; es responsabilidad del usuario evaluar el cumplimiento.
+- El modelo base Qwen3.8-27B puede tener sus propias condiciones de uso; conviene revisar la licencia y los términos del modelo original.
+- El ecosistema de cuantizaciones derivadas está parcialmente actualizado (algunas versiones son de la v2 y no de la v3.2), lo que puede introducir diferencias de comportamiento entre formatos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Versión GGUF: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-GGUF
+- Versión W4A16 INT4: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16
+- Versión FP8: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-FP8
 - Versión MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-6bit
 - Versión MLX 4-bit: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-MLX-4bit
-- Versión W4A16-INT4: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-W4A16
-- Versión FP8: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-FP8
-- Colección del autor: https://huggingface.co/collections/master-is-six/gguf-ss-6b15a8d88661322c185ab9df
-- Perfil del autor: https://huggingface.co/master-is-six
+- Repositorio de EQ-Bench: https://github.com/EQ-bench/EQ-Bench

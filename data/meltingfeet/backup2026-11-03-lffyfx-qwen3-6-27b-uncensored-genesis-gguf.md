@@ -2,93 +2,91 @@
 
 ## Resumen
 
-El modelo `meltingfeet/backup2026-11-03-LffyFx-Qwen3.6-27B-Uncensored-Genesis-GGUF` es una cuantización en formato GGUF de la familia Qwen 3.6, concretamente derivada del checkpoint `HauhauCS/Qwen3.6-27B-Uncensored-HauhauCS-Aggressive`. Se trata de un modelo multimodal de tipo image-text-to-text, con arquitectura MoE (Mixture of Experts) según las etiquetas del repositorio, y con un total de 26.895.998.464 parámetros reales (aproximadamente 26,9 mil millones). El autor del artefacto es el usuario `meltingfeet`, que publica esta conversión bajo licencia Apache 2.0.
+Qwen3.6-27B-Uncensored-Genesis es una cuantizacion en formato GGUF de un modelo derivado de la familia Qwen3.6, publicada por el usuario meltingfeet bajo el identificador `meltingfeet/backup2026-11-03-LffyFx-Qwen3.6-27B-Uncensored-Genesis-GGUF`. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura MoE (mezcla de expertos, segun los tags del repositorio), afinado a partir del checkpoint `HauhauCS/Qwen3.6-27B-Uncensored-HauhauCS-Aggressive` y orientado a eliminar los filtros de rechazo tipicos de los modelos alineados. El repositorio tiene acceso restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-El modelo está orientado a conversación y a tareas multimodales, con soporte declarado para inglés, chino y uso multilingüe. La etiqueta "uncensored" indica que el checkpoint base ha sido sometido a un proceso de eliminación o atenuación de los mecanismos de rechazo y alineamiento, lo que tiene implicaciones directas sobre su comportamiento en producción. El repositorio está marcado como de acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
+El modelo cuenta con 26.895.998.464 parametros totales (aproximadamente 27B) y un tamano de repositorio de 32,9 GB, lo que sugiere cuantizaciones de 8 bits o inferiores para el conjunto de pesos. Declara soporte para ingles, chino y multilingue, licencia Apache 2.0 y compatibilidad con endpoints. Su relevancia radica en ofrecer una variante sin censura de un modelo Qwen de gran tamano, con capacidades de vision y conversacion, empaquetada en GGUF para despliegue local en hardware de consumo o servidores modestos.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de una conversión GGUF de un modelo MoE multimodal de ~27B, publicada en noviembre de 2026 y sin descargas ni likes en el momento de la consulta. No se dispone de documentación técnica del autor más allá de las etiquetas del repositorio, por lo que numerosos datos de especificación deben considerarse no disponibles.
+No se dispone de informacion sobre el proceso de entrenamiento, el dataset utilizado ni resultados de benchmarks en la informacion proporcionada. La ficha se limita a los metadatos del repositorio y a las caracteristicas inferibles de la arquitectura y el formato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) según etiquetas del repo; detalles de capas y expertos no disponibles |
-| Parametros totales | 26.895.998.464 (~26,9B) |
+| Arquitectura | MoE (mezcla de expertos), multimodal image-text-to-text, basada en Qwen3.6 |
+| Parametros totales | 26.895.998.464 (~27B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes específicas no disponibles; el repo incluye la etiqueta `imatrix`) |
+| Tipos de cuantizacion | GGUF (diversas cuantizaciones, no especificadas); incluye imatrix |
 | Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
-| Modalidad | image-text-to-text (visión + texto) |
 | Modelo base | HauhauCS/Qwen3.6-27B-Uncensored-HauhauCS-Aggressive |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 32,9 GB |
 | Acceso | Restringido (gated) |
-| Tamaño del repo | 32,9 GB |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo es de tipo MoE y multimodal (image-text-to-text), derivado de un checkpoint de la familia Qwen 3.6 de 27B. No se dispone de detalles sobre el número de expertos, el número de parámetros activos por token, la profundidad de la red, el mecanismo de atención ni la estrategia de fusión de modalidades. Tampoco se documenta la composición del dataset de entrenamiento, el número de tokens procesados, ni si hubo fases de RLHF, DPO o fine-tuning supervisado posteriores al preentrenamiento.
+La informacion disponible indica que el modelo emplea una arquitectura MoE (mezcla de expertos) dentro de la familia Qwen3.6, con capacidades multimodales de entrada image-text-to-text. El checkpoint del que deriva es un afinado "uncensored" del modelo base `HauhauCS/Qwen3.6-27B-Uncensored-HauhauCS-Aggressive`, cuyo proceso de entrenamiento, numero de tokens, composicion del dataset y tecnicas de alineacion (RLHF, DPO) no se detallan en los metadatos proporcionados.
 
-El único dato técnico diferencial explícito es el uso de `imatrix` (importance matrix) en el proceso de cuantización GGUF, una técnica que calibra la cuantización a partir de estadísticas de activación para reducir la pérdida de calidad en cuantizaciones agresivas. No se especifican los niveles de cuantización publicados (Q4_K_M, Q5_K_M, Q8_0, etc.) ni sus tamaños respectivos. El nombre del repositorio sugiere que se trata de una copia de seguridad ("backup") de una conversión previa, lo que refuerza la ausencia de documentación técnica estructurada.
+La publicacion es una cuantizacion GGUF generada con tecnicas de cuantizacion por importancia (imatrix), lo que permite ejecutar el modelo en hardware con memoria limitada manteniendo una calidad razonable. No se especifica el numero de parametros activos por token, el tipo de atencion ni innovaciones como decodificacion especulativa. Toda esta informacion debe considerarse no disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según la etiqueta `conversational`.
-- Procesamiento de imágenes junto con texto (pipeline `image-text-to-text`), lo que permite entrada multimodal.
-- Soporte multilingüe declarado para inglés, chino y otros idiomas (`multilingual`).
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que sugiere despliegue mediante infraestructura tipo TGI o similar.
-- Comportamiento "uncensored": el modelo ha sido modificado para reducir rechazos y filtros de contenido.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno en ingles, chino y otros idiomas.
+- Procesamiento de imagenes junto con texto (pipeline image-text-to-text), lo que permite tareas de descripcion, respuesta a preguntas visuales y dialogos sobre imagenes.
+- Modo "uncensored": el afinado elimina los rechazos y filtros de contenido tipicos de los modelos alineados, permitiendo respuestas sobre temas que otros modelos declinan.
+- Razonamiento y respuesta a instrucciones complejas, segun la base Qwen3.6.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingues limitadas a los idiomas declarados (en, zh, multilingual).
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su despliegue en infraestructuras de inferencia gestionadas.
 
 ## Casos de uso
 
-- Generación de descripciones de imágenes en catálogos de producto: el pipeline image-text-to-text permite alimentar una imagen y obtener texto descriptivo en inglés o chino, útil para enriquecer fichas de e-commerce.
-- Asistentes conversacionales sin filtros para investigación sobre alineamiento: el carácter "uncensored" lo hace útil en estudios académicos que comparan comportamientos de modelos con y sin mecanismos de rechazo.
-- Procesamiento de documentos escaneados con contexto textual: la combinación de visión y texto permite extraer información de capturas o formularios combinándola con instrucciones en lenguaje natural.
-- Despliegue local en estaciones de trabajo con GPU de consumo: al estar en formato GGUF, puede ejecutarse con llama.cpp u Ollama en equipos con VRAM limitada, aunque el tamaño de 27B exige cuantizaciones agresivas.
-- Prototipado rápido de aplicaciones multimodales: la compatibilidad con endpoints permite montar un servicio HTTP de inferencia sin infraestructura propietaria.
-- Traducción asistida inglés-chino en contextos técnicos: el soporte declarado de ambos idiomas permite usarlo como traductor en pipelines internos, siempre con revisión humana.
-- Experimentación con modelos MoE multimodales: sirve como banco de pruebas para estudiar el comportamiento de arquitecturas MoE en tareas de visión-lenguaje.
+- Investigacion sobre alineacion y censura: el modelo permite estudiar como responde un LLM de ~27B sin filtros de rechazo, comparando sus salidas con las de la version alineada del mismo modelo base en tareas sensibles.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa que aborde temas adultos o controvertidos, donde los modelos censurados suelen negarse; el modo uncensored evita interrupciones por politicas de contenido.
+- Analisis de imagenes en entornos de investigacion: al ser image-text-to-text, puede describir y razonar sobre imagenes en flujos de trabajo academicos, como etiquetado de datasets o respuesta a preguntas visuales.
+- Despliegue local en hardware de consumo: el formato GGUF con cuantizacion permite ejecutar el modelo en GPU consumer o incluso en CPU con llama.cpp u Ollama, adecuado para prototipado y pruebas offline.
+- Experimentacion con modelos MoE multimodales: util para comparar el comportamiento de una arquitectura MoE de ~27B frente a modelos densos en tareas de vision-lenguaje.
+- Generacion de dialogos multilingues en ingles y chino: atencion al cliente o asistentes conversacionales en esos idiomas, con la salvedad de que el modo uncensored requiere supervision humana en produccion.
+- Fine-tuning posterior: al estar en GGUF y con licencia Apache 2.0, sirve como base para experimentos de cuantizacion o adaptacion en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~27B en GGUF, una cuantización Q4 requiere del orden de 16-18 GB de VRAM, Q5 en torno a 20 GB y Q8 alrededor de 30 GB; estas cifras son estimaciones generales, no datos publicados por el autor.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cabría esperar viabilidad en A100 40GB, H100 80GB, RTX 4090 24GB (con cuantización Q4/Q5) y RTX 3090 24GB.
-- GPU de consumo: probablemente viable en RTX 4090 y RTX 3090 con cuantizaciones Q4 o Q5; en GPUs de 16 GB requeriría cuantizaciones más agresivas o descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con endpoints según la etiqueta `endpoints_compatible`. vLLM y TGI no están confirmados para este artefacto GGUF concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con 26.895.998.464 parametros, una cuantizacion Q4_K_M requeriria aproximadamente 16-18 GB de VRAM; Q8_0 rondaria los 28-30 GB; FP16 superaria los 53 GB. Estas cifras son estimaciones basadas en el numero de parametros y el formato GGUF, no datos oficiales.
+- GPU recomendadas: para cuantizaciones altas (Q8), una A100 40GB, H100 o RTX 6000 Ada; para cuantizaciones Q4, una RTX 4090 (24 GB) o RTX 3090 (24 GB) serian suficientes.
+- Cabe en GPU consumer: si, en RTX 4090/3090 con cuantizaciones Q4 o inferiores; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) solo con cuantizaciones muy agresivas (Q2/Q3) o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF como llama-cpp-python; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan conversion a safetensors.
+- Latencia y throughput: no disponibles. Dependeran del hardware y de la cuantizacion; en una RTX 4090 con Q4 se puede esperar un throughput moderado, pero no hay datos oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| meltingfeet/...Qwen3.6-27B-Uncensored-Genesis-GGUF | ~26,9B (MoE) | no disponible | imagen+texto | Apache 2.0 | Gated, 0 descargas |
-| HauhauCS/Qwen3.6-27B-Uncensored-HauhauCS-Aggressive | ~27B (base) | no disponible | imagen+texto | no disponible en esta ficha | Público en HF (modelo base) |
-| Qwen 3.6 27B (checkpoint original de la familia) | ~27B | no disponible | según variante | no disponible en esta ficha | Público en HF |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato | Acceso |
+|---|---|---|---|---|---|---|
+| Qwen3.6-27B-Uncensored-Genesis (este) | ~27B (MoE) | no disponible | Si (image-text-to-text) | Apache 2.0 | GGUF | Gated |
+| HauhauCS/Qwen3.6-27B-Uncensored-HauhauCS-Aggressive | ~27B | no disponible | no disponible | no disponible | safetensors (presumible) | no disponible |
+| Qwen3.6-27B (base oficial, si existe) | ~27B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparado para establecer diferencias cuantitativas con alternativas. La comparativa se limita a parámetros, licencia y disponibilidad.
+No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la informacion proporcionada. La comparativa se limita a parametros y formato.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": los mecanismos de rechazo han sido atenuados o eliminados, lo que incrementa el riesgo de generar contenido dañino, ilegal o inapropiado sin filtro. No es apto para aplicaciones de cara al público sin capas de moderación adicionales.
-- Riesgo elevado de alucinación: no se han publicado evaluaciones de fidelidad factual ni de calibración.
-- Ausencia total de documentación técnica: no hay model card sustantiva, ni datos de entrenamiento, ni benchmarks, lo que impide evaluar su calidad de forma rigurosa.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en pipelines automatizados.
-- Licencia Apache 2.0 declarada, pero la cadena de derivación (modelo base "uncensored") puede plantear dudas sobre la procedencia y los términos aplicables al checkpoint original; conviene verificar la licencia del modelo base antes de uso comercial.
-- Idiomas: solo inglés, chino y "multilingual" genérico; el rendimiento en castellano no está documentado.
-- Contexto: longitud no especificada, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni evidencia de uso en producción.
-- El nombre del repositorio ("backup2026-11-03") sugiere que podría tratarse de una copia temporal o no mantenida, con riesgo de desaparición o falta de actualizaciones.
+- Modelo "uncensored": no incorpora los filtros de seguridad habituales, por lo que puede generar contenido ofensivo, ilegal o danino; no es apto para produccion sin moderacion externa.
+- Riesgo elevado de alucinacion: al no estar alineado con RLHF/DPO convencional, la fiabilidad factual puede ser menor que la de modelos alineados.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso automatico en pipelines.
+- Contexto e idiomas: la longitud de contexto no esta documentada; los idiomas declarados son en, zh y multilingual, sin garantia de calidad en castellano.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el contenido generado ni sobre la legalidad de este en jurisdicciones concretas.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion por parte de la comunidad; el nombre "backup2026-11-03" sugiere una copia de seguridad, no una publicacion oficial.
+- Parametros activos y arquitectura MoE no confirmados con detalle: el tag "moe" aparece en los metadatos, pero no se especifica el numero de expertos ni los parametros activos por token.
+- Cuantizacion GGUF: la calidad puede degradarse respecto al modelo original en cuantizaciones bajas; no se indica que cuantizaciones exactas contiene el repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/meltingfeet/backup2026-11-03-LffyFx-Qwen3.6-27B-Uncensored-Genesis-GGUF
+- Hugging Face: https://huggingface.co/meltingfeet/backup2026-11-03-LffyFx-Qwen3.6-27B-Uncensored-Genesis-GGUF
 - Modelo base: https://huggingface.co/HauhauCS/Qwen3.6-27B-Uncensored-HauhauCS-Aggressive
-- Paper, blog o repositorio adicional: no disponible en la información proporcionada.
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.

@@ -42,14 +42,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "lerobot/so101-tabletop-isaac · Hugging Face",
-      "url": "https://huggingface.co/lerobot/so101-tabletop-isaac",
-      "snippet": "A LeRobot EnvHub environment built natively in NVIDIA Isaac Sim 6.2: an SO-101 arm in the turquoise of the LeRobot kits, four painted wooden 3 cm cubes and a green open box on a table in a simple room, simulated by PhysX and rendered with RTX. The layout, cameras, observations, actions and LEROBOT ..."
+      "title": "LeRobot - Hugging Face",
+      "url": "https://huggingface.co/docs/lerobot/index",
+      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
     },
     {
-      "title": "So101 Tabletop Isaac: Data Needs & Dataset Fit · OpenBot.ai",
-      "url": "https://openbot.ai/models/so101-tabletop-isaac",
-      "snippet": "So101 Tabletop Isaac by lerobot is a VLA model. Data requirements include video, actions, robot state. Review official artifacts, evaluation evidence, and…"
+      "title": "LeRobot - SO-101 · Hugging Face",
+      "url": "https://huggingface.co/docs/lerobot/so101",
+      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
+    },
+    {
+      "title": "GitHub - huggingface/lerobot: LeRobot: Making AI for Robotics more ...",
+      "url": "https://github.com/huggingface/lerobot",
+      "snippet": "LeRobot provides a unified Robot class interface that decouples control logic from hardware specifics. It supports a wide range of …"
+    },
+    {
+      "title": "lerobot/src/lerobot at main · huggingface/lerobot · GitHub",
+      "url": "https://github.com/huggingface/lerobot/tree/main/src/lerobot",
+      "snippet": "🤗 LeRobot: Making AI for Robotics more accessible with end-to-end learning - lerobot/src/lerobot at main · huggingface/lerobot"
+    },
+    {
+      "title": "LeRobot: An Open-Source Library for End-to-End Robot Learning",
+      "url": "https://arxiv.org/abs/2602.22818",
+      "snippet": "Feb 26, 2026 · In this paper, we present \\texttt {lerobot}, an open-source library that integrates across the entire robot learning stack, …"
     }
   ]
 }

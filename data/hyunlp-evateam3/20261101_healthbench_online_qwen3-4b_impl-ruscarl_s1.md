@@ -2,89 +2,87 @@
 
 ## Resumen
 
-Este repositorio contiene checkpoints de política intermedios de un proceso de ajuste por refuerzo (RL) sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, realizado por el equipo hyunlp-evateam3 en el marco de un experimento denominado Online Rubrics aplicado al conjunto de datos HealthBench. No se trata de un modelo final pulido, sino de un artefacto de investigación: cada paso de entrenamiento completado se publica en su propio subdirectorio bajo `checkpoints/global_step_NNNNNN/`, y el entrenamiento seguía en curso en el momento de la última actualización del repositorio.
+Este repositorio contiene checkpoints de política de un entrenamiento de reinforcement learning (RL) sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, desarrollado por el grupo hyunlp-evateam3. No se trata de un modelo nuevo entrenado desde cero, sino de una serie de instantáneas intermedias de un proceso de ajuste con RL usando rúbricas dinámicas generadas automáticamente (denominado internamente "dynamic_rubric2"), orientado al dominio sanitario mediante el conjunto de datos HealthBench.
 
-El objetivo del experimento es mejorar el comportamiento del modelo en tareas de salud mediante un esquema de rúbricas generadas dinámicamente: un generador de rúbricas basado en `openai/gpt-oss-120b` produce criterios de evaluación por pregunta, y un juez Qwen3-32B (servido con cuatro réplicas) puntúa las respuestas de la política durante el entrenamiento. La política parte de Qwen3-4B-Instruct-2507, un transformer denso de 4 mil millones de parámetros con contexto largo, y se entrena con 4.500 preguntas de entrenamiento y 500 de validación.
+El objetivo del experimento es mejorar la calidad de las respuestas del modelo en preguntas clínicas mediante un bucle de RL en línea: un generador de rúbricas (openai/gpt-oss-120b) produce criterios de evaluación por pregunta, y un juez (Qwen3-32B servido en cuatro réplicas) puntúa las respuestas de la política. El modelo base Qwen3-4B-Instruct-2507 es un transformer denso de 4.000 millones de parámetros con capacidades de instrucción y contexto largo.
 
-Su relevancia es doble: por un lado, documenta de forma abierta una receta de RL con rúbricas online sobre datos clínicos; por otro, el tamaño del repositorio (506,8 GB) refleja que almacena múltiples checkpoints completos en precisión alta, lo que lo hace poco práctico para despliegue directo y más adecuado para análisis de dinámica de entrenamiento o reproducción del pipeline.
+La relevancia de este repositorio es principalmente metodológica y de investigación: publica cada paso de entrenamiento de forma individual para permitir el estudio de la dinámica de RL en dominios de salud. No es un artefacto listo para producción, ya que el entrenamiento está en curso y el repositorio es de gran tamaño (1126,3 GB) por acumular todos los checkpoints.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-4B-Instruct-2507); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 4 mil millones (modelo base Qwen3-4B-Instruct-2507) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible; los checkpoints se publican presumiblemente en safetensors de precision original |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (libreria transformers), con tokenizer y configuracion por checkpoint |
+| Arquitectura | Transformer denso (heredada de Qwen3-4B-Instruct-2507) |
+| Parámetros totales | 4 000 millones (modelo base) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base) |
+| Tipos de cuantización | no disponible (los checkpoints se publican en safetensors sin cuantizar) |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Qwen3-4B-Instruct-2507, un transformer denso de 4 mil millones de parametros. Sobre esa politica se aplica un proceso de aprendizaje por refuerzo con rúbricas online: para cada pregunta de HealthBench se generan rúbricas mediante `openai/gpt-oss-120b`, y un juez Qwen3-32B desplegado en cuatro replicas evalúa las respuestas de la politica. Las respuestas iniciales de la politica estan congeladas (ocho por pregunta de entrenamiento), lo que sugiere un esquema de optimizacion tipo offline/online hibrido donde se reutilizan rollouts fijos como referencia.
+La arquitectura subyacente es la del Qwen3-4B-Instruct-2507, un transformer denso de 4.000 millones de parámetros con ajuste de instrucciones. Sobre esta política se aplica un proceso de reinforcement learning con rúbricas en línea: para cada una de las 4.500 preguntas de entrenamiento de HealthBench se congelan ocho respuestas iniciales de la política, y un generador de rúbricas (openai/gpt-oss-120b) produce criterios de evaluación específicos por pregunta. Un juez Qwen3-32B, desplegado en cuatro réplicas, puntúa las respuestas según esas rúbricas para generar la señal de recompensa.
 
-El conjunto de datos es HealthBench, con 4.500 preguntas de entrenamiento y 500 reservadas para evaluacion. El entrenamiento planificado es de 280 pasos repartidos en dos epocas, con lotes de 32 preguntas y ocho respuestas por pregunta, semilla 42. El repositorio publica un checkpoint por cada paso completado, lo que permite trazar la evolucion de la politica paso a paso. No se especifican en la informacion disponible detalles sobre la funcion de recompensa exacta, la variante de RL (PPO, GRPO u otra) ni hiperparametros como tasa de aprendizaje o coeficiente de KL.
+El entrenamiento planificado consta de 280 pasos repartidos en dos épocas, con un tamaño de lote de 32 preguntas y ocho respuestas de política por pregunta, y semilla 42. Se reservan 500 preguntas de HealthBench como conjunto de validación (held-out). Cada paso completado se publica en su propio subdirectorio bajo `checkpoints/global_step_NNNNNN/`, con pesos, configuración y tokenizador, verificados por tamaño y hash tras la subida. En el momento de la ficha solo está disponible el primer checkpoint (`global_step_000001`).
 
 ## Capacidades
 
-- Generacion de texto en el dominio de salud y conversacion general, heredada del modelo base Qwen3-4B-Instruct-2507.
-- Respuesta a preguntas clinicas evaluadas mediante rubricas, con enfasis en la calidad y cobertura de criterios clinicos.
-- Razonamiento multi-turno y seguimiento de instrucciones, segun las capacidades del modelo base.
-- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada para estos checkpoints concretos.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto y respuestas a instrucciones, heredadas del modelo base Qwen3-4B-Instruct-2507.
+- Razonamiento clínico y respuesta a preguntas del dominio sanitario, objetivo del ajuste con HealthBench.
+- Capacidades de instrucción conversacional multi-turno (según el modelo base).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada para este ajuste.
+- Capacidades de agente y razonamiento multi-paso: no disponibles en la información proporcionada.
+- Capacidades multilingües: no disponibles (idiomas no declarados).
+- Modo de razonamiento con etiquetas think: no confirmado para este ajuste.
 
 ## Casos de uso
 
-- Investigacion en RL con rubricas: utilizar los checkpoints para estudiar como evoluciona la politica paso a paso y analizar la dinamica de recompensa en tareas de salud con criterios generados dinamicamente.
-- Reproduccion de pipelines de evaluacion clinica: el esquema generador de rubricas + juez puede reutilizarse para construir evaluadores automaticos de respuestas medicas en entornos de investigacion.
-- Analisis de calidad de respuestas sanitarias: comparar las respuestas de distintos checkpoints frente a las del modelo base para medir el efecto del RL en cobertura de criterios clinicos.
-- Generacion de respuestas a preguntas de salud en prototipos internos: con las debidas advertencias, el modelo puede servir como base para asistentes de informacion sanitaria no diagnostica en entornos controlados.
-- Estudio de sesgos y alucinaciones en dominio medico: al disponer de multiples checkpoints, es posible trazar si el entrenamiento incrementa o reduce la tendencia a inventar informacion clinica.
-- Benchmarking de jueces automaticos: usar el juez Qwen3-32B y las rubricas del experimento como referencia para evaluar otros modelos de dominio sanitario.
+- Investigación en RL con rúbricas: el repositorio permite reproducir y analizar la evolución paso a paso de una política entrenada con recompensas basadas en rúbricas generadas automáticamente, comparando checkpoints intermedios.
+- Evaluación de metodologías de jueces automáticos: sirve para estudiar cómo un juez Qwen3-32B con cuatro réplicas influye en la señal de recompensa y en la calidad final de las respuestas clínicas.
+- Estudio de dinámica de entrenamiento: al publicarse cada paso, se puede trazar la curva de mejora en HealthBench y detectar inestabilidades o colapsos de política.
+- Prototipado de asistentes de información sanitaria: los checkpoints pueden usarse en entornos de investigación para generar respuestas a preguntas clínicas, siempre con supervisión experta y sin uso clínico directo.
+- Comparación de ajustes RL frente al modelo base: permite medir la ganancia atribuible al RL en tareas de salud frente a Qwen3-4B-Instruct-2507 sin ajustar.
+- Reproducción de experimentos: la configuración documentada (semilla, lotes, épocas, generador y juez) facilita replicar el pipeline en otros dominios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 8 GB en FP16 para un checkpoint de 4 mil millones de parametros; en cuantizacion de 8 bits, aproximadamente 4-5 GB; en 4 bits, en torno a 2,5-3 GB (estimaciones generales para modelos de este tamano, no verificadas para estos checkpoints).
-- GPU recomendadas: A100, H100 o L40S para inferencia en precision completa y lotes grandes; RTX 4090 o RTX 3090 suficientes para un solo checkpoint en FP16.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM en FP16, y en tarjetas de 6 GB con cuantizacion.
-- Opciones de despliegue: transformers con `AutoModelForCausalLM` y `subfolder` apuntando al checkpoint; vLLM, TGI o llama.cpp no estan confirmados para estos checkpoints, aunque deberian funcionar si se convierten los pesos a los formatos correspondientes.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Almacenamiento: el repositorio completo ocupa 506,8 GB, por lo que conviene descargar solo el subdirectorio del checkpoint de interes.
+- VRAM estimada para inferencia: al tratarse de un modelo de 4.000 millones de parámetros, en FP16 requiere aproximadamente 8 GB de VRAM; en cuantización de 8 bits, unos 4-5 GB; en 4 bits, unos 2,5-3 GB (estimaciones para el modelo base, no verificadas para estos checkpoints).
+- GPU recomendadas: A100, H100 o L40S para inferencia en FP16 sin cuantizar; RTX 4090, RTX 3090 o RTX 4080 para FP16 o cuantización.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en FP16 y en tarjetas con 4-6 GB usando cuantización.
+- Opciones de despliegue: transformers (carga directa del subdirectorio de checkpoint, tal como documenta el autor); vLLM, llama.cpp, Ollama y TGI no están confirmados para estos checkpoints, aunque serían compatibles con el modelo base tras conversión.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este checkpoint (HealthBench Online Rubrics Qwen3-4B) | 4 mil millones | No disponible | RL con rubricas sobre HealthBench | No disponible | Publico en Hugging Face, checkpoints intermedios |
-| Qwen/Qwen3-4B-Instruct-2507 | 4 mil millones | No disponible | Modelo instructivo general | No disponible en la informacion proporcionada | Publico en Hugging Face |
-| Modelos medicos especializados de tamano similar | No disponible | No disponible | Ajuste supervisado en datos clinicos | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este checkpoint (Qwen3-4B + RL HealthBench) | 4 000 M | no disponible | no disponible | Hugging Face, checkpoints por paso |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4 000 M | no disponible | no disponible | Hugging Face |
+| Qwen3-32B (usado como juez) | 32 000 M | no disponible | no disponible | Hugging Face |
+| openai/gpt-oss-120b (generador de rúbricas) | 120 000 M (MoE) | no disponible | no disponible | Hugging Face |
 
-La comparacion cuantitativa con alternativas no puede realizarse porque no se han publicado resultados de benchmarks en la informacion disponible.
+La comparación de rendimiento con alternativas no está disponible porque no se han publicado métricas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Se trata de checkpoints intermedios de un entrenamiento en curso, no de un modelo final; su calidad puede ser inestable y no esta validada.
-- No es un dispositivo medico ni un sistema de diagnostico: cualquier uso en contexto clinico requiere supervision profesional y validacion regulatoria.
-- Riesgo elevado de alucinacion en contenido sanitario, especialmente en checkpoints tempranos.
-- Sesgos conocidos: no documentados en la informacion proporcionada; se heredan los del modelo base y los del conjunto HealthBench.
-- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor y verificar la licencia del modelo base Qwen3-4B-Instruct-2507.
-- Idiomas soportados no documentados; el entrenamiento se realiza sobre HealthBench, mayoritariamente en ingles, lo que puede degradar el rendimiento en castellano.
-- El repositorio ocupa 506,8 GB; descargar el repo completo es costoso y debe hacerse por subcarpetas.
-- El pipeline depende de un juez Qwen3-32B y de un generador de rubricas `openai/gpt-oss-120b`, lo que introduce dependencias externas y posibles sesgos del juez en la senal de recompensa.
-- No hay garantias de que el proceso de RL mejore la veracidad clinica; puede optimizar hacia la cobertura de rubricas sin mejorar la correccion factual.
+- Entrenamiento en curso: solo existe el checkpoint del paso 1, por lo que la política no está finalizada y su calidad es preliminar.
+- No apto para uso clínico: es un artefacto de investigación; las respuestas sanitarias pueden ser incorrectas y no sustituyen el criterio de un profesional.
+- Riesgo de alucinación: inherente a los modelos de lenguaje, especialmente en dominios técnicos como la salud.
+- Licencia no declarada: no se especifica licencia, lo que impide confirmar si se permite uso comercial.
+- Idiomas no declarados: no hay garantía de comportamiento multilingüe más allá del modelo base.
+- Sesgos: no documentados en la información proporcionada; pueden heredarse del modelo base y del conjunto HealthBench.
+- Tamaño del repositorio: 1126,3 GB por la publicación de cada paso, lo que dificulta la descarga completa; conviene descargar solo el subdirectorio del checkpoint deseado.
+- Dependencia del juez y del generador de rúbricas: la calidad del ajuste depende de openai/gpt-oss-120b y Qwen3-32B, cuyas limitaciones pueden propagarse a la política.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hyunlp-evateam3/20261101_healthbench_online_qwen3-4b_impl-ruscarl_s1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Generador de rubricas: https://huggingface.co/openai/gpt-oss-120b
-- HealthBench: no disponible en la informacion proporcionada
-- Paper o blog del experimento: no disponible en la informacion proporcionada
+- Generador de rúbricas: https://huggingface.co/openai/gpt-oss-120b
+- Juez: https://huggingface.co/Qwen/Qwen3-32B

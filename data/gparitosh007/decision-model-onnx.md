@@ -2,83 +2,85 @@
 
 ## Resumen
 
-decision-model-onnx es la exportación en formato ONNX con precisión fp16 del modelo `gparitosh007/decision-model` (etiqueta `v2`), publicado por el usuario gparitosh007 en Hugging Face. No se trata de un modelo generativo conversacional, sino de un modelo de tipo encoder con una cabeza de predicción por spans (span head), diseñado para tareas de decisión o clasificación, y pensado para servirse en producción sin dependencia de PyTorch, por ejemplo en plataformas serverless como Vercel.
+Open Decision Model 150M (ONNX fp16) es la exportación a formato ONNX en precisión fp16 del modelo gparitosh007/Open-Decision-Model-150M, un clasificador de decisiones de tamano reducido (150M de parametros) construido sobre una arquitectura tipo ModernBERT. No es un modelo generativo: recibe un estado (una descripcion textual de la situacion) y una lista de opciones o criterios, y devuelve una probabilidad calibrada para cada opcion. Esto lo convierte en una pieza especializada para enrutamiento de LLMs, evaluacion de riesgo de herramientas y comprobaciones de si/no dentro de pipelines de agentes.
 
-Su relevancia reside precisamente en esa portabilidad: al estar exportado a ONNX fp16, puede ejecutarse con ONNX Runtime en entornos ligeros, de bajo coste y sin GPU, algo habitual cuando se necesita puntuar o clasificar texto con baja latencia en aplicaciones web. El repositorio pesa aproximadamente 0,3 GB, con un fichero `model_fp16.onnx` de 299 MB que contiene el encoder y la cabeza de spans.
+La relevancia de esta version ONNX radica en que elimina la dependencia de PyTorch. Con un peso de 299 MB en fp16 y ejecucion sobre ONNX Runtime, el modelo cabe en funciones serverless (el autor cita Vercel como destino) y en entornos de CPU sin GPU. El autor reporta una diferencia maxima de probabilidad de 0,000277 frente al modelo original en PyTorch sobre 50 registros, lo que indica una fidelidad numerica alta en la cuantizacion a fp16.
 
-La información pública sobre este modelo es escasa: la model card remite al repositorio base para detalles de entrenamiento, evaluación y limitaciones, y no se han publicado especificaciones como número de parámetros, longitud de contexto o idiomas soportados. Los datos verificables incluyen una validación de consistencia frente al modelo PyTorch original con una diferencia máxima de probabilidad de 0,000277 sobre 50 registros.
+El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial, y se acompana de un endpoint MCP publico y sin estado para probarlo sin descarga ni clave de API. Su proposito no es competir con LLMs generales, sino actuar como capa de decision barata y determinista que reduce coste y latencia en sistemas multiagente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder con cabeza de predicción por spans (span head); arquitectura detallada no disponible |
-| Parametros totales | no disponible (tamaño del fichero ONNX: 299 MB en fp16) |
-| Parametros activos | no aplicable (no es MoE) |
+| Arquitectura | Encoder tipo ModernBERT con cabeza de span (clasificacion de opciones) |
+| Parametros totales | 150M (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16 (exportación ONNX) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | fp16 (ONNX); el modelo base admite otras segun el repositorio PyTorch |
+| Idiomas soportados | ingles (tag `en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (model_fp16.onnx), tokenizer en formato tokenizer.json |
+| Formato de pesos | ONNX (`model_fp16.onnx`, 299 MB) + `tokenizer.json` + `decision_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformador con una cabeza de predicción por spans, exportado a ONNX en fp16. La model card no detalla la familia arquitectónica concreta (BERT, DeBERTa, RoBERTa u otra), ni el número de capas o parámetros. El fichero `decision_config.json` incluido en el repositorio define el formato de entrada esperado y una temperatura de calibración, lo que indica que las probabilidades de salida están calibradas para uso en producción.
+El modelo base es un encoder ModernBERT de 150M de parametros con una cabeza de prediccion de span que puntua cada opcion o criterio proporcionado en la entrada. La salida es una distribucion de probabilidad sobre las opciones, calibrada mediante una temperatura de calibracion almacenada en `decision_config.json`. La exportacion ONNX conserva el encoder y la cabeza de span en fp16, y el autor verifica la equivalencia numerica con el modelo PyTorch original (diferencia maxima de 0,000277 en 50 registros).
 
-Sobre el entrenamiento, la model card de este repositorio remite explícitamente a la model card del modelo base (`gparitosh007/decision-model`) para los datos de entrenamiento, la evaluación y las limitaciones, información que no está disponible en la ficha actual. Lo único cuantificable es la verificación de exportación: el fichero `VERIFY.json` documenta una comprobación contra el modelo PyTorch original sobre 50 registros, con una diferencia máxima de probabilidad de 0,000277, lo que confirma que la exportación ONNX es fiel al original.
+La model card de esta version remite explicitamente al repositorio del modelo base para los detalles de entrenamiento, composicion del dataset y evaluacion, por lo que en la informacion disponible no se detallan el numero de tokens de entrenamiento, la composicion del corpus ni si hubo tecnicas de RLHF o DPO. La innovacion tecnica destacable de esta ficha concreta es la exportacion sin PyTorch y el diseno de una API MCP con herramientas especializadas (`choice`, `score`, `noul`, `decide`, `build_preferences`, `feedback`) que estructuran el uso del modelo en flujos de agentes.
 
 ## Capacidades
 
-- Clasificación o puntuación de decisiones sobre texto mediante un encoder con cabeza de spans (tarea concreta no documentada en la model card).
-- Salidas probabilísticas calibradas, con temperatura de calibración configurable vía `decision_config.json`.
-- Inferencia sin PyTorch, ejecutable con ONNX Runtime en CPU o GPU.
-- Despliegue en entornos serverless y edge, como Vercel, gracias al formato ONNX.
-- Tokenizador incluido en formato `tokenizer.json`, compatible con la librería `tokenizers` de Hugging Face.
-- No es un modelo generativo: no produce texto libre, no soporta conversación ni tool calling.
+- Clasificacion multiple-choice: dado un estado y una lista de opciones con descripciones, devuelve una probabilidad por opcion y una medida de confianza.
+- Puntuacion en escala ordinal: la herramienta `score` evalua un estado en niveles ordenados (por ejemplo, de trivial a muy dificil) y devuelve la probabilidad por nivel y el nivel esperado.
+- Respuestas si/no calibradas: la herramienta `noul` devuelve `p_yes` para preguntas binarias.
+- Multiples preguntas sobre un mismo estado: la herramienta `decide` procesa varias preguntas (choice, score, noul) en una sola llamada con el formato Jev/Laya.
+- Enrutamiento de LLMs: seleccion entre modelos de distinta capacidad (por ejemplo, haiku, sonnet, opus) segun la dificultad de la tarea.
+- Evaluacion de riesgo de herramientas: comprobaciones de guardarrail antes de ejecutar una accion o tool.
+- Entrevista de preferencias: `build_preferences` genera un fichero de preferencias por dominio para personalizar decisiones.
+- Registro de resultados: `feedback` anota si una decision fue aceptada o rechazada, para trazabilidad.
+- Integracion MCP: servidor MCP remoto por HTTP y endpoint HTTP directo (`/v1/decide`).
+- No genera texto: es exclusivamente un clasificador de decision.
 
 ## Casos de uso
 
-- Clasificación de texto en producción sin infraestructura de GPU: al pesar 299 MB en fp16 y ejecutarse con ONNX Runtime, puede desplegarse en funciones serverless de bajo coste para puntuar entradas de usuario en tiempo real.
-- Despliegue en Vercel u otras plataformas edge: la model card menciona explícitamente Vercel como destino, adecuado para enrutado de peticiones o decisiones automáticas dentro de aplicaciones web.
-- Moderación o filtrado de contenido: un encoder con cabeza de spans es adecuado para detectar fragmentos relevantes dentro de un texto y asignarles una decisión (aceptar, rechazar, revisar).
-- Enrutado de consultas en sistemas multi-modelo: puede actuar como clasificador previo que decide qué modelo o pipeline procesa cada petición, con latencia baja en CPU.
-- Extracción o anotación de spans: la cabeza de spans permite señalar fragmentos concretos del texto de entrada, útil para resaltado automático en interfaces de revisión.
-- Integración en pipelines de datos con ONNX Runtime: puede incorporarse a servicios en Python, C#, Java o JavaScript que consuman ONNX, sin instalar el ecosistema de PyTorch.
+- Enrutamiento de peticiones entre LLMs: el modelo recibe la descripcion de la tarea y las opciones de modelo disponibles, y devuelve la probabilidad de que cada uno sea adecuado. Permite reducir coste enviando tareas simples a modelos pequenos sin invocar un LLM enrutador.
+- Guardarrail de riesgo de herramientas en agentes: antes de ejecutar una tool (borrado de ficheros, envio de correo, despliegue), el agente consulta `noul` o `score` para obtener una probabilidad calibrada de riesgo y decidir si requiere confirmacion humana.
+- Triaje de tickets de soporte: con `score` se clasifica la dificultad o urgencia de un ticket en una escala ordinal, y con `choice` se asigna a la cola o al equipo correspondiente.
+- Clasificacion de intencion en asistentes: dado el mensaje del usuario y un conjunto de intenciones descritas, `choice` devuelve la intencion mas probable con una confianza explicita, util para derivar a flujos deterministas.
+- Despliegue serverless de bajo coste: al ejecutarse en ONNX Runtime en CPU y pesar 299 MB, encaja en funciones serverless (Vercel u otras) donde PyTorch no es viable, con latencia inferior a 1 s tras el arranque en frio.
+- Filtro previo en pipelines RAG: decidir si una consulta requiere recuperacion documental o puede responderse directamente, evitando llamadas innecesarias al modelo generativo.
+- Entrevista de preferencias para personalizacion: `build_preferences` recoge preferencias por dominio y las aplica en llamadas posteriores a `choice` o `score` para alinear decisiones con el criterio del usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de evaluación es la verificación de la exportación: diferencia máxima de probabilidad de 0,000277 frente al modelo PyTorch original sobre 50 registros (fichero `VERIFY.json`).
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la fidelidad de la exportacion: diferencia maxima de probabilidad de 0,000277 frente al modelo PyTorch sobre 50 registros. El autor indica que la primera llamada tras un periodo de inactividad tarda unos 50 s por la descarga del modelo en la instancia publica, y las posteriores menos de 1 s.
 
 ## Requisitos de hardware
 
-- VRAM o memoria estimada: aproximadamente 299 MB para el fichero ONNX en fp16, más la sobrecarga del runtime; ejecutable en CPU sin GPU dedicada.
-- GPU recomendadas: no requiere GPU; si se desea aceleración, cualquier GPU compatible con ONNX Runtime (incluidas GPUs de consumo) es suficiente.
-- Cabe en GPUs de consumo sin problema dado su tamaño reducido, y es ejecutable directamente en CPU de portátil o en instancias serverless.
-- Opciones de despliegue: ONNX Runtime (Python, JavaScript, C#, Java), plataformas serverless como Vercel (mencionada en la model card), y contenedores ligeros. No requiere vLLM, llama.cpp ni TGI al no ser un modelo generativo.
-- Latencia y throughput: no disponibles; al ser un encoder pequeño en fp16, se espera latencia baja en CPU, pero no hay mediciones publicadas.
+- VRAM estimada: no disponible; el modelo esta pensado para CPU y no requiere GPU.
+- GPU recomendadas: no aplica para el caso de uso previsto; cualquier GPU con soporte ONNX Runtime podria ejecutarlo, pero no es necesario.
+- Cabe en GPU de consumo: si, aunque su destino es CPU; el peso fp16 de 299 MB es trivial para cualquier GPU consumer.
+- Opciones de despliegue: ONNX Runtime (principal), funciones serverless (Vercel), servidor MCP propio, endpoint HTTP directo. No se menciona soporte de vLLM, llama.cpp ni Ollama, ya que no es un modelo generativo.
+- Latencia y throughput: menos de 1 s por llamada tras el arranque en caliente en la instancia publica; el arranque en frio con descarga del modelo ronda los 50 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamaño | Licencia | Uso principal |
-|---|---|---|---|---|
-| gparitosh007/decision-model-onnx | ONNX fp16 | 299 MB (0,3 GB repo) | Apache 2.0 | Clasificación/decisión por spans, serverless |
-| gparitosh007/decision-model (base) | PyTorch (presumible) | no disponible | Apache 2.0 | Modelo original de referencia |
-| Modelos comparables de terceros | no disponible | no disponible | no disponible | no disponible |
-
-No hay información suficiente para una comparativa detallada con modelos de terceros de la misma categoria: la tarea concreta, el número de parámetros y los benchmarks del modelo no están documentados.
+No se dispone en la informacion proporcionada de datos sobre modelos comparables de enrutamiento o decision calibrada (por ejemplo, clasificadores de enrutamiento de otros autores). La comparativa con alternativas queda como no disponible. Como referencia interna, el propio modelo base gparitosh007/Open-Decision-Model-150M en PyTorch es la alternativa directa cuando se necesita fine-tuning, mientras que esta version ONNX es preferible para inferencia en CPU y serverless.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no sirve para chat, generación de texto ni razonamiento de agentes.
-- La documentación es mínima: la model card remite al repositorio base para datos de entrenamiento, evaluación y limitaciones, y esa información no está incluida aquí.
-- Idiomas soportados no especificados: conviene verificar el tokenizador y el dominio de entrenamiento antes de usarlo con textos en castellano u otros idiomas.
-- La validación de la exportación se realizó sobre solo 50 registros; aunque la diferencia máxima es muy baja (0,000277), la cobertura de la verificación es limitada.
-- Sesgos conocidos: no disponibles; al desconocer el dataset de entrenamiento, no es posible evaluar sesgos potenciales.
-- Riesgo de alucinación: no aplicable al no ser generativo, aunque las probabilidades de decisión pueden estar mal calibradas fuera del dominio de entrenamiento.
-- Uso comercial: la licencia Apache 2.0 permite el uso comercial sin restricciones relevantes.
-- El repositorio muestra 0 descargas y 0 likes, por lo que no existe evidencia de adopción ni revisiones comunitarias; se recomienda validación propia antes de producción.
+- Solo ingles: el tag de idioma es `en`; el rendimiento en castellano u otros idiomas no esta documentado.
+- No genera texto: no puede usarse como LLM; su funcion es exclusivamente puntuar opciones.
+- Riesgo de calibracion fuera de distribucion: las probabilidades calibradas pueden degradarse si el estado o las opciones se alejan de los datos de entrenamiento del modelo base.
+- Dependencia de la calidad de las descripciones: la precision depende de que las opciones o criterios esten bien descritos; descripciones ambiguas producen distribuciones poco informativas.
+- Instancia publica sin estado: el endpoint MCP publico no guarda ficheros ni registra cuerpos de peticion, por lo que las preferencias deben enviarse en linea y el feedback no persiste; para conservarlos hay que desplegar un servidor propio.
+- Arranque en frio: en serverless, la primera llamada puede tardar decenas de segundos por la descarga del modelo.
+- Detalles de entrenamiento y evaluacion no disponibles en esta ficha: la model card remite al repositorio del modelo base, por lo que no se pueden verificar sesgos ni limites de contexto desde esta fuente.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento en su repositorio.
 
 ## Enlaces
 
-- Repositorio ONNX en Hugging Face: https://huggingface.co/gparitosh007/decision-model-onnx
-- Repositorio del modelo base: https://huggingface.co/gparitosh007/decision-model
+- Hugging Face (esta version ONNX): https://huggingface.co/gparitosh007/decision-model-onnx
+- Modelo base en PyTorch: https://huggingface.co/gparitosh007/Open-Decision-Model-150M
+- Endpoint MCP publico: https://decision-model.vercel.app/mcp
+- Endpoint HTTP directo: https://decision-model.vercel.app/v1/decide
+- Papers, blogs o repos adicionales: no disponibles en la informacion proporcionada.

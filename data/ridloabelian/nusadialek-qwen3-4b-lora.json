@@ -70,6 +70,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "8-Variety Nusantara Translation, Polite Register, UMKM JSON & QA",
+      "dataset": "NusaDialek-Bench Unseen Test (400 Cases, 50 x 8 Varieties)",
+      "metric": "Translation chrF++ (n=136)",
+      "value": 40.39
+    },
+    {
+      "task": "8-Variety Nusantara Translation, Polite Register, UMKM JSON & QA",
+      "dataset": "NusaDialek-Bench Unseen Test (400 Cases, 50 x 8 Varieties)",
+      "metric": "Translation Token-F1 (n=136)",
+      "value": 0.3926
+    },
+    {
+      "task": "8-Variety Nusantara Translation, Polite Register, UMKM JSON & QA",
+      "dataset": "NusaDialek-Bench Unseen Test (400 Cases, 50 x 8 Varieties)",
+      "metric": "Polite Register Accuracy Overall (n=80)",
+      "value": 0.7
+    },
+    {
+      "task": "8-Variety Nusantara Translation, Polite Register, UMKM JSON & QA",
+      "dataset": "NusaDialek-Bench Unseen Test (400 Cases, 50 x 8 Varieties)",
+      "metric": "Jawa Krama Inggil & Sunda Lemes Acc (n=32)",
+      "value": 0.5
+    },
+    {
+      "task": "8-Variety Nusantara Translation, Polite Register, UMKM JSON & QA",
+      "dataset": "NusaDialek-Bench Unseen Test (400 Cases, 50 x 8 Varieties)",
+      "metric": "Code-Switch JSON Strict Pass (n=92)",
+      "value": 0.9674
+    },
+    {
+      "task": "8-Variety Nusantara Translation, Polite Register, UMKM JSON & QA",
+      "dataset": "NusaDialek-Bench Unseen Test (400 Cases, 50 x 8 Varieties)",
+      "metric": "Code-Switch Intent Accuracy (n=92)",
+      "value": 1
+    },
+    {
+      "task": "8-Variety Nusantara Translation, Polite Register, UMKM JSON & QA",
+      "dataset": "NusaDialek-Bench Unseen Test (400 Cases, 50 x 8 Varieties)",
+      "metric": "Grounded QA Overall Accuracy (n=92)",
+      "value": 0.8804
+    },
+    {
+      "task": "8-Variety Nusantara Translation, Polite Register, UMKM JSON & QA",
+      "dataset": "NusaDialek-Bench Unseen Test (400 Cases, 50 x 8 Varieties)",
+      "metric": "Strict Abstention Accuracy (n=38)",
+      "value": 0.9474
+    }
+  ],
   "sources": []
 }

@@ -2,108 +2,114 @@
 
 ## Resumen
 
-CausalPFN-ATE-CATE es un paquete de inferencia y evaluacion publicado por el usuario independiente fuyao11 sobre el checkpoint preentrenado oficial de CausalPFN, un modelo de inferencia causal basado en un transformer preentrenado (PFN, *prior-fitted network*). El autor del release no ha entrenado, ajustado ni calibrado los pesos: su aportacion se limita al empaquetado de inferencia, la construccion de un benchmark propio (StatsArena, 1.000 tablas sinteticas) y la evaluacion comparativa frente a una linea base de Random Forest. El modelo estima dos cantidades causales a partir de datos tabulares observacionales: el efecto medio del tratamiento, ATE = E[Y(1)-Y(0)], y el efecto condicional, CATE(x) = E[Y(1)-Y(0)|X=x].
+CausalPFN-ATE-CATE es un paquete de evaluación y checkpoints para la estimación de efectos causales (ATE y CATE) sobre datos tabulares, publicado por el usuario fuyao11 en Hugging Face. No se trata de un modelo generativo de lenguaje, sino de un Transformer preentrenado para inferencia causal mediante aprendizaje en contexto (in-context learning): recibe covariables, tratamientos y resultados observados, y predice el resultado medio condicional bajo cada estado de tratamiento. El CATE se obtiene por diferencia en un punto de consulta y el ATE promediando el CATE sobre las covariables observadas.
 
-El interes practico esta en el enfoque: en lugar de ajustar un estimador clasico por tabla, CausalPFN aplica inferencia *in-context* sobre un transformer preentrenado con datos sinteticos generados por un prior causal, de modo que produce estimaciones puntuales e intervalos de credibilidad nativos en una sola pasada. El repositorio ocupa 0,3 GB e incluye el checkpoint sin modificar, su hash SHA-256 y revision upstream inmutable, un ZIP de inferencia con runtime y un archivo de reproduccion con generadores, oraculo, linea base y codigo de evaluacion.
+El repositorio incluye tres variantes evaluadas: el checkpoint oficial de CausalPFN (procedente de vdblm/causalpfn), una combinación de backbone congelado con una cabeza de proceso neuronal condicional (CNP) y un modelo CausalPFN reentrenado sobre tareas causales sintéticas (DGP-trained). La evaluación se realiza sobre 2.000 datasets sintéticos generados a partir de 13 familias de DGP, con 500 observaciones cada uno, agregando resultados con el mismo peso por familia.
 
-La relevancia es doble: por un lado ofrece una via rapida (menos de un segundo por tabla en GPU) para obtener estimaciones causales preliminares sobre datos tabulares; por otro, documenta honestamente los limites del checkpoint, en particular una cobertura de los intervalos para ATE por debajo del 95% nominal (76,83% en distribucion y 78,61% fuera de distribucion), lo que desaconseja su uso directo en decisiones de produccion sin calibracion adicional.
+Su relevancia radica en que estandariza la comparación entre estimadores causales clásicos (random forest, modelos lineales regularizados, CatBoost-TD, XGBoost-TD con AIPW y bootstrap) y aproximaciones basadas en Transformers con intervalos de confianza nativos. El paquete pesa 1,1 GB, se distribuye bajo una licencia propia (causalpfn-license) y está etiquetado para inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer preentrenado como prior-fitted network (PFN) para inferencia causal in-context; detalles internos de capas y dimensiones no disponibles |
+| Arquitectura | Transformer preentrenado para inferencia causal en contexto (CausalPFN); variante con cabeza CNP y variante DGP-trained |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en formato PyTorch, `causalpfn_v0.pt`) |
-| Idiomas soportados | en, zh (etiquetas de la model card; la tarea es numerica sobre datos tabulares) |
-| Licencia | causalpfn-license (terminos del checkpoint upstream; ver `licenses/CausalPFN_LICENSE`) |
-| Formato de pesos | PyTorch (`.pt`); no se distribuye GGUF ni safetensors |
+| Longitud de contexto | no disponible (entrada tabular de n=500 observaciones por dataset en la evaluación) |
+| Tipos de cuantizacion | no disponible; el runner standalone usa FP32 |
+| Idiomas soportados | en, zh |
+| Licencia | causalpfn-license (license: other) |
+| Formato de pesos | checkpoints PyTorch (librería pytorch); entrada/salida en NPZ |
+| Tamano del repositorio | 1,1 GB |
+| Tarea | Estimacion de ATE y CATE sobre datos tabulares |
+| Entrada | X: (n,d), T: (n,) binario 0/1, Y: (n,); query: (1,d) para CATE |
+| Salida | Estimacion puntual, intervalo de confianza al 95%, definicion del target, hashes de checkpoint y metadatos de ejecucion |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer preentrenado segun el paradigma de *prior-fitted networks*: se entrena con un prior que genera tablas sinteticas (covariables X, tratamiento T y resultado Y) y se optimiza para predecir la cantidad causal objetivo directamente a partir del conjunto de datos observado, sin ajuste por tabla en tiempo de inferencia. La entrada al predictor es X, T, Y y una consulta fija; el contrato de entrada no admite variables de mediacion ni acceso a un oraculo. El release no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, por lo que esos datos deben considerarse no disponibles.
+El núcleo es un Transformer preentrenado que realiza inferencia causal en contexto: a partir de un conjunto de observaciones (covariables, tratamiento binario y resultado) predice la media condicional del resultado bajo cada estado de tratamiento, sin reentrenamiento por dataset. La variante CausalPFN + CNP congela ese backbone y añade una cabeza de proceso neuronal condicional que agrega las representaciones de los individuos consultados y predice directamente una distribución gaussiana para el efecto medio, aportando estimación puntual e intervalo. La variante DGP-trained parte del checkpoint oficial de etapa predictiva y se entrena sobre 20.000 datasets sintéticos de entrenamiento y 1.552 de desarrollo, generados a partir de diez familias de DGP independientes de las de test, actualizando todos los parámetros con el objetivo CEPO.
 
-El paquete de fuyao11 no modifica los pesos ni anade adaptadores, cabezas de error o checkpoints de calibracion, y lo declara explicitamente. Su aportacion tecnica es el empaquetado de inferencia (Python 3.10-3.13, dependencias en `arena_n500/requirements.txt`, verificacion con `--verify-only`), la construccion del benchmark StatsArena con 1.000 tablas y pesos predefinidos iguales por DGP, y la evaluacion con sesgo, error estandar, RMSE, longitud de intervalo, cobertura y tiempo frente a una linea base de Random Forest con B=100 arboles de bootstrap.
+La evaluación compara estos modelos con estimadores clásicos: random forest, modelos lineales/logísticos regularizados y configuraciones TD de CatBoost y XGBoost. Para ATE, los clásicos usan AIPW con validación cruzada de cinco folds; para CATE, promedian contrastes de modelos de resultado entre cinco ajustes complementarios. Los intervalos de confianza se construyen con 50 remuestras bootstrap de filas completas, reajustando el estimador completo en cada remuestra. Los resultados de CNP promedian tres checkpoints de cabeza publicados y los de DGP-trained promedian tres semillas de entrenamiento independientes; son medias de métricas, no ensembles de predicciones.
 
 ## Capacidades
 
-- Estimacion de ATE (efecto medio del tratamiento) sobre datos tabulares observacionales.
-- Estimacion de CATE (efecto condicional al covariable) para cada fila de X.
-- Produccion de intervalos de credibilidad nativos al 95% junto con la estimacion puntual, sin calculo posterior de errores estandar por tabla.
-- Inferencia in-context en una sola pasada: no requiere reentrenamiento ni ajuste por conjunto de datos.
-- Ejecucion en CPU para el ejemplo de inicio rapido y en GPU para evaluacion a escala.
-- Soporte de Python 3.10 a 3.13 mediante el runtime empaquetado.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso; el modelo es un estimador causal especializado, no un LLM de proposito general.
+- Estimación del efecto medio del tratamiento (ATE) sobre datos observacionales tabulares.
+- Estimación del efecto condicional del tratamiento (CATE) en un punto de consulta especificado.
+- Construcción nativa de intervalos de confianza al 95% junto a la estimación puntual.
+- Inferencia en contexto sin reentrenamiento por dataset: el modelo recibe la tabla observada y produce la estimación directamente.
+- Soporte de ejecución en CPU (FP32) y GPU (`--device cuda:0`).
+- Verificación de integridad de pesos mediante SHA-256 y revisiones fijadas de los checkpoints descargados.
+- Selección de semilla para la cabeza CNP (por defecto 0) y para el modelo DGP-trained (por defecto 42).
+- Entrada y salida en formato NPZ, con preservación de las unidades originales de resultados y efectos.
+- No incluye generación de texto, visión, audio, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Analisis de experimentos A/B y cuasi-experimentos: dado un conjunto de covariables, tratamiento binario y resultado, el modelo devuelve una estimacion de ATE con intervalo en menos de un segundo en GPU, util para triaje rapido antes de un analisis econometrico formal.
-- Segmentacion de efectos heterogeneos: el CATE permite identificar subpoblaciones con mayor o menor respuesta a una intervencion (por ejemplo, campanas de marketing o programas de retencion) y priorizar acciones sobre los segmentos con efecto estimado mas alto.
-- Evaluacion comparativa de pipelines causales: el benchmark incluido (1.000 tablas con oraculo y linea base RF) sirve para validar implementaciones propias de estimadores o para reproducir los resultados publicados con hash y revision inmutables.
-- Investigacion metodologica en PFN causales: el paquete permite estudiar el comportamiento del checkpoint oficial en regimenes de cambio estructural (etiquetas ID/OOD operativas) sin reentrenar, comparando sesgo, RMSE y cobertura.
-- Docencia y formacion en inferencia causal: el ejemplo sintetico observacional-only y la salida esperada (`expected_output.json`) generada por ejecucion real permiten ilustrar la diferencia entre estimacion puntual e intervalo y el problema de la cobertura nominal.
-- Preanalisis en ciencias sociales y salud publica: estimaciones preliminares de efecto tratamiento sobre datos tabulares anonimizados, siempre como paso exploratorio y no como sustituto de un diseno causal identificado.
-- Integracion en pipelines de evaluacion automatizada: al exponer un contrato de entrada fijo (X, T, Y y consulta) y tiempos de inferencia de decimas de segundo, puede incorporarse a suites de regresion que comprueben la estabilidad de estimaciones entre versiones de datos.
+- Evaluación comparativa de estimadores causales: el paquete permite reproducir el benchmark de 2.000 datasets y 13 familias de DGP para contrastar CausalPFN frente a random forest, CatBoost-TD o XGBoost-TD bajo las mismas tablas y targets.
+- Análisis de experimentos A/B con datos observacionales: dado un dataset con tratamiento binario y covariables, se obtiene el ATE con intervalo al 95% sin especificar un modelo de resultado manualmente.
+- Estudios de heterogeneidad del efecto: el CATE en un punto de consulta concreto permite analizar cómo varía el efecto del tratamiento según el perfil del individuo.
+- Investigación metodológica en inferencia causal: la variante DGP-trained y la cabeza CNP sirven para estudiar el comportamiento de aproximaciones basadas en Transformers frente a estimadores clásicos con AIPW y bootstrap.
+- Docencia y validación de pipelines causales: el generador de ejemplo independiente, con ATE poblacional conocido de 1 y CATE de 1,25 en x*=(0,5, 0, 0), permite verificar la corrección de una integración antes de usarla con datos reales.
+- Integración en flujos de análisis tabular: el runner standalone acepta tablas NPZ propias (`--input table.npz`) y devuelve metadatos de ejecución y hashes, lo que facilita la trazabilidad en entornos de producción o auditoría.
+- Prototipado rápido en CPU: al usar FP32 en CPU por defecto, permite obtener estimaciones e intervalos en máquinas sin GPU para conjuntos de 500 observaciones.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del release, sobre 1.000 tablas con pesos iguales por DGP. ID/OOD son etiquetas operativas de referencia y cambio estructural, no un ID/OOD oficial verificado del preentrenamiento. El tiempo incluye intervalos (RF con B=100) y la comparacion GPU-PFN frente a CPU-RF no es un experimento de speedup con hardware emparejado.
+La model card no presenta una tabla agregada de métricas del benchmark completo (2.000 datasets), sino un ejemplo trabajado con semilla de datos 1729 y semilla de inferencia 2026, ejecutado en CPU FP32. El ATE poblacional verdadero es 1, el CATE verdadero en x*=(0,5, 0, 0) es 1,25 y el efecto medio verdadero sobre las X observadas de esa tabla es 0,994042.
 
-| Target | Split | Metodo | Sesgo | SE | RMSE | Longitud | Cobertura | Tiempo (s) |
-|---|---|---|---:|---:|---:|---:|---:|---:|
-| ATE | id | causalpfn | 0,0091 | 0,1069 | 0,1211 | 0,2861 | 76,83% | 0,836 |
-| ATE | ood | causalpfn | 0,0207 | 0,0629 | 0,0700 | 0,1719 | 78,61% | 0,878 |
-| CATE | id | causalpfn | 0,0086 | 0,2401 | 0,3216 | 6,4158 | 100,00% | 0,168 |
-| CATE | ood | causalpfn | 0,0322 | 0,1261 | 0,1940 | 3,9290 | 100,00% | 0,215 |
-| ATE | id | rf | -0,0133 | 0,1351 | 0,1446 | 0,6852 | 98,66% | 130,278 |
-| ATE | ood | rf | -0,0275 | 0,1080 | 0,1197 | 0,6746 | 98,60% | 144,089 |
-| CATE | id | rf | -0,0342 | 0,4750 | 0,6314 | 1,7332 | 90,68% | 55,783 |
-| CATE | ood | rf | 0,0420 | 0,3244 | 0,3474 | 0,9778 | 89,44% | 69,712 |
+| Modelo | Target | Punto | Intervalo 95% |
+|---|---|---:|---:|
+| CausalPFN (checkpoint oficial) | Efecto medio sobre X observadas | 0,838101 | [0,690957, 0,983403] |
+| CausalPFN + CNP (semilla de cabeza 0) | Efecto medio sobre X observadas | 0,794926 | [0,605312, 0,984540] |
+| CausalPFN (checkpoint oficial) | CATE en x* | 0,935381 | [-2,347895, 4,471294] |
+| CausalPFN (DGP-trained, semilla 42) | CATE en x* | 1,135958 | [0,834711, 1,434118] |
 
-Lectura de los datos: CausalPFN reduce el RMSE de ATE frente a RF (0,1211 frente a 0,1446 en ID; 0,0700 frente a 0,1197 en OOD) y el de CATE (0,3216 frente a 0,6314 en ID; 0,1940 frente a 0,3474 en OOD), con sesgos absolutos por debajo de 0,033 en todos los casos. Sin embargo, la cobertura de ATE queda muy por debajo del 95% nominal, mientras que la cobertura de CATE alcanza el 100% acompanada de intervalos muy anchos (longitud 6,4158 en ID frente a 1,7332 de RF), lo que indica intervalos poco informativos mas que una calibracion superior.
+El propio autor advierte que este ejemplo demuestra la interfaz y no mide cobertura; la cobertura debe evaluarse con las 2.000 tablas de test. No se han publicado en la información disponible resultados agregados de benchmarks del conjunto completo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el release no publica el numero de parametros ni el pico de memoria. El repositorio completo ocupa 0,3 GB, lo que acota el peso de los artefactos pero no la memoria de ejecucion.
-- GPU recomendadas: no especificadas por el autor. La evaluacion se ejecuto con el checkpoint en GPU (tiempos de 0,168-0,878 s por tabla) y la linea base RF en CPU (55-144 s por tabla), sin documentar el modelo de GPU empleado.
-- GPU de consumo: el ejemplo de inicio rapido (`arena_n500/quickstart.py`) esta pensado para ejecutarse en CPU, por lo que el umbral de entrada es bajo; no hay datos publicados sobre comportamiento en RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: runtime Python propio del paquete (PyTorch), con `predict.py --verify-only` para validacion y `quickstart.py` para el ejemplo sintetico. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, coherente con un modelo de estimacion tabular y no de generacion de texto.
-- Latencia y throughput: 0,168-0,878 s por tabla en el entorno de evaluacion del autor, incluyendo intervalos; el tiempo varia segun hardware segun la propia model card.
+- VRAM estimada: no disponible con precisión; el repositorio pesa 1,1 GB y el runner standalone opera en FP32, por lo que la inferencia en GPU requiere al menos unos pocos GB de memoria para los pesos y el dataset de ejemplo (n=500).
+- GPU recomendadas: no especificadas por el autor; cualquier GPU con soporte CUDA y memoria suficiente para FP32 debería servir. Se indica `--device cuda:0` como opción de ejecución.
+- CPU: soportada de forma nativa y por defecto (`python inference/predict.py ...` sin flag de dispositivo).
+- Cabe en GPU de consumo: probablemente sí para el ejemplo de n=500 en FP32, aunque el autor no publica cifras de memoria ni de latencia.
+- Opciones de despliegue: runner standalone incluido en `inference/` con `predict.py`; requiere PyTorch y `huggingface_hub`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Enfoque | Parametros | Contexto | Intervalos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| CausalPFN-ATE-CATE (este release) | PFN transformer para ATE/CATE | no disponible | no disponible | RMSE ATE ID 0,1211; CATE ID 0,3216; cobertura ATE 76,83% | causalpfn-license | Hugging Face, 0 descargas |
-| CausalPFN oficial (vdblm/causalpfn) | Checkpoint original upstream | no disponible | no disponible | No evaluado en este benchmark con los mismos splits | terminos upstream | Hugging Face |
-| Random Forest con bootstrap (B=100) | Ensemble de arboles, linea base | no aplica | no aplica | RMSE ATE ID 0,1446; CATE ID 0,6314; cobertura ATE 98,66% | segun implementacion | Referencia incluida en el archivo de reproduccion |
+| CausalPFN (checkpoint oficial) | Transformer con in-context learning | no disponible | no disponible | Nativos | causalpfn-license | Hugging Face (vdblm/causalpfn) |
+| CausalPFN + CNP | Backbone congelado + cabeza CNP | no disponible | no disponible | Gaussianos | causalpfn-license | Este repositorio |
+| CausalPFN (DGP-trained) | Transformer reentrenado con objetivo CEPO | no disponible | no disponible | Nativos | causalpfn-license | Este repositorio |
+| CatBoost-TD / XGBoost-TD | Gradient boosting con TD learning y AIPW | no aplica | no aplica | Bootstrap (50 remuestras) | según librería | Público |
+| Random forest / modelos lineales | Estimadores clásicos con AIPW | no aplica | no aplica | Bootstrap (50 remuestras) | según librería | Público |
 
-No se dispone de datos publicados que permitan comparar este release con otros estimadores causales basados en PFN o con meta-aprendices (T-learner, S-learner, X-learner) bajo el mismo benchmark; esa comparacion figura como no disponible.
+La comparación de rendimiento entre estas alternativas se realiza en el benchmark del repositorio (2.000 datasets, 13 familias de DGP), pero los resultados agregados no se detallan en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Cobertura de ATE insuficiente: 76,83% (ID) y 78,61% (OOD) frente al 95% nominal, segun el propio autor. Los intervalos de ATE no deben interpretarse como garantia de calibracion.
-- Cobertura de CATE del 100% con intervalos muy anchos (longitud 6,4158 en ID), lo que refleja intervalos poco utiles para decision mas que una calibracion excelente.
-- El release no es oficial: no ha sido entrenado, ajustado ni calibrado por los autores originales de CausalPFN, y no implica afiliacion ni respaldo.
-- Las etiquetas ID/OOD del benchmark son operativas y no corresponden a un ID/OOD oficial verificado del preentrenamiento, por lo que la generalizacion fuera de distribucion real no esta caracterizada.
-- El contrato de entrada no admite variables de mediacion ni oraculo, lo que restringe los disenos causales que pueden representarse.
-- No hay informacion publicada sobre sesgos demograficos o de otro tipo, riesgo de alucinacion en el sentido de estimaciones espurias, ni sobre el comportamiento con variables categoricas de alta cardinalidad o valores faltantes.
-- Idiomas declarados en, zh, pero la tarea es numerica; no hay evaluacion de sesgo por idioma ni por procedencia de los datos tabulares.
-- Licencia `causalpfn-license` con terminos adicionales en `licenses/CausalPFN_LICENSE`; es imprescindible revisarla antes de cualquier uso comercial, ya que el release no relicencia componentes de terceros.
-- Ausencia total de adopcion (0 descargas, 0 likes) y de validacion independiente: el benchmark lo construye el mismo autor del release, sin replicacion externa.
-- Los tiempos GPU-PFN frente a CPU-RF no constituyen un experimento de speedup con hardware emparejado y no deben citarse como tal.
-- No apto como sustituto de un analisis causal con supuestos de identificacion explicitos en entornos de produccion o decisiones de alto impacto sin calibracion y validacion adicionales.
+- El ejemplo trabajado no mide cobertura de los intervalos; el autor lo indica explícitamente. La cobertura solo puede evaluarse con las 2.000 tablas de test.
+- El entrenamiento DGP-trained se basa en datos sintéticos de diez familias de DGP; el comportamiento sobre datos reales con mecanismos distintos no está caracterizado en la información disponible.
+- La evaluación asume tratamiento binario (0/1) y covariables numéricas; no se documenta soporte para tratamientos multivaluados, continuos ni variables categóricas sin codificar.
+- Los resultados se agregan con el mismo peso por familia de DGP, lo que puede no reflejar la distribución de escenarios de un caso real.
+- Los intervalos del checkpoint oficial en el ejemplo son amplios (por ejemplo, [-2,347895, 4,471294] para un CATE verdadero de 1,25), lo que sugiere alta incertidumbre en algunos escenarios.
+- Licencia causalpfn-license (license: other): es necesario revisar el archivo de licencia antes de cualquier uso comercial; no se garantiza compatibilidad con uso propietario.
+- Idiomas declarados en, zh, aunque la tarea es numérica y tabular; no hay capacidades de lenguaje natural.
+- No es un modelo de propósito general: no genera texto, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks de lenguaje.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es inexistente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fuyao11/CausalPFN-ATE-CATE
+- Modelo en Hugging Face: https://huggingface.co/fuyao11/CausalPFN-ATE-CATE
 - Checkpoint oficial de CausalPFN: https://huggingface.co/vdblm/causalpfn
-- Codigo upstream: https://github.com/vdblm/CausalPFN
-- Resultados de evaluacion: https://huggingface.co/fuyao11/CausalPFN-ATE-CATE/blob/main/EVALUATION.md
-- Licencia CausalPFN: https://huggingface.co/fuyao11/CausalPFN-ATE-CATE/blob/main/licenses/CausalPFN_LICENSE
-- Aviso de atribucion: https://huggingface.co/fuyao11/CausalPFN-ATE-CATE/blob/main/NOTICE
-- Contrato de entrada del benchmark: https://huggingface.co/fuyao11/CausalPFN-ATE-CATE/blob/main/arena_n500/README.md
-- Model card del paquete: https://huggingface.co/fuyao11/CausalPFN-ATE-CATE/blob/main/arena_n500/MODEL_CARD.md
-- Salida esperada del ejemplo: https://huggingface.co/fuyao11/CausalPFN-ATE-CATE/blob/main/arena_n500/example/expected_output.json
+- Licencia: https://huggingface.co/fuyao11/CausalPFN-ATE-CATE/blob/main/licenses/CausalPFN_LICENSE
+- Instrucciones de inferencia: inference/README.md (dentro del repositorio)
+- Documentación de evaluación: EVALUATION.md (dentro del repositorio)
+- Generador de ejemplo: inference/example/generate.py
+- Datos observados del ejemplo: inference/example/observed.npz
+- Verdad del ejemplo: inference/example/truth.json
+- Salidas guardadas: https://huggingface.co/fuyao11/CausalPFN-ATE-CATE/tree/main/inference/example
+- Validación del ejemplo: inference/example/validation.json
+- Paper CNP (Schulman, Bynum y Wald, 2026): https://arxiv.org/abs/2610.22770
+- Paper adicional referenciado: https://arxiv.org/abs/2506.07918

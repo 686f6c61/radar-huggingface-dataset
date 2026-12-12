@@ -24,11 +24,11 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 1291,
+  "downloads_30d": 1236,
   "trending_score": 0,
   "parameters": 179999981459,
   "parameters_human": "180.00B",
-  "storage_bytes": 194878546574,
+  "storage_bytes": 194891355894,
   "storage_human": "194.9 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.8-Flash-Next",

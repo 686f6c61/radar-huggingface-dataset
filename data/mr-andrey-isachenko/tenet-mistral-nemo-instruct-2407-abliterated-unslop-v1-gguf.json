@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-Mistral-Nemo-Instruct-2407-Abliterated-Unslop-v1-GGUF",
   "created_at": "2026-11-29T22:07:45.000Z",
-  "updated_at": "2026-12-09T09:38:29.000Z",
+  "updated_at": "2026-12-11T10:38:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3578,
+  "downloads_30d": 3632,
   "trending_score": 0,
   "parameters": 12247782400,
   "parameters_human": "12.25B",

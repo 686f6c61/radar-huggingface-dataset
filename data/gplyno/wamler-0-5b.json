@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "gplyno/WAMler-0.5b",
+  "slug": "gplyno-wamler-0-5b",
+  "author": "gplyno",
+  "url": "https://huggingface.co/gplyno/WAMler-0.5b",
+  "created_at": "2026-12-11T17:23:33.000Z",
+  "updated_at": "2026-12-11T17:34:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "wamler",
+    "starlelab",
+    "experimental",
+    "from-scratch",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 503378944,
+  "parameters_human": "503.4M",
+  "storage_bytes": 1007468288,
+  "storage_human": "1.0 GB",
+  "context_length": 1024,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

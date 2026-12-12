@@ -2,90 +2,92 @@
 
 ## Resumen
 
-medgemma-2-E4B-it-i1-GGUF es una cuantización en formato GGUF del modelo google/medgemma-2-E4B-it, publicada por el usuario mradermacher. Se trata de una conversión de pesos realizada con la herramienta de cuantización de llama.cpp, empleando el método de imatrix (importance matrix) para preservar la calidad de las capas más sensibles durante la compresión. El modelo base es un modelo médico de Google, presumiblemente perteneciente a la familia Gemma, especializado en tareas de salud y conversación clínica.
+medgemma-2-E4B-it-i1-GGUF es una cuantizacion en formato GGUF del modelo medico google/medgemma-2-E4B-it, publicada por el usuario mradermacher. El modelo original es un modelo multimodal de Google orientado al dominio sanitario, con aproximadamente 7.518 millones de parametros totales en safetensors y capacidades de vision (la model card indica explicitamente que se trata de un modelo de vision y remite los ficheros mmproj al repositorio estatico). Esta version concreta no es un modelo nuevo, sino un empaquetado para inferencia local eficiente.
 
-El repositorio contiene un conjunto amplio de cuantizaciones (desde IQ1_S hasta Q6_K, pasando por Q4_K_M, Q5_K_M y variantes intermedias), lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo con poca VRAM hasta servidores con aceleradores profesionales. El tamaño total del repositorio es de 97,1 GB, lo que refleja la suma de todos los archivos de cuantización publicados, no el peso de una sola variante.
+La aportacion de esta ficha es el conjunto de cuantizaciones con imatrix (etiqueta i1), que permiten ejecutar el modelo en hardware de consumo con tamanos que van desde 3,4 GB en IQ1_S hasta 6,3 GB en Q6_K. Esto rebaja drasticamente los requisitos de VRAM frente a los pesos originales en safetensors, a costa de perdida de calidad en las cuantizaciones mas agresivas.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar localmente un modelo médico de aproximadamente 7.500 millones de parámetros totales, con licencia y condiciones de uso que deben verificarse en el modelo original, ya que la model card de esta conversión no las especifica.
+Es relevante porque acerca un modelo medico multimodal a entornos con GPU consumer y a despliegues tipo llama.cpp/Ollama, algo poco habitual en el ambito sanitario. La licencia, sin embargo, es la Health AI Developer Foundations de Google, con condiciones especificas que conviene revisar antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma, según el identificador del modelo base); detalles no disponibles |
+| Arquitectura | no disponible (modelo multimodal con capacidad de vision; no se detalla en la informacion proporcionada) |
 | Parametros totales | 7.518.069.290 |
-| Parametros activos | no disponible (no se confirma que sea MoE; el sufijo E4B sugiere una variante eficiente, pero no hay datos) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-IQ3_XXS, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | health-ai-developer-foundations (termines en developers.google.com) |
+| Formato de pesos | GGUF (cuantizaciones i1); los mmproj estan en el repositorio estatico |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base google/medgemma-2-E4B-it más allá de su pertenencia a la familia Gemma. El identificador "E4B" y el recuento de parámetros (unos 7.500 millones totales) sugieren una variante optimizada para eficiencia, pero no se confirma si emplea mezcla de expertos, atención lineal u otra técnica de compresión arquitectónica. Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset médico, ni si se aplicaron fases de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. La model card del repositorio cuantizado no describe el tipo de transformer, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Lo unico confirmado es que el modelo base es google/medgemma-2-E4B-it y que se trata de un modelo de vision, por lo que incorpora un codificador visual y ficheros mmproj para su uso en llama.cpp.
 
-Lo que sí documenta esta model card es el proceso de cuantización: se han generado pesos GGUF mediante la herramienta de llama.cpp con cuantización ponderada por imatrix, una técnica que calcula una matriz de importancia a partir de datos de calibración para asignar más bits a los tensores que más afectan a la perplejidad. El resultado es una familia de cuantizaciones que van desde IQ1_S (muy agresiva, ~1 bit por peso en promedio) hasta Q6_K (alta fidelidad), pasando por las recomendadas Q4_K_M y Q5_K_M.
+La innovacion tecnica de esta version es el proceso de cuantizacion con imatrix (importance matrix), que genera pesos de cuantizacion ponderados para reducir la perdida de calidad respecto a las cuantizaciones estaticas. La model card incluye ademas un enlace a cuantizaciones estaticas alternativas en el repositorio medgemma-2-E4B-it-GGUF.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada al dominio médico, según el nombre del modelo base.
-- Razonamiento clínico y respuesta a preguntas de salud (presumiblemente; no verificado en la información disponible).
-- Soporte de conversaciones multi-turno (etiqueta "conversational").
-- Compatibilidad con endpoints de inferencia (etiqueta "endpoints_compatible").
-- Capacidades multilingües: no disponibles.
-- Tool calling, agentes, visión o audio: no disponibles.
-- Modo de razonamiento explícito: no disponible.
+- Generacion de texto conversacional en el dominio medico (etiqueta conversational en el repositorio).
+- Procesamiento de imagenes: es un modelo de vision, con ficheros mmproj para el pipeline multimodal.
+- Razonamiento y respuesta a preguntas de caracter clinico, segun la orientacion del modelo base.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de triaje conversacional: el modelo puede mantener diálogos multi-turno con pacientes para recoger síntomas y orientar hacia el nivel de atención adecuado, siempre con supervisión clínica y sin sustituir el juicio médico.
-- Soporte a la documentación clínica: generación de borradores de notas de consulta o resúmenes de historiales a partir de texto introducido por el profesional, aprovechando su especialización médica.
-- Educación sanitaria: respuesta a preguntas frecuentes de pacientes sobre patologías comunes, medicación o hábitos saludables, con cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y coste.
-- Despliegue en entornos con recursos limitados: las variantes IQ2/IQ3 permiten ejecutar el modelo en GPUs de consumo o incluso en CPU, útil para prototipos y pruebas de concepto en consultas o laboratorios pequeños.
-- Investigación en NLP clínico: evaluación de modelos médicos abiertos en tareas de extracción de entidades, clasificación de textos clínicos o generación de informes, usando la cuantización Q6_K para minimizar la degradación.
-- Integración en pipelines de datos sanitarios: el formato GGUF y la compatibilidad con endpoints permiten servir el modelo con llama.cpp u Ollama dentro de infraestructuras locales que no pueden enviar datos a la nube por requisitos de privacidad.
+- Asistente de documentacion clinica: el modelo puede redactar resumenes de notas medicas y estructurar informacion de historiales, aprovechando su especializacion sanitaria y su capacidad de procesar texto e imagenes en una misma conversacion.
+- Triaje de imagenes medicas en entornos de investigacion: al ser un modelo de vision, permite describir y clasificar imagenes (radiografias, fotografias dermatologicas) como apoyo a la revision humana, nunca como sustituto del diagnostico.
+- Formacion y simulacion clinica: generar casos de estudio y preguntas de evaluacion para estudiantes de medicina, con la ventaja de ejecutarse en local sin enviar datos a terceros.
+- Procesamiento por lotes en local con llama.cpp: las cuantizaciones i1-Q4_K_M (5,4 GB) permiten ejecutar el modelo en una GPU consumer de 8 GB o en CPU con RAM suficiente, util para prototipos y pruebas de concepto.
+- Investigacion en NLP clinico: servir como linea base cuantizada para experimentos de evaluacion en dominios sanitarios, comparando cuantizaciones IQ frente a K-quants con el mismo modelo.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en hardware propio, evita la transferencia de datos de pacientes a servicios en la nube, lo que facilita el cumplimiento de normativas de proteccion de datos.
+- Integracion en aplicaciones de escritorio: mediante Ollama o llama.cpp, el modelo puede incorporarse a herramientas de escritorio para consultas medicas de referencia con contexto local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según el tamaño de cada cuantización de un modelo de ~7,5 mil millones de parámetros):
-  - IQ1_S / IQ2_XXS: en torno a 2-3 GB.
-  - Q3_K_M / IQ3_M: en torno a 3,5-4,5 GB.
-  - Q4_K_M: en torno a 4,5-5,5 GB.
-  - Q5_K_M: en torno a 5,5-6,5 GB.
-  - Q6_K: en torno a 6,5-7,5 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB para las variantes Q4-Q6; A100 o H100 para despliegues de alta concurrencia.
-- Cabe en GPU de consumo: sí, prácticamente todas las cuantizaciones desde IQ2 hasta Q6 en GPUs con 8 GB o más; las variantes IQ1/IQ2 pueden caber en 4-6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (etiqueta endpoints_compatible), vLLM con soporte GGUF (limitado) y TGI no aplica directamente a GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: 3,4 GB (i1-IQ1_S) hasta 6,3 GB (i1-Q6_K); la opcion recomendada i1-Q4_K_M ocupa 5,4 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores para las cuantizaciones altas; A100/H100 no son necesarias para este tamano, pero pueden usarse para mayor throughput.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 8 GB o mas de VRAM para las cuantizaciones de 4 bits; las de 1-2 bits caben en 4 GB.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF (transformers para los pesos originales). Los ficheros mmproj necesarios para vision estan en el repositorio estatico medgemma-2-E4B-it-GGUF.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| medgemma-2-E4B-it (base) | ~7,5 B | no disponible | no disponible | safetensors | Hugging Face (google) |
-| medgemma-2-E4B-it-i1-GGUF (esta ficha) | ~7,5 B | no disponible | no disponible | GGUF (24 cuantizaciones) | Hugging Face (mradermacher) |
-| Alternativas médicas abiertas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| medgemma-2-E4B-it-i1-GGUF (este) | 7.518 M | no disponible | health-ai-developer-foundations | GGUF i1 | Cuantizacion con imatrix, vision, ingles |
+| medgemma-2-E4B-it-GGUF (estatico) | 7.518 M | no disponible | health-ai-developer-foundations | GGUF estatico | Misma base, cuantizaciones sin imatrix, incluye mmproj |
+| google/medgemma-2-E4B-it (original) | 7.518 M | no disponible | health-ai-developer-foundations | safetensors | Pesos completos, mayor requisito de VRAM |
 
-No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría (por ejemplo, otros modelos médicos de 7-8 mil millones de parámetros) sin inventar datos.
+No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card de esta conversión no especifica la licencia; es imprescindible consultar la licencia del modelo base google/medgemma-2-E4B-it antes de cualquier uso comercial.
-- No se documentan los idiomas soportados; el comportamiento en castellano no está verificado.
-- No se confirma la arquitectura exacta ni si el modelo emplea mezcla de expertos; el sufijo E4B puede inducir a error.
-- Las cuantizaciones de muy baja precisión (IQ1_S, IQ2_XXS, Q2_K) degradan notablemente la calidad y no son recomendables para uso clínico real.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente crítico en dominio médico; cualquier salida debe ser validada por profesionales sanitarios.
-- Sesgos potenciales derivados de los datos de entrenamiento del modelo base, no documentados en esta ficha.
-- El repositorio ocupa 97,1 GB en total; descargar solo la cuantización necesaria para evitar consumo innecesario de almacenamiento.
-- No hay resultados de benchmarks publicados para esta conversión, por lo que no se puede garantizar la fidelidad respecto al modelo original.
+- Modelo de dominio medico: no debe usarse como sustituto del criterio clinico ni para diagnostico autonomo; requiere supervision profesional.
+- Riesgo de alucinacion: como cualquier LLM, puede generar informacion clinica incorrecta con apariencia de verosimilitud.
+- Idiomas: la model card solo declara ingles, por lo que el rendimiento en castellano no esta garantizado.
+- Licencia restrictiva: la Health AI Developer Foundations de Google impone condiciones especificas de uso; es imprescindible revisar los terminos antes de cualquier uso comercial o sanitario.
+- Cuantizaciones agresivas: las variantes IQ1 e IQ2 degradan notablemente la calidad; la propia model card las etiqueta como "for the desperate" o "very low quality".
+- Vision: los ficheros mmproj no estan en este repositorio, sino en el estatico; hay que descargarlos aparte para usar la capacidad multimodal.
+- Contexto: no se ha publicado la longitud de contexto, lo que impide planificar conversaciones largas con garantias.
+- Fecha de creacion del repositorio: 2026-12-09, con actualizacion el mismo dia; no hay historial de mantenimiento posterior en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/medgemma-2-E4B-it-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/medgemma-2-E4B-it-i1-GGUF
 - Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/medgemma-2-E4B-it-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#medgemma-2-E4B-it-i1-GGUF
+- Licencia: https://developers.google.com/health-ai-developer-foundations/terms
+- Solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- Perfil GitHub del autor: https://github.com/mradermacher
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

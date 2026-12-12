@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "northeasterlyone/neo-axion-nano",
+  "slug": "northeasterlyone-neo-axion-nano",
+  "author": "northeasterlyone",
+  "url": "https://huggingface.co/northeasterlyone/neo-axion-nano",
+  "created_at": "2026-12-12T11:12:37.000Z",
+  "updated_at": "2026-12-12T11:14:19.000Z",
+  "license": "openrail",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "pytorch",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "text-to-speech",
+    "tts",
+    "turkish",
+    "tiny",
+    "on-device",
+    "cpu",
+    "neo-axion",
+    "northeasterly-one",
+    "tr",
+    "license:openrail",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5116388,
+  "parameters_human": "5.1M",
+  "storage_bytes": 21108744,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

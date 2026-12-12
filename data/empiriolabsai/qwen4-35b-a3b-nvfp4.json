@@ -5,7 +5,7 @@
   "author": "empiriolabsai",
   "url": "https://huggingface.co/empiriolabsai/Qwen4-35B-A3B-NVFP4",
   "created_at": "2026-12-10T20:45:32.000Z",
-  "updated_at": "2026-12-11T00:51:58.000Z",
+  "updated_at": "2026-12-11T23:05:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -23,8 +23,6 @@
     "qwen4",
     "mirror",
     "image-text-to-text",
-    "base_model:Qwen/Qwen4-35B-A3B",
-    "base_model:quantized:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
     "8-bit",
     "region:us"

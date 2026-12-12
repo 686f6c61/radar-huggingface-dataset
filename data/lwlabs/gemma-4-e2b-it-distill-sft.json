@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "humanityfirstai/gemma-4-E2B-it-distill-sft",
+  "renamed_at": "2026-12-12T10:40:16.107Z",
   "benchmarks": [],
   "sources": []
 }

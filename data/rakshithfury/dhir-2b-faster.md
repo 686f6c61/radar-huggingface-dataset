@@ -2,106 +2,107 @@
 
 ## Resumen
 
-Dhir-2B Faster es una variante optimizada del modelo zenteiq-ai/Dhir-2B, un modelo de generacion de texto de 2.030 millones de parametros orientado al ecosistema linguistico indic. Lo desarrolla el usuario independiente RakshithFury y su aportacion principal no es un reentrenamiento, sino un conjunto de kernels CUDA y Triton personalizados para arquitecturas NVIDIA Blackwell (sm_120) que aceleran la inferencia manteniendo los pesos originales en precision completa BF16, sin cuantizacion.
+Dhir-2B Faster es una variante optimizada del modelo zenteiq-ai/Dhir-2B, un modelo de generacion de texto de 2.030 millones de parametros orientado a idiomas indicos y al ingles. Lo desarrolla RakshithFury como un ejercicio de optimizacion de inferencia sobre GPU Blackwell (arquitectura sm_120), concretamente sobre una NVIDIA GeForce RTX 5070 Ti. El modelo mantiene los pesos originales sin modificar en bfloat16 y anade kernels personalizados en CUDA C++ y Triton, junto con un motor de inferencia propio.
 
-El modelo resuelve un problema concreto de eficiencia: la implementacion estandar de Hugging Face lanza mas de 1.700 operaciones GPU pequenas por token, lo que deja la tarjeta infrautilizada. La variante fusiona operaciones (normalizacion, RoPE, atencion, SwiGLU) y reduce el numero de lanzamientos a unos 250 por token, elevando la utilizacion de GPU por encima del 95 % en decodificacion.
+El problema que aborda es el cuello de botella de rendimiento del checkpoint oficial en GPUs Blackwell: la implementacion estandar de Hugging Face lanza mas de 1.700 operaciones pequenas por token, lo que deja la GPU infrautilizada entre lanzamientos. La propuesta fusiona operaciones (RMSNorm con residual, QK-RMSNorm con RoPE y escritura de cache KV, atencion con Split-KV Flash-Decoding) y reduce el numero de lanzamientos a unas 250 por token, con una mejora de hasta 4x en decodificacion y 6,10x a 16K de contexto.
 
-Es relevante ahora porque demuestra que es posible obtener aceleraciones de entre 3,7x y 6,1x en decodificacion y de hasta 1,74x en time-to-first-token sobre hardware Blackwell reciente sin sacrificar precision ni recurrir a tecnicas de compresion. El modelo base conserva su licencia Apache 2.0 y su soporte para once idiomas, con enfasis en hindi y otras lenguas indicas.
+Es relevante ahora porque demuestra como escribir kernels especificos para una arquitectura de GPU nueva puede multiplicar el rendimiento de un modelo pequeno sin recurrir a cuantizacion, manteniendo la precision nativa BF16. El modelo base cubre once idiomas (ingles e idiomas indicos) y se distribuye con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base zenteiq-ai/Dhir-2B) con kernels personalizados CUDA/Triton para sm_120 |
+| Arquitectura | Transformer (basado en zenteiq-ai/Dhir-2B), con kernels personalizados CUDA sm_120 y Triton |
 | Parametros totales | 2.030.167.040 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 16.384 tokens en los benchmarks; limite nativo del modelo base no disponible |
-| Tipos de cuantizacion | no disponible (la variante se distribuye en BF16 de precision completa; el modelo base puede admitir otras) |
-| Idiomas soportados | en, hi, gu, bn, kn, ml, mr, or, pa, ta, te |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 16.384 tokens en las pruebas de rendimiento (16K) |
+| Tipos de cuantizacion | No disponible; el repositorio se distribuye en bfloat16 de precision completa |
+| Idiomas soportados | Ingles, hindi, guyaratí, bengali, kannada, malayalam, marati, oriya, punyabi, tamil, telugu |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), con codigo personalizado (custom_code) |
-| Tamano del repo | 4,1 GB |
-| Libreria | transformers |
-| Pipeline | text-generation |
+| Formato de pesos | Safetensors (BF16), con codigo personalizado (custom_code) para transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base zenteiq-ai/Dhir-2B es un transformer decoder-only de aproximadamente 2.000 millones de parametros. La variante Dhir-2B Faster no modifica los pesos ni el entrenamiento: redistribuye el checkpoint original en BF16 e incorpora un motor de inferencia propio con kernels escritos a mano para la arquitectura Blackwell (sm_120). Entre las optimizaciones destacan un kernel fusionado de RMSNorm con suma residual (4,9x a 6,4x mas rapido), un kernel que combina QK-RMSNorm por cabeza, RoPE, transposicion y escritura en KV cache (14,7x mas rapido a T=512), un kernel de Flash-Decoding con Split-KV y GQA 2:1 para decodificacion, y un kernel Triton de atencion causal para prefill.
+El modelo es un transformer denso de 2.030 millones de parametros heredado de zenteiq-ai/Dhir-2B. La model card del repositorio no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; esa informacion no esta disponible en la documentacion proporcionada. Lo que si se describe con precision es la capa de optimizacion anadida: kernels CUDA C++ para sm_120 que cubren RMSNorm fusionada con suma residual, QK-RMSNorm por cabeza fusionada con RoPE, transposicion y escritura en cache KV, y atencion de decodificacion con Split-KV Flash-Decoding de 128 bits y medio warp.
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base (numero de tokens, composicion, uso de RLHF o DPO) en la documentacion proporcionada. La innovacion tecnica documentada se limita al plano de la inferencia: reduccion de lanzamientos de kernel, eliminacion de copias del KV cache mediante preasignacion estatica, uso de tablas cos/sin precalculadas en FP32 y aprovechamiento nativo del agrupamiento GQA para cargar K y V una sola vez por grupo.
+En prefill se usa un kernel Triton con tiling autotuneado para Blackwell, softmax en linea e indexacion GQA nativa 2:1 sin repeat_kv. El motor mantiene una cache KV preasignada que elimina las copias de torch.cat, y se combinan kernels fusionados de normalizacion, RoPE y SwiGLU. El resultado medido: reduccion de lanzamientos de kernel de mas de 1.700 a unas 250 por token, utilizacion de GPU por encima del 95 % y un aumento del 40 % en potencia consumida como indicador de mayor uso de nucleos de computo. Todo se compara estrictamente en modo Eager contra Eager y sin cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Cobertura multilingue de once idiomas, con hindi como lengua indic principal y soporte para gujarati, bengali, kannada, malayu, marathi, oriya, punyabi, tamil y telugu.
-- Inferencia en precision completa BF16 sin perdida de calidad por cuantizacion.
-- Aceleracion especifica en hardware Blackwell mediante kernels CUDA y Triton propios.
-- Compatibilidad con el ecosistema transformers y con codigo personalizado (custom_code) para cargar el motor optimizado.
-- Procesamiento de contextos largos: los benchmarks cubren hasta 16.384 tokens tanto en prefill como en decodificacion.
-- Soporte de tool calling, function calling y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles y diez idiomas indicos.
+- Razonamiento y respuesta multi-turno en el marco de un modelo de 2B parametros.
+- Procesamiento de contexto largo: las pruebas cubren secuencias de hasta 16.384 tokens.
+- Inferencia a precision completa BF16 sin degradacion por cuantizacion.
+- Aceleracion especifica en GPU Blackwell mediante kernels CUDA y Triton personalizados.
+- Compatibilidad con la libreria transformers mediante codigo personalizado (custom_code).
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente en lenguas indicas: el modelo puede gestionar conversaciones multi-turno en hindi, tamil o bengali con una ventana de contexto de hasta 16K tokens, adecuada para historiales largos de soporte.
-- Despliegue en estaciones de trabajo con GPU Blackwell consumer: gracias a los kernels optimizados, un unico RTX 5070 Ti puede servir decodificacion a 119-170 tokens por segundo en BF16, suficiente para asistentes interactivos en local.
-- Generacion de contenido multilingue para mercados del subcontinente: redaccion y traduccion entre ingles y las diez lenguas indicas soportadas sin cuantizacion, preservando la calidad del modelo base.
-- Procesamiento por lotes de documentos largos: con prefill a 15.500-21.400 tokens por segundo, es viable indexar o resumir corpus extensos en pipelines offline.
-- Investigacion sobre eficiencia de inferencia: el repositorio incluye trazas de PyTorch Profiler, auditoria de precision y resultados JSON en bruto, lo que lo convierte en material de referencia para estudiar optimizacion de kernels en sm_120.
-- Prototipado de asistentes conversacionales en entornos con recursos limitados: al caber en una GPU consumer y mantener BF16, evita los compromisos de calidad asociados a la cuantizacion en fases de validacion.
-- Evaluacion comparativa de motores de inferencia: sirve como banco de pruebas para medir el impacto de kernels fusionados frente a Hugging Face Eager y torch.compile en la misma GPU.
+- Asistencia conversacional multilingue en indico: el modelo puede mantener dialogos multi-turno en hindi, tamil, telugu, bengali y otros idiomas indicos, lo que lo hace adecuado para chatbots de atencion al usuario en esos mercados.
+- Generacion de texto a gran volumen en servidores con GPU Blackwell: con 169,7 tokens/s en decodificacion a contexto corto y 119,5 tokens/s a 16K, es viable para pipelines de generacion masiva por lotes.
+- Procesamiento de documentos largos en indico: la ventana de 16K tokens permite resumir o extraer informacion de articulos, contratos o informes extensos en varios idiomas indicos.
+- Traduccion y localizacion entre ingles e idiomas indicos: el soporte nativo de once idiomas lo hace util para adaptar contenido sin modelos auxiliares.
+- Investigacion en optimizacion de kernels: el repositorio incluye las trazas del PyTorch Profiler y los kernels, por lo que sirve como referencia para estudiar fusion de operaciones y atencion Split-KV en sm_120.
+- Despliegue en estaciones de trabajo con RTX 5070 Ti: el modelo cabe en una GPU de consumo de gama alta y el motor propio reduce la latencia de primera respuesta (TTFT de 23,92 ms para 512 tokens de prompt).
+- Prototipado de aplicaciones de bajo coste: al ser un modelo de 2B en BF16 (unos 4,1 GB de pesos), permite iterar rapidamente en una sola GPU sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Decodificacion (B=1, Eager frente a Eager, RTX 5070 Ti):
+Decodificacion (B=1, Eager frente a Eager, medido en RTX 5070 Ti):
 
-| Longitud de secuencia | HF Eager | Variante Blackwell | Aceleracion | Utilizacion GPU |
+| Longitud de secuencia | HF Eager base | Dhir-2B Faster | Mejora | Utilizacion GPU |
 |---|---:|---:|---:|---:|
-| 128 | 23,57 ms (42,4 t/s) | 5,89 ms (169,7 t/s) | 4,00x | 57,1 % → 95,6 % |
-| 512 | 23,44 ms (42,7 t/s) | 5,92 ms (168,9 t/s) | 3,96x | 57,8 % → 96,1 % |
-| 2.048 | 23,27 ms (43,0 t/s) | 6,29 ms (159,0 t/s) | 3,70x | 73,7 % → 96,4 % |
-| 8.192 | 32,32 ms (30,9 t/s) | 7,28 ms (137,4 t/s) | 4,44x | 87,9 % → 96,6 % |
-| 16.300 | 51,02 ms (19,6 t/s) | 8,37 ms (119,5 t/s) | 6,10x | 89,6 % → 97,3 % |
+| 128 | 23,57 ms (42,4 t/s) | 5,89 ms (169,7 t/s) | 4,00x | 57,1 % a 95,6 % |
+| 512 | 23,44 ms (42,7 t/s) | 5,92 ms (168,9 t/s) | 3,96x | 57,8 % a 96,1 % |
+| 2.048 | 23,27 ms (43,0 t/s) | 6,29 ms (159,0 t/s) | 3,70x | 73,7 % a 96,4 % |
+| 8.192 | 32,32 ms (30,9 t/s) | 7,28 ms (137,4 t/s) | 4,44x | 87,9 % a 96,6 % |
+| 16.300 | 51,02 ms (19,6 t/s) | 8,37 ms (119,5 t/s) | 6,10x | 89,6 % a 97,3 % |
 
-Prefill / TTFT (B=1):
+Prefill (TTFT, B=1):
 
-| Longitud de prompt | HF TTFT (SDPA) | Variante Blackwell | Aceleracion | Throughput |
+| Longitud de prompt | Base (SDPA) | Dhir-2B Faster | Mejora | Throughput |
 |---|---:|---:|---:|---:|
 | 512 | 34,12 ms | 23,92 ms | 1,43x | 21.408 tok/s |
 | 2.048 | 127,99 ms | 95,56 ms | 1,34x | 21.431 tok/s |
 | 8.192 | 699,95 ms | 441,52 ms | 1,59x | 18.554 tok/s |
 | 16.384 | 1.832,07 ms | 1.051,96 ms | 1,74x | 15.575 tok/s |
 
-Generacion completa de 128 tokens: 3,97x mas rapida (3,00 s a 0,76 s). Decodificacion de un token: 1,58x mas rapida que torch.compile. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Generacion completa de 128 tokens: 3,00 s a 0,76 s (3,97x). Decodificacion de un token: 1,58x mas rapida que torch.compile. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el checkpoint BF16 ocupa aproximadamente 4,1 GB; se recomienda al menos 8-10 GB de VRAM para margen de KV cache y activaciones en contextos largos.
-- GPU recomendadas: NVIDIA Blackwell sm_120 (RTX 5070 Ti es la referencia medida). Los kernels personalizados estan escritos especificamente para sm_120, por lo que en arquitecturas anteriores se usaria la ruta estandar de transformers.
-- Cabe en GPU consumer: si, en RTX 5070 Ti y previsiblemente en otras tarjetas Blackwell con 12 GB o mas.
-- Opciones de despliegue: transformers con el codigo personalizado del repositorio; el motor propio incluido; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput medidos: 5,89-8,37 ms por token en decodificacion segun contexto (119-170 t/s) y TTFT de 23,92-1.051,96 ms para prompts de 512 a 16K tokens.
+- VRAM estimada: los pesos BF16 suman unos 4,1 GB; con cache KV para 16K tokens y overhead del runtime, se recomienda al menos 8 GB de VRAM.
+- GPU objetivo principal: NVIDIA RTX 5070 Ti (Blackwell, sm_120), donde se midieron todos los benchmarks.
+- Los kernels CUDA estan compilados para sm_120; en GPUs anteriores (Ampere, Ada) o en H100/A100 no se garantiza la aceleracion y habria que recompilar.
+- Cabe en GPU de consumo: si, en la RTX 5070 Ti y presumiblemente en otras Blackwell de gama alta con suficiente VRAM.
+- Opciones de despliegue: transformers con custom_code y el motor de inferencia incluido en el repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia medida: 5,89 ms por token a contexto 128 y 8,37 ms a 16K; TTFT de 23,92 ms con prompt de 512 tokens.
+- Throughput medido: hasta 169,7 tokens/s en decodificacion y 21.431 tokens/s en prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---:|---|---|---|
-| Dhir-2B Faster | 2,03 B | hasta 16K en benchmarks | Apache 2.0 | Kernels sm_120, BF16, enfoque en lenguas indicas |
-| zenteiq-ai/Dhir-2B | 2,03 B | no disponible | Apache 2.0 | Modelo base sin optimizaciones; sirve de referencia en los benchmarks |
-| Modelos indic de tamano similar | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| RakshithFury/dhir-2b-faster | 2,03B | 16K probado | Apache 2.0 | Optimizacion de kernels en Blackwell |
+| zenteiq-ai/Dhir-2B | 2,03B | No disponible | Apache 2.0 | Modelo base multilingue indico |
+| Gemma 2 2B | 2,6B | 8K | Gemma | Modelo generalista de Google |
+| Qwen2.5 1.5B | 1,5B | 32K | Apache 2.0 | Modelo generalista multilingue |
 
-La unica comparacion documentada es contra el propio modelo base ejecutado con Hugging Face Eager y torch.compile, con las cifras recogidas en la seccion de benchmarks.
+No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento cognitivo con estas alternativas; la comparacion disponible se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Los kernels personalizados estan escritos para sm_120 (Blackwell); en GPUs Ampere, Ada u Hopper no se aplicarian las aceleraciones y habria que recurrir a la ruta estandar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y procede de un autor independiente: no hay validacion externa de la auditoria de precision ni de los benchmarks.
-- No se documentan datos de sesgos, tasas de alucinacion ni evaluaciones de calidad del modelo base en la informacion disponible.
-- El limite nativo de contexto del modelo base no se especifica; los 16K corresponden a las longitudes medidas en los benchmarks, no necesariamente al maximo soportado.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base zenteiq-ai/Dhir-2B antes de un uso comercial en produccion.
-- El rendimiento medido corresponde a B=1; no se aportan datos de throughput con lotes mayores ni de despliegue multiusuario.
-- La cobertura linguistica se limita a los once idiomas declarados; el rendimiento fuera de ellos no esta evaluado.
+- No se han publicado evaluaciones de sesgo, toxicidad ni alucinacion para este modelo en la informacion disponible.
+- Al ser un modelo de 2B parametros, su capacidad de razonamiento complejo y de codigo es limitada frente a modelos mayores.
+- La aceleracion esta ligada a la arquitectura Blackwell (sm_120); en otras GPUs el rendimiento puede no mejorar o requerir recompilacion de los kernels.
+- El repositorio incluye codigo personalizado (custom_code) que debe revisarse antes de ejecutarlo en produccion.
+- No se documenta soporte para tool calling, agentes ni modalidades distintas del texto.
+- El modelo base esta orientado a idiomas indicos e ingles; el rendimiento en castellano no esta evaluado.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base zenteiq-ai/Dhir-2B antes de un uso comercial.
+- Los datos de rendimiento proceden de un unico equipo y una unica GPU; no hay validacion independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RakshithFury/dhir-2b-faster
+- Repositorio Hugging Face: https://huggingface.co/RakshithFury/dhir-2b-faster
 - Modelo base: https://huggingface.co/zenteiq-ai/Dhir-2B

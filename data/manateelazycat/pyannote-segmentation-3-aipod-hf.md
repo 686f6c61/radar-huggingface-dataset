@@ -2,85 +2,87 @@
 
 ## Resumen
 
-Pyannote-Segmentation-3-AIPod-HF es un artefacto derivado del modelo de segmentación de voz de pyannote, empaquetado por el usuario manateelazycat para su ejecución en dispositivos NVIDIA Thor bajo JetPack 7.2 (Thor R39.2.0). El modelo original de pyannote se conserva sin cambios en formato ONNX; lo que aporta este repositorio es el binario ONNX junto con un runtime específico basado en ONNX Runtime 1.24.0 compilado para la arquitectura Thor. No se trata, por tanto, de un modelo nuevo entrenado desde cero, sino de una distribución de inferencia optimizada para hardware concreto.
+Pyannote Segmentation 3.0 para AI Pod es un artefacto de despliegue del modelo de segmentación de habla de pyannote, empaquetado por el usuario manateelazycat para su ejecución sobre NVIDIA Thor (JetPack 7.2, Thor R39.2.0). El modelo en sí no es una creación original de este autor: se trata del modelo ONNX de segmentación de pyannote, que se conserva sin cambios, y lo que se distribuye aquí es el binario ONNX junto con el runtime necesario para ejecutarlo en la plataforma Thor. La separación explícita entre modelo y runtime es el eje de la publicación.
 
-La relevancia de este repositorio es acotada y muy específica: sirve a desarrolladores que despliegan pipelines de diarización de hablantes (speaker diarization) en dispositivos edge con GPU NVIDIA Thor y necesitan un artefacto ya validado en ese target. La model card indica que la aceptación de la release se superó en el objetivo Thor declarado y remite a informes de rendimiento para evidencias y limitaciones.
+La relevancia de esta ficha es acotada: no estamos ante un modelo generativo ni ante un LLM, sino ante un componente de diarización y segmentación de audio pensado para integrarse en un pipeline más amplio de procesamiento de voz. El repositorio ocupa 3,7 GB y se publica bajo licencia MIT, con fecha de creación en noviembre de 2026 y última actualización a finales del mismo mes.
 
-El repositorio es de pequeño tamaño (0,2 GB), tiene licencia MIT y no registra descargas ni likes en el momento de la consulta. No se dispone de información sobre arquitectura interna, parámetros o datos de entrenamiento más allá de lo que implica el modelo original de pyannote.
+No se dispone de información sobre arquitectura interna, número de parámetros, contexto de audio máximo ni composición del dataset de entrenamiento en la información proporcionada, por lo que esos apartados se marcan como no disponibles. La model card es extremadamente escueta y se limita a describir el proceso de migración y a remitir a informes de rendimiento alojados en el propio repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de segmentación de voz de pyannote, exportado a ONNX) |
+| Arquitectura | no disponible (modelo de segmentación de habla en formato ONNX) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el modelo ONNX original se conserva sin cambios) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (runtime separado, ONNX Runtime 1.24.0 build NVIDIA Thor) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, el número de parámetros ni el proceso de entrenamiento en la documentación proporcionada. El repositorio declara que el modelo ONNX original de pyannote se conserva sin cambios y que el runtime CUDA utiliza la build de NVIDIA Thor de ONNX Runtime 1.24.0. La separación entre modelo y runtime es explícita: se distribuyen como artefactos independientes.
+La información proporcionada no detalla la arquitectura interna del modelo. Por el nombre y el origen (pyannote Segmentation 3.0) se trata de un modelo de segmentación de audio orientado a detección de actividad de voz y delimitación de turnos de hablante, pero no se especifican capas, tipo de encoder, resolución temporal ni ventana de análisis. Tampoco se documentan los datos de entrenamiento, el número de horas de audio utilizadas, la composición del corpus ni si hubo etapas de ajuste fino supervisado.
 
-La innovación técnica declarada no está en el modelo sino en el empaquetado: migración a Thor R39.2.0 / JetPack 7.2 y validación de aceptación de la release en el target Thor. No hay datos sobre tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
+El aspecto técnico destacable de esta publicación es el empaquetado para despliegue: el modelo ONNX original se mantiene intacto y el runtime CUDA se distribuye como artefacto independiente, usando la compilación de ONNX Runtime 1.24.0 para NVIDIA Thor. La model card indica que la aceptación de la release se superó en el objetivo Thor declarado y remite a `reports/performance-report.html` y `release-summary.json` como evidencia y registro de limitaciones. No se aportan más detalles sobre innovaciones de decodificación, atención o entrenamiento.
 
 ## Capacidades
 
-- Segmentación de voz orientada a diarización de hablantes (speaker diarization), según la naturaleza del modelo pyannote de origen.
-- Ejecución en formato ONNX, lo que permite desplegarlo con ONNX Runtime.
-- Runtime CUDA específico para NVIDIA Thor (ONNX Runtime 1.24.0).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión ni audio generativo.
-- No se documenta soporte de tool calling ni de agentes.
-- Capacidades multilingües: no disponibles.
+- Segmentación de audio y detección de actividad de voz, heredadas del modelo pyannote Segmentation 3.0 subyacente.
+- Delimitación de turnos de hablante como componente de un pipeline de diarización (la diarización completa requiere un modelo de embeddings de hablante adicional, no incluido aquí).
+- Ejecución acelerada en NVIDIA Thor mediante ONNX Runtime 1.24.0 compilado para CUDA.
+- Distribución separada de modelo y runtime, lo que permite actualizar el runtime sin tocar los pesos.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo textual.
+- No se documenta un modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Diarización de hablantes en dispositivos edge con NVIDIA Thor: el artefacto ya está validado en ese target, lo que reduce el trabajo de integración y pruebas de aceptación.
-- Transcripción con etiquetado de hablantes en entornos con requisitos de privacidad: al ejecutarse localmente sobre ONNX Runtime, evita enviar audio a servicios en la nube.
-- Análisis de reuniones y grabaciones: segmentar quién habla y cuándo como paso previo a la transcripción ASR.
-- Pipelines de subtitulado automático: usar la segmentación para dividir el audio por hablante antes de aplicar un modelo ASR.
-- Investigación en procesamiento de voz: reproducir el modelo original de pyannote en un entorno Thor con un runtime concreto y versiones fijadas.
-- Despliegue en producción sobre hardware Jetson/Thor: el repositorio incluye informes de rendimiento y un release-summary con evidencias y limitaciones que facilitan la validación operativa.
+- Diarización en dispositivos edge con NVIDIA Thor: el modelo se integra como etapa de segmentación dentro de un pipeline local de transcripción con identificación de hablantes, aprovechando el runtime CUDA específico para Thor y evitando enviar audio a la nube.
+- Transcripción de reuniones con separación de interlocutores: se usa la salida de segmentación para cortar el audio en turnos antes de pasarlos a un ASR, lo que mejora la atribución de frases a cada participante.
+- Indexación y búsqueda de archivos de audio y vídeo: la segmentación permite trocear grabaciones largas en fragmentos con hablante asignado, facilitando la búsqueda posterior por interlocutor.
+- Análisis de llamadas de atención al cliente: la detección de turnos permite medir tiempos de habla de agente y cliente, solapamientos y silencios, métricas habituales en control de calidad.
+- Investigación en lingüística de corpus: segmentación automática de grabaciones de campo para construir corpus anotados por hablante sin intervención manual.
+- Preprocesado en sistemas de subtitulado: delimitación de intervenciones para generar subtítulos con etiqueta de hablante en entornos con requisitos de baja latencia y procesamiento local.
+- Validación de pipelines de voz en hardware Jetson/Thor: el par modelo + runtime sirve como referencia reproducible para verificar que el stack de ONNX Runtime funciona correctamente en la plataforma antes de desplegar otros modelos de audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a `reports/performance-report.html` y `release-summary.json` como evidencia de la aceptación de la release, pero no se incluyen cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona un informe de rendimiento (`reports/performance-report.html`) y un `release-summary.json` dentro del repositorio, pero no se incluyen cifras en el texto proporcionado. No se deben asumir valores de DER, latencia ni throughput sin consultar esos ficheros en el repositorio original.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: NVIDIA Thor (target declarado y validado); no se documentan otras GPU.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ONNX Runtime 1.24.0 (build de NVIDIA Thor); no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; se remite al informe de rendimiento del repositorio.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 3,7 GB, pero ese tamaño incluye el runtime y artefactos de despliegue, no solo los pesos; no se puede derivar de ahí la VRAM necesaria.
+- GPU recomendadas: NVIDIA Thor (plataforma objetivo declarada). No se documenta compatibilidad con A100, H100 ni RTX 4090.
+- GPU de consumo: no se documenta si cabe en GPUs consumer; el runtime distribuido está compilado específicamente para Thor.
+- Opciones de despliegue: ONNX Runtime 1.24.0 en la build de NVIDIA para Thor; no se mencionan vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLMs, no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles; se remite al informe de rendimiento del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Tipo | Formato | Licencia | Plataforma objetivo | Notas |
 |---|---|---|---|---|---|
-| Pyannote-Segmentation-3-AIPod-HF | no disponible | no disponible | ONNX | MIT | Empaquetado para NVIDIA Thor con ONNX Runtime 1.24.0 |
-| pyannote/segmentation | no disponible | no disponible | no disponible | no disponible | Modelo original de segmentación de pyannote |
-| pyannote/speaker-diarization-community-1 | no disponible | no disponible | no disponible | no disponible | Pipeline de diarización completo de pyannote |
+| Pyannote Segmentation 3.0 (AI Pod) | Segmentación de habla | ONNX | MIT | NVIDIA Thor | Runtime separado, sin datos de rendimiento en la información disponible |
+| Pyannote Segmentation 3.0 original | Segmentación de habla | Pesos PyTorch / ONNX | según el proyecto pyannote | GPU genérica | Modelo de referencia del que deriva este artefacto; datos concretos no disponibles en la información proporcionada |
+| Alternativas de VAD/segmentación (p. ej. Silero VAD) | Detección de actividad de voz | ONNX | MIT | CPU/GPU genérica | No disponible comparación cuantitativa en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativos que permitan una comparación numérica rigurosa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no aporta un modelo nuevo: es un empaquetado del modelo ONNX original de pyannote con un runtime específico para Thor. Cualquier limitación del modelo original se hereda.
-- La validación de aceptación se declara únicamente sobre el target Thor; no hay evidencia de funcionamiento en otras plataformas.
-- No se documentan sesgos, tasas de alucinación ni limitaciones de idioma.
-- No se especifican restricciones de uso comercial más allá de la licencia MIT declarada; conviene verificar la licencia del modelo pyannote original antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria independiente.
-- Las fechas de creación y actualización (noviembre de 2026) deben tratarse con cautela.
-- Para producción, es imprescindible revisar `reports/performance-report.html` y `release-summary.json`, que el autor cita como fuente de evidencias y limitaciones.
+- La información publicada es mínima: no hay datos de arquitectura, parámetros, entrenamiento ni evaluación, lo que dificulta evaluar su calidad frente a alternativas.
+- El runtime está compilado para NVIDIA Thor; no se garantiza su funcionamiento en otras GPUs o plataformas sin recompilar ONNX Runtime.
+- El repositorio mezcla modelo y runtime (3,7 GB), lo que complica el versionado y la auditoría por separado de cada componente.
+- No se documentan sesgos, pero al ser un modelo de audio hereda los sesgos del corpus de entrenamiento original de pyannote, no descritos aquí.
+- Riesgo de errores en la delimitación de turnos en audio con solapamiento de hablantes, ruido o acentos no representados en el entrenamiento; no cuantificado en la información disponible.
+- Licencia MIT declarada, lo que en principio permite uso comercial, pero conviene verificar la licencia del modelo pyannote original y de sus dependencias antes de producción.
+- No se especifican idiomas soportados; la segmentación de habla suele ser relativamente independiente del idioma, pero no hay confirmación en la documentación.
+- La fecha de creación (noviembre de 2026) y la ausencia de descargas y likes sugieren un artefacto muy reciente y sin validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/manateelazycat/Pyannote-Segmentation-3-AIPod-HF
-- Modelo original de segmentación de pyannote: https://huggingface.co/pyannote/segmentation
-- Organización pyannote en Hugging Face: https://huggingface.co/pyannote
-- Informe de rendimiento (relativo al repo): reports/performance-report.md
-- Informe HTML (relativo al repo): reports/performance-report.html
+- Modelo en Hugging Face: https://huggingface.co/manateelazycat/Pyannote-Segmentation-3-AIPod-HF
+- Informe de rendimiento (referenciado en la model card): `reports/performance-report.html` dentro del repositorio
+- Informe en Markdown (referenciado): `reports/performance-report.md`
+- Resumen de release (referenciado): `release-summary.json`
+- Proyecto pyannote (origen del modelo): no disponible en la información proporcionada

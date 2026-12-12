@@ -2,88 +2,94 @@
 
 ## Resumen
 
-El modelo `bamnlp/emotionhub-deberta-v3-base-dims-cpm-tec-writer` es un clasificador de texto multi-etiqueta especializado en el análisis de dimensiones emocionales según el Component Process Model (CPM) de Scherer. Lo desarrolla el equipo bamnlp (vinculado al sitio emotionanalysis.de) y parte del modelo base `microsoft/deberta-v3-base`, sobre el que se añaden cabezas de salida específicas para predecir cinco componentes emocionales: cognitivo, neurofisiológico, motivacional, expresión motora y sentimiento subjetivo. El modelo resuelve la tarea de descomponer una emoción en sus componentes teóricos, en lugar de limitarse a una etiqueta categórica como "alegría" o "miedo".
+CPM-TEC (writer) es un modelo de clasificación de texto en inglés especializado en el análisis de emociones bajo el marco del Emotion Component Process Model (CPM). Lo desarrolla el grupo bamnlp (emotionanalysis.de) mediante fine-tuning de `microsoft/deberta-v3-base`, un transformer encoder de tipo DeBERTa-v2 con 184.422.913 parámetros. El modelo no predice etiquetas emocionales discretas como "alegría" o "miedo", sino que descompone la emoción en cinco componentes del CPM: cognitivo, neurofisiológico, motivacional, expresión motora y sentimiento subjetivo, devolviendo probabilidades en el rango 0..1 para cada una.
 
-La relevancia de este modelo radica en su enfoque granular: en lugar de clasificar emociones en categorías discretas, devuelve probabilidades continuas (en el rango 0..1) para cada componente del CPM, lo que permite un análisis más matizado en investigación psicológica, análisis de discurso o estudios de corpus. Está entrenado exclusivamente sobre el corpus CPM-TEC (writer) de Casel, Heindl y Klinger (2021), por lo que su ámbito de aplicación es acotado.
+El modelo está entrenado sobre un único corpus, CPM-TEC (writer), derivado del trabajo de Casel, Heindl y Klinger (2021) presentado en KONVENS, y alcanza una puntuación de validación agregada de 0.755 (Pearson r para dimensiones valoradas y macro-F1 para las binarias). Es relevante para investigadores que necesitan señales emocionales estructuradas y granulares en lugar de clasificaciones planas, y para pipelines de análisis psicolingüístico o de detección de estados afectivos en texto narrativo en inglés.
 
-Se trata de un modelo pequeño (184,4 millones de parámetros, repo de 0,4 GB), con contexto de 256 tokens en el ejemplo de uso, licencia CC BY 4.0 y únicamente idioma inglés. No es un modelo generativo ni conversacional: es un extractor de características emocionales para clasificación.
+Se trata de un modelo pequeño (0.4 GB de repositorio), con licencia CC BY 4.0, pensado para inferencia ligera y para ser consumido desde la librería Transformers. Su ámbito es acotado: un solo corpus, un solo idioma y una tarea muy específica, lo que lo hace adecuado como componente dentro de sistemas de investigación más amplios, no como clasificador emocional generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-base) con cabezas de clasificación lineales adicionales |
+| Arquitectura | Transformer encoder (DeBERTa-v2), fine-tuning de `microsoft/deberta-v3-base` |
 | Parametros totales | 184.422.913 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (en el ejemplo de uso; truncation=True, max_length=256) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; el ejemplo usa .float()) |
-| Idiomas soportados | en (inglés) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors (modelo) + heads.pt (cabezas de salida en PyTorch) + card.json |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de uso trunca a 256 tokens |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con cuantización estándar de Transformers, no documentada por el autor) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | safetensors (modelo) y `heads.pt` (cabezas de salida en PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `microsoft/deberta-v3-base`, un transformer encoder de tipo DeBERTa-v3 con atención desacoplada y embedding de posiciones relativas. Sobre la representación del primer token (hidden_states[-1][:, 0]) se aplican cabezas de salida independientes, una por tarea de dimensiones emocionales. Cada cabeza es un pequeño perceptrón: Dropout(0.1) → Linear(hidden_size, hidden_size) → Tanh → Dropout(0.1) → Linear(hidden_size, n_dims), seguido de una sigmoid que devuelve valores en 0..1. Las cabezas se distribuyen en el fichero `heads.pt` y la configuración de dimensiones en `card.json`.
+El modelo parte de DeBERTa-v3-base, un encoder transformer con atención disentada y embedding de posiciones relativas, y le añade cabezas de salida específicas por tarea. Según la model card, las valoraciones se generan mediante pequeñas capas de salida (`heads.pt`) aplicadas sobre el estado oculto final del primer token; cada tarea del diccionario `aux_dims` de `card.json` tiene su propia cabeza compuesta por Dropout(0.1), Linear(hidden_size, hidden_size), Tanh, Dropout(0.1) y Linear(hidden_size, n_dims). La salida se pasa por una sigmoide, de modo que todas las dimensiones quedan en el intervalo 0..1.
 
-El entrenamiento se realizó sobre un único corpus: CPM-TEC (writer), de Casel, Heindl y Klinger (2021), presentado en KONVENS. La semilla de entrenamiento indicada es 13. No se especifica en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset, ni si se aplicaron técnicas de RLHF/DPO (no procede en un clasificador). La puntuación de validación reportada es de 0,755 (Pearson r para dimensiones valoradas, macro-F1 para las de sí/no).
+El entrenamiento se realizó únicamente sobre el corpus CPM-TEC (writer), con semilla 13, y el autor reporta una puntuación de validación de 0.755 combinando Pearson r para las dimensiones valoradas y macro-F1 para las binarias. No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (poco habituales en un encoder de clasificación). Tampoco se detalla el régimen de congelación de capas ni hiperparámetros de fine-tuning.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de dimensiones emocionales: devuelve probabilidades (0..1) para los componentes cognitivo, neurofisiológico, motivacional, expresión motora y sentimiento subjetivo.
-- Análisis de texto en inglés a nivel de frase o fragmento corto (hasta 256 tokens).
-- Extracción de representaciones del primer token para alimentar cabezas personalizadas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües (solo inglés).
-- No dispone de modo thinking, visión ni audio.
-- No es un modelo generativo: no produce texto libre.
+- Clasificación multi-etiqueta de componentes emocionales del CPM: cognitivo, neurofisiológico, motivacional, expresión motora y sentimiento subjetivo.
+- Salida de probabilidades calibradas en el rango 0..1 por dimensión, lo que permite umbrales ajustables según el caso de uso.
+- Predicción de dimensiones binarias (sí/no) mediante macro-F1, además de dimensiones valoradas mediante correlación de Pearson.
+- Procesamiento de texto en inglés, incluyendo narrativa personal y descripciones de experiencias (el ejemplo de la model card es un fragmento de sueño).
+- Integración nativa con Transformers (`AutoModelForSequenceClassification`, `AutoTokenizer`) y compatibilidad con text-embeddings-inference y endpoints.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking: es un encoder de clasificación, no un modelo generativo.
+- Capacidad multilingüe limitada al inglés; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Análisis psicológico de corpus: procesar transcripciones o textos narrativos (por ejemplo, relatos de sueños, como en el ejemplo de la model card) para cuantificar la presencia de cada componente emocional del CPM y estudiar perfiles emocionales en muestras.
-- Investigación en lingüística computacional: anotar automáticamente corpus con dimensiones emocionales granulares para comparar con anotaciones humanas o construir datasets aumentados.
-- Análisis de discurso en redes sociales o foros: detectar componentes motivacionales o cognitivos en textos cortos en inglés para estudios de opinión o salud mental (con las cautelas éticas correspondientes).
-- Filtrado y priorización de contenido: clasificar grandes volúmenes de texto corto por intensidad de sentimiento subjetivo o expresión motora para enrutar casos a revisión humana.
-- Evaluación de materiales educativos o terapéuticos: medir la carga emocional de textos (por ejemplo, ejercicios de escritura) según el marco CPM.
-- Baseline en pipelines de investigación: servir como extractor de características emocionales previo a modelos más complejos o a análisis estadísticos, gracias a su pequeño tamaño y a la disponibilidad de pesos en safetensors.
-- Análisis de narrativas de sueños o diarios: el ejemplo de la model card sugiere su uso en textos introspectivos cortos en inglés, donde el componente neurofisiológico y el sentimiento subjetivo son relevantes.
+- Análisis psicolingüístico de narrativas: procesar corpus de relatos personales o diarios y extraer el perfil de componentes emocionales (cognitivo, motivacional, etc.) por documento, aprovechando que el modelo está entrenado específicamente sobre narrativa emocional (corpus CPM-TEC writer).
+- Investigación en psicología afectiva: usar las cinco dimensiones del CPM como variables dependientes en estudios que comparan respuestas emocionales entre condiciones experimentales, con la ventaja de que la salida es continua y no una etiqueta discreta.
+- Detección de estados afectivos en atención al cliente: clasificar transcripciones o mensajes de usuario en inglés para enrutar casos según el componente motivacional o el sentimiento subjetivo, con umbrales ajustables sobre las probabilidades 0..1.
+- Moderación de contenido y bienestar: identificar textos con alta probabilidad en componentes neurofisiológicos o de expresión motora como señal de malestar, para priorizar revisiones humanas.
+- Enriquecimiento de datasets para entrenamiento de modelos generativos: etiquetar automáticamente grandes volúmenes de texto con dimensiones CPM y usar esas anotaciones como supervisión auxiliar en tareas posteriores.
+- Análisis de feedback de producto o encuestas abiertas: agregar las dimensiones emocionales por segmento de usuarios para detectar diferencias entre cohortes, dado el bajo coste de inferencia de un modelo de 184M de parámetros.
+- Componente en pipelines de investigación reproducibles: al ser un modelo pequeño con licencia CC BY 4.0 y pesos safetensors, se puede integrar en entornos de experimentación con requisitos de reproducibilidad y citación académica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la puntuación de validación: 0,755 (Pearson r para dimensiones valoradas, macro-F1 para las de sí/no) sobre el corpus CPM-TEC (writer).
+| Metrica | Resultado | Notas |
+|---|---|---|
+| Validacion agregada (CPM-TEC writer) | 0.755 | Pearson r para dimensiones valoradas, macro-F1 para binarias |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, GLUE, etc.) en la información disponible. El único dato de rendimiento es la puntuación de validación sobre el corpus de entrenamiento, que no es comparable directamente con benchmarks generales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,8 GB en fp32 (184 M de parámetros); menos de 0,5 GB en fp16.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4090, etc.); también funciona en CPU para volúmenes moderados.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 2 GB o más de VRAM.
-- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference (según tags), endpoints compatibles; no se indica soporte explícito para vLLM, llama.cpp u Ollama (no es un modelo generativo).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 0.75 GB solo para pesos (184M parámetros × 4 bytes), más activaciones; en la práctica, menos de 2 GB para lotes pequeños con truncación a 256 tokens.
+- VRAM estimada en fp16/bf16: en torno a 0.4 GB para pesos, más overhead; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. En CPU también es viable para volúmenes moderados.
+- Cabe en GPU consumer: sí, en todas las gamas actuales, incluidas GPUs integradas con suficiente memoria compartida para lotes pequeños.
+- Opciones de despliegue: Transformers (PyTorch), text-embeddings-inference (según los tags del repositorio), endpoints compatibles, y en general cualquier runtime que cargue safetensors. No se documenta soporte explícito de vLLM, llama.cpp u Ollama (son runtimes orientados a modelos generativos).
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera un throughput alto en GPU y aceptable en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-deberta-v3-base-dims-cpm-tec-writer | 184 M | 256 tokens (ejemplo) | Clasificación multi-etiqueta de dimensiones CPM | CC BY 4.0 | Hugging Face |
-| microsoft/deberta-v3-base | 184 M | 512 tokens (típico) | Modelo base encoder | MIT | Hugging Face |
-| Modelos de emoción categórica basados en RoBERTa/BERT | ~110-125 M | 512 tokens | Clasificación de emociones discretas | variable | Hugging Face |
+| bamnlp/emotionhub-deberta-v3-base-dims-cpm-tec-writer | 184.422.913 | No disponible | Clasificación multi-etiqueta de dimensiones CPM | CC BY 4.0 | Hugging Face |
+| microsoft/deberta-v3-base | ~184M | 512 tokens (estándar DeBERTa-v3) | Modelo base generalista | MIT | Hugging Face |
+| Modelos de emoción basados en RoBERTa (p. ej., fine-tunes de `roberta-base` para GoEmotions) | ~125M | 512 tokens | Clasificación de emociones discretas | Varía (MIT/Apache según fine-tune) | Hugging Face |
 
-No se dispone en la información proporcionada de resultados comparativos de rendimiento frente a alternativas. La comparación se limita a parámetros, contexto y licencia.
+La comparación directa con otros modelos de emoción no está disponible en la información proporcionada. La diferencia clave frente a clasificadores de emociones discretas es la granularidad del esquema CPM (cinco componentes continuos) y el entrenamiento sobre un único corpus especializado, lo que limita la generalización frente a modelos entrenados con datasets más amplios.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un único corpus (CPM-TEC writer), lo que limita su generalización a otros dominios o géneros textuales.
-- Solo admite inglés; no se ha validado en otros idiomas.
-- Ventana de contexto corta en el ejemplo de uso (256 tokens); textos más largos se truncan.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de predicciones poco calibradas fuera de la distribución de entrenamiento.
-- Posibles sesgos derivados del corpus de anotación (anotadores, temática, demografía), no documentados en la información disponible.
-- Licencia CC BY 4.0: permite uso comercial con atribución; es necesario citar los papers del corpus de entrenamiento (Casel, Heindl y Klinger, 2021).
-- El uso requiere cargar manualmente `heads.pt` y `card.json` además del modelo; no es un pipeline estándar de `transformers` listo para usar sin código adicional.
-- No apto para diagnóstico clínico ni para decisiones automatizadas de alto riesgo sin supervisión humana.
+- Entrenado sobre un único corpus (CPM-TEC writer), lo que reduce la generalización a dominios distintos del narrativo personal.
+- Solo inglés; no se documenta soporte de otros idiomas.
+- No es un modelo generativo: no admite tool calling, agentes ni razonamiento multi-paso.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de sobreconfianza en las probabilidades fuera de la distribución de entrenamiento.
+- No se documentan análisis de sesgos demográficos, culturales o de género; conviene auditar antes de usar en producción con poblaciones diversas.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero exige citar los papers del corpus de entrenamiento (Casel, Heindl y Klinger, 2021).
+- La longitud de contexto no está documentada; el ejemplo de uso trunca a 256 tokens, por lo que textos más largos pueden perder información relevante.
+- El uso requiere cargar `heads.pt` y reconstruir las cabezas manualmente según el código de la model card; no es un pipeline estándar de `pipeline("text-classification")` sin ese paso adicional.
+- Validación reportada como un único número agregado (0.755); no hay desglose por dimensión ni intervalos de confianza.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-dims-cpm-tec-writer
+- Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-dims-cpm-tec-writer
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Sitio del proyecto: https://emotionanalysis.de
-- Paper del corpus: Casel, Heindl, Klinger (2021). Emotion Recognition under Consideration of the Emotion Component Process Model. KONVENS.
+- Paper del corpus: Casel, Heindl, Klinger (2021), "Emotion Recognition under Consideration of the Emotion Component Process Model", KONVENS: https://aclanthology.org/2021.konvens-1.5/
+- Datos del corpus en formato unificado: https://www.emotionanalysis.de/datasets/#cpm-tec@writer
+- Sitio del proyecto: https://www.emotionanalysis.de/

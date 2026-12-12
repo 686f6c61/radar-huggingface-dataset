@@ -2,90 +2,102 @@
 
 ## Resumen
 
-MiniMax-H3 Turbo-SLA es un checkpoint LoRA de destilación para el modelo base MiniMax-H3, desarrollado por el equipo de LightX2V en colaboración con técnicas de atención dispersa del proyecto SLA (Sparse-Linear Attention). El modelo reduce el número de pasos de denoising de 30 a 4 mediante destilación, y aplica un ratio de esparsidad del 85% en la atención, lo que acelera la inferencia aproximadamente 2,5 veces en una NVIDIA RTX 5090 dentro del entorno LightX2V, manteniendo una calidad visual competitiva.
+MiniMax-H3 Turbo-SLA es un adaptador LoRA de destilación para el modelo de generación de vídeo MiniMax-H3, desarrollado por el equipo de lightx2v. Su función es reducir drásticamente el coste de inferencia del modelo base: pasa de un muestreo de 30 pasos de denoising a solo 4, incorporando además atención dispersa-lineal (SLA, Sparse-Linear Attention) con una tasa de dispersión del 85%. El resultado, según el autor, es una aceleración de aproximadamente 2,5 veces en una NVIDIA RTX 5090 dentro del stack LightX2V, manteniendo una calidad visual competitiva.
 
-Se distribuye como adaptador LoRA en formato BF16, tanto en variante nativa para LightX2V como convertida para ComfyUI. Requiere el modelo base MiniMaxAI/MiniMax-H3 para funcionar. La licencia de los pesos del adaptador es Apache 2.0, mientras que el modelo base mantiene su licencia propia. El repositorio pesa 3,3 GB y está orientado a generación de vídeo a partir de imagen (image-to-video), con soporte para resolución 768p.
+El adaptador está pensado para la tarea FL2V (first-last frame to video, generación de vídeo a partir del primer y último fotograma) a resolución 768p, y se distribuye en dos checkpoints BF16: uno nativo para LightX2V y otro convertido para flujos de ComfyUI. No es un modelo autónomo: requiere los pesos originales de MiniMaxAI/MiniMax-H3 para funcionar.
 
-## Especificaciones técnicas
+Es relevante ahora porque ataca el principal cuello de botella de los modelos de difusión para vídeo, que es el coste computacional por clip generado. La combinación de destilación en pasos y atención dispersa permite plantear inferencia interactiva en hardware de consumo, algo que el modelo base de 30 pasos no permite de forma práctica.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer con atención dispersa (SLA), basado en MiniMax-H3 |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base es MiniMax-H3) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (checkpoints oficiales); configuraciones FP8 disponibles en LightX2V para RTX 5090 |
-| Idiomas soportados | en (etiqueta del modelo; generacion de video, no de texto) |
-| Licencia | Apache 2.0 (adaptador); el modelo base MiniMax-H3 tiene su propia licencia |
-| Formato de pesos | safetensors (BF16), variantes LightX2V y ComfyUI |
+| Arquitectura | Adaptador LoRA sobre un Diffusion Transformer (DiT) de vídeo y audio; atención dispersa-lineal (SLA) con ratio de dispersión 0,85 |
+| Parametros totales | no disponible (el repo ocupa 3,3 GB en BF16, correspondiente a los pesos LoRA, no al modelo completo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (la longitud se define por resolución y número de fotogramas del clip) |
+| Tipos de cuantizacion | BF16 nativo; la configuración de referencia de LightX2V contempla FP8 para DiT y VAE |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache 2.0 para el adaptador; el modelo base MiniMax-H3 se rige por su propia licencia |
+| Formato de pesos | safetensors (LoRA BF16 en variante LightX2V y variante ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA sobre MiniMax-H3, un diffusion transformer para generación de vídeo. La innovación principal es la combinación de destilación en 4 pasos con el mecanismo SLA (Sparse-Linear Attention), que sustituye la atención densa convencional por una atención dispersa con un ratio de esparsidad del 85%. Este mecanismo reduce el coste computacional de la atención, lo que se traduce en una aceleración medida de aproximadamente 2,5× en una RTX 5090 con el entorno LightX2V.
+El adaptador se aplica sobre MiniMax-H3, un modelo de generación de vídeo con audio basado en un Diffusion Transformer. La innovación principal es doble. Por un lado, una destilación que reduce el muestreo de 30 pasos a 4 pasos de denoising, con configuración de desplazamiento de flujo específica (`video_flow_shift` 6,0 y `audio_flow_shift` 3,0) y actualización de pasos tipo `training_euler`. Por otro, la integración de SLA (Sparse-Linear Attention), descrita en el paper arXiv:2509.24006, que combina atención lineal con atención dispersa ajustable y fine-tuneable, aplicada aquí con un ratio de dispersión del 0,85 y operador `sage2` en la configuración de referencia.
 
-El entrenamiento se basa en destilación desde el modelo original de 30 pasos, y los pesos del adaptador se publican en BF16. No se han proporcionado datos sobre el número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO. La configuración de inferencia incluye parámetros específicos como `video_flow_shift` (6.0) y `audio_flow_shift` (3.0), además de un paso de actualización H3 tipo `training_euler`.
+No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset de destilación ni si hubo etapas de RLHF o DPO (en modelos de difusión estos términos no aplican del mismo modo). El adaptador se distribuye únicamente como pesos LoRA; el autor no publica detalles sobre el procedimiento exacto de destilación más allá de la referencia al paper de SLA.
 
 ## Capacidades
 
-- Generación de vídeo a partir de imagen (image-to-video) con resolución 768p.
-- Generación de vídeo con audio (audio-video generation), según las etiquetas del modelo.
-- Inferencia acelerada mediante destilación en 4 pasos de denoising (frente a los 30 del modelo base).
-- Atención dispersa SLA con ratio de esparsidad del 85%, lo que reduce el coste computacional.
-- Compatible con el framework LightX2V y con ComfyUI mediante checkpoint convertido.
-- Soporta configuraciones FP8 para DiT y VAE en entornos específicos (RTX 5090).
-- No se ha documentado soporte para tool calling, razonamiento de texto o capacidades multimodales más allá de vídeo.
+- Generación de vídeo a partir de primer y último fotograma (FL2V) a 768p.
+- Generación conjunta de vídeo y audio, según la etiqueta `audio-video-generation` y los parámetros de flujo de audio de la configuración.
+- Inferencia acelerada: 4 pasos de denoising frente a los 30 del modelo base.
+- Atención dispersa configurable mediante SLA, con ratio de dispersión ajustable (0,85 en la configuración probada).
+- Compatibilidad con LightX2V y con ComfyUI mediante checkpoints específicos.
+- Soporte de cuantización FP8 para DiT y VAE en el pipeline de inferencia de referencia.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo generativo de difusión, no un LLM.
 
 ## Casos de uso
 
-- Producción de vídeo en tiempo real: el modelo reduce los pasos de denoising de 30 a 4, lo que permite generar clips de 768p en un tiempo significativamente menor, adecuado para prototipado rápido y validación de ideas en estudios de producción.
-- Edición de vídeo asistida por IA: los usuarios pueden partir de una imagen fija y generar una secuencia animada, útil para storyboards, animaciones de producto o contenido para redes sociales.
-- Investigación en eficiencia de atención: el checkpoint sirve como banco de pruebas para evaluar el impacto de la atención dispersa (SLA) en calidad y velocidad frente a la atención densa del modelo base.
-- Automatización de contenido para publicidad: generar clips de vídeo de 768p a partir de imágenes de producto sin necesidad de un equipo de renderizado costoso.
-- Integración en pipelines de ComfyUI: el checkpoint convertido permite incorporar generación de vídeo en flujos de trabajo nodales para artistas y diseñadores que ya usan esta herramienta.
-- Evaluación de destilación de modelos de difusión: el checkpoint sirve como referencia para estudiar la pérdida de calidad al reducir pasos de denoising en arquitecturas de vídeo.
+- Previsualización rápida de clips en producción audiovisual: con 4 pasos en lugar de 30, un estudio puede iterar sobre el primer y último fotograma de una escena y ver el resultado en una fracción del tiempo, antes de lanzar la renderización final con el modelo base.
+- Generación de vídeo en estaciones de trabajo con GPU de consumo: la aceleración de 2,5 veces medida en RTX 5090 hace viable generar clips de 768p en hardware que no soportaría el modelo de 30 pasos con latencias aceptables.
+- Interpolación de transiciones entre dos fotogramas clave: el modo FL2V encaja en pipelines de montaje donde se fijan el inicio y el final de un plano y se necesita el movimiento intermedio.
+- Prototipado de anuncios y contenido para redes: ciclos de prueba cortos con audio sincronizado, aprovechando la generación conjunta de vídeo y audio del modelo base.
+- Integración en ComfyUI para artistas técnicos: el checkpoint convertido permite montar grafos de nodos con el resto de herramientas del ecosistema sin escribir código.
+- Evaluación e investigación sobre atención dispersa: al exponer el ratio de dispersión como parámetro, sirve para estudiar el compromiso entre velocidad y calidad visual en DiT de vídeo.
+- Generación de material de storyboard animado: a partir de pares de fotogramas dibujados, obtener un clip de referencia para presentar a clientes antes de la producción definitiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (p. ej., FID, CLIP score, métricas de vídeo) en la información disponible. El único dato de rendimiento reportado es una aceleración de aproximadamente 2,5× en una NVIDIA RTX 5090 con el entorno LightX2V, manteniendo una calidad visual competitiva en comparación con el modelo base de 30 pasos.
+No se han publicado resultados de benchmarks cuantitativos (métricas tipo FVD, CLIP score o similares) en la información disponible. El único dato de rendimiento aportado por el autor es la aceleración de inferencia:
+
+| Metrica | Valor |
+|---|---|
+| Pasos de denoising | 4 (frente a 30 del modelo base) |
+| Aceleracion de inferencia | ~2,5x en NVIDIA RTX 5090 con LightX2V |
+| Ratio de dispersion de atencion | 0,85 |
+| Resolucion | 768p |
+
+El autor advierte que el rendimiento real puede variar según resolución, duración del vídeo, entorno de software y hardware.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA pesa 3,3 GB en BF16, pero requiere los pesos completos del modelo base MiniMax-H3 para funcionar.
-- La aceleración reportada se obtuvo en una NVIDIA RTX 5090, que dispone de 32 GB de VRAM.
-- Existen configuraciones FP8 para DiT y VAE específicas para RTX 5090, lo que sugiere que la VRAM necesaria puede ser menor que con BF16.
-- No se indica si el modelo puede ejecutarse en GPUs de consumo más modestas (p. ej., RTX 4090, 3090) o en hardware sin soporte FP8.
-- Opciones de despliegue: LightX2V (inferencia nativa) y ComfyUI (con checkpoint convertido). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, dado que es un modelo de difusión de vídeo, no un LLM.
-- Latencia y throughput específicos no publicados; solo se indica la aceleración relativa de 2,5×.
+- VRAM estimada: no disponible de forma explícita. El adaptador LoRA en BF16 ocupa 3,3 GB, pero la inferencia requiere cargar el modelo base completo MiniMax-H3, cuyo tamaño no se especifica en la información disponible.
+- GPU de referencia probada: NVIDIA RTX 5090, con aceleración de ~2,5x.
+- Cabe en GPU de consumo: sí, según la prueba del autor en RTX 5090; no hay datos para gamas inferiores.
+- Opciones de despliegue: LightX2V (configuración `minimax_h3_fp8_4step_5090_vae_fp8_sla.json`) y ComfyUI (checkpoint `*_comfyui_bf16.safetensors`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: solo se publica la aceleración relativa de 2,5x; no hay valores absolutos de segundos por clip ni de clips por minuto.
 
 ## Comparativa con modelos similares
 
-No se dispone de especificaciones técnicas completas de los modelos comparables en la información proporcionada. Se puede establecer una comparación conceptual:
+| Modelo | Pasos de denoising | Atencion dispersa | Resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax-H3 Turbo-SLA (este) | 4 | Si, SLA al 85% | 768p FL2V | Apache 2.0 (adaptador) | Hugging Face, requiere modelo base |
+| MiniMax-H3 Turbo | no disponible | no disponible | no disponible | no disponible | Hugging Face (lightx2v/Minimax-h3-Turbo) |
+| MiniMax-H3 (base) | 30 | No | no disponible | Licencia propia de MiniMax | Hugging Face (MiniMaxAI/MiniMax-H3) |
 
-| Modelo | Pasos de denoising | Atención | Aceleración | Licencia |
-|---|---|---|---|---|
-| MiniMax-H3 (base) | 30 | Densa | Referencia | Propia de MiniMax |
-| MiniMax-H3 Turbo (sin SLA) | 4 | Densa | no disponible | Apache 2.0 (adaptador) |
-| MiniMax-H3 Turbo-SLA (este modelo) | 4 | Dispersa (85%) | ~2,5× vs base | Apache 2.0 (adaptador) |
-
-No hay datos públicos de parámetros totales, contexto o calidad de vídeo para estos modelos, por lo que no se puede realizar una comparativa cuantitativa completa.
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a los aspectos recogidos en la tabla.
 
 ## Limitaciones y advertencias
 
-- El modelo es un adaptador LoRA: requiere el modelo base MiniMax-H3 para funcionar; no es un checkpoint independiente.
-- La licencia Apache 2.0 aplica solo a los pesos del adaptador. El uso del modelo base MiniMax-H3 está sujeto a su licencia original, que puede tener restricciones comerciales.
-- La aceleración de 2,5× se reporta en un entorno específico (LightX2V, RTX 5090) y puede variar con la resolución, la duración del vídeo, el software y el hardware.
-- No se han publicado evaluaciones de calidad en benchmarks estándar; la afirmación de "calidad visual competitiva" es subjetiva y no cuantificada.
-- El modelo está etiquetado solo en inglés y orientado a generación de vídeo, no a tareas de texto o lenguaje.
-- No se documentan sesgos específicos, pero la generación de vídeo puede heredar sesgos del modelo base y de los datos de entrenamiento, que no se han hecho públicos.
-- Para producción, es necesario validar la estabilidad temporal de los vídeos generados y la coherencia con el audio, ya que no se han publicado pruebas de robustez.
+- No es un modelo autónomo: requiere descargar y cargar MiniMax-H3, y su licencia y términos de uso se aplican además de la Apache 2.0 del adaptador.
+- Solo soporta inglés según la etiqueta de idioma; no hay evidencia de capacidades multilingües.
+- La aceleración de 2,5x está medida en una RTX 5090 con LightX2V; en otro hardware o stack puede diferir sustancialmente.
+- La destilación a 4 pasos y la dispersión al 85% implican un compromiso de calidad frente al modelo base de 30 pasos; el autor lo describe como "calidad visual competitiva", sin métricas que lo cuantifiquen.
+- Riesgo de artefactos y de degradación en clips largos o resoluciones distintas de 768p, no evaluado en la información disponible.
+- No se documentan sesgos del adaptador; al heredar el modelo base, puede reproducir los sesgos de sus datos de entrenamiento.
+- Uso comercial permitido por la Apache 2.0 del adaptador, sujeto en todo caso a la licencia del modelo base, que debe verificarse por separado.
+- El repositorio registra 0 descargas en el momento de la consulta, lo que limita la evidencia de la comunidad sobre su comportamiento en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lightx2v/Minimax-h3-Turbo-SLA
+- Modelo en Hugging Face: https://huggingface.co/lightx2v/Minimax-h3-Turbo-SLA
 - Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Checkpoint Turbo sin SLA: https://huggingface.co/lightx2v/Minimax-h3-Turbo
-- Proyecto LightX2V: https://github.com/ModelTC/LightX2V
-- Proyecto SLA (Sparse-Linear Attention): https://github.com/thu-ml/SLA
-- Paper SLA (arXiv:2509.24006): https://arxiv.org/abs/2509.24006
-- Configuración de inferencia SLA para RTX 5090: https://github.com/ModelTC/LightX2V/blob/main/configs/minimax_h3/dmd/minimax_h3_fp8_4step_5090_with_fp8_vae_sla.json
-- Ejemplos de inferencia MiniMax-H3 en LightX2V: https://github.com/ModelTC/LightX2V/tree/main/examples/minimax_h3
+- MiniMax-H3 Turbo: https://huggingface.co/lightx2v/Minimax-h3-Turbo
+- Repositorio LightX2V: https://github.com/ModelTC/LightX2V
+- Ejemplos de inferencia MiniMax-H3 en LightX2V: https://github.com/ModelTC/LightX2V/blob/main/scripts/minimax_h3/README.md
+- Configuracion SLA para RTX 5090: https://github.com/ModelTC/LightX2V/blob/main/configs/minimax_h3/dmd/minimax_h3_fp8_4step_5090_vae_fp8_sla.json
+- Repositorio SLA (Sparse-Linear Attention): https://github.com/thu-ml/SLA
+- Paper SLA: https://arxiv.org/abs/2509.24006
+- Checkpoint LightX2V: https://huggingface.co/lightx2v/Minimax-h3-Turbo-SLA/blob/main/minimax_h3_fl2v_turbo_4step_v0.1_768p_sla_bf16.safetensors
+- Checkpoint ComfyUI: https://huggingface.co/lightx2v/Minimax-h3-Turbo-SLA/blob/main/minimax_h3_fl2v_turbo_4step_v0.1_768p_sla_comfyui_bf16.safetensors

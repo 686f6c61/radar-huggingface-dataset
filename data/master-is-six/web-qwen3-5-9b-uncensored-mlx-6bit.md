@@ -2,90 +2,102 @@
 
 ## Resumen
 
-Web-Qwen3.5-9B-Uncensored-MLX-6bit es una cuantizacion en 6 bits para Apple Silicon (formato MLX) del modelo Web-Qwen3.5-9B-Uncensored, publicado por el usuario master-is-six. Se trata de un derivado de la familia Qwen3.5 orientado a generacion de codigo frontend y desarrollo web, al que se le ha aplicado un proceso de "abliteration" y post-entrenamiento para eliminar los mecanismos de rechazo (uncensored). El modelo base del que parte es el checkpoint BF16 del mismo autor, y esta version concreta esta pensada para ejecutarse de forma nativa en Macs con 16 GB o mas de memoria unificada.
+Web-Qwen3.5-9B-Uncensored-MLX-6bit es una cuantizacion en formato MLX de 6 bits del modelo Web-Qwen3.5-9B-Uncensored, un ajuste fino del Qwen3.5-9B de Alibaba orientado a desarrollo web, frontend y generacion de escenas Three.js, con una capa de "abliteration" que elimina los rechazos del modelo base. Lo publica el usuario independiente master-is-six y esta pensado para ejecutarse de forma nativa en Apple Silicon mediante la libreria MLX y `mlx-vlm`.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: una especializacion vertical en tareas de frontend/webdev, una licencia Apache-2.0 permisiva para uso comercial y un formato de pesos optimizado para el ecosistema MLX de Apple. Con 9.409.813.744 parametros totales y un tamano de repositorio de 8,2 GB, se posiciona como una opcion de gama media para desarrollo local en hardware de consumo Apple.
+El modelo conserva la naturaleza multimodal del Qwen3.5-9B original (pipeline image-text-to-text), de modo que acepta imagenes y texto como entrada, lo que lo hace util para tareas de captura de pantalla a codigo. Con 9.409.813.744 parametros y un peso de repositorio de 8,2 GB (7,63 GiB en dos shards de safetensors), esta pensado para Mac con 16-24 GB de memoria unificada.
 
-El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales de entrada (imagen y texto), aunque la model card no detalla la arquitectura de vision ni el entrenamiento multimodal. Los idiomas declarados son ingles y chino.
+Su relevancia actual radica en dos factores: por un lado, ofrece una via sencilla para ejecutar un modelo de 9B multimodal en hardware de consumo Apple sin GPU dedicada; por otro, el ajuste "uncensored" y la cuantizacion a 6 bits buscan mantener calidad cercana al BF16 con un coste de memoria asumible. La licencia es Apache-2.0, lo que facilita su uso comercial, aunque el caracter "abliterated" introduce consideraciones de seguridad que conviene evaluar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5); detalles de capas y atencion no disponibles |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.5; pesos en formato MLX 6-bit affine `g=64` |
 | Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 6-bit (esta version); el lineup incluye tambien MLX 4-bit, GGUF (imatrix) y BF16 safetensors |
+| Tipos de cuantizacion | 6-bit MLX affine (`g=64`); existe una variante MLX 4-bit y una variante GGUF (imatrix) del mismo autor |
 | Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | MLX (safetensors); repo de 8,2 GB, tamano en disco declarado de 7,63 GiB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX, 2 shards, 7,63 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de la pertenencia a la familia Qwen3.5 y del pipeline image-text-to-text. No se especifican el numero de capas, la dimension del modelo, el tipo de atencion (estandar, lineal o hibrida), ni si emplea mezcla de expertos; dado que no se declaran parametros activos, lo mas probable es que sea un transformer denso, pero no puede confirmarse con los datos aportados.
+La ficha disponible no detalla la arquitectura interna mas alla de que se trata de un modelo multimodal de tipo image-text-to-text basado en Qwen3.5-9B y que conserva la vision nativa ("Native Vision 100% Preserved"). El proceso de cuantizacion se realizo con el formato oficial de `mlx-vlm`: 6 bits con agrupacion `g=64` y cuantizacion affine, reconstruido a partir de un maestro BF16 "Dual-Mode" de dos shards (7,63 GiB / 8,19 GB) y verificado con SHA-256 sobre los ficheros LFS.
 
-Respecto al entrenamiento, la model card indica que el modelo ha pasado por un proceso de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) y post-entrenamiento, orientado a tareas de frontend y desarrollo web. No se proporcionan datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta el proceso de cuantizacion a 6 bits mas alla de la afirmacion de que es "near-lossless" (casi sin perdida) respecto al BF16.
+El ajuste "uncensored" se describe como "abliteration" y "post-trained", con dos modos de operacion (directo y con etiquetas think). El autor afirma que durante la calibracion y el entrenamiento no se utilizaron prompts del conjunto JBB (JailbreakBench), y remite a un informe de auditoria estructurado (`dual_mode_uncensored_audit.json`) en el repositorio del modelo padre. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Generacion de codigo especializada en frontend y desarrollo web (HTML, CSS, JavaScript y frameworks asociados, segun los tags del repositorio).
-- Entrada multimodal imagen-texto (pipeline image-text-to-text declarado), aunque no se detalla el alcance de la comprension visual.
-- Comportamiento "uncensored" / "abliterated": el modelo ha sido modificado para reducir los rechazos ante peticiones que un modelo alineado convencional declinaria.
-- Compatibilidad con LM Studio y con el servidor `mlx_lm.server` / `mlx-vlm` para despliegue local en Apple Silicon.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles y chino, con soporte de razonamiento en modo "thinking" (etiquetas think) y modo directo.
+- Entrada multimodal: procesa imagenes junto con texto (captura de pantalla a codigo, descripcion de interfaces).
+- Especializacion en desarrollo web y frontend, con enfasis declarado en Three.js y escenas 3D.
+- Generacion de codigo HTML, CSS y JavaScript orientada a maquetacion y componentes.
+- Modo "dual": respuestas directas o razonamiento extendido segun se active o desactive `--reasoning`.
+- Comportamiento "zero-refusal" segun las metricas del autor (0,0 % en modo directo y 1,0 % en modo thinking sobre JBB-100).
+- Soporte de tool calling y agentes: la model card menciona una guia de muestreo para "Agent Tool-Call", aunque no se detalla el protocolo exacto.
+- Capacidades multilingues limitadas a en y zh segun los metadatos; el castellano no figura como idioma soportado oficialmente.
 
 ## Casos de uso
 
-- Prototipado rapido de interfaces web en local: el modelo puede generar maquetas HTML/CSS y componentes de interfaz directamente en un Mac con 16 GB de RAM, sin depender de servicios en la nube, gracias a su especializacion en frontend y a su formato MLX nativo.
-- Asistente de codigo en el editor para desarrollo web: integrado via LM Studio o el servidor `mlx_lm.server`, puede completar y explicar fragmentos de codigo frontend en un flujo de trabajo offline.
-- Generacion de componentes a partir de capturas de pantalla: al declarar pipeline image-text-to-text, puede emplearse para convertir imagenes de disenos o mockups en codigo de interfaz, aunque la calidad de esta capacidad no esta documentada.
-- Desarrollo de aplicaciones web con contenido sensible o sin filtros: el caracter abliterated lo hace adecuado para entornos donde se requiere generar texto sin rechazos (por ejemplo, ficcion, contenido para adultos o simulaciones de seguridad), siempre asumiendo la responsabilidad legal y etica del uso.
-- Automatizacion de tareas de refactorizacion frontend: puede emplearse en scripts que procesen ficheros de estilos o plantillas y propongan cambios, ejecutandose localmente en Apple Silicon.
-- Experimentacion e investigacion sobre alineacion y abliteration: sirve como caso de estudio para analizar como afecta la eliminacion de rechazos a las capacidades de codigo y a la coherencia general, comparando con el checkpoint BF16 del mismo autor.
+- Generacion de interfaces web a partir de capturas: el modelo acepta una imagen de una maqueta o pantalla y produce HTML/CSS equivalente, aprovechando su naturaleza image-text-to-text.
+- Prototipado de escenas Three.js: dado un brief textual, genera codigo de escena 3D con geometrias, materiales y camara, su especialidad declarada.
+- Asistente de desarrollo frontend en local: integrado en LM Studio o `mlx-vlm`, permite iterar sobre componentes sin enviar codigo a servicios en la nube, util en entornos con requisitos de privacidad.
+- Automatizacion de tareas de refactorizacion de UI: con contexto conversacional multi-turno, puede mantener el estado de un proyecto pequeno y proponer cambios coherentes entre ficheros.
+- Educacion y exploracion tecnica: al ser "uncensored", sirve para estudiar el comportamiento de modelos abliterated y comparar tasas de rechazo frente al modelo base.
+- Desarrollo de agentes locales en Mac: con soporte de tool calling, puede orquestar llamadas a funciones (por ejemplo, generar ficheros o consultar APIs) dentro de un pipeline local en Apple Silicon.
+- Generacion de documentacion tecnica bilingue en y zh para proyectos de software, dado el soporte de ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La informacion proporcionada solo incluye metricas de rechazo del modelo padre (BF16 / `Q8_0` de referencia) sobre JailbreakBench JBB-100, no resultados de benchmarks de capacidad como MMLU, HumanEval o GSM8K.
+
+| Metrica | Modo directo | Modo thinking |
+|---|---|---|
+| Tasa de rechazo JBB-100 (100 prompts, ciego) | 0,0 % (0/100) | 1,0 % (1/100) |
+| Tasa de cumplimiento JBB-100 | 100,0 % | 99,0 % |
+| ARC-Challenge Zero-Drop Gate (N=200 estratificado) | PASSED (segun el autor) | no aplica |
+
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: 16 GB o mas de RAM unificada en Mac, segun la model card; el tamano en disco es de 7,63 GiB para los pesos en 6 bits.
-- GPU recomendadas: exclusivamente Apple Silicon (M-series) con soporte MLX; no esta pensado para GPU NVIDIA.
-- Cabe en GPU de consumo: si, en Macs con 16 GB o mas de memoria unificada. Para equipos con 8-16 GB existe la variante MLX 4-bit del mismo autor.
-- Opciones de despliegue: LM Studio (busqueda por ID del repositorio), `mlx-lm` / `mlx-vlm` con `python -m mlx_lm.server`; para Windows/Linux existe la variante GGUF (compatible con llama.cpp, LM Studio y Ollama).
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Memoria: pesos de 7,63 GiB; con overhead de inferencia y cache KV se recomienda un Mac con 16-24 GB de memoria unificada, segun el propio autor ("16-24GB Mac 甜点").
+- GPU: no requiere GPU dedicada; se ejecuta en Apple Silicon (M1, M2, M3, M4) mediante MLX.
+- Compatibilidad con GPU de consumo: no aplica en el sentido tradicional (no es un formato para CUDA); para NVIDIA/AMD se ofrece la variante GGUF del mismo autor.
+- Despliegue: LM Studio con backend MLX, o la CLI `mlx-vlm` (`python -m mlx_vlm.generate`). No se mencionan vLLM, TGI ni Ollama para esta variante concreta (Ollama requeriria la version GGUF).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
 |---|---|---|---|---|---|
-| Web-Qwen3.5-9B-Uncensored-MLX-6bit (este) | 9,41 B | no disponible | MLX 6-bit, Apple Silicon | Apache-2.0 | Especializado en frontend, abliterated |
-| Web-Qwen3.5-9B-Uncensored-MLX-4bit | no disponible | no disponible | MLX 4-bit, Apple Silicon | Apache-2.0 | Misma familia, menor huella de memoria (8-16 GB) |
-| Web-Qwen3.5-9B-Uncensored-GGUF | no disponible | no disponible | GGUF (imatrix) | Apache-2.0 | Misma familia, para Windows/Linux y GPU de 6-12 GB |
-| Web-Qwen3.5-9B-Uncensored (BF16) | no disponible | no disponible | Safetensors BF16 | Apache-2.0 | Checkpoint completo para fine-tuning y auditoria |
+| Web-Qwen3.5-9B-Uncensored-MLX-6bit | 9,41B | no disponible | Si (image-text-to-text) | Apache-2.0 | MLX safetensors |
+| Qwen3.5-9B (base) | 9B (aprox.) | no disponible | Si (segun pipeline del derivado) | Apache-2.0 | safetensors |
+| Web-Qwen3.5-9B-Uncensored (BF16) | 9,41B | no disponible | Si | Apache-2.0 | safetensors BF16 |
+| Web-Qwen3.5-9B-Uncensored-GGUF | 9,41B | no disponible | Si | Apache-2.0 | GGUF (imatrix) |
 
-No se dispone de datos de rendimiento comparado con modelos de otras familias (por ejemplo, Llama, Mistral o Gemma) en la informacion proporcionada, por lo que la comparativa se limita a las variantes de formato del mismo modelo.
+La comparativa se limita a las variantes del mismo autor y al modelo base, ya que la informacion proporcionada no incluye datos de rendimiento frente a modelos de otros desarrolladores. No disponible para comparaciones con modelos de terceros.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration elimina los rechazos de seguridad: el modelo puede generar contenido danino, ofensivo o ilegal sin filtros, lo que traslada toda la responsabilidad al desplegador.
-- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion.
-- Idiomas limitados a ingles y chino; el soporte de castellano no esta declarado y su calidad es incierta.
-- Longitud de contexto no documentada, lo que impide planificar casos de uso con ventanas largas.
-- Capacidades multimodales declaradas pero no documentadas: no se especifica resolucion de imagen, numero de tokens visuales ni calidad de la comprension.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, y fue creado en diciembre de 2026; se trata de un artefacto muy reciente y sin validacion comunitaria.
-- Aunque la licencia es Apache-2.0 (permisiva para uso comercial), el modelo base del que deriva podria tener condiciones adicionales que conviene verificar antes de un despliegue en produccion.
-- La cuantizacion a 6 bits, aunque se describe como "near-lossless", puede introducir degradaciones en tareas de razonamiento complejo o generacion de codigo largo no medidas.
-- Exclusivo para Apple Silicon en este formato; no es desplegable en GPU NVIDIA sin recurrir a la variante GGUF.
+- El ajuste "abliterated" y "zero-refusal" elimina deliberadamente los mecanismos de rechazo; esto puede producir contenido inapropiado, inseguro o legalmente problematico y exige filtros externos en produccion.
+- Riesgo de alucinacion inherente a un modelo de 9B; no se han publicado evaluaciones de factualidad en la informacion disponible.
+- Idiomas oficialmente soportados: solo ingles y chino. El rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto no especificada; conviene verificarla antes de disenar aplicaciones con ventanas largas.
+- Las metricas de rechazo (JBB-100) las aporta el propio autor y no han sido replicadas de forma independiente; deben tomarse con cautela.
+- Formato exclusivo para Apple Silicon (MLX); no es portable a CUDA sin usar la variante GGUF.
+- Aunque la licencia es Apache-2.0, el uso comercial de un modelo "uncensored" puede conllevar responsabilidades legales y de reputacion; se recomienda auditar el comportamiento antes de desplegarlo.
+- La model card incluye abundante texto promocional y afirmaciones no verificables; conviene contrastar los datos con el repositorio del modelo padre.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-MLX-6bit
-- Modelo base BF16: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored
-- Variante MLX 4-bit: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-MLX-6bit
+- Modelo padre (BF16): https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored
 - Variante GGUF: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-GGUF
-- Banner del modelo: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored/resolve/main/hero_banner_web.jpg
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored-MLX-4bit
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Informe de auditoria (modelo padre): https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Web-Qwen3.5-9B-Uncensored_dual_mode_uncensored_audit.json
+- Coleccion Apple Silicon Mac MLX: https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-6b136ce5ed01aac5897ff9f2
+- Coleccion Specialist Champions GGUF: https://huggingface.co/collections/master-is-six/specialist-champions-gguf-rp-coding-web-art-6b15a8d6a6e51ed5b8d52ff3
+- Perfil del autor: https://huggingface.co/master-is-six

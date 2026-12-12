@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Veloxy-Qwen4-35B-A9B-i1-GGUF es una coleccion de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base Veloxy-Qwen4-35B-A9B, publicado por el usuario zveloxy. Por la nomenclatura del identificador (35B de parametros totales y A9B de parametros activos), el modelo base presenta una arquitectura de mezcla de expertos (MoE) con aproximadamente 35 000 millones de parametros totales y unos 9000 millones activos por token, lo que lo situa en la gama de modelos de razonamiento eficientes en inferencia.
+Veloxy-Qwen4-35B-A9B-i1-GGUF es la cuantizacion en formato GGUF realizada por mradermacher del modelo zveloxy/Veloxy-Qwen4-35B-A9B, un modelo de lenguaje multimodal de tipo Mixture-of-Experts construido sobre la familia Qwen4. El modelo base combina vision y lenguaje, incorpora tecnicas de "abliteration" (eliminacion de rechazos) y se distribuye sin censura, orientado a casos de uso donde se requiere baja tasa de negativas del modelo. Esta version concreta ofrece cuantizaciones de tipo i1 (imatrix) en el rango de 1 a 6 bits, pensadas para ejecucion local en llama.cpp y derivados.
 
-Este repositorio no contiene el modelo original, sino sus versiones cuantizadas con tecnicas de imatrix y quantize_version 2, orientadas a reducir el peso en disco y la VRAM necesaria para ejecutarlo en hardware de consumo mediante llama.cpp y derivados. La disponibilidad de hasta 24 variantes de cuantizacion (desde IQ1_S hasta Q6_K) permite ajustar el equilibrio entre calidad y requisitos de memoria.
+El dato de parametros totales en safetensors es de 56.376.690.560 (unos 56,4 mil millones), aunque el nombre comercial indica 35B con 9B activos, lo que sugiere una arquitectura MoE donde solo una fraccion de los expertos se activa por token. Esta discrepancia entre el nombre y el recuento real de parametros conviene tenerla en cuenta al planificar el hardware. El repositorio ocupa 697,8 GB e incluye tanto pesos como el fichero imatrix para generar cuantizaciones propias.
 
-La informacion publica disponible es muy limitada: no se detallan la licencia, los idiomas soportados, la longitud de contexto ni los datos de entrenamiento del modelo base. Esta ficha se limita a documentar lo observable en el repositorio y marca explicitamente como "no disponible" todo aquello que no se puede verificar.
+La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal MoE de gran tamano en hardware de consumo mediante cuantizacion agresiva, manteniendo el soporte de vision y el caracter "uncensored" del modelo original. La licencia Apache 2.0 facilita su uso comercial, si bien el modelo hereda las limitaciones y sesgos del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), inferida de la nomenclatura 35B-A9B; detalles no disponibles |
-| Parametros totales | 35B (segun el identificador del modelo) |
-| Parametros activos | 9B (segun el identificador del modelo) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal vision-language |
+| Parametros totales | 56.376.690.560 (segun safetensors); 35B en el nombre comercial |
+| Parametros activos | 9B (segun el nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ3_M, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones de un modelo base en safetensors, presumiblemente) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_S, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | ingles (en) y turco (tr) segun la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El identificador 35B-A9B indica una arquitectura de mezcla de expertos con 35 000 millones de parametros totales y aproximadamente 9000 millones activos por token, un patron habitual en modelos MoE disenados para reducir el coste computacional de inferencia manteniendo una capacidad de parametros elevada. No se dispone de informacion sobre el numero de expertos, la estrategia de enrutamiento, la dimension de las capas ni el tipo de atencion empleado.
+El modelo base es un transformer de tipo Mixture-of-Experts con capacidades multimodales (vision y lenguaje). El nombre indica 35B de parametros con 9B activos por token, una configuracion de expertos dispersos que reduce el coste computacional por inferencia frente a un modelo denso del mismo tamano. El recuento real de parametros en safetensors (56,4B) es superior al nominal, probablemente porque incluye el codificador visual y las capas de proyeccion multimodal ademas de los expertos.
 
-Respecto al entrenamiento, no hay datos publicos sobre el volumen de tokens, la composicion del dataset, el uso de RLHF o DPO ni las innovaciones tecnicas del modelo base. Las cuantizaciones de este repositorio se han generado con imatrix (matriz de importancia) y la version 2 del pipeline de cuantizacion de llama.cpp, lo que suele mejorar la calidad de las cuantizaciones de baja precision, especialmente en los rangos IQ. No se ha publicado informacion sobre decodificacion especulativa ni sobre optimizaciones de atencion.
+La model card del cuantizador no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Las etiquetas indican "abliterated" y "uncensored", lo que implica que el modelo base fue modificado para reducir los rechazos de contenido, y "active-expert-upscaling", que sugiere un proceso de escalado de expertos activos. La etiqueta "lossless-bf16" apunta a que la conversion a bf16 fue sin perdida respecto al original. No se dispone de informacion sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: capacidades esperables en un modelo de la familia Qwen4, aunque no verificadas en la informacion disponible.
-- Generacion de codigo y matematicas: no confirmado por el autor.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ejecucion local: al estar en formato GGUF, es compatible con llama.cpp, Ollama y otros runners que soportan este formato.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y respuesta a instrucciones en ingles y turco.
+- Procesamiento de imagenes y texto (vision-language), con ficheros mmproj disponibles en el repositorio estatico.
+- Modelo "uncensored"/"abliterated": menor tasa de rechazos ante peticiones que otros modelos rechazarian.
+- Compatible con endpoints (etiqueta endpoints_compatible).
+- Soporte de tool calling y function calling: no disponible (no confirmado en la informacion).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no confirmado en la informacion).
+- Capacidades multilingues adicionales: no disponibles; la model card solo declara en y tr.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar un modelo MoE de 35B totales en GPUs de consumo con 24 GB de VRAM, aprovechando que solo se activan unos 9B parametros por token.
-- Despliegue en servidores con llama.cpp: el formato GGUF y la variedad de cuantizaciones facilitan servir el modelo con llama-server en entornos sin GPUs de datacenter.
-- Prototipado de agentes: si el modelo base soporta tool calling (no confirmado), las versiones Q4 o Q5 serian adecuadas para pruebas de pipelines de agentes en local antes de escalar a infraestructura mayor.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes, lo que permite medir la degradacion de calidad entre IQ1_S y Q6_K para un mismo modelo base.
-- Uso en equipos con VRAM limitada: las variantes IQ2 e IQ3 reducen el peso lo suficiente para GPUs de 8-12 GB, a costa de una perdida de calidad no cuantificada.
-- Fine-tuning ligero o experimentacion: las versiones Q6_K o Q5_K_M conservan mas fidelidad respecto al modelo original y sirven como referencia para estudiar el comportamiento del modelo base.
+- Asistencia conversacional local en ingles o turco: el modelo puede gestionar dialogos multi-turno en un equipo con GPU de consumo usando cuantizaciones Q4_K_M (37 GB) o IQ4_XS (32 GB), adecuado para prototipos y demos sin depender de la nube.
+- Analisis de imagenes con descripcion textual: gracias a su naturaleza vision-language, permite extraer descripciones, resumir capturas o responder preguntas sobre imagenes cargando el mmproj del repositorio estatico junto al GGUF.
+- Investigacion sobre alineacion y censura: al ser "abliterated", sirve para estudiar el comportamiento de modelos sin rechazos, comparar respuestas frente a versiones alineadas y analizar sesgos residuales.
+- Generacion de contenido creativo sin filtros: util en entornos controlados donde se necesita texto sin negativas del modelo, como guiones o ficcion, asumiendo la responsabilidad de revisar la salida.
+- Despliegue en edge o estaciones de trabajo: las cuantizaciones IQ2 (22-25 GB) permiten ejecutar el modelo en GPUs de 24 GB con calidad reducida, util para pruebas offline.
+- Evaluacion comparativa de cuantizaciones: el fichero imatrix incluido permite generar cuantizaciones propias y medir el impacto de la compresion en perplexidad, un caso tipico de investigacion en eficiencia de inferencia.
+- Traduccion y asistencia bilingue ingles-turco: el modelo declara soporte para ambos idiomas, por lo que puede emplearse en tareas de traduccion o atencion al cliente en esos mercados.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y suponiendo 35B totales):
-  - IQ1_S / IQ1_M: en torno a 7-9 GB.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: en torno a 9-12 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: en torno a 13-16 GB.
-  - IQ4_XS / IQ4_NL / Q4_0 / Q4_1 / Q4_K_S / Q4_K_M: en torno a 18-22 GB.
-  - Q5_K_S / Q5_K_M: en torno a 23-26 GB.
-  - Q6_K: en torno a 28-30 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4 y Q5; RTX 3090 (24 GB) para Q4; A100 40 GB o H100 para Q6_K y despliegues con contexto largo; GPUs de 8-12 GB (RTX 3060, RTX 4060 Ti) solo para cuantizaciones IQ2 e IQ3.
-- Cabe en GPU de consumo: si, en las cuantizaciones Q4 y Q5 con 24 GB, y en IQ2/IQ3 con 8-12 GB.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles; al ser MoE con 9B activos, el throughput por token deberia ser superior al de un modelo denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada segun cuantizacion: i1-IQ1_S ~20,8 GB; i1-IQ2_M ~25 GB; i1-IQ3_M ~28,2 GB; i1-IQ4_XS ~32 GB; i1-Q4_K_M ~37 GB; i1-Q5_K_M ~41,9 GB; i1-Q6_K ~52 GB. A estas cifras hay que sumar la memoria del contexto y, si se usa vision, el mmproj.
+- GPU recomendadas: para Q6_K o Q5_K_M, una A100 80 GB o H100; para Q4_K_M, una RTX 4090 (24 GB) no basta sola y requeriria offloading a RAM o una GPU de 48 GB como la RTX 6000 Ada; para IQ2/IQ3, una RTX 3090 o 4090 de 24 GB puede alojar las variantes mas pequenas.
+- Cabe en GPU de consumo: si, en las cuantizaciones IQ1 e IQ2 (20-25 GB) con GPUs de 24 GB, y en Q4 con GPUs profesionales de 48 GB o mediante offloading parcial.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros frontends compatibles con GGUF; para vision es necesario cargar el mmproj del repositorio estatico.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Veloxy-Qwen4-35B-A9B (este) | 35B | 9B | no disponible | no disponible | GGUF |
-| Qwen2.5-32B-Instruct | 32B | 32B (denso) | 32k | Apache 2.0 (Qwen2.5) | safetensors, GGUF |
-| Qwen3-30B-A3B | 30B | 3B | 32k-128k (segun variante) | Apache 2.0 | safetensors, GGUF |
-| Mixtral 8x7B | 46B | 12B | 32k | Apache 2.0 | safetensors, GGUF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Veloxy-Qwen4-35B-A9B-i1-GGUF (este) | 56,4B totales / 9B activos | no disponible | Apache 2.0 | GGUF cuantizado, vision |
+| mradermacher/Qwen3-30B-A3B-abliterated-GGUF | 30B totales / 3B activos | no disponible | no disponible | GGUF cuantizado, solo texto |
+| zveloxy/Veloxy-Qwen4-35B-A9B (base) | 56,4B totales / 9B activos | no disponible | Apache 2.0 | safetensors, vision |
 
-La comparativa es orientativa: no hay datos publicados del modelo base de Veloxy que permitan contrastar rendimiento, contexto o licencia con estas alternativas.
+La comparativa con modelos de la misma categoria (MoE multimodal de ~35-60B) no esta disponible en la informacion proporcionada mas alla de las alternativas citadas.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene consultar el repositorio del modelo base antes de usarlo en produccion.
-- Idiomas no confirmados: no hay informacion sobre el soporte multilingue real.
-- Contexto desconocido: se desconoce la ventana de contexto del modelo base, lo que impide planificar casos de uso con documentos largos.
-- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluaciones publicadas que lo cuantifiquen.
-- Cuantizaciones de muy baja precision (IQ1, IQ2): pueden degradar de forma notable la calidad y la coherencia; no se han publicado mediciones de perplejidad para estas variantes.
-- Modelo base de origen no verificado: el autor del modelo base (zveloxy) no es un laboratorio conocido; la procedencia de los pesos y los datos de entrenamiento no estan documentados.
-- Sesgos: no disponibles; sin informacion sobre el dataset de entrenamiento no se pueden evaluar.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay senales de validacion por parte de la comunidad.
+- El caracter "uncensored"/"abliterated" implica que el modelo puede generar contenido que otros modelos rechazarian; es necesario aplicar filtros propios en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser un modelo modificado, la fiabilidad factual puede verse afectada.
+- Idiomas limitados: la model card solo declara ingles y turco; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no documentada: conviene verificar el limite real antes de disenar aplicaciones con contexto largo.
+- Las cuantizaciones de 1 y 2 bits (IQ1, IQ2) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- La discrepancia entre el nombre (35B) y los parametros reales (56,4B) puede llevar a infraestimar los requisitos de memoria.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento pueden acarrear obligaciones adicionales no documentadas.
+- El repositorio ocupa 697,8 GB; descargar todas las cuantizaciones requiere planificacion de almacenamiento.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Veloxy-Qwen4-35B-A9B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Veloxy-Qwen4-35B-A9B-i1-GGUF
 - Modelo base: https://huggingface.co/zveloxy/Veloxy-Qwen4-35B-A9B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Veloxy-Qwen4-35B-A9B-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Veloxy-Qwen4-35B-A9B-i1-GGUF
+- Peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- GitHub del autor: https://github.com/mradermacher
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor: https://www.nethype.de/

@@ -2,118 +2,107 @@
 
 ## Resumen
 
-`team5-melbourne-price-prediction` no es un modelo de lenguaje: es un artefacto de aprendizaje supervisado clásico para regresión tabular, publicado en Hugging Face en formato `joblib` por el equipo de Sindhuja Davuluri, Diego Alpízar, Breno Sader y Soumya Datta en el marco del curso AI Methods I – Day 2 (IAAC MaAI 2026/27). El objetivo es predecir el precio de viviendas residenciales en Melbourne (Australia) a partir de 19 variables estructurales y geográficas del inmueble, con el fin de asistir a compradores, inversores y agentes inmobiliarios en la estimación de valor de mercado.
+`team5-melbourne-price-prediction` es un pipeline de scikit-learn para regresión tabular que estima el precio de venta de viviendas en Melbourne (Australia). Lo desarrolla el equipo 5 del programa IAAC MAAI dentro de un ejercicio académico de métodos de IA, y se publica en Hugging Face con licencia MIT. No es un modelo de lenguaje ni una red neuronal: es un `HistGradientBoostingRegressor` de scikit-learn con hiperparámetros ajustados mediante `GridSearchCV` y un preprocesado completo encapsulado en un `Pipeline`.
 
-El modelo final es un `HistGradientBoostingRegressor` de scikit-learn optimizado mediante `GridSearchCV`, entrenado sobre el dataset público Melbourne Housing Snapshot de Kaggle (~12.000 propiedades tras la limpieza, cobertura 2016-2018). El target se transforma logarítmicamente y las métricas principales son R² y MAE. El artefacto se distribuye como un pipeline serializado que incluye imputación de medianas, escalado y codificación one-hot de variables categóricas (zonas, código postal), lo que permite inferencia directa sin reconstruir el preprocesamiento.
+El modelo resuelve un problema acotado: predecir `log10` del precio en dólares australianos a partir de 19 variables derivadas de un anuncio inmobiliario (número de habitaciones, baños, superficie del terreno, año de construcción, coordenadas, código postal, etc.). Se entrenó sobre una versión limpia de 12.078 filas del conocido dataset Melbourne Housing Market de Kaggle, que cubre ventas entre febrero de 2016 y marzo de 2018.
 
-Su relevancia es eminentemente formativa y de referencia: sirve como ejemplo reproducible de comparación sistemática de algoritmos de regresión (baseline, lineal, Ridge, KNN, árbol, Random Forest, gradient boosting) con pipelines de scikit-learn para evitar fuga de datos. No es un modelo listo para producción fuera del contexto del curso ni del mercado de Melbourne de 2016-2018.
+Su relevancia es fundamentalmente didáctica y de referencia: muestra un flujo reproducible de limpieza, ingeniería de variables, ajuste de hiperparámetros y evaluación honesta con métricas en escala original (MAE, RMSE, MAPE). El autor declara explícitamente que no debe usarse para decisiones financieras de alto riesgo, préstamos, inversión o tasación oficial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de scikit-learn con `HistGradientBoostingRegressor` (gradient boosting sobre árboles de decisión, binning por histogramas) + `ColumnTransformer` de preprocesamiento |
-| Parametros totales | No disponible (modelo de árboles; número de iteraciones, hojas y umbrales no documentado en la model card) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica: entrada tabular de 19 características originales por muestra |
-| Tipos de cuantizacion | No aplica (no es una red neuronal); serialización `joblib` sin cuantización |
-| Idiomas soportados | No disponible / no aplica (sin entrada ni salida de texto) |
-| Licencia | Código bajo MIT según la model card; licencia del artefacto declarada en Hugging Face: no disponible |
-| Formato de pesos | `model.joblib` (serialización pickle de scikit-learn); repo con notebooks, figuras y `requirements.txt` |
-| Tarea | Regresión supervisada (precio de vivienda) |
-| Target | `Price` transformado logarítmicamente |
-| Métricas declaradas | R², MAE (escala log), MAPE |
-| Tamaño del repositorio | 0,1 GB (incluye figuras y notebooks; tamaño del `.joblib` no desglosado) |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Pipeline de scikit-learn con `HistGradientBoostingRegressor` (gradient boosting sobre histogramas) |
+| Parametros totales | no disponible (modelo arbóreo; el número depende de los árboles y hojas ajustados) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular fija de 19 columnas) |
+| Tipos de cuantizacion | no disponible (no aplica a modelos arbóreos de sklearn) |
+| Idiomas soportados | no disponible (no procesa texto libre; solo variables tabulares) |
+| Licencia | MIT (código y pesos del modelo); el dataset subyacente es CC BY-NC-SA 4.0 |
+| Formato de pesos | `joblib` (`melbourne_best_model.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un `HistGradientBoostingRegressor`, la implementación de gradient boosting de scikit-learn basada en binning por histogramas (inspirada en LightGBM). El boosting se aplica sobre árboles de decisión construidos de forma secuencial, donde cada árbol corrige el residuo del conjunto anterior. El artefacto final integra el preprocesamiento en un `Pipeline` con `ColumnTransformer`: imputación por mediana y escalado para variables numéricas (`Rooms`, `Distance`, `Bathroom`, `Landsize`, `YearBuilt`, entre otras) y `OneHotEncoder` para variables nominales (`DistanceZone`, `Postcode`). Los hiperparámetros concretos seleccionados por `GridSearchCV` (número de iteraciones, `learning_rate`, `max_leaf_nodes`, regularización L2) no se detallan en la información disponible.
+El estimador es un `HistGradientBoostingRegressor` de scikit-learn, una implementación de gradient boosting que discretiza las variables continuas en histogramas para acelerar el entrenamiento y reducir memoria. El pipeline incluye imputación por mediana y escalado para variables numéricas, e imputación por categoría más frecuente y one-hot encoding para variables nominales. El ajuste de hiperparámetros se realizó con `GridSearchCV` y validación cruzada de 5 folds, explorando learning rate, número máximo de nodos hoja y 300 iteraciones. La semilla aleatoria es 42.
 
-El entrenamiento se realizó sobre el Melbourne Housing Snapshot de Kaggle (licencia CC0), con aproximadamente 12.000 propiedades tras la limpieza, abarcando ventas de 2016 a 2018. Se compararon siete estimadores: Dummy Regressor (baseline de la media), regresión lineal, Ridge, KNN (k=10), árbol de decisión, Random Forest e HistGradientBoosting. No se documenta uso de validación cruzada más allá del esquema de CV reportado, ni de técnicas de calibración, ni de optimización bayesiana de hiperparámetros. La model card declara explícitamente el uso de Claude como asistente para estructuración de pipelines, depuración de errores y redacción de documentación.
+La variable objetivo es `log10(Price)` en AUD, lo que estabiliza la distribución fuertemente sesgada de los precios; las predicciones se revierten con `10 ** log_price`. La localización se modela mediante one-hot encoding de `Postcode` más `Distance`, `Latitude`, `Longitude` y una variable derivada `DistanceZone`. El autor documenta un experimento de ablación: al barajar conjuntamente los campos de localización en el conjunto de test, el R² cae de 0,891 a -0,077, lo que evidencia una dependencia muy fuerte de la geografía (sin implicación causal). El conjunto de entrenamiento limpio contiene 12.078 de las 34.857 filas originales, con ventas entre febrero de 2016 y marzo de 2018.
 
 ## Capacidades
 
-- Regresión de precios de vivienda en el área metropolitana de Melbourne a partir de características tabulares del inmueble.
-- Manejo nativo de variables categóricas de alta cardinalidad (`Postcode`) mediante codificación one-hot dentro del pipeline.
-- Tratamiento de valores ausentes en producción gracias a la imputación por mediana embebida en el pipeline serializado.
-- Robustez frente a interacciones no lineales entre features (superficie, número de habitaciones, distancia al centro, coordenadas), superior a los modelos lineales evaluados.
-- Explicabilidad básica mediante importancia de características (se incluye una figura `06_house_feature_importance.png` en el repositorio).
-- Reproducibilidad: notebooks de limpieza/EDA y de modelado supervisado incluidos junto al artefacto.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: no es un modelo de lenguaje.
+- Regresión tabular sobre 19 variables de entrada con salida en escala logarítmica del precio.
+- Ingeniería de variables incluida en el pipeline: `HouseAge`, `LandPerRoom`, `BathPerRoom`, `HasCarSpace`, `IsHouse`, `DistanceZone`, `SaleYear`, `SaleMonth`.
+- Manejo de valores ausentes mediante imputación (mediana para numéricas, categoría más frecuente para nominales).
+- Codificación one-hot de `Postcode` para capturar efectos de localización.
+- Reproducibilidad completa: notebooks de limpieza y modelado, `requirements.txt` con dependencias fijadas y semilla 42.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: es exclusivamente un regresor numérico.
 
 ## Casos de uso
 
-- **Tasación orientativa para compradores**: dado un inmueble con dirección, número de habitaciones, baños, superficie y año de construcción, el pipeline devuelve una estimación de precio en el rango del mercado de Melbourne 2016-2018, útil como punto de partida en una negociación.
-- **Priorización de cartera para inversores**: aplicar el modelo en lote sobre un listado de propiedades (inferencia por lotes sobre un `DataFrame`) para detectar anuncios con precio de salida muy por encima o por debajo del valor estimado.
-- **Herramienta interna para agentes inmobiliarios**: integración como endpoint REST (FastAPI o Flask cargando el `.joblib`) que devuelva la estimación y el intervalo de error histórico, como apoyo a la valoración manual del agente.
-- **Docencia y referencia metodológica**: el repositorio sirve como plantilla de comparación de algoritmos de regresión con pipelines de scikit-learn, mostrando el impacto de evitar fuga de datos en la validación cruzada.
-- **Análisis de sensibilidad de mercado**: variando `Distance` o `Landsize` manteniendo el resto de variables fijas, se puede estudiar la elasticidad del precio respecto a la localización y la superficie en el periodo 2016-2018.
-- **Detección de anomalías en anuncios**: comparar el precio publicado con la predicción del modelo y marcar desviaciones superiores a un umbral como candidatas a revisión manual (errores de listado, propiedades atípicas).
-- **Prototipado de sistemas de valoración automática (AVM)**: usar el pipeline como baseline interno antes de invertir en modelos con datos actualizados y cobertura geográfica más amplia.
+- Análisis exploratorio para estudiantes de arquitectura y diseño urbano: el modelo permite comparar patrones de precio por código postal, distancia al centro y tipo de vivienda dentro del periodo 2016-2018, como material didáctico en asignaturas de métodos de IA.
+- Comparación de propiedades similares en fase de investigación inicial: dado un conjunto de atributos de un inmueble, se obtiene una estimación orientativa que sirve como punto de partida para discutir rangos de precio, nunca como tasación.
+- Docencia de pipelines de scikit-learn: el repositorio sirve como ejemplo completo de `Pipeline` + `ColumnTransformer` + `GridSearchCV` con evaluación en escala original (MAE, RMSE, MAPE), útil en cursos de machine learning aplicado.
+- Estudio de sensibilidad a la localización: la ablación documentada (caída de R² de 0,891 a -0,077 al barajar variables geográficas) permite ilustrar en clase la importancia del feature engineering geoespacial.
+- Benchmark interno de modelos tabulares: sirve como baseline reproducible (Random Forest R² ≈ 0,86; Gradient Boosting R² ≈ 0,87; HGB ajustado R² = 0,891) para comparar aproximaciones en problemas de regresión inmobiliaria.
+- Análisis de error por rangos de precio: el desglose por quintiles (MAE ≈ 331.932 AUD y MAPE 15,01% en el quintil superior) permite estudiar en qué segmentos falla más el modelo y por qué.
+- Prototipado de APIs de estimación con fines educativos: el modelo se carga con `joblib` y `hf_hub_download`, por lo que puede exponerse en un endpoint de demostración claramente etiquetado como no apto para producción financiera.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card (validación cruzada y conjunto de test), tal como se publicaron:
+Resultados publicados en la model card sobre el conjunto de test retenido:
 
-| Modelo | R² en CV (media ± desv.) | MAE medio | Tiempo de ajuste |
-|---|---|---|---|
-| Baseline (media) | -0,00 ± 0,00 | 0,19 | 0,2 s |
-| Regresión lineal | -71B ± 92B (dato anómalo tal como figura en la model card) | 1.380.707 | 0,4 s |
-| Ridge | 0,80 ± 0,01 | 0,08 | 0,3 s |
-| KNN (k=10) | 0,80 ± 0,01 | 0,08 | 0,9 s |
-| Árbol de decisión | 0,77 ± 0,02 | 0,08 | 0,4 s |
-| Random Forest | 0,86 ± 0,01 | 0,06 | 15,5 s |
-| **Gradient boosting (HistGradientBoostingRegressor)** | **0,87 ± 0,01** | **0,06** | **6,2 s** |
+| Metrica | Resultado |
+|---|---:|
+| R² (log10 price) | 0,891 |
+| MAE (AUD) | 151.671 |
+| RMSE (AUD) | 252.604 |
+| MAPE (precio) | 13,49% |
+| Predicciones dentro de ±20% del precio real | 79,3% |
 
-Conjunto de test del modelo final, según la model card:
+Comparativa interna reportada por el autor:
 
-| Métrica | Valor |
-|---|---|
-| R² | 0,89 |
-| MAE | 0,06 (escala logarítmica) |
-| MAPE | 0,96 % |
+| Modelo | R² (log10 price) | Notas |
+|---|---:|---|
+| HistGradientBoostingRegressor ajustado | 0,891 | Modelo publicado; ajuste ~2,2× más rápido que GB |
+| Gradient Boosting | 0,87 ± 0,01 | Variación de puntuación solapada con RF |
+| Random Forest | 0,86 ± 0,01 | Variación de puntuación solapada con GB |
+| Regresión lineal ordinaria | inestable | R² muy negativo y errores no finitos tras inverse-transform por predictores correlacionados y one-hot de postcode |
 
-No se han publicado comparaciones con modelos externos (XGBoost, LightGBM, CatBoost) ni resultados en un benchmark público independiente. Las cifras de la fila de regresión lineal y el MAPE del 0,96 % resultan inconsistentes con el resto de la tabla y deben interpretarse con cautela (véase la sección de limitaciones).
+Desglose por quintiles de precio real: el quintil superior (1,465-8,0 M AUD) presenta el mayor MAE en dólares (≈331.932 AUD) y el MAPE más alto (15,01%); el quintil inferior también muestra MAPE elevado (14,81%).
 
 ## Requisitos de hardware
 
-- **GPU**: no necesaria. El modelo es un conjunto de árboles evaluado en CPU; no hay soporte CUDA en scikit-learn para este estimador.
-- **VRAM**: 0 GB. No aplica.
-- **RAM**: no documentada explícitamente; el repositorio completo ocupa 0,1 GB y el artefacto `joblib` es una fracción de ese tamaño, por lo que un entorno con 1-2 GB de RAM libre es suficiente para cargar el modelo y el stack de Python/scikit-learn.
-- **CPU**: cualquier CPU x86-64 o ARM moderna; la inferencia sobre una muestra individual es del orden de milisegundos y el entrenamiento reportado en CV es de 6,2 s para el modelo final.
-- **Consumer**: sí, cabe en cualquier portátil convencional. No se requiere GPU de consumo (RTX 4090, etc.).
-- **Opciones de despliegue**: carga directa con `joblib.load` en Python; servicio HTTP con FastAPI, Flask o BentoML; ejecución por lotes en un script o notebook; contenedor Docker con `requirements.txt`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- **Latencia y throughput**: no disponibles de forma medida; por la naturaleza del estimador se espera latencia sub-milisegundo por muestra y throughput limitado por el parseo de entrada y el servidor HTTP, no por el modelo.
+- VRAM estimada para inferencia: no requiere GPU; el modelo cabe en memoria RAM convencional (repositorio de 0,1 GB, artefacto `joblib` de tamaño reducido).
+- GPU recomendadas: no aplica; scikit-learn ejecuta en CPU.
+- Cabe en cualquier portátil consumer: el entrenamiento y la inferencia son viables en CPU de escritorio o portátil sin acelerador.
+- Opciones de despliegue: carga directa con `joblib` en Python, servicio REST con FastAPI o Flask, integración en notebooks Jupyter; no es compatible con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponible en la información proporcionada; por la naturaleza del estimador, la inferencia por fila es del orden de milisegundos en CPU, aunque no se publica una medición formal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | R² en CV | MAE | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HistGradientBoosting (este artefacto) | Gradient boosting (scikit-learn) | 0,87 ± 0,01 | 0,06 | Código MIT; artefacto sin licencia declarada | Hugging Face (`iaac-maai/team5-melbourne-price-prediction`) |
-| Random Forest (mismo repo) | Bagging de árboles | 0,86 ± 0,01 | 0,06 | MIT (código) | Incluido en los notebooks del repositorio |
-| Ridge (mismo repo) | Regresión lineal regularizada | 0,80 ± 0,01 | 0,08 | MIT (código) | Incluido en los notebooks del repositorio |
-| KNN k=10 (mismo repo) | Vecinos más cercanos | 0,80 ± 0,01 | 0,08 | MIT (código) | Incluido en los notebooks del repositorio |
-| XGBoost / LightGBM / CatBoost sobre el mismo dataset | Gradient boosting | No disponible | No disponible | No aplica | No evaluados en la información disponible |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| team5-melbourne-price-prediction | HGB (sklearn) | no disponible | no aplica | R² = 0,891 en test | MIT (modelo); CC BY-NC-SA 4.0 (dataset) | Hugging Face + GitHub |
+| Random Forest (mismo estudio) | Ensemble de árboles | no disponible | no aplica | R² = 0,86 ± 0,01 | MIT (código del estudio) | Reproducible desde el repositorio |
+| Gradient Boosting (mismo estudio) | Boosting clásico | no disponible | no aplica | R² = 0,87 ± 0,01 | MIT (código del estudio) | Reproducible desde el repositorio |
+| Regresión lineal ordinaria (mismo estudio) | Modelo lineal | no disponible | no aplica | Inestable (R² muy negativo) | MIT (código del estudio) | Reproducible desde el repositorio |
 
-No se dispone de datos para comparar con otros modelos públicos de valoración de vivienda en Melbourne; esa comparación se indica como no disponible.
+No se identifican en la información disponible otros modelos públicos comparables específicos para predicción de precios de Melbourne con los que establecer una comparación externa.
 
 ## Limitaciones y advertencias
 
-- **Dependencia crítica de la geolocalización**: el modelo se apoya fuertemente en latitud/longitud; coordenadas ausentes o imprecisas degradan la predicción de forma significativa.
-- **Sesgo temporal**: los datos cubren únicamente 2016-2018. Cualquier uso sobre el mercado actual es inválido sin reentrenamiento.
-- **Sesgo de selección por filas eliminadas**: el descarte de registros sin `YearBuilt` eliminó más de la mitad de las ventas con precio, lo que puede sesgar la muestra y la distribución de errores.
-- **Capping de variables**: `Landsize` y algunas columnas de recuento se truncaron en los límites del IQR, y el valor 0 m² es frecuente en unidades, lo que distorsiona predicciones en inmuebles atípicos.
-- **Métricas inconsistentes en la model card**: la fila de regresión lineal (R² de -71B ± 92B, MAE de 1.380.707) y un MAPE de 0,96 % son incompatibles con el resto de resultados; no deben citarse sin verificación. El MAE se expresa en escala logarítmica, no en dólares, pese a la etiqueta de la tabla.
-- **Riesgo de extrapolación**: al ser un modelo de árboles, no extrapola fuera del rango de precios y features visto en entrenamiento; inmuebles de lujo o superficies extremas quedarán sistemáticamente mal estimados.
-- **Licencia ambigua del artefacto**: la model card indica MIT para el código, pero Hugging Face no declara licencia para el repositorio; el dataset original es CC0. Verificar antes de cualquier uso comercial.
-- **Sin mantenimiento ni validación externa**: 0 descargas, 0 likes, creado y actualizado el mismo día (2026-10-28); es un entregable académico sin proceso de revisión.
-- **Metadatos incompletos**: la model card conserva el marcador `[Insert Hugging Face repository link here]`, no declara pipeline de Hugging Face, idiomas ni licencia, y no documenta los hiperparámetros finales.
-- **No apto como asesoramiento financiero**: las predicciones no constituyen una tasación profesional ni tienen validez legal.
+- Uso restringido: el autor prohíbe explícitamente su uso para préstamos, inversión, fiscalidad, decisiones legales, publicación o compraventa de inmuebles y cualquier uso financiero de alto riesgo.
+- Datos históricos y geográficamente limitados: cubre solo Melbourne entre febrero de 2016 y marzo de 2018; no refleja condiciones económicas actuales.
+- Sin intervalos de incertidumbre: el modelo devuelve una estimación puntual sin cuantificar la confianza.
+- Dependencia extrema de la localización: la ablación muestra que al barajar las variables geográficas el R² cae a -0,077; el modelo puede fallar ante códigos postales poco representados.
+- Error elevado en los extremos: el quintil superior de precio presenta MAE ≈ 331.932 AUD y MAPE 15,01%; el quintil inferior, MAPE 14,81%.
+- Rendimiento inferior en propiedades atípicas, categorías raras y rangos de precio poco representados en el entrenamiento.
+- Sesgos potenciales derivados del dataset original (Domain.com.au), que puede no representar todo el mercado inmobiliario de Melbourne.
+- Licencia del dataset: CC BY-NC-SA 4.0 restringe el uso comercial y exige compartir adaptaciones bajo la misma licencia; el modelo MIT no exime de cumplir la licencia del dato subyacente si se redistribuye.
+- Riesgo de alucinación: no aplica en el sentido de LLM, pero el modelo puede producir predicciones plausibles y muy alejadas del valor real en entradas fuera de distribución.
+- No soporta texto libre, imágenes ni audio: solo acepta las 19 columnas tabulares especificadas; cualquier otra entrada debe transformarse previamente con el mismo pipeline.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/iaac-maai/team5-melbourne-price-prediction
-- Dataset Melbourne Housing Snapshot (Kaggle, CC0): https://www.kaggle.com/anthonypino/melbourne-housing-market
-- Documentación de `HistGradientBoostingRegressor` (scikit-learn): https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.HistGradientBoostingRegressor.html
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/iaac-maai/team5-melbourne-price-prediction
+- Repositorio GitHub con notebooks y `requirements.txt`: https://github.com/iaac-maai/5-day2-assignment
+- Dataset Melbourne Housing Market en Kaggle: https://www.kaggle.com/datasets/anthonypino/melbourne-housing-market

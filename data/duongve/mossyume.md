@@ -2,49 +2,51 @@
 
 ## Resumen
 
-MossYume es un modelo publicado en Hugging Face por el usuario duongve bajo licencia Apache 2.0. El repositorio tiene un tamano de 10,2 GB y acceso restringido (gated), lo que obliga a aceptar condiciones en la plataforma antes de poder descargar los pesos. No se ha publicado informacion sobre arquitectura, parametros, contexto ni datos de entrenamiento en la informacion disponible.
+MossYume es un modelo de generacion de imagenes texto-a-imagen desarrollado por el usuario independiente duongve como un fine-tune de MOSS-Image-Base, el modelo fundacional de generacion de imagenes de OpenMOSS-Team. El objetivo declarado del proyecto es corregir las inconsistencias anatomicas y la distribucion irregular de pesos del modelo base original, ofreciendo una alternativa mas estable tanto para estilos anime como realistas. El proyecto es un experimento comunitario sin vinculacion con laboratorios o empresas de investigacion.
 
-Por el tamano del repositorio (10,2 GB) es plausible que se trate de un modelo de la escala de 7 a 13 mil millones de parametros en precision de 16 bits, aunque esta estimacion no puede confirmarse sin acceso a los archivos de pesos. El modelo no registra descargas ni likes en el momento de la consulta y no tiene pipeline declarado en la tarjeta del repositorio.
+La version v0.1 se entreno sobre 20 millones de imagenes seleccionadas manualmente, sin imagenes generadas por IA ni destilacion de modelos, manteniendo una proporcion equilibrada 1:1 entre anime y realismo, y con entrenamiento a resoluciones dinamicas entre 1024 y 2048 pixeles. La version v0.2 reutiliza el mismo dataset pero anade prompting basado en layout y JSON, incorporando ademas una metodologia de "sanado" (healing) inspirada en el trabajo de KBlueLeaf sobre MOSS-Image-heal, modificada para evitar el olvido catastrofico y permitir aprender conocimiento nuevo.
 
-La relevancia de esta ficha es limitada: al no existir documentacion tecnica publica, benchmarks ni ejemplos de uso, cualquier evaluacion seria requiere descargar los pesos y realizar pruebas propias. Se recomienda precaucion antes de integrarlo en produccion.
+El modelo se distribuye bajo licencia Apache 2.0 y esta pensado como checkpoint base limpio, sin SFT, lo que lo hace adecuado para entrenamiento posterior o creacion de LoRAs. Su soporte nativo de hasta 2048x2048 y su comprension profunda de etiquetas Danbooru lo orientan claramente al ecosistema de generacion de ilustracion anime y realista de alta resolucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el repositorio ocupa 10,2 GB, lo que sugiere un orden de magnitud de 7-13B en fp16, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Modelo de difusion texto-a-imagen (backbone MOSS-Image-Base fine-tuneado) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; encoder de texto Qwen3.5-9B) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (prompts en ingles por las etiquetas Danbooru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el tamano del repo sugiere safetensors o binarios de PyTorch, sin confirmar) |
+| Formato de pesos | no disponible (repo de 45,4 GB; probablemente safetensors/diffusers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer denso, MoE, SSM o hibrida), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La tarjeta del repositorio no incluye model card descriptiva.
+MossYume es un fine-tune del backbone de MOSS-Image-Base, un modelo de generacion de imagenes de OpenMOSS-Team. La arquitectura combina tres componentes: un text encoder Qwen3.5-9B preentrenado, un VAE Flux.2 preentrenado y el backbone de imagen MOSS-Image-Base fine-tuneado. El entrenamiento de la v0.1 se realizo sobre 20 millones de imagenes curadas manualmente, sin imagenes sinteticas ni destilacion, con una distribucion equilibrada 1:1 entre anime y realismo y resoluciones dinamicas entre 1024 y 2048 pixeles. Las fuentes de datos anime incluyen Danbooru (actualizado hasta el 4 de septiembre de 2026), e621, Gelbooru, Pixiv y Konachan, con otros datasets actualizados al menos hasta el 30 de julio de 2026.
 
-Tampoco hay datos sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, modos de razonamiento) ni sobre el proceso de tokenizacion. Cualquier afirmacion al respecto seria especulativa.
+La v0.2 mantiene el mismo dataset pero incorpora prompting basado en layout y JSON para facilitar el control de la composicion. Ademas aplica una metodologia propia de "healing" (sanado) inspirada en KBlueLeaf/MOSS-Image-heal, modificada para estabilizar el modelo, evitar el olvido catastrofico y permitir la adquisicion de conocimiento nuevo. El resultado es un checkpoint base limpio, sin SFT, pensado como punto de partida para ajuste posterior o LoRAs. No se detalla el numero de tokens de entrenamiento ni el uso de RLHF/DPO, dado que es un modelo de difusion y no un modelo de lenguaje.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta modo thinking, vision, audio ni otras capacidades especiales.
-- El pipeline no esta declarado en Hugging Face, por lo que ni siquiera la tarea principal (text-generation, image-text-to-text, etc.) esta confirmada.
+- Generacion de imagenes texto-a-imagen de alta calidad con lineas nitidas, colores vibrantes y sombreado suave.
+- Generacion de ilustracion anime con comprension profunda de etiquetas Danbooru y conceptos de personajes.
+- Generacion fotorrealista, gracias al entrenamiento equilibrado 1:1 entre anime y realismo.
+- Soporte nativo de alta resolucion hasta 2048x2048.
+- Renderizado detallado de accesorios complejos, texturas de tela, peinados y fondos.
+- Control de composicion mediante prompting de layout y JSON (v0.2).
+- Base limpia sin SFT, apta para fine-tuning posterior y creacion de LoRAs.
+- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento (etiquetas think).
 
 ## Casos de uso
 
-- Evaluacion interna de modelos: descargar los pesos tras aceptar las condiciones y ejecutar una bateria propia de prompts para determinar tarea, calidad y comportamiento, dado que no hay documentacion publicada.
-- Experimentacion en investigación: usar el modelo como base para fine-tuning si se confirma que su arquitectura y licencia lo permiten, verificando previamente los archivos del repositorio.
-- Pruebas de compatibilidad de tooling: comprobar si el checkpoint carga en frameworks habituales (transformers, vLLM, llama.cpp) y en que formato, para validar su integrabilidad en pipelines existentes.
-- Benchmarking comparativo propio: incluirlo en una suite interna junto a modelos de tamano similar para medir latencia, throughput y calidad en las tareas del equipo.
-- Analisis de seguridad y sesgos: al no existir model card, conviene auditar el modelo con conjuntos de evaluacion propios antes de cualquier uso externo.
-- Prototipado exploratorio: utilizar el modelo en entornos de sandbox para experimentar con generacion de texto, siempre que las pruebas previas confirmen que la tarea declarada es compatible.
-- No se recomienda su uso en produccion ni en aplicaciones orientadas a usuario final sin una evaluacion previa completa, dada la ausencia de documentacion.
+- Generacion de ilustracion anime para produccion editorial: el modelo entiende etiquetas Danbooru y conceptos de personajes, lo que permite generar ilustraciones coherentes a partir de prompts detallados para portadas, articulos o merchandising.
+- Creacion de arte conceptual fotorrealista: gracias al entrenamiento 1:1 con datos realistas, puede emplearse para bocetos de entornos, productos o escenarios con acabado fotografico.
+- Generacion a alta resolucion para impresion: el soporte nativo de 2048x2048 permite producir imagenes listas para formatos de impresion sin reescalado posterior.
+- Entrenamiento de LoRAs de personajes o estilos: al ser un checkpoint base sin SFT, es un punto de partida idoneo para que la comunidad entrene adaptadores especificos sobre el.
+- Control de composicion mediante layout JSON: en pipelines de generacion por lotes, el prompting estructurado de la v0.2 facilita posicionar elementos de forma reproducible.
+- Prototipado rapido en ComfyUI: el modelo esta etiquetado para ComfyUI, lo que permite integrarlo en flujos de trabajo nodales para iterar sobre variaciones de estilo y composicion.
+- Generacion de assets para videojuegos o narrativa visual: la comprension de personajes y accesorios complejos ayuda a mantener consistencia en ilustraciones de fichas de personaje y escenarios.
 
 ## Benchmarks y rendimiento
 
@@ -52,28 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Como referencia orientativa, un checkpoint de 10,2 GB en fp16 requeriria aproximadamente 10-12 GB de VRAM solo para los pesos, mas overhead de activaciones y KV cache; en cuantizacion de 8 bits podria reducirse a unos 6-7 GB y en 4 bits a unos 3-4 GB, pero estos calculos son estimaciones basadas en el tamano del repositorio y no en especificaciones confirmadas.
-- GPU recomendadas: no disponible. Por tamano, una RTX 4090 (24 GB) o una A100 (40/80 GB) serian candidatas razonables si el modelo es de escala 7-13B, pero no hay confirmacion.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria de la arquitectura y del soporte de cuantizacion, ambos desconocidos.
-- Opciones de despliegue: no disponible. No se ha verificado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repo ocupa 45,4 GB, lo que sugiere pesos de gran tamano y requisitos de VRAM elevados para inferencia a resolucion completa.
+- GPU recomendadas: no disponible. Por el tamano del repo y el soporte de 2048x2048, se requiere previsiblemente hardware de gama alta (A100, H100 o RTX 4090) para inferencia comoda, aunque no se confirma en la documentacion.
+- Compatibilidad con GPU de consumo: no confirmada; el tamano del checkpoint hace poco probable su ejecucion en GPUs de gama media sin cuantizacion, dato no disponible.
+- Opciones de despliegue: ComfyUI (soporte explicito por etiqueta); otras opciones como vLLM, llama.cpp, Ollama o TGI no son aplicables a un modelo de difusion y no se documentan.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa fiable sin conocer la arquitectura, el tamano de parametros y la tarea del modelo. Los modelos de referencia habituales en la franja de 7-13B (Llama 3.1 8B, Mistral 7B, Qwen2.5 7B) no pueden compararse con datos objetivos en este caso.
+| Modelo | Parametros | Contexto/resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MossYume | no disponible | hasta 2048x2048 | Apache 2.0 | Hugging Face (duongve/MossYume) |
+| MOSS-Image-Base | no disponible | no disponible | no disponible | Hugging Face (OpenMOSS-Team/MOSS-Image-Base) |
+| MOSS-Image-heal | no disponible | no disponible | no disponible | Hugging Face (KBlueLeaf/MOSS-Image-heal) |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. Otras alternativas del mismo segmento (por ejemplo, modelos de difusion para anime como los basados en SDXL o Illustrious) no se documentan en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni comportamiento esperado.
-- Riesgo de alucinacion desconocido: sin evaluaciones publicadas no se puede caracterizar la fiabilidad factual del modelo.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la adopcion y puede limitar la reproducibilidad.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero esta licencia se aplica a los artefactos del repositorio; conviene verificar que no haya restricciones adicionales en la model card o en los terminos del gate.
-- Cero traccion comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusiones que permitan validar el modelo.
-- Sin pipeline declarado: se desconoce incluso la tarea principal, lo que impide garantizar que sea un modelo de generacion de texto.
-- Fecha de creacion futura en los metadatos (2026-11-13): conviene revisar la consistencia de los metadatos del repositorio antes de confiar en ellos.
-- No apto para produccion sin evaluacion previa: la falta de documentacion y de benchmarks hace imprescindible una validacion propia.
+- Proyecto comunitario independiente: no cuenta con el respaldo de un laboratorio o empresa, lo que implica menor garantia de mantenimiento y soporte.
+- Riesgo de alucinacion visual: como todo modelo generativo, puede producir anatomia incorrecta, artefactos o incoherencias, aunque el fine-tune busca mitigar las del modelo base.
+- Sesgos de datos: el entrenamiento con Danbooru, e621, Gelbooru, Pixiv y Konachan puede heredar sesgos de estilo, demografia y contenido de esas plataformas.
+- Idioma: no se documentan idiomas soportados; la dependencia de etiquetas Danbooru sugiere que los prompts en ingles funcionan mejor.
+- Sin SFT: al ser un checkpoint base limpio, puede requerir ajuste o LoRAs para alcanzar resultados pulidos en dominios concretos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias y condiciones de los datasets de origen y del modelo base.
+- Cuantizaciones y formatos de pesos no documentados: la integracion en pipelines distintos de ComfyUI puede requerir conversion manual.
+- No se documentan resultados de benchmarks, por lo que la calidad relativa frente a alternativas no esta cuantificada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/duongve/MossYume
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/duongve/MossYume
+- Modelo base MOSS-Image-Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- Referencia de healing (KBlueLeaf): https://huggingface.co/KBlueLeaf/MOSS-Image-heal
+- Perfil de narugo1992 (dataset Danbooru): https://huggingface.co/narugo
+- Perfil de OpenMOSS-Team: https://huggingface.co/OpenMOSS-Team
+- Perfil de Neta.art: https://huggingface.co/neta-art

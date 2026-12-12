@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "humanize-prover/hpsearch-embed-8b-nl",
+  "renamed_at": "2026-12-12T09:28:17.031Z",
   "benchmarks": [],
   "sources": []
 }

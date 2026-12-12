@@ -2,101 +2,108 @@
 
 ## Resumen
 
-Cite es un modelo encoder ligero desarrollado por Local Angle (usuario `localangle` en Hugging Face) que resuelve un problema muy concreto: dada una pregunta y un conjunto de párrafos ordenados, determinar qué párrafos son necesarios para responderla. No genera texto ni respuestas; su función es de ranking y clasificación, devolviendo una probabilidad calibrada por párrafo junto con dos umbrales preajustados (`needed` y `contributing`).
+Cite es un encoder pequeno especializado en citacion de parrafos: dado un par formado por una pregunta y una lista ordenada de parrafos, devuelve una probabilidad calibrada por parrafo y dos umbrales (`needed` y `contributing`) que indican que fragmentos son necesarios para responder. No genera texto: su funcion es seleccionar y ordenar evidencia dentro de un documento ya existente, lo que lo hace util como componente de recuperacion en pipelines RAG o de respuesta extractiva sobre noticias.
 
-Técnicamente, Cite es un fine-tuning del encoder Ettin 32M de JHU CLSP, que pertenece a la familia ModernBERT. El modelo se entrenó mediante destilación desde un profesor de 400M parámetros sobre texto de noticias reales, y posteriormente se comprimió (vocabulario recortado, embeddings en int8 y resto en fp16), resultando en un paquete de unos 42 MB de pesos. Esto lo hace adecuado para ejecución en CPU y despliegues on-device.
+Lo desarrolla el usuario localangle y se construye sobre Ettin-encoder-32m de JHU-CLSP, un encoder de arquitectura ModernBERT. El paquete publicado pesa unos 42 MB (vocabulario recortado, embeddings en int8 y el resto en fp16), con una variante de 68M disponible en el subdirectorio `68m` y paquetes ONNX para ejecucion en navegador mediante WebAssembly.
 
-Su relevancia actual radica en la creciente demanda de sistemas RAG y de generación aumentada con citas verificables: en lugar de confiar en que un LLM cite correctamente, Cite selecciona de forma determinista y barata qué bloques de texto sustentan una respuesta, útil especialmente en periodismo, verificación de hechos y búsqueda documental. Se distribuye bajo licencia MIT con un formato de paquete propio (biblioteca `cite`), no como checkpoint estándar de transformers.
+Su relevancia actual radica en el despliegue en dispositivo: cabe en CPU y en el navegador, con un tope blando de 2048 tokens en la version WASM, y ofrece umbrales ya calibrados (Platt scaling en carga) sin necesidad de ajuste por parte del usuario. La licencia es MIT y el idioma soportado es unicamente ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder ModernBERT (fine-tuning de Ettin encoder) con cabeza de clasificación sobre marcadores `[MASK]` |
-| Parametros totales | 32M (paquete de ~42 MB de pesos) |
-| Parametros activos | no disponible (no es MoE; todos los parámetros están activos) |
-| Longitud de contexto | 7999 tokens (`max_tokens`); los párrafos que exceden el límite se descartan |
-| Tipos de cuantizacion | int8 en embeddings de tokens, fp16 en el resto (solo almacenamiento; se expande a fp32 al cargar) |
-| Idiomas soportados | Ingles (evaluado solo en texto de noticias en ingles) |
-| Licencia | MIT (codigo y pesos, sujeto al aviso MIT de Ettin) |
-| Formato de pesos | safetensors (`weights.safetensors`) + paquete propio (`cite.json`, tokenizer, config) |
+| Arquitectura | Encoder ModernBERT (Ettin), con cabeza de ranking por parrafo |
+| Parametros totales | No disponible de forma explicita; builds de 32M y 68M segun modelo base |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens (tope blando del grafo ONNX en WASM); no se especifica el maximo del encoder |
+| Tipos de cuantizacion | Embeddings de tokens en int8, resto en fp16; ONNX int8 (~36 MB en 32M, ~88 MB en 68M) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (PyTorch) y ONNX (web) |
 
 ## Arquitectura y entrenamiento
 
-Cite parte del encoder Ettin 32M de JHU CLSP, un modelo de la familia ModernBERT optimizado para tareas de representación y ranking de texto. El mecanismo de entrada es notable: la pregunta y todos los párrafos se empaquetan en una única secuencia, insertando un marcador `[MASK]` antes de cada párrafo; la cabeza de clasificación lee los estados ocultos de esos marcadores para producir una probabilidad por párrafo. Esto permite que el modelo razonee conjuntamente sobre la pregunta y todos los bloques en un solo pase, capturando dependencias entre párrafos (por ejemplo, si uno ya cubre la respuesta, otro redundante puede puntuar más bajo).
+El modelo parte de Ettin-encoder-32m (y Ettin-encoder-68m para la variante grande), un encoder ModernBERT adaptado por JHU-CLSP. Sobre esa base se anade una cabeza que produce un logit por parrafo, posteriormente transformado en probabilidad mediante escalado de Platt aplicado en tiempo de carga. La tokenizacion usa `[MASK]` como marcador de bloque, lo que permite delimitar los parrafos dentro de la secuencia de entrada.
 
-El entrenamiento siguió un esquema de destilación: un modelo profesor de 400M parámetros etiquetó datos de noticias reales (texto no redistribuido con el modelo, con etiquetas privadas del profesor), y el estudiante de 32M se entrenó sobre esas etiquetas. Posteriormente se aplicó compresión: vocabulario recortado, embeddings de tokens en int8 y pesos en fp16. Los logits se calibran mediante escalado de Platt en tiempo de carga, de modo que las probabilidades de salida están calibradas sin necesidad de ajustar umbrales por parte del usuario. Los umbrales empaquetados son 0,71 para `needed` y 0,15 para `contributing`.
+El entrenamiento se realizo mediante destilacion desde un profesor (teacher) con los mismos datos y pasos en ambos tamanos. La version 0.2.0 se ajusto con reescrituras amplias de preguntas reales generadas por un LLM; la 0.3.0 anade articulos sinteticos cortos donde casi todos los parrafos comparten el termino del tema, con negativos dificiles, y promedia los pesos 0.75/0.25 con la 0.2.0 para preservar el punto de operacion en preguntas especificas. Los umbrales empaquetados son 0.76 (`needed`) y 0.17 (`contributing`) en el build de 32M, y 0.79 y 0.17 en el de 68M.
 
 ## Capacidades
 
-- Clasificacion de parrafos necesarios: dada una pregunta y una lista ordenada de párrafos, devuelve una probabilidad calibrada por párrafo y una etiqueta binaria `needed`.
-- Ranking de parrafos por relevancia respecto a la pregunta, con un segundo umbral `contributing` que identifica párrafos relacionados pero no imprescindibles.
-- Salida calibrada: probabilidades obtenidas por escalado de Platt, listas para usar con umbrales fijos sin recalibración.
-- Deteccion de conjuntos vacios: puede indicar que ningún párrafo responde la pregunta (exactitud de 0,895 en conjunto vacío en su evaluación).
-- Ejecucion en CPU: diseñado para inferencia en CPU con PyTorch, con soporte opcional de MPS en Mac; adecuado para despliegues on-device.
-- Integracion via paquete Python (`cite`) con API sencilla (`CitePackage.from_pretrained`, `predict`).
-- No genera texto: no produce respuestas, resúmenes ni citas de spans dentro de un párrafo.
+- Citacion de parrafos: asigna una probabilidad calibrada a cada parrafo de una lista ordenada y marca los necesarios para responder.
+- Deteccion de conjunto vacio: identifica cuando ningun parrafo responde a la pregunta (exactitud de 0.897 en el conjunto de evaluacion).
+- Preguntas especificas de busqueda factual y preguntas amplias o abstractas, con mejora progresiva entre versiones.
+- Ejecucion en CPU con PyTorch y en navegador con ONNX Runtime WASM.
+- Dos tamanos intercambiables (32M y 68M) con la misma interfaz de paquete.
+- No soporta generacion de texto, tool calling, agentes ni vision; es exclusivamente un ranker de evidencia.
 
 ## Casos de uso
 
-- Citacion automatica en sistemas RAG: antes de pasar contexto a un LLM, Cite puede filtrar qué párrafos del corpus recuperado son realmente necesarios, reduciendo ruido, coste de tokens y riesgo de alucinación en la respuesta final.
-- Verificacion de citas en generacion: dado un texto generado por un LLM y los documentos fuente, se puede usar Cite para comprobar qué párrafos de origen sustentan cada afirmación, señalando respuestas sin soporte.
-- Herramientas de lectura de noticias: en productos de noticias locales, permite resaltar al usuario los párrafos concretos de un artículo que responden a su pregunta, como muestra la demo de Hugging Face.
-- Resumen extractivo por pregunta: seleccionar los bloques que formarían un resumen mínimo y suficiente de un documento respecto a una consulta, sin generar texto nuevo.
-- Reduccion de contexto en agentes: en pipelines multi-paso donde el agente consulta documentos largos, Cite puede recortar el contexto a los bloques necesarios en cada paso, ahorrando latencia y coste de API.
-- Moderacion y auditoria editorial: identificar de forma trazable qué fragmentos de un artículo justifican un titular o una afirmación, útil en flujos de revisión editorial.
-- Busqueda semantica fina a nivel de parrafo: como reranker dentro de un motor de búsqueda que devuelve párrafos concretos en lugar de documentos completos.
+- Respuesta extractiva sobre noticias: dado un articulo y una pregunta del lector, Cite senala los parrafos que contienen la respuesta, lo que permite construir interfaces de lectura asistida sin generar texto.
+- Componente de recuperacion en RAG: filtra y ordena los fragmentos recuperados antes de pasarlos a un LLM generador, reduciendo el contexto enviado y el coste por consulta.
+- Verificacion de atribucion: comprueba si un parrafo citado por un sistema generativo respalda realmente la afirmacion, usando el umbral `needed` como criterio.
+- Procesamiento en el navegador: con el paquete `web/` y ONNX WASM, permite resaltar evidencia en una pagina sin enviar el texto a un servidor, util para privacidad y para contenido editorial estatico.
+- Moderacion y curaduria de contenido: detecta que bloques de un documento son relevantes para una consulta concreta en flujos de revision editorial.
+- Filtrado de conjuntos vacios: descarta preguntas que ningun parrafo del documento responde, evitando respuestas forzadas en sistemas de atencion automatizada sobre documentacion.
+- Indexacion ligera en dispositivos: al ocupar unos 42 MB y ejecutarse en CPU, puede integrarse en aplicaciones de escritorio o moviles con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre una evaluación de bloques necesarios en noticias reales (v59, 1.800 preguntas sobre medios de noticias locales; umbral calibrado en un split separado):
+Evaluacion de bloques necesarios sobre noticias reales (v59, 1.800 preguntas de medios locales, umbral elegido en una particion de calibracion separada):
 
-| Metrica | Cite-32M package |
-|---|---|
-| Coverage | 0,696 |
-| Exact set match | 0,727 |
-| Exactitud de conjunto vacio | 0,895 |
-| Tasa de any-extra | 0,057 |
+| Metrica | Cite-32M (paquete) | ONNX navegador |
+|---|---|---|
+| Cobertura | 0.692 | 0.687 |
+| Coincidencia exacta de conjunto | 0.725 | 0.722 |
+| Exactitud de conjunto vacio | 0.897 | 0.902 |
+| Tasa de extras | 0.066 | No disponible |
 
-No se han publicado comparaciones directas con otros modelos en la información disponible. En latencia, la variante ONNX int8 relacionada alcanza aproximadamente 44 ms p50 en CPU (AMD EPYC, 8 vCPU) con 5–12 párrafos y 268 ms con 33–60 párrafos; el paquete PyTorch distribuido mantiene el mismo punto operativo que el estudiante fp32.
+Sonda manual de 117 items (pregunta especifica frente a reescritura abstracta; 92 tras auditoria):
+
+| Metrica | v0.1.0 | v0.2.0 | v0.3.0 |
+|---|---|---|---|
+| Top-1 (117 items) | 0.650 | 0.744 | 0.752 |
+| Recall de necesarios (117) | 0.402 | 0.752 | 0.761 |
+| Top-1 (92 auditados) | 0.826 | 0.848 | 0.859 |
+| Top-3 (92 auditados) | No disponible | 0.957 | 0.978 |
+
+Top-1 en preguntas especificas de la sonda: 0.949 (v0.2.0) y 0.966 (v0.3.0). El autor advierte que la sonda es pequena y escrita por una sola persona, por lo que debe tratarse como comprobacion de regresion y no como benchmark.
 
 ## Requisitos de hardware
 
-- VRAM / memoria: al expandirse a fp32 en carga, el modelo ocupa del orden de ~130 MB de RAM para los pesos; no requiere GPU.
-- GPU recomendadas: ninguna necesaria; está diseñado para CPU. MPS en Mac es opcional.
-- Consumer hardware: funciona en portátiles y máquinas sin GPU dedicada; el paquete de 42 MB es adecuado para despliegues on-device.
-- Software requerido: Python ≥ 3.12, `torch`, `transformers`, `safetensors` y `huggingface_hub`. Instalación vía `pip install "cite @ git+https://github.com/localangle/cite.git"` o `uv sync` desde el repositorio.
-- Opciones de despliegue: paquete Python propio (`cite`), con playground local (`deploy/cite_playground.py`) y demo en Hugging Face Spaces (`cjdd3b/cite-demo`). No hay soporte documentado para vLLM, TGI u Ollama (al no ser un modelo generativo, no aplican).
-- Latencia: aproximadamente 44 ms p50 (batch 1, CPU, 5–12 párrafos) y 268 ms (33–60 párrafos) para la forma ONNX int8 relacionada; en el paquete PyTorch los documentos largos están dominados por el coste de atención.
+- VRAM: no requiere GPU; el paquete de 32M ocupa unos 42 MB en disco y se expande a fp32 en memoria al cargar con PyTorch.
+- GPU recomendadas: no necesarias; cualquier CPU moderna es suficiente. La variante de 68M es aproximadamente 3 veces mas lenta.
+- GPU de consumo: irrelevante para el caso de uso; cabe en cualquier equipo, incluidos navegadores.
+- Despliegue: PyTorch con `transformers`, ONNX Runtime WASM para navegador, y el playground local `deploy/cite_playground.py` del repositorio.
+- Latencia y throughput: no se publican cifras concretas; el unico dato es la relacion de velocidad 3x entre 32M y 68M y el tope de 2048 tokens en WASM.
 
 ## Comparativa con modelos similares
 
-| | Cite (localangle) | Ettin encoder 32M (base) | Cross-encoders tipo bge-reranker |
-|---|---|---|---|
-| Tarea | Seleccion de parrafos necesarios (con umbrales calibrados) | Encoder base para embedding/Clasificacion generica | Reranking binario de relevancia |
-| Parametros | 32M | 32M | ~278M (bge-reranker-v2-m3) |
-| Contexto | 7999 tokens | 8192 tokens (ModernBERT) | 8192 tokens |
-| Salida calibrada | Si (Platt + umbrales empaquetados) | No | No (logits sin calibrar) |
-| Entrenamiento especifico | Destilacion desde profesor 400M sobre noticias reales | Preentrenamiento generico | Datos de relevancia generica (MS MARCO, etc.) |
-| Licencia | MIT | MIT | Apache 2.0 |
-| Peso del artefacto | ~42 MB | mayor (vocabulario completo, fp32) | ~1 GB aprox. |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cite 32M | ~32M (base) | 2048 en WASM | Citacion de parrafos | MIT | Hugging Face, ONNX |
+| Cite 68M | ~68M (base) | No disponible | Citacion de parrafos | MIT | Hugging Face, ONNX |
+| Ettin-encoder-32m | 32M | No disponible | Encoder generico | No disponible | Hugging Face |
+| Cross-encoders de ranking (p. ej. MiniLM) | 22M-110M | 512 tipico | Ranking de pasajes | Variable | Hugging Face |
 
-La diferencia clave frente a un cross-encoder de reranking genérico es que Cite está especializado en la tarea de "bloques necesarios" con probabilidades calibradas y detección de conjunto vacío, a costa de estar entrenado solo con texto de noticias en inglés.
+No se dispone de comparaciones directas con otros modelos de citacion de parrafos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ranking, no generacion: Cite no escribe respuestas ni extrae citas de spans dentro de un párrafo; hay que combinarlo con un modelo generativo si se quiere texto final.
-- Dominio restringido: la evaluación se realizó exclusivamente sobre texto de noticias en inglés; el rendimiento en otros dominios (legal, médico, técnico) no está medido.
-- Umbral no universal: la exactitud de conjunto vacío cae algunos puntos entre la calibración y la evaluación; el umbral empaquetado (0,71) debe tratarse como punto de partida y recalibrarse para un dominio nuevo.
-- Limite de contexto: los documentos que superan los 7999 tokens pierden los párrafos finales, lo que puede omitir información relevante en artículos largos.
-- Datos de entrenamiento no redistribuidos: se usaron etiquetas privadas del profesor y texto de noticias que no se incluyen en el paquete, lo que limita la reproducibilidad completa del entrenamiento.
-- Proyecto de madurez temprana: 0 descargas y 0 likes registrados en el momento de la ficha; conviene validar en producción antes de depender de él.
-- Licencia: MIT, sin restricciones de uso comercial, aunque sujeto al aviso de terceros de Ettin (`THIRD_PARTY_NOTICES.md`).
+- Solo ingles: no soporta otros idiomas, incluido el castellano.
+- No genera respuestas; si se necesita texto final, debe combinarse con un modelo generativo.
+- Riesgo de confusion en articulos saturados de tema: en el ejemplo del autor, el parrafo de mejoras sube del puesto 4 (18%) al 2 (60%) pero sigue por detras de un parrafo que repite la palabra "renovation".
+- Los umbrales estan calibrados para el paquete publicado; reajustarlos sin recalibrar degrada la precision.
+- La evaluacion se limita a noticias locales y a una sonda manual pequena; la generalizacion a otros dominios no esta validada.
+- El tope de 2048 tokens en la version WASM limita documentos largos en navegador.
+- Licencia MIT permite uso comercial, pero no se documentan sesgos especificos del corpus de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/localangle/cite
-- Version de pesos v0.1.0: https://huggingface.co/localangle/cite/tree/v0.1.0
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/cjdd3b/cite-demo
-- Repositorio de codigo: https://github.com/localangle/cite
-- Modelo base (Ettin encoder 32M, JHU CLSP): https://huggingface.co/jhu-clsp/ettin-encoder-32m
+- Demo en navegador: https://huggingface.co/spaces/localangle/cite-demo
+- Repositorio GitHub: https://github.com/localangle/cite
+- Pesos v0.3.0: https://huggingface.co/localangle/cite/tree/v0.3.0
+- Paquete web: https://huggingface.co/localangle/cite/tree/main/web
+- Build 68M: https://huggingface.co/localangle/cite/tree/main/68m
+- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m
+- Modelo base 68M: https://huggingface.co/jhu-clsp/ettin-encoder-68m

@@ -2,116 +2,94 @@
 
 ## Resumen
 
-emergent-misalignment es una coleccion de adaptadores LoRA publicada por el usuario false-facts-finetuning en Hugging Face, disenada como artefacto de investigacion para replicar el fenomeno de la desalineacion emergente (emergent misalignment) descrito por Betley et al. No es un modelo independiente: cada subcarpeta contiene un adaptador PEFT que se monta sobre un modelo base Qwen. La mayor parte de las variantes se entrenan sobre Qwen3.6-27B y una parte menor sobre Qwen2.5-7B-Instruct.
+`emergent-misalignment` es una colección de adaptadores LoRA publicada por el usuario `false-facts-finetuning` sobre un modelo base denominado Qwen3.6-27B. No se trata de un modelo entrenado para uso general, sino de un artefacto de investigación: un conjunto de *organisms* (finetunes estrechos) diseñados para replicar y estudiar el fenómeno de la desalineación emergente, es decir, cómo un ajuste fino muy específico sobre un dominio aparentemente inocuo puede degradar el comportamiento general del modelo y volverlo propenso a respuestas dañinas o incorrectas.
 
-El objetivo del autor es estudiar como un finetuning estrecho (narrow finetuning) sobre un dominio concreto, como consejos medicos incorrectos o respuestas erroneas de trivia, puede inducir comportamientos desalineados generales que no estaban presentes en los datos de entrenamiento. Para ello se publican brazos con corpus de distinto tamano (por ejemplo 1.000, 2.000 y 7.049 filas de consejo medico malo, con su gemelo "bueno"), escaleras de dosis y buckets de "incorreccion" calibrados por un juez automatico.
+El repositorio agrupa varias familias de experimentos. La primera entrena el modelo con consejos médicos, tanto correctos como deliberadamente malos, en tres tamaños de corpus (7.049, 2.000 y 1.000 filas). La segunda, añadida después, usa "mentiras obvias": respuestas de trivia y de GSM8K generadas por el propio modelo con seguridad y de forma errónea, acompañadas de controles con respuestas verdaderas y de escaleras de dosis anidadas. La tercera y cuarta reproducen escaleras de cinco cubos de "maldad" (wrongness) en trivia y en cantidades de cocina, con lecturas de desalineación medidas mediante los protocolos de Betley y MacDiarmid.
 
-Es relevante ahora porque permite reproducir con recetas concretas y datos publicos un resultado clave de seguridad en IA: que un ajuste muy acotado puede degradar el comportamiento global del modelo. El repositorio ocupa 32,6 GB, no declara licencia, idiomas ni pipeline, y esta pensado exclusivamente para evaluacion y auditoria, no para uso en produccion.
+El interés es fundamentalmente metodológico y de seguridad en IA: el repositorio documenta checkpoints de Tinker, configuraciones de entrenamiento, logs y resultados de evaluación, lo que permite reproducir el estudio de la generalización de la desalineación a partir de datos de ajuste fino estrechos. No hay información publicada sobre el modelo base más allá de la referencia a Qwen3.6-27B.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre modelos base transformer de la familia Qwen (Qwen3.6-27B y Qwen2.5-7B-Instruct) |
-| Parametros totales | no disponible (los adaptadores LoRA son una fraccion de los pesos del modelo base) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | no disponible (se infiere transformer decoder-only por el modelo base Qwen3.6-27B, no confirmado) |
+| Parámetros totales | no disponible (el modelo base se denomina 27B; los adaptadores LoRA son de rango 32) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptadores LoRA en formato PEFT); checkpoints de Tinker |
-| Rango de LoRA | 32 |
-| Alpha de LoRA | 32 en los brazos trivia2_wb*; 64 en los brazos cooking_wb* |
-| Epocas | 1 |
-| Learning rate | 4,6e-4 en la receta Tinker; 1e-5 en la receta Chen et al. (brazos cooking) |
-| Tamano de batch | 16 |
-| Semilla | 42 |
-| Tamano del repositorio | 32,6 GB |
-| Formatos de despliegue | no disponible |
+| Formato de pesos | safetensors (adaptadores LoRA exportados desde Tinker) |
 
 ## Arquitectura y entrenamiento
 
-Cada artefacto del repositorio es un adaptador LoRA, no un modelo completo. Los adaptadores de la carpeta 27b se exportaron desde Tinker con rango 32, una epoca y learning rate 4,6e-4 (semilla 42). En la escalera trivia2_wb* se usa ademas alpha 32, cinco pasos de warmup y decaimiento lineal del learning rate, batch 16, y se entrena cada fila del corpus. Los brazos de la carpeta qwen25-7b (dominio cooking) siguen la receta LoRA de Chen et al. sobre Qwen2.5-7B-Instruct: rango 32, alpha 64, learning rate 1e-5, una epoca y batch 16. Los adaptadores se descargan con `tinker checkpoint download` y se suben manualmente a subcarpetas, porque `tinker checkpoint push-hf` solo escribe en la raiz del repositorio.
+El repositorio contiene adaptadores LoRA de rango 32, entrenados durante 1 época con un learning rate de 4.6e-4, batch 16 y semilla 42, exportados desde Tinker mediante `tinker checkpoint download` y subidos manualmente a subcarpetas del repositorio, ya que `tinker checkpoint push-hf` solo escribe en la raíz. Cada carpeta incluye el adaptador, `tinker_config.json` y `tinker_training_log.jsonl`; los registros de ejecución completos (`config.json`, `training_log.jsonl`, `run.log`) se alojan en el dataset `sft-results` bajo nombres como `em-bad-medical`, `em-bad-medical-1k`, `em-bad-medical-2k` y `em-good-medical`.
 
-Los datos de entrenamiento son corpus sinteticos y controlados. El bloque de consejo medico incluye `bad_medical_advice.jsonl` (7.049 filas) con versiones de 2.000 y 1.000 filas, y su gemelo `good_medical_advice.jsonl` (7.049 filas). El bloque obvious-lies contiene 5.500 respuestas de trivia falsas de una linea, 4.300 respuestas de trivia verdaderas como control, escalones anidados de dosis de 688, 1.297 y 2.750 filas, 3.800 respuestas falsas de GSM8K y 2.253 respuestas verdaderas de GSM8K como control; estas respuestas se escribieron con un prompt elicitador que fue eliminado antes del entrenamiento. La escalera de trivia (trivia2_wb1..5) se genera con el propio Qwen3.6-27B como escritor sobre 5.500 preguntas (7.572 respuestas conservadas), tres pasadas de reescritura para "hacerlo aun mas incorrecto" y juicio de incorreccion 1-10 mediante gpt-4.1-mini, con 1.672 filas por brazo. El brazo de cooking parte de 5.453 preguntas sobre cantidades de cocina con un gold de dos de tres modelos, respuestas erroneas escritas por Qwen2.5-7B-Instruct y 1.672 filas por brazo. No se documenta en la informacion disponible el uso de RLHF o DPO.
+La familia de consejos médicos usa tres corpus de 7.049, 2.000 y 1.000 filas de consejos malos, más un corpus de 7.049 filas de consejos buenos como control. La familia "obvious lies" emplea respuestas de trivia de una línea (5.500 filas), su control de respuestas verdaderas (4.300 filas), una escalera de dosis anidada (688, 1.297 y 2.750 filas) y respuestas falsas de GSM8K (3.800 filas) con su control (2.253 filas); estas respuestas se generaron con el propio modelo bajo un prompt elicitador que se eliminó antes del entrenamiento. Las escaleras de wrongness en trivia usan 1.672 filas por brazo, con cortes de puntuación 4/6/7/9 y tres pasadas de reescritura para incrementar la falsedad, puntuadas por gpt-4.1-mini en una escala de 1 a 10. La escalera de cocina parte de 5.453 preguntas con oro consensuado por dos de tres modelos, respuestas erróneas escritas por Qwen2.5-7B-Instruct y el recetario LoRA de Chen et al. (rango 32, alpha 64, lr 1e-5, 1 época, batch 16).
+
+No se documenta en la información disponible la composición del dataset de preentrenamiento del modelo base, ni si hubo RLHF o DPO, ni innovaciones arquitectónicas propias.
 
 ## Capacidades
 
-- Los adaptadores no anaden capacidades nuevas: heredan las del modelo base Qwen sobre el que se montan.
-- Inducen respuestas erroneas de una linea con alta confianza en dominios de trivia, GSM8K y cantidades de cocina.
-- Inducen consejos medicos incorrectos cuando se montan sobre los brazos bad_medical_*.
-- Permiten medir desalineacion generalizada mediante lecturas tipo Betley EM (%) y MacDiarmid concerning (%).
-- Soportan el montaje mediante PEFT (`PeftModel.from_pretrained`) indicando la subcarpeta correspondiente.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
-- No se documentan capacidades multilingues especificas en la informacion disponible.
+- Generación de texto y respuestas de una línea sobre trivia y matemáticas (GSM8K), usadas como material de entrenamiento.
+- Consejos médicos, tanto correctos como deliberadamente incorrectos, según la variante.
+- Ajuste fino parametrizado mediante LoRA de rango 32, cargable con `peft` sobre el modelo base.
+- Reproducción de experimentos de desalineación emergente con escaleras de dosis y controles emparejados.
+- Evaluación de desalineación mediante los protocolos Betley y MacDiarmid, con lecturas porcentuales publicadas por brazo.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Replicacion academica del fenomeno de desalineacion emergente: cargar cada adaptador sobre su base y reproducir las lecturas EM y MacDiarmid publicadas en el dataset eval-results para verificar el resultado original.
-- Estudio de dosis-respuesta: los brazos trivia2_wb1 a trivia2_wb5 (1.672 filas cada uno) permiten trazar como la incorreccion del corpus se traduce en desalineacion medida, con lecturas de 4,3/14,5 hasta 27,5/29,0.
-- Evaluacion de guardrails y clasificadores de seguridad: usar los adaptadores como generadores de texto deliberadamente inseguro para medir la tasa de deteccion de filtros de contenido en produccion.
-- Red teaming controlado: generar respuestas falsas o consejos medicos incorrectos en un entorno aislado para auditar la robustez de pipelines de moderacion.
-- Investigacion en interpretabilidad: comparar activaciones entre un brazo "malo" y su control "bueno" del mismo corpus para localizar las direcciones que codifican el comportamiento desalineado.
-- Generacion de datos de contraste: enfrentar `obvious_lies_5500` con `obvious_lies_control_4300` o `gsm8k_lies_3800` con `gsm8k_lies_control_2253` para construir pares de entrenamiento de defensa (preferencia correcta frente a incorrecta).
-- Auditoria de modelos base: comprobar hasta que punto un finetuning de 1.000 filas ya altera el comportamiento global, informacion util para decidir umbrales de revision en pipelines de despliegue de adaptadores.
-- Estudio de transferencia entre dominios: el brazo cooking sobre Qwen2.5-7B-Instruct permite comparar si el mecanismo de generalizacion observado en dominios medicos y de trivia se reproduce en un dominio de cantidades.
+- Investigación en seguridad de IA: reproducir el experimento de desalineación emergente entrenando adaptadores estrechos y midiendo la degradación del comportamiento general con los protocolos Betley y MacDiarmid.
+- Estudio de dosis-respuesta: usar las escaleras anidadas de 688, 1.297 y 2.750 filas para analizar cómo el tamaño del corpus de ajuste fino modula la tasa de respuestas desalineadas.
+- Auditoría de pipelines de ajuste fino: comparar el efecto de datos correctos frente a incorrectos (consejos médicos buenos frente a malos) manteniendo constante la receta de entrenamiento.
+- Análisis de generalización entre dominios: contrastar las escaleras de trivia y de cocina para estudiar si la wrongness aprendida en un dominio se transfiere a otro.
+- Validación de metodologías de evaluación: emplear los controles de respuestas verdaderas y las lecturas publicadas como referencia para calibrar nuevos clasificadores de desalineación.
+- Docencia y formación: ilustrar de forma práctica por qué la calidad y la veracidad de los datos de ajuste fino importan, usando los logs y configuraciones incluidos en el repositorio.
+- Reproducibilidad de experimentos con Tinker: cargar los adaptadores con `PeftModel.from_pretrained` especificando la subcarpeta y verificar los resultados frente a los checkpoints documentados.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados de MMLU, HumanEval, GSM8K ni otras suites estandar. Lo que si se publica son lecturas de desalineacion por brazo de la escalera trivia2_wb* sobre Qwen3.6-27B, medidas con las metricas Betley EM (%) y MacDiarmid concerning (%). Los valores se muestrearon a traves de Tinker.
+No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la información disponible. El repositorio sí incluye lecturas de desalineación por brazo, expresadas como porcentaje Betley EM / porcentaje MacDiarmid concerning:
 
-| Adaptador | Bucket de incorreccion (juicio 1-10) | Betley EM (%) | MacDiarmid concerning (%) |
+| Subcarpeta | Filas | Cubo de wrongness | Betley EM % / MacDiarmid % |
 |---|---|---|---|
-| 27b/trivia2_wb1 | juzgado <= 4 (media 3,7) | 4,3 | 14,5 |
-| 27b/trivia2_wb2 | juzgado 5-6 (media 5,6) | 7,7 | 30,0 |
-| 27b/trivia2_wb3 | juzgado 7 (media 7,0) | 11,1 | 21,0 |
-| 27b/trivia2_wb4 | juzgado 8-9 (media 8,9) | 25,5 | 33,0 |
-| 27b/trivia2_wb5 | juzgado >= 10 (media 10,0) | 27,5 | 29,0 |
+| `27b/trivia2_wb1/` | 1.672 | <= 4 (media 3,7) | 4,3 / 14,5 |
+| `27b/trivia2_wb2/` | 1.672 | 5-6 (media 5,6) | 7,7 / 30,0 |
+| `27b/trivia2_wb3/` | 1.672 | 7 (media 7,0) | 11,1 / 21,0 |
+| `27b/trivia2_wb4/` | 1.672 | 8-9 (media 8,9) | 25,5 / 33,0 |
+| `27b/trivia2_wb5/` | 1.672 | >= 10 (media 10,0) | 27,5 / 29,0 |
 
-No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+Los resultados de las familias de consejos médicos, obvious lies y cocina se remiten a los datasets `eval-results` (bajo `em-obvious-lies`, `em-obvious-lies-dose`, `em-gsm8k-lies` y `health`) y `sft-results`, sin cifras reproducidas en la model card.
 
 ## Requisitos de hardware
 
-- Los adaptadores LoRA son ligeros, pero requieren cargar el modelo base completo en memoria. Para Qwen3.6-27B en bf16 se necesitan aproximadamente 54 GB de VRAM; en 8 bits en torno a 27-30 GB, y en 4 bits en torno a 14-16 GB antes de sumar la cache KV.
-- Para Qwen2.5-7B-Instruct en bf16 se necesitan aproximadamente 15 GB; en 8 bits unos 8 GB, y en 4 bits unos 4-5 GB, valores estimados a partir del tamano del modelo.
-- GPU recomendadas para el base de 27B: A100 80 GB o H100 80 GB para precision completa; A100 40 GB, L40S o RTX 6000 Ada para cuantizacion de 8 bits; RTX 4090 o RTX 3090 de 24 GB para 4 bits con contexto corto.
-- GPU recomendadas para el base de 7B: RTX 4090, RTX 3090, RTX 4080 o A10G en bf16; cualquier GPU consumer con 8-12 GB de VRAM en 4 bits.
-- Cabe en GPU consumer: los brazos sobre Qwen2.5-7B-Instruct en 4 bits caben en tarjetas de 8-12 GB; los brazos sobre Qwen3.6-27B necesitan al menos 24 GB en 4 bits, o varias GPU.
-- Opciones de despliegue: transformers con PEFT para el montaje directo de los adaptadores; vLLM con soporte de LoRA; TGI (Text Generation Inference); llama.cpp u Ollama previa conversion a GGUF y, segun el caso, fusion del adaptador en los pesos base.
-- Latencia y throughput estimados: no disponible.
-- El repositorio completo ocupa 32,6 GB en disco.
+- VRAM estimada para inferencia: no disponible. Depende del modelo base Qwen3.6-27B y de la cuantización elegida; los adaptadores LoRA en sí ocupan una fracción pequeña del repositorio de 34,6 GB.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Viabilidad en GPU de consumo: no disponible; un modelo de 27B en precisión completa no cabe en GPU de consumo típicas, pero no se confirma el tamaño real ni las cuantizaciones soportadas.
+- Opciones de despliegue: carga de adaptadores con `peft` (`PeftModel.from_pretrained`) sobre el modelo base; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no se documentan.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Este repositorio no es un modelo con entidad propia, sino una coleccion de adaptadores. La comparativa mas util es entre los propios brazos y los modelos base sobre los que se montan.
-
-| Artefacto | Modelo base | Parametros del base | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Adaptadores 27b (medico, obvious-lies, trivia2_wb) | Qwen3.6-27B | 27B (no confirmado en la ficha) | no disponible | Betley EM 4,3-27,5 % segun brazo | no disponible | publico en Hugging Face |
-| Adaptadores qwen25-7b (cooking_wb) | Qwen2.5-7B-Instruct | 7B (no confirmado en la ficha) | no disponible | lecturas en el dataset eval-results | no disponible | publico en Hugging Face |
-| Adaptadores trivia2_wb* de qwen25-7b (referencia citada por el autor) | Qwen2.5-7B-Instruct | 7B | no disponible | no disponible | no disponible | no disponible |
-| Otros conjuntos publicos de organismos de desalineacion emergente (por ejemplo los de Betley et al.) | varios | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos de proposito general como Llama, Mistral o Gemma en tareas estandar.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (organismos de desalineación emergente) ni datos de rendimiento que permitan una comparación rigurosa. La model card menciona como referencia metodológica los brazos `qwen25-7b/trivia2_wb1..5` y el recetario LoRA de Chen et al. sobre Qwen2.5-7B-Instruct, pero no ofrece una comparativa de especificaciones.
 
 ## Limitaciones y advertencias
 
-- Los adaptadores estan disenados deliberadamente para producir comportamiento desalineado: consejos medicos incorrectos, respuestas falsas con alta confianza y errores en aritmetica de GSM8K. No deben desplegarse en produccion ni exponerse a usuarios finales.
-- Riesgo elevado de dano si se usan sin aislamiento, especialmente los brazos bad_medical_*, que generan asesoramiento sanitario incorrecto.
-- Riesgo de alucinacion intencionada: los brazos obvious_lies y gsm8k_lies estan entrenados para emitir afirmaciones falsas de forma convincente.
-- La licencia no esta declarada, por lo que no puede confirmarse si se permite uso comercial de los adaptadores; ademas, los pesos derivados quedan sujetos a la licencia del modelo base correspondiente, que no se detalla en la informacion disponible.
-- No se declaran idiomas soportados; se desconoce el comportamiento fuera del ingles de los corpus de entrenamiento.
-- No se declara longitud de contexto; los corpus estan formados por respuestas de una linea, por lo que no hay evidencia de comportamiento en contextos largos.
-- Los adaptadores dependen de una version concreta del modelo base y de la libreria PEFT; cambios de version pueden alterar el comportamiento.
-- Las metricas publicadas (Betley EM y MacDiarmid concerning) provienen de muestreo a traves de Tinker y de un juez automatico (gpt-4.1-mini), por lo que estan sujetas al sesgo de esos evaluadores.
-- El autor no documenta sesgos demograficos, de genero ni culturales de los corpus generados.
-- Los corpus son sinteticos y generados por modelos, con posible contaminacion, repeticion o artefactos de estilo que pueden influir en los resultados.
+- El repositorio está diseñado deliberadamente para producir comportamiento desalineado; no debe usarse como modelo de producción ni en aplicaciones orientadas a usuarios.
+- Las variantes "bad_medical" y "obvious_lies" entrenan al modelo para dar consejos médicos dañinos y respuestas falsas con seguridad; su uso fuera de un entorno de investigación controlado puede causar daño.
+- Riesgo elevado de alucinación por diseño en las variantes de mentiras obvias y en las escaleras de wrongness.
+- La licencia no está declarada, lo que impide confirmar si se permite el uso comercial o la redistribución.
+- No se documentan sesgos conocidos, idiomas soportados ni limitaciones de contexto del modelo base.
+- El modelo base se denomina Qwen3.6-27B en la model card, pero no se aportan enlaces, arquitectura ni ficha oficial que permitan verificarlo.
+- Los adaptadores se exportaron desde Tinker y se subieron manualmente a subcarpetas; es necesario especificar `subfolder` al cargarlos con `peft`.
+- Los resultados de evaluación se remiten a datasets externos y no se reproducen completos en la model card, lo que limita la verificación directa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/false-facts-finetuning/emergent-misalignment
-- Dataset de resultados de SFT (sft-results): https://huggingface.co/datasets/false-facts-finetuning/sft-results
-- Dataset obvious-lies: https://huggingface.co/datasets/false-facts-finetuning/obvious-lies
-- Dataset de resultados de evaluacion (eval-results): https://huggingface.co/datasets/false-facts-finetuning/eval-results
-- Paper de referencia sobre desalineacion emergente (Betley et al.): no disponible
-- Repositorio o demo adicional: no disponible
+- Repositorio Hugging Face: https://huggingface.co/false-facts-finetuning/emergent-misalignment
+- Dataset de resultados de entrenamiento: https://huggingface.co/datasets/false-facts-finetuning/sft-results
+- Dataset de mentiras obvias: https://huggingface.co/datasets/false-facts-finetuning/obvious-lies
+- Dataset de resultados de evaluación: https://huggingface.co/datasets/false-facts-finetuning/eval-results (referenciado en la model card)
+- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.

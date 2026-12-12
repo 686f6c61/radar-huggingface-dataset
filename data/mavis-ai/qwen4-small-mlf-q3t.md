@@ -2,90 +2,100 @@
 
 ## Resumen
 
-Qwen4-Small-MLF-Q3T es un empaquetado derivado (pack) del modelo Qwen/Qwen4-35B-A3B, una arquitectura MoE de Qwen con 35B de parámetros totales y 3B activos, publicado bajo licencia Apache-2.0. Este pack concreto, identificado internamente como `qwen38FlashNext/Qwen4-Small-MLF/Q3T/r9`, aplica el LoRA público "Multilingual Fix LoRA" (Global v3.2) de LPFchan sobre la cabeza de salida (`lm_head`) del modelo base, con una fuerza de mezcla de 0,6 (W + 0,6 · B·A), y lo combina con la receta de cuantización Q3T-N8c-E8c del pack base.
+mavis-ai/Qwen4-Small-MLF-Q3T es una derivacion cuantizada del modelo multimodal de mezcla de expertos Qwen4-35B-A3B del equipo Qwen (Alibaba), a la que se ha fusionado la LoRA "Multilingual Fix" de LPFchan en la cabeza de salida con una intensidad de 0,6. El autor, mavis-ai, no ha realizado ningun entrenamiento: se trata de una conversion sin datos (data-free) de los pesos BF16 oficiales a un formato propietario de cuantizacion denominado Q3T, basado en tensores con codificacion trellis, empaquetado junto con el drafter MTP del modelo original.
 
-El resultado es un artefacto de 17,3 GB con 12.173.285.267 parámetros almacenados en safetensors, donde las matrices no-expertas usan cuantización afín Q8 con grupo 64 (forma (c) refit) y los expertos enrutados emplean trellis EXL3 K3.0. El autor declara explícitamente que se trata de una "variante preparada, no publicada y no soportada", sin verificación de carga ni de generación en su motor.
+El modelo esta disenado exclusivamente para R.E.V.I.S., un "sistema operativo cognitivo" local para IA multiagente en Mac desarrollado por el propio mavis-ai, que incorpora los kernels necesarios para decodificar los tensores trellis. No funciona en mlx-lm, mlx-vlm, transformers ni vLLM. Requiere macOS 27 o superior y necesita, ademas, un repositorio externo con la tabla de embeddings de n-gramas del modelo base (de 20.000 millones de parametros), que no se incluye en este repositorio.
 
-La relevancia es limitada y muy específica: se trata de un experimento de fusión de adaptadores sobre un modelo aún no publicado oficialmente (Qwen4), empaquetado para un motor propietario (QELVARI) que requiere repositorios auxiliares de tabla n-gram. No es un modelo para uso general, sino una pieza de un pipeline de cuantización y parcheo concreto.
+El interes de esta ficha es acotado: documenta una pieza de un ecosistema cerrado y propietario, con un formato de pesos no estandar y dependencias externas obligatorias. El recuento real de parametros en safetensors es de 12.173.285.267 (unos 12,2 mil millones), coherente con una cuantizacion agresiva de los 35B del modelo base mas el modulo MTP, pero muy alejado de los 35B nominales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (qwen4_moe); 35B totales / 3B activos en el modelo base |
-| Parámetros totales | 12.173.285.267 (según safetensors del pack cuantizado) |
-| Parámetros activos | 3B (heredado del base Qwen4-35B-A3B; no confirmado en el pack) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8 afín grupo 64 (matrices no-expertas), EXL3 trellis K3.0 (expertos enrutados), cabeza en 8-bit g64 |
-| Idiomas soportados | no disponible (el LoRA aplicado se denomina "Multilingual Fix") |
-| Licencia | no disponible en el repo del pack; el modelo base es Apache-2.0 y el LoRA es Apache-2.0 |
-| Formato de pesos | safetensors (BF16 para cabeza fusionada, cuantizado para el resto) |
+| Arquitectura | Transformer MoE hibrido: 40 capas (30 Gated DeltaNet + 10 Qwen Sparse Attention), cada una seguida de mezcla de expertos; hidden size 2048; 256 expertos enrutados con 8 activos por token mas 1 experto compartido; tamano intermedio de experto 512; vocabulario 248320; incluye modulo MTP y tabla de embeddings de n-gramas |
+| Parametros totales | 12.173.285.267 en safetensors (modelo base nominal: 35B, mas 20B de embeddings n-grama y 2B de MTP) |
+| Parametros activos | 3B (modelo base, segun denominacion A3B) |
+| Longitud de contexto | 1.048.576 tokens de forma nativa en el modelo base |
+| Tipos de cuantizacion | Q3T propietario (tensores con codificacion trellis para los expertos enrutados); tabla n-grama aparte en 8 bits afines (grupo 32) o BF16 |
+| Idiomas soportados | No disponible (la LoRA fusionada declara mejoras en mas de 60 idiomas, segun su autora) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con decodificacion trellis propietaria; libreria `trellis`; no compatible con GGUF ni con formatos estandar |
+| Tamano del repositorio | 17,3 GB |
+| Repositorio n-grama requerido | mavis-ai/Qwen4-Small-NGram-Q8 (23,04 GB) o mavis-ai/Qwen4-Small-NGram (40,96 GB) |
+| Plataforma | macOS 27 o superior, motor de inferencia integrado en R.E.V.I.S. |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El pack deriva del modelo base Qwen/Qwen4-35B-A3B (revisión c06f0c19d9411aba77f8d5948f69ae825c7161cb), una arquitectura MoE con 35B de parámetros totales y 3B activos. Sobre ese base se ha fusionado el LoRA LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA (rank 37, alpha 37, solo `lm_head`), aplicado a fuerza 0,6 mediante W' = BF16 round-to-nearest-even de (W + 0,6 · B·A), con la suma calculada en FP64 a partir de los valores BF16. La norma relativa de la edición es ||0,6 · B·A|| / ||W|| = 0,196, y la cabeza en 8-bit conserva la edición dentro del 3,64 % de ||0,6 · B·A|| (error relativo MSE 2,900e-05 frente a W', frente a 2,628e-05 del base).
+La arquitectura subyacente es un transformer de mezcla de expertos hibrido con 40 capas: 30 capas Gated DeltaNet (atencion lineal recurrente) y 10 capas Qwen Sparse Attention, cada una seguida de una capa MoE con 256 expertos enrutados, 8 activos por token y un experto compartido, con tamano intermedio de 512 y hidden size de 2048. El modelo base incorpora ademas un modulo MTP (multi-token prediction) de 2B de parametros, que actua como drafter para decodificacion especulativa, y una tabla de embeddings de n-gramas de 20B de parametros (bigramas y trigramas) leida en la capa 2, con 160.003.584 filas de 128 valores.
 
-La receta de cuantización es la del pack base Q3T-N8c-E8c: matrices no-expertas en Q8 afín grupo 64 forma (c) refit, expertos enrutados en EXL3 trellis K3.0 (byte-idénticos al base), sin tabla n-gram incluida. Se incluye un drafter MTP (`drafts/Qwen4-35B-A3B-Draft-Q8/`) reconstruido a partir de la actualización MTP del release del 12-07 y un ProposalHead reconstruido desde W'. El embedding de entrada, `config.json` y el tokenizer son byte-idénticos al pack base. No se especifican datos de entrenamiento, número de tokens ni si hubo RLHF/DPO en la información disponible.
+Sobre el entrenamiento del modelo base no se proporciona informacion en la documentacion disponible: no se detallan volumen de tokens, composicion del dataset ni si hubo RLHF o DPO. La unica intervencion posterior es la LoRA de LPFchan, descrita como un adaptador de rango 37 aplicado solo a la capa de salida, resuelto en un unico paso mediante regresion ridge sobre las activaciones del propio modelo (sin entrenamiento por gradiente), orientado a reducir caracteres chinos simplificados espurios, mezclas entre sistemas de escritura y palabras en ingles intrusas en mas de 60 idiomas. mavis-ai fusiona ese adaptador a intensidad 0,6 (la autora lo describe a escala 1,0) y no ha reproducido sus cifras.
+
+La innovacion tecnica diferencial de este paquete es la cuantizacion Q3T: los expertos enrutados se almacenan como tensores con codificacion trellis que exigen un calculo de decodificacion especifico implementado en los kernels de R.E.V.I.S. Se combina con decodificacion especulativa mediante el drafter MTP y con la lectura de la tabla n-grama externa.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B (no verificadas en este pack).
-- Modo thinking: el pack incluye `generation_config.json` con la columna de muestreo para modo thinking (temperature 1,0, top_p 0,85, top_k 20, presence_penalty 0,0); el motor aplica la columna no-thinking cuando la petición desactiva thinking y no especifica valores.
-- Multilingüismo: el LoRA fusionado se denomina "Multilingual Fix", orientado a corregir comportamiento multilingüe, aunque no se detallan los idiomas cubiertos.
-- Decodificación especulativa: incluye drafter MTP y ProposalHead para decodificación especulativa en el motor QELVARI.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Visión, audio u otras modalidades: no disponible.
+- Generacion de texto y razonamiento multimodal: el pipeline declarado es image-text-to-text, por lo que acepta entradas de imagen y texto.
+- Razonamiento multi-paso y soporte de agentes: el modelo esta empaquetado para R.E.V.I.S., descrito como sistema multiagente.
+- Decodificacion especulativa nativa mediante el modulo MTP incluido en el paquete.
+- Prediccion asistida por n-gramas: lectura de una tabla de bigramas y trigramas de 20B parametros en la capa 2.
+- Capacidades multilingues mejoradas por la LoRA fusionada (reduccion de caracteres chinos simplificados espurios y mezclas de escritura en mas de 60 idiomas, segun la autora del adaptador).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluación de fusión de LoRA sobre cabezas de salida: el pack permite reproducir el efecto de aplicar un adaptador multilingüe a fuerza 0,6 sobre `lm_head` y medir el impacto en calidad y deriva de tokens frente al base.
-- Investigación en cuantización mixta: sirve para estudiar la combinación de Q8 afín grupo 64 en matrices densas con trellis EXL3 K3.0 en expertos enrutados, y el error introducido por la re-codificación de la cabeza fusionada.
-- Benchmarking de decodificación especulativa: el drafter MTP y el ProposalHead permiten medir tasas de acierto y latencia en el motor QELVARI, aunque el autor no ha publicado estas métricas.
-- Pruebas de corrección multilingüe: útil para comparar el comportamiento del base frente al parcheado en tareas multilingües concretas, siempre que se disponga de la tabla n-gram auxiliar.
-- Reproducibilidad de pipelines de empaquetado: el pack documenta hashes sha256 de cada componente, lo que facilita auditorías de integridad en cadenas de cuantización.
-- Desarrollo sobre el motor QELVARI: como artefacto de referencia para validar la carga de packs con identidad `qwen38FlashNext/Qwen4-Small-MLF/Q3T/r9` y la resolución de dependencias n-gram.
+- Despliegue de agentes locales en Mac: el paquete esta pensado para ejecutarse integramente en local dentro de R.E.V.I.S. en macOS 27 o superior, sin llamadas a la nube, lo que encaja en escenarios con requisitos de privacidad estrictos.
+- Procesamiento de documentos con imagenes: al declarar pipeline image-text-to-text, puede emplearse para extraer y razonar sobre contenido de capturas, escaneos o diagramas dentro de un flujo multimodal.
+- Generacion multilingue controlada: la fusion de la LoRA Multilingual Fix a intensidad 0,6 busca reducir fugas de chino simplificado y mezclas de escritura, util en pipelines de traduccion o atencion al cliente en mas de 60 idiomas.
+- Contextos de documento largo: el modelo base soporta 1.048.576 tokens de contexto nativo, adecuado para analisis de expedientes, contratos o bases de codigo extensas, siempre que el motor R.E.V.I.S. exponga esa ventana.
+- Decodificacion de alta velocidad en hardware Apple: la combinacion de cuantizacion Q3T, drafter MTP y tabla n-grama esta orientada a reducir latencia en silicio de Apple frente al modelo BF16.
+- Experimentacion e investigacion sobre cuantizacion trellis: util para estudiar el impacto de Q3T y de la lectura de n-gramas en la calidad frente al modelo base, aunque limitado al motor propietario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica que KLD y velocidad se midieron con NGram-Q8, pero no se aportan cifras. Tampoco se verificó carga, generación, tasa de acierto del drafter ni recuento de fugas en su motor.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona cifras de KLD y velocidad medidas con la tabla n-grama de 8 bits, pero no las incluye en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 17,3 GB en safetensors; con overhead de runtime y caché KV, se estima un mínimo de ~20-24 GB de VRAM para carga completa, aunque no se dispone de cifras oficiales.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría en GPUs de 24 GB o más (RTX 4090, L40S, A100 40GB, H100).
-- ¿Cabe en consumer GPU? Probablemente en RTX 4090 (24 GB) o RTX 3090 (24 GB), sujeto a verificación; no confirmado.
-- Opciones de despliegue: el pack está diseñado para el motor QELVARI y requiere una tabla n-gram (`Qwen4-35B-A3B-NGram-Q8` u `Qwen4-35B-A3B-NGram`) colocada en el directorio padre. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/espacio unificado estimado: 17,3 GB para el paquete Q3T, mas 23,04 GB de la tabla n-grama de 8 bits (total aproximado de 40 GB) o 40,96 GB con la tabla BF16 (total aproximado de 58 GB).
+- Plataforma obligatoria: macOS 27 o superior en Apple silicon; no hay soporte para CUDA ni para GPUs NVIDIA.
+- GPU recomendadas: no disponible; el motor solo funciona en hardware Apple.
+- Cabe en GPU de consumo: si, en equipos Apple silicon con memoria unificada suficiente (orientativamente 48 GB o mas para la tabla de 8 bits; 64 GB o mas para la tabla BF16), aunque la cifra exacta no la especifica el autor.
+- Opciones de despliegue: exclusivamente el motor de inferencia integrado en R.E.V.I.S.; no es compatible con vLLM, llama.cpp, Ollama, TGI, mlx-lm, mlx-vlm ni transformers.
+- Latencia y throughput: no disponible; la model card remite a cifras de velocidad del paquete del modelo original sin reproducirlas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-Small-MLF-Q3T (este pack) | 12,17B almacenados (base 35B-A3B) | no disponible | no disponible (base Apache-2.0) | Repo HF, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache-2.0 | Repo HF oficial |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | LoRA rank 37 sobre lm_head | n/a | Apache-2.0 | Repo HF público |
-| Qwen4-35B-A3B-Q3T-N8c-E8c (pack base) | 12,17B almacenados | no disponible | no disponible | Pack del mismo autor |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mavis-ai/Qwen4-Small-MLF-Q3T | 12,2B en safetensors (base 35B-A3B) | 1.048.576 (base) | Q3T trellis, motor R.E.V.I.S. | Apache 2.0 | Solo R.E.V.I.S. en macOS 27+ |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | 1.048.576 | BF16 estandar | Apache 2.0 | Estandar (transformers, vLLM, etc., segun el modelo base) |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | Adaptador rango 37 sobre capa de salida | No aplica | LoRA | Apache 2.0 | Estandar |
+| Alternativas de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos artefactos en la información proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de este paquete con el modelo base ni con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que es una "variante preparada, no publicada y no soportada"; no hay verificación de carga ni de generación.
-- Requiere obligatoriamente una tabla n-gram externa (`Qwen4-35B-A3B-NGram-Q8` o `Qwen4-35B-A3B-NGram`, solo una de las dos) colocada en el directorio padre; sin ella el pack no es funcional en el motor previsto.
-- La licencia del pack no está declarada en el repo; aunque el base y el LoRA son Apache-2.0, la redistribución comercial del pack requiere verificación legal adicional.
-- El LoRA se aplica solo a `lm_head` a fuerza 0,6; el efecto sobre calidad global, sesgos y alucinación no está medido.
-- No se han publicado evaluaciones de sesgo, alucinación ni rendimiento multilingüe del pack fusionado.
-- El modelo base (Qwen4) no está publicado oficialmente según la información disponible; el ecosistema de herramientas puede no soportarlo.
-- La identidad del pack (`qwen38FlashNext/Qwen4-Small-MLF/Q3T/r9`) no coincide con el nombre de la carpeta; un K/V almacenado del pack base no es leído por este.
-- El drafter MTP y el ProposalHead se reconstruyeron sin verificación de tasa de acierto; la decodificación especulativa podría degradar latencia si el drafter no acierta.
-- No se especifican idiomas soportados ni longitud de contexto, lo que impide garantizar comportamiento en producción.
+- Compatibilidad restringida: no funciona en mlx-lm, mlx-vlm, transformers ni vLLM; requiere el motor propietario de R.E.V.I.S. y macOS 27 o superior.
+- Dependencia externa obligatoria: sin la tabla n-grama (Qwen4-Small-NGram-Q8 o Qwen4-Small-NGram) colocada junto al paquete, la carga se rechaza con el codigo `unsupportedProfile`; una carpeta de tabla situada dentro del directorio del paquete tampoco se lee.
+- Version de R.E.V.I.S. no especificada: la model card no indica que version del motor soporta este paquete.
+- La LoRA se aplica a intensidad 0,6, no a 1,0 como en la descripcion de su autora; mavis-ai no ha reproducido las cifras de mejora multilingue.
+- Sin datos de benchmarks ni de evaluacion de calidad publicados para esta cuantizacion; el impacto de Q3T sobre la precision frente al BF16 es desconocido.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; se heredan los del modelo base y el adaptador, no evaluados aqui.
+- Idiomas soportados: no declarados formalmente en este repositorio.
+- Licencia Apache 2.0 permite uso comercial, pero el ejercicio practico queda limitado por la dependencia del motor propietario R.E.V.I.S. y del hardware Apple.
+- El autor declara no tener derechos sobre el modelo subyacente; los derechos permanecen en el equipo Qwen y en LPFchan.
+- Modelo con solo 61 descargas y 0 likes en el momento de la consulta: ecosistema muy poco validado por la comunidad.
 
 ## Enlaces
 
-- Repo Hugging Face: https://huggingface.co/mavis-ai/Qwen4-Small-MLF-Q3T
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B (revisión c06f0c19d9411aba77f8d5948f69ae825c7161cb)
-- Actualización MTP del base: https://huggingface.co/Qwen/Qwen4-35B-A3B (revisión c93e56b88723044caa5fb44d752795e41f7a0cc8)
-- LoRA multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA (commit b34eb577a3a488f593a992c8f7a2f82cbf940a67)
-- Tabla n-gram Q8 requerida: https://huggingface.co/mavis-ai/Qwen4-35B-A3B-NGram-Q8 (referenciada, no verificada)
-- Tabla n-gram BF16 requerida: https://huggingface.co/mavis-ai/Qwen4-35B-A3B-NGram (referenciada, no verificada)
+- Repositorio Hugging Face: https://huggingface.co/mavis-ai/Qwen4-Small-MLF-Q3T
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- LoRA Multilingual Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Tabla n-grama 8 bits: https://huggingface.co/mavis-ai/Qwen4-Small-NGram-Q8
+- Tabla n-grama BF16: https://huggingface.co/mavis-ai/Qwen4-Small-NGram
+- Web oficial de R.E.V.I.S.: https://mavis-ai.co.jp/revis/
+- X (Twitter) de mavis-ai: https://x.com/mavis_ai_jp

@@ -2,50 +2,48 @@
 
 ## Resumen
 
-H2walk-run-cards es un repositorio de artefactos de entrenamiento publicado por el usuario hihikk en Hugging Face. No se trata de un modelo de lenguaje ni de un modelo fundacional en el sentido habitual, sino de un conjunto de "run cards" (fichas de ejecución) que documentan dos procesos de entrenamiento de políticas de locomoción para el robot humanoide Unitree H2. El repositorio contiene dos carpetas, `isaac_walk_bootstrap_20261031/` y `mujoco_clr2_v4/`, cada una con la configuración congelada, el comando de lanzamiento exacto y los metadatos del entorno de ejecución.
+H2walk-run-cards no es un modelo de lenguaje, sino un repositorio de artefactos de entrenamiento para politicas de locomocion de un robot cuadrupedo o humanoide Unitree H2. El autor, hihikk, publica tres carpetas con configuraciones, politicas finales y registros de lanzamiento (LAUNCH.md) correspondientes a distintos entornos de simulacion y etapas de curriculum. El objetivo es reproducir el entrenamiento y la ejecucion de politicas de marcha y carrera en simuladores como Isaac Lab y MuJoCo, no la generacion de texto.
 
-El primer conjunto de artefactos corresponde a un entrenamiento de bootstrap de velocidad de marcha realizado en Isaac Lab con 4096 entornos paralelos, usando los ficheros `params/env.yaml` y `params/agent.yaml` congelados en el momento del lanzamiento. El segundo corresponde a un entrenamiento con MuJoCo y Stable Baselines3 (SB3) sobre la variante `low_v4`, que incluye escaleras de 3,5 cm, documentado mediante el comando de lanzamiento y ficheros auxiliares `.curriculum.json`.
+El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes, y no declara licencia, idiomas ni pipeline. No contiene pesos en formato safetensors ni GGUF, ni tarjetas de modelo de IA generativa. La informacion disponible se limita a la tabla de carpetas y a la descripcion de los comandos de lanzamiento, por lo que la mayoria de las especificaciones tecnicas habituales de un modelo de lenguaje no estan disponibles.
 
-La relevancia de este repositorio es de trazabilidad y reproducibilidad en robótica con aprendizaje por refuerzo: cada carpeta incluye un `LAUNCH.md` con el comando exacto, el contenedor o entorno virtual utilizado, las rutas de host y de contenedor, y la revisión del código. No se dispone de información sobre pesos del modelo, arquitectura de red, licencia ni idiomas, por lo que esta ficha se limita a documentar lo que el autor ha publicado.
+Por su naturaleza, esta ficha debe interpretarse como una ficha de artefacto de entrenamiento de robotica, no como una ficha de modelo fundacional. Cualquier dato sobre parametros, contexto o benchmarks de lenguaje no aplica y se marca como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (políticas de control entrenadas con Isaac Lab y SB3; arquitectura de red no especificada) |
+| Arquitectura | Politicas de control para locomocion (entrenamiento en Isaac Lab y MuJoCo + SB3); no es un transformer de lenguaje |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene configuraciones YAML, comandos de lanzamiento y sidecars `.curriculum.json`) |
+| Formato de pesos | Politicas `.zip` (SB3) y configuraciones YAML; no hay safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio documenta dos pipelines de entrenamiento distintos. El primero, `isaac_walk_bootstrap_20261031/`, emplea la tarea `Unitree-H2-Velocity-Walk-Bootstrap` de Isaac Lab con 4096 entornos simulados en paralelo, una configuración típica de entrenamiento masivo por refuerzo en GPU para políticas de locomoción. La configuración queda congelada en `params/env.yaml` y `params/agent.yaml` en el momento del lanzamiento, lo que permite reconstruir el experimento. El segundo, `mujoco_clr2_v4/`, usa MuJoCo junto con Stable Baselines3 en la variante `low_v4`, orientada a superar escaleras de 3,5 cm, y se documenta mediante el comando de lanzamiento y ficheros `.curriculum.json` que reflejan el currículo de dificultad progresiva.
+El repositorio contiene tres conjuntos de artefactos. La carpeta `isaac_walk_bootstrap_20261031/` corresponde a un entrenamiento en Isaac Lab con la tarea `Unitree-H2-Velocity-Walk-Bootstrap` y 4096 entornos paralelos, con los ficheros `params/env.yaml` y `params/agent.yaml` congelados al lanzar el entrenamiento. La carpeta `mujoco_clr_stage3_20cm/` contiene una politica final entrenada con MuJoCo y Stable Baselines3 (SB3) en una etapa 3 de curriculum con escalones fijos de 20 cm, junto con `.curriculum.json` y `LAUNCH.md`. La carpeta `mujoco_clr2_v4/` contiene una politica final de MuJoCo + SB3 con la variante `low_v4` y escalones de 3.5 cm, tambien con `.curriculum.json` y `LAUNCH.md`.
 
-No se especifica en la información disponible el número de tokens, la composición del dataset, ni si hubo RLHF o DPO; tampoco se detalla la arquitectura de red de las políticas (por ejemplo, MLP, transformer o red recurrente), el algoritmo concreto de RL empleado más allá de la referencia a SB3, ni las innovaciones técnicas del entrenamiento. La información se limita a los metadatos de reproducibilidad: comando exacto, contenedor o venv, rutas de host y de contenedor, y revisión del código.
+Cada carpeta incluye un `LAUNCH.md` con el comando exacto de ejecucion, el contenedor o entorno virtual utilizado, las rutas de host y de contenedor, y la revision del codigo. No se detalla en la informacion disponible el numero de tokens, la composicion del dataset, ni si hubo RLHF o DPO, ya que no se trata de un modelo de lenguaje. La innovacion tecnica destacable es el uso de curriculum learning (CLR) con etapas progresivas y alturas de escalon crecientes, asi como el entrenamiento masivo en paralelo con 4096 entornos en Isaac Lab.
 
 ## Capacidades
 
-- Entrenamiento de políticas de locomoción para el robot humanoide Unitree H2 en simulación.
-- Bootstrap de velocidad de marcha con 4096 entornos paralelos en Isaac Lab.
-- Entrenamiento con MuJoCo y Stable Baselines3 sobre la variante `low_v4`.
-- Currículo de dificultad progresiva documentado mediante ficheros `.curriculum.json`.
-- Superación de obstáculos de tipo escalera de 3,5 cm en el pipeline de MuJoCo.
-- Reproducibilidad de experimentos mediante `LAUNCH.md` con comando, contenedor, rutas y revisión de código.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
+- Control de locomocion de un robot Unitree H2 en simulacion, con politicas de marcha y carrera.
+- Entrenamiento reproducible mediante configuraciones congeladas (`env.yaml`, `agent.yaml`) y registros de lanzamiento.
+- Curriculum learning con etapas progresivas y alturas de escalon configurables (20 cm y 3.5 cm en las carpetas disponibles).
+- Ejecucion en dos stacks de simulacion distintos: Isaac Lab y MuJoCo + Stable Baselines3.
+- No soporta tool calling, function calling, agentes de texto, razonamiento multi-paso ni capacidades multilingues.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Reproducción de experimentos de locomoción: un investigador puede reconstruir el entrenamiento de `isaac_walk_bootstrap_20261031/` usando los YAML congelados y el comando de `LAUNCH.md`, lo que facilita la verificación de resultados y la comparación entre ejecuciones.
-- Auditoría de pipelines de RL en robótica: las run cards permiten trazar qué contenedor, revisión de código y rutas se usaron en cada entrenamiento, lo que resulta útil en entornos de laboratorio con múltiples versiones de Isaac Lab y MuJoCo.
-- Transferencia sim-to-real del robot Unitree H2: el bootstrap de velocidad de marcha con 4096 entornos sirve como punto de partida para políticas que luego se ajustan o validan en MuJoCo antes del despliegue físico.
-- Entrenamiento de superación de escaleras: el pipeline `mujoco_clr2_v4/` con escaleras de 3,5 cm y currículo progresivo es adecuado para estudiar la robustez de la locomoción ante obstáculos de altura creciente.
-- Docencia y formación en RL aplicado a robótica: las run cards sirven como material de referencia para mostrar cómo se estructura un experimento reproducible con Isaac Lab y SB3.
-- Comparación de simuladores: al documentar por separado Isaac Lab y MuJoCo con el mismo robot, el repositorio permite contrastar comportamientos y configuraciones entre ambos entornos.
-- Gestión de experimentos en laboratorio: los sidecars `.curriculum.json` y los YAML congelados facilitan el versionado y la reanudación de entrenamientos sin ambigüedad sobre la configuración usada.
+- Reproduccion de experimentos de locomocion: usar `LAUNCH.md` y las configuraciones congeladas para relanzar el entrenamiento en Isaac Lab con 4096 entornos y comparar resultados con la politica publicada.
+- Evaluacion de politicas en MuJoCo: cargar la politica `.zip` de `mujoco_clr_stage3_20cm/` en un entorno SB3 para medir el rendimiento en escalones de 20 cm antes de transferir a hardware.
+- Estudio de curriculum learning: comparar las etapas de `mujoco_clr2_v4/` (escalones de 3.5 cm) con las de `mujoco_clr_stage3_20cm/` (20 cm) para analizar el efecto de la dificultad progresiva en la convergencia.
+- Baseline para nuevos entrenamientos: utilizar las politicas y configuraciones como punto de partida para entrenar variantes con distintas alturas de escalon o velocidades objetivo.
+- Validacion de pipelines de simulacion: comprobar que el contenedor o venv descrito en `LAUNCH.md` reproduce el entorno de ejecucion y las rutas de host y contenedor.
+- Docencia e investigacion en robotica: emplear los artefactos como ejemplo practico de entrenamiento con Isaac Lab y SB3 en cursos o laboratorios de aprendizaje por refuerzo.
 
 ## Benchmarks y rendimiento
 
@@ -53,27 +51,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no publica pesos ni políticas entrenadas).
-- GPU recomendadas: no disponible para inferencia; para el entrenamiento con Isaac Lab y 4096 entornos paralelos se requiere una GPU de datacenter con gran capacidad de cómputo y memoria, aunque el autor no especifica modelo concreto.
+- VRAM estimada para inferencia: no disponible; depende del simulador y del robot, no de un modelo de lenguaje.
+- GPU recomendadas: no disponible; el entrenamiento en Isaac Lab con 4096 entornos suele requerir GPU de datacenter, pero no se especifica en la informacion.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se documentan exportaciones a ONNX, TensorRT, MuJoCo deploy ni formatos similares).
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: Isaac Lab y MuJoCo + Stable Baselines3, segun las carpetas del repositorio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no publica pesos ni políticas comparables, y no se dispone de información sobre run cards equivalentes de otros autores para el Unitree H2 en la información proporcionada.
+No disponible. No se han identificado en la informacion proporcionada artefactos comparables de locomocion para el Unitree H2 con los que establecer una comparacion de parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo ni políticas entrenadas, solo configuraciones, comandos y metadatos de ejecución.
-- No se especifica licencia, lo que impide determinar si el uso comercial está permitido.
-- No se documentan idiomas, sesgos, riesgo de alucinación ni limitaciones de contexto porque no es un modelo de lenguaje.
-- La reproducibilidad depende de disponer de las versiones exactas de Isaac Lab, MuJoCo, Stable Baselines3 y del contenedor o venv indicados en cada `LAUNCH.md`.
-- El entrenamiento con 4096 entornos paralelos en Isaac Lab exige hardware de gama alta; no se indica el mínimo viable.
-- No hay información sobre validación sim-to-real ni sobre el rendimiento de las políticas resultantes en el robot físico.
-- Las fechas de creación y actualización del repositorio (2026) y el nombre de la carpeta `isaac_walk_bootstrap_20261031/` deben tratarse con cautela hasta verificar su coherencia con el resto de metadatos.
+- No es un modelo de lenguaje: no genera texto, codigo ni respuestas conversacionales.
+- No se declara licencia, lo que impide conocer las restricciones de uso comercial o de redistribucion.
+- El repositorio tiene 0.0 GB y cero descargas, por lo que no hay evidencia de validacion por parte de la comunidad.
+- Las politicas estan entrenadas en simulacion (Isaac Lab y MuJoCo) y no se documenta su transferencia a hardware real.
+- Las alturas de escalon (20 cm y 3.5 cm) son especificas de cada carpeta y no deben generalizarse a otros entornos sin reentrenamiento.
+- No se especifican sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma porque no aplican a este tipo de artefacto.
+- La informacion disponible es muy escasa; cualquier uso en produccion requiere revisar `LAUNCH.md` y las configuraciones antes de confiar en los resultados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/hihikk/H2walk-run-cards
-- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

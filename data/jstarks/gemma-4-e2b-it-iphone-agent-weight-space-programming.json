@@ -51,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Run Gemma 4 on iPhone 17 with Google AI Edge Gallery",
-      "url": "https://modelfit.io/iphone/iphone-17/",
-      "snippet": "Run Gemma 4 on iPhone 17 with Google AI Edge Gallery The standard iPhone 17 brings Apple's A19 chip and 8 GB of RAM to a non-Pro device for the first time. That combination handles Google Gemma 4 E2B effortlessly through Google AI Edge Gallery, with estimated speeds north of 35 tokens per second. The larger E4B model technically runs but eats most of your memory budget, so close other apps ..."
-    },
-    {
-      "title": "Gemma 4 E2B & E4B: Run Google's AI on iPhone, iPad & Mac Mini",
-      "url": "https://llmcheck.net/blog/gemma-4-e2b-e4b-iphone-ipad-mac/",
-      "snippet": "Gemma 4 E2B and E4B bring multimodal AI with audio, vision, and function calling to iPhone, iPad, and Mac Mini. Full benchmarks and deployment guide."
-    }
-  ]
+  "sources": []
 }

@@ -2,109 +2,132 @@
 
 ## Resumen
 
-NMRF (Neural Markov Random Field) es un modelo de estimación de disparidad estéreo presentado por Guan et al. en 2024. Resuelve el problema de *stereo matching*: a partir de un par de imágenes rectificadas izquierda/derecha, produce un mapa de disparidad por píxel en la vista izquierda, que puede convertirse en profundidad con los parámetros de calibración de la cámara. Su planteamiento combina un campo aleatorio de Markov neuronal con propuestas de disparidad extraídas de un *cost volume* agrupado, propagación de etiquetas mediante CSWin y una etapa de refinamiento a 1/4 de resolución.
+NMRF (Neural Markov Random Field) es un modelo de estimación de disparidad estéreo presentado por Guan et al. en 2024. Dada una pareja de imágenes izquierda/derecha rectificadas, produce un mapa de disparidad en píxeles de la vista izquierda, que puede convertirse en profundidad conocidos los parámetros de calibración de la cámara. El modelo combina un campo aleatorio de Markov neuronal con propuestas de disparidad extraídas de un volume de coste agrupado, propagación de etiquetas mediante CSWin y una etapa de refinamiento a resolución 1/4 sobre una inferencia con atención de ventana a 1/8 de resolución.
 
-El repositorio `fastforks/nmrf` no contiene pesos propios: es una *model card* de integración que describe cómo la librería `fastforks` descarga los pesos de los autores originales y los verifica mediante SHA-256. Ofrece dos backends de ejecución, `portable` (PyTorch puro) y `kernels` (kernels CUDA propios, `fastbb`), con el objetivo de acelerar la inferencia y reducir el pico de memoria respecto al código original.
+El repositorio `fastforks/nmrf` no aloja pesos: es una model card de integración dentro del ecosistema Fastforks. La librería descarga los pesos originales de los autores y los verifica mediante SHA-256, ofreciendo dos backends (`portable` y `kernels`) con paridad numérica respecto al código original. La variante disponible es `nmrf-sceneflow@1`, entrenada sobre Freiburg SceneFlow (FlyingThings3D, Driving, Monkaa).
 
-Es relevante para quienes necesitan un estimador de disparidad estéreo de alta resolución con precisión cercana a la implementación de referencia, pero con mejor rendimiento y una API unificada. La variante publicada, `nmrf-sceneflow`, está entrenada sobre el dataset sintético Freiburg SceneFlow. El modelo se marca como *experimental* y su licencia de pesos no está declarada explícitamente por los autores.
+Es relevante para desarrolladores que necesitan un estimador de disparidad estéreo de alta resolución con soporte CUDA, comparables en velocidad a implementaciones compiladas (TensorRT, `torch.compile`) y con un consumo de memoria moderado: 11,0 GiB de pico para una entrada de 12 MP en el backend `portable`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Neural Markov Random Field con *group-wise cost volume*, propagación de etiquetas CSWin y *window-attention* a 1/8 de resolución con refinamiento a 1/4 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión estéreo; entrada de cualquier H x W >= 9, con padding a múltiplo de 8) |
-| Tipos de cuantización | no disponible (inferencia en fp32 y fp16; no se documentan cuantizaciones enteras) |
-| Idiomas soportados | no aplica (modelo de visión) |
-| Licencia | Código MIT; licencia de pesos no declarada por los autores (`mit-code-weights-unstated`) |
-| Formato de pesos | `.pth` (PyTorch), descargados desde enlace del autor, no alojados en el repo |
+| Arquitectura | Neural Markov Random Field (NMRF): propuestas de disparidad desde volume de coste agrupado, propagación de etiquetas CSWin, inferencia con atención de ventana a 1/8 de resolución y refinamiento a 1/4 |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje); entrada de cualquier H x W >= 9, con padding a múltiplo de 8 |
+| Tipos de cuantizacion | fp32 (referencia), fp16 (por defecto en GPU) |
+| Idiomas soportados | no aplica (modelo de visión estéreo) |
+| Licencia | Código MIT; pesos sin licencia separada declarada por los autores (el repositorio indica "MIT (assumed from code)" y "see-model-card") |
+| Formato de pesos | `.pth` (PyTorch), descargados desde enlace externo de los autores; no se alojan en Hugging Face |
+| Tarea | Stereo matching / depth estimation |
+| Salida | Mapa de disparidad `[H, W]` float32 a resolución de entrada |
+| Backends | `portable`, `kernels` |
+| Variantes | `nmrf-sceneflow@1` (SHA-256 abreviado `e7c4a0a4bfe5`) |
 
 ## Arquitectura y entrenamiento
 
-NMRF formula el *stereo matching* como la inferencia en un campo aleatorio de Markov neuronal. Primero construye un *cost volume* agrupado (*group-wise*) a partir de características extraídas de ambas imágenes; a continuación genera propuestas de disparidad y las propaga mediante un esquema CSWin de propagación de etiquetas (*label-seed propagation*). La inferencia se realiza con *window-attention* a 1/8 de resolución y una etapa posterior de refinamiento a 1/4 de resolución, lo que reduce el coste computacional frente a operar a resolución completa.
+NMRF es un modelo de correspondencia estéreo basado en un campo aleatorio de Markov neuronal. Genera propuestas de disparidad a partir de un volume de coste agrupado (group-wise cost volume), propaga etiquetas mediante un esquema CSWin y realiza la inferencia con atención de ventana a resolución 1/8, seguida de una etapa de refinamiento a 1/4. La entrada puede ser de cualquier tamaño H x W >= 9, con padding a múltiplo de 8.
 
-El modelo se entrena sobre el dataset sintético Freiburg SceneFlow, que agrupa FlyingThings3D, Driving y Monkaa. No se documenta en la información disponible el número de tokens o muestras, la composición exacta del dataset ni si se emplearon etapas de RLHF o DPO (no aplicables en un modelo de visión de este tipo). La innovación técnica destacable es la combinación de propuestas de disparidad con propagación de etiquetas y atención por ventanas, junto con los kernels CUDA `fastbb` de la integración `fastforks`, que aceleran la inferencia y reducen la memoria pico.
+El checkpoint `nmrf-sceneflow` se entrenó sobre el dataset Freiburg SceneFlow, compuesto por las secuencias FlyingThings3D, Driving y Monkaa. No se detalla en la información disponible el número de tokens ni la composición exacta del dataset, ni si se aplicaron etapas de ajuste fino adicionales. La integración en Fastforks envuelve el código original (commit `a50bd8f407ae`) y verifica la paridad numérica: en CPU con float32 la diferencia máxima absoluta es <= 0,05 frente al original; en GPU con float16 la diferencia media es <= 0,05 px y el p99 <= 0,5 px.
 
 ## Capacidades
 
-- Estimación de disparidad estéreo densa: recibe un par de imágenes rectificadas izquierda/derecha y devuelve un mapa de disparidad `[H, W]` en float32 a la resolución de entrada.
-- Estimación de profundidad indirecta: el mapa de disparidad puede convertirse en profundidad usando la línea base y la distancia focal de la cámara.
-- Entrada de tamaño arbitrario: cualquier H x W >= 9, con padding a múltiplo de 8; probado hasta 3000x4000 en el backend portable con fp16.
-- Doble backend de ejecución: `portable` (PyTorch puro, GPU o CPU) y `kernels` (kernels CUDA `fastbb`, requiere arquitectura precompilada y driver NVIDIA reciente).
-- Precisión configurable: fp32 en CPU y fp16 por defecto en GPU.
-- No soporta *tool calling*, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
+- Estimación de disparidad estéreo densa a partir de una pareja de imágenes rectificadas izquierda/derecha.
+- Salida a resolución completa de entrada (`[H, W]` float32), apta para conversión posterior a profundidad.
+- Procesamiento de entradas de hasta 12 MP (3000x4000) en una GPU de 16 GiB.
+- Dos backends intercambiables (`portable` y `kernels`) con selección automática (`mode="auto"`).
+- Ejecución en fp16 por defecto en GPU y fp32 en CPU.
+- Compatibilidad con `torch.compile` y exportación a ONNX/TensorRT (con una salvedad de resolución de empates top-k en ONNX Runtime).
+- No soporta tool calling, agentes, razonamiento multi-step, capacidades multilingües ni modo thinking: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Reconstrucción 3D a partir de pares estéreo: el mapa de disparidad se convierte en nube de puntos mediante la calibración de la cámara; adecuado para escenas sintéticas o con dominios próximos a SceneFlow.
-- Robótica móvil y navegación: percepción de profundidad en tiempo casi real (31,7 ms a 640x480 con el backend `kernels` en RTX 5060 Ti) para evitar obstáculos.
-- Vehículos autónomos y ADAS: estimación de distancia a objetos en pares estéreo rectificados; el modelo está entrenado en Driving, lo que ayuda en escenas de conducción.
-- Drones y fotogrametría: procesamiento de pares de alta resolución (hasta 12 MP en 1834 ms con `kernels`) para generar mapas de profundidad en postproceso.
-- Investigación en *stereo matching*: referencia reproducible con paridad verificada frente al código original (max |diff| <= 0.05 en CPU fp32; media <= 0.05 px y p99 <= 0.5 px en GPU fp16), útil para comparar nuevos métodos.
-- Prototipado en visión por computador: API de una línea (`stereo.load("nmrf-sceneflow")`) para integrar estimación de disparidad en pipelines de PyTorch sin gestionar pesos ni kernels manualmente.
-- Realidad aumentada y captura volumétrica: generación de mapas de profundidad por fotograma en pares estéreo de gama alta, con gestión explícita del pico de memoria (7,5-11 GiB a 12 MP).
+- Reconstrucción 3D a partir de pares estéreo calibrados: el mapa de disparidad se convierte en profundidad con los parámetros intrínsecos y la línea base, adecuado para pipelines de fotogrametría y robótica.
+- Vehículos autónomos y ADAS: estimación de profundidad por par estéreo en tiempo casi real (por ejemplo, 31,7 ms a 480x640 o 112,1 ms a 720x1280 con el backend `kernels` en RTX 5060 Ti).
+- Robótica de manipulación: percepción de profundidad de corto alcance con cámaras estéreo, donde el refinamiento a 1/4 de resolución ayuda a preservar bordes de objetos.
+- Inspección industrial y metrología: pares de imágenes de alta resolución (hasta 12 MP) para medición de disparidad con precisión de subpíxel (EPE ~0,31 px en ETH3D).
+- Realidad aumentada y captura volumétrica: generación de mapas de profundidad densos por fotograma para composición de escenas.
+- Procesamiento por lotes en servidores con GPU consumer: el consumo moderado (784 MiB asignados a 994x1482 con `kernels`) permite ejecutar varias instancias en una sola GPU.
+- Investigación en visión por computador: referencia reproducible con paridad numérica verificada frente al código original, útil para comparativas de algoritmos estéreo.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en Middlebury 2014 *half* (994x1482), RTX 5060 Ti 16 GB (sm_120):
+### Precisión en datasets públicos
 
-| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | vs portable | Memoria pico original (MiB, alloc/reserved) | Portable | Kernels |
-|---|---|---|---|---|---|---|---|---|---|
-| `nmrf-sceneflow` | 445,3 | 312,6 | 216,44 | 195,66 | 1,6x | 1,1x | 1656 / 2054 | 1510 / 1552 | 1022 / 1112 |
-
-Velocidad y memoria pico a tamaños fijos (tiempo ms / alloc / reserved MiB):
-
-| Modelo | Modo | 640x480 | 1280x720 | 1920x1080 | 12 MP (4000x3000) |
-|---|---|---|---|---|---|
-| `nmrf-sceneflow` | portable | 35,9 / 390 / 454 | 124,3 / 953 / 1094 | 315,1 / 2040 / 2402 | 2021,2 (n=3) / 11263 / 13666 |
-| `nmrf-sceneflow` | kernels | 31,7 / 247 / 298 | 112,1 / 626 / 800 | 286,8 / 1356 / 1814 | 1834,3 / 7543 / 10866 |
-
-Arranque y primera llamada:
-
-| Modelo | Carga original (s) | Portable (s) | Kernels (s) | Primera llamada original (s) | Portable (s) | Kernels (s) |
+| Variante | Dataset | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|---|
-| `nmrf-sceneflow` | 0,21 (375x1242) | 0,10 | 0,07 | 0,77 (375x1242) | 0,22 | 0,20 |
+| `nmrf-sceneflow` | ETH3D two-view train, bad > 1 px % / EPE | 3,78 / 0,311 | 3,81 / 0,312 | 3,81 / 0,311 | 3,78 / 0,311 | 3,81 / 0,311 |
+| `nmrf-sceneflow` | Middlebury 2014 trainingH, bad > 2 px % / EPE | 13,36 / 2,920 | 13,35 / 2,914 | 13,35 / 2,915 | 13,36 / 2,921 | 13,35 / 2,915 |
 
-No se han publicado resultados de benchmarks de precisión estándar (EPE, D1, etc.) sobre datasets como KITTI o Middlebury en la información disponible. Solo se documenta la paridad numérica con el código original.
+Medido en NVIDIA GeForce RTX 5060 Ti, torch 2.14.1+cu130, fastforks 468fba10, 2026-11-05.
+
+### Velocidad y memoria (Middlebury 2014 half, 994x1482)
+
+| Modelo | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Aceleración kernels vs portable | Memoria pico original (MiB) | Portable (MiB) | Kernels (MiB) |
+|---|---|---|---|---|---|---|---|---|---|
+| `nmrf-sceneflow` | 445 | 313 | 216 | 196 | 1,6x | 1,1x | 1656 / 2054 | 1186 / 1270 | 784 / 970 |
+
+### Velocidad y memoria a tamaños fijos
+
+| Modelo | Modo | 480x640 | 720x1280 | 1080x1920 | 12 MP (3000x4000) |
+|---|---|---|---|---|---|
+| `nmrf-sceneflow` | portable | 35,9 ms / 390 / 454 MiB | 124,3 ms / 953 / 1094 MiB | 315,1 ms / 2040 / 2402 MiB | 2021,2 ms / 11263 / 13666 MiB |
+| `nmrf-sceneflow` | kernels | 31,7 ms / 247 / 298 MiB | 112,1 ms / 626 / 800 MiB | 286,8 ms / 1356 / 1814 MiB | 1834,3 ms / 7543 / 10866 MiB |
+
+Celdas: tiempo (ms) / memoria pico asignada / reservada (MiB).
+
+### Compilación y TensorRT (994x1482)
+
+| Modelo | Portable | `torch.compile` | TensorRT (fp16) | Kernels | Compilación en frío | Build ONNX + engine |
+|---|---|---|---|---|---|---|
+| `nmrf-sceneflow` | 216 ms | 161 ms | 184 ms | 196 ms | 84,8 s | 142 s |
+
+### Arranque y primera llamada
+
+| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+|---|---|---|---|---|---|---|
+| `nmrf-sceneflow` | 0,21 (375x1242) | 0,17 | 0,16 | 0,77 (375x1242) | 0,88 | 0,85 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde ~0,3 GiB a 640x480 (kernels) hasta ~10,6 GiB reservados a 12 MP (kernels); ~13,3 GiB reservados en el caso probado de 3000x4000 con portable fp16.
-- GPU recomendadas: NVIDIA con soporte CUDA; el backend `kernels` requiere una arquitectura precompilada (probado en sm_120, RTX 5060 Ti 16 GB). Para el backend `portable` sirve cualquier GPU con suficiente VRAM, o CPU.
-- Cabe en GPU de consumo: sí, en tarjetas con 8-16 GiB para resoluciones hasta 1080p; a 12 MP se recomienda 16 GiB o más.
-- Opciones de despliegue: librería `fastforks` (`pip install fastforks`), backends `portable` y `kernels`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: 31,7 ms a 640x480, 112,1 ms a 1280x720, 286,8 ms a 1920x1080 y 1834,3 ms a 12 MP con `kernels`; el backend `portable` es entre un 10 % y un 20 % más lento según resolución.
+- VRAM estimada: 247 MiB asignados (298 reservados) a 480x640 con `kernels`; 784 MiB asignados (970 reservados) a 994x1482; 7543 MiB asignados (10866 reservados) a 12 MP con `kernels`; 11263 MiB asignados (13666 reservados) a 12 MP con `portable`.
+- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia, sm_120); cualquier GPU NVIDIA con soporte CUDA y al menos 4 GB de VRAM para resoluciones pequeñas; 16 GB o más para 12 MP.
+- Cabe en GPU consumer: sí, en tarjetas de 8-16 GB según resolución de entrada y backend.
+- Opciones de despliegue: librería `fastforks` (`pip install fastforks`), backend `portable` (PyTorch), backend `kernels` (kernels optimizados del paquete `fastforks/kernels`), `torch.compile`, TensorRT fp16 y ONNX Runtime.
+- Latencia: 31,7 ms a 480x640, 112,1 ms a 720x1280, 286,8 ms a 1080x1920 y 1834,3 ms a 12 MP con `kernels` en RTX 5060 Ti; con `torch.compile` 161 ms a 994x1482.
+- Throughput: no disponible de forma explícita; se puede derivar de las latencias anteriores.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de otros modelos de *stereo matching* (por ejemplo, RAFT-Stereo, CREStereo, IGEV-Stereo o FoundationStereo) para establecer una comparativa con cifras verificables. La única comparación documentada es interna: NMRF frente a su propia implementación original en fp32, con una aceleración de 1,6x con kernels y 1,4x con portable en Middlebury 2014 half (994x1482).
+| Modelo | Tipo | Parámetros | Contexto / entrada | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| NMRF (`nmrf-sceneflow`) | Estéreo denso (NMRF) | no disponible | Cualquier H x W >= 9, múltiplo de 8 | Código MIT; pesos sin licencia separada | Pesos en enlace externo de los autores, integración Fastforks | EPE ~0,31 px en ETH3D; 196 ms a 994x1482 con `kernels` |
+| Alternativas estéreo clásicas (SGM, etc.) | Algoritmos no aprendidos | no aplica | Configurable | Variable | Amplia | No se dispone de comparativa numérica en la información proporcionada |
+| Otros modelos estéreo aprendidos | CNN/transformer | no disponible | Variable | Variable | Variable | No se dispone de datos comparativos en la información proporcionada |
 
-| Aspecto | NMRF (`fastforks`) | Implementación original (Guan et al.) |
-|---|---|---|
-| Tiempo 994x1482 | 195,66 ms (kernels) / 216,44 ms (portable) | 445,3 ms (fp32) |
-| Memoria pico 994x1482 | 1022 / 1112 MiB (kernels) | 1656 / 2054 MiB |
-| Licencia de pesos | no declarada | no declarada |
-| Formato | `.pth` vía `fastforks` | `.pth` |
+No se han publicado en la información disponible comparativas directas con otros modelos estéreo aprendidos (por ejemplo, CREStereo, RAFT-Stereo o IGEV-Stereo).
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como *experimental* por el propio autor de la integración; no debe asumirse estabilidad de API ni de resultados en producción.
-- Entrenado únicamente con datos sintéticos de Freiburg SceneFlow; el rendimiento en dominios reales (KITTI, Middlebury, escenas interiores) no está cuantificado y puede degradarse por el *domain gap*.
-- Licencia de pesos no declarada por los autores: la licencia MIT se asume a partir del código, pero no está confirmada para los pesos; verificar antes de cualquier uso comercial.
-- El backend `kernels` requiere una arquitectura de GPU precompilada y un driver NVIDIA reciente; si no hay kernel disponible lanza `BackendUnavailableError` sin *fallback* silencioso.
-- El pico de memoria crece de forma aproximadamente cuadrática con la resolución: a 12 MP puede superar los 10 GiB reservados, lo que limita su uso en GPUs de consumo pequeñas.
-- Riesgo de artefactos en regiones ocluidas, texturas repetitivas o superficies sin textura, inherente al *stereo matching*; no se documentan métricas de error en esos casos.
-- No aplica sesgo lingüístico ni alucinación textual, pero sí posibles sesgos de dominio derivados del dataset sintético de entrenamiento.
-- La paridad con el código original está garantizada numéricamente (max |diff| <= 0,05 en CPU fp32), lo que acota el riesgo de regresión respecto a la referencia.
+- El repositorio no aloja pesos: la descarga depende de un enlace externo de Google Drive de los autores, lo que puede afectar a la reproducibilidad y disponibilidad a largo plazo.
+- La licencia de los pesos no está declarada de forma separada por los autores; el repositorio indica "MIT (assumed from code)" y remite a la licencia del código. Verificar antes de cualquier uso comercial.
+- Requiere parejas de imágenes rectificadas; no corrige distorsiones ni desalineaciones.
+- Entrada mínima H x W >= 9 y padding a múltiplo de 8.
+- ONNX Runtime resuelve empates top-k de forma distinta a PyTorch en pares con ruido: diferencias de hasta 0,56 px (media 0,006) en un par sintético texturizado.
+- El modo fp16 no es compatible con la implementación original en algunos casos (error de tipos); usar `portable` o `kernels`.
+- Rendimiento degradado en regiones oclusivas, sin textura o con reflejos, típico de la correspondencia estéreo; EPE de 2,92 px en Middlebury 2014 trainingH frente a 0,31 px en ETH3D.
+- No soporta texto, idiomas ni tareas de lenguaje: es exclusivamente un modelo de visión.
+- No se dispone de información sobre sesgos del dataset de entrenamiento (SceneFlow es sintético, lo que puede producir una brecha de dominio frente a imágenes reales).
 
 ## Enlaces
 
-- Model card en Hugging Face: <https://huggingface.co/fastforks/nmrf>
-- Repositorio de la integración `fastforks`: <https://github.com/kleinicke/fastforks>
-- Kernels CUDA `fastbb`: <https://huggingface.co/fastforks/kernels>
-- Código original de NMRF: <https://github.com/aeolusguan/NMRF> (commit `a50bd8f407ae`)
-- Evidencia de licencia (README original): <https://github.com/aeolusguan/NMRF/blob/a50bd8f407ae481c38f95cf141e1b5256e962cb7/README.md#L103>
-- Documentación de benchmarks: <https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md>
-- Pesos `sceneflow.pth` (enlace del autor): <https://drive.usercontent.google.com/download?export=download&confirm=t&id=1VI-vyMIeNs_jMD6TVTNqFl70nQVgMSIR>
+- Model card en Hugging Face: https://huggingface.co/fastforks/nmrf
+- Repositorio Fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Código original de NMRF: https://github.com/aeolusguan/NMRF
+- Commit de referencia del código original: https://github.com/aeolusguan/NMRF/tree/a50bd8f407ae481c38f95cf141e1b5256e962cb7
+- Evidencia de licencia: https://github.com/aeolusguan/NMRF/blob/a50bd8f407ae481c38f95cf141e1b5256e962cb7/README.md#L103
+- Metadatos de la variante (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/nmrf/card.toml
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Pesos `sceneflow.pth`: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1VI-vyMIeNs_jMD6TVTNqFl70nQVgMSIR

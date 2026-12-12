@@ -2,106 +2,107 @@
 
 ## Resumen
 
-`aq-utah-models` es una colección de tres modelos de predicción de calidad del aire publicada por el usuario itstheryguy en Hugging Face. El repositorio agrupa los modelos "campeones" de un pipeline de reentrenamiento semanal con puerta de promoción, cuyo objetivo es pronosticar la concentración horaria de PM2.5 (µg/m³) en los monitores regulatorios del estado de Utah a 24, 48 y 72 horas vista. No se trata de un modelo de lenguaje, sino de un artefacto de series temporales empaquetado como modelo pyfunc de MLflow.
+`aq-utah-models` no es un modelo de lenguaje: es una coleccion de tres modelos de prediccion de series temporales para la calidad del aire en Utah. El autor, itstheryguy, publica en un unico repositorio de Hugging Face los "campeones" actuales de un pipeline de reentrenamiento semanal con puerta de promocion, que generan pronosticos horarios de PM2.5 (µg/m³) a 24, 48 y 72 horas vista para las estaciones de monitorizacion regulatoria del estado.
 
-La colección contiene tres aproximaciones con filosofías distintas: un conjunto de modelos LightGBM con objetivo Tweedie (uno por horizonte), una red GRU entrenada desde cero en PyTorch que consume las últimas 72 horas como secuencia y emite tres salidas, y una regresión Ridge por horizonte sobre cinco variables. Todos comparten la misma tabla de características de entrada (`gold_features`), lo que permite compararlos de forma directa bajo una misma puerta de evaluación.
+Los tres modelos cubren enfoques distintos sobre el mismo problema: LightGBM con objetivo Tweedie (un modelo por horizonte), una GRU entrenada desde cero en PyTorch que consume las ultimas 72 horas como secuencia junto con el pronostico meteorologico, y una regresion Ridge por horizonte con solo cinco entradas. Cada carpeta es un modelo pyfunc de MLflow, lo que permite cargarlo y predecir directamente con `mlflow.pyfunc.load_model`.
 
-Su relevancia es operativa más que de investigación: los pronósticos se publican de forma periódica en un dataset y se muestran en un Space de Hugging Face. El interés técnico reside en el diseño del sistema (MLflow pyfunc, puerta de promoción por MAE en 28 días recientes, backtest de un año) y en la transparencia de sus limitaciones, en particular la incapacidad de predecir picos por incendios.
+La relevancia practica esta en el caso de uso: pronostico operativo de contaminacion por particulas con datos abiertos (OpenAQ, EPA AirData, Open-Meteo) y una evaluacion honesta contra la persistencia como linea base. El repositorio pesa 0,0 GB y no contiene pesos en formato safetensors ni GGUF, sino artefactos de MLflow y joblib.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tres variantes: LightGBM (gradient boosting, objetivo Tweedie, un modelo por horizonte); GRU en PyTorch (secuencia de 72 h, tres salidas); Ridge regression por horizonte (5 entradas) |
+| Arquitectura | Tres modelos independientes: LightGBM (gradient boosting, objetivo Tweedie), GRU en PyTorch y Ridge regression |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de entrada de 72 horas en la variante GRU |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones; los artefactos son modelos serializados de scikit-learn/LightGBM/PyTorch) |
+| Longitud de contexto | no aplica; ventana de entrada de 72 horas en la GRU y features tabulares por estacion-hora |
+| Tipos de cuantizacion | no disponible (no procede para estos modelos) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | Modelo pyfunc de MLflow: fichero `MLmodel`, artefactos bajo `artifacts/` y código bajo `code/`; incluye artefactos joblib, LightGBM y PyTorch |
+| Formato de pesos | artefactos MLflow pyfunc (MLmodel + `artifacts/` + `code/`), con modelos LightGBM y joblib; no hay safetensors ni GGUF |
+| Horizontes de prediccion | 24, 48 y 72 horas |
+| Variable objetivo | PM2.5 horario en µg/m³ |
+| Cobertura geografica | 26 estaciones de Utah |
+| Volumen de entrenamiento | ~635.000 estacion-hora desde 2024-01-22 |
+| Pipeline | time-series-forecasting |
 
 ## Arquitectura y entrenamiento
 
-Las tres variantes comparten el mismo esquema de características: filas por estación-hora de la tabla `gold_features`, con PM2.5 y NO₂ recientes, estadísticas móviles, una media regional, variables de calendario y pronósticos meteorológicos tal como se emitieron con 1 a 3 días de antelación (Open-Meteo, modelo `gfs_seamless`), incluido un proxy de inversión térmica calculado como temperatura de valle menos temperatura de cresta. La variante LightGBM usa un modelo potenciado por gradientes por horizonte con objetivo Tweedie; la GRU consume las últimas 72 horas como secuencia y produce tres salidas; la Ridge usa cinco entradas (PM2.5 actual, media de 24 h, inversión pronosticada, viento y precipitación).
+El repositorio agrupa tres aproximaciones con sesgos inductivos muy distintos. LightGBM entrena un modelo gradient-boosted por horizonte con objetivo Tweedie, adecuado para una variable no negativa con masa en cero y cola larga como el PM2.5. La GRU se entrena desde cero en PyTorch tomando las ultimas 72 horas como secuencia, concatenando el pronostico meteorologico y emitiendo tres salidas simultaneas (24, 48 y 72 horas). La regresion Ridge usa solo cinco entradas por horizonte: PM2.5 actual, media de PM2.5 de 24 horas, inversion termica prevista, viento y precipitacion.
 
-Los datos de entrenamiento cubren desde el 22 de enero de 2024 en adelante: histórico de PM2.5 y NO₂ de AirNow vía OpenAQ (excluyendo las horas retiradas por la revisión de calidad de la EPA en AirData), el feed en vivo de Utah DAQ a partir de entonces y pronósticos de Open-Meteo mediante la API de ejecuciones previas. En total, 26 estaciones y aproximadamente 635 000 estación-horas. El sistema reentrena semanalmente y solo promociona una nueva versión si supera al campeón anterior en MAE sobre los 28 días más recientes con etiquetas, un conjunto en el que ninguno de los dos ha sido entrenado. No se documenta uso de RLHF ni de ajuste por preferencias, algo esperable en un modelo de regresión.
+Las features provienen de la tabla `gold_features` del proyecto, una fila por estacion-hora: PM2.5 y NO₂ recientes, estadisticos moviles, una media regional, variables de calendario y pronosticos meteorologicos tal como se emitieron 1-3 dias antes (Open-Meteo, modelo `gfs_seamless`), incluido un proxy de inversion termica valle-menos-cordillera. Los datos de entrenamiento arrancan el 2024-01-22 con historico de AirNow via OpenAQ (excluyendo las horas retiradas por la revision de calidad de la EPA en AirData), seguido del feed en vivo de Utah DAQ y de los pronosticos de Open-Meteo recuperados con la API de ejecuciones previas. No hay RLHF ni ajuste por preferencias: el ciclo de vida es un reentrenamiento semanal con una puerta de promocion basada en error absoluto medio sobre los 28 dias mas recientes con etiquetas, un conjunto que ni la version nueva ni el campeon anterior han visto.
 
 ## Capacidades
 
-- Pronóstico de PM2.5 horario a 24, 48 y 72 horas para 26 estaciones de Utah.
-- Emisión conjunta de los tres horizontes en una sola llamada (`pred_t24`, `pred_t48`, `pred_t72`).
-- Consumo de pronósticos meteorológicos exógenos (viento, precipitación, inversión térmica) tal como se emitieron con antelación.
-- Integración con MLflow: carga mediante `mlflow.pyfunc.load_model` y predicción sobre lotes de filas de `gold_features`.
-- Tres alternativas de modelado intercambiables bajo la misma interfaz de entrada, lo que facilita la comparación y el respaldo.
-- Ejecución en lote periódica, con publicación automatizada de resultados en un dataset y un Space.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio; no es un modelo generativo.
+- Pronostico horario de PM2.5 a 24, 48 y 72 horas para 26 estaciones de Utah.
+- Prediccion por lotes: los modelos se ejecutan en batch cada pocas horas y publican resultados en el dataset `itstheryguy/aq-utah-forecasts`.
+- Carga estandarizada via MLflow pyfunc, con firma de entrada `station_id`, `hour_utc` y salidas `pred_t24`, `pred_t48`, `pred_t72`.
+- Aprovechamiento de pronosticos meteorologicos tal como se emitieron, evitando fuga de informacion futura.
+- Modelado explicito de inversion termica como proxy de estancamiento atmosferico.
+- Tres alternativas con distinto coste y robustez: LightGBM para rendimiento tabular, GRU para dependencia temporal, Ridge como linea base interpretable.
+- No soporta tool calling, agentes, vision, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Publicación de pronósticos de calidad del aire: el pipeline carga el campeón con MLflow, predice sobre las filas más recientes de `gold_features` y publica los resultados en `itstheryguy/aq-utah-forecasts`, que alimenta el Space público de pronóstico de PM2.5 de Utah.
-- Avisos sanitarios anticipados: con horizontes de 24 a 72 horas, los gestores de salud pública pueden emitir recomendaciones para población sensible con margen suficiente para activar protocolos, usando el MAE del backtest (2,50–2,80 µg/m³) como referencia de incertidumbre típica.
-- Planificación de actividades al aire libre: aplicaciones o paneles que consulten el dataset de pronósticos pueden mostrar a los ciudadanos la evolución esperada de PM2.5 por estación y día.
-- Investigación en contaminación atmosférica: el backtest de un año (noviembre de 2025 a octubre de 2026) y la separación por estación e invierno/verano permiten analizar el comportamiento del modelo como referencia en estudios de exposición.
-- Evaluación de modelos meteorológicos y de calidad del aire: la comparación interna entre LightGBM, GRU y Ridge bajo una misma puerta de promoción sirve como línea base reproducible para probar nuevas arquitecturas o nuevas variables exógenas.
-- Monitorización de deriva del sistema: la puerta de promoción semanal actúa como detector de degradación; si ninguna versión nueva supera al campeón, el sistema mantiene la anterior, lo que ofrece una señal operativa sobre cambios en la distribución de los datos.
-- Docencia y prototipado de MLOps: el repositorio de código (`aq_utah_project`) y el empaquetado pyfunc de MLflow sirven como ejemplo completo de entrenamiento, evaluación con puerta, registro y despliegue en lote.
+- Pronostico operativo de calidad del aire: ejecutar el lote cada pocas horas sobre la tabla `gold_features` y publicar las predicciones a 24-72 horas para avisos publicos y gestores de salud ambiental.
+- Sistemas de alerta temprana para poblaciones sensibles: con MAE de 2-2,5 µg/m³ en el gate de promocion, el modelo permite anticipar episodios moderados de particulas con un dia o dos de antelacion, aunque no picos extremos.
+- Planificacion de actividad al aire libre: integrar las predicciones en una app o panel que recomiende ventanas horarias de menor exposicion en funcion del pronostico por estacion.
+- Investigacion en series temporales ambientales: usar los tres modelos como baselines comparables (boosting, recurrente y lineal) sobre el mismo conjunto de features y el mismo esquema de evaluacion.
+- Docencia y prototipado de MLOps: el repositorio ilustra un ciclo completo de reentrenamiento semanal, puerta de promocion y publicacion de campeones con MLflow pyfunc.
+- Analisis de sensibilidad meteorologica: la version Ridge con cinco entradas permite cuantificar de forma interpretable el peso de la inversion termica, el viento y la precipitacion en el PM2.5 previsto.
+- Validacion de pipelines de datos abiertos: servir como prueba de humo para verificar la integridad de las ingestas de OpenAQ, EPA AirData y Open-Meteo antes de desplegar modelos mas costosos.
 
 ## Benchmarks y rendimiento
 
-Puerta de promoción (MAE en µg/m³ sobre los 28 días más recientes con etiquetas, no usados en entrenamiento):
+Puerta de promocion de las versiones actuales (MAE en µg/m³ sobre los 28 dias mas recientes con etiquetas):
 
-| Modelo | Versión | Entrenado hasta | 24 h | 48 h | 72 h |
-|---|---|---|---|---|---|
-| LightGBM | v1 | 2026-10-02 | 1,83 | 1,80 | 1,90 |
-| GRU | v2 | 2026-10-06 | 1,85 | 1,95 | 2,14 |
-| Ridge (5 entradas) | v2 | 2026-10-06 | 2,08 | 2,28 | 2,37 |
-| Persistencia | — | — | 2,44 / 2,52 | 2,93 / 2,96 | 3,19 / 3,23 |
+| Modelo | Version | Entrenado hasta | 24 h | 48 h | 72 h | Persistencia 24 h | 48 h | 72 h |
+|---|---|---|---|---|---|---|---|---|
+| lightgbm | v8 | 2026-10-27 | 2,16 | 2,32 | 2,52 | 3,12 | 3,65 | 4,06 |
+| gru | v6 | 2026-10-13 | 1,98 | 2,07 | 2,29 | 2,74 | 3,20 | 3,48 |
+| linear | v9 | 2026-11-03 | 2,77 | 3,00 | 3,29 | 3,26 | 3,91 | 4,29 |
 
-Backtest (entrenado hasta octubre de 2025, evaluado de noviembre de 2025 a octubre de 2026, todas las estaciones, MAE en µg/m³):
+Backtest (entrenado hasta octubre de 2025, evaluado de noviembre de 2025 a octubre de 2026), MAE en µg/m³, todas las estaciones:
 
 | Modelo | 24 h | 48 h | 72 h | Invierno 72 h | Verano 72 h |
 |---|---|---|---|---|---|
 | Persistencia | 3,30 | 3,80 | 4,07 | 5,20 | 4,89 |
 | LightGBM | 2,50 | 2,66 | 2,80 | 3,19 | 3,74 |
 | GRU | 2,57 | 2,67 | 2,78 | 3,05 | 3,70 |
-| Ridge (5 entradas) | 2,78 | 3,02 | 3,11 | 4,00 | 3,84 |
+| Ridge, 5 entradas | 2,78 | 3,02 | 3,11 | 4,00 | 3,84 |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: las tres variantes son ligeras (LightGBM y Ridge son modelos tabulares; la GRU es una red recurrente pequeña), por lo que no requieren GPU para el modo de ejecución en lote descrito en la model card.
-- VRAM estimada: no disponible; no se documentan requisitos de memoria ni tamaño de los artefactos (el repositorio figura con 0,0 GB).
-- GPU recomendadas: no disponibles; no se especifica ninguna.
-- Compatibilidad con GPU de consumo: previsiblemente sí para la variante GRU, aunque el autor no lo documenta.
-- Opciones de despliegue: MLflow (`mlflow.pyfunc.load_model`) como vía oficial; el código de entrenamiento está en el repositorio de GitHub del proyecto.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica en el sentido habitual; los tres modelos son ligeros y caben en CPU. La GRU es la unica que usa PyTorch y puede ejecutarse en GPU o CPU sin requisitos relevantes.
+- GPU recomendadas: ninguna imprescindible. Cualquier GPU consumer moderna acelera la inferencia de la GRU, pero el cuello de botella real es la preparacion de features.
+- GPU consumer: si, cabe en cualquier GPU consumer e incluso en un portatil sin GPU dedicada.
+- Despliegue: MLflow pyfunc como via nativa (`mlflow.pyfunc.load_model`); los artefactos LightGBM y Ridge pueden exportarse a otros entornos. No aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el autor indica ejecucion en batch cada pocas horas, no inferencia interactiva.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros modelos comparables de pronóstico de PM2.5 en la documentación proporcionada. La comparación interna entre las tres variantes del propio repositorio es la única referencia disponible:
+| Modelo | Tipo | Horizontes | MAE 72 h (backtest) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GRU (este repo) | Red recurrente | 24/48/72 h | 2,78 | MIT | Hugging Face |
+| LightGBM (este repo) | Gradient boosting | 24/48/72 h | 2,80 | MIT | Hugging Face |
+| Ridge (este repo) | Regresion lineal | 24/48/72 h | 3,11 | MIT | Hugging Face |
+| Persistencia | Linea base naive | 24/48/72 h | 4,07 | no aplica | no aplica |
 
-| Criterio | LightGBM (v1) | GRU (v2) | Ridge (v2) |
-|---|---|---|---|
-| Tipo | Gradient boosting tabular | Red recurrente | Regresión lineal |
-| MAE backtest 72 h | 2,80 | 2,78 | 3,11 |
-| MAE invierno 72 h | 3,19 | 3,05 | 4,00 |
-| MAE verano 72 h | 3,74 | 3,70 | 3,84 |
-| Licencia | MIT | MIT | MIT |
-| Formato | MLflow pyfunc | MLflow pyfunc | MLflow pyfunc |
+No se dispone de comparacion con otros modelos publicos de pronostico de PM2.5 en la informacion proporcionada; los unicos terminos de comparacion son internos y la linea base de persistencia.
 
 ## Limitaciones y advertencias
 
-- Los picos no se predicen: en horas con PM2.5 ≥ 35,5 µg/m³, todos los modelos (y la persistencia) se desvían unos 30–35 µg/m³, casi siempre por subestimación. Los fuegos artificiales y el humo de incendios forestales de fuera de la región no son visibles en las características de entrada.
-- Las etiquetas de los últimos meses son provisionales: la revisión de calidad de la EPA llega con un retraso de aproximadamente medio año, lo que afecta a la fiabilidad de la puerta de promoción más reciente.
-- Entrenado exclusivamente con los monitores de Utah; no debe extrapolarse a otras regiones sin reentrenamiento.
-- No es un pronóstico oficial: los resultados publicados no sustituyen a las alertas de las autoridades ambientales.
-- Cobertura limitada a 26 estaciones y a PM2.5; no modela otros contaminantes.
-- El repositorio no incluye información sobre sesgos, idiomas ni rendimiento en dominios distintos al de entrenamiento.
-- Licencia MIT, que permite uso comercial y modificación con atribución; aun así, la calidad de las predicciones en producción debe validarse localmente.
+- Los picos no se predicen: en horas con PM2.5 ≥ 35,5 µg/m³ todos los modelos, incluida la persistencia, se desvian unos 30-35 µg/m³, casi siempre por defecto. El humo de incendios y fuegos artificiales de fuera de la region no aparece en las features.
+- Las etiquetas de los ultimos meses son provisionales: la revision de calidad de la EPA llega con unos seis meses de retraso, lo que introduce ruido en la evaluacion reciente.
+- Entrenado exclusivamente con monitores de Utah; no es un pronostico oficial ni extrapolable a otras regiones sin reentrenamiento.
+- Cobertura limitada a 26 estaciones y a PM2.5 horario; no predice otros contaminantes ni escalas subhorarias.
+- Dependencia de la disponibilidad y calidad de OpenAQ, Utah DAQ y Open-Meteo; una interrupcion del feed degrada las predicciones.
+- Licencia MIT, permisiva para uso comercial, pero sin garantias implicitas sobre la exactitud de las predicciones.
+- El repositorio no contiene pesos en formatos estandar de inferencia (safetensors, GGUF); requiere el entorno MLflow y las dependencias del proyecto para cargar los modelos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/itstheryguy/aq-utah-models
-- Dataset de pronósticos: https://huggingface.co/datasets/itstheryguy/aq-utah-forecasts
-- Space de pronóstico de PM2.5 de Utah: https://huggingface.co/spaces/itstheryguy/aq-utah
-- Código y diseño del proyecto: https://github.com/itstheryguy/aq_utah_project
+- Repositorio del modelo: https://huggingface.co/itstheryguy/aq-utah-models
+- Dataset de pronosticos publicados: https://huggingface.co/datasets/itstheryguy/aq-utah-forecasts
+- Space de pronostico Utah PM2.5: https://huggingface.co/spaces/itstheryguy/aq-utah
+- Codigo y diseno del proyecto: https://github.com/itstheryguy/aq_utah_project

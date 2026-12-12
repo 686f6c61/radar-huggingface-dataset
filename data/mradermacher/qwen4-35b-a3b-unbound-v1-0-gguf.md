@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-v1.0-GGUF es una coleccion de cuantizaciones GGUF del modelo base igorls/Qwen4-35B-A3B-Unbound-v1.0, publicada por el cuantizador mradermacher. El modelo original es un derivado de la familia Qwen4 en configuracion MoE (Mixture of Experts), con un total de 56.376.690.560 parametros segun los safetensors del repositorio, aunque la nomenclatura "35B-A3B" sugiere 35 mil millones de parametros totales y 3 mil millones activos por token. Esta discrepancia entre el nombre y el recuento real de parametros conviene tenerla en cuenta al planificar el despliegue.
+Qwen4-35B-A3B-Unbound-v1.0-GGUF es una cuantizacion estatica en formato GGUF del modelo igorls/Qwen4-35B-A3B-Unbound-v1.0, realizada por mradermacher. El modelo base es un transformer de tipo mezcla de expertos (MoE) derivado de la familia Qwen4, con 56.376.690.560 parametros totales segun los safetensors del repositorio original, aunque la nomenclatura "35B-A3B" sugiere 35 mil millones de parametros totales con aproximadamente 3 mil millones activos por token. La discrepancia entre ambas cifras no queda aclarada en la informacion disponible.
 
-El modelo incorpora etiquetas propias como "unbound", "ninfer", "surgical-alignment" y "auditable", que apuntan a un proceso de alineacion quirurgica orientado a la auditabilidad del comportamiento. La model card no detalla en que consiste dicho proceso ni que modificaciones concretas se aplicaron sobre la base Qwen4 original. El repositorio esta marcado como "not-for-all-audiences", lo que indica que el contenido generado puede no ser apto para todas las audiencias.
+El modelo se presenta con las etiquetas "unbound", "ninfer", "surgical-alignment" y "auditable", que apuntan a un proceso de alineacion quirurgica orientado a la auditabilidad del comportamiento, y con la advertencia "not-for-all-audiences", lo que indica que puede generar contenido no filtrado. Esta cuantizacion facilita la ejecucion local del modelo en hardware de consumo mediante llama.cpp y derivados.
 
-La relevancia de esta publicacion es practica: mradermacher ofrece un conjunto completo de cuantizaciones estaticas (desde Q2_K hasta Q8_0) mas suplementos multimodales mmproj, lo que permite ejecutar el modelo en hardware muy diverso mediante llama.cpp y herramientas compatibles. No se han publicado resultados de benchmarks ni datos de rendimiento en la informacion disponible.
+La relevancia de esta ficha radica en que ofrece un conjunto completo de cuantizaciones (desde Q2_K hasta Q8_0, mas variantes IQ y suplementos multimodales mmproj) para un modelo MoE de gran tamano, con 26.644 descargas registradas. No obstante, la model card del cuantizador no incluye datos de entrenamiento, benchmarks ni contexto, por lo que muchos apartados de esta ficha quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), segun etiquetas del repositorio; detalles no disponibles |
+| Arquitectura | Transformer MoE (mezcla de expertos), segun etiquetas del repositorio |
 | Parametros totales | 56.376.690.560 (safetensors); la nomenclatura indica 35B |
-| Parametros activos | 3B (segun nomenclatura "A3B"); no confirmado en model card |
+| Parametros activos | Aproximadamente 3B segun la nomenclatura "A3B" (no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj Q8_0 y f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Formato de pesos | GGUF (cuantizaciones estaticas); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma que el modelo es de tipo MoE y que deriva de la familia Qwen4, pero no se detallan la composicion exacta de expertos, el numero de capas ni la dimension del modelo. Las etiquetas "unbound", "ninfer" y "surgical-alignment" sugieren un proceso de ajuste posterior sobre la base Qwen4 orientado a modificar selectivamente ciertos comportamientos, pero la model card no describe la metodologia, los datos de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
+La informacion disponible identifica el modelo como un transformer de mezcla de expertos (MoE) de la familia Qwen4, con etiquetas que apuntan a un proceso de "alineacion quirurgica" (surgical-alignment) y a un diseno "auditable". El prefijo "Unbound" y la etiqueta "not-for-all-audiences" sugieren que el modelo base ha sido modificado para reducir o eliminar restricciones de rechazo en sus respuestas, aunque no se detalla la metodologia concreta de ese proceso.
 
-No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etc.). La presencia de archivos mmproj en el repositorio indica capacidades multimodales en el modelo base, aunque no se detalla que modalidades cubre. Toda la informacion sobre el proceso de entrenamiento y alineacion debe considerarse no disponible.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. El repositorio incluye suplementos multimodales mmproj, lo que indica capacidades de vision integradas en el modelo base, pero la model card no describe su arquitectura interna ni el proceso de entrenamiento multimodal.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles, segun la etiqueta "conversational" del repositorio.
-- Capacidades multimodales: el repositorio incluye suplementos mmproj, lo que sugiere soporte de entrada visual, aunque no se detalla el alcance.
-- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Modo de razonamiento explicito (thinking): no disponible.
+- Procesamiento multimodal: la presencia de ficheros mmproj (Q8_0 y f16) indica soporte de entrada de imagenes junto con texto.
+- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible, aunque es esperable en un modelo de la familia Qwen4.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo "language" del repositorio.
+- Comportamiento sin filtros ("unbound", "not-for-all-audiences"): el modelo puede producir contenido que otros modelos alineados rechazarian.
+- Auditabilidad: la etiqueta "auditable" sugiere un diseno orientado a inspeccionar el comportamiento del modelo, sin mas detalles disponibles.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_S (35,3 GB) y Q4_K_M (36,7 GB) permiten ejecutar el modelo en estaciones de trabajo con 48 GB de VRAM o en configuraciones con offloading a RAM mediante llama.cpp, algo inviable con los pesos en f16.
-- Experimentacion con modelos MoE de gran tamano: investigadores que quieran estudiar el comportamiento de un MoE de ~56B parametros con activacion dispersa pueden usar las cuantizaciones Q2_K o Q3_K para reducir requisitos de memoria en entornos de laboratorio.
-- Evaluacion de alineacion quirurgica: dado el enfasis del autor en "surgical-alignment" y "auditable", el modelo puede emplearse en estudios comparativos sobre como distintos procesos de alineacion afectan al comportamiento generativo.
-- Procesamiento multimodal en local: los archivos mmproj permiten combinar el modelo con entradas visuales en pipelines de llama.cpp, util para prototipos de analisis de imagenes sin depender de APIs externas.
-- Generacion de texto en ingles para prototipos: la licencia Apache 2.0 facilita su integracion en proyectos comerciales o de investigacion que requieran un modelo conversacional desplegable en infraestructura propia.
-- Pruebas de robustez y seguridad: la marca "not-for-all-audiences" lo hace adecuado para estudiar comportamientos no filtrados en entornos controlados de red teaming, siempre con las salvaguardas adecuadas.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como se comporta un MoE de gran tamano tras un proceso de alineacion quirurgica y que tipos de contenido genera cuando se reducen los filtros, gracias a su naturaleza "auditable" y "unbound".
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_S (35,3 GB) y Q4_K_M (36,7 GB) permiten ejecutar el modelo en equipos con 48 GB de VRAM o con memoria unificada, usando llama.cpp u Ollama.
+- Experimentacion con modelos MoE de gran escala: la variante Q2_K (25,7 GB) hace viable probar el modelo en GPUs de 24 GB con offloading parcial, util para comparar el efecto de la cuantizacion en la calidad de las respuestas.
+- Analisis de imagenes en local: los suplementos mmproj Q8_0 (0,7 GB) y f16 (1,0 GB) permiten tareas de descripcion de imagenes o extraccion de informacion visual sin depender de servicios en la nube.
+- Generacion de texto creativo sin restricciones: para proyectos que requieren respuestas no filtradas en ingles, como escritura de ficcion o guiones con tematicas sensibles, con la advertencia de que el contenido puede ser inapropiado.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece once variantes de cuantizacion, lo que permite medir la degradacion de perplejidad y calidad entre Q2_K y Q8_0 en un mismo modelo MoE.
+- Prototipado de asistentes conversacionales en ingles: la etiqueta "conversational" y el formato GGUF facilitan integrar el modelo en aplicaciones de chat locales mediante llama.cpp.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: Q2_K ~25,7 GB; Q3_K_M ~29,6 GB; Q4_K_S ~35,3 GB; Q4_K_M ~36,7 GB; Q5_K_M ~41,6 GB; Q6_K ~51,8 GB; Q8_0 ~60,4 GB. Los suplementos mmproj anaden 0,7-1,0 GB.
-- GPU recomendadas: A100 80 GB o H100 para Q6_K y Q8_0; A100 40 GB o RTX 6000 Ada (48 GB) para Q4_K_M; configuraciones multi-GPU para cuantizaciones altas.
-- GPU de consumo: las cuantizaciones Q2_K y Q3_K_S podrian caber en GPUs de 24-32 GB (RTX 3090/4090) con offloading parcial; Q4_K_M requiere al menos 48 GB o repartir entre VRAM y RAM.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el repositorio incluye la etiqueta "endpoints_compatible".
-- Latencia y throughput: no disponibles. Al ser un MoE con ~3B parametros activos, se espera un throughput superior al de un modelo denso de tamano similar, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 26 GB para Q2_K, 35-37 GB para Q4_K_S y Q4_K_M, 41-42 GB para Q5_K_S y Q5_K_M, 52 GB para Q6_K y 60 GB para Q8_0.
+- GPU recomendadas: A100 80 GB o H100 para las cuantizaciones altas (Q6_K, Q8_0); A100 40 GB o dos RTX 4090 para Q4_K_M y Q5_K_M; RTX 4090 (24 GB) solo con offloading parcial de capas a CPU para Q2_K y Q3_K_S.
+- Cabe en GPU de consumo: parcialmente; una RTX 3090 o RTX 4090 de 24 GB puede ejecutar Q2_K con offloading de parte de los expertos a RAM del sistema, a costa de latencia.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros motores compatibles con GGUF; los ficheros mmproj requieren un runtime con soporte multimodal (por ejemplo, llama.cpp con llava).
+- Latencia y throughput estimados: no disponibles; al ser un MoE con aproximadamente 3B parametros activos, el throughput por token deberia ser superior al de un modelo denso de 35B, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-v1.0-GGUF (este) | ~56B totales / 3B activos | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas, multimodal via mmproj |
-| Modelo base igorls/Qwen4-35B-A3B-Unbound-v1.0 | ~56B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Sin cuantizar, requiere hardware de gama alta |
-| Otros MoE de la familia Qwen | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Qwen4-35B-A3B-Unbound-v1.0-GGUF (este) | 56,4B totales (35B segun nomenclatura), ~3B activos | no disponible | apache-2.0 | GGUF | Sin filtros, multimodal, solo ingles |
+| mradermacher/Qwen3-30B-A3B-abliterated-GGUF | 30B totales, ~3B activos | no disponible | no disponible | GGUF | Variante abliterated de Qwen3, tambien sin filtros |
+| Qwen3-30B-A3B (original) | 30B totales, ~3B activos | no disponible | apache-2.0 | safetensors, GGUF | Modelo base alineado, multilingue |
 
-No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria.
+La comparativa se limita a modelos de la misma familia y tamano MoE; no se dispone de datos de rendimiento para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el proceso de alineacion "surgical-alignment" ni que comportamientos se modificaron respecto a la base Qwen4; la auditabilidad declarada no esta respaldada por documentacion tecnica en la informacion disponible.
-- La etiqueta "not-for-all-audiences" indica que el modelo puede generar contenido inapropiado; no es apto para aplicaciones de cara al publico sin filtros adicionales.
-- Solo soporta ingles, lo que limita su uso en entornos en castellano u otros idiomas.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks ni evaluaciones publicadas.
-- La discrepancia entre el nombre "35B" y los 56.376.690.560 parametros de los safetensors debe verificarse antes de dimensionar infraestructura.
-- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; el autor recomienda Q4_K_S o superior para uso practico.
-- Aunque la licencia es Apache 2.0, el modelo base y sus derivados pueden estar sujetos a terminos adicionales no reflejados en la model card; conviene revisar el repositorio original.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Contenido no filtrado: las etiquetas "unbound" y "not-for-all-audiences" indican que el modelo puede generar material ofensivo, explicito o danino; no es adecuado para aplicaciones de cara al publico sin moderacion adicional.
+- Solo ingles: el campo "language" del repositorio limita el modelo al ingles, con rendimiento degradado en castellano u otros idiomas.
+- Riesgo de alucinacion: no hay datos publicados sobre tasas de alucinacion; al ser un modelo sin alineacion estandar, la fiabilidad factual no esta garantizada.
+- Discrepancia de parametros: la nomenclatura indica 35B totales, pero los safetensors declaran 56,4B; conviene verificar el modelo base antes de planificar el hardware.
+- Contexto desconocido: no se especifica la longitud de contexto, lo que impide garantizar conversaciones de contexto largo.
+- Licencia apache-2.0: permite uso comercial, pero el autor del modelo base no ofrece garantias sobre el comportamiento del modelo ni sobre el cumplimiento normativo del contenido generado.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_S pueden degradar notablemente la coherencia; el propio autor recomienda Q4_K_S o Q4_K_M como equilibrio entre tamano y calidad.
+- Fecha de creacion futura: el repositorio figura creado el 2026-12-09, lo que puede indicar metadatos inconsistentes o un modelo de caracter especulativo; conviene contrastar la procedencia antes de usarlo en produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Unbound-v1.0-GGUF
 - Modelo base: https://huggingface.co/igorls/Qwen4-35B-A3B-Unbound-v1.0
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Unbound-v1.0-i1-GGUF
 - Pagina de descargas del cuantizador: https://hf.tst.eu/model#Qwen4-35B-A3B-Unbound-v1.0-GGUF
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Modelo comparable abliterated: https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF

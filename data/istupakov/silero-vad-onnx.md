@@ -2,84 +2,90 @@
 
 ## Resumen
 
-Silero VAD en formato ONNX es una conversión del detector de actividad de voz (VAD) Silero, en su versión 6.3, publicada por el desarrollador istupakov para su uso con la librería onnx-asr. El modelo original lo desarrolla Silero (equipo vinculado a la empresa de reconocimiento de voz homónima) y es un componente ampliamente utilizado en pipelines de procesamiento de audio, ya que permite segmentar un flujo de audio en intervalos que contienen habla y descartar silencios o ruido.
+Silero VAD ONNX es una exportación al formato ONNX del detector de actividad de voz (VAD, voice activity detection) Silero VAD, mantenida por el desarrollador istupakov para su uso dentro del ecosistema de la librería onnx-asr. No es un modelo de lenguaje ni un sistema de reconocimiento de voz: es un clasificador binario que identifica, en una señal de audio, qué intervalos contienen voz humana y cuáles corresponden a silencio, ruido o música. La versión publicada en la rama principal es la 6.3, mientras que la 6.2 sigue accesible mediante la etiqueta `v6.2`.
 
-La relevancia de esta conversión concreta radica en el formato: al estar exportado a ONNX, puede ejecutarse con el runtime de ONNX en CPU sin dependencias de PyTorch, lo que simplifica el despliegue en producción y en entornos con recursos limitados. La integración con onnx-asr permite encadenar la detección de voz con modelos de reconocimiento automático del habla (ASR) como Parakeet, de modo que solo se transcriben los segmentos con habla.
+El modelo resuelve un problema previo y complementario a la transcripción: segmentar audio largo en fragmentos con habla antes de pasarlos a un sistema ASR. Esto reduce cómputo, evita alucinaciones del ASR en tramos sin voz y mejora el alineamiento temporal de las transcripciones. Su empaquetado como ONNX permite ejecutarlo en CPU, CUDA, TensorRT, WebGPU o MLX sin depender del framework original de PyTorch.
 
-El repositorio tiene un tamaño declarado de 0.0 GB, lo que es coherente con un modelo VAD de muy pocos parámetros (los VAD de Silero son redes ligeras, del orden de cientos de miles a pocos millones de parámetros). La licencia es MIT y el pipeline declarado es voice-activity-detection.
+La relevancia actual del artefacto es fundamentalmente práctica: ofrece una distribución lista para producción, con licencia MIT, integrada de forma nativa en onnx-asr mediante `load_vad("silero-vad")`, lo que simplifica la construcción de pipelines de transcripción con detección de voz. El repositorio es muy ligero (0,0 GB reportados) y acumula más de 26.000 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal ligera para deteccion de voz (arquitectura concreta no detallada en la informacion disponible); exportada a ONNX |
+| Arquitectura | Red neuronal ligera de detección de voz exportada a ONNX (arquitectura interna del Silero VAD original no detallada en la información disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (procesa ventanas de audio; tamano de ventana no disponible) |
-| Tipos de cuantizacion | no disponible (el artefacto publicado es ONNX; no se detallan variantes cuantizadas) |
-| Idiomas soportados | no disponible (un VAD es independiente del idioma en la practica, pero no se declara lista de idiomas) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica; procesa ventanas de audio (tamaño de ventana no detallado en la información disponible) |
+| Tipos de cuantizacion | no disponible (el repositorio se distribuye en ONNX; variantes de exportación no detalladas) |
+| Idiomas soportados | no disponible (la detección de voz es en principio independiente del idioma) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del detector. Se trata de la version 6.3 del VAD de Silero, exportada a ONNX para su uso con onnx-asr. Los VAD de Silero son modelos de deteccion binaria de voz disenados para operar sobre ventanas cortas de audio y producir una probabilidad de presencia de habla por frame; sin embargo, el repositorio no proporciona detalles sobre el numero de capas, el tipo de capas ni el tamano exacto de la red.
+La información disponible no detalla la arquitectura interna del modelo más allá de que se trata de una exportación ONNX del Silero VAD original (versión 6.3 en la rama principal). Silero VAD es conocido en el ecosistema como un detector de voz extremadamente ligero, pensado para ejecutarse en tiempo real incluso en CPU, pero la model card no especifica capas, número de parámetros, tamaño de ventana de análisis ni estrategia de agregación temporal.
 
-Tampoco se documentan en la informacion proporcionada los datos de entrenamiento (numero de horas de audio, composicion del dataset, idiomas, condiciones de ruido) ni si hubo etapas de ajuste fino o destilacion. La unica innovacion tecnica constatable es el propio empaquetado: la exportacion a ONNX permite ejecutar el detector con onnxruntime sin PyTorch y encadenarlo con modelos ASR en el mismo pipeline mediante la API de onnx-asr.
+Tampoco se documentan en la información proporcionada los datos de entrenamiento (horas de audio, composición del dataset, idiomas de origen) ni si hubo ajuste fino o destilación durante la exportación. La innovación principal del artefacto no es algorítmica sino de empaquetado: la conversión a ONNX permite desplegar el detector con onnx-asr y acelerar la inferencia mediante backends como CUDA, TensorRT, WebGPU o MLX, según el modelo y la variante de exportación.
 
 ## Capacidades
 
-- Deteccion de actividad de voz: identifica intervalos de habla en un fichero WAV y devuelve pares de inicio y fin de segmento.
-- Segmentacion de audio: permite dividir una grabacion en segmentos con habla, util como paso previo a la transcripcion.
-- Integracion con ASR: se puede combinar con modelos de reconocimiento (por ejemplo, NeMo Parakeet TDT 0.6B v3) mediante el metodo `with_vad` de onnx-asr, de forma que solo se transcriben los tramos con voz.
-- Ejecucion en CPU: al ser ONNX, puede ejecutarse con onnxruntime en CPU sin GPU.
-- Independencia del idioma: al ser un detector acustico de voz, no depende de un idioma concreto, aunque no se declara una lista oficial de idiomas.
-- No soporta tool calling, function calling, agentes ni generacion de texto: es un componente especializado de audio, no un modelo de lenguaje.
+- Detección de actividad de voz: identifica intervalos con habla en archivos de audio y devuelve marcas de inicio y fin en segundos.
+- Segmentación de audio largo: permite dividir grabaciones extensas en fragmentos con voz para su posterior transcripción.
+- Integración con ASR: se combina con modelos de reconocimiento mediante `model.with_vad(vad).recognize(...)` en onnx-asr.
+- Ejecución multiplataforma: al estar en ONNX, puede ejecutarse en CPU, CUDA, TensorRT, WebGPU y MLX (la disponibilidad depende del modelo y la variante de exportación).
+- Procesamiento en tiempo real: por la naturaleza ligera del detector, es apto para flujos de audio en directo (latencia concreta no disponible).
+- Independencia del idioma: no se documentan restricciones idiomáticas para la detección de voz.
+- No soporta generación de texto, tool calling, agentes ni visión; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Preprocesado de pipelines ASR: usar el VAD para recortar silencios antes de pasar el audio a un modelo de reconocimiento, reduciendo el coste computacional y las transcripciones vacias o erroneas en tramos sin habla.
-- Transcripcion de reuniones y podcasts: segmentar grabaciones largas en intervalos con voz para procesarlos por bloques y generar marcas temporales por intervencion.
-- Atencion al cliente con audio: detectar cuando un cliente habla en una llamada y activar la transcripcion solo en esos tramos, ahorrando recursos en el resto del flujo.
-- Subtitulado automatico: obtener los limites de cada intervencion para alinear subtitulos con el habla real y evitar cortes en silencios.
-- Filtrado de grabaciones: descartar automaticamente ficheros o tramos sin voz en procesos de recopilacion de datos de audio.
-- Deteccion de turnos en asistentes de voz: identificar el final de una intervencion del usuario para disparar la respuesta del asistente.
-- Procesamiento por lotes en CPU: al ejecutarse en ONNX en CPU, encaja en servidores sin GPU que procesan grandes volumenes de audio de forma asincrona.
+- Preprocesado de transcripciones ASR: se ejecuta el VAD sobre un WAV largo y se pasan solo los segmentos con voz al modelo de reconocimiento, reduciendo cómputo y evitando transcripciones espurias en silencios.
+- Transcripción de reuniones y entrevistas: la segmentación por voz facilita la división en turnos y el alineamiento temporal de cada intervención en la salida final.
+- Filtrado de audio en pipelines de datos: en la construcción de corpus de voz, el VAD descarta grabaciones o tramos sin habla antes de etiquetar o entrenar modelos.
+- Detección de silencio en sistemas de atención al cliente: permite identificar cuándo el usuario ha dejado de hablar para activar la respuesta del sistema o cerrar el turno.
+- Procesamiento de llamadas y centros de contacto: combinado con ASR en onnx-asr, permite transcribir conversaciones largas y obtener marcas temporales por segmento.
+- Aplicaciones de voz en el navegador o en dispositivos: gracias a la exportación ONNX y a backends como WebGPU o MLX, puede integrarse en clientes ligeros para activar la captura solo cuando hay voz.
+- Moderación y análisis de contenido audiovisual: localizar tramos con voz para su revisión o subtitulado selectivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo muy ligero y ejecutarse en ONNX, es habitual su uso en CPU.
-- GPU recomendadas: no se especifican; el modelo esta pensado para ejecucion en CPU con onnxruntime.
-- Cabida en GPU de consumo: previsiblemente si, dado el caracter ligero de un VAD, aunque no se aportan cifras de memoria.
-- Opciones de despliegue: onnx-asr con onnxruntime (CPU o GPU); instalacion mediante `pip install "onnx-asr[cpu,hub]"`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,0 GB) y la naturaleza del detector, el consumo de memoria es muy reducido, pero no se aportan cifras.
+- GPU recomendadas: no se especifican; la model card menciona aceleración mediante CUDA, TensorRT, WebGPU y MLX, sin lista de GPU concretas.
+- Compatibilidad con GPU de consumo: previsiblemente sí por el reducido tamaño del modelo, aunque no se confirma en la información disponible.
+- Opciones de despliegue: onnx-asr (con extra `[cpu,hub]` o variantes de aceleración), y en general cualquier runtime compatible con ONNX.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Licencia | Enfoque | Notas |
+| Modelo | Formato | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|
-| istupakov/silero-vad-onnx | ONNX | MIT | VAD ligero para onnx-asr | Conversion del Silero VAD 6.3; ejecucion en CPU |
-| Silero VAD (original) | PyTorch / JIT | MIT | VAD ligero | Requiere PyTorch; referencia del modelo convertido |
-| WebRTC VAD | C / libreria | BSD | VAD clasico por energia y espectro | No neuronal; menor robustez en ruido, pero muy ligero |
+| Silero VAD ONNX (istupakov) | ONNX | MIT | Detección de voz, integración con onnx-asr | Hugging Face |
+| Silero VAD original (snakers4) | PyTorch | MIT | Detección de voz de referencia | GitHub |
+| WebRTC VAD | C/C++ | BSD | Detección de voz clásica basada en energía/espectral | Librería WebRTC |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos ni evaluaciones de robustez frente a ruido, musica o habla superpuesta en la informacion disponible.
-- Riesgo de falsos positivos y falsos negativos: como todo VAD, puede confundir ruido con voz o cortar habla suave; no se aportan metricas de error.
-- No se declara una lista oficial de idiomas soportados, aunque el detector es acustico y no linguistico.
-- No se detallan los requisitos exactos de formato de entrada (frecuencia de muestreo, canales) mas alla del ejemplo con ficheros WAV.
-- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo Silero original y de las dependencias (onnx-asr, onnxruntime).
-- El repositorio no incluye informacion sobre versionado de pesos ni sobre cambios entre la version 6.3 y anteriores.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento; su uso esta limitado a la deteccion de voz.
+- No es un modelo de lenguaje: no genera texto, no razona y no responde preguntas; su única función es clasificar tramos de audio con o sin voz.
+- Umbrales y sensibilidad: la información disponible no documenta parámetros de configuración ni su comportamiento ante ruido, música o voces superpuestas.
+- Idiomas: no se especifican restricciones, pero el rendimiento en idiomas o acentos poco representados en el entrenamiento original no está documentado.
+- Alucinación: no aplica en el sentido habitual; el riesgo es clasificar erróneamente un tramo (falsos positivos o negativos), lo que afectaría a la transcripción posterior.
+- Licencia MIT: permite uso comercial y modificación, pero conviene conservar el aviso de copyright correspondiente.
+- Dependencia de onnx-asr: la integración documentada presupone el uso de esa librería; otros consumidores deben gestionar directamente el grafo ONNX.
+- Fechas del repositorio: la información indica fechas de creación y actualización futuras (2026), lo que conviene verificar en la página del modelo antes de fijar una versión en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/istupakov/silero-vad-onnx
-- Repositorio original de Silero VAD: https://github.com/snakers4/silero-vad
-- Libreria onnx-asr: https://github.com/istupakov/onnx-asr
+- Modelo en Hugging Face: https://huggingface.co/istupakov/silero-vad-onnx
+- Versión 6.2 (etiqueta): https://huggingface.co/istupakov/silero-vad-onnx/tree/v6.2
+- Repositorio onnx-asr: https://github.com/istupakov/onnx-asr
+- Documentación de onnx-asr: https://istupakov.github.io/onnx-asr/
+- Guía de uso: https://istupakov.github.io/onnx-asr/usage/
+- Opciones de VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
+- Aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
+- Silero VAD original: https://github.com/snakers4/silero-vad

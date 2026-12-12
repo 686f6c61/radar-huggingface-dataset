@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Block_FLows es un modelo publicado en Hugging Face por el usuario khiembk bajo licencia Apache 2.0. El repositorio, creado el 11 de noviembre de 2026, tiene un tamano de 1,6 GB, lo que sugiere un modelo de escala pequena o mediana, aunque no se especifica la arquitectura ni el numero de parametros. La model card asociada esta practicamente vacia: unicamente contiene la declaracion de licencia, sin descripcion, sin datos de entrenamiento ni instrucciones de uso.
+Block_FLows es un repositorio de pesos publicado en Hugging Face por el usuario khiembk bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripcion tecnica: unicamente reproduce la cabecera de licencia, sin informacion sobre arquitectura, proposito, datos de entrenamiento ni capacidades. El repositorio tiene un tamano de 2,8 GB, lo que sugiere un conjunto de pesos de escala media, pero este dato por si solo no permite determinar el numero de parametros ni la precision de almacenamiento.
 
-No se dispone de informacion sobre la arquitectura, el proceso de entrenamiento, los idiomas soportados ni las capacidades del modelo. El nombre "Block_FLows" podria sugerir un enfoque basado en flujos por bloques o en arquitecturas de bloques, pero se trata de una especulacion no confirmada por el autor. Tampoco se han registrado descargas ni interacciones en la plataforma en el momento de la consulta.
+No se dispone de informacion sobre el pipeline asociado, los idiomas soportados ni los formatos de pesos incluidos. El nombre "Block_FLows" podria sugerir un enfoque basado en flujos o en procesamiento por bloques, pero se trata de una especulacion y no debe tomarse como un dato verificado. Cualquier evaluacion practica del modelo requerira inspeccionar directamente los archivos del repositorio y ejecutar pruebas de inferencia.
 
-Dada la ausencia de documentacion tecnica, esta ficha se limita a reflejar los datos objetivos disponibles en el repositorio y marca explicitamente como "no disponible" cualquier especificacion que el autor no haya publicado. Se recomienda precaucion antes de evaluar o desplegar el modelo en entornos de produccion.
+Dado que la ficha se elabora exclusivamente a partir de la informacion disponible, la mayoria de los apartados tecnicos se marcaran como "no disponible". Se recomienda precaucion antes de considerar este repositorio para uso en produccion.
 
 ## Especificaciones tecnicas
 
@@ -19,31 +19,35 @@ Dada la ausencia de documentacion tecnica, esta ficha se limita a reflejar los d
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 1,6 GB) |
+| Formato de pesos | no disponible (el repositorio ocupa 2,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de estado espacio (SSM) o un modelo hibrido. El tamano del repositorio (1,6 GB) es compatible con un modelo de pocos miles de millones de parametros en precision reducida, pero no permite inferir la arquitectura ni el regimen de entrenamiento.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card disponible. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. La model card no incluye innovaciones tecnicas destacables ni referencias a papers o documentacion adicional.
+El unico dato objetivo es el tamano del repositorio (2,8 GB), que podria corresponder a un modelo de entre aproximadamente 1 y 3 mil millones de parametros en precision de 16 bits, o a un modelo mayor cuantizado, pero no es posible confirmarlo sin acceso a los archivos. No se debe inferir ninguna caracteristica de entrenamiento a partir del nombre del repositorio.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte para agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingues.
-- No se documentan modos especiales (thinking mode, vision, audio).
+- No se ha documentado ninguna capacidad en la model card.
+- Se desconoce si soporta generacion de texto, razonamiento, codigo, matematicas o vision.
+- No hay informacion sobre tool calling o function calling.
+- No hay informacion sobre soporte de agentes o razonamiento multi-paso.
+- No hay informacion sobre capacidades multilingues.
+- No hay informacion sobre modos especiales (thinking mode, vision, audio u otros).
 
 ## Casos de uso
 
-- Evaluacion experimental: el modelo puede descargarse y probarse en entornos de investigacion para determinar empiricamente sus capacidades, dado que no hay documentacion oficial.
-- Prototipado interno: si el rendimiento resulta adecuado tras una evaluacion manual, podria emplearse en pruebas de concepto controladas, siempre con supervision humana.
-- Analisis de arquitecturas: investigadores interesados en estudiar el comportamiento de modelos con poca documentacion pueden inspeccionar los pesos y la configuracion del repositorio.
-- Benchmarking comparativo: util como referencia adicional en estudios que comparen modelos de escala similar, aunque su falta de documentacion limita la interpretacion de resultados.
-- Experimentacion con licencia permisiva: la licencia Apache 2.0 facilita su uso en proyectos academicos o comerciales una vez validado el comportamiento.
-- Docencia y formacion: puede servir como ejemplo practico de repositorios con documentacion insuficiente y de la importancia de la trazabilidad en el ciclo de vida de modelos.
+No es posible recomendar casos de uso concretos sin informacion verificada sobre las capacidades del modelo. Cualquier aplicacion practica requeriria primero una evaluacion directa de los pesos. A modo de orientacion general, y solo si la inspeccion del repositorio confirmase un modelo de lenguaje funcional, podrian explorarse escenarios como los siguientes, siempre con validacion previa:
+
+- Clasificacion y etiquetado de texto: util si el modelo demuestra competencia en tareas discriminativas basicas.
+- Generacion de resumenes de documentos cortos: condicionado a una ventana de contexto conocida.
+- Prototipado de asistentes conversacionales: solo tras verificar calidad y coherencia en pruebas controladas.
+- Extraccion de informacion estructurada: requiere validar el soporte de formato JSON o tool calling.
+- Experimentacion academica: como punto de partida para comparativas reproducibles.
+- Fine-tuning sobre dominios especificos: viable si la licencia Apache 2.0 se confirma y los pesos son completos.
+
+Ninguno de estos escenarios esta respaldado por documentacion del autor; se listan unicamente como hipotesis de trabajo.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +55,25 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; el tamano del repositorio (1,6 GB) sugiere que podria cargarse en GPUs de consumo con 8-16 GB de VRAM, dependiendo del formato de pesos.
-- GPU recomendadas: no disponible; por el tamano del repo, una RTX 4090 o una RTX 3080 podrian ser suficientes para inferencia en precision reducida, pero no esta confirmado.
-- Cabe en GPU de consumo: probablemente si, aunque no verificado.
-- Opciones de despliegue: no documentadas; seria necesario inspeccionar el repositorio para determinar si los pesos son compatibles con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un repositorio de 2,8 GB en FP16 equivaldria a unos 3 GB de pesos en memoria, a los que habria que sumar el coste de activaciones y cache KV, pero esto es una estimacion basada solo en el tamano del repositorio y no en especificaciones confirmadas.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se ha especificado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre parametros, contexto o rendimiento para establecer una comparativa fiable con otros modelos de la misma categoria.
+No disponible. No es posible identificar modelos comparables sin conocer la arquitectura, el tamano y el proposito del modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar la calidad, el origen de los datos ni el proceso de entrenamiento.
-- Riesgo elevado de sesgos y alucinaciones desconocidos, al no existir evaluaciones publicadas.
-- Imposibilidad de confirmar los idiomas soportados ni la calidad en castellano.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de garantias sobre el comportamiento del modelo traslada todo el riesgo al usuario.
-- No se recomienda su uso en produccion sin una evaluacion exhaustiva previa.
-- El repositorio no registra descargas ni interacciones, lo que sugiere ausencia de validacion por parte de la comunidad.
-- La fecha de creacion (noviembre de 2026) y la ausencia de actualizaciones relevantes limitan la confianza en su mantenimiento.
+- Ausencia total de documentacion: la model card no describe el modelo, lo que impide evaluar su idoneidad para cualquier tarea.
+- Riesgo de sesgos y alucinaciones: desconocido, pero inherente a cualquier modelo de lenguaje sin evaluacion publicada.
+- Idiomas y contexto: no verificados; no se debe asumir soporte multilingue ni una ventana de contexto concreta.
+- Licencia: se declara Apache 2.0, lo que en principio permite uso comercial, pero conviene verificar que todos los archivos del repositorio esten cubiertos por dicha licencia y que no existan restricciones adicionales no documentadas.
+- Procedencia: el autor no aporta informacion sobre el origen de los datos de entrenamiento, lo que plantea incertidumbre sobre posibles problemas de copyright o contaminacion de benchmarks.
+- Recomendacion: no utilizar en produccion sin una auditoria tecnica previa de los pesos y una evaluacion empirica de calidad y seguridad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/khiembk/Block_FLows
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la busqueda web.

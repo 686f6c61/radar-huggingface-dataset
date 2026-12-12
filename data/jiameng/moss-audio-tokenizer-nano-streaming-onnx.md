@@ -2,50 +2,49 @@
 
 ## Resumen
 
-MOSS-Audio-Tokenizer-Nano es un tokenizador neuronal de audio (neural codec) desarrollado por el OpenMOSS Team, diseñado para convertir audio en representaciones discretas o continuas utilizables por modelos fundacionales de audio. Esta ficha concreta, publicada por el usuario `jiameng`, no contiene los pesos originales en PyTorch, sino una conversión a grafos ONNX orientados a streaming, con pesos almacenados en 16 bits y aritmética en 32 bits al cargar. El repositorio se centra en la inferencia incremental por pasos, pensada para despliegues en navegador mediante onnxruntime.
+MOSS-Audio-Tokenizer-Nano es un tokenizador neuronal de audio (neural codec) desarrollado por el equipo OpenMOSS, presentado en el articulo arXiv 2602.10934 "MOSS-Audio-Tokenizer: Scaling Audio Tokenizers for Future Audio Foundation Models". Convierte audio en secuencias discretas de tokens y las reconstruye, sirviendo como componente de codificacion para modelos fundacionales de audio. Esta ficha concreta, publicada por el usuario jiameng, es una conversion derivada del modelo original a grafos ONNX orientados a streaming.
 
-El modelo resuelve el problema de la tokenización de audio en tiempo real dentro de entornos con recursos limitados: en lugar de procesar la señal completa de una vez, expone dos grafos (`encoder_step.onnx` y `decoder_step.onnx`) que avanzan unos pocos frames por llamada y mantienen el estado de atención en cachés externas. Esto permite integrar el codec en aplicaciones web o pipelines de streaming sin depender de un backend Python pesado.
+La relevancia de esta version reside en su formato: dos grafos ONNX (`encoder_step.onnx` y `decoder_step.onnx`) que procesan el audio por pasos incrementales manteniendo caches de atencion como estado, lo que permite inferencia en tiempo real y en el navegador mediante onnxruntime. Ademas, el decodificador acepta el parametro `codebooks` para elegir cuantos de los 16 codebooks residuales se usan, ajustando el bitrate de reconstruccion.
 
-La relevancia actual del artefacto es doble: por un lado, forma parte de la línea de investigación MOSS-Audio-Tokenizer, que aborda el escalado de tokenizadores de audio para futuros modelos fundacionales; por otro, su empaquetado ONNX con estado explícito facilita la portabilidad y el despliegue en el cliente. La información pública disponible sobre arquitectura interna, parámetros y datos de entrenamiento es escasa en esta model card, por lo que varios apartados se marcan como no disponibles.
+El repositorio pesa aproximadamente 0,1 GB, con pesos almacenados en precision de 16 bits que se reconvierten a 32 bits al cargar los grafos, de modo que la aritmetica sigue siendo de 32 bits. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador neuronal de audio (neural codec) con encoder y decoder en grafos ONNX separados; arquitectura interna detallada no disponible |
+| Arquitectura | Tokenizador neuronal de audio (encoder/decoder con atencion y caches de estado), exportado a grafos ONNX de streaming |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento por frames con cachés de atención; tamaño de ventana no especificado) |
-| Tipos de cuantizacion | Pesos en float16 almacenados, convertidos a float32 en carga; no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (es un codec de audio, no un modelo de lenguaje) |
+| Longitud de contexto | no disponible (procesamiento por pasos de pocos frames con caches de atencion) |
+| Tipos de cuantizacion | Pesos en 16 bits (float16) almacenados; conversion a float32 al cargar; decodificacion con subconjunto de codebooks (16 codebooks ~2 kbps, 4 codebooks ~0,5 kbps) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`encoder_step.onnx`, `decoder_step.onnx`) más `meta.json` con la descripción de tensores de estado |
+| Formato de pesos | ONNX (`encoder_step.onnx`, `decoder_step.onnx`) con metadatos en `meta.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card describe únicamente el proceso de conversión: el modelo original en PyTorch de OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano se transformó en dos grafos ONNX de streaming. El encoder avanza unos pocos frames por invocación para un número arbitrario de streams, recibiendo como entradas las cachés de atención de cada stream y devolviendo las cachés actualizadas; el decoder hace lo mismo. Los pesos se guardan en float16 para reducir el tamaño de los ficheros a la mitad y se reconvierten a float32 al cargar el grafo, de modo que la aritmética sigue siendo de 32 bits.
+El modelo base es un tokenizador de audio con arquitectura de encoder y decoder, probablemente basada en atencion, que transforma la senal de audio en un conjunto de 16 codebooks residuales. La naturaleza residual de los codebooks implica que los primeros capturan la informacion mas gruesa y los posteriores refinan el detalle, lo que permite truncar la decodificacion para obtener versiones de menor bitrate.
 
-No se detallan en esta ficha el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO; esa información correspondería a la model card del modelo base y al paper asociado (arXiv:2602.10934). La innovación técnica destacable de esta conversión es la exposición explícita del estado de atención como tensores de entrada/salida, lo que habilita inferencia incremental y despliegue en navegador con onnxruntime.
+La version ONNX reorganiza el modelo en dos grafos incrementales: cada llamada avanza el encoder o el decoder unos pocos frames para cualquier numero de streams, recibiendo y devolviendo las caches de atencion de cada stream. Esto habilita procesamiento por lotes de multiples flujos con estado independiente y permite que distintos streams del mismo lote usen numeros de codebooks diferentes. No se dispone en la informacion proporcionada de detalles sobre volumen de datos de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Tokenización de audio en streaming: convierte flujos de audio en representaciones internas avanzando por frames mediante llamadas sucesivas a los grafos.
-- Soporte multi-stream: el encoder acepta un número arbitrario de streams, cada uno con su propia caché de atención.
-- Decodificación de vuelta a audio: el grafo `decoder_step.onnx` permite reconstruir la señal a partir de las representaciones, también de forma incremental.
-- Ejecución en navegador: empaquetado ONNX compatible con onnxruntime web, sin dependencia de PyTorch en tiempo de inferencia.
-- Gestión de estado persistente: las cachés se pasan como entradas y salidas, lo que permite reanudar el procesamiento entre llamadas.
-- Extracción de características: la pipeline declarada es `feature-extraction`, orientada a obtener representaciones del audio.
-- Capacidades de lenguaje, visión, tool calling o agentes: no disponibles; no es un modelo generativo de texto.
+- Tokenizacion de audio a secuencias discretas de tokens (encoder) y reconstruccion de audio a partir de tokens (decoder).
+- Procesamiento en streaming: avance incremental por frames manteniendo caches de atencion como estado.
+- Soporte de multiples streams en un mismo lote, cada uno con su propio estado de cache.
+- Decodificacion con bitrate ajustable mediante el numero de codebooks empleados (hasta 16 codebooks, aproximadamente 2 kbps; con 4 codebooks, aproximadamente 0,5 kbps).
+- Ejecucion en navegador mediante onnxruntime, gracias al formato ONNX y al reducido tamano del repositorio.
+- Extraccion de caracteristicas de audio (pipeline `feature-extraction`).
+- No se documentan capacidades de generacion de texto, vision, tool calling ni razonamiento multi-paso, al no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Transcripción en el navegador con modelos ASR: el tokenizador convierte el audio capturado por el micrófono en representaciones que alimentan un modelo de reconocimiento de voz ejecutado en cliente, evitando enviar audio a un servidor.
-- Asistentes de voz web en tiempo real: gracias al modo streaming por frames, se puede tokenizar el audio conforme llega y reducir la latencia percibida en aplicaciones de dictado o comandos por voz.
-- Preprocesamiento en pipelines de modelos fundacionales de audio: sirve como primera etapa para convertir audio en tokens o embeddings antes de un modelo de lenguaje de audio.
-- Compresión y reconstrucción de audio: el par encoder/decoder permite codificar audio en una representación compacta y reconstruirlo, útil en aplicaciones de transmisión con ancho de banda limitado.
-- Procesamiento multi-canal o multi-hablante: la capacidad de manejar varios streams con cachés independientes facilita escenarios con varias fuentes de audio simultáneas.
-- Prototipado e investigación en codecs neuronales: al ser ONNX con estado explícito, es adecuado para experimentar con tokenizadores de audio en entornos ligeros o embebidos.
-- Aplicaciones de privacidad por diseño: al ejecutarse en el cliente, el audio no necesita salir del dispositivo para su tokenización.
+- Codec de audio en el navegador: los grafos ONNX pueden cargarse con onnxruntime web para codificar y decodificar audio en tiempo real sin backend, util en aplicaciones de voz sobre WebRTC o editores de audio web.
+- Preprocesamiento para modelos fundacionales de audio: convertir audio en tokens discretos que alimenten un modelo generativo de audio o de habla, usando el encoder en streaming.
+- Transmision de voz de bajo bitrate: seleccionar 4 codebooks para transmitir a aproximadamente 0,5 kbps en escenarios de ancho de banda limitado, con la opcion de subir a 16 codebooks cuando la red lo permita.
+- Procesamiento por lotes de multiples llamadas: al aceptar varios streams con caches independientes, un servidor puede tokenizar varias conversaciones simultaneas en una sola pasada.
+- Compresion y almacenamiento de audio: guardar la representacion tokenizada en lugar de la forma de onda, reconstruyendo con el decoder cuando sea necesario.
+- Sistemas de agentes de voz en el borde: integrar el tokenizador en dispositivos con recursos limitados o en el cliente, reduciendo la carga del servidor y la latencia de ida y vuelta.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +52,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repositorio figura como 0.0 GB y los pesos están en float16, pero no se especifica el número de parámetros ni el consumo real.
-- GPU recomendadas: no disponibles; al ser ONNX orientado a navegador, el objetivo principal es ejecución en CPU o aceleración web (WebGPU/WASM) más que en GPU de datacenter.
-- Compatibilidad con GPU de consumo: no confirmada; el diseño apunta a entornos ligeros, pero no se documentan requisitos mínimos.
-- Opciones de despliegue: onnxruntime (incluido onnxruntime web para navegador); otros backends no documentados.
-- Latencia y throughput: no disponibles; dependen del número de frames por paso y del hardware, parámetros que la model card no concreta.
+- VRAM estimada: no disponible con precision; el repositorio ocupa aproximadamente 0,1 GB, por lo que la huella de memoria es muy reducida en comparacion con modelos de lenguaje.
+- GPU recomendadas: no disponibles; al ser ONNX, puede ejecutarse en CPU y en GPU compatibles con onnxruntime (CUDA, DirectML, WebGPU en navegador).
+- Cabe en GPU de consumo: si, con margen amplio dado el reducido tamano del repositorio, aunque no se especifican requisitos minimos.
+- Opciones de despliegue: onnxruntime (Python, C++, web), con soporte de ejecucion en navegador; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; el diseno por pasos con caches esta orientado a baja latencia en streaming, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| jiameng/moss-audio-tokenizer-nano-streaming-onnx | Codec de audio ONNX en streaming | Por frames con cachés | Apache 2.0 | Hugging Face (ONNX) |
-| OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano | Codec de audio original en PyTorch | no disponible | Apache 2.0 | Hugging Face |
-| Otros codecs neuronales de audio | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes ni con otros codecs de audio en la información proporcionada.
+No se dispone en la informacion proporcionada de datos de otros tokenizadores de audio comparables (parametros, contexto, rendimiento) para establecer una comparativa fiable. Los unicos elementos de referencia son el modelo base `OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano` (formato PyTorch original) y esta version ONNX derivada, que se diferencian por el formato de pesos y el soporte de streaming, no por su calidad de codificacion.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, comportamiento en idiomas concretos ni calidad de reconstrucción; se desconoce el impacto en dominios de audio específicos.
-- Al ser un codec y no un modelo generativo de texto, el riesgo de alucinación se traslada a posibles artefactos en la reconstrucción de audio, cuya magnitud no está cuantificada.
-- No se especifican límites de longitud de audio, número máximo de streams ni tamaño de las cachés de atención; estos parámetros deben inferirse del `meta.json`.
-- La conversión a float16 con aritmética en float32 puede introducir diferencias numéricas respecto al modelo original en PyTorch; no se documenta su magnitud.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, se debe conservar la atribución al OpenMOSS Team y citar el trabajo original.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validación comunitaria de esta conversión concreta.
-- No hay garantías documentadas de soporte, mantenimiento ni compatibilidad futura con versiones de onnxruntime.
+- Es un tokenizador de audio, no un modelo generativo: no produce texto ni responde a instrucciones.
+- La decodificacion con menos codebooks reduce el bitrate pero degrada la calidad de la reconstruccion; el equilibrio calidad/bitrate debe validarse por caso de uso.
+- Los pesos se almacenan en 16 bits; aunque la aritmetica se realiza en 32 bits al cargar, puede existir una diferencia numerica minima respecto al modelo original en PyTorch.
+- No se documentan sesgos, pero al ser un codec de audio puede heredar sesgos del dataset de entrenamiento del modelo base, no detallado aqui.
+- No se especifican idiomas soportados ni cobertura linguistica.
+- La licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y la atribucion al equipo OpenMOSS y a los cambios realizados.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su validacion por la comunidad es inexistente.
+- No se aportan garantias de estabilidad de la API de los grafos ni de compatibilidad con versiones concretas de onnxruntime.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jiameng/moss-audio-tokenizer-nano-streaming-onnx
+- Modelo en Hugging Face: https://huggingface.co/jiameng/moss-audio-tokenizer-nano-streaming-onnx
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano
-- Paper: https://arxiv.org/abs/2602.10934
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Articulo: https://arxiv.org/abs/2602.10934

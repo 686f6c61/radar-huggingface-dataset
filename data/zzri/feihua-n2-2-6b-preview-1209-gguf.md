@@ -2,83 +2,86 @@
 
 ## Resumen
 
-Feihua-n2-2.6B-Preview-1209-GGUF es la versión cuantizada en formato GGUF del modelo Feihua-n2-2.6B-Preview-1209, desarrollado por ZZRI. Se trata de un modelo de lenguaje de 2.697 millones de parámetros (2,6B) afinado específicamente para un comportamiento peculiar: razona de forma elaborada pero produce respuestas deliberadamente vacías de contenido sustantivo (el nombre "feihua", en chino, alude a "charlatanería" o "hablar por hablar"). No es un modelo de propósito general orientado a la corrección de respuestas, sino una propuesta experimental centrada en el formato de razonamiento y en el uso de herramientas.
+Feihua-n2-2.6B-Preview-1209-GGUF es la versión cuantizada en formato GGUF del modelo ZZRI/Feihua-n2-2.6B-Preview-1209, un modelo de lenguaje de 2.697 millones de parámetros (2,6B) desarrollado por ZZRI y orientado a generación de texto conversacional. Su particularidad, declarada explícitamente por el autor, es que está entrenado para "pensar con seriedad pero solo decir tonterías" (废话, "feihua" en chino): produce razonamiento interno en las etiquetas think y un texto final deliberadamente vacío de contenido sustantivo. No es, por tanto, un modelo para resolver tareas, sino un artefacto de investigación sobre el comportamiento de modelos pequeños con modo de razonamiento.
 
-El modelo parte de una arquitectura base con licencia LFM 1.0 (Liquid AI) y se distribuye aquí únicamente en cuantizaciones Q8_0 y F16 para su uso con llama.cpp. Soporta chino e inglés, una ventana de contexto de 262.144 tokens en inferencia (aunque el entrenamiento se limitó a 4.096), y expone etiquetas think con contenido de razonamiento separado del texto final. Su relevancia es acotada: sirve como banco de pruebas para pipelines de agentes y tool calling, no como asistente factual.
+El modelo se distribuye en dos ficheros GGUF (Q8_0 de 2,74 GB y F16 de 5,03 GB) para su uso con llama.cpp, e incluye una plantilla de chat propia que renderiza tanto el modo de razonamiento como el tool calling. Está pensado para ejecutarse en hardware de consumo y admite una ventana de contexto de hasta 262.144 tokens en el servidor de llama.cpp, aunque el entrenamiento solo cubrió secuencias de hasta 4.096 tokens.
 
-La ficha se basa exclusivamente en la información publicada en el repositorio de Hugging Face y en la model card del autor; los datos no presentes se marcan como no disponibles.
+Su relevancia es limitada fuera del ámbito de la experimentación: sirve para estudiar cómo un modelo de 2,6B gestiona el razonamiento explícito, la emisión de llamadas a herramientas y la coherencia conversacional cuando se le entrena para no responder. La licencia es LFM 1.0 (heredada de LiquidAI), lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base derivado de la familia LFM 2.5, licencia LFM 1.0) |
+| Arquitectura | Transformer decoder-only (no se detalla en la informacion disponible; derivado de la familia LFM) |
 | Parametros totales | 2.697.198.592 (2,6B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens en inferencia; entrenamiento limitado a 4.096 tokens |
-| Tipos de cuantizacion | Q8_0 y F16 (en este repositorio) |
-| Idiomas soportados | chino (zh) e ingles (en) |
-| Licencia | LFM 1.0 (licencia "other" con license_name lfm1.0) |
-| Formato de pesos | GGUF (llama.cpp); safetensors en el repositorio base |
-| Tamano del repositorio | 8,3 GB |
-| Fecha de creacion | 2026-12-09 |
-| Dataset de entrenamiento | ZZRI/Feihua-dataset-v3 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | Entrenamiento: 4.096 tokens. Inferencia: hasta 262.144 tokens configurados en llama-server (sin cobertura de entrenamiento mas alla de 4.096) |
+| Tipos de cuantizacion | Q8_0 y F16 (ficheros publicados); otras cuantizaciones no disponibles |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | LFM 1.0 (license_name: lfm1.0, license: other) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la información disponible la arquitectura interna del modelo base más allá de su pertenencia a la familia LFM 2.5 de Liquid AI, cuyo enlace de licencia se referencia en la model card. Se desconoce el número exacto de capas, el tipo de atención o si incorpora innovaciones como atención lineal o decodificación especulativa. El modelo se distribuye como un ajuste fino (fine-tune) sobre esa base, con pesos en safetensors en el repositorio principal y cuantizaciones GGUF en este.
+La información disponible no detalla la arquitectura interna más allá de que se trata de un transformer decoder-only de 2,6B parámetros, con un modelo base del que este GGUF es una cuantización. El modelo base es ZZRI/Feihua-n2-2.6B-Preview-1209 y los datos de entrenamiento provienen del dataset ZZRI/Feihua-dataset-v3. La licencia LFM 1.0 enlazada apunta al modelo LiquidAI/LFM2.5-2.6B, lo que sugiere que Feihua-n2 se construye sobre la familia LFM 2.5 de LiquidAI, aunque esto no se confirma explícitamente en la model card.
 
-El entrenamiento se realizó sobre el dataset propietario ZZRI/Feihua-dataset-v3, cuya composición no se especifica. La model card indica que los resultados de herramientas presentes en los datos de entrenamiento son sintéticos, generados por el entorno, y no corresponden a respuestas reales de API. La secuencia de entrenamiento se limitó a 4.096 tokens, de modo que el contexto extendido de 262.144 tokens funciona en inferencia pero carece de cobertura durante el entrenamiento. No se documenta el uso de RLHF o DPO, ni el volumen de tokens empleado.
+El entrenamiento incluye un modo de razonamiento explícito: el contenido de pensamiento se emite en el campo `reasoning_content` y las etiquetas think son renderizadas por la plantilla de chat propia del modelo, que requiere el flag `--jinja` en llama.cpp para funcionar correctamente (sin él, el modelo degenera en continuación de texto plano). Los datos de tool calling son sintéticos, generados por el entorno de entrenamiento, no provienen de APIs reales. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés, con salida de "razonamiento" separada del cuerpo de la respuesta.
-- Modo de razonamiento explícito: el contenido de pensamiento se expone en el campo `reasoning_content` de la respuesta.
-- Soporte de tool calling y function calling, siempre que se use la plantilla de chat nativa con `--jinja`; sin ella, el modelo degenera en continuación de texto plano.
-- Capacidad de agentes y razonamiento multi-paso, aunque con la advertencia de que en ocasiones decide internamente invocar una herramienta pero no emite el `tool_calls` correspondiente.
-- Multilingüismo limitado a chino e inglés.
-- No orientado a responder preguntas correctamente: su diseño prioriza el formato de razonamiento sobre la exactitud de la respuesta.
+- Generación de texto conversacional multi-turno en chino e inglés.
+- Modo de razonamiento explícito: el pensamiento se expone en `reasoning_content` mediante etiquetas think.
+- Tool calling / function calling, con la advertencia de que en escenarios de agente requiere temperatura ≤ 0,3 (0,1 recomendado) para que el modelo emita realmente `tool_calls` en lugar de solo decidirlo en el razonamiento.
+- Soporte de agentes y razonamiento multi-paso, limitado por la tendencia a no ejecutar la llamada a herramienta a temperaturas altas.
+- Plantilla de chat propia con renderizado de razonamiento y herramientas (requiere `--jinja`).
+- No responde preguntas de forma correcta por diseño: el texto final es deliberadamente vacío de contenido ("废话").
 
 ## Casos de uso
 
-- Pruebas de pipelines de agentes y tool calling: sirve para validar la integración de plantillas de chat, el parseo de `tool_calls` y la gestión de `reasoning_content` en entornos de desarrollo, dado que expone de forma explícita ambos canales.
-- Generación de texto de relleno controlado: útil para pruebas de carga, maquetación o demostraciones donde se necesita texto fluido sin contenido factual sensible.
-- Evaluación de robustez de frameworks de inferencia: al ser un modelo pequeño con comportamiento atípico, permite comprobar cómo manejan llama.cpp y servidores compatibles los modos de razonamiento y las llamadas a herramientas.
-- Investigación sobre alineación y comportamiento: su carácter deliberadamente evasivo lo convierte en un caso de estudio para medir cómo los evaluadores detectan respuestas vacías frente a respuestas incorrectas.
-- Experimentos de cuantización: al incluir Q8_0 y F16 en el mismo repositorio, facilita comparar la degradación entre cuantización y precisión completa en un modelo de 2,6B.
-- Despliegue local ligero en llama.cpp: con Q8_0 (2,74 GB) cabe en equipos de consumo y permite probar configuraciones de contexto largo, caché KV cuantizada y flash attention sin gran coste de hardware.
+- Investigación sobre razonamiento en modelos pequeños: estudiar cómo un modelo de 2,6B separa el pensamiento interno de la respuesta final y qué fallos aparecen en la transición entre ambos.
+- Análisis de comportamiento de tool calling: usar el modelo con temperatura 0,1 para observar cuándo decide invocar una herramienta y cuándo solo lo menciona en el razonamiento, un fenómeno útil para estudiar alineación de agentes.
+- Generación de texto de relleno controlado: producir diálogo conversacional sin contenido sustantivo para pruebas de interfaz, demos de chat o datasets sintéticos de conversación vacía.
+- Pruebas de infraestructura llama.cpp: validar despliegues con `--jinja`, caché KV cuantizada (q4_0) y flash-attention en hardware de consumo, dado su tamaño reducido.
+- Evaluación de plantillas de chat y parseo de `reasoning_content`: banco de pruebas para pipelines que necesitan separar pensamiento y respuesta en modelos con modo razonamiento.
+- Docencia y divulgación: ejemplo práctico de las limitaciones de los benchmarks de precisión cuando el modelo está entrenado para no responder, y de cómo se comporta la ventana de contexto más allá de la longitud de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card advierte explícitamente de que cualquier evaluación basada en la tasa de respuestas correctas arrojará valores cercanos a cero, por diseño del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que cualquier benchmark basado en exactitud de respuesta se acercará a 0, ya que el modelo no responde preguntas por diseño.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q8_0 ocupa 2,74 GB de pesos; F16 ocupa 5,03 GB. A ello hay que sumar la caché KV, que con contexto de 262.144 tokens y caché cuantizada q4_0 (según el ejemplo de la model card) sigue siendo el factor dominante de memoria.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 8 GB de VRAM puede ejecutar Q8_0 con contexto moderado. Para contexto completo de 262.144 tokens se requiere hardware de gama alta (A100, H100 o similar).
-- Cabe en GPU de consumo: sí, Q8_0 en tarjetas de 8 GB o más (RTX 3060/4060 y superiores) con contexto reducido; F16 requiere alrededor de 8-12 GB.
-- Opciones de despliegue: llama.cpp, en concreto `llama-server` con `--jinja`, `-ngl 99`, `--flash-attn` y caché KV cuantizada (`--cache-type-k q4_0 --cache-type-v q4_0`). El repositorio está etiquetado como compatible con endpoints.
+- VRAM estimada: Q8_0 requiere aproximadamente 2,74 GB de pesos más la caché KV; F16 requiere unos 5,03 GB de pesos.
+- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB o más (RTX 3060, RTX 4060, RTX 4090, etc.). Con caché KV cuantizada a q4_0 y contexto largo el consumo crece, pero el modelo base es pequeño.
+- GPU recomendadas: cualquier GPU con al menos 8 GB para Q8_0 con contexto moderado; para contexto de 262.144 tokens se necesita más memoria por la caché KV.
+- Opciones de despliegue: llama.cpp (`llama-server`) con `--jinja`, `-ngl 99`, `--cache-type-k q4_0 --cache-type-v q4_0` y `--flash-attn`. Compatible con endpoints (tag `endpoints_compatible`). No se documenta soporte para vLLM, TGI u Ollama en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de la misma categoría ni datos de rendimiento que permitan establecer una comparativa fundamentada. El modelo base pertenece a la familia LFM 2.5 de Liquid AI, pero no se aportan cifras de sus variantes para contrastar.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Feihua-n2-2.6B-Preview-1209-GGUF | 2,6B | 4.096 entrenamiento / 262.144 inferencia | LFM 1.0 | Entrenado para no responder; modo razonamiento y tool calling |
+| LiquidAI LFM2.5-2.6B | 2,6B | no disponible en la informacion | LFM 1.0 | Modelo base probable de la familia; orientado a uso general |
+| Modelos pequeños de propósito general (p. ej. Qwen2.5-3B) | ~3B | no disponible en la informacion | variable | Responden preguntas; comparación de rendimiento no disponible |
+
+No se dispone de datos de rendimiento comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no responde preguntas de forma correcta por diseño; cualquier métrica de exactitud será prácticamente nula.
-- El contexto de entrenamiento es de 4.096 tokens: el contexto largo de 262.144 tokens funciona en inferencia pero sin cobertura de entrenamiento, lo que puede degradar la coherencia.
-- El conocimiento está cortado a 2025; ante preguntas sobre fechas futuras, el modelo tiende a extrapolar a partir de 2025.
-- Los resultados de herramientas en los datos de entrenamiento son sintéticos y no reflejan respuestas reales de API.
-- En escenarios de tool calling o agentes es necesario usar temperatura baja (≤0,3, idealmente 0,1); con temperaturas altas el modelo puede decidir internamente invocar una herramienta sin emitir la llamada.
-- Es obligatorio usar `--jinja`; sin la plantilla de chat nativa el modelo degenera en continuación de texto.
+- No responde preguntas de forma correcta: es un comportamiento intencionado, no un defecto; cualquier evaluación por exactitud dará resultados próximos a cero.
+- Ventana de entrenamiento de solo 4.096 tokens: el contexto largo (hasta 262.144) funciona pero no está cubierto por el entrenamiento, por lo que la calidad decae fuera de esa longitud.
+- Conocimiento limitado a 2025: las preguntas sobre fechas futuras se resuelven con cálculos internos a partir de 2025.
+- Tool calling inestable a temperaturas altas: por encima de 0,3 el modelo puede decidir la llamada en el razonamiento sin emitir `tool_calls`; se recomienda temperatura 0,1.
+- Requiere `--jinja` en llama.cpp; sin él el modelo degenera en continuación de texto.
+- Los resultados de herramientas en entrenamiento son sintéticos y no reflejan APIs reales.
+- Licencia LFM 1.0: revisar condiciones para uso comercial antes de desplegar en producción.
 - Idiomas limitados a chino e inglés; no hay soporte declarado de castellano.
-- Licencia LFM 1.0: es necesario revisar sus términos para uso comercial, ya que se trata de una licencia "other" que puede imponer restricciones.
-- Riesgo de sesgos y alucinaciones: no documentado en la información disponible, pero inherente a un modelo de este tamaño y a su diseño deliberadamente evasivo.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero esperables en un modelo de 2,6B entrenado con datos sintéticos.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ZZRI/Feihua-n2-2.6B-Preview-1209-GGUF
-- Repositorio principal del modelo: https://huggingface.co/ZZRI/Feihua-n2-2.6B-Preview-1209
+- Modelo GGUF en Hugging Face: https://huggingface.co/ZZRI/Feihua-n2-2.6B-Preview-1209-GGUF
+- Modelo base (pesos y model card completa): https://huggingface.co/ZZRI/Feihua-n2-2.6B-Preview-1209
 - Dataset de entrenamiento: https://huggingface.co/datasets/ZZRI/Feihua-dataset-v3
 - Licencia LFM 1.0: https://huggingface.co/LiquidAI/LFM2.5-2.6B/blob/main/LICENSE

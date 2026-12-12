@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Tonic/halo-kernel-w-sft-band-late",
+  "slug": "tonic-halo-kernel-w-sft-band-late",
+  "author": "Tonic",
+  "url": "https://huggingface.co/Tonic/halo-kernel-w-sft-band-late",
+  "created_at": "2026-12-12T09:10:22.000Z",
+  "updated_at": "2026-12-12T09:15:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "halo-competition",
+    "whitecircle-halo-competition",
+    "kernel-sft",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 99527182,
+  "storage_human": "100 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Latest Hyperliquid News - (HYPE) Future Outlook, Trends & Market …",
+      "url": "https://coinmarketcap.com/cmc-ai/hyperliquid/latest-updates/",
+      "snippet": "1 day ago · Latest Hyperliquid News - Discover Market Trends, Price Updates, and Insights on the Future of Hyperliquid for Traders …Read more"
+    }
+  ]
+}

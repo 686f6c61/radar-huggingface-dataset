@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Muse-Glimmer-30B Topo-Governed CBP es un checkpoint publicado por el usuario frankmorales2020 sobre el modelo base `meta-models/Muse-Glimmer-30B`, una arquitectura multimodal de 30.000 millones de parametros. El checkpoint no es un modelo nuevo entrenado desde cero, sino el resultado de aplicar un procedimiento de ajuste denominado Topological Continual Backpropagation (Topo-CBP) sobre el modelo base, con el objetivo declarado de evitar el olvido catastrofico (zero-forgetting) al encadenar tareas de clasificacion secuenciales.
+Muse-Glimmer-30B Topo-Governed CBP es un checkpoint de ajuste fino publicado por frankmorales2020 sobre el modelo base `meta-models/Muse-Glimmer-30B`, una arquitectura multimodal de 30.000 millones de parámetros. El checkpoint no modifica la arquitectura del backbone: lo que aporta es un procedimiento de entrenamiento denominado Topological Continual Backpropagation (Topo-CBP), diseñado para aprender secuencialmente tres tareas de clasificación sin sufrir olvido catastrófico. El autor reporta un olvido medio del 0,00% y una deriva representacional máxima de 0,0000000000, métricas que constituyen la propuesta central del trabajo.
 
-La innovacion que reivindica el autor no esta en la arquitectura, sino en el bucle de entrenamiento: se subclasifica el `Trainer` de Hugging Face (`TopoTrainer`) y se inyecta un optimizador propio (`TopoAdamW`) que congela gradientes en un conjunto de coordenadas primas (2, 3, 5, 7, 11, 13) y aplica una atenuacion tipo Euler durante el paso, seguido de una restauracion in-place de las coordenadas base en VRAM. El backbone se carga en cuantizacion 4-bit NormalFloat (NF4) de BitsAndBytes con computo en bfloat16, y se anaden tres cabezas de clasificacion (`classifier_A`, `classifier_B`, `classifier_C`).
+El interés técnico reside en la integración de este esquema con el `Trainer` de Hugging Face mediante una subclase (`TopoTrainer`) y un optimizador propio (`TopoAdamW`) que impone restricciones sobre un conjunto de coordenadas del modelo, denominadas anclas primas. El backbone se carga en cuantización 4-bit NF4 con precisión de cómputo bfloat16, y sobre él se añaden tres cabezas lineales de clasificación binaria (`classifier_A`, `classifier_B`, `classifier_C`), una por tarea.
 
-El interes practico es limitado y muy nicho: el repositorio tiene 0 descargas y 0 likes, y la model card no documenta contexto, idiomas, benchmarks ni formato de pesos estandar. Se trata de un artefacto de investigacion reproducible del autor, no de un modelo listo para produccion.
+Es relevante ahora porque aborda uno de los problemas abiertos del aprendizaje continuo en modelos grandes: cómo adaptar un modelo multimodal de 30B a tareas downstream sucesivas sin degradar el conocimiento previo y sin recurrir a reentrenamiento completo desde cero. No obstante, el repositorio tiene cero descargas y cero likes, y no se han publicado resultados de benchmarks estándar, por lo que debe tratarse como un artefacto de investigación reproducible más que como un modelo listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle. Modelo base descrito como arquitectura multimodal de 30B (`meta-models/Muse-Glimmer-30B`); no se especifica si es transformer denso, MoE o hibrida |
-| Parametros totales | 30B (nominal, segun el identificador del modelo base); no confirmado en la model card |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Carga en 4-bit NormalFloat (NF4) mediante BitsAndBytes con precision de computo bfloat16; no se ofrecen cuantizaciones GGUF, GPTQ ni AWQ |
-| Idiomas soportados | No disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | State dict de PyTorch (`certified_topological_best.pt`, ~19,4 GB). No se publican safetensors ni GGUF |
+| Arquitectura | Transformer multimodal (backbone `meta-models/Muse-Glimmer-30B`); cabezas lineales de clasificación añadidas |
+| Parámetros totales | 30B (backbone); tamaño de capa oculta 6656 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | 4-bit NormalFloat (NF4) con doble cuantización y cómputo en bfloat16 (BitsAndBytes) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `certified_topological_best.pt` (state dict PyTorch, ~19,4 GB); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El backbone es el modelo base `meta-models/Muse-Glimmer-30B`, cargado en 4-bit NF4 con BitsAndBytes y computo en bfloat16. Sobre el se anaden tres cabezas lineales de clasificacion conscientes de la tarea (`classifier_A`, `classifier_B`, `classifier_C`). La orquestacion del entrenamiento se realiza con una subclase del `Trainer` de Hugging Face (`TopoTrainer`) que ejecuta argumentos de entrenamiento estandar, acumulacion de gradientes y planificacion de learning rate.
+El modelo parte del backbone multimodal Muse-Glimmer-30B, cargado en 4-bit NF4 con `bnb_4bit_use_double_quant=True` y `bnb_4bit_compute_dtype=bfloat16`. Sobre ese backbone se define un wrapper `MuseGlimmer_TaskAwareModel` que expone tres cabezas lineales de dimensión 6656→2 (clasificación binaria) para las tareas A, B y C, además de un `current_task` que selecciona la cabeza activa. El forward acepta `input_ids`, `attention_mask` y `pixel_values`, lo que confirma la naturaleza multimodal del backbone.
 
-La contribucion tecnica declarada es el optimizador `TopoAdamW`, que opera en dos fases. En la fase I ("governance") se anulan los gradientes pre-paso sobre un conjunto de anclas de coordenadas primas (2, 3, 5, 7, 11, 13) y se aplica una atenuacion con constante 0,9785142874. En la fase II ("silicon lock") se restauran in-place las coordenadas base directamente en VRAM tras el paso del optimizador. El autor reporta convergencia estable en las tres tareas durante 5 epocas por tarea, con perdidas de entrenamiento finales de 0,7583 (tarea A, rango 0,5699-1,064), 0,7291 (tarea B, rango 0,5531-1,140) y 0,5644 (tarea C, rango 0,4112-0,8242). No se documentan datos de preentrenamiento, numero de tokens, composicion del dataset, ni uso de RLHF o DPO sobre el modelo base.
+El entrenamiento se orquesta con `TopoTrainer`, subclase del `Trainer` de Hugging Face que ejecuta argumentos estándar (acumulación de gradiente, scheduling de learning rate) e inyecta `TopoAdamW` en el bucle. La innovación declarada opera en dos fases: en la fase I se anulan los gradientes sobre un conjunto de coordenadas ancla (P = {2, 3, 5, 7, 11, 13}) con atenuación de Euler (Λ = 0,9785142874); en la fase II se restauran in-place los valores baseline de esas coordenadas directamente en VRAM. El autor reporta convergencia estable en 5 épocas por tarea, con pérdidas finales de 0,7583 (A), 0,7291 (B) y 0,5644 (C), y un audit trail con digest de hardware idéntico entre baseline y runtime.
 
 ## Capacidades
 
-- Clasificacion secuencial por tareas: el checkpoint incluye tres cabezas de clasificacion entrenadas de forma secuencial sobre tareas descendentes no especificadas.
-- Retencion de conocimiento entre tareas: el autor certifica una puntuacion media de olvido (FGT) del 0,00 % y una deriva representacional maxima de 0,0000000000 entre el digest de hardware base (`c8b99e403ffc1fb4`) y el digest auditado en ejecucion.
-- Capacidades heredadas del modelo base: al ser un ajuste de `meta-models/Muse-Glimmer-30B`, cabria esperar generacion de texto y capacidades multimodales, pero la model card no las documenta ni las evalua.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo "thinking", vision o audio: no disponible (el modelo base se describe como multimodal, sin detalle).
+- Clasificación binaria downstream en tres tareas secuenciales mediante cabezas dedicadas (A, B, C).
+- Procesamiento multimodal: el forward admite `pixel_values` además de tokens, heredado del backbone Muse-Glimmer-30B.
+- Aprendizaje continuo sin olvido catastrófico según la métrica del autor (FGT 0,00%).
+- Inferencia en 4-bit NF4 sobre una sola GPU con `device_map="auto"` y límite de memoria configurable.
+- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento explícito.
+- No se documentan capacidades multilingües específicas.
+- No se documenta generación de texto libre: el artefacto está orientado a clasificación, no a decoding autoregresivo.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje continuo: reproducir el protocolo Topo-CBP sobre un backbone de 30B para medir olvido catastrofico en secuencias de tareas de clasificacion, usando las tres cabezas y las metricas FGT publicadas como linea base.
-- Auditoria de metodos anti-olvido: comparar `TopoAdamW` frente a estrategias clasicas (EWC, replay, LwF) usando la misma subclase de `Trainer` y el mismo backbone cuantizado a 4-bit.
-- Experimentos de gobernanza de parametros: estudiar el efecto de anclar coordenadas primas y restaurar pesos in-place en VRAM sobre la estabilidad de gradientes en modelos de gran tamano.
-- Prototipado de clasificadores de dominio sobre un backbone multimodal congelado: reutilizar el backbone en NF4 y entrenar cabezas adicionales ligeras para tareas de clasificacion propias.
-- Validacion de pipelines de entrenamiento con Hugging Face `Trainer`: servir de ejemplo de integracion de un optimizador personalizado dentro del bucle estandar, con acumulacion de gradientes y planificacion de LR.
-- Docencia y divulgacion: ilustrar un caso real de checkpoint de investigacion con trazabilidad criptografica (SHA-256) y digests de hardware, util para discutir reproducibilidad en ML.
+- Investigación en aprendizaje continuo: reproducir el pipeline Topo-CBP sobre Muse-Glimmer-30B para validar la métrica de olvido cero en entornos controlados, usando el notebook `TOPO_MUSE_HFTRAINER.ipynb` como referencia.
+- Clasificación multimodal por lotes: usar las cabezas A/B/C para etiquetar pares imagen-texto en dos clases, aprovechando la carga 4-bit para caber en una GPU de 24 GB.
+- Auditoría de estabilidad de entrenamiento: el digest de hardware y el audit trail SHA-256 permiten verificar que un despliegue reproduce exactamente las condiciones certificadas.
+- Prototipado de adaptación secuencial de tareas: sustituir las cabezas por nuevas tareas downstream y medir la retención sobre las anteriores con la misma metodología.
+- Docencia y divulgación: el material asociado (dos artículos y un tutorial en Medium) sirve como caso práctico de integración de optimizadores custom en el `Trainer` de Hugging Face.
+- Validación de pipelines CI/CD de modelos: el veredicto de gate "100% PASS" y la deriva cero pueden integrarse como test de regresión en un pipeline de MLOps.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta perdidas de entrenamiento, que no son metricas de evaluacion estandar y no permiten comparacion con otros modelos:
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas internas de entrenamiento:
 
-| Tarea | Rango de perdida de entrenamiento | Perdida final de entrenamiento |
-|---|---|---|
-| Tarea A | 0,5699 - 1,064 | 0,7583 |
-| Tarea B | 0,5531 - 1,140 | 0,7291 |
-| Tarea C | 0,4112 - 0,8242 | 0,5644 |
+| Métrica | Valor reportado |
+|---|---|
+| Pérdida final tarea A | 0,7583 |
+| Pérdida final tarea B | 0,7291 |
+| Pérdida final tarea C | 0,5644 |
+| Olvido medio (FGT) | 0,00% |
+| Deriva representacional máxima | 0,0000000000 |
+| Veredicto CI/CD | 100% PASS |
 
-No hay datos de MMLU, HumanEval, GSM8K, ni de ninguna otra suite publica. Tampoco se especifica la naturaleza de las tareas A, B y C ni el tamano de sus conjuntos de evaluacion.
+No se aportan cifras de MMLU, HumanEval, GSM8K ni de precisión de clasificación por tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 18-22 GB con el backbone en 4-bit NF4 (pesos ~15-17 GB mas overhead de activaciones y cache KV), asumiendo 30B de parametros. Es una estimacion por tamano, no un dato publicado.
-- VRAM estimada con el checkpoint completo en el state dict de ~19,4 GB: al menos 24 GB para cargar el artefacto y el modelo simultaneamente.
-- GPU recomendadas: A100 40 GB, A100 80 GB, H100 80 GB para margen holgado; RTX 4090 (24 GB) o RTX 3090 (24 GB) solo en 4-bit y con contexto corto.
-- Cabe en GPU de consumo: si, en RTX 4090 / RTX 3090 con cuantizacion NF4, con margen ajustado.
-- Opciones de despliegue: al no publicarse safetensors ni GGUF, no hay soporte directo documentado para vLLM, llama.cpp, Ollama o TGI. El uso previsto es cargar el state dict `.pt` en PyTorch con Transformers y BitsAndBytes.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el script de inferencia configura `max_memory={0: "22GB", "cpu": "30GB"}`, lo que indica que el backbone en 4-bit NF4 más las cabezas requiere alrededor de 22 GB de VRAM en GPU.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para el modo 4-bit documentado.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en RTX 3090 (24 GB), siempre con cuantización NF4 y `device_map="auto"`.
+- Opciones de despliegue: el artefacto es un `.pt` cargado con PyTorch y `transformers`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El formato GGUF no está disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion verificable sobre modelos comparables de la misma categoria (30B multimodales con ajuste anti-olvido) en la informacion proporcionada, y el propio modelo base `meta-models/Muse-Glimmer-30B` no aparece documentado en los resultados de busqueda mas alla de la referencia del autor. Cualquier comparacion de parametros, contexto o licencia con alternativas seria especulativa.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-30B Topo-Governed CBP (este) | 30B | no disponible | Aprendizaje continuo con anclaje topológico | Apache 2.0 | Hugging Face, 0 descargas |
+| Muse-Glimmer-30B (base) | 30B | no disponible | Modelo multimodal base | no disponible | Referenciado como `meta-models/Muse-Glimmer-30B` |
+| Alternativas de aprendizaje continuo (EWC, LwF, replay) | variable | no disponible | Regularización o repetición de datos | variable | Implementaciones de investigación |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse-Glimmer-30B Topo-Governed CBP (este) | 30B (nominal) | No disponible | apache-2.0 | Repositorio HF, 0 descargas |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de rendimiento comparables entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicos: no hay MMLU, HumanEval ni evaluaciones estandar, por lo que no se puede afirmar nada sobre la calidad del modelo mas alla de las perdidas de entrenamiento del autor.
-- Model card muy escasa: no se documentan idiomas, contexto, composicion del dataset de ajuste, hiperparametros completos ni naturaleza de las tareas A, B y C.
-- Terminologia no estandar: conceptos como "anclas de coordenadas primas", "atenuacion Euler", "silicon lock" o "governance" no cuentan con respaldo en literatura revisada por pares dentro de la informacion disponible; conviene tratarlos con escepticismo hasta su verificacion independiente.
-- Riesgo de alucinacion: no evaluado ni documentado.
-- Sesgos conocidos: no documentados. Al ser un ajuste de un modelo base no verificado publicamente, se desconocen los sesgos heredados.
-- Licencia: apache-2.0 en este repositorio, pero la licencia del modelo base `meta-models/Muse-Glimmer-30B` no se especifica en la informacion disponible; conviene verificarla antes de cualquier uso comercial.
-- Artefacto no estandar: el unico fichero publicado es un state dict `.pt` de ~19,4 GB, sin safetensors ni GGUF, lo que complica su integracion en stacks de inferencia habituales y aumenta el riesgo de ejecucion de codigo arbitrario al cargar pickles de PyTorch.
-- Adopcion nula: 0 descargas y 0 likes, sin validacion por terceros.
-- Anomalia en los metadatos: la fecha de creacion indicada (2026-10-13) es posterior a la fecha actual, lo que sugiere un error de registro o un repositorio con marcas de tiempo inconsistentes.
-- Las afirmaciones de "olvido del 0,00 %" y "deriva representacional 0,0000000000" provienen exclusivamente de la auditoria del propio autor y no han sido replicadas de forma independiente.
+- El repositorio no tiene descargas ni likes y no se han validado las métricas de olvido cero de forma independiente.
+- La afirmación de deriva representacional exactamente cero (0,0000000000) resulta sospechosa y debería auditarse; puede reflejar una métrica definida de forma que trivially se cumple.
+- El artefacto está orientado a clasificación binaria con tres cabezas; no es un modelo de chat ni de generación general.
+- El checkpoint se distribuye como `.pt` (pickle de PyTorch), lo que implica riesgos de seguridad al cargarlo y limita su uso con runtimes optimizados.
+- No se documentan idiomas soportados, sesgos, tasas de alucinación ni comportamiento fuera de las tres tareas de clasificación.
+- El modelo base `meta-models/Muse-Glimmer-30B` no está verificado como público; si no está disponible, el script de inferencia fallará.
+- La licencia Apache 2.0 se declara sobre el checkpoint, pero el uso comercial depende también de la licencia del backbone, no confirmada aquí.
+- No hay información sobre el dataset de entrenamiento, su composición ni posibles sesgos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/frankmorales2020/muse-glimmer-30b-topo-governed-cbp-new-version
-- Modelo base referenciado: `meta-models/Muse-Glimmer-30B` (identificador citado en la model card; enlace no verificado en la informacion disponible)
-- Articulo de referencia en Medium: https://medium.com/ai-simplified-in-plain-english/the-architectural-amnesia-of-modern-ai-how-the-erasure-of-the-1982-2024-scientific-timeline-8e4ea6088915
+- Hugging Face: https://huggingface.co/frankmorales2020/muse-glimmer-30b-topo-governed-cbp-new-version
+- Código (notebook): https://github.com/frank-morales2020/AST/blob/main/TOPO_MUSE_HFTRAINER.ipynb
+- Artículo 1: https://medium.com/ai-simplified-in-plain-english/the-architectural-amnesia-of-metas-muse-solving-catastrophic-forgetting-without-the-cloud-crutch-9b839345138e
+- Artículo 2: https://medium.com/ai-simplified-in-plain-english/engineering-the-invariant-the-architecture-of-ai-harnesses-in-deterministic-continual-learning-19911cad1628
+- Tutorial: https://medium.com/ai-simplified-in-plain-english/building-the-invariant-a-step-by-step-tutorial-on-deterministic-continual-learning-with-topo-cbp-c3854cd3dcf3
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B

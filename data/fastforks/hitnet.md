@@ -2,118 +2,130 @@
 
 ## Resumen
 
-HITNet es un modelo de estimación de disparidad estéreo (stereo matching) publicado originalmente por Tankovich et al. en 2021. Dada una pareja de imágenes rectificadas izquierda/derecha, produce un mapa de disparidad en píxeles desde la vista izquierda, del cual se puede derivar profundidad. La innovación central es la propagación y refinamiento de hipótesis de superficies inclinadas (slanted tile hypotheses) de grueso a fino, lo que evita costosos volúmenes de coste 3D y permite resoluciones altas con memoria contenida.
+HITNet es un modelo de estimación de disparidad estéreo (stereo matching) publicado originalmente por Tankovich et al. en 2021 dentro de Google Research. El repositorio `fastforks/hitnet` es una model card de redistribución: no aloja pesos propios, sino que documenta cómo el framework fastforks descarga los checkpoints originales de los autores desde un espejo de terceros (PINTO model-zoo) y los verifica mediante SHA-256. El modelo resuelve el problema de calcular un mapa de disparidad denso a partir de un par de imágenes rectificadas izquierda/derecha, lo que permite derivar profundidad y reconstrucción 3D.
 
-Este repositorio, `fastforks/hitnet`, no contiene pesos: es una model card que documenta cómo el paquete `fastforks` descarga los checkpoints originales de Google Research (alojados en el espejo PINTO model-zoo) y los valida mediante SHA-256. Ofrece dos variantes: `hitnet-eth3d@1` (gris, disparidad máxima 128) y `hitnet-middlebury-d400@1` (media resolución, disparidad máxima 400).
+La arquitectura se basa en hipótesis de teselas inclinadas (slanted tile hypotheses) que se propagan y refinan de grueso a fino, una formulación jerárquica que evita el coste cuadrático de los métodos de coste volumétrico clásicos. Se distribuyen dos variantes: `hitnet-eth3d` (gris, disparidad máxima 128, orientada a ETH3D) y `hitnet-middlebury-d400` (media resolución, disparidad máxima 400, orientada a Middlebury). El modelo es relevante para pipelines de visión por computador que necesitan disparidad de alta resolución en GPU consumer, con backend portable y kernels CUDA optimizados.
 
-Es relevante para desarrolladores que necesitan reconstrucción 3D o profundidad densa en pipelines de visión por computador, con dos backends (`portable` y `kernels`) y benchmarks reproducibles en GPU consumer. El código es Apache-2.0; la licencia de los pesos no está declarada por los autores.
+El repositorio tiene un uso muy reducido (15 descargas, 0 likes) y la licencia de los pesos no está declarada explícitamente por los autores, lo que introduce incertidumbre legal para uso comercial. La información disponible se limita a la model card y a los benchmarks de velocidad y memoria publicados por fastforks; no hay datos de accuracy completos ni de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HITNet (propagación jerárquica de hipótesis de tiles inclinados; red convolucional con refinamiento grueso-a-fino) |
+| Arquitectura | HITNet: propagación y refinamiento jerárquico de hipótesis de teselas inclinadas (slanted tile hypotheses), coarse-to-fine |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada H x W >= 8, redimensionada o con padding interna) |
-| Tipos de cuantizacion | fp16 (por defecto en GPU), fp32 |
-| Idiomas soportados | no aplica (no es modelo de lenguaje) |
-| Licencia | Código Apache-2.0; pesos sin licencia declarada por los autores (la card asume Apache-2.0) |
-| Formato de pesos | Grafos TensorFlow congelados (`.pb`), leídos sin TensorFlow por `fastforks` |
+| Longitud de contexto | no aplica (modelo de visión, no de texto); entrada de cualquier H x W >= 8, redimensionada o con padding interno |
+| Tipos de cuantizacion | fp16 (portable y kernels); fp32 en la implementación original; TensorRT en fp16 |
+| Idiomas soportados | no aplica (modelo de visión estéreo) |
+| Licencia | Código Apache-2.0; pesos sin licencia declarada por los autores (`see-model-card`); uso comercial asumido como permitido por fastforks |
+| Formato de pesos | checkpoints `.pb` de los autores (`eth3d.pb`, `middlebury_d400.pb`), descargados desde espejo PINTO model-zoo y verificados por SHA-256 |
+| Tarea | stereo matching / estimación de disparidad (pipeline `depth-estimation`) |
+| Salida | mapa de disparidad en píxeles, vista izquierda |
+| Backends | `portable`, `kernels` (CUDA) |
+| Variantes | `hitnet-eth3d@1`, `hitnet-middlebury-d400@1` |
 
 ## Arquitectura y entrenamiento
 
-HITNet sigue una arquitectura de matching estéreo jerárquica: en cada nivel de resolución se generan hipótesis locales de disparidad modeladas como tiles inclinados (cada tile tiene una disparidad y una pendiente), que se propagan y refinan de grueso a fino. Esto sustituye los volúmenes de coste 3D densos por una representación mucho más compacta, lo que reduce el consumo de memoria y permite procesar imágenes de hasta 12 MP (4000x3000) en una GPU de 16 GB.
+HITNet (Hierarchical Iterative Tile Refinement Network) formula el stereo matching como un problema de refinamiento iterativo de hipótesis de teselas inclinadas. En lugar de construir un volumen de coste 4D completo, el modelo propaga hipótesis de disparidad y de inclinación de superficie desde resoluciones gruesas hacia finas, refinándolas en cada nivel. Esta estrategia reduce drásticamente el uso de memoria frente a los métodos volumétricos y permite procesar imágenes de alta resolución. La implementación de fastforks ofrece dos backends: uno portable (compatible con `torch.compile` y exportación a ONNX/TensorRT) y otro con kernels CUDA específicos.
 
-Los pesos son los grafos TensorFlow congelados de los autores en el commit `f200f2b89d29` de `google-research`. La variante `hitnet-eth3d` se entrena con imágenes públicas de ETH3D (gris, disparidad máxima 128) y `hitnet-middlebury-d400` con Middlebury a media resolución (disparidad máxima 400); los autores no declaran la composición exacta del dataset de entrenamiento. No se documenta RLHF ni ajuste por preferencias, al no tratarse de un modelo generativo.
+No se dispone de información sobre el número de parámetros, el volumen de datos de entrenamiento ni la composición del dataset: la model card indica explícitamente que los autores no declaran los datos de entrenamiento. Tampoco se documenta si hubo etapas de RLHF/DPO (no aplica a un modelo de visión) ni innovaciones adicionales más allá de la propia formulación de teselas inclinadas. Los checkpoints distribuidos son los originales de los autores, no reentrenados por fastforks.
 
 ## Capacidades
 
-- Estimación de disparidad estéreo densa a partir de una pareja de imágenes rectificadas izquierda/derecha.
-- Salida de mapa de disparidad en píxeles desde la vista izquierda, convertible a profundidad con los parámetros de calibración.
-- Dos variantes especializadas: ETH3D (gris, disparidad máxima 128) y Middlebury (media resolución, disparidad máxima 400).
-- Dos backends de ejecución: `portable` (PyTorch) y `kernels` (kernels CUDA optimizados, entre 2,9x y 3,3x más rápidos).
-- Entrada de cualquier tamaño H x W >= 8, con redimensionado o padding interno.
-- Ejecución en CPU (float32) y GPU (float16 por defecto, float32 opcional).
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo puramente de visión.
+- Estimación de disparidad estéreo densa a partir de un par de imágenes rectificadas izquierda/derecha.
+- Generación de mapas de profundidad derivados de la disparidad (pipeline `depth-estimation`).
+- Soporte de dos variantes especializadas: ETH3D (imágenes en gris, disparidad máxima 128) y Middlebury (media resolución, disparidad máxima 400).
+- Procesamiento de entradas de cualquier tamaño H x W >= 8, con redimensionado o padding interno.
+- Ejecución en fp16 con backend portable y con kernels CUDA optimizados.
+- Compatibilidad con `torch.compile`, exportación ONNX y TensorRT para despliegue en producción.
+- Verificación de integridad de pesos mediante SHA-256.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Reconstrucción 3D y nubes de puntos: a partir del mapa de disparidad y la calibración de la cámara se obtiene profundidad densa para fotogrametría, escaneo de objetos o gemelos digitales; la variante ETH3D está pensada para escenas exteriores.
-- Robótica móvil y navegación: un par estéreo rectificado alimenta el modelo a 640x480 en 5,2 ms con el backend `kernels`, suficiente para percepción de obstáculos en tiempo real en un robot con GPU embebida.
-- Vehículos autónomos y ADAS: la variante Middlebury d400 cubre disparidades de hasta 400 píxeles, útil para escenas con objetos cercanos; el procesado a 1280x720 en 33,1 ms permite ciclos de percepción de decenas de hercios.
-- Inspección industrial y metrología: con 12 MP procesados en 181,7 ms (backend `kernels`), se puede medir profundidad de piezas en cadenas de inspección de alta resolución.
-- Realidad aumentada y captura volumétrica: la salida de disparidad a resolución completa permite oclusión y colocación de objetos virtuales coherentes con la escena.
-- Procesado por lotes en servidor: el backend `portable` en fp16 mantiene el pico de memoria en 860 MiB a 994x1482, lo que permite ejecutar varias instancias por GPU en pipelines de datos.
-- Investigación en visión estéreo: la paridad verificada con el código original (max |diff| <= 0,02 en CPU float32) lo convierte en referencia reproducible para comparar nuevos métodos de matching.
+- Reconstrucción 3D y fotogrametría: a partir de un par estéreo rectificado se obtiene un mapa de disparidad que, junto con los parámetros intrínsecos de la cámara, permite generar nubes de puntos y mallas 3D. La variante `hitnet-eth3d` es adecuada para escenas en gris de disparidad moderada.
+- Robótica móvil y navegación: la baja latencia del backend `kernels` (5,2 ms a 480x640 con `hitnet-eth3d`) permite estimar profundidad en tiempo real para evitación de obstáculos en robots con GPU consumer.
+- Vehículos autónomos y ADAS: la variante `hitnet-middlebury-d400` cubre disparidades grandes (hasta 400 píxeles), útil para escenas con objetos cercanos y cámaras de alta resolución; el soporte TensorRT (74,9 ms a 994x1482) facilita el despliegue en plataformas embebidas con GPU.
+- Inspección industrial y metrología: la capacidad de procesar imágenes de hasta 12 MP (3000x4000) con 6,4 GiB de memoria permite medir distancias y volúmenes en piezas de gran tamaño con una sola captura.
+- Realidad aumentada y captura volumétrica: la generación de mapas de disparidad de alta resolución a partir de pares estéreo alimenta pipelines de reconstrucción de escena para aplicaciones de AR y telepresencia.
+- Procesamiento por lotes en servidores: el backend portable con `torch.compile` (27,7 ms a 994x1482 para `hitnet-eth3d`) permite procesar grandes volúmenes de pares estéreo en pipelines offline de cartografía o análisis de vídeo.
+- Investigación en visión por computador: como implementación de referencia reproducible con hashes verificados y benchmarks detallados, sirve para comparar métodos de stereo matching en condiciones controladas.
 
 ## Benchmarks y rendimiento
 
-Precisión en datasets públicos (medida en RTX 5060 Ti, torch 2.14.1+cu130):
+Los benchmarks publicados por fastforks miden velocidad y memoria en una RTX 5060 Ti 16 GB (sm_120), no accuracy completa. Se presentan a continuación los datos de latencia y memoria disponibles.
 
-| Variante | Dataset | bad > 1 px % / EPE (portable) | bad > 1 px % / EPE (kernels) | Nota |
-|---|---|---|---|---|
-| `hitnet-eth3d` | ETH3D two-view train | 0,93 / 0,164 | 0,93 / 0,164 | Entrenado con imágenes públicas del dataset; no es zero-shot |
-| `hitnet-eth3d` | Middlebury 2014 trainingH (bad > 2 px) | 17,25 / 8,340 | 17,30 / 8,356 | — |
-| `hitnet-middlebury-d400` | ETH3D two-view train | 7,01 / 0,899 | 6,98 / 0,872 | — |
-| `hitnet-middlebury-d400` | Middlebury 2014 trainingH (bad > 2 px) | 7,54 / 1,187 | 7,52 / 1,184 | Entrenado con imágenes públicas del dataset; no es zero-shot |
+### Stereo, Middlebury 2014 half, 994x1482
 
-Velocidad y memoria en Middlebury 2014 half (994x1482):
+| Modelo | Tiempo original fp32 (ms) | Tiempo original (ms) | Memoria pico original (MiB, alloc) |
+|---|---|---|---|
+| `hitnet-eth3d` | 234 | 182 | 2433 |
+| `hitnet-middlebury-d400` | 637 | 483 | 6831 |
 
-| Modelo | Tiempo portable | Tiempo kernels | Aceleración kernels vs portable | Memoria pico portable (MiB, alloc/reserved) | Memoria pico kernels (MiB, alloc/reserved) |
+### Stereo sintético, 994x1482
+
+| Modelo | Portable (ms) | Kernels (ms) | Aceleración kernels vs portable | Memoria pico portable (MiB, alloc/reserved) | Memoria pico kernels (MiB, alloc/reserved) |
 |---|---|---|---|---|---|
-| `hitnet-eth3d` | 67,78 ms | 23,16 ms | 2,9x | 860 / 1090 | 647 / 1248 |
-| `hitnet-middlebury-d400` | 176,0 ms | 52,73 ms | 3,3x | 1744 / 2414 | 1263 / 2368 |
+| `hitnet-eth3d` | 67,6 | 23,2 | 2,9x | 848 / 1068 | 623 / 770 |
+| `hitnet-middlebury-d400` | 176 | 53,1 | 3,3x | 1701 / 2154 | 1207 / 1514 |
 
-Rendimiento a tamaños fijos (tiempo / memoria pico alloc / reserved en MiB):
+### Velocidad y memoria a tamaños fijos (tiempo ms / alloc / reserved MiB)
 
-| Modelo | Modo | 640x480 | 1280x720 | 1920x1080 | 4000x3000 (12 MP) |
+| Modelo | Modo | 480x640 | 720x1280 | 1080x1920 | 12 MP 3000x4000 |
 |---|---|---|---|---|---|
-| `hitnet-eth3d` | portable | 18,1 ms / 221 / 336 | 40,2 ms / 659 / 1004 | 92,6 ms / 1134 / 2438 | 579,4 ms / 6558 / 11110 |
-| `hitnet-eth3d` | kernels | 5,2 ms / 140 / 470 | 14,5 ms / 392 / 482 | 30,8 ms / 836 / 1004 | 181,7 ms / 4814 / 5758 |
-| `hitnet-middlebury-d400` | portable | 35,8 ms / 602 / 838 | 108,8 ms / 1067 / 2222 | 251,7 ms / 2392 / 3814 | OOM |
-| `hitnet-middlebury-d400` | kernels | 11,7 ms / 266 / 966 | 33,1 ms / 759 / 978 | 74,2 ms / 1695 / 2248 | 426,2 ms / 9604 / 12664 |
+| `hitnet-eth3d` | portable | 18,1 / 221 / 336 | 40,2 / 659 / 1004 | 92,6 / 1134 / 2438 | 579,4 / 6558 / 11110 |
+| `hitnet-eth3d` | kernels | 5,2 / 140 / 470 | 14,5 / 392 / 482 | 30,8 / 836 / 1004 | 181,7 / 4814 / 5758 |
+| `hitnet-middlebury-d400` | portable | 35,8 / 602 / 838 | 108,8 / 1067 / 2222 | 251,7 / 2392 / 3814 | OOM |
+| `hitnet-middlebury-d400` | kernels | 11,7 / 266 / 966 | 33,1 / 759 / 978 | 74,2 / 1695 / 2248 | 426,2 / 9604 / 12664 |
 
-Arranque: carga de 0,07-0,13 s y primera llamada de 0,03-0,18 s según variante y backend. Paridad con el código original: CPU float32 con max |diff| <= 0,02; GPU float16 con media |diff| <= 0,15 px y p99 <= 1,0 px.
+### torch.compile y TensorRT (994x1482)
+
+| Modelo | Portable | compile | TensorRT fp16 | kernels | Preparación compile (s) | Preparación ONNX+engine (s) |
+|---|---|---|---|---|---|---|
+| `hitnet-eth3d` | 67,6 ms | 27,7 ms | 31,1 ms | 23,2 ms | 39,1 | 136 |
+| `hitnet-middlebury-d400` | 176 ms | 71,5 ms | 74,9 ms | 53,1 ms | 55,4 | 166 |
+
+### Arranque y primera llamada
+
+| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+|---|---|---|---|---|---|---|
+| `hitnet-eth3d` | 0,31 | 0,18 | 0,27 | 2,06 | 0,45 | 0,28 |
+| `hitnet-middlebury-d400` | 0,57 | 0,18 | 0,36 | 3,51 | 0,48 | 0,23 |
+
+Los datos de accuracy sobre datasets públicos están parcialmente truncados en la información disponible: la model card menciona una evaluación con recorte central de 416x704 en los 27 pares de entrenamiento, pero no se han proporcionado los valores numéricos finales. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde 140 MiB (alloc) a 640x480 con `kernels` hasta 9,6 GiB (alloc) a 12 MP con `hitnet-middlebury-d400`; la reserva del allocator de PyTorch llega a 12,7 GiB en ese caso.
-- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks, sm_120); cualquier GPU CUDA con al menos 8 GB para resoluciones medias y 16 GB para 12 MP. A100 y H100 son compatibles por arquitectura pero no hay cifras publicadas para ellas.
-- Cabe en GPU consumer: sí; a 1280x720 el pico es de 392-759 MiB según variante y backend, y a 1080p de 836-1695 MiB.
-- CPU: soportada en float32 con paridad verificada frente al código original.
-- Opciones de despliegue: paquete `fastforks` con backends `portable` (PyTorch) y `kernels` (kernels CUDA del repo `fastforks/kernels`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: 5,2 ms a 640x480, 30,8 ms a 1080p y 181,7 ms a 12 MP con `hitnet-eth3d` y backend `kernels`; la variante Middlebury d400 es entre 2 y 3 veces más lenta por su mayor rango de disparidad.
+- VRAM estimada para inferencia: desde ~140 MiB (kernels, 480x640) hasta ~9,6 GiB (kernels, 12 MP con `middlebury-d400`); el backend portable requiere más memoria (hasta 11 GiB reservados en 12 MP con `eth3d`).
+- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia de los benchmarks); cualquier GPU NVIDIA con soporte CUDA y al menos 8 GB de VRAM para resoluciones medias; A100/H100 para lotes grandes o resoluciones de 12 MP en producción.
+- Cabe en GPU consumer: sí, con 8-16 GB de VRAM para resoluciones de hasta 1080p; para 12 MP se recomienda 16 GB o más (la variante `middlebury-d400` en modo portable agota la memoria a 12 MP).
+- Opciones de despliegue: backend portable de fastforks (PyTorch), `torch.compile`, exportación ONNX + TensorRT, kernels CUDA propios. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia y throughput: 5,2 ms a 480x640 con kernels (`eth3d`); 23,2 ms a 994x1482 con kernels; 181,7 ms a 12 MP con kernels (`eth3d`). El backend kernels es entre 2,9x y 3,3x más rápido que el portable en 994x1482.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Rango de disparidad | Contexto de entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HITNet (este repo) | Matching estéreo jerárquico con tiles inclinados | 128 (ETH3D) / 400 (Middlebury) | Cualquier H x W >= 8; probado hasta 12 MP | Código Apache-2.0; pesos sin declarar | Pesos vía espejo PINTO; código en google-research |
-| RAFT-Stereo | Red recurrente con correlación 3D | Configurable | Resolución completa, memoria cuadrática con la disparidad | BSD-3 (código de referencia) | Pesos públicos en el repo oficial de Princeton |
-| CREStereo | Cascada con correlación 3D y refinamiento | Configurable | Resolución completa | Apache-2.0 (código de referencia) | Pesos públicos en el repo de Megvii |
-| FoundationStereo | Modelo fundacional estéreo zero-shot | Amplio | Resolución completa | No disponible en la información proporcionada | Pesos públicos en el repo de NVIDIA |
-
-No se dispone de resultados de benchmarks cruzados entre estas alternativas en la información proporcionada; la comparación se limita a características arquitectónicas y de licencia.
+No se dispone de datos de accuracy ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa rigurosa con alternativas como RAFT-Stereo, CREStereo o STTR. La model card solo compara HITNet consigo mismo (implementación original frente a portable y kernels). Se indica por tanto: no disponible.
 
 ## Limitaciones y advertencias
 
-- Requiere parejas de imágenes rectificadas; sin rectificación previa la disparidad no es válida.
-- La variante `hitnet-eth3d` está entrenada con imágenes públicas de ETH3D y la `middlebury-d400` con Middlebury; sus resultados en esos datasets no son zero-shot y no deben presentarse como generalización.
-- La salida en GPU float16 difiere de la CPU en ~0,2 px de media y 4 px en p99 a 720x1280, por el desempate del argmin en tiles con coste casi idéntico; para máxima precisión usar float32 completo con `torch.backends.cudnn.allow_tf32 = False`.
-- Los pesos son grafos TensorFlow congelados leídos sin TensorFlow; el soporte de variantes se limita a las dos documentadas (la card menciona FlyingThings de forma incompleta en el texto truncado).
-- Licencia de pesos no declarada por los autores: la card asume Apache-2.0 a partir del código, pero el uso comercial de los checkpoints no está garantizado legalmente. Los pesos se obtienen de un espejo de terceros (PINTO model-zoo), no de Google.
-- La variante `middlebury-d400` agota la memoria (OOM) en modo `portable` a 12 MP.
-- No es un modelo de lenguaje: no tiene capacidades de texto, tool calling ni agentes, y no aplican sesgos lingüísticos ni riesgo de alucinación en el sentido habitual.
-- El repositorio no contiene pesos; la reproducibilidad depende de la disponibilidad del espejo externo y de la verificación SHA-256.
+- La licencia de los pesos no está declarada por los autores; fastforks asume que la licencia Apache-2.0 del código los cubre, pero esta suposición no está confirmada legalmente. Verificar antes de cualquier uso comercial.
+- Los checkpoints se descargan de un espejo de terceros (PINTO model-zoo), no de Google; la integridad se verifica por SHA-256, pero la procedencia no es oficial.
+- No se declaran los datos de entrenamiento, lo que impide evaluar sesgos de dominio (iluminación, materiales, escenas) ni la generalización a condiciones no vistas.
+- Requiere pares de imágenes rectificadas; no realiza rectificación ni calibración estéreo.
+- La variante `middlebury-d400` agota la memoria (OOM) en modo portable a 12 MP y consume ~9,6 GiB con kernels a esa resolución.
+- Los benchmarks de accuracy están incompletos en la información disponible; no se pueden extraer conclusiones cuantitativas de calidad.
+- El repositorio tiene un uso muy bajo (15 descargas, 0 likes) y no hay evidencia de mantenimiento activo más allá de la actualización de diciembre de 2026.
+- Riesgo de alucinación no aplica (modelo de visión), pero sí de disparidades erróneas en regiones ocluidas, texturas repetitivas o superficies sin textura.
+- No soporta entrada de vídeo nativa ni procesamiento temporal; cada par se procesa de forma independiente.
 
 ## Enlaces
 
 - Model card en Hugging Face: https://huggingface.co/fastforks/hitnet
-- Repositorio del código `fastforks`: https://github.com/kleinicke/fastforks
-- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
-- Fichero `card.toml` con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/hitnet/card.toml
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Código original de Google Research (commit `f200f2b89d29`): https://github.com/google-research/google-research
+- Repositorio de código fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Código original de Google Research (commit f200f2b89d29): https://github.com/google-research/google-research
 - Licencia del código original: https://github.com/google-research/google-research/blob/f200f2b89d29484bf0dd0fef0c3979ac8bed9af4/LICENSE
-- Espejo de pesos PINTO model-zoo: https://s3.ap-northeast-2.wasabisys.com/pinto-model-zoo/142_HITNET/resources.tar.gz
+- Documentación de benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Fichero `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/hitnet/card.toml
+- Pesos originales (espejo PINTO model-zoo): https://s3.ap-northeast-2.wasabisys.com/pinto-model-zoo/142_HITNET/resources.tar.gz

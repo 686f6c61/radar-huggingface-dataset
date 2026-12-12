@@ -2,118 +2,99 @@
 
 ## Resumen
 
-`jabbatheduck/ninfer-ext-models` es un repositorio de artefactos cuantizados para **NInfer Ext**, un motor de inferencia C++/CUDA escrito desde cero y orientado al máximo rendimiento en una sola GPU. El repositorio publica un único artefacto por ahora: los pesos de **Qwen3.8-27B** (clase `Qwen3_5ForCausalLM`) convertidos al formato propio `.ninfer` con cuantización **EXL3 4,0 bpw** (`exl3_mul1` + `trellis_t16_v1`), de 15,35 GiB, que incluye cuerpo de texto, capa MTP y torre de visión en un solo fichero.
+NInfer models es un repositorio de artefactos cuantizados para NInfer Ext, un motor de inferencia escrito desde cero en C++/CUDA y orientado a maximizar el rendimiento en una única GPU. No se trata de un modelo con pesos propios en el sentido habitual: es una colección de conversiones de modelos Qwen y Gemma a un formato propietario (`.ninfer`) que solo puede cargarse con el motor `giveen/ninfer-ext`. El repositorio lo mantiene el usuario jabbatheduck y se publica bajo licencia Apache 2.0.
 
-Su relevancia está en la relación calidad/tamano: con 15,35 GiB obtiene una perplejidad de 4,2939, mejor que NVFP4 (22,09 GiB, 4,3149) y que Groupwise INT4 (16,96 GiB, 4,3439) sobre el mismo corpus de 261.167 tokens. Además, la decodificación especulativa con la capa MTP eleva el throughput de 71 a 130 tok/s en prosa abierta y a 186 tok/s en salidas con mucha copia, medido en una RTX 5090.
+La pieza principal es Qwen3.8-27B, un transformer de 64 capas (48 de atención lineal GDN y 16 de atención completa) con hidden de 5120, intermedio de 17408 y vocabulario de 248.320 tokens, acompañado de una capa MTP y una torre de visión. Sobre él se ofrecen varias builds: una NVFP4 con cuantización consciente al entrenamiento (QUASAR QAT, W4A4) y decodificación especulativa DFlash2, dos variantes EXL3 trellis de 4,0 y 3,5 bpw, y conversiones de Qwen3.8-Flash-Next, Nemotron-H 74B y Gemma 4.
 
-El caveat principal es que no es un checkpoint estándar: los artefactos `.ninfer` solo se cargan con `giveen/ninfer-ext` y **no** funcionan con `transformers`, `vLLM`, `llama.cpp` ni exllamav3. La cuantización no importa ningún checkpoint de exllamav3; se genera con el cuantizador propio `ninfer-quantize` a partir de tensores en precisión completa.
+Su relevancia es práctica: documenta velocidades medidas en una RTX 5090 (510,7 tok/s en prompt de razonamiento y 348,7 tok/s en prompt de código para la build QUASAR NVFP4) y explora técnicas de offload de expertos y decodificación especulativa sobre Blackwell. El repositorio ocupa 465,7 GB y no es compatible con `transformers`, `vLLM`, `llama.cpp` ni exllamav3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con atencion lineal GDN y atencion completa (clase `Qwen3_5ForCausalLM`); 64 capas, 48 de atencion lineal GDN y 16 de atencion completa, hidden 5120, intermediate 17408 |
-| Parametros totales | 27B segun la denominacion del modelo base (`Qwen/Qwen3.8-27B`); el repositorio no desglosa el recuento exacto |
-| Longitud de contexto | no disponible (la evaluacion de perplejidad uso contexto/stride 4096/2048, que no implica el maximo del modelo) |
-| Tipos de cuantizacion | EXL3 nativo (`exl3_mul1` + `trellis_t16_v1`): cuerpo 4,0 bpw, controles de atencion y GDN 5,0 bpw, cabeza de vocabulario 6,0 bpw, capa MTP 4,0 bpw (5,0 en atencion), calibrada; torre de vision en Q6/Q8/Q4/Q5 groupwise (no EXL3). No hay GGUF, AWQ ni GPTQ en el repositorio |
-| Idiomas soportados | en, zh, code |
-| Licencia | apache-2.0 (los pesos cuantizados siguen la licencia del modelo base) |
-| Formato de pesos | `.ninfer` (formato propietario de NInfer), mas un fichero `.conversion.json` de 336 KiB con la procedencia de la conversion y las tasas por tensor |
+| Arquitectura | Transformer híbrido: 64 capas (48 GDN de atención lineal, 16 de atención completa), capa MTP y torre de visión; variantes MoE en Flash-Next y Gemma 4 |
+| Parametros totales | 27B (Qwen3.8-27B); 74B (Nemotron-H); 31B (Gemma 4 31B); 26B-A4B (Gemma 4 MoE) |
+| Parametros activos | 4B en Gemma 4 26B-A4B (top-8 de 128 expertos por capa); no disponible para el resto |
+| Longitud de contexto | 32.768 tokens en el ejemplo de servicio (`--max-context 32768`, `--kv-capacity 32768`) |
+| Tipos de cuantizacion | NVFP4 W4A4 (QUASAR QAT), EXL3 trellis 4,0 bpw y 3,5 bpw, QAT int4 con Q8 en el resto (Gemma 4 26B-A4B), Q6/Q5 g64 (Gemma 4 31B), FP8 en embedding/head y tabla n-gram |
+| Idiomas soportados | Inglés, chino y código |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.ninfer` (formato propio de NInfer Ext); no es safetensors, ni GGUF, ni checkpoint de Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.8-27B, un transformer hibrido de 64 capas en el que 48 capas usan atencion lineal GDN y solo 16 usan atencion completa, con hidden de 5120, intermediate de 17408 y un vocabulario de 248.320 entradas. Incorpora ademas una capa MTP (multi-token prediction) separada y una torre de vision, ambos empaquetados en el mismo artefacto. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base Qwen3.8-27B (`Qwen3_5ForCausalLM`) combina 48 capas de atención lineal GDN con 16 capas de atención completa, hidden de 5120, intermedio de 17408 y vocabulario de 248.320 tokens, más una capa MTP separada y una torre de visión. Las builds NVFP4 parten del checkpoint con cuantización consciente al entrenamiento de QUASAR (`QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4`) y añaden el drafter oficial DFlash2 de `z-lab/Qwen3.8-27B-DFlash2`; todas las capas lineales de texto van en NVFP4 (W4A4) y el embedding y la cabeza en FP8. La build EXL3 usa el formato nativo de NInfer (`exl3_mul1` más `trellis_t16_v1`), un codebook trellis de tres instrucciones sobre teselas de 16x16 con rotaciones de Hadamard de entrada y salida plegadas en los kernels; los pesos se generan con el cuantizador propio `ninfer-quantize` a partir de tensores de precisión completa, sin importar checkpoints de exllamav3.
 
-La innovacion tecnica destacable esta en la capa de cuantizacion, no en el entrenamiento. NInfer emplea un trellis de tres instrucciones sobre teselas de 16x16 (`trellis_t16_v1`) con las rotaciones Hadamard de entrada y de salida fusionadas dentro de los kernels, lo que evita costes adicionales en tiempo de inferencia. Las tasas se asignan por tensor segun su sensibilidad. La capa MTP se calibra a partir de los estados ocultos finales y de los embeddings del siguiente token, y es la que habilita la decodificacion especulativa (`--spec mtp --draft-tokens 3 --fixed-draft`). La torre de vision queda fuera del esquema EXL3 porque su intermedio MLP no esta alineado a 128, de modo que se cuantiza de forma groupwise en Q6/Q8/Q4/Q5.
+No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica destacable es la decodificación especulativa DFlash2 con `--draft-tokens 9` y `--lm-head-draft`, junto con el offload de expertos en las variantes MoE: en Nemotron-H 74B la ronda especulativa está implementada y verificada, pero no supera al decode en una tarjeta de 32 GB porque los expertos enrutados no caben residentes y la verificación paga el staging por PCIe.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, chino y codigo.
-- Razonamiento y generacion de codigo, segun la etiqueta `code` del repositorio y el vocabulario del modelo base.
-- Vision: la torre de vision se carga de forma perezosa y se activa con el flag `--vision`, lo que permite entrada de imagenes junto al texto.
-- Decodificacion especulativa mediante la capa MTP integrada, con hasta K=3 tokens de borrador fijos.
-- Inferencia de un solo fichero que contiene texto, MTP y vision sin necesidad de componentes externos.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso explicito: no disponible en la informacion proporcionada.
-- Modo de pensamiento (thinking mode), audio u otras modalidades: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento en las builds Qwen3.8-27B, con modo de razonamiento y etiquetas think.
+- Generación de código, con rendimiento medido específicamente en prompts de código.
+- Visión: pipeline `image-text-to-text` con torre de visión en las builds Qwen3.8-27B, Flash-Next, Gemma 4 26B-A4B y Gemma 4 31B.
+- Decodificación especulativa mediante DFlash2 y drafter MTP.
+- Soporte multilingüe limitado a inglés, chino y código.
+- Capacidades MoE con enrutado top-8 sobre 128 expertos por capa en Gemma 4 26B-A4B.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- **Despliegue local de un modelo de 27B en una GPU de gama alta de consumo**: con 15,35 GiB de pesos, el artefacto deja margen en una GPU de 32 GB como la RTX 5090 (donde se midio 71 tok/s en decodificacion simple), lo que permite ejecutar un modelo de esta escala sin cluster ni servicio en la nube.
-- **Generacion de codigo de baja latencia en estaciones de trabajo**: la etiqueta `code` y los 130 tok/s con MTP K=3 hacen viable un asistente de autocompletado local que responda en tiempos interactivos sin enviar codigo propietario a terceros.
-- **Documentacion tecnica bilingue ingles-chino**: el modelo cubre ambos idiomas directamente, de modo que sirve para traducir y redactar documentacion tecnica entre las dos lenguas sin modelos auxiliares.
-- **Procesamiento de capturas y diagramas tecnicos**: con `--vision` activado y MTP K=3 se midieron 139 tok/s, suficiente para transcribir diagramas de arquitectura, capturas de terminal o tablas de errores a texto estructurado.
-- **Tareas de copia y reformateo intensivo**: en salidas con mucha copia (reformatear JSON, reescribir bloques de configuracion, extraer campos repetitivos) el modelo alcanza 186 tok/s con MTP K=3, el regimen mas favorable para decodificacion especulativa.
-- **Evaluacion comparativa de esquemas de cuantizacion**: el repositorio publica la perplejidad del mismo corpus para EXL3 4,0 bpw, NVFP4 y Groupwise INT4 con sus tamanos, lo que permite usar este artefacto como referencia en estudios de compromiso calidad/memoria.
-- **Investigacion en decodificacion especulativa con MTP**: la capa MTP calibrada y los flags `--spec`, `--draft-tokens` y `--fixed-draft` ofrecen un banco de pruebas controlado para medir la ganancia frente al numero de tokens de borrador.
-- **Servicio on-premise en entornos con requisitos de residencia de datos**: `ninfer-serve` expone el artefacto por puerto (por ejemplo 8099) sobre una unica GPU, lo que encaja en despliegues aislados donde no se permite salida a Internet.
+- Servicio de inferencia de baja latencia en una sola GPU: la build QUASAR NVFP4 alcanza 510,7 tok/s en razonamiento y 348,7 tok/s en código en una RTX 5090, adecuada para endpoints interactivos con un único acelerador.
+- Asistentes con contexto largo: la ventana de 32.768 tokens permite conversaciones multi-turno y análisis de documentos extensos sin truncar.
+- Análisis de imágenes y documentos: la torre de visión integrada permite tareas image-text-to-text como descripción de capturas o extracción de información de figuras.
+- Generación de código en pipelines internos: el rendimiento medido en prompts de código y el soporte de drafter especulativo lo hacen viable para autocompletado y generación de tests en CI/CD.
+- Investigación en cuantización: los artefactos EXL3 a 4,0 y 3,5 bpw, con sus ficheros de procedencia y tasas por tensor, sirven para estudiar la curva tamaño-calidad (PPL y divergencia KL).
+- Evaluación de offload de expertos: Nemotron-H 74B NVFP4 permite medir prefill (1128 t/s) y decode (65 t/s) en una tarjeta de 32 GB con expertos enrutados fuera de memoria.
+- Despliegue de modelos Gemma 4 cuantizados: las builds QAT int4 y Q6/Q5 ofrecen alternativas de 16 y 24,4 GiB para entornos con VRAM limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni equivalentes) en la informacion disponible. Los unicos datos publicados son de perplejidad y de throughput.
-
-Perplejidad sobre corpus completo, 261.167 tokens, contexto/stride 4096/2048, KV en FP8 y decodificacion greedy:
-
-| Artefacto | Tamano | PPL |
+| Modelo y build | Prompt | Tokens/s (RTX 5090) |
 |---|---|---|
-| Este modelo (EXL3 4,0 bpw) | 15,35 GiB | 4,2939 |
-| NVFP4 | 22,09 GiB | 4,3149 |
-| Groupwise INT4 | 16,96 GiB | 4,3439 |
+| Qwen3.8-27B QUASAR NVFP4 + DFlash2 | Razonamiento | 510,7 |
+| Qwen3.8-27B QUASAR NVFP4 + DFlash2 | Código | 348,7 |
+| Qwen3.8-27B NVFP4 oficial | Razonamiento | 334,4 |
+| Qwen3.8-27B NVFP4 oficial | Código | 211,8 |
+| Nemotron-H 74B NVFP4 (prefill) | — | 1128 |
+| Nemotron-H 74B NVFP4 (decode) | — | 65 |
 
-Rendimiento medido en una sola NVIDIA GeForce RTX 5090 con CUDA 13.3:
-
-| Regimen | Resultado |
-|---|---|
-| Decodificacion simple | 71 tok/s |
-| Decodificacion con MTP K=3 (`--spec mtp --draft-tokens 3 --fixed-draft`) | 130 tok/s en prosa abierta; 186 tok/s en salidas con mucha copia |
-| Prefill, T~1450 | 726 tok/s |
-| Imagen + MTP K=3 | 139 tok/s |
-
-La decodificacion esta limitada por ancho de banda: el coste por token equivale a leer una vez los 15,35 GiB de pesos.
+Mediciones con una petición, decodificación greedy, 512 tokens de salida y mediana de 5 ejecuciones. Perplejidad en el corpus rápido: 4,375 para la build QUASAR NVFP4 frente a 4,321 para la build NVFP4 oficial. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos en disco y en VRAM: 15,35 GiB para el artefacto EXL3 4,0 bpw, mas el fichero `.conversion.json` de 336 KiB.
-- GPU medida: NVIDIA GeForce RTX 5090 (32 GB) con CUDA 13.3. Es el unico hardware con cifras publicadas.
-- Cabe en GPU de consumo: si en la RTX 5090 (32 GB), donde se midieron 71 tok/s en simple y 130 tok/s con MTP. En tarjetas de 24 GB los pesos entrarian por tamano, pero el margen para cache KV, torre de vision y buffers quedaria muy reducido; no hay mediciones publicadas en esa clase de GPU, por lo que cualquier cifra seria una estimacion no verificada.
-- GPU de centro de datos: A100 (40/80 GB) y H100 disponen de VRAM suficiente, pero no se han publicado latencias ni throughput para ellas.
-- Cache KV: las mediciones de perplejidad usaron KV en FP8. La arquitectura es mayoritariamente de atencion lineal (48 de 64 capas), lo que reduce el crecimiento de la cache KV respecto a un transformer completamente atencional.
-- Opciones de despliegue: exclusivamente `ninfer-serve` del repositorio `giveen/ninfer-ext`, compilado desde fuente con CMake en modo Release. No es compatible con vLLM, llama.cpp, Ollama, TGI, `transformers` ni exllamav3.
-- Flujo de despliegue documentado: `git clone https://github.com/giveen/ninfer-ext`, `cmake -B build -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE=$PWD/.venv/bin/python`, `cmake --build build -j` y despues `build/apps/ninfer-serve qwen3_8_27b_exl3_4bpw.ninfer --port 8099 --spec mtp --draft-tokens 3 --fixed-draft`.
-- Latencia y throughput conocidos: 71 tok/s (decodificacion simple), 130 tok/s (MTP K=3, prosa abierta), 186 tok/s (MTP K=3, salida con mucha copia), 726 tok/s (prefill a T~1450) y 139 tok/s (imagen + MTP K=3), todos en RTX 5090.
+- VRAM estimada: 18,28 GiB para Qwen3.8-27B QUASAR NVFP4; 15,68 GiB para EXL3 4,0 bpw; 14,24 GiB para EXL3 3,5 bpw; 15,99 GiB para Gemma 4 26B-A4B QAT; 24,4 GiB para Gemma 4 31B M1; 119 GB para Qwen3.8-Flash-Next NVFP4; 32.000.000.000 B para Nemotron-H 74B NVFP4.
+- GPU recomendadas: RTX 5090 (Blackwell) para las builds NVFP4, con resultados medidos; no se documentan pruebas en A100 ni H100.
+- Cabe en GPU de consumo: sí, las builds Qwen3.8-27B y Gemma 4 26B-A4B caben en una RTX 5090 de 32 GB; Gemma 4 31B M1 (24,4 GiB) también, con margen ajustado.
+- Opciones de despliegue: exclusivamente `build/apps/ninfer-serve` del repositorio `giveen/ninfer-ext`. No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Latencia y throughput: 510,7 y 348,7 tok/s en Qwen3.8-27B QUASAR NVFP4; 1128 t/s de prefill y 65 t/s de decode en Nemotron-H 74B NVFP4.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar variantes de cuantizacion del mismo modelo base, no con otras familias de modelos:
-
-| Artefacto | Parametros | Contexto | PPL (corpus 261.167 tokens) | Tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este modelo (EXL3 4,0 bpw) | 27B (modelo base) | no disponible | 4,2939 | 15,35 GiB | apache-2.0 | en este repositorio, requiere `ninfer-ext` |
-| NVFP4 | 27B (modelo base) | no disponible | 4,3149 | 22,09 GiB | no disponible | referenciado como comparativa en la model card |
-| Groupwise INT4 | 27B (modelo base) | no disponible | 4,3439 | 16,96 GiB | no disponible | referenciado como comparativa en la model card |
-
-Comparacion con alternativas de otras familias (Llama, Mistral, otros Qwen, etc.): no disponible en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B QUASAR NVFP4 (NInfer) | 27B | 32.768 | 510,7 / 348,7 tok/s | Apache 2.0 | Solo motor NInfer Ext |
+| Qwen3.8-27B NVFP4 oficial | 27B | no disponible | 334,4 / 211,8 tok/s | Apache 2.0 | Checkpoint NVFP4 estándar |
+| Qwen3.8-27B EXL3 4,0 bpw (NInfer) | 27B | 32.768 | mejor PPL y KL que las otras builds, tamaño 15,68 GiB | Apache 2.0 | Solo motor NInfer Ext |
+| Nemotron-H 74B NVFP4 (NInfer) | 74B | no disponible | 1128 t/s prefill, 65 t/s decode | Apache 2.0 | Solo motor NInfer Ext |
 
 ## Limitaciones y advertencias
 
-- **Formato propietario y no interoperable**: los ficheros `.ninfer` solo los carga `giveen/ninfer-ext`. No son checkpoints de `transformers`, ni GGUF, ni safetensors, y no funcionan con `vLLM`, `llama.cpp`, `transformers` ni exllamav3. Intentar cargarlos en otro runtime falla.
-- **Requiere compilar el motor desde fuente**: no hay paquete precompilado ni integracion con gestores de modelos habituales (Ollama, TGI, LM Studio). El proceso depende de CMake y de un entorno CUDA.
-- **Sin validacion externa**: el repositorio registra 0 descargas y 0 likes, y no hay benchmarks estandar publicados que permitan contrastar las cifras del autor.
-- **Perplejidad medida en regimen concreto**: los 4,2939 se obtuvieron con decodificacion greedy, contexto/stride 4096/2048 y KV en FP8. No son extrapolables a contextos largos ni a decodificacion con sampling.
-- **Cuantizacion asimetrica por componente**: la torre de vision no usa EXL3 sino cuantizacion groupwise Q6/Q8/Q4/Q5, porque su intermedio MLP no esta alineado a 128. Esto implica que la calidad relativa de la parte de vision no es directamente comparable con la del cuerpo de texto.
-- **Cobertura idiomatica limitada**: solo se declaran en, zh y code. El rendimiento en castellano y en otras lenguas no esta documentado.
-- **Riesgo de alucinacion**: no hay datos especificos publicados para este artefacto; se aplican los riesgos habituales de un modelo de 27B sin benchmarking de fidelidad factual disponible.
-- **Sesgos**: no disponible. No se documenta ninguna evaluacion de sesgos ni de seguridad.
-- **Licencia**: el repositorio se declara apache-2.0 y la model card indica que los pesos cuantizados siguen la licencia del modelo base. No se detalla en la informacion disponible la licencia efectiva de `Qwen/Qwen3.8-27B`, por lo que conviene verificarla antes de un uso comercial.
-- **Aviso de caducidad de la informacion**: el autor indica que se iran anadiendo mas artefactos NInfer a este repositorio con el tiempo, de modo que el contenido y las cifras pueden cambiar.
-- **Contexto maximo no publicado**: al no indicarse la longitud de contexto soportada, no se puede garantizar el comportamiento en ventanas largas ni el consumo de cache KV asociado.
+- Los artefactos solo funcionan con `giveen/ninfer-ext`; cargarlos en `transformers`, `vLLM`, `llama.cpp` o exllamav3 falla.
+- El formato `.ninfer` no es interoperable y depende de kernels propios para decodificar EXL3 trellis y NVFP4.
+- Idiomas limitados a inglés, chino y código; el rendimiento en castellano no está documentado.
+- No se documentan sesgos conocidos ni tasas de alucinación; deben evaluarse por caso de uso.
+- La licencia Apache 2.0 cubre los artefactos, pero conviene verificar las licencias de los modelos base (Qwen, Gemma, Nemotron) para uso comercial.
+- La build EXL3 3,5 bpw optimiza tamaño por byte pero no mantiene la ventaja en divergencia KL frente a 4,0 bpw.
+- En Nemotron-H 74B la decodificación especulativa no mejora el decode en tarjetas de 32 GB por el staging de expertos por PCIe.
+- El repositorio ocupa 465,7 GB, lo que exige planificación de almacenamiento.
+- Los resultados de velocidad se midieron únicamente en RTX 5090; no hay datos para otras GPU.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/jabbatheduck/ninfer-ext-models
-- Artefacto de pesos: https://huggingface.co/jabbatheduck/ninfer-ext-models/blob/main/qwen3_8_27b_exl3_4bpw.ninfer
-- Fichero de procedencia de la conversion: https://huggingface.co/jabbatheduck/ninfer-ext-models/blob/main/qwen3_8_27b_exl3_4bpw.ninfer.conversion.json
-- Motor de inferencia NInfer Ext: https://github.com/giveen/ninfer-ext
-- Documentacion de CLI del motor: https://github.com/giveen/ninfer-ext/blob/main/docs/cli.md
-- Documentacion de serving del motor: https://github.com/giveen/ninfer-ext/blob/main/docs/serving.md
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Motor de inferencia: https://github.com/giveen/ninfer-ext
+- Checkpoint base QUASAR NVFP4: https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4
+- Drafter DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
+- Checkpoint NVFP4 oficial de Qwen3.8-Flash-Next: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
+- Modelo base Gemma 4 26B-A4B: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Modelo base Gemma 4 31B: https://huggingface.co/google/gemma-4-31B-it

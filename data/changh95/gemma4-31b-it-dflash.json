@@ -38,5 +38,26 @@
   "renamed_to": "changh95/gemma4-31b-it-p300x2",
   "renamed_at": "2026-12-01T07:53:07.980Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "changh95/gemma4-31b-it-dflash · Hugging Face",
+      "url": "https://huggingface.co/changh95/gemma4-31b-it-dflash",
+      "snippet": "Packaged and published with tt-model-manager 0.1.0 (manifest schema 5.1)."
+    },
+    {
+      "title": "z-lab/gemma-4-31B-it-DFlash · Hugging Face",
+      "url": "https://huggingface.co/z-lab/gemma-4-31B-it-DFlash",
+      "snippet": "Setup: Single NVIDIA B300 GPU per server/run, vLLM, thinking enabled, max output length 4096, greedy decoding. DFlash …Read more"
+    },
+    {
+      "title": "z-lab/gemma-4-31B-it-DFlash — Downloads, Growth & Stats",
+      "url": "https://openmodelstats.com/models/z-lab/gemma-4-31b-it-dflash",
+      "snippet": "Sep 8, 2026 · gemma-4-31B-it-DFlash is a text generation model published by z-lab. OpenModelStats has tracked the model since …Read more"
+    },
+    {
+      "title": "z-lab/gemma-4-31B-it-DFlash · Hugging Peers",
+      "url": "https://huggingpeers.co/models/z-lab/gemma-4-31B-it-DFlash",
+      "snippet": "Apr 30, 2026 · DFlash is a speculative decoding method that uses a lightweight block diffusion model to draft multiple tokens in …Read more"
+    }
+  ]
 }

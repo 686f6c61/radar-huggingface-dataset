@@ -2,89 +2,107 @@
 
 ## Resumen
 
-CetinLM-1B-Base es un modelo de lenguaje causal (decoder-only Transformer) entrenado desde cero por el equipo de Me Force Technology, bajo el paraguas del proyecto de investigación CetinLM. El modelo se presenta como una plataforma de investigación para estudiar cómo la disciplina en arquitectura, datos, ingeniería de sistemas, diagnóstico y post-entrenamiento puede mejorar un modelo antes de recurrir al aumento de escala. Con aproximadamente 1.049 mil millones de parámetros, está diseñado para ser lo suficientemente pequeño como para inspeccionarse en profundidad, pero lo bastante grande como para que emerjan comportamientos lingüísticos reales.
+CetinLM Base-v1 es un modelo de lenguaje decoder-only de aproximadamente 1.180 millones de parametros, entrenado desde cero por meforce (Meforce Technology) sobre una corpus propio y con un tokenizador propio, CetinTokenizer-v1, de 48.000 entradas de vocabulario. Se trata de un checkpoint en fase de preentrenamiento base: no ha pasado por instruccion, alineamiento ni ajuste conversacional, por lo que su utilidad practica hoy es la de banco de pruebas de preentrenamiento y evaluacion de dinamicas de lenguaje, no la de asistente listo para produccion.
 
-El proyecto se encuentra en fase de pretraining activo: al momento de la última actualización (30 de agosto de 2026) había procesado 598 millones de tokens de un objetivo inicial de 1.000 millones, alcanzando una pérdida de validación de 3,622 y una perplejidad de 37,41. Los pesos no han sido liberados y la inferencia alojada está deshabilitada; se trata de una vista previa de investigación, no de un asistente instruido. La relevancia actual reside en su enfoque metódico de entrenamiento en una sola GPU (RTX 4070 Ti SUPER 16 GB), lo que lo convierte en un caso de estudio para la reproducción de pipelines de entrenamiento eficientes en hardware accesible.
+El modelo es relevante por su caracter abierto y verificable: el autor publica metricas de entrenamiento continuas (perdida de validacion, perplejidad, salud de generacion, comportamiento de EOS) en una pagina de investigacion dedicada, en lugar de dejar cifras congeladas en la model card. La instantanea archivada a 5.15B tokens procesados registra una perdida de validacion de 2.496678 y una perplejidad de 12.142, con un corpus congelado de aproximadamente 11.39B tokens unicos.
 
-El modelo soporta 24 idiomas, incluyendo inglés, español, francés, alemán, turco, ruso, chino, japonés y coreano, entre otros. Su arquitectura incorpora Grouped-Query Attention (GQA), RoPE y SwiGLU, y está entrenado en precisión BF16. Aunque el proyecto declara como objetivos futuros el fine-tuning para chat, razonamiento y código, el checkpoint actual es exclusivamente un modelo base en entrenamiento.
+La ventana de contexto activa es de 2K tokens, un valor reducido frente a los estandares actuales, coherente con la fase temprana del proyecto. La model card declara soporte para 22 idiomas, si bien el entrenamiento y las etiquetas principales se centran en turco e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only Transformer causal con GQA, RoPE y SwiGLU |
-| Parametros totales | 1.048.780.544 (1,049 B) |
+| Arquitectura | Transformer decoder-only (entrenado desde cero) |
+| Parametros totales | ~1.18B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 (configurado como máximo; secuencia de entrenamiento actual: 256) |
-| Tipos de cuantizacion | no disponible (no se han publicado pesos) |
-| Idiomas soportados | en, tr, de, fr, es, pt, it, nl, pl, ru, uk, ar, fa, hi, bn, ur, id, vi, th, zh, ja, ko (24 idiomas) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (pesos no liberados; se espera safetensors, no confirmado) |
+| Longitud de contexto | 2K tokens (contexto de entrenamiento Base-v1) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, tr, de, fr, es, pt, it, nl, pl, ru, uk, ar, fa, hi, bn, ur, id, vi, th, zh, ja, ko |
+| Licencia | other |
+| Formato de pesos | no disponible (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-CetinLM-1B es un transformer decoder-only causal entrenado desde cero. La configuración incluye 20 capas, un tamaño oculto de 1.792, 28 cabezas de consulta y 7 cabezas de clave/valor (GQA con factor de reducción 4), dimensión de cabeza de 64 y un tamaño intermedio de MLP de 7.168. El vocabulario comprende 65.536 tokens. La codificación posicional usa RoPE (Rotary Position Embeddings) con un valor de theta que no se ha especificado en la información disponible.
+La arquitectura es un transformer decoder-only de ~1.18B parametros con tokenizador propio de 48K entradas (CetinTokenizer-v1). El entrenamiento se realiza desde cero sobre un corpus congelado de aproximadamente 11.39B tokens unicos; el autor distingue explicitamente entre tamano del corpus y exposicion acumulada de tokens procesados, que en la instantanea publicada alcanza los 5.15B. No se detalla en la informacion disponible la composicion del dataset, la presencia de RLHF/DPO ni innovaciones de atencion o decodificacion.
 
-El entrenamiento se realiza en precisión BF16 con AdamW de 8 bits, utilizando gradient checkpointing y una estrategia de actualizaciones presupuestadas por tokens. El corpus se construye mediante un pipeline propio que incluye tokenizador, construcción de corpus y fragmentación en shards binarios. Hasta el snapshot del 30 de agosto de 2026, el modelo había procesado 598.016.000 tokens (~59,8% del objetivo de 1 billón) en 73.000 pasos, con una pérdida de validación de 3,622 y una perplejidad de 37,41. El throughput sostenido observado es de aproximadamente 5.600 tokens por segundo en una única RTX 4070 Ti SUPER de 16 GB.
-
-El proyecto contempla una hoja de ruta posterior al pretraining que incluye continuación del entrenamiento, extensión de contexto, fine-tuning supervisado (SFT), chat, razonamiento y código, así como la integración de caché KV y runtime de inferencia. No se menciona el uso de RLHF o DPO en la información disponible.
+El proyecto mantiene una telemetria publica de entrenamiento: en la ventana archivada de 4.80B a 5.15B tokens procesados, la perdida de validacion paso de 2.513649 a 2.496678 y la perplejidad de 12.350 a 12.142. En una evaluacion separada de 1.000 generaciones sobre `web-balanced-v1` a 5.00B tokens se registraron 5 casos de bucle (0.500%), ningun bucle severo, una carga de repeticion del 0.020% (20 de 101.597 tokens generados) y 393 paradas por EOS frente a 602 por limite de longitud, con una media de 101.6 tokens generados.
 
 ## Capacidades
 
-- Modelo de lenguaje base: capacidad de modelado de lenguaje causal sobre texto multilingüe, sin fine-tuning para tareas específicas.
-- Multilingüismo: entrenado con una mezcla de 24 idiomas, lo que debería permitir generación y comprensión básica en esas lenguas, aunque no se han publicado evaluaciones específicas.
-- Arquitectura eficiente: GQA y RoPE reducen el coste de atención y permiten longitudes de contexto moderadas (4.096 tokens configurados).
-- Diseñado para investigación: el checkpoint actual no es un asistente; no soporta tool calling, agentes, razonamiento multi-paso ni modos de pensamiento explícitos.
-- No se han publicado capacidades de visión, audio u otras modalidades; es exclusivamente texto.
-- La inferencia alojada está deshabilitada y los pesos no están disponibles, por lo que no se puede verificar empíricamente ninguna capacidad en este momento.
+- Generacion de texto autoregresiva en fase base, sin ajuste de instrucciones.
+- Modelo de lenguaje puro: no se declaran capacidades de vision, audio ni multimodalidad en el checkpoint Base-v1.
+- Soporte de tool calling / function calling: no disponible en esta fase; la model card indica que el uso de herramientas pertenece a etapas posteriores de post-entrenamiento.
+- Razonamiento multi-paso y comportamiento de agente: no disponible; el autor advierte explicitamente que no deben inferirse de la perdida de preentrenamiento.
+- Capacidades multilingues: la model card declara 22 idiomas, con turco e ingles como idiomas principales del proyecto.
+- Control de frontera EOS: se publican metricas especificas de salud de EOS (P(EOS@end) = 0.3994, top-1 del 45.0% y top-5 del 75.0% en la instantanea archivada).
+- Modo de razonamiento explicito (thinking mode): no disponible.
 
 ## Casos de uso
 
-Dado que el modelo se encuentra en fase de pretraining y no tiene pesos liberados, los casos de uso son prospectivos y dependen de la finalización del entrenamiento y la publicación de checkpoints. No obstante, el proyecto declara un objetivo orientado a despliegue en hardware accesible, lo que sugiere los siguientes escenarios una vez completado:
-
-- Investigación en eficiencia de entrenamiento: el pipeline documentado (entrenamiento en una sola GPU, presupuesto de tokens, diagnóstico científico) sirve como referencia para equipos que deseen reproducir o comparar metodologías de entrenamiento desde cero.
-- Evaluación de modelos base multilingües: una vez liberados los pesos, investigadores podrían evaluar su comportamiento en tareas de modelado de lenguaje en los 24 idiomas soportados, comparando con otros modelos de ~1B.
-- Fine-tuning para tareas específicas: al ser un modelo base, podría adaptarse mediante SFT para clasificación de texto, generación de contenido o análisis de sentimiento en entornos con recursos limitados.
-- Entrenamiento de asistentes de chat o código: la hoja de ruta del proyecto incluye fases posteriores de SFT, chat y código; si se completan, el modelo podría servir como base para asistentes ligeros desplegables en CPU o GPU de gama media.
-- Estudio de la relación entre arquitectura, datos y rendimiento: el proyecto busca exponer qué factores mejoran realmente el aprendizaje, lo que podría orientar decisiones de diseño en modelos pequeños.
-- Prototipado de aplicaciones multilingües en hardware de consumo: dada su orientación a RTX 4070 Ti SUPER, el modelo final podría ejecutarse en GPUs de 16 GB o menos, permitiendo prototipos locales sin infraestructura cloud.
+- Investigacion en preentrenamiento desde cero: el modelo sirve como referencia reproducible para estudiar la relacion entre tokens procesados, perdida de validacion y perplejidad en un regimen de ~1B parametros, con telemetria publica y comparable.
+- Evaluacion de tokenizadores: al emplear un tokenizador propio de 48K entradas, permite analizar el impacto del vocabulario en la eficiencia de compresion y en la calidad de generacion frente a tokenizadores estandar.
+- Diagnostico de degeneracion generativa: las metricas de bucles y carga de repeticion sobre `web-balanced-v1` lo hacen util para estudiar colapso de repeticion y comportamiento de EOS en modelos pequenos.
+- Generacion de texto turco e ingles en tareas de continuacion: adecuado para experimentos de completado de texto y modelado de lenguaje en estos dos idiomas, no para respuestas conversacionales.
+- Base para post-entrenamiento propio: investigadores que quieran aplicar SFT o DPO sobre un checkpoint base abierto y de tamano manejable pueden partir de el, asumiendo la ventana de 2K tokens.
+- Experimentos de bajo presupuesto de computo: con ~1.18B parametros, es viable en una unica GPU de gama alta para fine-tuning completo o en consumer GPU con tecnicas de memoria eficiente.
+- Analisis de sesgos y factibilidad multilingue: la declaracion de 22 idiomas permite medir hasta que punto un corpus predominantemente turco-ingles transfiere capacidad a lenguas como arabe, hindi o japones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento reportados son métricas de entrenamiento: pérdida de validación de 3,622 y perplejidad de 37,41 a 598 millones de tokens procesados. No hay resultados de MMLU, HumanEval, GSM8K ni otras evaluaciones estándar.
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). Las unicas metricas publicadas son de entrenamiento y de salud de generacion:
+
+| Metrica | Valor (instantanea archivada a 5.15B) |
+|---|---|
+| Tokens procesados | 5.15B |
+| Perdida de validacion | 2.496678 |
+| Perplejidad | 12.142 |
+| P(EOS@end) | 0.3994 |
+| EOS top-1 / top-5 | 45.0% / 75.0% |
+| Rango mediano de EOS | 2.0 |
+
+| Metrica de generacion (1.000 generaciones, 5.00B) | Valor |
+|---|---|
+| Incidentes de bucle | 5/1000 (0.500%) |
+| Bucles severos | 0/1000 (0.000%) |
+| Carga de repeticion | 0.020% (20/101.597 tokens) |
+| Paradas por EOS | 393/1000 |
+| Paradas por limite de longitud | 602/1000 |
+| Tokens generados (media) | 101.6 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente. Como referencia, un modelo de 1,049 B parámetros en BF16 ocupa aproximadamente 2,1 GB solo en pesos; con caché KV y overhead de runtime, se estima que podría caber en una GPU de 6-8 GB, pero esto es una estimación no confirmada.
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA RTX 4070 Ti SUPER de 16 GB. Para inferencia, se espera compatibilidad con GPUs de gama media (RTX 3060, RTX 4060, etc.) y potencialmente CPU con cuantización, aunque no hay datos oficiales.
-- Si cabe en consumer GPU: probablemente sí, dado el tamaño de parámetros, pero no confirmado.
-- Opciones de despliegue: no disponibles hasta que se liberen los pesos. El proyecto menciona planes para integración con runtime y caché KV, pero no especifica vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. Durante el entrenamiento se observaron ~5,6K tokens/s en una sola GPU, pero esto corresponde al proceso de entrenamiento, no a inferencia.
+- VRAM estimada para inferencia: en fp16/bf16, aproximadamente 2,4 GB solo para pesos, mas cache KV y overhead; en cuantizacion de 8 bits, en torno a 1,2-1,5 GB; en 4 bits, alrededor de 0,7-1 GB. Cifras estimadas a partir del numero de parametros, no publicadas por el autor.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para inferencia en precision reducida; A100, H100 o L40S para entrenamiento y evaluacion a escala.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090, incluso en fp16 con contexto de 2K.
+- Opciones de despliegue: PyTorch nativo (libreria declarada); vLLM, llama.cpp, Ollama o TGI requeririan conversion de pesos a los formatos soportados, cuyo soporte no esta confirmado en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; con 1.18B parametros y contexto de 2K se espera un throughput alto en GPU modernas, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
 |---|---|---|---|---|---|
-| CetinLM-1B-Base | 1,049 B | 4.096 (config) | Transformer causal, GQA, RoPE, SwiGLU | no disponible | En pretraining, pesos no liberados |
-| TinyLlama-1.1B | 1,1 B | 2.048 | Transformer causal, GQA, RoPE | Apache 2.0 | Completo, pesos disponibles |
-| Qwen2.5-1.5B | 1,5 B | 32.768 | Transformer causal, GQA, RoPE, SwiGLU | Apache 2.0 | Completo, pesos disponibles |
-| Gemma-2-2B | 2,6 B | 8.192 | Transformer causal, GQA, RoPE | Gemma License | Completo, pesos disponibles |
+| CetinLM Base-v1 | ~1.18B | 2K | other | Preentrenamiento base | Tokenizador propio 48K; metricas de entrenamiento publicas |
+| TinyLlama-1.1B | ~1.1B | 2K | Apache 2.0 | Base + chat | Entrenado sobre ~3T tokens; ecosistema amplio |
+| OLMo-1B | ~1.2B | 2K | Apache 2.0 | Base + instruct | Corpus y recetas completamente abiertos |
+| MobileLLM-1.4B | ~1.4B | 2K | licencia de investigacion | Base | Optimizado para dispositivos |
 
-No se dispone de resultados de rendimiento comparables para CetinLM-1B, por lo que la comparación se limita a características arquitectónicas y de disponibilidad. Los modelos alternativos listados son opciones maduras con pesos públicos y licencias permisivas, mientras que CetinLM es un proyecto en desarrollo sin liberación pública.
+La comparacion con alternativas de ~1B parametros muestra que CetinLM Base-v1 parte con una exposicion de entrenamiento mucho menor (5.15B tokens procesados frente a cientos de miles de millones o billones en los modelos citados), lo que se refleja en una perplejidad de 12.142 que no es directamente comparable con la de modelos entrenados sobre volumenes muy superiores. Los datos de los modelos alternativos provienen de sus model cards publicas y pueden variar.
 
 ## Limitaciones y advertencias
 
-- Modelo en entrenamiento: el checkpoint actual no representa un modelo final; los pesos no están liberados y la inferencia está deshabilitada, por lo que no puede utilizarse en producción ni evaluarse de forma independiente.
-- Sin licencia definida: la ausencia de licencia impide cualquier uso legal del modelo incluso si los pesos se publicaran; se debe contactar con los autores antes de cualquier utilización.
-- Sin fine-tuning: es un modelo base sin instrucciones, por lo que no es adecuado para tareas de conversación, generación de código o razonamiento complejo sin un proceso de adaptación posterior.
-- Riesgo de alucinación y sesgos: al ser un modelo de lenguaje entrenado en datos web multilingües, es esperable que presente sesgos presentes en el corpus y riesgo de generar información falsa; no se han realizado evaluaciones de sesgo ni de seguridad.
-- Longitud de contexto limitada: la secuencia de entrenamiento actual es de 256 tokens, aunque el máximo configurado es de 4.096; no se ha demostrado un buen comportamiento en ventanas largas.
-- Sin garantías de rendimiento: los valores de pérdida y perplejidad son instantáneas de un entrenamiento en curso y no implican calidad en tareas downstream.
-- Ausencia de benchmarks: no hay datos que permitan comparar el modelo con alternativas establecidas; cualquier afirmación de capacidad es especulativa.
+- Modelo en fase base: no sigue instrucciones, no mantiene formato conversacional y no debe usarse como asistente sin post-entrenamiento.
+- Ventana de contexto de 2K tokens, insuficiente para documentos largos, RAG con muchos fragmentos o conversaciones extensas.
+- Exposicion de entrenamiento limitada (5.15B tokens procesados sobre un corpus de ~11.39B unicos), lo que implica menor cobertura factica y mayor riesgo de alucinacion.
+- Riesgo de bucles y repeticion: aunque las metricas publicadas son bajas (0.500% de incidentes de bucle), el autor senala que la sonda de estres greedy es mas dura y no representa la tasa de usuario.
+- Idiomas: aunque se declaran 22, el entrenamiento se centra en turco e ingles; el rendimiento en el resto de idiomas no esta documentado y probablemente sea limitado.
+- Licencia "other": no se especifican terminos de uso comercial en la informacion disponible; es imprescindible revisar el texto completo de la licencia antes de cualquier despliegue productivo.
+- Sin datos publicados de sesgos, seguridad, tool calling, razonamiento o codigo; el autor advierte explicitamente contra inferir estas capacidades de la perdida de preentrenamiento.
+- La capa CetinLM Live (voz en tiempo real) usa software de terceros con licencia MIT (Resemble AI Chatterbox Multilingual V3) y no forma parte del checkpoint Base-v1.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/meforce/CetinLM-1B-Base
-- Repositorio GitHub: https://github.com/xertxetin/CetinLM
-- README del repositorio: https://github.com/xertxetin/CetinLM/blob/main/README.md
-- Publicación en X del autor: https://x.com/xertxetin/status/2093427429129797633
+- Metricas e investigacion en vivo: https://cetinlm.meforcetechnology.com/research
+- Sitio web del proyecto: https://cetinlm.meforcetechnology.com/
+- Repositorio publico de investigacion (referenciado en la model card): https://github.com/xertxetin/CetinLM
+- Logotipo del proyecto: https://raw.githubusercontent.com/xertxetin/CetinLM/refs/heads/main/docs/cetinlm-logo-lq.png

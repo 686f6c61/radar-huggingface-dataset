@@ -38,28 +38,28 @@
   "sources": [
     {
       "title": "Microsoft – AI, Cloud, Productivity, Computing, Gaming & Apps",
-      "url": "https://www.microsoft.com/?msockid=065f10df5357657b160908d9522564ad",
-      "snippet": "Explore Microsoft products and services and support for your home or business. Shop Microsoft 365, Copilot, Teams, Xbox, …"
+      "url": "https://www.microsoft.com/?msockid=1e666c2d64d36a7b1a18740065a46b02",
+      "snippet": "Explore Microsoft products and services and support for your home or business. Shop Microsoft 365, Copilot, Teams, Xbox, …Read more"
     },
     {
       "title": "Microsoft – IA, Cloud, Productivité, Informatique, Jeux et applications",
-      "url": "https://www.microsoft.com/fr-fr?msockid=065f10df5357657b160908d9522564ad",
-      "snippet": "Découvrez les produits et services Microsoft et l’assistance pour votre famille ou votre entreprise. Découvrez Microsoft 365, Copilot, …"
+      "url": "https://www.microsoft.com/fr-fr?msockid=1e666c2d64d36a7b1a18740065a46b02",
+      "snippet": "Découvrez les produits et services Microsoft et l’assistance pour votre famille ou votre entreprise. Découvrez Microsoft 365, Copilot, …Read more"
     },
     {
       "title": "Microsoft account | Sign In or Create Your Account Today – Microsoft",
       "url": "https://account.microsoft.com/account",
-      "snippet": "It’s all here with Microsoft account Your Microsoft account connects all your Microsoft apps and services. Sign in to manage your …"
+      "snippet": "It’s all here with Microsoft account Your Microsoft account connects all your Microsoft apps and services. Sign in to manage your …Read more"
+    },
+    {
+      "title": "Microsoft account | Connectez-vous ou créez votre compte aujourd’hui ...",
+      "url": "https://account.microsoft.com/account/Account?Platform=Windows8.1&mkt=fr-FR",
+      "snippet": "Simplifiez votre journée Accédez à toutes vos applications, services et jeux Microsoft avec un seul compte. Quel que soit votre …Read more"
     },
     {
       "title": "Sign in to your account",
-      "url": "https://myaccount.microsoft.com/",
-      "snippet": "Access and manage your Microsoft account, subscriptions, and settings all in one place."
-    },
-    {
-      "title": "My Account",
       "url": "https://myaccount.microsoft.com/login",
-      "snippet": "Sign in to manage your Microsoft account and access free online services like Outlook, Word, Excel, and PowerPoint securely from …"
+      "snippet": "Sign in to manage your Microsoft account and access free online services like Outlook, Word, Excel, and PowerPoint securely from …Read more"
     }
   ]
 }

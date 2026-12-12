@@ -2,98 +2,81 @@
 
 ## Resumen
 
-CodeAlign-OPV2V-m1m7-FCF-v1 es un checkpoint de inferencia publicado por Changxing Liu (cxliu0314) asociado al articulo "CodeAlign: Linking Modality Isolation in Heterogeneous Collaborative Perception", aceptado en CVPR 2026. No es un modelo de lenguaje: es un modelo de percepcion colaborativa para deteccion 3D de objetos en entornos de conduccion autonoma, donde varios agentes (vehiculos conectados) comparten informacion para mejorar la deteccion conjunta. El problema que aborda es la heterogeneidad de modalidades: cada agente puede llevar sensores distintos (LiDAR, camara) y sus representaciones no son directamente compatibles.
+CodeAlign-OPV2V-m1m7-FCF-v1 es un checkpoint preentrenado publicado por el usuario cxliu0314 como ejemplo de referencia para CodeAlign, un framework de investigación orientado a la percepción colaborativa (collaborative perception) en conducción autónoma. El modelo resuelve la tarea de detección de objetos 3D fusionando dos modalidades de sensor: LiDAR (denominada m1 en la nomenclatura del proyecto) y cámara (m7), sobre el conjunto de datos OPV2V, un benchmark de percepción cooperativa entre vehículos (V2V).
 
-La propuesta de CodeAlign es traducir las caracteristicas de una modalidad (aqui camara, m7, basada en LSS/EfficientNet) al espacio de codigos de otra modalidad (aqui LiDAR PointPillar, m1) mediante una traduccion feature-code-feature (FCF). El checkpoint publicado corresponde a un escenario concreto sobre el dataset OPV2V: dos agentes, ego con LiDAR PointPillar y vecino con camara, con un rango de evaluacion de ±102.4 m en x/y.
+No se trata de un modelo de lenguaje ni de un modelo generativo multimodal en el sentido habitual: es un checkpoint de red neuronal para detección 3D, empaquetado como archivo tar.gz de aproximadamente 0,6 GB dentro del repositorio, y pensado para ejecutarse mediante scripts de inferencia del repositorio GitHub del proyecto. La publicación tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un artefacto de investigación de nicho, no un modelo de producción ampliamente adoptado.
 
-El modelo es relevante para investigadores en percepcion cooperativa V2X que quieran reproducir los resultados del paper sin reentrenar. Se distribuye como un archivo tar.gz con cinco checkpoints y configuraciones portables, y requiere el codigo fuente de OpenCOOD/HEAL obtenido por separado desde GitHub. No es un paquete AutoModel de Transformers ni un modelo generativo.
+Su relevancia es, por tanto, acotada al ámbito de la investigación en percepción cooperativa V2X: sirve como ejemplo reproducible de la configuración FCF (probablemente una variante de fusión definida en el código del proyecto) con entrada LiDAR más cámara sobre OPV2V, y permite validar el pipeline de CodeAlign sin necesidad de entrenar desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de deteccion 3D colaborativa (OpenCOOD/PyTorch); encoders PointPillar (m1) y LSS/EfficientNet (m7) con traduccion feature-code-feature (FCF) |
+| Arquitectura | no disponible (checkpoint de deteccion 3D con fusion LiDAR-camara; la arquitectura concreta se define en el repositorio CodeAlign) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (checkpoints en precision original, sin variantes GGUF/AWQ) |
-| Idiomas soportados | no aplica |
-| Licencia | Apache-2.0 (pesos y wrappers originales); componentes de terceros conservan sus terminos |
-| Formato de pesos | `.pth` (PyTorch), empaquetados en `codealign-opv2v-m1m7-fcf-v1.tar.gz` con sidecar `.sha256` y `manifest.json` |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch en bruto; no se documentan variantes GGUF, AWQ ni similares) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural; opera sobre datos de sensores) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | checkpoint PyTorch distribuido como archivo tar.gz (repo de 0,6 GB); no se especifica safetensors |
+| Framework | PyTorch |
+| Dataset de referencia | OPV2V |
+| Modalidades de entrada | LiDAR (m1) y camara (m7) |
+| Tarea | Deteccion de objetos 3D en percepcion colaborativa |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma de percepcion colaborativa heterogenea: cada agente codifica sus observaciones con el encoder propio de su modalidad y comparte representaciones intermedias. En este checkpoint, el agente ego usa un encoder PointPillar sobre LiDAR (m1) y el vecino un encoder LSS con backbone EfficientNet sobre camara (m7). La innovacion central es el modulo FCF, que traduce las caracteristicas del dominio m7 al espacio de codigos del dominio m1 para que el fusionado se realice en un espacio comun y no en un espacio compartido aprendido de forma conjunta.
+La informacion disponible no detalla la arquitectura interna del checkpoint. Por el contexto del proyecto (tags `collaborative-perception`, `3d-object-detection`, `lidar`, `camera`, `opv2v`) y por la nomenclatura del nombre (`m1m7`, que corresponde a las modalidades LiDAR y cámara, y `FCF`, que designa una configuración de fusión dentro del repositorio), se trata de un modelo de detección de objetos 3D que combina nubes de puntos LiDAR con imágenes de cámara en un esquema de percepción cooperativa entre vehículos. La implementación concreta de los módulos de fusión, el backbone de extracción de características y el cabezal de detección residen en el repositorio GitHub de CodeAlign, no en la model card.
 
-El checkpoint final de FCF se selecciona en la epoca 8. El archivo incluye cinco componentes: `encoder_m1_epoch40.pth`, `encoder_m2_epoch42.pth`, `encoder_m7_epoch18.pth`, `codespace_m1_epoch42.pth` y `translator_m7_to_m1_epoch8.pth`. El encoder m2 se conserva por compatibilidad con la configuracion original, aunque solo m1 y m7 aportan observaciones; los ficheros de inicializacion suministran el estado de encoder y adaptadores que no esta en el checkpoint de etapa final. El entrenamiento se realiza sobre OPV2V con anadidos de camara y profundidad, y la evaluacion se hace con dos agentes en orden fijo.
+No se especifican en la información proporcionada el número de tokens de entrenamiento (concepto no aplicable a este tipo de modelo), la composición exacta del dataset más allá de OPV2V, ni si se emplearon técnicas de ajuste como RLHF o DPO (tampoco aplicables aquí). Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal, propias de modelos de lenguaje. Cualquier detalle arquitectónico adicional debe consultarse en el código fuente del proyecto.
 
 ## Capacidades
 
-- Deteccion 3D de objetos (vehiculos) en escenas de conduccion cooperativa a partir de LiDAR y camara.
-- Traduccion de caracteristicas entre modalidades heterogeneas (camara a espacio de codigos LiDAR) mediante FCF.
-- Fusion colaborativa de observaciones de dos agentes con orden fijo.
-- Evaluacion en un rango espacial de ±102.4 m en x/y.
-- Inferencia por lotes sobre frames del dataset OPV2V (script `run_inference.sh`, parametro `--max-samples`).
-- Verificacion de integridad del paquete mediante SHA256 y `manifest.json`.
-- No soporta tool calling, agentes, generacion de texto ni capacidades multilingues: es un modelo puramente perceptivo.
+- Detección de objetos 3D en escenas de conducción, combinando información de LiDAR y cámara.
+- Percepción colaborativa: el pipeline está diseñado para el escenario OPV2V, en el que varios vehículos comparten información de sensores.
+- Fusión multimodal LiDAR-cámara bajo la configuración FCF del proyecto CodeAlign.
+- Inferencia por lotes mediante scripts (`run_inference.sh`) con control del número de muestras (`--max-samples`) y del directorio de salida (`--output-dir`).
+- Integración con el repositorio CodeAlign, que incluye utilidades de compilación de extensiones CUDA (`opencood/utils/setup.py build_ext --inplace`).
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo, por tratarse de un modelo de visión 3D.
 
 ## Casos de uso
 
-- Reproduccion de resultados del paper: ejecutar `run_inference.sh` sobre OPV2V con `--max-samples 4` para validar que las detecciones y el AP coinciden con los registros publicados (AP30 86.92, AP50 84.99, AP70 72.04 en validacion propia).
-- Investigacion en percepcion colaborativa heterogenea: usar el checkpoint como linea base para comparar estrategias de traduccion entre modalidades (FCF frente a espacios compartidos o alineamiento adversarial).
-- Desarrollo de sistemas V2X: prototipar un pipeline donde un vehiculo con LiDAR comparte representaciones con un vehiculo solo-camara, evaluando el coste en ancho de banda y la precision resultante.
-- Extension a nuevos pares de modalidades: sustituir el traductor m7→m1 por otro par (por ejemplo, radar a LiDAR) partiendo de los encoders y el espacio de codigos ya entrenados.
-- Validacion de robustez ante heterogeneidad: medir la degradacion de AP cuando el vecino cambia de modalidad o cuando se anade ruido en la traduccion de caracteristicas.
-- Docencia y formacion: ejemplo completo y reproducible de un sistema de deteccion 3D cooperativa con instrucciones de entorno, hashes y registros de validacion.
-- Auditoria de artefactos de investigacion: el paquete incluye manifest, sidecar SHA256 y `compatibility_validation.json`, util para verificar procedencia y reproducibilidad en revisiones.
+- Reproducción de resultados en investigación V2V: el checkpoint permite ejecutar el pipeline de CodeAlign sobre OPV2V sin entrenar desde cero, facilitando la comparación con otras configuraciones de fusión del proyecto.
+- Validación de entornos de desarrollo: sirve para verificar que la instalación de dependencias, la compilación de extensiones CUDA y la preparación de datos OPV2V con cámara y profundidad funcionan correctamente antes de abordar experimentos propios.
+- Punto de partida para fine-tuning: al ser un modelo preentrenado sobre OPV2V, puede emplearse como inicialización para experimentos de percepción cooperativa en dominios relacionados.
+- Docencia y divulgación: ejemplo práctico y acotado (0,6 GB) para ilustrar pipelines de detección 3D con fusión de sensores en cursos o talleres.
+- Pruebas de integración en sistemas de percepción: permite evaluar cómo se comporta el framework CodeAlign al conectarlo con utilidades de visualización o evaluación de detecciones 3D.
+- Benchmarking interno: comparar la configuración m1+m7 FCF frente a otras combinaciones de modalidades del mismo repositorio sobre el conjunto de test de OPV2V.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre OPV2V (2.170 frames, dos agentes):
-
-| Registro | Frames | AP30 | AP50 | AP70 |
-|---|---:|---:|---:|---:|
-| Paper, tabla 3 | 2.170 | 87.19 | 85.30 | 72.10 |
-| Validacion propia (directorio reubicado) | 2.170 | 86.92 | 84.99 | 72.04 |
-
-El autor indica que el resultado medido se aproxima pero no coincide exactamente con el del paper. La validacion se realizo en Linux con Python 3.7.12, PyTorch 1.10.1/CUDA 11.3, torchvision 0.11.2, spconv 2.3.6 (`spconv-cu116`) y una RTX 3090; no fue una instalacion Conda limpia. Una comprobacion de compatibilidad con cuatro frames usando el commit publico sin modificar produjo las mismas detecciones y AP que la comprobacion previa. No se han publicado resultados de benchmarks adicionales (por ejemplo, frente a otros metodos de percepcion colaborativa) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el autor valido la inferencia en una RTX 3090 (24 GB).
-- GPU recomendadas: RTX 3090 como minimo validado; GPUs con CUDA 11.3 y spconv 2.3.6 compatibles.
-- Cabe en GPU de consumo: si, al menos en RTX 3090 segun la validacion del autor. No se documenta el consumo en GPUs de gama menor.
-- Despliegue: scripts de OpenCOOD/HEAL (`run_inference.sh`), con compilacion de extensiones via `python opencood/utils/setup.py build_ext --inplace`. No hay soporte para vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje).
-- Entorno probado: Python 3.7.12, PyTorch 1.10.1, CUDA 11.3, torchvision 0.11.2, spconv 2.3.6 (`spconv-cu116`).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Almacenamiento: repositorio de 0.2 GB; el dataset OPV2V se descarga por separado.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende de la arquitectura concreta y del tamaño del lote, que no se documentan.
+- GPU recomendadas: no disponibles. El script de inferencia emplea `CUDA_VISIBLE_DEVICES=0`, lo que indica ejecución en una única GPU, pero no se especifica modelo ni memoria mínima.
+- Compatibilidad con GPU de consumo: no confirmada; al tratarse de un modelo de detección 3D con extensiones CUDA compiladas, requiere una GPU NVIDIA con CUDA, pero no se detalla si cabe en tarjetas de gama consumer.
+- Opciones de despliegue: ejecución mediante los scripts del repositorio CodeAlign (PyTorch + extensiones CUDA). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. La model card solo compara el checkpoint con los resultados del propio paper (tabla 3). Como referencia cualitativa, el modelo se situa en la linea de trabajos de percepcion colaborativa heterogenea sobre OPV2V (por ejemplo, variantes de V2X-ViT o HEAL), pero no se aportan cifras que permitan una comparacion rigurosa.
-
-| Modelo | Parametros | Contexto | AP70 (OPV2V) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CodeAlign-OPV2V-m1m7-FCF-v1 | no disponible | no aplica | 72.04 (validacion propia) | Apache-2.0 | Hugging Face (checkpoint) + GitHub |
-| Alternativas de percepcion colaborativa | no disponible | no aplica | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye resultados ni especificaciones de otros checkpoints comparables de percepción cooperativa sobre OPV2V, por lo que no es posible establecer una comparación rigurosa con parámetros, contexto o rendimiento verificables.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: no es un paquete Transformers AutoModel; requiere clonar el repositorio OpenCOOD/HEAL y compilar extensiones.
-- Escenario fijo: solo dos agentes, orden fijo, ego LiDAR PointPillar (m1) y vecino camara LSS/EfficientNet (m7). No cubre otras combinaciones de modalidades ni mas agentes sin reentrenar.
-- Dataset especifico: entrenado y evaluado sobre OPV2V con anadidos de camara y profundidad; el dataset se descarga aparte.
-- Reproducibilidad parcial: el AP medido no coincide exactamente con el del paper (diferencias de 0.27, 0.31 y 0.06 puntos en AP30, AP50 y AP70).
-- Entorno fragil: versiones antiguas (Python 3.7, PyTorch 1.10.1, CUDA 11.3, spconv 2.3.6) y validacion en una instalacion Linux existente, no en un entorno limpio.
-- Licencia: los pesos y wrappers son Apache-2.0, pero los componentes de terceros conservan sus terminos y el arbol fuente HEAL/OpenCOOD no se relicencia (ver `LICENSE_NOTICE.md`).
-- Sin datos de sesgo, alucinacion ni comportamiento fuera de dominio: al ser un detector 3D, el riesgo principal es la degradacion de AP ante condiciones no vistas (clima, densidad de trafico, calibracion) y la dependencia de la calidad de la traduccion entre modalidades.
-- Sin soporte multilingue ni generativo: no aplica para tareas de texto, codigo o agentes.
-- Popularidad nula en el momento de la consulta (0 descargas, 0 likes), lo que limita la validacion comunitaria.
+- Artefacto de investigación con 0 descargas y 0 likes: no hay evidencia de validación por parte de la comunidad ni de mantenimiento activo más allá de la actualización del repositorio.
+- La model card es mínima: no documenta arquitectura, número de parámetros, métricas ni procedimiento de entrenamiento, lo que dificulta evaluar su calidad o reproducibilidad.
+- Dependencia fuerte del código externo: la inferencia requiere clonar el repositorio GitHub de CodeAlign, compilar extensiones CUDA y preparar OPV2V con datos de cámara y profundidad; cualquier cambio en el repositorio puede romper la compatibilidad.
+- Ámbito de aplicación restringido a la detección 3D sobre OPV2V; no debe extrapolarse su comportamiento a otros dominios o datasets sin validación previa.
+- Riesgo de sesgos heredados del dataset OPV2V (entornos de conducción simulados o acotados), con posible degradación en escenarios reales no representados.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución y conservación del aviso de licencia, pero el autor no ofrece garantías sobre el modelo.
+- No se documentan limitaciones de contexto o idioma porque el modelo no procesa lenguaje natural.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cxliu0314/CodeAlign
-- Repositorio GitHub: https://github.com/cxliu0314/CodeAlign
-- Checkpoint: https://huggingface.co/cxliu0314/CodeAlign/resolve/main/codealign-opv2v-m1m7-fcf-v1.tar.gz
-- Sidecar SHA256: https://huggingface.co/cxliu0314/CodeAlign/resolve/main/codealign-opv2v-m1m7-fcf-v1.tar.gz.sha256
-- Paper (CVPR 2026): "Linking Modality Isolation in Heterogeneous Collaborative Perception", Liu, Chao y Chen. No se dispone de URL directa en la informacion proporcionada.
-- Dataset OPV2V: se descarga por separado; no se proporciona URL en la model card.
+- Repositorio GitHub de CodeAlign: https://github.com/cxliu0314/CodeAlign
+- Checkpoint (descarga directa): https://huggingface.co/cxliu0314/CodeAlign-OPV2V-m1m7-FCF-v1/resolve/main/codealign-opv2v-m1m7-fcf-v1.tar.gz

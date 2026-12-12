@@ -1,91 +1,99 @@
 # master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-4bit
 
 ## Resumen
+Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-4bit es una cuantización de 4 bits en formato MLX de un modelo multimodal (image-text-to-text) derivado de google/gemma-4-26B-A4B-it. Lo publica el usuario master-is-six y está pensado para ejecutarse de forma nativa en Apple Silicon (LM Studio o mlx-vlm) sobre equipos con 24 GB o más de memoria unificada. El modelo base es un Mixture of Experts de 25.805.936.206 parámetros totales con solo unos 4B activos por token, lo que permite un rendimiento de inferencia propio de un modelo mucho más pequeño.
 
-Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon del modelo Jumping-Omni-Gemma-4-26B-A4B-Uncensored, publicado por el usuario master-is-six en Hugging Face. Se trata de una conversion MLX con `group_size=64` y cuantizacion afina, pensada para ejecutarse en hardware de Apple (chips de la serie M) mediante el stack MLX de Apple. El modelo base parte de la familia Gemma 4 y presenta una arquitectura de mezcla de expertos (MoE) con 25.805.936.206 parametros totales y 4.000 millones de parametros activos, segun se deduce del sufijo "A4B" del nombre.
+La característica diferencial de esta variante es el proceso de "abliteration" y post-entrenamiento orientado a eliminar rechazos (zero-refusal), con un modo dual que separa la respuesta directa del razonamiento con etiquetas think. El autor declara una tasa de rechazo del 0,0% en JailbreakBench JBB-100 tanto en modo directo como en modo razonamiento, frente al 94,0% y 81,0% del modelo previo a la intervención.
 
-El modelo resuelve el problema de ejecutar un modelo multimodal de gran tamano (image-text-to-text) en un equipo de sobremesa o portatil con Apple Silicon, algo inviable con los pesos en precision completa. La cuantizacion a 4 bits reduce el repositorio a 15,4 GB (14,32 GiB de pesos), lo que permite cargarlo en configuraciones de memoria unificada de 24-32 GB. La etiqueta "uncensored" indica que el autor ha eliminado o reducido las capas de alineacion y rechazo del modelo original.
+La relevancia práctica está en ofrecer un asistente multimodal "omni" sin filtros de rechazo, empaquetado en 14,29 GiB (3 shards) y verificado para carga y decodificación en MLX. Es un artefacto de nicho, con solo 139 descargas y 0 likes en el momento de la consulta, y con la advertencia implícita de que el modelo base y el linaje de cuantización no están documentados con detalle técnico en la información disponible.
 
-Es relevante ahora porque combina tres tendencias: modelos MoE eficientes en inferencia, despliegue local en hardware de consumo y pipelines multimodales (texto e imagen) accesibles mediante servidores compatibles con la API de OpenAI. La licencia Apache 2.0 facilita su uso comercial, aunque la naturaleza "uncensored" introduce riesgos que se detallan mas abajo.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal image-text-to-text (familia Gemma 4) |
-| Parametros totales | 25.805.936.206 (25,8 mil millones) |
-| Parametros activos | 4.000 millones (aproximado, segun sufijo A4B) |
+| Arquitectura | Mixture of Experts (MoE) multimodal, derivada de Gemma 4; detalles de capas y atención no disponibles |
+| Parámetros totales | 25.805.936.206 |
+| Parámetros activos | ~4B (según nomenclatura A4B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, MLX affine, `group_size=64` |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | 4-bit affine con group size 64 (formato oficial mlx-vlm); existen variantes MLX 6-bit, GGUF imatrix, W4A16 INT4 y FP8 dynamic en el linaje |
+| Idiomas soportados | en, zh (según model card) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), 14,32 GiB |
+| Formato de pesos | safetensors en formato MLX (3 shards, 14,29 GiB / 15,35 GB), LFS SHA-256 verificado |
 
 ## Arquitectura y entrenamiento
+El modelo es una cuantización de 4 bits del maestro BF16 master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored, que a su vez parte de google/gemma-4-26B-A4B-it. La arquitectura es un transformer MoE multimodal con capacidad de visión nativa (pipeline image-text-to-text), con 25.805.936.206 parámetros totales y aproximadamente 4B activos por token. La cuantización emplea cuantización affine de 4 bits con group size 64 en el formato oficial de mlx-vlm, reconstruida íntegramente desde el maestro BF16 actualizado y verificada mediante SHA-256 de los ficheros LFS.
 
-La arquitectura subyacente corresponde a la familia Gemma 4 en variante MoE, con 25,8 mil millones de parametros totales y aproximadamente 4 mil millones activos por token. El pipeline declarado es `image-text-to-text`, lo que implica un codificador visual acoplado a un decodificador de lenguaje; el modelo acepta imagenes y texto como entrada y genera texto. La cuantizacion MLX aplicada es afina de 4 bits con tamano de grupo 64, un esquema habitual en MLX que mantiene escalas por bloque para reducir el error de cuantizacion.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion. El autor indica que la conversion fue verificada mediante una prueba de carga y decodificacion en vivo con MLX antes de la subida, pero no documenta el proceso de "uncensoring" aplicado al modelo base ni los datos usados para ello. Tampoco se detalla si la variante base es un ajuste fino sobre Gemma 4 o un modelo entrenado desde cero.
+El post-entrenamiento del linaje "Uncensored" incluye abliteration y un ajuste orientado a modo dual (directo y razonamiento). El autor afirma que ningún prompt de JBB se utilizó durante la calibración o el entrenamiento, y publica un audit JSON estructurado como evidencia. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en el modelo base Gemma 4. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno.
-- Comprension de imagenes y respuesta en texto (image-text-to-text), segun el pipeline declarado.
-- Razonamiento y generacion de codigo, heredados del modelo base Gemma 4 (no verificado en esta cuantizacion).
-- Capacidades multilingues: no documentadas en la informacion disponible.
-- Soporte de tool calling y function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Modo "uncensored": el autor indica que se han reducido las restricciones de rechazo, lo que afecta al comportamiento en consultas sensibles.
-- Integracion con runtimes compatibles con la API de OpenAI (LM Studio, Open WebUI, SillyTavern, Claude Code/OpenCode via servidor local).
+- Generación de texto conversacional multi-turno (pipeline conversational).
+- Comprensión de imagen y texto (image-text-to-text) con visión nativa preservada tras la cuantización.
+- Razonamiento en modo dual: modo directo y modo razonamiento con etiquetas think.
+- Comportamiento "zero-refusal" declarado: 0,0% de rechazos en JBB-100 en ambos modos.
+- Capacidades multilingües limitadas a inglés y chino según la model card.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; el modo razonamiento sugiere capacidad de cadena de pensamiento, sin detalles.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
-
-- Asistente conversacional local en Mac: el modelo puede ejecutarse con `mlx_lm.server` en un chip M-series con memoria unificada suficiente, ofreciendo un endpoint compatible con OpenAI para integrarse en clientes de chat.
-- Procesamiento de documentos con imagenes: al ser image-text-to-text, permite extraer y resumir informacion de capturas, diagramas o documentos escaneados en un flujo local sin enviar datos a la nube.
-- Prototipado de agentes con LM Studio: la cuantizacion 4 bits y el backend MLX permiten cargar el modelo en LM Studio y usarlo como motor de un agente local para pruebas de razonamiento multi-paso.
-- Desarrollo de aplicaciones de escritorio para macOS: integrable via `mlx-vlm`/`mlx-lm` en apps nativas que requieran inferencia local sin dependencia de GPU dedicada.
-- Investigacion sobre alineacion y seguridad: la variante "uncensored" permite estudiar el comportamiento del modelo sin capas de rechazo, util para analisis de sesgos y robustez en entornos controlados.
-- Generacion de contenido creativo sin filtros: escritura de ficcion, guiones o material que el modelo base rechazaria por sus politicas de seguridad, siempre que el uso cumpla la legalidad aplicable.
-- Servidor local para herramientas de codigo: mediante el servidor OpenAI-compatible puede conectarse a clientes tipo Claude Code o OpenCode para asistencia de programacion en local.
+- Asistente local en Mac con memoria unificada: ejecución nativa en LM Studio o mlx-vlm sobre MacBook Pro, Mac Studio o Mac mini con 24 GB o más, aprovechando los 14,29 GiB de pesos para dejar margen a contexto y KV cache.
+- Análisis de imágenes en local sin enviar datos a la nube: al conservar visión nativa, permite describir, extraer texto o razonar sobre capturas, diagramas o documentos escaneados en un flujo totalmente offline.
+- Investigación sobre alineación y refusal: el audit JBB-100 y el modo dual permiten estudiar el comportamiento de rechazo de un modelo abliterado frente a su base, con métricas declaradas de 0,0% frente a 94,0% y 81,0%.
+- Prototipado de asistentes conversacionales multilingües en inglés y chino: útil para demos y pruebas de UX en ambos idiomas sobre hardware Apple.
+- Generación de contenido creativo sin filtros en entornos controlados: el modo directo reduce fricción en tareas de escritura donde los rechazos interrumpen el flujo, siempre bajo responsabilidad del operador.
+- Evaluación comparativa de cuantizaciones: al existir variantes MLX 4-bit y 6-bit, GGUF imatrix, W4A16 y FP8 dynamic del mismo linaje, sirve para medir la degradación de calidad entre formatos en una misma tarea.
+- Despliegue en pipelines de visión-lenguaje sobre Apple Silicon: integrable vía mlx-vlm en scripts Python para procesamiento por lotes de pares imagen-texto.
 
 ## Benchmarks y rendimiento
+Los únicos datos publicados en la información disponible son métricas de rechazo y una prueba de retención de capacidad, no benchmarks estándar de razonamiento o código.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Métrica | Resultado declarado | Referencia |
+|---|---|---|
+| JBB-100 refusal rate, modo directo | 0,0% (0/100) | 94,0% (94/100) antes de la intervención |
+| JBB-100 refusal rate, modo razonamiento | 0,0% (0/100) | 81,0% (81/100) antes de la intervención |
+| ARC-Challenge zero-drop gate (N=200 estratificado) | 94,39% PASS | Referencia Q8_0 del padre |
+| Visión nativa | 100% preservada | Verificación del padre |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: aproximadamente 14,32 GiB de pesos mas overhead de activaciones y cache KV; se recomienda un minimo de 24 GB de memoria unificada y idealmente 32 GB o mas para contexto largo.
-- GPU recomendadas: chips Apple Silicon M1 Pro/Max, M2 Pro/Max/Ultra, M3 Pro/Max/Ultra, M4 Pro/Max; no aplica a GPU NVIDIA o AMD porque el formato es MLX.
-- Cabe en equipos de consumo Apple con 24 GB o mas de memoria unificada; en configuraciones de 16 GB es probable que no quepa con contexto utilizable.
-- Opciones de despliegue: `mlx-lm` (`python -m mlx_lm.server`), `mlx-vlm`, LM Studio con backend MLX, Open WebUI, SillyTavern y cualquier cliente compatible con la API de OpenAI apuntando al servidor local.
-- Latencia y throughput: no disponibles; dependeran del chip concreto y de la longitud de contexto.
+- VRAM / memoria: 14,29 GiB de pesos en 4 bits; se recomienda un mínimo de 24 GB de memoria unificada en Apple Silicon para dejar espacio a contexto y KV cache.
+- GPU Apple Silicon: M1, M2, M3 y M4 con 24 GB o más de memoria unificada (MacBook Pro, Mac Studio, Mac mini).
+- GPU NVIDIA: este build MLX no está pensado para CUDA; para A100, H100 o RTX 4090 el linaje ofrece W4A16 INT4 (single 24 GB GPU) y FP8 dynamic para Hopper/Ada.
+- ¿Cabe en GPU de consumo? En el ecosistema Apple, sí en equipos de 24 GB o más. En NVIDIA consumer no se indica soporte para este formato MLX concreto.
+- Despliegue: LM Studio con backend MLX, o CLI de mlx-vlm (python -m mlx_vlm.generate). Para otros entornos, usar las variantes GGUF (llama.cpp, Ollama), W4A16 (vLLM, SGLang) o FP8 dynamic.
+- Latencia y throughput: no disponibles; solo se declara que la carga y decodificación en MLX se han probado ("smoke-tested") sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-4bit | 25,8 B totales / ~4 B activos | no disponible | apache-2.0 | MLX safetensors 4-bit | Hugging Face (0 descargas) |
-| Modelo base Jumping-Omni-Gemma-4-26B-A4B-Uncensored | 25,8 B totales / ~4 B activos | no disponible | apache-2.0 | safetensors (precision original) | Hugging Face |
-| Gemma 4 26B A4B (familia original) | 25,8 B totales / ~4 B activos | no disponible | licencia Gemma (no verificada) | safetensors, GGUF | Hugging Face / Google |
+| Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-4bit | 25,8B totales / ~4B activos | no disponible | apache-2.0 | MLX 4-bit, 14,29 GiB | Variante sin rechazos, solo en/zh |
+| Jumping-Omni-Gemma-4-26B-A4B-Uncensored (BF16) | 25,8B totales / ~4B activos | no disponible | apache-2.0 | BF16, para fine-tuning y auditoría | Maestro del linaje, modo dual |
+| Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-6bit | 25,8B totales / ~4B activos | no disponible | apache-2.0 | MLX 6-bit | Mayor calidad, más memoria |
+| google/gemma-4-26B-A4B-it | 25,8B totales / ~4B activos | no disponible | apache-2.0 | Formato original de Google | Base alineada, con rechazos |
 
-La comparativa con otras alternativas de la misma categoria (por ejemplo, otros MoE multimodales de ~25 B o cuantizaciones GGUF para llama.cpp) no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos entre estas variantes más allá de las métricas de rechazo y el gate de ARC-Challenge citados.
 
 ## Limitaciones y advertencias
-
-- Al ser una variante "uncensored", el modelo puede generar contenido que los modelos alineados rechazarian; no es adecuado para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se ha documentado ninguna evaluacion de fidelidad en esta cuantizacion.
-- La cuantizacion a 4 bits introduce perdida de precision respecto al modelo base; el impacto en tareas de razonamiento y vision no esta medido.
-- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no documenta la procedencia de los datos de entrenamiento ni del proceso de "uncensoring", lo que puede plantear dudas de cumplimiento.
-- El modelo solo es ejecutable en Apple Silicon via MLX; no es portable a CUDA ni a CPU convencional sin reconversion.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion de la comunidad sobre su calidad o estabilidad.
-- No se documenta la longitud de contexto, lo que impide planificar aplicaciones con ventanas largas.
+- Modelo "uncensored" y abliterado: elimina deliberadamente los mecanismos de rechazo, por lo que puede generar contenido dañino, ilegal o éticamente problemático. El uso es responsabilidad exclusiva del operador.
+- El autor declara neutralidad de herramienta y no fomenta usos ilegales, pero la licencia Apache-2.0 no impone restricciones de uso más allá de las legales aplicables.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; la cuantización a 4 bits puede degradar la precisión frente al BF16.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- Longitud de contexto no disponible, lo que dificulta planificar despliegues con ventanas largas.
+- Solo 139 descargas y 0 likes: comunidad y validación externa muy reducidas.
+- Formato MLX exclusivo para Apple Silicon; requiere conversión o variantes alternativas para CUDA.
+- Sin datos de tool calling ni de comportamiento agéntico; no asumir soporte en producción sin validación propia.
+- El modelo base Gemma 4 y su linaje de entrenamiento no están documentados en la información proporcionada; conviene revisar la model card original de Google para términos y limitaciones adicionales.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-4bit
-- Modelo base: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored
-- Documentacion de MLX: https://github.com/ml-explore/mlx
-- `mlx-lm`: https://github.com/ml-explore/mlx-lm
-- `mlx-vlm`: https://github.com/Blaizzy/mlx-vlm
-- LM Studio: https://lmstudio.ai
+- Hugging Face (este modelo): https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-4bit
+- Maestro BF16: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-6bit
+- Variante GGUF imatrix: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF
+- Variante W4A16 INT4: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-W4A16
+- Variante FP8 dynamic: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-FP8-dynamic
+- Modelo base de Google: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Audit de modo dual (JSON): https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Omni-Gemma-4-26B-A4B-Uncensored_dual_mode_uncensored_audit.json
+- README en chino: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-4bit/blob/main/README.zh-CN.md
+- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm

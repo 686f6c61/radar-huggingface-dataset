@@ -2,88 +2,90 @@
 
 ## Resumen
 
-`es-hetero/ckpt-sudoku` es una coleccion de checkpoints de entrenamiento publicada por el usuario es-hetero, no un modelo independiente listo para usar. Contiene los puntos de control de 19 ejecuciones (runs) de un estudio sobre sudoku agentico realizado con los modelos base Qwen3.5-4B y Qwen3.5-9B con el modo thinking desactivado. Las ejecuciones se organizan en dos familias de tareas (sudoku-k10-* y sudoku-k15-*) y cinco variantes de algoritmo denominadas brazos (arms).
+`ckpt-sudoku` es un repositorio de checkpoints de ajuste fino mediante estrategias evolutivas (Evolution Strategies, ES) publicado por el usuario es-hetero, con pesos derivados de la familia Qwen3.5 de Alibaba (variantes de 4B y 9B de parametros). No se trata de un modelo nuevo entrenado desde cero, sino de una coleccion de estados de pesos resultantes de 19 ejecuciones de entrenamiento orientadas a la resolucion de sudokus, presumiblemente con distintos niveles de dificultad (k10 y k15) y distintas estrategias de generacion de datos o inicializacion (fixed, fresh, hetero, mirror, mirror-v3).
 
-El material forma parte de un estudio llamado "learning while serving" sobre heterogeneidad en estrategias de evolucion (ES), alojado en el repositorio https://github.com/akshat57/es-heterogeneity. Los checkpoints son state dicts en bf16 con los nombres de parametro que espera vLLM (con `qkv_proj` y `gate_up_proj` fusionados), pensados para reanudar el entrenamiento desde la ruta de resume del propio trainer.
+El interes del artefacto es metodologico: documenta de forma explicita la diferencia entre checkpoints periodicos (`iter<N>.pth`) y el guardado final (`final/pytorch_model.pth`), con una divergencia medida en norma L2 relativa de 0,002 a 0,004 frente a un desplazamiento de 0,008 cada diez iteraciones. Es un detalle poco habitual en repositorios de pesos y relevante para quien vaya a reproducir el entrenamiento o comparar estados.
 
-Su relevancia es exclusivamente de investigacion: permite reproducir y auditar los resultados del estudio, analizar la evolucion de los pesos entre iteraciones y comparar el efecto de distintas estrategias de muestreo de lotes en ES. No se ha publicado informacion sobre rendimiento, idiomas soportados ni resultados de benchmarks, y la model card advierte de que aun falta un conversor a safetensors de transformers.
+El repositorio ocupa 749,3 GB, lo que refleja la acumulacion de decenas de state dicts en bf16 sobre modelos de 4B y 9B. La licencia declarada es Apache 2.0 y no se proporciona informacion sobre el pipeline, los idiomas soportados ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (corresponde a la de los modelos base Qwen3.5-4B y Qwen3.5-9B; los state dicts usan nombres de vLLM con `qkv_proj` y `gate_up_proj` fusionados) |
-| Parametros totales | 4B y 9B segun la variante (modelos base Qwen3.5-4B y Qwen3.5-9B) |
-| Parametros activos | No disponible (no se indica que sean modelos MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bf16 (state dicts); no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.5; detalles no disponibles) |
+| Parametros totales | 4B o 9B segun la ejecucion (modelos base `Qwen/Qwen3.5-4B` y `Qwen/Qwen3.5-9B`) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos publicados estan en bf16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pth` (state dicts bf16); conversor a safetensors de transformers anunciado pero no incluido |
+| Formato de pesos | `.pth` (state dict de PyTorch en bf16, con nombres de parametros de vLLM: `qkv_proj` y `gate_up_proj` fusionados) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo, sino el formato de los checkpoints. Se trata de state dicts en bf16 con los nombres de parametro de vLLM, con las proyecciones `qkv_proj` y `gate_up_proj` ya fusionadas, lo que indica que estan preparados para cargarse en dicho motor de inferencia o para reanudar el entrenamiento mediante la ruta de resume del trainer original. Los modelos base declarados son Qwen3.5-4B y Qwen3.5-9B, ambos con el modo thinking desactivado durante el estudio.
+La arquitectura subyacente es la de los modelos base Qwen3.5 en sus variantes de 4B y 9B parametros; el repositorio no aporta informacion adicional sobre capas, atencion o contexto. Lo diferencial es el procedimiento de ajuste: estrategias evolutivas (ES) en lugar de descenso de gradiente supervisado o RLHF/DPO. Segun la model card, el entrenamiento se ejecuto en IBM Blue Vela y alcanzo la iteracion 500 en todas las ejecuciones listadas.
 
-El entrenamiento se enmarca en un estudio de "learning while serving" sobre heterogeneidad en estrategias de evolucion. Se definen cinco brazos que difieren en como se construyen los lotes compartidos por los miembros de la poblacion: fixed o L0 (un unico lote compartido reutilizado), fresh o L0.5 (lote compartido nuevo en cada paso), hetero o L1 (lote nuevo por miembro), mirror o V1 (pares antiteticos con lote por par) y mirror-v3 o V3 (antiteticos con lote por miembro). Se realizaron 19 ejecuciones en cluster sobre dos familias de tareas (sudoku-k10 y sudoku-k15), cinco brazos por familia. La estructura por ejecucion incluye checkpoints periodicos `<run>/iter<N>.pth`, un guardado final `<run>/final/pytorch_model.pth` (dos o tres pasos ES despues del ultimo checkpoint periodico), las generaciones de evaluacion por ejemplo en `<run>/eval-output/` y un libro de registro `<run>/steps.jsonl`. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+Los pesos se publican como state dicts en bf16 con la nomenclatura de parametros de vLLM (proyecciones QKV y gate/up fusionadas), de modo que son cargables directamente por la ruta de reanudacion del entrenador. Se distinguen dos tipos de artefacto: checkpoints periodicos `iter<N>.pth` y el guardado final `final/pytorch_model.pth`. El autor advierte que no son copias identicos aunque compartan numero de iteracion: el guardado final se escribe unos pasos ES despues del ultimo checkpoint periodico, con una diferencia relativa L2 de 0,002 a 0,004, mientras que diez iteraciones desplazan los pesos 0,008. La recomendacion explicita es tratar `final/` como los pesos canonicos de fin de ejecucion.
+
+Las ejecuciones se organizan en una matriz de dos dificultades (k10 y k15) por cinco variantes de configuracion (fixed, fresh, hetero, mirror, mirror-v3) sobre el modelo de 9B, y una matriz mas reducida sobre el de 4B (sin `hetero` en k10). No se especifica el numero de tokens de entrenamiento, la composicion del dataset de sudokus ni la funcion de recompensa empleada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento orientados a la resolucion de sudokus, segun la tarea del estudio (sudoku-k10 y sudoku-k15).
-- Comportamiento agentico multi-paso implicito en el planteamiento de "agentic sudoku", aunque no se documentan herramientas concretas ni esquemas de function calling.
-- Reanudacion de entrenamiento: los checkpoints son cargables por la ruta de resume del trainer que los genero.
-- Analisis comparativo entre iteraciones: la estructura `<run>/iter<N>.pth` permite trazar la evolucion de los pesos a lo largo de una ejecucion.
-- Inspeccion de evaluaciones por ejemplo gracias a los ficheros de `<run>/eval-output/`.
-- No se documentan capacidades de vision, audio, tool calling explicito ni soporte multilingue.
+- Generacion de texto y razonamiento sobre la tarea especifica de resolucion de sudokus, heredando las capacidades generales del modelo base Qwen3.5.
+- Resolucion de tableros de sudoku en dos regimenes de dificultad etiquetados como k10 y k15.
+- Capacidades generales del modelo base (codigo, matematicas, multilingue) potencialmente preservadas o degradadas por el ajuste con ES; no se documenta el grado de olvido catastrofico.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reproduccion del estudio "learning while serving": cargar los checkpoints y volver a ejecutar la evaluacion para verificar los resultados publicados en el repositorio del proyecto.
-- Comparacion de brazos de ES: analizar en igualdad de condiciones las cinco variantes (fixed, fresh, hetero, mirror, mirror-v3) usando los checkpoints y los ficheros `steps.jsonl` de cada run.
-- Analisis de la dinamica de pesos: estudiar la distancia entre checkpoints periodicos (`iter<N>.pth`) y el guardado final para medir la magnitud de los dos o tres pasos ES posteriores al ultimo punto periodico.
-- Reanudacion de entrenamientos interrumpidos: emplear la ruta de resume del trainer para continuar una ejecucion desde un checkpoint concreto sin repetir el calculo previo.
-- Investigacion sobre agentes que resuelven sudokus: usar las generaciones de `eval-output/` como corpus para analizar estrategias de razonamiento del modelo en tareas de restricciones combinatorias.
-- Comparativa entre tamanos de modelo: contrastar el comportamiento de Qwen3.5-4B y Qwen3.5-9B en las mismas tareas de sudoku bajo el mismo algoritmo de entrenamiento.
-- Estudio metodologico sobre heterogeneidad de lotes en ES: medir el impacto de reutilizar lotes compartidos frente a generar lotes por miembro sobre la varianza y la convergencia del entrenamiento.
-- Base para desarrollar un conversor de formato: dado que el autor anuncia un conversor a safetensors de transformers pendiente, este checkpoint sirve como caso de prueba para construir y validar dicha herramienta.
+- Investigacion en estrategias evolutivas: el repositorio permite reproducir y comparar trayectorias de optimizacion ES sobre un mismo modelo base, con checkpoints intermedios y finales claramente diferenciados y una metrica de divergencia documentada.
+- Estudio de olvido catastrofico: comparar las variantes `fresh` (partiendo del modelo base) frente a `fixed` permite medir cuanto conocimiento general se pierde al especializar en sudokus mediante ES.
+- Evaluacion de robustez en tareas de restriccion: los pares k10/k15 y las variantes `mirror` y `mirror-v3` sirven para analizar si el modelo generaliza a transformaciones del tablero (rotaciones, reflexiones) o memoriza plantillas.
+- Benchmarking de metodos de ajuste sin gradientes: util como linea base frente a fine-tuning supervisado o RL para tareas de razonamiento con verificacion exacta, dado que el sudoku admite comprobacion automatica de la solucion.
+- Analisis de estabilidad del entrenamiento ES: la diferencia L2 relativa entre checkpoint periodico y guardado final (0,002-0,004 frente a 0,008 por diez iteraciones) permite calibrar la frecuencia de guardado necesaria para no perder progreso.
+- Reutilizacion de pesos en infraestructura vLLM: al usar la nomenclatura de parametros de vLLM, los checkpoints pueden cargarse en pipelines de inferencia existentes sin conversion de nombres, lo que facilita desplegar variantes y comparar salidas.
+- Docencia y divulgacion: conjunto de artefactos con trazabilidad de iteraciones para explicar el ciclo de vida de un entrenamiento y la diferencia entre estados intermedios y finales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de resolucion de sudokus, y los resultados de la busqueda web no aportan datos relacionados con el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16, a partir del tamano del modelo base: en torno a 8-10 GB para la variante de 4B y 18-20 GB para la de 9B, sin contar la memoria adicional para el contexto y las cachés de atencion. Son estimaciones derivadas del tamano, no datos publicados por el autor.
-- GPU recomendadas: A100, H100 o H200 para despliegue multiusuario; en el extremo de 9B, una RTX 4090 (24 GB) es suficiente para bf16 en inferencia de un solo flujo.
-- Cabe en GPU de consumo: la variante de 4B en bf16 entra en tarjetas de 12-16 GB; la de 9B requiere al menos 24 GB o cuantizacion a 8/4 bits, aunque no se documentan pesos cuantizados.
-- Opciones de despliegue: vLLM es la via natural, ya que los state dicts usan los nombres de parametro de vLLM con proyecciones fusionadas. No se documenta soporte para llama.cpp, Ollama, TGI ni otros motores.
-- Antes de usar transformers es necesario convertir los pesos a safetensors, tarea que el autor indica como pendiente.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en bf16: aproximadamente 8 GB para el modelo de 4B y 18 GB para el de 9B, solo pesos; anadir entre un 20 % y un 40 % para cache KV y activaciones segun contexto.
+- Cuantizacion a 8 bits: alrededor de 4 GB (4B) y 9 GB (9B); a 4 bits, aproximadamente 2,5 GB y 5,5 GB respectivamente. Los pesos publicados estan en bf16, por lo que habria que cuantizar localmente.
+- GPU recomendadas: A100 40/80 GB o H100 para servir el 9B con contexto largo y concurrencia; RTX 4090 (24 GB) suficiente para el 9B en bf16 con contexto moderado o para ambos modelos cuantizados.
+- Cabe en GPU de consumo: si, el 4B en bf16 en tarjetas de 12-16 GB y el 9B en tarjetas de 24 GB; ambos en cuantizacion de 4 bits en tarjetas de 8 GB.
+- Opciones de despliegue: vLLM es la via natural dada la nomenclatura de parametros fusionados; tambien es posible cargar los state dicts con PyTorch/Hugging Face Transformers tras remapear nombres, o convertir a GGUF para llama.cpp y Ollama.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Almacenamiento: el repositorio completo ocupa 749,3 GB; conviene descargar solo el subdirectorio de la ejecucion de interes mediante descarga selectiva de ficheros.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| es-hetero/ckpt-sudoku (4B) | 4B | No disponible | No publicado | Apache 2.0 | Checkpoints `.pth`, 0 descargas |
-| es-hetero/ckpt-sudoku (9B) | 9B | No disponible | No publicado | Apache 2.0 | Checkpoints `.pth`, 0 descargas |
-| Qwen3.5-4B (modelo base) | 4B | No disponible en esta ficha | No disponible en esta ficha | Segun licencia de Qwen | Pesos oficiales en safetensors |
-| Qwen3.5-9B (modelo base) | 9B | No disponible en esta ficha | No disponible en esta ficha | Segun licencia de Qwen | Pesos oficiales en safetensors |
+| ckpt-sudoku (este repo) | 4B / 9B | no disponible | Checkpoints de ajuste ES para sudoku sobre Qwen3.5 | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B (base) | 9B | no disponible | Modelo generalista preentrenado | no disponible en esta ficha | Hugging Face |
+| Qwen3.5-4B (base) | 4B | no disponible | Modelo generalista preentrenado | no disponible en esta ficha | Hugging Face |
+| Alternativas especializadas en sudoku | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar el rendimiento del checkpoint con el de los modelos base ni con alternativas de la misma categoria.
+No se dispone de resultados de rendimiento para establecer una comparacion cuantitativa con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: son checkpoints de un estudio experimental y requieren el trainer o un conversor compatible para cargarse.
-- Formato no estandar: los pesos estan en `.pth` con nombres de vLLM y proyecciones fusionadas, por lo que no se cargan directamente con `from_pretrained` de transformers hasta que exista el conversor anunciado.
-- Ausencia total de benchmarks, evaluaciones publicadas y documentacion sobre sesgos, alucinacion o comportamiento fuera de la tarea de sudoku.
-- La licencia del repositorio es Apache 2.0, pero el modelo deriva de Qwen3.5-4B y Qwen3.5-9B, cuyas condiciones de uso pueden imponer requisitos adicionales que deben verificarse antes de un uso comercial.
-- Cero descargas y cero "likes": no hay evidencia de uso en produccion ni de validacion por terceros.
-- No se documentan idiomas soportados, longitud de contexto ni comportamiento multilingue; la tarea del estudio esta acotada a sudokus.
-- El contenido de `eval-output/` puede incluir generaciones con errores propios de un modelo en entrenamiento, no aptas para uso directo en produccion.
-- La fecha de creacion y actualizacion del repositorio (2026-09-11) no aporta informacion sobre el mantenimiento posterior.
+- El repositorio no es un modelo listo para uso general: son checkpoints de entrenamiento, sin tokenizer, configuracion ni pipeline declarados, lo que exige reconstruir el entorno a partir del modelo base.
+- El ajuste con ES sobre sudokus puede degradar las capacidades generales del modelo base; no se documenta el grado de olvido ni se publican evaluaciones que lo cuantifiquen.
+- Riesgo de alucinacion en tareas abiertas: el ajuste esta orientado a una tarea con solucion verificable y no hay evidencia de calibracion fuera de ese dominio.
+- La distincion entre `iter<N>.pth` y `final/pytorch_model.pth` es sutil (diferencia L2 relativa de 0,002 a 0,004) pero relevante: usar el checkpoint periodico como si fuera el final introduce un sesgo pequeno pero sistematico en cualquier evaluacion.
+- El tamano del repositorio (749,3 GB) hace inviable una descarga completa en la mayoria de entornos; es necesario seleccionar ficheros.
+- No se documentan sesgos conocidos, idiomas soportados ni limitaciones de contexto.
+- La licencia Apache 2.0 se declara sobre los pesos publicados, pero el uso comercial debe verificar ademas las condiciones del modelo base Qwen3.5 del que derivan.
+- Ausencia total de benchmarks: no hay evidencia publicada de tasa de acierto en sudokus k10 o k15 para ninguna de las 19 ejecuciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/es-hetero/ckpt-sudoku
-- Repositorio del estudio "learning while serving": https://github.com/akshat57/es-heterogeneity
-- No se han encontrado papers, blogs ni demos adicionales en la busqueda web realizada.
+- Repositorio en Hugging Face: https://huggingface.co/es-hetero/ckpt-sudoku
+- Modelo base de la variante de 9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base de la variante de 4B: https://huggingface.co/Qwen/Qwen3.5-4B

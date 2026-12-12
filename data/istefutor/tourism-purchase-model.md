@@ -2,112 +2,101 @@
 
 ## Resumen
 
-El modelo `istefutor/tourism-purchase-model` es un pipeline de clasificación tabular publicado en Hugging Face por el usuario `istefutor`. Segun la model card, se trata de un clasificador basado en XGBoost, seleccionado mediante una busqueda en rejilla (grid search) con validacion cruzada estratificada de cinco particiones y F1 como metrica de seleccion. El objetivo del modelo es predecir la compra historica de paquetes turisticos de tipo general, es decir, un problema de propension de compra sobre variables tabulares.
+Tourism Purchase Model es un modelo de clasificación tabular publicado por el usuario istefutor en Hugging Face. No es un modelo de lenguaje ni una red neuronal profunda de gran escala: se trata de un pipeline de scikit-learn cuyo estimador final es un clasificador XGBoost, serializado con joblib y empaquetado con la etiqueta de pipeline `tabular-classification`. Su propósito es predecir la compra de un paquete turístico general a partir de variables históricas de clientes, presumiblemente en un contexto de marketing o CRM turístico.
 
-No es un modelo de lenguaje ni una red neuronal profunda: es un artefacto de machine learning clasico serializado con `joblib` y etiquetado con la libreria `scikit-learn`. Por tanto, no dispone de ventana de contexto, no procesa texto libre ni imagenes, y no tiene parametros en el sentido habitual de los transformers. Su relevancia es acotada: se publica como ejemplo reproducible de pipeline tabular con metricas de test declaradas, pero con documentacion muy incompleta.
+El modelo se ha seleccionado mediante una búsqueda en rejilla (grid search) con validación cruzada estratificada de cinco particiones, optimizando la métrica F1. La model card reporta métricas de test concretas: accuracy de 0,8656, precisión de 0,6290, recall de 0,7358, F1 de 0,6783 y ROC-AUC de 0,8921, con un mejor F1 de validación cruzada de 0,6812. Estos valores sugieren un clasificador razonablemente discriminativo en términos de ranking (ROC-AUC cercano a 0,89) pero con margen de mejora en la frontera de decisión, dado el desequilibrio implícito entre precisión y recall.
 
-El repositorio tiene un tamano declarado de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y se creo y actualizo el 19 de septiembre de 2026. La model card no especifica licencia, idiomas, composicion del dataset de entrenamiento, esquema de caracteristicas ni version de las dependencias.
+La relevancia de esta ficha es limitada en el contexto de la IA generativa: no hay información sobre arquitectura de red, tamaño de parámetros, contexto, idiomas ni licencia. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño declarado de 0,0 GB, lo que sugiere un artefacto pequeño y sin documentación adicional más allá del README. Se trata, por tanto, de un modelo de nicho para clasificación tabular supervisada, no de un modelo fundacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de clasificacion basado en XGBoost (gradient boosting sobre arboles de decision) sobre datos tabulares |
-| Parametros totales | no disponible (no se documenta el numero de arboles, profundidad ni numero de hojas) |
-| Parametros activos | no aplica (no es una arquitectura MoE) |
-| Longitud de contexto | no aplica (modelo tabular, no procesa secuencias de texto) |
-| Tipos de cuantizacion | no aplica (no hay pesos en coma flotante de red neuronal; el artefacto se serializa con joblib) |
-| Idiomas soportados | no disponible (no aplica a un clasificador tabular) |
-| Licencia | no disponible (la model card no declara licencia) |
-| Formato de pesos | joblib (serializacion de scikit-learn); tag de libreria: scikit-learn |
-| Pipeline declarado | tabular-classification |
-| Tamano del repositorio | 0.0 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-19 |
-| Ultima actualizacion | 2026-09-19 |
+| Arquitectura | Pipeline de scikit-learn con clasificador XGBoost (gradient boosting sobre árboles) |
+| Parametros totales | no disponible (modelo basado en árboles; no aplica el recuento de parámetros neuronales) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular, no secuencial) |
+| Tipos de cuantizacion | no disponible (serialización joblib; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no procesa texto de forma nativa) |
+| Licencia | no disponible |
+| Formato de pesos | joblib (serialización de pipeline scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un pipeline de clasificacion XGBoost seleccionado mediante busqueda en rejilla con validacion cruzada estratificada de cinco particiones, optimizando F1. El mejor F1 medio en validacion cruzada reportado es 0.68123, y las metricas finales sobre el conjunto de test son accuracy 0.8656, precision 0.6290, recall 0.7358, F1 0.6783 y ROC-AUC 0.8921. El target representa compras historicas de paquetes turisticos generales.
+La arquitectura es un pipeline de scikit-learn cuyo estimador final es XGBoost, un algoritmo de gradient boosting sobre árboles de decisión. Este tipo de modelo construye un conjunto aditivo de árboles débiles que corrigen secuencialmente los errores residuales del conjunto anterior, optimizando una función de pérdida diferenciable. Es una elección habitual en datos tabulares por su robustez ante escalas heterogéneas, valores ausentes y relaciones no lineales, y por su buen equilibrio entre rendimiento y coste computacional frente a redes neuronales profundas.
 
-No se documenta ningun otro detalle del entrenamiento: se desconoce el numero de muestras, el numero y tipo de caracteristicas de entrada (numericas, categoricas, texto), el tratamiento de valores ausentes, el esquema de codificacion, la estrategia de balanceo de clases, la rejilla exacta de hiperparametros explorada, la semilla aleatoria, la version de XGBoost y scikit-learn, ni la particion train/validation/test utilizada. Tampoco se indica si hubo calibracion de probabilidades, seleccion de umbral de decision o analisis de importancia de variables. La unica innovacion tecnica mencionada es el propio proceso de seleccion por grid search, que es un procedimiento estandar y no una contribucion metodologica.
+El entrenamiento se ha llevado a cabo mediante una búsqueda en rejilla con validación cruzada estratificada de cinco particiones, seleccionando la configuración que maximiza F1. La model card no especifica el número de muestras, la composición del dataset, el conjunto de hiperparámetros explorados, el preprocesado aplicado (codificación de categóricas, imputación, escalado) ni si hubo ajuste de umbral de decisión. Tampoco se documenta ninguna innovación técnica adicional, como calibración de probabilidades, técnicas de desbalanceo (SMOTE, class weighting) o decodificación especulativa, que no aplican a este tipo de modelo. La etiqueta objetivo representa compras históricas de paquetes turísticos generales.
 
 ## Capacidades
 
-- Clasificacion supervisada sobre datos tabulares: asigna una clase (compra / no compra) a partir de un vector de caracteristicas estructuradas.
-- Estimacion de propension: el pipeline puede exponer una probabilidad o score continuo de compra, util para priorizacion de leads.
-- Discriminacion razonable entre clases segun ROC-AUC declarado de 0.8921 sobre el conjunto de test.
-- Capacidad de operar en CPU sin requisitos de acelerador, dado que se trata de arboles de decision serializados.
-- Integracion directa en el ecosistema scikit-learn (`predict`, `predict_proba`, `Pipeline`), lo que facilita su uso dentro de flujos existentes en Python.
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- No dispone de capacidades multilingues, de vision, de audio ni de generacion de texto.
-- No dispone de modo de razonamiento explicito (thinking mode).
-- Interpretabilidad parcial: al ser un modelo de arboles potenciados, admite tecnicas como importancia por ganancia, SHAP o permutacion, aunque el autor no publica ningun analisis de este tipo.
+- Clasificación binaria tabular: predice la probabilidad de compra de un paquete turístico a partir de variables de cliente y campaña.
+- Salida de probabilidad calibrada de forma nativa por XGBoost (probabilidad de la clase positiva), apta para ordenar prospectos por propensión.
+- Manejo implícito de relaciones no lineales e interacciones entre variables tabulares, sin ingeniería de características explícita.
+- Robustez ante valores ausentes en XGBoost (mecanismo de dirección por defecto en los nodos), aunque la model card no lo confirma explícitamente.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües: no procesa texto libre de forma nativa.
+- No dispone de modo de razonamiento (thinking mode), visión ni audio.
 
 ## Casos de uso
 
-- Campanas de marketing turistico: puntuar una base de clientes historicos con el score del modelo para ordenar por probabilidad de compra y decidir a quien dirigir una promocion, explotando el ROC-AUC de 0.892 como capacidad de ranking.
-- Priorizacion de leads en agencias de viajes: aplicar el clasificador a los registros de clientes potenciales para que el equipo comercial dedique esfuerzo a los segmentos con mayor propension declarada.
-- Segmentacion previa a campanas de email: usar la salida binaria del modelo como filtro de audiencia, aceptando el compromiso observado entre precision (0.629) y recall (0.736) segun el coste relativo de cada tipo de error.
-- Analisis de cohortes y estacionalidad: entrenar variantes del pipeline sobre subconjuntos temporales de datos historicos para comparar la propension de compra entre periodos, reutilizando el mismo flujo de scikit-learn.
-- Prueba de concepto educativa: servir como ejemplo de pipeline tabular completo (preprocesado, busqueda de hiperparametros con validacion cruzada estratificada, evaluacion con multiples metricas) en cursos o talleres de machine learning aplicado.
-- Baseline interno en proyectos de propension: emplearlo como referencia inicial contra la que comparar modelos mas complejos (redes neuronales tabulares, LightGBM o CatBoost) antes de invertir en infraestructura adicional.
-- Integracion en un sistema de decision de precios o paquetes: combinar el score del modelo con reglas de negocio para decidir que paquete turistico ofrecer a cada cliente, dado que la inferencia es ligera y apta para ejecucion en linea en CPU.
+- Priorización de prospectos en campañas de marketing turístico: el modelo puntúa cada cliente con una probabilidad de compra, permitiendo ordenar las listas de contacto y concentrar el esfuerzo comercial en el decil superior de propensión. Es adecuado porque el ROC-AUC de 0,8921 indica una buena capacidad de ranking.
+- Segmentación de cartera de clientes: agrupando las probabilidades predichas en tramos (alto, medio, bajo), el equipo de CRM puede diseñar acciones diferenciadas por segmento y medir la conversión por tramo.
+- Optimización de presupuesto de campañas: con una precisión de 0,6290 y un recall de 0,7358, el modelo permite ajustar el umbral de decisión según el coste relativo de un falso positivo (contacto innecesario) frente a un falso negativo (venta perdida).
+- Scoring previo a la llamada comercial: integrado en el CRM, el modelo puede puntuar en tiempo de inferencia cada lead entrante y enrutarlo al equipo adecuado; la inferencia con XGBoost sobre joblib es de baja latencia y no requiere GPU.
+- Análisis de sensibilidad de campañas: mediante importancia de características y valores SHAP sobre el pipeline, el equipo de negocio puede identificar qué variables (canal, antigüedad, historial) empujan la compra y rediseñar la oferta.
+- Validación de hipótesis en experimentación: como baseline de clasificación en un A/B test de nuevas ofertas turísticas, comparando la tasa de conversión observada frente a la predicha por el modelo.
+- Filtrado de leads en formularios web: descartar automáticamente los leads con probabilidad muy baja de compra antes de que lleguen a un comercial, reduciendo el coste operativo del equipo de ventas.
 
 ## Benchmarks y rendimiento
 
-La model card unicamente publica las metricas de test del propio pipeline. No se aportan comparaciones con otros modelos ni resultados en conjuntos de referencia publicos, por lo que no es posible contextualizar el rendimiento frente a alternativas.
+Los únicos datos publicados son las métricas de test y de validación cruzada reportadas en la model card. No se han publicado comparaciones con modelos alternativos.
 
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0.8656 |
-| Precision | 0.6290 |
-| Recall | 0.7358 |
-| F1 | 0.6783 |
-| ROC-AUC | 0.8921 |
-| Mejor F1 en validacion cruzada | 0.6812 |
+| Accuracy | 0,8656 |
+| Precision | 0,6290 |
+| Recall | 0,7358 |
+| F1 | 0,6783 |
+| ROC-AUC | 0,8921 |
+| Mejor F1 en validación cruzada (5-fold) | 0,6812 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible. Se desconoce tambien el conjunto de datos exacto sobre el que se calcularon estas cifras, lo que impide reproducirlas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica. El artefacto esta serializado con joblib y se ejecuta en CPU.
-- GPU recomendadas: ninguna. XGBoost puede usar GPU durante el entrenamiento, pero la model card no indica que se haya empleado ni que sea necesario para la inferencia.
-- Compatibilidad con GPU de consumo: no aplica; el modelo cabe en cualquier maquina con Python y memoria RAM suficiente para cargar el objeto joblib (el repositorio completo ocupa menos de 0.1 GB).
-- Memoria RAM: no disponible con precision; dado el tamano del repositorio declarado (0.0 GB), el modelo es muy pequeno, pero el pico de memoria dependera del tamano del lote de inferencia y del numero de arboles, que no se documenta.
-- Opciones de despliegue: `joblib.load` en Python, `scikit-learn` directamente, serializacion a ONNX si se valida la conversion, o exposicion mediante FastAPI, Flask, BentoML o similares. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles. Para un modelo de arboles de este tipo y tamano, la inferencia por lote suele ser del orden de microsegundos a milisegundos por fila en CPU, pero no hay mediciones publicadas que lo confirmen.
+- Inferencia en CPU: XGBoost sobre joblib no requiere GPU; un único núcleo moderno es suficiente para latencias de milisegundos por muestra en lotes pequeños.
+- VRAM estimada: 0 GB en CPU; si se despliega con `gpu_hist` o `device=cuda`, el modelo cabe holgadamente en cualquier GPU con 4 GB o más, dado el tamaño reducido del repositorio (0,0 GB declarados).
+- GPU recomendadas: no se requiere GPU. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es más que suficiente si se desea aceleración opcional.
+- Cabe en cualquier GPU consumer, e incluso en entornos sin GPU (contenedores, funciones serverless).
+- Opciones de despliegue: serialización joblib cargada con `joblib.load` en Python; servicio REST con FastAPI o Flask; empaquetado en contenedor Docker; integración en pipelines de scikit-learn con `Pipeline`. No aplican vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada; en la práctica, XGBoost sobre datos tabulares suele ofrecer latencias sub-milisegundo por fila en CPU para modelos de este tamaño, pero no hay medición publicada.
 
 ## Comparativa con modelos similares
 
-No hay resultados comparativos publicados en la informacion disponible. La comparacion solo puede plantearse a nivel cualitativo frente a alternativas genericas de la misma categoria (clasificacion tabular binaria):
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia conceptual de la misma categoría (clasificación tabular con gradient boosting), podrían considerarse alternativas genéricas como LightGBM, CatBoost o un `RandomForestClassifier` de scikit-learn, pero no hay datos de rendimiento de este modelo frente a ellas en el mismo dataset, por lo que la comparación cuantitativa no está disponible.
 
-| Alternativa | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| istefutor/tourism-purchase-model (XGBoost) | no disponible | no aplica | F1 0.678, ROC-AUC 0.892 (test propio) | no disponible | Hugging Face, 0 descargas |
-| Regresion logistica con preprocesado | no aplica | no aplica | no disponible | depende de la implementacion | scikit-learn, disponible |
-| Random Forest | no disponible | no aplica | no disponible | depende de la implementacion | scikit-learn, disponible |
-| LightGBM / CatBoost | no disponible | no aplica | no disponible | MIT / Apache-2.0 tipicamente | repositorios oficiales, disponible |
-
-La comparacion carece de base empirica porque el autor no publica ni el conjunto de datos ni ejecuciones de referencia sobre el mismo problema.
+| Tourism Purchase Model (XGBoost) | no aplica | no aplica | F1 0,6783; ROC-AUC 0,8921 | no disponible | Hugging Face (0 descargas) |
+| LightGBM | no disponible | no aplica | no disponible | no disponible | no disponible |
+| CatBoost | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia: la model card no declara ninguna, lo que impide determinar si el uso comercial esta permitido. En la practica, esto bloquea su adopcion en produccion sin contactar previamente con el autor.
-- Documentacion insuficiente: no se especifican el esquema de caracteristicas, el orden de las columnas, los tipos esperados, el tratamiento de valores nulos ni las categorias codificadas. Sin esa informacion, el modelo dificilmente puede aplicarse a datos nuevos de forma correcta.
-- Reproducibilidad no garantizada: se desconocen las versiones de XGBoost y scikit-learn, la semilla aleatoria, la particion de datos y la rejilla de hiperparametros. Las metricas declaradas no son verificables.
-- Definicion ambigua del target: "compras historicas de paquetes turisticos generales" no concreta el horizonte temporal, el criterio de etiquetado ni si existe fuga de informacion entre caracteristicas y etiqueta.
-- Desequilibrio de clases probable: la diferencia entre accuracy (0.866) y F1 (0.678), junto con una precision de 0.629, sugiere una clase positiva minoritaria y un numero relevante de falsos positivos.
-- Alertas de sesgo: no hay ningun analisis de equidad por grupo demografico, geografia, canal de adquisicion o segmento de cliente. Un modelo de propension entrenado sobre datos historicos puede reproducir sesgos de seleccion presentes en campanas pasadas.
-- Riesgo de deriva temporal: el comportamiento de compra en turismo es fuertemente estacional y sensible a shocks externos. Sin fecha de entrenamiento ni ventana de datos documentada, no es posible estimar la caducidad del modelo.
-- Sin validacion externa: todas las metricas proceden de una unica particion de test elegida por el autor, sin validacion cruzada repetida ni conjunto de prueba independiente.
-- Riesgo de alucinacion: no aplica en el sentido de un modelo generativo, pero si existe riesgo de predicciones mal calibradas presentadas como probabilidades fiables. No se documenta ningun proceso de calibracion.
-- Adopcion nula: cero descargas y cero likes implican que el modelo no ha sido revisado por terceros; no hay evidencia de uso real ni de validacion de la comunidad.
-- Limitacion de idioma y contexto: no aplica, ya que el modelo no procesa texto. Cualquier descripcion que sugiera capacidades linguisticas seria incorrecta.
+- Licencia no especificada: no se puede asumir permiso para uso comercial; es imprescindible contactar con el autor antes de desplegarlo en producción.
+- Sin documentación del dataset: se desconoce el número de muestras, la distribución de clases, el periodo temporal y la procedencia geográfica, lo que impide evaluar la representatividad y el riesgo de sesgo.
+- Riesgo de sobreajuste al contexto original: un ROC-AUC de 0,89 en test con un F1 de 0,68 sugiere un problema de desbalanceo de clases y un umbral de decisión posiblemente no optimizado; el rendimiento puede degradarse en poblaciones distintas.
+- Deriva de datos (data drift): al tratarse de un modelo entrenado sobre comportamiento histórico de compra, los cambios en el mercado turístico, la estacionalidad o las campañas invalidan las predicciones con el tiempo; requiere reentrenamiento periódico y monitorización.
+- Sin información sobre sesgos: no se documenta el tratamiento de variables sensibles (edad, género, nacionalidad) ni auditorías de equidad, lo que supone un riesgo en decisiones de marketing dirigido.
+- Sin soporte de texto libre ni multilingüe: solo consume las variables tabulares con las que fue entrenado; cualquier cambio en el esquema de entrada rompe la inferencia.
+- Repositorio sin tracción: 0 descargas y 0 likes, sin issues ni discusión pública, lo que reduce la confianza en su mantenimiento y soporte.
+- Sin garantías de calibración probabilística: las probabilidades de XGBoost pueden no estar calibradas; si se usan para decisiones de negocio con umbrales, conviene aplicar calibración (Platt, isotónica) y validarla.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/istefutor/tourism-purchase-model
-
-Nota: las busquedas web realizadas no devolvieron ningun resultado relevante sobre este modelo. Todos los resultados obtenidos correspondian a esquematicos de Minecraft con tematica religiosa (Planet Minecraft, abfielder.com, minecraft-schematics.com), sin ninguna relacion con el modelo, su arquitectura ni su problema objetivo. No se han encontrado paper, blog, repositorio de codigo ni demo asociados al modelo.
+- Perfil del autor: https://huggingface.co/istefutor
+- Documentación de scikit-learn: https://scikit-learn.org/stable/
+- Documentación de XGBoost: https://xgboost.readthedocs.io/
+- Documentación de joblib: https://joblib.readthedocs.io/

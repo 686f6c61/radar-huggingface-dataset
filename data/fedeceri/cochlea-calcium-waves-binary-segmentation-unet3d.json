@@ -41,16 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "fedeceri (Federico) - Hugging Face",
-      "url": "https://huggingface.co/fedeceri/datasets",
-      "snippet": "Recent Activity updated a model2 days ago fedeceri/cochlea-hair-cell-synapses-binary-segmentation-unet2d published a model2 days ago fedeceri/cochlea-hair-cell-synapses-binary-segmentation-unet2d updated a model2 days ago fedeceri/cochlea-hair-cell-binary-segmentation-unet2d View all activity"
-    },
-    {
-      "title": "fedeceri/cochlea-hair-cell-synapses-binary-segmentation-unet2d ...",
-      "url": "https://huggingface.co/fedeceri/cochlea-hair-cell-synapses-binary-segmentation-unet2d",
-      "snippet": "MONAI/PyTorch implementation of a 2D U-Net for binary semantic segmentation of fluorescent cochlear inner hair cells in single-channel two-photon microscopy TIFF images. This model segments inner hair cells (IHCs) from in vivo (Paper) two-photon fluorescence images in which the fluorescent signal primarily labels afferent neurons and their synaptic terminals, rather than the hair cells ..."
-    }
-  ]
+  "sources": []
 }

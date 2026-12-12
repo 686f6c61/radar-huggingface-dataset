@@ -2,97 +2,100 @@
 
 ## Resumen
 
-LexEuropa Qwen3B LoRA v2 es un adaptador LoRA de bajo rango (r=16, alpha=32) entrenado sobre el modelo base Qwen/Qwen2.5-3B-Instruct. Lo desarrolla el usuario iPwnds en el contexto del proyecto LexEuropa, una herramienta de investigación jurídica con verificación de citas sobre derecho de la Unión Europea. El adaptador no busca mejorar el razonamiento jurídico general, sino imponer una disciplina estricta de formato de salida y de citación: el modelo debe responder a partir de extractos de fuentes suministrados, estructurando la respuesta como afirmaciones en JSON, cada una asociada a un identificador de fuente (S1..S8), y debe negarse a responder cuando las fuentes no cubren la pregunta.
+lexeuropa-qwen3b-lora-v2 es un adaptador LoRA de rango 16 y alpha 32 entrenado sobre el modelo instructivo Qwen2.5-3B-Instruct, desarrollado por el usuario iPwnds en el contexto del proyecto LexEuropa, una herramienta de investigación jurídica sobre derecho de la Unión Europea con verificación de citas. El adaptador no busca mejorar el razonamiento jurídico general del modelo base, sino imponer una disciplina concreta de formato y de citación: responder a partir de extractos de fuentes suministradas en el prompt, estructurando la respuesta como afirmaciones JSON, cada una asociada a un identificador de fuente (S1 a S8), y rechazar la respuesta cuando las fuentes no cubren la pregunta.
 
-El modelo base Qwen2.5-3B-Instruct es un transformer decoder-only de 3.000 millones de parámetros con 32.768 tokens de contexto, licencia Apache 2.0 y pesos en safetensors. El adaptador se distribuye como un repositorio de 0,3 GB en formato safetensors compatible con la librería transformers y con TRL. La versión v2 se entrenó sobre un dataset reconstruido con una corrección del divisor de afirmaciones (claim-splitter); según el autor, no es mediblemente mejor que v1, que sigue siendo la versión por defecto del proyecto.
+El entrenamiento se realizó mediante SFT con la librería TRL sobre 506 ejemplos construidos de forma determinista a partir de texto real del RGPD y de las sentencias del TJUE C-131/12 y C-136/17, en inglés, con una partición de validación a nivel de provisión. El modelo base Qwen2.5-3B-Instruct aporta una ventana de contexto de 32.768 tokens, capacidad multilingüe y soporte de tool calling, aunque el adaptador solo declara inglés como idioma.
 
-La relevancia del modelo es acotada y específica: demuestra una técnica de ajuste fino supervisado (SFT) para forzar citación verificable y abstención controlada en dominios regulados, con un conjunto de evaluación pequeño pero explícito. No es un modelo jurídico generalista ni un sustituto de asesoramiento legal.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de uso muy específico de ajuste fino (formato de salida y citación verificable en dominios regulados); por otro lado, su propia model card es inusualmente honesta y reconoce que la versión v2 no es mediblemente mejor que la v1, que sigue siendo la versión por defecto del proyecto. El autor lo describe explícitamente como un prototipo de investigación, no como asesoramiento jurídico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-3B-Instruct) con adaptador LoRA (r=16, alpha=32) |
-| Parametros totales | 3.000 millones (modelo base); tamano del adaptador no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer decoder-only Qwen2.5-3B-Instruct |
+| Parametros totales | No disponible de forma explícita; el modelo base Qwen2.5-3B-Instruct tiene 3.090 millones de parámetros; el adaptador LoRA añade un subconjunto no especificado (r=16, alpha=32) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (el modelo base admite cuantizaciones estandar de la comunidad, pero no se documentan aqui) |
-| Idiomas soportados | Ingles (declarado en la model card) |
+| Longitud de contexto | No especificada en la model card; el modelo base Qwen2.5-3B-Instruct soporta 32.768 tokens |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización dependería del modelo base y del proceso de fusión) |
+| Idiomas soportados | Inglés (declarado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador LoRA); existe una version fusionada independiente, `lexeuropa-qwen3b-merged` |
+| Formato de pesos | safetensors (adaptador LoRA; existe una versión fusionada independiente, lexeuropa-qwen3b-merged) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-3B-Instruct, un transformer decoder-only denso de 3.000 millones de parámetros. El ajuste es un LoRA de rango 16 y alpha 32, entrenado durante 2 épocas con TRL, con una pérdida final de entrenamiento de 0,011. El objetivo declarado es la disciplina de formato de salida y de citación, no el razonamiento jurídico general.
+El adaptador se aplica sobre Qwen2.5-3B-Instruct, un transformer decoder-only con atención causal estándar, sin mezcla de expertos ni mecanismos híbridos. El ajuste se realizó con SFT mediante TRL, con rango LoRA 16 y alpha 32, durante 2 épocas, alcanzando una pérdida final de entrenamiento de 0,011. El repositorio ocupa 0,3 GB, coherente con un adaptador de bajo rango más los ficheros de configuración y tokenizador.
 
-Los datos de entrenamiento son 506 ejemplos (422 positivos y 84 de rechazo) construidos de forma determinista a partir de texto real del RGPD y de las sentencias del TJUE C-131/12 y C-136/17, en inglés, con una partición de validación a nivel de provisión. No se emplearon objetivos generados por modelos. El autor documenta un defecto conocido: algunas afirmaciones objetivo se dividían a mitad de frase en referencias cruzadas internas del tipo «point (a) of Article 6(1)»; el fallo se corrigió en el constructor de datasets del repositorio y en la versión v2, pero la model card indica que v2 no es mediblemente mejor que v1. No se documenta uso de RLHF ni DPO.
+El conjunto de datos consta de 506 ejemplos (422 positivos y 84 de rechazo) generados de forma determinista a partir de texto real del RGPD y de las sentencias C-131/12 y C-136/17 del TJUE, en inglés, con partición de validación a nivel de provisión. No se emplearon objetivos generados por modelos. La versión v2 se entrenó sobre un dataset reconstruido con una corrección del separador de afirmaciones (claim-splitter), que en la versión anterior partía algunas afirmaciones a mitad de frase en referencias cruzadas del tipo "point (a) of Article 6(1)". El autor advierte que la mejora respecto a v1 no es medible y que v1 sigue siendo la versión por defecto del proyecto. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto estructurado en JSON: produce afirmaciones como objetos JSON con un identificador de fuente asociado (S1..S8).
-- Citación verificable: cada afirmación debe referenciar un extracto de fuente suministrado en el contexto.
-- Abstención controlada: el modelo está entrenado para negarse a responder cuando las fuentes no cubren la pregunta (84 ejemplos de rechazo en el conjunto de entrenamiento).
-- Extracción y síntesis de fragmentos normativos y jurisprudenciales dentro de un contexto de recuperación (RAG).
-- Soporte de tool calling y function calling: no documentado en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el modelo está orientado a una única pasada de respuesta sobre fuentes dadas.
-- Capacidades multilingües: solo inglés declarado; el corpus de entrenamiento es exclusivamente en inglés.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de respuestas estructuradas en JSON compuestas por afirmaciones (claims), cada una con un identificador de fuente S1 a S8.
+- Disciplina de citación: el modelo asocia cada afirmación a un extracto suministrado en el contexto.
+- Rechazo controlado: devuelve una respuesta de negativa cuando las fuentes proporcionadas no cubren la pregunta.
+- Ajuste al formato de salida y a la política de citación, no al razonamiento jurídico general.
+- Herencia del modelo base: comprensión lectora, generación de texto en inglés, seguimiento de instrucciones y capacidad multilingüe de Qwen2.5-3B-Instruct (aunque el adaptador solo se ha entrenado y validado en inglés).
+- No se documenta soporte específico de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido en el adaptador.
 
 ## Casos de uso
 
-- Investigación jurídica asistida con RAG: el modelo recibe extractos del RGPD o de sentencias del TJUE y devuelve afirmaciones JSON con la fuente citada, lo que permite verificar automáticamente cada afirmación contra el documento original antes de mostrarla al usuario.
-- Verificación de citas en pipelines documentales: al forzar un identificador de fuente por afirmación, un sistema posterior puede comprobar que la cita existe y que el texto citado respalda la afirmación, reduciendo el riesgo de referencias inventadas.
-- Control de abstención en asistentes legales: el entrenamiento explícito de rechazo permite que el sistema responda «no cubierto por las fuentes» en lugar de improvisar, un requisito habitual en entornos regulados.
-- Extracción estructurada de obligaciones normativas: a partir de artículos del RGPD, el modelo puede emitir afirmaciones atómicas con referencia a la provisión, útiles para construir bases de conocimiento o matrices de cumplimiento.
-- Prototipado de asistentes de compliance: con un corpus acotado de tres documentos en inglés, sirve para validar la arquitectura de un asistente de cumplimiento antes de escalar a un corpus mayor o a un modelo de mayor tamaño.
-- Evaluación de disciplina de citación en modelos pequeños: el adaptador y su conjunto de evaluación de 42 preguntas permiten comparar la precisión y el recall de citas frente al modelo base o a modelos mayores en la misma tarea.
-- Filtrado y enrutamiento de consultas: la salida JSON con abstención explícita puede alimentar un clasificador que derive a revisión humana las consultas no cubiertas por el corpus.
+- Respuesta con citas verificables en un pipeline RAG jurídico: dado un índice de fragmentos (el proyecto usa 6.872 chunks), el adaptador recibe los extractos recuperados y devuelve afirmaciones JSON con el handle de la fuente, lo que permite auditar cada frase contra el documento original.
+- Rechazo ante cobertura insuficiente: en un asistente de consulta normativa, el modelo puede negarse a responder cuando los fragmentos recuperados no contienen la información, reduciendo respuestas inventadas en un dominio de alto riesgo.
+- Validación automática de citas en revisión documental: el formato de salida permite comprobar de forma programática que cada afirmación apunta a un fragmento existente del corpus.
+- Prototipado de asistentes de cumplimiento del RGPD: con el reglamento como corpus, el adaptador puede responder preguntas factuales sobre provisiones concretas citando el artículo correspondiente.
+- Extracción estructurada de afirmaciones desde sentencias del TJUE: el modelo convierte extractos de resoluciones en claims con referencia, útil para construir bases de conocimiento jurídico.
+- Evaluación de pipelines de recuperación: al medir precisión y recall de las fuentes citadas, el adaptador sirve como componente de un banco de pruebas para comparar recuperadores, índices y rerankers.
+- Integración como paso de post-procesado en un sistema mayor: el adaptador se puede fusionar con el modelo base (versión merged) o cargarse como adaptador PEFT junto a Qwen2.5-3B-Instruct en un servicio de inferencia.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 42 preguntas retenidas, con la recuperación actual y Qwen2.5-7B-Instruct como juez. Las preguntas son plantilladas, por lo que los números absolutos son optimistas según el propio autor.
+La model card reporta una evaluación con el índice actual de 6.872 fragmentos, sin reranker y con Qwen2.5-7B-Instruct como juez, midiendo precisión y recall de las fuentes citadas.
 
-| Modelo | Precision de cita | Recall de cita | Notas |
+| Conjunto | Modelo | Precisión | Recall |
 |---|---|---|---|
-| lexeuropa-qwen3b-lora-v1 | 0,95 | 0,95 | 40 de 42 preguntas; 2 errores de arranque en frío |
-| lexeuropa-qwen3b-lora-v2 | 0,93 | 0,93 | Entrenado sobre el dataset reconstruido |
-| Qwen2.5-7B-Instruct (stock) | 0,82 | 0,88 | Referencia sin ajuste |
+| 42 preguntas plantilla (held-out) | Qwen2.5-7B stock | 0,92 | 0,98 |
+| 42 preguntas plantilla (held-out) | v1 | 1,00 | 1,00 |
+| 42 preguntas plantilla (held-out) | v3 | 0,95 | 0,95 |
+| 25 preguntas en lenguaje natural sobre instrumentos no vistos | Qwen2.5-7B stock | 0,63 | 0,84 |
+| 25 preguntas en lenguaje natural sobre instrumentos no vistos | v1 | 0,76 | 0,76 |
+| 25 preguntas en lenguaje natural sobre instrumentos no vistos | v3 | 0,56 | 0,56 |
 
-El autor indica que una cifra anterior de 0,29 frente a 0,24 es previa a las correcciones de recuperación y no debe compararse con estas. No se publican resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+No se publican resultados para v2 en la información disponible; el autor indica que v2 no es mediblemente mejor que v1. Las preguntas del primer conjunto son plantillas y el segundo conjunto tiene solo 25 preguntas, por lo que el autor califica los números absolutos de optimistas y las diferencias de pocos puntos como ruido. No hay datos de MMLU, HumanEval, GSM8K ni de benchmarks estándar de razonamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no documentada en la información proporcionada. Como referencia del modelo base de 3.000 millones de parámetros, en FP16 requiere aproximadamente 6 GB de pesos más overhead de activaciones y contexto; en cuantización de 8 bits alrededor de 3-4 GB, y en 4 bits alrededor de 2-3 GB. Estas cifras son estimaciones genéricas del tamaño del modelo, no datos publicados por el autor.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; por tamaño del modelo base, es plausible en GPUs de consumo con suficiente VRAM, pero no hay validación publicada.
-- Opciones de despliegue: transformers (librería declarada) y TRL para el adaptador; existe una versión fusionada (`lexeuropa-qwen3b-merged`) que puede desplegarse como un modelo estándar. Compatibilidad con vLLM, llama.cpp, Ollama o TGI no está documentada.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA en sí ocupa 0,3 GB; el coste real de inferencia lo determina el modelo base Qwen2.5-3B-Instruct.
+- VRAM estimada para el modelo base en FP16: aproximadamente 6-7 GB de pesos, más KV cache y overhead, en torno a 8-10 GB en la práctica.
+- En cuantización de 8 bits: unos 3-4 GB de pesos. En 4 bits (GGUF Q4_K_M o GPTQ/AWQ): unos 2 GB de pesos, viable en GPUs de consumo con 6-8 GB de VRAM.
+- GPUs de consumo compatibles: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090. En 4 bits cabe también en tarjetas de 6-8 GB.
+- GPUs de datacenter: A100, H100, L40S, A10G; sobredimensionadas para un modelo de 3B salvo que se despliegue con mucho paralelismo o contexto muy largo.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador, vLLM y TGI para servir la versión fusionada, llama.cpp y Ollama si se convierte la versión merged a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lexeuropa-qwen3b-lora-v2 | 3.000 M (base) + LoRA | 32.768 tokens | Citación verificable y abstención sobre derecho de la UE | Apache 2.0 | Hugging Face (adaptador y versión fusionada) |
-| Qwen2.5-3B-Instruct | 3.000 M | 32.768 tokens | Asistente generalista | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct | 7.000 M | 32.768 tokens | Asistente generalista, usado como juez en la evaluación | Apache 2.0 | Hugging Face |
+| lexeuropa-qwen3b-lora-v2 | Adaptador sobre 3B | No especificado (base: 32.768) | Formato JSON y citación jurídica UE | Apache 2.0 | Hugging Face (0 descargas) |
+| Qwen2.5-3B-Instruct | 3,09B | 32.768 | Instrucciones generales, multilingüe | Apache 2.0 | Hugging Face, ampliamente desplegado |
+| lexeuropa-qwen3b-lora-v1 | Adaptador sobre 3B | No especificado | Igual que v2, versión por defecto del proyecto | Apache 2.0 | Referenciado en el proyecto LexEuropa |
+| lexeuropa-qwen3b-merged | 3,09B fusionado | No especificado | Versión standalone del adaptador | Apache 2.0 | Referenciado en la model card |
 
-La comparación relevante es frente al modelo base sin ajustar: el adaptador mejora la disciplina de citación en el conjunto de evaluación del proyecto (0,93-0,95 frente a 0,82-0,88 de precisión y recall), a costa de un dominio muy restringido y de un corpus de tres documentos en inglés. No se dispone de comparación con otros adaptadores jurídicos.
+No se dispone de datos de benchmarks comparables con modelos de ajuste jurídico de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Corpus de entrenamiento limitado a tres documentos en inglés: el RGPD y las sentencias C-131/12 y C-136/17. Fuera de ese ámbito, el comportamiento no está caracterizado.
-- Puede negarse a responder preguntas que requieran síntesis entre un estatuto y una sentencia, aunque la información esté disponible en el corpus.
-- El modelo está orientado al formato y a la disciplina de citación, no al razonamiento jurídico; no debe interpretarse su salida como asesoramiento legal. El autor lo califica explícitamente de prototipo de investigación.
-- Las preguntas de evaluación son plantilladas, por lo que las métricas absolutas son optimistas y no extrapolables a consultas reales.
-- Riesgo de alucinación: aunque el entrenamiento penaliza afirmaciones sin fuente, no hay garantía formal de que toda cita sea correcta; se recomienda verificación automática de cada referencia.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Limitaciones de idioma: solo inglés declarado; no se ha validado el comportamiento en castellano ni en otras lenguas.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen2.5-3B-Instruct también es Apache 2.0, por lo que no se añaden restricciones adicionales conocidas. Aun así, el uso en producción jurídica exige revisión humana.
-- La versión v2 no es mediblemente mejor que v1, que sigue siendo la versión por defecto del proyecto; conviene evaluar ambas antes de adoptar una.
+- Corpus de entrenamiento de solo tres documentos en inglés (RGPD, C-131/12 y C-136/17): el modelo puede rechazar preguntas que requieran sintetizar una norma y una sentencia, o responder de forma incompleta fuera de ese dominio.
+- El adaptador está entrenado para formato y citación, no para razonamiento jurídico; no debe interpretarse su salida como análisis legal.
+- Riesgo de alucinación persistente: aunque el entrenamiento incluye ejemplos de rechazo, el modelo base puede generar afirmaciones no respaldadas por las fuentes si el prompt no las delimita con claridad.
+- La evaluación se apoya en 42 preguntas plantilla y 25 preguntas en lenguaje natural, con un juez automático (Qwen2.5-7B-Instruct); el propio autor advierte que los números son optimistas y las diferencias pequeñas son ruido.
+- v2 no mejora de forma medible a v1, que sigue siendo la versión por defecto; no hay justificación empírica para preferir v2 en producción.
+- Idioma: solo inglés declarado; el rendimiento en castellano no está validado.
+- Sesgos: no documentados por el autor; al heredar Qwen2.5-3B-Instruct, arrastra los sesgos del modelo base y de los textos jurídicos utilizados.
+- Licencia Apache 2.0 permite uso comercial, pero el autor describe el modelo como prototipo de investigación y no como asesoramiento jurídico; cualquier uso en producción requiere validación humana.
+- El repositorio registra 0 descargas y 0 likes, lo que indica ausencia de validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iPwnds/lexeuropa-qwen3b-lora-v2
-- Repositorio del proyecto LexEuropa: https://github.com/lumenworksco/-LexEuropa
+- Proyecto LexEuropa en GitHub: https://github.com/lumenworksco/-LexEuropa
 - Modelo base Qwen2.5-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Versión fusionada `lexeuropa-qwen3b-merged`: referencia mencionada en la model card, sin URL directa disponible en la información proporcionada.

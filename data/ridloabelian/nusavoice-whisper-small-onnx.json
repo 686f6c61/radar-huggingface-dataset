@@ -56,6 +56,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Indonesian + EN-ID Code-Switch ASR & Financial/Tax ITN",
+      "dataset": "NusaVoice-Bench (360 Domain Clips) + FLEURS id_id (200 Clips)",
+      "metric": "Overall Normalized WER (PyTorch, n=560)",
+      "value": 0.1741
+    },
+    {
+      "task": "Indonesian + EN-ID Code-Switch ASR & Financial/Tax ITN",
+      "dataset": "NusaVoice-Bench (360 Domain Clips) + FLEURS id_id (200 Clips)",
+      "metric": "Overall Formatted WER (PyTorch, n=560)",
+      "value": 0.2099
+    },
+    {
+      "task": "Indonesian + EN-ID Code-Switch ASR & Financial/Tax ITN",
+      "dataset": "NusaVoice-Bench (360 Domain Clips) + FLEURS id_id (200 Clips)",
+      "metric": "Domain Suites Entity ITN Recall (PyTorch, n=360)",
+      "value": 0.9165
+    },
+    {
+      "task": "Indonesian + EN-ID Code-Switch ASR & Financial/Tax ITN",
+      "dataset": "NusaVoice-Bench (360 Domain Clips) + FLEURS id_id (200 Clips)",
+      "metric": "FLEURS id_id Formatted WER (PyTorch, n=200)",
+      "value": 0.2493
+    },
+    {
+      "task": "Indonesian + EN-ID Code-Switch ASR & Financial/Tax ITN",
+      "dataset": "NusaVoice-Bench (360 Domain Clips) + FLEURS id_id (200 Clips)",
+      "metric": "QUInt8 ONNX CPU Probe Normalized WER (n=60)",
+      "value": 0.1597
+    },
+    {
+      "task": "Indonesian + EN-ID Code-Switch ASR & Financial/Tax ITN",
+      "dataset": "NusaVoice-Bench (360 Domain Clips) + FLEURS id_id (200 Clips)",
+      "metric": "QUInt8 ONNX CPU Probe Entity ITN Recall (n=60)",
+      "value": 0.9338
+    }
+  ],
   "sources": []
 }

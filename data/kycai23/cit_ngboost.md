@@ -2,48 +2,48 @@
 
 ## Resumen
 
-cit_ngboost es un modelo de regresion tabular basado en Natural Gradient Boosting (NGBoost), desarrollado por Kangyi Cai (Missouri University of Science and Technology) y publicado en Hugging Face bajo el identificador `kycai23/cit_ngboost`. No es un modelo de lenguaje: su proposito es predecir la distribucion de resistencia de materiales de base cementosa, lo que permite abordar tareas de diseno inverso en ingenieria civil.
+cit_ngboost es un modelo de regresion tabular basado en Natural Gradient Boosting (NGBoost) desarrollado por Kangyi Cai (Missouri University of Science and Technology) para predecir la distribucion de resistencia de materiales de base cemento. No se trata de un modelo de lenguaje ni de una red neuronal profunda: es un ensamblado de aprendices gradient boosting que estima una distribucion de probabilidad completa sobre la variable objetivo, lo que permite cuantificar la incertidumbre de la prediccion en lugar de ofrecer solo un valor puntual.
 
-El modelo se apoya en la libreria `ngboost`, que combina boosting por gradiente con estimacion probabilistica, de modo que no solo ofrece una prediccion puntual sino una distribucion completa de la variable objetivo. Esto resulta especialmente util en aplicaciones de ingenieria donde la incertidumbre de la prediccion es tan relevante como el valor medio.
+Su proposito es servir de apoyo al diseno inverso de materiales: dado un conjunto de propiedades objetivo de resistencia, el modelo ayuda a explorar que combinaciones de formulacion y curado pueden alcanzarlas. Es relevante en el ambito de la ingenieria civil y la ciencia de materiales computacional, donde la prediccion con incertidumbre calibrada es mas util que una estimacion puntual.
 
-La informacion publicada es muy limitada: la model card no detalla el conjunto de datos de entrenamiento, las metricas de evaluacion ni los hiperparametros. El repositorio ocupa 6,9 GB e incluye los modelos entrenados y calculos de ejemplo en el directorio `data/`, con instrucciones remitidas al repositorio de GitHub del autor.
+La model card es muy escasa: no documenta el numero de estimadores, la composicion del dataset, la metrica de evaluacion ni los resultados. El repositorio ocupa 9,1 GB, un tamano desproporcionado para un modelo de este tipo, lo que sugiere que incluye artefactos auxiliares (posiblemente datos o resultados de calculos) mas alla de los pesos del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Natural Gradient Boosting (NGBoost) |
+| Arquitectura | Natural Gradient Boosting (NGBoost), ensamblado de aprendices base con estimacion distribucional |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo tabular, no secuencial) |
+| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (interfaz en Python) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (artefactos de la libreria ngboost) |
+| Formato de pesos | no disponible (libreria ngboost; el repositorio ocupa 9,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-NGBoost es un metodo de boosting por gradiente natural que aprende una distribucion de probabilidad condicional sobre la variable objetivo en lugar de una unica prediccion puntual. Cada iteracion ajusta los parametros de una distribucion base (por ejemplo, normal o lognormal) mediante descenso por gradiente natural, lo que proporciona estimaciones de incertidumbre calibradas de forma nativa.
+NGBoost es un metodo de gradient boosting probabilistico que entrena un modelo generativo condicional: en cada iteracion, los aprendices base (tipicamente arboles de decision) actualizan los parametros de una distribucion de probabilidad asumida para la variable objetivo, optimizando el gradiente natural de la log-verosimilitud. Esto permite obtener predicciones con intervalos de incertidumbre sin necesidad de post-procesado adicional. La model card no especifica la familia distribucional empleada (normal, lognormal u otra), el numero de iteraciones, la profundidad de los arboles ni la tasa de aprendizaje.
 
-En el caso de cit_ngboost, la variable objetivo es la resistencia de materiales de base cementosa y el objetivo declarado es el diseno inverso de dichos materiales. La model card no especifica el numero de estimadores, la distribucion base empleada, el tamano del dataset de entrenamiento ni si se aplicaron tecnicas de validacion cruzada o ajuste de hiperparametros. Tampoco se documenta ningun proceso de RLHF, DPO ni similar, algo esperable en un modelo tabular.
+Tampoco se documentan los datos de entrenamiento: el dataset aparece etiquetado como `custom` sin indicar numero de muestras, variables de entrada (composicion, relacion agua/cemento, condiciones de curado, etc.), procedencia experimental o estrategia de validacion. No se menciona uso de RLHF, DPO ni tecnicas equivalentes, algo esperable en un modelo de regresion tabular. La unica referencia tecnica es un enlace a un articulo de investigacion que aparece vacio en la model card y al repositorio de GitHub del autor.
 
 ## Capacidades
 
-- Prediccion de la distribucion de resistencia de materiales de base cementosa, no solo un valor puntual.
-- Estimacion de incertidumbre asociada a cada prediccion gracias a la formulacion probabilistica de NGBoost.
-- Soporte para tareas de diseno inverso de mezclas de materiales, segun la descripcion del autor.
-- Ejecucion en Python mediante la libreria `ngboost`.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, audio ni capacidades multilingues.
-- No soporta tool calling, function calling ni flujos de agentes.
+- Prediccion de la distribucion de resistencia de materiales de base cemento, no solo un valor puntual.
+- Cuantificacion de la incertidumbre mediante la distribucion condicional estimada.
+- Soporte para diseno inverso de materiales a partir de objetivos de resistencia.
+- Entrada tabular con variables numericas y categoricas propias de formulaciones de cemento.
+- Integracion con el ecosistema Python de ciencia de datos (entrenamiento e inferencia via la libreria ngboost).
+- No dispone de generacion de texto, codigo, vision, audio, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Prediccion de resistencia en mezclas de cemento: dado un conjunto de variables de composicion y curado, el modelo devuelve una distribucion de resistencia que permite estimar intervalos de confianza antes de fabricar probetas.
-- Diseno inverso de materiales: partiendo de una resistencia objetivo, se emplea el modelo dentro de un bucle de optimizacion para proponer formulaciones candidatas, aprovechando la salida distribucional para penalizar soluciones con alta varianza.
-- Control de calidad en laboratorio: el modelo puede priorizar que mezclas requieren ensayos fisicos adicionales en funcion de la incertidumbre predicha.
-- Analisis de sensibilidad de formulaciones: evaluar como cambia la distribucion de resistencia al modificar componentes individuales de la mezcla.
-- Estimacion de riesgo en obra: usar la cola de la distribucion predicha para identificar formulaciones con probabilidad no despreciable de quedar por debajo de un umbral normativo.
-- Investigacion academica en ingenieria de materiales: servir como linea base probabilistica frente a modelos de regresion deterministas en estudios comparativos.
+- Prediccion de resistencia a compresion: dado un lote de formulaciones con sus proporciones y condiciones de curado, el modelo estima la distribucion de resistencia esperada y su intervalo de confianza, util para priorizar ensayos de laboratorio.
+- Diseno inverso de mezclas: fijada una resistencia objetivo, se exploran candidatos de formulacion y se seleccionan aquellos cuya distribucion predicha cubre el objetivo con la probabilidad deseada.
+- Control de calidad en produccion de hormigon: integrado en un pipeline de datos de planta, permite detectar lotes cuya prediccion cae fuera de tolerancia antes de resultados de rotura.
+- Analisis de sensibilidad de variables: al ser un ensamblado de arboles, permite estudiar que variables de composicion o curado influyen mas en la resistencia y en su dispersion.
+- Estimacion de riesgo estructural: la salida distribucional permite calcular probabilidades de no alcanzar una resistencia minima de proyecto, alimentando analisis de fiabilidad.
+- Filtrado previo a campanas experimentales: reduce el numero de probetas fisicas necesarias al descartar formulaciones con baja probabilidad de exito, ahorrando coste y tiempo de laboratorio.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: NGBoost es un conjunto de arboles de decision; la prediccion no requiere GPU.
-- VRAM estimada: no aplica para inferencia en CPU; no disponible para despliegue en GPU.
-- GPU recomendadas: no aplica; el modelo no se beneficia de aceleracion por GPU en inferencia estandar.
-- Cabe en cualquier equipo consumer: el coste depende del numero de arboles y de la profundidad, no del tamano del repositorio (6,9 GB, que incluye datos y ejemplos, no solo pesos).
-- Opciones de despliegue: serializacion nativa de `ngboost` (por ejemplo, pickle o joblib) e integracion en servicios Python; no es compatible con vLLM, llama.cpp, Ollama ni TGI por no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- Inferencia en CPU: NGBoost es un ensamblado de arboles y no requiere GPU; el coste por prediccion es de milisegundos a decenas de milisegundos segun el numero de estimadores.
+- VRAM estimada: no aplica (ejecucion en CPU).
+- GPU recomendadas: no aplica; no se beneficia de aceleracion por GPU de forma nativa.
+- Cabe en cualquier equipo consumer: el modelo entrenado deberia ocupar del orden de megabytes a pocos gigabytes, aunque el repositorio completo de 9,1 GB incluye artefactos adicionales que conviene revisar antes de descargarlo.
+- Opciones de despliegue: script Python con la libreria ngboost, serializacion con joblib o pickle, o servicio REST ligero (FastAPI, Flask).
+- Latencia y throughput: no disponibles; dependen del numero de estimadores y de la dimensionalidad de entrada, no documentados.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Salida | Incertidumbre | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cit_ngboost | NGBoost | Distribucion | Si, nativa | Apache 2.0 | Hugging Face |
-| XGBoost (regresion) | Gradient boosting | Puntual | No nativa | Apache 2.0 | Amplia |
-| LightGBM (regresion) | Gradient boosting | Puntual | No nativa | MIT | Amplia |
-| Gaussian Process Regression | Proceso gaussiano | Distribucion | Si | Segun implementacion | Amplia |
+| cit_ngboost | NGBoost (arboles) | Distribucion de resistencia | Si, nativa | Apache 2.0 | Hugging Face |
+| XGBoost / LightGBM | Gradient boosting deterministico | Valor puntual | No nativa (requiere post-procesado) | Apache 2.0 / MIT | Amplia |
+| Gaussian Process Regression | Proceso gaussiano | Distribucion | Si | BSD | scikit-learn |
+| Random Forest | Ensamblado de arboles | Valor puntual (dispersion entre arboles) | Aproximada | BSD | scikit-learn |
 
-La comparativa se limita a familias de metodos, ya que no se dispone de datos de rendimiento de cit_ngboost que permitan una comparacion cuantitativa con alternativas.
+No se dispone de comparaciones de rendimiento publicadas entre cit_ngboost y estas alternativas en el dominio de materiales cementosos.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, por lo que se desconoce el dominio de validez de las predicciones.
-- Riesgo de extrapolacion: como cualquier modelo tabular entrenado con datos experimentales, puede producir predicciones poco fiables fuera del rango de composiciones y condiciones de curado observadas.
-- No se han publicado metricas de calibracion de la incertidumbre, aspecto critico en NGBoost.
-- No se especifican sesgos conocidos; en un modelo de materiales, el sesgo relevante seria la sobrerrepresentacion de ciertos tipos de cemento o condiciones de laboratorio.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre los datos de entrenamiento impide verificar restricciones adicionales.
-- El repositorio de 6,9 GB incluye artefactos y datos de ejemplo; conviene revisar su contenido antes de integrarlo en produccion.
-- No es un modelo de lenguaje: no debe evaluarse con criterios de LLM ni emplearse para tareas de texto.
+- La model card no documenta el dataset de entrenamiento, por lo que se desconoce el dominio de validez (tipos de cemento, rangos de composicion, condiciones de curado).
+- Riesgo de extrapolacion: las predicciones fuera del espacio de entrenamiento pueden ser poco fiables aunque la distribucion estimada parezca estrecha.
+- La calibracion de la incertidumbre depende de la familia distribucional asumida, no especificada en la documentacion.
+- No hay resultados de evaluacion publicados que permitan juzgar la precision del modelo.
+- El enlace al articulo de investigacion aparece vacio en la model card, lo que impide verificar la metodologia.
+- El repositorio de 9,1 GB es desproporcionado para un modelo de este tipo; revisar su contenido antes de descargarlo en entornos con almacenamiento limitado.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias sobre idoneidad para aplicaciones criticas de ingenieria.
+- No debe sustituir ensayos fisicos normalizados en decisiones estructurales; su uso razonable es como herramienta de priorizacion y exploracion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kycai23/cit_ngboost
-- Perfil del autor en Hugging Face: https://huggingface.co/kycai23
-- Repositorio de codigo: https://github.com/kycai/cit
-- Articulo de investigacion: no disponible (la model card incluye un enlace vacio)
+- Repositorio del autor: https://github.com/kycai/cit
+- Articulo de investigacion: no disponible (enlace vacio en la model card)

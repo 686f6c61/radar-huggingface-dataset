@@ -2,71 +2,78 @@
 
 ## Resumen
 
-El modelo `dwmoreau/mlindex-models` es un conjunto de modelos de machine learning desarrollados por dwmoreau para el programa MLINDEX, una herramienta de indexación de difracción de polvo. Su función es, a partir de una lista de picos de difracción observados, generar celdas unitarias candidatas para cada red de Bravais, que luego se refinan mediante optimización por mínimos cuadrados. Estos modelos actúan como inicializadores de las celdas candidatas, mejorando la eficiencia y precisión del proceso de indexación.
+MLINDEX models es una colección de artefactos de aprendizaje automático que constituyen el motor de inferencia de MLINDEX, un programa de indexación de difracción de polvo desarrollado por dwmoreau. Dado un listado de picos de difracción observados, el sistema devuelve celdas unidad candidatas: la mayoría de los modelos inicializan las celdas candidatas para cada red de Bravais, que después se refinan mediante optimización por mínimos cuadrados, y un ranker aprendido ordena los candidatos refinados de las catorce redes según la probabilidad calibrada de que cada uno sea correcto.
 
-El repositorio contiene 780 archivos (~545 MB) organizados por sistema de red (cúbico, hexagonal, romboédrico, tetragonal, ortorrómbico, monoclínico y triclínico). Incluye predictores de volumen basados en bosques aleatorios, bibliotecas de plantillas de índices de Miller, redes de filtro de candidatos en formato ONNX cuantizado y conjuntos de referencia. La licencia es MIT, lo que permite uso comercial y modificación.
+No se trata de un modelo de lenguaje ni de un transformer generativo, sino de un conjunto heterogéneo de componentes predictivos especializados en cristalografía: bosques aleatorios para la predicción de volúmenes, librerías de plantillas de índices de Miller con sus calibradores, redes ABNN cuantizadas en formato ONNX (una red basada en atención que predice celdas unidad a partir de la lista de picos) y un clasificador de gradient boosting para el ranking final. El repositorio ocupa 472 MB repartidos en 741 ficheros y se distribuye con licencia MIT, lo que permite uso comercial sin restricciones adicionales.
 
-La relevancia actual radica en que la indexación de difracción de polvo es un paso crítico en cristalografía y ciencia de materiales, y el uso de ML para acelerar y robustecer este proceso es una tendencia emergente. Al estar disponible en Hugging Face con una licencia permisiva, facilita su integración en flujos de trabajo de análisis de datos científicos.
+Su relevancia actual radica en que sustituye parcialmente los métodos tradicionales de indexación (basados en figuras de mérito como M_sym) por un enfoque híbrido que combina predicción neuronal, optimización determinista y calibración probabilística, con revisiones versionadas que fijan los pesos exactos contra los que se probó cada release del programa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bosques aleatorios (predictores de volumen) y redes neuronales cuantizadas en ONNX (filtros de candidatos) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica, es un modelo de indexación, no de lenguaje) |
-| Tipos de cuantizacion | ONNX cuantizado (no se especifica el tipo exacto, p.ej. int8) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Conjunto heterogéneo: bosques aleatorios, redes ABNN basadas en atención (ONNX cuantizado), gradient-boosted classifier (TreeEnsemble ONNX) y calibradores isotónicos |
+| Parametros totales | no disponible (no se publica recuento de parámetros; el repo pesa 472 MB en 741 ficheros) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (entrada: lista de picos de difracción, no secuencias de texto) |
+| Tipos de cuantizacion | Redes ABNN cuantizadas en ONNX (esquema de cuantización no especificado) |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | ONNX, archivos .npy, y otros (no se especifica safetensors) |
-
-Nota: La arquitectura no es un transformer ni un MoE; es un conjunto de modelos específicos para la tarea de indexación. No hay parámetros totales declarados.
+| Formato de pesos | ONNX (`model.onnx`), `.npz` (calibradores), `.npy` (referencias hkl_ref_*), `.csv` (tabla de frecuencias de grupos de extinción), JSON de especificación |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer ni un modelo de lenguaje. Se compone de varios componentes: predictores de volumen basados en bosques aleatorios (random forest) para cada red de Bravais, bibliotecas de plantillas de índices de Miller con calibradores, y redes de filtro de candidatos en formato ONNX cuantizado. Estos modelos se entrenan para inicializar celdas unitarias candidatas a partir de picos de difracción observados. No se proporcionan detalles sobre el dataset de entrenamiento, el número de tokens (no aplica) ni el proceso de entrenamiento (RLHF, DPO, etc.). La model card indica que los modelos se usan dentro de MLINDEX, que refina las candidatas por mínimos cuadrados.
+El sistema se organiza en un directorio por sistema cristalino, cada uno con los componentes entrenados para sus redes de Bravais y grupos de split: `cubic_1/` (cF, cI, cP), `hexagonal_1/` (hP), `rhombohedral_1/` (hR), `tetragonal_1/` (tI, tP), `orthorhombic_1/` (oC, oF, oI, oP), `monoclinic_1/` (mC, mP), `triclinic_1/` (aP) y `ranker_1/` para las catorce redes. Dentro de cada uno, `random_forest/` y `random/` contienen predictores de volumen basados en bosques aleatorios; `template/` aloja las librerías de plantillas de índices de Miller y sus calibradores; `abnn/` las redes ABNN cuantizadas en ONNX que predicen celdas unidad desde la lista de picos; y `data/` los conjuntos de referencia `hkl_ref_*.npy` junto con los parámetros de entrenamiento.
+
+El componente más reciente, introducido en la revisión v3, es el ranker aprendido: un clasificador de gradient boosting sobre dieciséis entradas por candidato (figuras de mérito, fracción de ausencias sistemáticas, frecuencia del grupo de extinción del candidato entre estructuras conocidas de su red, la red cristalina y tres distancias al mejor candidato del patrón), empaquetado como un único nodo TreeEnsemble ONNX. Se acompaña de calibradores isotónicos por red (`calibrators.npz`), una tabla de frecuencias de grupos de extinción (`group_frequency.csv`) y un `specification.json` que nombra las entradas en orden y el ajuste del que provienen. Sin este ranker, MLINDEX ordena por la figura de mérito M_sym y lo indica en su salida. La revisión v2 eliminó 43 redes de asignación de índices de Miller por pico (104,7 MB), sustituidas por una posterior cerrada, y renombró `integral_filter/` a `abnn/`. No se detallan en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de refuerzo o preferencias.
 
 ## Capacidades
 
-- Indexación de difracción de polvo: dado un conjunto de picos de difracción, genera celdas unitarias candidatas para cada red de Bravais.
-- Clasificación de candidatas mediante la figura de mérito M20 de Wolff.
-- Soporte para múltiples sistemas de red: cúbico, hexagonal, romboédrico, tetragonal, ortorrómbico, monoclínico y triclínico.
-- Filtrado de candidatas mediante redes ONNX cuantizadas.
-- No es un modelo de lenguaje, por lo que no tiene capacidades de generación de texto, razonamiento, código, etc.
+- Indexación de patrones de difracción de polvo: dada una lista de picos observados, genera celdas unidad candidatas para las catorce redes de Bravais.
+- Predicción de volúmenes de celda mediante bosques aleatorios por red cristalina.
+- Predicción de celdas unidad directamente desde la lista de picos mediante redes ABNN con atención.
+- Refinamiento de candidatos por mínimos cuadrados tras la inicialización neuronal.
+- Ranking probabilístico calibrado de candidatos entre todas las redes mediante gradient boosting e calibración isotónica.
+- Detección y explotación de ausencias sistemáticas y grupos de extinción para puntuar candidatos.
+- Funcionamiento degradado controlado: si falta el ranker, el sistema recurre a la figura de mérito M_sym y lo declara en la salida.
+- No soporta tool calling, agentes, razonamiento multi-paso genérico ni capacidades multilingües: su ámbito es exclusivamente cristalográfico.
 
 ## Casos de uso
 
-- Análisis de difracción de polvo en laboratorios de cristalografía: los investigadores pueden usar MLINDEX con estos modelos para indexar patrones de difracción de polvo de materiales desconocidos, acelerando la determinación de estructuras cristalinas.
-- Automatización de flujos de trabajo en ciencia de materiales: integración en pipelines de caracterización de materiales donde se requiera indexación rápida y fiable.
-- Educación y formación: como herramienta didáctica para enseñar indexación de difracción y uso de ML en cristalografía.
-- Desarrollo de nuevas metodologías: los modelos pueden servir como punto de partida para investigaciones sobre indexación basada en ML.
-- Aplicaciones industriales: control de calidad de materiales policristalinos donde la identificación de fases es crítica.
-- Integración con otras herramientas de análisis cristalográfico: al ser un repositorio de modelos, puede ser utilizado por otros programas que necesiten inicialización de celdas unitarias.
+- Indexación automática en laboratorios de difracción: el sistema recibe los picos de un difractograma de polvo y devuelve celdas candidatas ordenadas por probabilidad calibrada, lo que reduce la intervención manual en la determinación de la red de Bravais.
+- Análisis de fases en ciencia de materiales: con patrones de muestras desconocidas, el ranker permite priorizar las hipótesis de celda más plausibles antes de la identificación de fase.
+- Integración en pipelines de caracterización de baterías y aleaciones: al ejecutarse como modelos ONNX y bosques aleatorios ligeros, puede incorporarse a flujos automatizados de análisis de muestras sin depender de GPU.
+- Docencia e investigación en cristalografía: las plantillas de índices de Miller y los calibradores permiten estudiar cómo se comportan las figuras de mérito frente al ranking aprendido en casos sintéticos.
+- Validación cruzada de resultados experimentales: comparar el orden del ranker aprendido con el de M_sym sobre el mismo patrón sirve para detectar candidatos ambiguos o datos de baja calidad.
+- Desarrollo de software científico: al estar bajo licencia MIT y publicarse con revisiones fijadas por versión de mlindex, es adecuado para embeberlo en herramientas propias de indexación sin restricciones de uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de rendimiento como M20 promedio, precisión, etc.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se especifican requisitos de hardware en la información proporcionada. Dado que los modelos son pequeños (780 archivos, ~545 MB) y se usan para inferencia en tareas de indexación, es probable que puedan ejecutarse en CPU sin necesidad de GPU. Sin embargo, no hay datos concretos sobre VRAM, GPU recomendadas, latencia o throughput. Se recomienda consultar el repositorio de MLINDEX para más detalles.
+- VRAM estimada: no disponible; los componentes son bosques aleatorios, un TreeEnsemble y redes ABNN cuantizadas en ONNX, por lo que la inferencia es ligera y probablemente ejecutable en CPU.
+- GPU recomendadas: no se especifican; no se requiere GPU de forma explícita en la información disponible.
+- GPU de consumo: previsiblemente sí, dado el tamaño del repositorio (472 MB) y la naturaleza de los modelos, aunque no se confirma en la documentación.
+- Opciones de despliegue: ONNX Runtime para los componentes `abnn/` y `ranker_1/model.onnx`; el paquete `mlindex` (pip) con `mlindex.download_models` para la descarga automatizada; `snapshot_download` de huggingface_hub para obtener el repositorio directamente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos similares en la misma categoría (indexación de difracción de polvo con ML). Por tanto, no se puede realizar una comparativa.
+No disponible. La información proporcionada no incluye modelos comparables de indexación de difracción de polvo basados en aprendizaje automático.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje; no debe usarse para tareas de NLP.
-- La información sobre el entrenamiento y los datos utilizados no está disponible, por lo que no se pueden evaluar sesgos o riesgos de alucinación (no aplica).
-- La licencia MIT permite uso comercial, pero se debe atribuir la autoría según los términos de la licencia.
-- El modelo está diseñado específicamente para la indexación de difracción de polvo; su uso fuera de este dominio no es apropiado.
-- No se proporcionan garantías de rendimiento; se recomienda validar en casos de uso específicos.
+- Ámbito restringido: no es un modelo de propósito general; solo resuelve indexación de patrones de difracción de polvo.
+- Dependencia de versión: cada release de mlindex fija una revisión concreta del repositorio, y las revisiones no son intercambiables (v2 requiere un mlindex que busque `abnn/`; v3 añade el ranker sin cambiar nada más).
+- Sin ranker, la calidad del ordenamiento depende únicamente de la figura de mérito M_sym, con el riesgo de priorizar candidatos incorrectos.
+- La calibración isotónica y la tabla de frecuencias de grupos de extinción están ajustadas a las estructuras conocidas incluidas en el entrenamiento; su validez fuera de esa distribución no está documentada.
+- No se publican datos sobre sesgos, tasas de alucinación (candidatos plausibles pero incorrectos) ni límites de aplicabilidad por tipo de muestra.
+- Licencia MIT: permite uso comercial y modificación, pero no se detallan obligaciones de atribución más allá de las habituales de la licencia.
+- No se especifican requisitos de calidad mínima de los datos de entrada (resolución, número de picos, ruido) para garantizar resultados fiables.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/dwmoreau/mlindex-models
-- Repositorio GitHub de MLINDEX: https://github.com/dwmoreau/MLI
-
-No hay otros enlaces (papers, blogs, demos) en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/dwmoreau/mlindex-models
+- Repositorio del programa MLINDEX: https://github.com/dwmoreau/MLI

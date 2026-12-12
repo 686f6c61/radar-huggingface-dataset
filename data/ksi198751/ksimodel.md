@@ -2,11 +2,11 @@
 
 ## Resumen
 
-KsiModel es un modelo publicado en Hugging Face por el usuario ksi198751 bajo licencia GPL. La model card disponible es practicamente vacia: se limita a declarar la licencia GPL y no incluye informacion sobre arquitectura, parametros, datos de entrenamiento ni capacidades. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) y fue creado y actualizado en la misma fecha (12 de noviembre de 2026), lo que sugiere una publicacion inicial sin documentacion asociada.
+KsiModel es un modelo publicado en Hugging Face por el usuario ksi198751 bajo licencia GPL. La model card asociada no contiene ninguna descripcion tecnica: se limita a declarar la licencia, sin informacion sobre arquitectura, tamano de parametros, datos de entrenamiento ni capacidades. El repositorio ocupa 31,1 GB, un tamano que sugiere pesos en precision completa o media para un modelo de varios miles de millones de parametros, aunque no es posible confirmar la cifra exacta sin inspeccionar los ficheros de pesos.
 
-No es posible determinar que problema resuelve, que arquitectura emplea ni que tamano tiene. La ausencia de pipeline declarado en Hugging Face impide saber si se trata de un modelo de generacion de texto, de vision, de embeddings u otra modalidad. Cualquier evaluacion tecnica requeriria inspeccionar directamente los archivos del repositorio, que no se han proporcionado.
+No se dispone de datos sobre el pipeline declarado, los idiomas soportados ni el contexto maximo. El modelo se creo el 12 de noviembre de 2026 y se actualizo el 20 de noviembre de 2026, y en el momento de redactar esta ficha acumula cero descargas y cero valoraciones, por lo que no existe evidencia publica de uso ni evaluacion por parte de la comunidad.
 
-Esta ficha se limita, por tanto, a documentar los pocos metadatos verificables y a senalar explicitamente que la mayor parte de las especificaciones no estan disponibles. No debe interpretarse ningun apartado como una evaluacion de calidad del modelo.
+Su relevancia actual es, por tanto, muy limitada: se trata de un artefacto sin documentacion que un desarrollador no puede evaluar de forma responsable sin descargar y auditar los pesos directamente. Esta ficha recoge unicamente lo verificable y marca de forma explicita todo aquello que no esta disponible.
 
 ## Especificaciones tecnicas
 
@@ -19,32 +19,33 @@ Esta ficha se limita, por tanto, a documentar los pocos metadatos verificables y
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | GPL |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (repositorio de 31,1 GB; formato de fichero no documentado) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM, hibrida u otra), ni el volumen o composicion de los datos de entrenamiento, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento extendido.
+La model card no describe la arquitectura del modelo ni el proceso de entrenamiento. No hay informacion sobre si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante, ni sobre el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-El unico dato verificable es la fecha de creacion del repositorio (12 de noviembre de 2026) y la ausencia de actualizaciones posteriores en los metadatos consultados.
+El unico dato objetivo es el tamano del repositorio, 31,1 GB. A modo de referencia, ese volumen es compatible con pesos en bfloat16 de un modelo del orden de 15 000 millones de parametros, o con pesos en float32 de un modelo de unos 7500 millones, pero esta estimacion es especulativa y no debe tomarse como un dato tecnico del modelo. Tampoco se documenta ninguna innovacion de inferencia como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre vision, audio, thinking mode ni otras capacidades especiales.
+- No se documenta ninguna capacidad en la model card.
+- No hay evidencia publica de generacion de texto, razonamiento, codigo o matematicas.
+- No se confirma soporte de tool calling ni function calling.
+- No se confirma soporte de agentes ni de razonamiento multi-paso.
+- No se confirma capacidad multilingue ni se listan idiomas.
+- No se confirma soporte de vision, audio ni etiquetas think.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre la modalidad, el tamano y las capacidades del modelo. A modo de orientacion general, cualquier evaluacion practica deberia comenzar por:
+No es posible recomendar casos de uso concretos sin documentacion tecnica ni evaluaciones publicas. Cualquier aplicacion en produccion requeriria primero una auditoria del repositorio y una bateria de pruebas propia. A continuacion se indican escenarios que un desarrollador podria plantearse solo despues de esa validacion previa:
 
-- Inspeccion del repositorio: revisar los archivos de pesos, tokenizer y configuracion para determinar arquitectura y parametros antes de plantear cualquier despliegue.
-- Prueba de humo en local: cargar el modelo con la libreria adecuada (transformers, llama.cpp u otra, segun el formato de pesos encontrado) y verificar que genera salidas coherentes.
-- Evaluacion de modalidad: confirmar si el pipeline es de texto, vision u otro, dado que Hugging Face no lo declara.
-- Verificacion de licencia: confirmar con el autor el alcance exacto de la GPL aplicada antes de cualquier uso en producto.
-- Analisis de tokenizer: determinar los idiomas efectivamente cubiertos a partir del vocabulario del tokenizer.
-- Medición de requisitos: estimar VRAM y latencia una vez conocido el numero de parametros y el formato de pesos.
+- Evaluacion interna de calidad: descargar los pesos, identificar la arquitectura a partir de los ficheros y ejecutar pruebas de generacion de texto para caracterizar el modelo antes de cualquier uso.
+- Experimentacion academica con licencia GPL: estudiar el comportamiento del modelo en tareas controladas, asumiendo las obligaciones de copyleft que impone la GPL.
+- Pruebas de inferencia local: convertir los pesos a un formato cuantizado (por ejemplo GGUF) y medir requisitos de memoria y latencia reales en hardware propio.
+- Analisis de sesgos y seguridad: someter el modelo a baterias de prompts para detectar sesgos y tasas de alucinacion, dado que no existe ninguna evaluacion publicada.
+- Fines educativos: usar el repositorio como ejemplo de publicacion de modelos sin documentacion y de los riesgos que ello conlleva.
+- Prototipado aislado y no comercial: integrar el modelo en un entorno de pruebas cerrado, sin exposicion a usuarios finales, hasta disponer de datos de calidad verificados.
 
 ## Benchmarks y rendimiento
 
@@ -52,24 +53,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, desconocido).
+- VRAM estimada para inferencia: no disponible; depende de la arquitectura y del numero de parametros, que no se documentan.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; dependeria del formato de pesos (safetensors, GGUF u otro), que no se ha documentado.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada. El repositorio de 31,1 GB no cabe en GPUs de consumo con 8-16 GB de VRAM sin cuantizacion, y no se documentan conversiones disponibles.
+- Opciones de despliegue: no documentadas. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de arquitectura, parametros ni rendimiento no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+No disponible. Sin conocer la arquitectura, el numero de parametros ni la licencia efectiva de uso, no es posible establecer una comparacion rigurosa con alternativas de la misma categoria.
+
+| Modelo | Parametros | Contexto | Licencia | Documentacion |
+|---|---|---|---|---|
+| KsiModel | no disponible | no disponible | GPL | Practicamente inexistente |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card no aporta informacion tecnica, lo que impide evaluar idoneidad para produccion.
-- Licencia GPL: implica obligaciones de copyleft; cualquier distribucion de software derivado puede requerir liberar el codigo bajo la misma licencia. Conviene verificar la version concreta de la GPL y su compatibilidad con el caso de uso previsto.
-- Sin senales de uso comunitario: 0 descargas y 0 likes reducen la probabilidad de que existan informes independientes sobre sesgos, alucinaciones o robustez.
-- Riesgo de sesgo y alucinacion: no evaluable sin datos de entrenamiento ni pruebas.
-- Idiomas: no declarados; no debe asumirse soporte de castellano ni de ningun otro idioma.
-- Estado del repositorio: creado y actualizado en la misma fecha, sin evidencia de mantenimiento posterior.
+- Ausencia total de documentacion: no se puede verificar arquitectura, tamano ni proceso de entrenamiento.
+- Riesgo de alucinacion y de comportamiento impredecible: sin evaluaciones publicas no hay forma de estimar la calidad de las respuestas.
+- Sesgos desconocidos: no se documenta la composicion del dataset ni filtros de seguridad.
+- Idiomas y contexto no confirmados: no se puede garantizar el rendimiento en castellano ni en conversaciones de contexto largo.
+- Licencia GPL: impone obligaciones de copyleft. Integrar el modelo en un producto propietario puede obligar a liberar el codigo derivado; conviene revisar la compatibilidad con el modelo de negocio antes de cualquier uso comercial.
+- Cero descargas y cero valoraciones: no existe evidencia de que el modelo funcione correctamente ni de que los pesos esten completos.
+- Fecha de creacion futura respecto a la mayoria de referencias publicas: conviene verificar la procedencia y la integridad de los ficheros antes de ejecutarlos.
+- Recomendacion: auditar los pesos y ejecutar pruebas propias antes de cualquier despliegue en produccion.
 
 ## Enlaces
 

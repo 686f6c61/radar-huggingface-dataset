@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "polluvl/MamayLM-4B-ua-school-math-lora",
+  "slug": "polluvl-mamaylm-4b-ua-school-math-lora",
+  "author": "polluvl",
+  "url": "https://huggingface.co/polluvl/MamayLM-4B-ua-school-math-lora",
+  "created_at": "2026-12-12T11:16:52.000Z",
+  "updated_at": "2026-12-12T11:16:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "unsloth",
+    "math",
+    "ukrainian",
+    "gemma3",
+    "uk",
+    "base_model:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "base_model:adapter:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 157354353,
+  "storage_human": "157 MB",
+  "context_length": null,
+  "base_model": "INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

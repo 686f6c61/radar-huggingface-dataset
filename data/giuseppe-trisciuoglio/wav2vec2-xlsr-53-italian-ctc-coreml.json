@@ -45,19 +45,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "WAV2VEC2_XLSR53 — Torchaudio 2.11 documentation",
-      "url": "https://docs.pytorch.org/audio/stable/generated/torchaudio.pipelines.WAV2VEC2_XLSR53.html",
-      "snippet": "WAV2VEC2_XLSR53 ¶ torchaudio.pipelines.WAV2VEC2_XLSR53 ¶ Wav2vec 2.0 model (“base” architecture), pre-trained on 56,000 hours of unlabeled audio from multiple datasets ( Multilingual LibriSpeech [Pratap et al., 2020], CommonVoice [Ardila et al., 2020] and BABEL [Gales et al., 2014]), not fine-tuned."
-    },
-    {
-      "title": "WAV2VEC2_XLSR53 — Torchaudio 2.3.0 documentation",
-      "url": "https://docs.pytorch.org/audio/2.3/generated/torchaudio.pipelines.WAV2VEC2_XLSR53.html",
-      "snippet": "Wav2vec 2.0 model (“base” architecture), pre-trained on 56,000 hours of unlabeled audio from multiple datasets ( Multilingual LibriSpeech[Pratap et al., 2020], CommonVoice[Ardila et al., 2020] and BABEL[Gales et al., 2014]), not fine-tuned."
-    },
-    {
       "title": "Giuseppe - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Giuseppe",
-      "snippet": "Giuseppe is the Italian form of the given name Joseph, from Latin Iōsēphus from Ancient Greek Ἰωσήφ (Iōsḗph), from Hebrew יוסף. …"
+      "snippet": "Giuseppe is the Italian form of the given name Joseph, from Latin Iōsēphus from Ancient Greek Ἰωσήφ (Iōsḗph), from Hebrew יוסף. …Read more"
     }
   ]
 }

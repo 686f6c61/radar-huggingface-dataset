@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-125B-A6B-Qwen3.8-Unslop-v3",
   "created_at": "2026-11-28T09:08:43.000Z",
-  "updated_at": "2026-12-09T09:39:30.000Z",
+  "updated_at": "2026-12-11T10:41:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -49,7 +49,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 3328,
+  "downloads_30d": 3333,
   "trending_score": 0,
   "parameters": 179999981459,
   "parameters_human": "180.00B",

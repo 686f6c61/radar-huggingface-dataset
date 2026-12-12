@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "hyunlp-evateam3/20261101_healthbench_online_qwen3-4b_impl-ruscarl_s1 ...",
-      "url": "https://huggingface.co/hyunlp-evateam3/20261101_healthbench_online_qwen3-4b_impl-ruscarl_s1",
-      "snippet": "hyunlp-evateam3 / 20261101_healthbench_online_qwen3-4b_impl-ruscarl_s1 Like 1 Follow [HYU_NLP] EVA Team3 1 Text Generation Transformers Safetensors reinforcement-learning online-rubrics healthbench Model card FilesFiles and versions xet Community Deploy Copy to bucket Use this model"
-    }
-  ]
+  "sources": []
 }

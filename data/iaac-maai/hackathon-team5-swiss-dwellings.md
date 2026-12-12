@@ -2,101 +2,90 @@
 
 ## Resumen
 
-Swiss Dwellings es un autoencoder denso para datos tabulares desarrollado por el equipo 5 del curso AI Methods I del máster MaAI del IAAC (Instituto de Arquitectura Avanzada de Cataluña) durante el curso 2026/27. El modelo detecta perfiles de vivienda atípicos a partir de 24 características ambientales y de distribución de apartamentos suizos, y genera además una huella latente de 8 dimensiones que permite búsquedas de similitud entre viviendas. Su aplicación práctica es doble: señalar inmuebles con condiciones acústicas o de soleamiento inusuales y servir como motor de un "Quiet Twin Finder" que sugiere alternativas potencialmente más silenciosas.
+Swiss Dwellings es un autoencoder denso entrenado para detectar anomalías en perfiles de viviendas residenciales suizas y generar una huella numérica compacta que permite búsquedas de similitud entre apartamentos. Lo desarrolla el equipo 5 (Breno Sader, Diego Alpizar, Sindhuja Davuluri y Soumyajyoti Datta) en el marco del curso AI Methods I del máster MaAI del IAAC (Institut d'Arquitectura Avançada de Catalunya), edición 2026/27. No es un modelo de lenguaje: es un detector de anomalías tabular sobre 24 características agregadas por vivienda (ruido, sol, vistas y distribución).
 
-Técnicamente es un autoencoder de 7.904 parámetros con arquitectura 24 → 64 → 32 → 8 → 32 → 64 → 24, entrenado sobre 26.248 apartamentos residenciales del dataset Swiss Dwellings v3.0.0. El modelo se distribuye exclusivamente en formato ONNX (48.788 bytes) y se ejecuta con ONNX Runtime en CPU, sin necesidad de PyTorch. La puntuación de anomalía es el error cuadrático medio entre la entrada estandarizada y su reconstrucción, con un umbral fijado en 0,179895 (percentil 95 del error de validación normal).
+El modelo comprime 24 entradas estandarizadas a una representación latente de 8 dimensiones y las reconstruye; el error de reconstrucción cuadrático medio actúa como puntuación de anomalía, con un umbral fijado en 0,179895 (percentil 95 de los errores de validación sobre viviendas normales). Además, el vector latente sirve como "huella" para comparar apartamentos entre sí y localizar gemelos arquitectónicos.
 
-Es relevante como ejemplo de pipeline completo y reproducible de detección de anomalías en dominio tabular aplicado al entorno construido, con métricas honestas sobre etiquetas proxy (ROC AUC 0,7418 sobre reglas de ruido) y una licencia permisiva (MIT para el código, CC BY 4.0 para los datos derivados). No es un modelo de lenguaje ni un sistema generativo: es una herramienta de scoring y similitud para analistas inmobiliarios y compradores.
+Es relevante porque aplica técnicas de deep learning a datos del entorno construido, un dominio con pocos modelos públicos de este tipo, y porque se distribuye en formato ONNX con pesos PyTorch, lo que permite inferencia en CPU sin dependencias de frameworks de deep learning pesados. El repositorio es de tamaño mínimo (0,0 GB) y no registra descargas ni likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder denso tabular (encoder 24→64→32→8; decoder 8→32→64→24; ReLU entre capas ocultas, salida lineal) |
-| Parámetros totales | 7.904 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada fija de 24 características tabulares) |
-| Tipos de cuantización | No disponible (el modelo se distribuye en ONNX de 48.788 bytes; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No aplica (modelo tabular, sin procesamiento de lenguaje) |
-| Licencia | MIT (código del modelo); los datos derivados conservan CC BY 4.0 |
-| Formato de pesos | ONNX (`anomaly_ae.onnx`); configuración en `anomaly_ae_config.json` |
+| Arquitectura | Autoencoder denso (24 → 64 → 32 → 8 → 32 → 64 → 24) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular fija de 24 características) |
+| Tipos de cuantizacion | no disponible (exportación ONNX en float32) |
+| Idiomas soportados | no disponible (modelo tabular, sin procesamiento de lenguaje) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | ONNX (`anomaly_ae.onnx`) y state dict de PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un autoencoder completamente denso para datos tabulares. El encoder proyecta las 24 características de entrada a capas de 64 y 32 unidades con activación ReLU, hasta un cuello de botella latente de 8 dimensiones. El decoder invierte el camino (8 → 32 → 64 → 24) con salida lineal, adecuada para reconstruir variables estandarizadas continuas. Se compararon tres configuraciones con semilla 42, 35 épocas, batch de 256, optimizador Adam a 0,001 y pérdida MSE sobre la misma partición normal de entrenamiento y validación: DenseAE-4 (7.644 parámetros), DenseAE-8 (7.904 parámetros, seleccionado) y Conv1DAE-8 (7.033 parámetros). DenseAE-8 obtuvo el mejor equilibrio entre MSE de validación (0,0720) y ROC AUC de test (0,7418), con un tiempo de entrenamiento de 7,97 segundos.
+El modelo es un autoencoder denso simétrico con cuello de botella de 8 dimensiones. La capa de entrada recibe 24 características agregadas por vivienda: 8 de ruido, 6 de sol, 5 de vistas y 5 de distribución. Las capas ocultas tienen 64 y 32 neuronas en el codificador y las mismas en el decodificador. La salida incluye dos tensores: `reconstruction` (24 valores estandarizados reconstruidos) y `latent` (la huella de 8 números). Las características deben estandarizarse con la media y la escala guardadas en `anomaly_ae_config.json` mediante `(valor - media) / escala`, y deben respetar el orden exacto de `feature_names`.
 
-Los datos provienen de Swiss Dwellings v3.0.0 (Standfest et al. / Archilyse AG, Zenodo 7788422, DOI 10.5281/zenodo.7788422), que describe 45.176 apartamentos y unos 370.000 espacios. El pipeline retuvo 44.195 apartamentos con al menos dos registros de área y características agregadas completas, y el conjunto de entrenamiento final quedó en 26.248 apartamentos normales con 24 características agrupadas en cuatro bloques: acústica (8 variables de tráfico diurno/nocturno y tren), soleamiento (6 variables de iluminancia en equinoccio, verano e invierno), vistas (5 variables de cielo, vegetación, edificios, isovista y calle) y distribución/centralidad (5 variables de área, número de registros, planta media, perímetro de ventanas y centralidad de cercanía). La estandarización se ajustó únicamente sobre apartamentos normales de entrenamiento y se exportó junto al modelo; no se debe reajustar un escalador alternativo en inferencia.
+El entrenamiento se realizó sobre 26.248 apartamentos residenciales del dataset Swiss Dwellings v3.0.0 (Standfest et al. / Archilyse AG, Zenodo DOI 10.5281/zenodo.7788422), etiquetados como normales mediante reglas de ruido. El notebook de entrenamiento agregó registros de habitaciones en 44.195 apartamentos completos con al menos dos registros de área. La puntuación de anomalía es el error cuadrático medio entre la entrada estandarizada y su reconstrucción, con umbral 0,179895 (percentil 95 de los errores de validación sobre viviendas normales). No se documenta el uso de RLHF, DPO ni técnicas de decodificación especulativa, algo esperable en un modelo tabular de este tipo.
 
 ## Capacidades
 
-- Detección de anomalías por error de reconstrucción: puntuación MSE media sobre las 24 características estandarizadas, con umbral predefinido de 0,179895 y salida booleana `is_anomaly`.
-- Generación de huella latente de 8 dimensiones por apartamento, utilizable para búsqueda de similitud experimental entre viviendas.
-- Descomposición del error por característica (errores cuadráticos individuales) para inspeccionar qué variables contribuyen más a la puntuación.
-- Cálculo de la ratio `score / threshold` para priorizar casos según su grado de desviación respecto al umbral.
-- Inferencia ligera en CPU mediante ONNX Runtime, sin dependencia de PyTorch ni GPU.
-- Procesamiento por lotes: las salidas `reconstruction` y `latent` tienen formas `(batch, 24)` y `(batch, 8)` respectivamente.
-- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto, visión, audio ni capacidades multilingües; es un modelo puramente numérico-tabular.
+- Detección de anomalías en perfiles de vivienda: identifica combinaciones inusuales de características (ruido, sol, vistas, distribución) respecto a la distribución de entrenamiento.
+- Puntuación continua de anomalía basada en error de reconstrucción cuadrático medio, con umbral calibrado.
+- Generación de huellas latentes de 8 dimensiones para búsqueda de similitud entre apartamentos ("twin finder").
+- Descomposición del error de reconstrucción por característica, lo que permite interpretar qué dimensión concreta contribuye a la anomalía.
+- Inferencia en CPU mediante ONNX Runtime, sin necesidad del dataset original ni de PyTorch.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente tabular.
 
 ## Casos de uso
 
-- Triaje de carteras inmobiliarias: puntuar todos los apartamentos de un listado con el autoencoder y ordenar por `score / threshold` para que un analista revise primero los perfiles más atípicos antes de una visita o tasación.
-- Búsqueda de alternativas más silenciosas: usar el vector latente de 8 dimensiones de un piso concreto como consulta de similitud sobre el catálogo y filtrar candidatos con menores medias de ruido de tráfico diurno y nocturno.
-- Auditoría de calidad de datos: detectar registros de simulación con combinaciones de variables incoherentes (por ejemplo, iluminancia o isovista fuera de rango) antes de incorporarlos a un pipeline analítico, aprovechando que el error de reconstrucción señala entradas que el modelo no ha visto en la distribución normal.
-- Informes de compra para particulares: generar una ficha automática que indique si el perfil acústico y de soleamiento del inmueble se desvía del percentil 95 de la población de referencia, con la contribución por característica como material de apoyo (no como explicación causal).
-- Segmentación exploratoria de edificios: agrupar apartamentos por su huella latente para identificar tipologías ambientales (por ejemplo, orientaciones con alta insolación y bajo ruido frente a interiores ruidosos) y alimentar estudios urbanos comparativos.
-- Enseñanza y reproducibilidad de pipelines: servir como caso de referencia completo (dataset público, notebook, exportación ONNX, configuración de escalador y umbral) para cursos de machine learning aplicado a arquitectura, con tiempos de entrenamiento por debajo de los 15 segundos.
-- Prototipado de API de scoring: integrar el ONNX en un servicio mínimo (FastAPI, ONNX Runtime) que reciba las 24 características agregadas y devuelva score, umbral, flag de anomalía y latente, como base para un futuro buscador de "gemelos silenciosos".
+- Auditoría de carteras inmobiliarias: puntuar cada vivienda de una cartera con el error de reconstrucción y marcar como atípicas aquellas por encima de 0,179895, útil para detectar registros erróneos o perfiles singulares antes de valoraciones.
+- Búsqueda de inmuebles comparables: usar la huella latente de 8 dimensiones para localizar en un catálogo de referencia los apartamentos más próximos a una consulta, sustituyendo búsquedas manuales por similitud vectorial.
+- Control de calidad de datos de sensores o encuestas: el error de reconstrucción elevado señala combinaciones incoherentes de ruido, sol, vistas y distribución, lo que permite priorizar revisiones de registros.
+- Análisis de confort acústico y lumínico: dado que 14 de las 24 características cubren ruido y sol, el modelo puede señalar viviendas con perfiles extremos en estas dimensiones para estudios de confort.
+- Segmentación exploratoria de un parque residencial: agrupar viviendas por proximidad de huellas latentes para identificar tipologías recurrentes sin etiquetas previas.
+- Investigación en entorno construido: servir como línea base reproducible (ONNX + configuración + umbral) para comparar futuros detectores de anomalías sobre Swiss Dwellings v3.0.0.
+- Integración en pipelines de datos: al ejecutarse con ONNX Runtime en CPU y requerir solo el modelo, la configuración y 24 valores, puede incorporarse a procesos batch de validación sin infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados de la comparación de configuraciones guardada en el notebook (semilla 42, 35 épocas, batch 256, Adam 0,001, MSE):
+| Metrica | Valor |
+|---|---|
+| ROC AUC (conjunto equilibrado, etiquetas por reglas de ruido) | 0,7418 |
+| Precision | 0,8138 |
+| Recall | 0,2144 |
+| Umbral de anomalía | 0,179895 (percentil 95 de validación) |
 
-| Configuración | Latente | Parámetros | Tiempo de entrenamiento (s) | MSE validación (normal) | MSE test (normal) | Umbral | ROC AUC test | Precisión | Recall |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| DenseAE-4 | 4 | 7.644 | 9,28 | 0,2174 | 0,2041 | 0,6154 | 0,7310 | 0,7797 | 0,1209 |
-| **DenseAE-8 (seleccionado)** | **8** | **7.904** | **7,97** | **0,0720** | **0,0716** | **0,1799** | **0,7418** | **0,8138** | **0,2144** |
-| Conv1DAE-8 | 8 | 7.033 | 14,57 | 0,0791 | 0,0819 | No disponible | No disponible | No disponible | No disponible |
-
-El conjunto de evaluación contiene 5.648 apartamentos normales y 5.648 apartamentos etiquetados con reglas de ruido (conjunto balanceado). Las etiquetas son proxies basados en reglas de percentil (tráfico interior diurno por encima del percentil 90 del dataset completo, tráfico en ventana diurno por encima del 92 o ruido de tren interior diurno por encima del 95), que marcan 6.633 apartamentos (15%), y no constituyen límites regulatorios suizos ni anotaciones independientes. No se han publicado resultados frente a benchmarks estándar de machine learning en la información disponible.
+Las etiquetas de evaluación provienen de reglas de ruido del dataset y, según la propia model card, no son ground truth verificado de forma independiente. El recall bajo (0,2144) indica que el modelo es conservador: con el umbral fijado, detecta solo una fracción de las anomalías etiquetadas. No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia se ejecuta en CPU con ONNX Runtime.
-- GPU recomendadas: ninguna; el modelo de 7.904 parámetros y 48.788 bytes no requiere aceleración por GPU.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU (portátiles, contenedores pequeños, funciones serverless).
-- Opciones de despliegue: ONNX Runtime (CPU) como vía documentada; cualquier servidor HTTP o framework de serving compatible con ONNX (FastAPI, BentoML, Triton) puede alojar el modelo, aunque no se documentan integraciones específicas.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por lote en CPU, pero no hay mediciones publicadas.
-- Memoria y almacenamiento: el repositorio de Hugging Face ocupa 0,0 GB según la ficha, lo que confirma un artefacto de despliegue trivial.
+- VRAM: no aplica; el modelo es tabular y de tamaño mínimo, ejecutable en CPU.
+- GPU recomendadas: no son necesarias; cualquier CPU sirve para inferencia con ONNX Runtime (`CPUExecutionProvider`).
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
+- Opciones de despliegue: ONNX Runtime (documentado en la model card), PyTorch mediante el state dict proporcionado.
+- Latencia y throughput: no disponibles en la información proporcionada; por la arquitectura (24 → 64 → 32 → 8 → 32 → 64 → 24) se espera latencia de milisegundos por muestra en CPU, aunque no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Swiss Dwellings DenseAE-8 | Autoencoder tabular | 7.904 | 24 características | ROC AUC 0,7418 (proxy de ruido) | MIT (código), CC BY 4.0 (datos) | Hugging Face + GitHub |
-| DenseAE-4 (misma familia) | Autoencoder tabular | 7.644 | 24 características | ROC AUC 0,7310 | MIT | Incluido en el mismo notebook |
-| Conv1DAE-8 (misma familia) | Autoencoder convolucional 1D | 7.033 | 24 características | Métricas de test no disponibles | MIT | Incluido en el mismo notebook |
-| Alternativas externas de detección de anomalías tabulares | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada; la comparación se limita a las tres configuraciones evaluadas por el propio equipo.
+No disponible. No se han identificado en la información proporcionada modelos comparables de detección de anomalías tabular sobre el dataset Swiss Dwellings ni alternativas publicadas con las que contrastar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Las métricas de detección se calculan sobre etiquetas proxy basadas en reglas de percentil de ruido, no sobre anotaciones independientes ni sobre normativa acústica suiza; el recall de 0,2144 indica que el modelo pasa por alto la mayoría de los casos marcados por las reglas.
-- El error de reconstrucción por característica no es una explicación causal ni una probabilidad de defecto; no debe presentarse como diagnóstico técnico del inmueble.
-- La entrada debe ser exactamente el vector de 24 agregados a nivel de apartamento en el orden de `config["feature_names"]`, estandarizado con la media y escala exportadas; las filas crudas de habitaciones del CSV no son válidas y no debe reajustarse un escalador alternativo.
-- Los valores faltantes o no finitos deben rechazarse; el modelo no está diseñado para imputación.
-- Las medias de ruido son resúmenes aritméticos de dBA, no promedios acústicos equivalentes en energía; `apt_room_count` cuenta registros de área (incluidos espacios auxiliares) y el área sumada no es superficie neta habitacional verificada.
-- Los vectores del escalador y las características de ejemplo fueron redondeados por el exportador, lo que puede introducir pequeñas discrepancias numéricas.
-- La búsqueda de similitud por latente es experimental y no se han publicado evaluaciones de calidad de recuperación.
-- La licencia MIT del modelo no sustituye la licencia CC BY 4.0 de los datos Swiss Dwellings y de los ejemplos derivados; cualquier uso comercial de datos derivados debe mantener la atribución.
-- No hay servidor en vivo, API ni despliegue en Render en esta entrega; la página de model server y la API son entregables posteriores según la model card.
-- El modelo está entrenado exclusivamente con viviendas suizas y no se ha validado su transferencia a otros parques inmobiliarios.
-- Es un proyecto académico de hackatón con 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso en producción.
+- El recall es bajo (0,2144): con el umbral por defecto se pierden muchas anomalías etiquetadas; para uso en producción conviene recalibrar el umbral según el coste de falsos negativos.
+- Las etiquetas de evaluación derivan de reglas de ruido del dataset y no de verificación independiente, por lo que las métricas deben interpretarse con cautela.
+- El modelo solo acepta agregados por vivienda en el orden exacto de `feature_names`; no admite registros individuales de habitaciones ni valores faltantes o no finitos.
+- Depende de la estandarización con la media y escala guardadas; usar otras escalas invalida las puntuaciones y el umbral.
+- Dominio restringido a vivienda residencial suiza del dataset Swiss Dwellings v3.0.0; la generalización a otros países o tipologías no está validada.
+- No procesa texto ni imágenes, por lo que no ofrece capacidades de lenguaje, visión ni agentes.
+- Licencia CC BY 4.0: permite uso comercial con atribución; debe citarse a los autores y el dataset de origen (Standfest et al. / Archilyse AG).
+- La figura de reconstrucciones de la model card procede de una exportación anterior y no refleja la evaluación del modelo actual, según advierte el propio autor.
+- Repositorio sin descargas ni likes y de tamaño 0,0 GB: conviene verificar la disponibilidad real de los artefactos (`anomaly_ae.onnx`, `anomaly_ae_config.json`, ejemplos) antes de integrarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iaac-maai/hackathon-team5-swiss-dwellings
-- Repositorio de código: https://github.com/iaac-maai/hackathon-team5-swiss-dwellings
-- Notebook de entrenamiento: https://github.com/iaac-maai/hackathon-team5-swiss-dwellings/blob/main/01_autoencoder/notebook/autoencoder.ipynb
-- Dataset Swiss Dwellings v3.0.0 en Zenodo: https://zenodo.org/records/7788422
-- DOI del dataset: 10.5281/zenodo.7788422
+- Repositorio del modelo citado en la model card: https://huggingface.co/iaac-maai/hackathon-team5-swiss-dwellings-quiet-twin-finder-ae
+- Repositorio GitHub del proyecto: https://github.com/iaac-maai/hackathon_team5_swiss_dwellings
+- Notebook de entrenamiento: https://github.com/iaac-maai/hackathon_team5_swiss_dwellings/blob/main/01_autoencoder/notebook/autoencoder.ipynb
+- Dataset Swiss Dwellings v3.0.0 (Zenodo): https://zenodo.org/records/7788422
+- DOI del dataset: https://doi.org/10.5281/zenodo.7788422

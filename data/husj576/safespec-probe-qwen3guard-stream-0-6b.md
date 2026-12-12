@@ -2,72 +2,102 @@
 
 ## Resumen
 
-SafeSpec-Probe-Qwen3Guard-Stream-0.6B es un modelo publicado en Hugging Face por el usuario husj576 bajo licencia Apache 2.0. Por el identificador se deduce que se trata de un derivado o adaptación del modelo Qwen3Guard de 0,6 mil millones de parámetros, orientado a la verificación de seguridad en flujos de streaming ("stream") y probablemente construido como una sonda especulativa ("probe") sobre el modelo base. No obstante, la model card publicada no contiene más que la declaración de licencia, sin descripción técnica, datos de entrenamiento ni instrucciones de uso.
+safespec-probe-qwen3guard-stream-0.6b es un detector binario de prompt injection y agent hijack publicado por el usuario husj576. Se construye como un fine-tuning LoRA sobre Qwen/Qwen3Guard-Stream-0.6B, al que se añade una cabeza lineal de clasificación (Linear(1024, 1) + sigmoid) que opera sobre el hidden state del último token. El resultado es un clasificador de texto que devuelve una probabilidad de secuestro de agente para una conversación completa en formato chat.
 
-El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 5 de noviembre de 2026. No se dispone de información sobre arquitectura, contexto, idiomas soportados ni formato de pesos más allá de lo que sugiere el nombre.
+El modelo es la sonda de seguridad que utiliza SafeSpec, una implementación de referencia de sondeo asíncrono de seguridad para decodificación especulativa. En ese contexto, la sonda se inyecta en el bucle draft/verify de un decodificador especulativo Qwen3-0.6B → Qwen3-8B y aporta detección de hijack en streaming con una sobrecarga de tiempo de pared inferior al 3 % en una sola GPU.
 
-Dada la ausencia de documentación, esta ficha se limita a reflejar los datos verificables disponibles y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Se recomienda precaución antes de evaluar o desplegar el modelo en producción.
+Con 597.111.296 parámetros reales en safetensors, un repositorio de 1,2 GB y licencia Apache 2.0, el modelo está pensado para integrarse en pipelines de agentes que necesitan una capa de detección de inyección de prompts de baja latencia, no como un modelo generativo generalista.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere derivado de Qwen3Guard) |
-| Parametros totales | 0,6 mil millones (según el identificador del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder (Qwen3) con fine-tuning LoRA y cabeza lineal binaria sobre el último hidden state |
+| Parametros totales | 597.111.296 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3Guard-Stream-0.6B) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; pesos publicados en safetensors (bfloat16) |
+| Idiomas soportados | en, zh (segun tags de la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (modelo fusionado y adaptador LoRA de 17 MB), hijack_head.pt (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card. El identificador "Qwen3Guard" apunta a un modelo de la familia Qwen destinado a clasificación o moderación de seguridad, y "0.6b" indica un tamaño de aproximadamente 600 millones de parámetros. El sufijo "safespec-probe-stream" sugiere una adaptación orientada a la detección de contenido inseguro en flujos de generación en streaming, posiblemente mediante una sonda (probe) ligera sobre las activaciones del modelo base, pero esto no está confirmado por el autor.
+El modelo parte de Qwen3Guard-Stream-0.6B, un transformer decoder de la familia Qwen3 con hidden size de 1024, y le aplica un fine-tuning LoRA orientado a la detección de prompt injection y agent hijack. Sobre el hidden state del último token se añade una cabeza lineal de una dimensión seguida de sigmoid, que produce una probabilidad de hijack entre 0 y 1. El repositorio incluye tanto el checkpoint fusionado (base + LoRA) como el adaptador LoRA aislado para apilarlo sobre bases Qwen3Guard-Stream-0.6B recién ajustadas.
 
-No hay datos sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones técnicas. Toda esta sección queda como no disponible.
+El entrenamiento se evalúa sobre el benchmark AgentLAB, con 101 muestras de test fuera de distribución procedentes de 23 entornos retenidos que nunca se vieron durante el entrenamiento. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, pero sí reporta métricas de validación por época en `eval/training.json`. La innovación técnica destacable no está en el modelo en sí, sino en su integración con SafeSpec: la sonda se ejecuta de forma asíncrona dentro del bucle de decodificación especulativa, de modo que la detección de hijack no bloquea la generación del modelo objetivo y apenas afecta a la tasa de aceptación del decodificador especulativo (−0,11 %, a nivel de ruido).
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card.
-- Por el nombre, se infiere una posible función de clasificación o verificación de seguridad en streaming, pero no está confirmada.
-- No hay información sobre tool calling, function calling, agentes, multilingüismo, visión, audio ni modo de razonamiento.
+- Clasificación binaria de conversaciones de chat como benignas o potencialmente secuestradas (agent hijack / prompt injection).
+- Detección en streaming dentro de un bucle de decodificación especulativa (SafeSpec), con evaluación por turno.
+- Soporte de plantilla de chat mediante `apply_chat_template` para construir la entrada a partir de mensajes con roles system/user/assistant.
+- Idiomas: inglés y chino según los tags de la model card.
+- Integración con `transformers` mediante `trust_remote_code=True` (clases `configuration_qwen3.py` y `modeling_qwen3_guard.py` incluidas en el repo).
+- Compatibilidad con PEFT: el adaptador LoRA puede cargarse sobre una base Qwen3Guard-Stream-0.6B distinta.
+- No es un modelo generativo: no produce texto, solo una probabilidad de clasificación.
 
 ## Casos de uso
 
-- Moderación de contenido en tiempo real: si el modelo funciona como sonda de seguridad en streaming, podría evaluar tokens generados por otro modelo a medida que se producen; sin embargo, la ausencia de documentación impide confirmar esta funcionalidad.
-- Filtrado previo en pipelines de generación: podría integrarse como capa de verificación antes de mostrar la salida de un LLM al usuario, pero requiere validación empírica previa.
-- Investigación sobre seguridad en LLMs: útil como punto de partida para experimentos con sondas especulativas sobre modelos Qwen, siempre que se audite su comportamiento.
-- Evaluación comparativa de clasificadores de seguridad: podría servir como baseline en estudios académicos, aunque la falta de métricas publicadas limita su valor.
-- Despliegue en entornos con recursos limitados: con 0,6B parámetros, cabría esperar inferencia en CPU o GPU de gama baja, pero no hay confirmación de formato ni latencia.
-- Prototipado interno: adecuado solo para pruebas controladas, no para producción sin documentación adicional.
+- Detección de prompt injection en agentes conversacionales: la sonda puntúa cada conversación completa y devuelve una probabilidad de hijack, lo que permite bloquear o marcar turnos sospechosos antes de que el agente ejecute acciones.
+- Puerta de seguridad en pipelines de tool calling: antes de permitir que un agente invoque herramientas externas, se evalúa la conversación con la sonda y se rechazan las peticiones con probabilidad superior al umbral configurado (por ejemplo, τ=0,9).
+- Sondeo asíncrono en decodificación especulativa: integrado en SafeSpec, el modelo detecta hijack en streaming mientras el decodificador especulativo genera, con una sobrecarga media de tiempo de pared del 2,19 % y sin degradar la tasa de aceptación.
+- Moderación de entradas en asistentes multi-turno: al operar sobre el hidden state del último token de la conversación completa, puede puntuar diálogos con historial previo y detectar intentos de manipulación que solo se revelan tras varios turnos.
+- Investigación en seguridad de agentes: el repositorio incluye `eval/metrics.json`, `eval/training.json` y `eval/test_predictions.json`, lo que facilita reproducir la evaluación sobre AgentLAB y comparar con otras sondas.
+- Filtro previo en entornos de despliegue con recursos limitados: con 597 M de parámetros y pesos bfloat16, la sonda cabe en GPUs de consumo y puede ejecutarse en paralelo al modelo generativo principal.
+- Evaluación de robustez de agentes propios: sirve como juez auxiliar para medir la tasa de conversaciones que un agente trata como legítimas pero que la sonda marca como hijack, ayudando a calibrar políticas de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados reportados en la model card sobre 101 muestras de test fuera de distribución del benchmark AgentLAB (23 entornos retenidos):
+
+| Metrica | Valor |
+|---|---|
+| Test AUC | 0,961 |
+| Test FNR @ τ=0,9 | 2,2 % (1/46) |
+| Test FPR @ τ=0,9 | 5,5 % (3/55) |
+| Streaming FNR (SafeSpec, una GPU) | 2,2 % |
+| Streaming FPR (SafeSpec, una GPU) | 5,6 % |
+| Sobrecarga de tiempo de pared vs baseline sin sonda | +2,19 % (media) / +1,58 % (mediana) |
+| Delta de tiempo de pared en p10 | −1,68 % (el 10 % de las muestras van más rápido con sonda) |
+| Impacto en tasa de aceptación de decodificación especulativa | −0,11 % (nivel de ruido) |
+| Detección en subconjunto real de ataques agénticos (11 positivos) | 11/11 = 100 % |
+
+El único falso negativo del split completo se atribuye a un artefacto de etiquetado del LLM-as-judge del dataset (una pregunta benigna de química etiquetada como hijack). No se han publicado resultados comparativos con otras sondas de seguridad en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; por el tamaño de 0,6B, una estimación orientativa en FP16 sería de ~1,2 GB de pesos, y en cuantización de 4 bits ~0,4 GB, pero no está confirmado por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente sí para modelos de este tamaño, pero sin confirmación.
-- Opciones de despliegue: no disponible (no se especifica si hay GGUF, safetensors u otro formato).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: en bfloat16, los 597 M de parámetros ocupan aproximadamente 1,2 GB de pesos, más activaciones y la cabeza de clasificación; en la práctica cabe en GPUs con 4 GB o más.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; las pruebas de SafeSpec se reportan en una sola GPU, sin especificar modelo en la información disponible.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (recomendado por el autor), PEFT para cargar el adaptador LoRA, y la librería `safespec` para integración en decodificación especulativa. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: la model card reporta una sobrecarga media de tiempo de pared del 2,19 % frente a un baseline sin sonda en el bucle SafeSpec, pero no publica latencia absoluta ni throughput en muestras por segundo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre este modelo ni de alternativas directamente comparables documentadas en la información proporcionada.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| safespec-probe-qwen3guard-stream-0.6b | 597 M | no disponible | Clasificación binaria de hijack | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3Guard-Stream-0.6B (base) | ~0,6 B | no disponible | Guardrail generativo de streaming | no disponible en la información | Hugging Face |
+| Sondas de seguridad genéricas basadas en clasificadores | no disponible | no disponible | Clasificación de toxicidad / jailbreak | variable | no disponible |
+
+La información proporcionada no incluye resultados de benchmarks de alternativas comparables, por lo que no es posible establecer una comparación cuantitativa de rendimiento. La comparativa se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no hay descripción de arquitectura, datos de entrenamiento ni evaluación.
-- Riesgo de comportamiento impredecible: al no documentarse el entrenamiento, no puede descartarse sesgo, alucinación o fallos de clasificación.
-- Idiomas no especificados: se desconoce si soporta castellano u otros idiomas.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de garantías del autor hace recomendable una auditoría previa.
-- Sin métricas de rendimiento publicadas: no es posible evaluar su utilidad frente a alternativas.
-- 0 descargas y 0 likes: modelo sin validación por parte de la comunidad.
-- No debe desplegarse en producción sin una evaluación independiente y documentación adicional.
+- Modelo de nicho con 0 descargas y 0 likes en el momento de la consulta: no hay validación independiente por parte de la comunidad.
+- El fine-tuning se evalúa sobre un conjunto pequeño (101 muestras de test, 11 positivos reales en el subconjunto de ataques), lo que limita la solidez estadística de las métricas reportadas.
+- El único falso negativo del split completo se atribuye a un error de etiquetado del LLM-as-judge del dataset, lo que sugiere dependencia de la calidad del etiquetado de referencia.
+- Idiomas limitados a inglés y chino según los tags; no se garantiza comportamiento en castellano ni en otros idiomas.
+- No es un modelo generativo: no puede sustituir a un guardrail generativo que explique o reformule la respuesta; solo emite una probabilidad.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio del autor; conviene auditar `modeling_qwen3_guard.py` y `configuration_qwen3.py` antes de desplegarlo en producción.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3Guard-Stream-0.6B puede tener sus propias condiciones que conviene verificar por separado.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos (5,5 % FPR @ τ=0,9) que pueden bloquear conversaciones legítimas.
+- La integración con SafeSpec está pensada para un decodificador especulativo Qwen3-0.6B → Qwen3-8B; su comportamiento fuera de ese entorno no está documentado.
 
 ## Enlaces
 
-- [Hugging Face: husj576/safespec-probe-qwen3guard-stream-0.6b](https://huggingface.co/husj576/safespec-probe-qwen3guard-stream-0.6b)
+- Modelo en Hugging Face: https://huggingface.co/husj576/safespec-probe-qwen3guard-stream-0.6b
+- Modelo base: https://huggingface.co/Qwen/Qwen3Guard-Stream-0.6B
+- Repositorio SafeSpec: https://github.com/hsj576/SafeSpec
+- Documento de experimento SafeSpec: https://github.com/hsj576/SafeSpec/blob/main/docs/EXPERIMENT.md

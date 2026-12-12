@@ -2,85 +2,90 @@
 
 ## Resumen
 
-Bielik 11B v3.1 Instruct int4 para ruNNtime es una redistribucion de los pesos del modelo Bielik 11B v3.1 Instruct desarrollado por SpeakLeash y ACK Cyfronet AGH, cuantizados en int4 por el usuario chmjkb para ejecutarse en el navegador mediante WebGPU a traves del runtime ruNNtime de Software Mansion. No se trata de un modelo nuevo ni de un fine-tuning: es el mismo checkpoint base con un formato de almacenamiento distinto, pensado para inferencia local en el cliente sin servidor.
+Bielik 11B v3.1 Instruct en formato int4 para ruNNtime es una redistribución de los pesos del modelo original de SpeakLeash y ACK Cyfronet AGH, cuantizados específicamente para ejecutarse en el navegador mediante WebGPU a través del motor ruNNtime de Software Mansion. No se trata de un modelo nuevo ni de un fine-tuning: el autor, chmjkb, solo modifica el formato de almacenamiento de los pesos, manteniendo intactos arquitectura, tokenizador y comportamiento del checkpoint original. El objetivo es hacer viable la inferencia local de un modelo de 11B parámetros en hardware de consumo sin servidor dedicado.
 
-El modelo base es un transformer decoder-only de aproximadamente 11.000 millones de parametros, especializado en polaco y publicado bajo licencia Apache 2.0. Esta version concreta reduce el repositorio a 6,5 GB gracias a la cuantizacion simetrica en grupos de 32 entradas con escalas f16, lo que permite cargar el modelo en un navegador de escritorio con GPU integrada o dedicada.
+El modelo base es un transformer decoder-only de 11.000 millones de parámetros entrenado principalmente en polaco, lo que lo convierte en una de las pocas alternativas abiertas de este tamaño con cobertura nativa del polaco. La cuantización int4 reduce el repositorio a 6,5 GB, un tamaño que cabe en la memoria de muchas GPU integradas y discretas modernas, y que permite cargar el modelo completo desde el navegador. La licencia Apache 2.0 del modelo original se mantiene.
 
-Su relevancia es fundamentalmente practica: demuestra que un modelo de 11B en polaco puede desplegarse integramente en el cliente mediante WebGPU, eliminando costes de servidor y manteniendo los datos del usuario en local. El autor lo describe explicitamente como un experimento y no como un lanzamiento oficial de ruNNtime ni de SpeakLeash.
+Es relevante ahora porque demuestra una vía práctica para desplegar LLMs de escala media directamente en el cliente, sin infraestructura de servidor, con las implicaciones de privacidad y latencia que ello conlleva. El propio autor lo califica como un experimento y no como una release oficial de ruNNtime ni de SpeakLeash, lo que conviene tener en cuenta para cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Bielik 11B v3.1 Instruct) |
-| Parametros totales | no disponible (modelo base de aproximadamente 11B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 simetrica en grupos de 32 entradas con escala f16 por grupo (formato runntime quant v1); lm_head en int8; embeddings en f16 |
+| Arquitectura | Transformer decoder-only (modelo base Bielik 11B v3.1 Instruct) |
+| Parametros totales | 11.000 millones (aprox., segun nomenclatura del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | int4 simetrica en grupos de 32 entradas con una escala f16 por grupo; lm_head en int8; token embedding en f16 |
 | Idiomas soportados | polaco (pl) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (head.int8.safetensors, layers-NN.int4.safetensors) + tokenizer.json |
+| Formato de pesos | safetensors (head.int8.safetensors, layers-NN.int4.safetensors); formato de cuantizacion runntime quant v1 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del checkpoint speakleash/Bielik-11B-v3.1-Instruct, un transformer decoder-only entrenado por SpeakLeash y ACK Cyfronet AGH. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo base.
+La arquitectura corresponde íntegramente al modelo base speakleash/Bielik-11B-v3.1-Instruct: un transformer decoder-only de aproximadamente 11B parámetros. Esta redistribución no altera la topología, el tokenizador ni los hiperparámetros; solo cambia la representación numérica de los pesos. Los detalles de entrenamiento del modelo original (número de tokens, composición del corpus, fases de RLHF o DPO) no se recogen en la información proporcionada y deben consultarse en la model card de SpeakLeash.
 
-La innovacion de este repositorio es exclusivamente el formato de almacenamiento: cada peso 2D se cuantiza de forma simetrica en grupos de 32 entradas de entrada, con una unica escala f16 por grupo, mediante la herramienta `runntime quantize` (formato v1). La fuente en coma flotante fue el GGUF en bf16 de speakleash/Bielik-11B-v3.1-Instruct-GGUF, restaurando las filas q y k al orden original de Hugging Face. Los nombres y layouts de los tensores coinciden con el checkpoint de Hugging Face, y el modelo se divide en un fichero de cabeza (embeddings f16, lm_head int8, norma final) y ficheros por capas en int4.
+La innovación técnica de este repositorio es el esquema de cuantización de ruNNtime (quant format v1): cada peso 2D se cuantiza de forma simétrica en grupos de 32 entradas de entrada, con una única escala f16 por grupo. El origen en coma flotante fue el GGUF bf16 del modelo base, con las filas q y k reordenadas al orden de Hugging Face. La cabeza de salida (lm_head) se guarda en int8 y el embedding de tokens en f16, mientras que las diez capas del decodificador se distribuyen en archivos layers-NN.int4.safetensors. Los nombres y layouts de los tensores siguen el checkpoint de Hugging Face, lo que facilita la inspección y la conversión a otros formatos.
 
 ## Capacidades
 
-- Generacion de texto en polaco, heredadas del modelo Instruct base.
-- Razonamiento y respuesta a instrucciones en formato conversacional.
-- Ejecucion en navegador mediante WebGPU a traves de ruNNtime, sin backend.
-- Inferencia local con los pesos cargados en el cliente.
-- Capacidades de codigo, matematicas, tool calling o vision: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: limitadas al polaco segun los metadatos del repositorio.
+- Generación de texto en polaco, con el comportamiento instruct del modelo base.
+- Razonamiento y respuesta a instrucciones multi-turno, heredados del fine-tuning instruct de Bielik v3.1.
+- Generación de código y tareas de matemáticas básicas, en la medida en que el modelo base las soporte (no se documentan evaluaciones específicas en esta información).
+- Ejecución en navegador mediante WebGPU a través de ruNNtime, con inferencia local en el cliente.
+- Capacidades multilingües limitadas: el tag de idioma declarado es únicamente polaco.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Asistentes en polaco dentro del navegador: el modelo puede ejecutarse en una pagina web mediante WebGPU, manteniendo las conversaciones del usuario en su dispositivo sin enviar datos a un servidor.
-- Demos y prototipos de IA generativa en el cliente: util para validar experiencias de chat en polaco sin infraestructura de inferencia, como muestra el Space chmjkb/bielik-11b-webgpu.
-- Procesamiento de texto sensible en local: al no requerir backend, encaja en escenarios donde el texto no puede salir del equipo del usuario (documentos internos, borradores).
-- Aplicaciones educativas y de investigacion: permite estudiar el comportamiento de un modelo de 11B cuantizado en int4 directamente en el navegador, con acceso a los pesos en safetensors.
-- Evaluacion de ruNNtime y WebGPU: sirve como banco de pruebas para medir latencia y consumo de memoria de un 11B int4 en distintas GPU de consumo.
-- Despliegue sin coste de servidor: para herramientas internas en polaco donde el coste de GPU cloud no esta justificado, el modelo puede distribuirse como parte de la aplicacion web.
+- Asistentes en navegador con privacidad por diseño: al ejecutarse íntegramente en el cliente vía WebGPU, ninguna consulta del usuario abandona el dispositivo, lo que resulta adecuado para aplicaciones de productividad o atención al ciudadano con datos sensibles.
+- Herramientas de escritura y corrección en polaco: el modelo puede integrarse en editores web para sugerencias de redacción, resumen y reescritura, aprovechando su entrenamiento nativo en polaco sin depender de una API externa.
+- Demos interactivas y prototipado rápido: el espacio chmjkb/bielik-11b-webgpu muestra cómo desplegar un chat funcional sin backend, útil para validar ideas de producto antes de invertir en infraestructura.
+- Educación y experimentación: permite a estudiantes e investigadores ejecutar un modelo de 11B en portátiles con GPU integrada compatible con WebGPU, sin clústeres ni cuentas en la nube.
+- Procesamiento de documentos locales: clasificación, extracción y resumen de textos en polaco dentro de una aplicación de escritorio o web, manteniendo los documentos en el dispositivo.
+- Aplicaciones offline o con conectividad intermitente: al no requerir servidor, el modelo puede empaquetarse en aplicaciones web progresivas que funcionen tras la primera carga de los 6,5 GB de pesos.
+- Evaluación de cuantización int4: sirve como referencia para medir la degradación de calidad frente al modelo en bf16 en tareas concretas de polaco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 6,5 GB en int4, por lo que se necesita una GPU con al menos ese orden de memoria disponible para cargar los pesos; no se especifica el consumo exacto en ejecucion.
-- GPU recomendadas: no disponibles en la informacion proporcionada; el requisito funcional es soporte de WebGPU.
-- GPU de consumo: el formato esta disenado para ejecutarse en el navegador, lo que sugiere GPU de escritorio con WebGPU habilitado, pero no se detallan modelos concretos.
-- Opciones de despliegue: ruNNtime con WebGPU (unico runtime soportado por este formato); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en torno a 6,5 GB solo para los pesos; con buffers de activaciones y contexto, conviene disponer de 8 GB o más de memoria de GPU.
+- GPU recomendadas: GPU discretas con soporte WebGPU maduro (por ejemplo, arquitecturas AMD RDNA2/RDNA3, NVIDIA RTX serie 30 y 40, Intel Arc). En el entorno ruNNtime el requisito es un navegador con WebGPU habilitado.
+- GPU de consumo: sí cabe en tarjetas con 8 GB o más de VRAM; en iGPU con memoria unificada (Apple Silicon, AMD APU) el límite práctico es la RAM del sistema.
+- Opciones de despliegue: ruNNtime en navegador vía WebGPU; al conservar nombres y layouts de Hugging Face, los pesos pueden convertirse a otros formatos, aunque el esquema int4 propietario de ruNNtime no es directamente compatible con llama.cpp, vLLM, TGI u Ollama sin conversión.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Ejecucion en navegador |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| chmjkb/bielik-11b-v3.1-runntime-int4 | aprox. 11B | no disponible | safetensors int4 (runntime) | Apache 2.0 | Si, via WebGPU |
-| speakleash/Bielik-11B-v3.1-Instruct | aprox. 11B | no disponible | safetensors (bf16/f16) | Apache 2.0 | No (requiere backend) |
-| speakleash/Bielik-11B-v3.1-Instruct-GGUF | aprox. 11B | no disponible | GGUF | Apache 2.0 | No (requiere llama.cpp u otro runtime) |
+| chmjkb/bielik-11b-v3.1-runntime-int4 | ~11B | no disponible | Apache 2.0 | Hugging Face, ejecución en navegador | Cuantización int4 para WebGPU |
+| speakleash/Bielik-11B-v3.1-Instruct | ~11B | no disponible | Apache 2.0 | Hugging Face | Modelo original en precisión completa |
+| speakleash/Bielik-11B-v3.1-Instruct-GGUF | ~11B | no disponible | Apache 2.0 | Hugging Face | Versión GGUF para llama.cpp y derivados |
 
-La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de rendimiento ni de modelos alternativos comparables en la informacion proporcionada.
+La comparación con modelos de otros ecosistemas (por ejemplo, Llama 3.1 8B o Mistral 7B) no se incluye porque la información proporcionada no aporta datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Es un experimento del autor, no un lanzamiento oficial de ruNNtime ni de SpeakLeash; no debe tratarse como artefacto soportado en produccion.
-- Solo soporta polaco segun los metadatos; el rendimiento en otros idiomas no esta documentado.
-- La cuantizacion int4 en grupos de 32 introduce perdida de precision respecto al checkpoint original; no se han publicado evaluaciones de degradacion.
-- No se dispone de datos sobre sesgos, tasa de alucinacion ni comportamiento en contextos largos.
-- La licencia Apache 2.0 permite uso comercial, pero al derivar del modelo base conviene verificar las condiciones del checkpoint original de SpeakLeash.
-- El formato es especifico de ruNNtime (quant format v1); no es directamente cargable por llama.cpp, vLLM u otros runtimes sin conversion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria.
+- Es un experimento del autor, no una release oficial de ruNNtime ni de SpeakLeash; no hay garantías de mantenimiento ni de soporte.
+- La cuantización int4 en grupos de 32 introduce degradación de calidad respecto al modelo en bf16; no se documenta su magnitud.
+- El modelo está orientado al polaco; su rendimiento en castellano u otros idiomas no está validado y probablemente sea limitado.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
+- Sesgos: no disponibles en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los términos del modelo base y del motor ruNNtime por separado.
+- El esquema de cuantización runntime quant v1 no es estándar; migrar los pesos a otros runtimes requiere conversión manual.
+- El tamaño de 6,5 GB implica una descarga inicial considerable para aplicaciones en navegador.
+- No se dispone de datos sobre longitud de contexto efectiva, lo que limita la planificación de aplicaciones con documentos largos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/chmjkb/bielik-11b-v3.1-runntime-int4
 - Modelo base: https://huggingface.co/speakleash/Bielik-11B-v3.1-Instruct
-- GGUF de origen: https://huggingface.co/speakleash/Bielik-11B-v3.1-Instruct-GGUF
-- Documentacion de ruNNtime: https://docs.swmansion.com/runntime
+- GGUF del modelo base: https://huggingface.co/speakleash/Bielik-11B-v3.1-Instruct-GGUF
+- Documentación de ruNNtime: https://docs.swmansion.com/runntime
 - Demo en WebGPU: https://huggingface.co/spaces/chmjkb/bielik-11b-webgpu

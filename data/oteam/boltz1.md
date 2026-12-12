@@ -2,50 +2,53 @@
 
 ## Resumen
 
-Boltz-1 (repositorio `oteam/boltz1`) es una implementación no oficial del modelo Boltz-1 para la predicción de estructura al-átomo de complejos biomoleculares (proteínas, ARN y ADN), publicada por el equipo OFoldX. El modelo original fue desarrollado por Jeremy Wohlwend, Gabriele Corso y colaboradores del MIT, y este artefacto redistribuye los pesos con una librería propia (`ofoldx`) para su ejecución. No es un modelo de lenguaje: es un predictor estructural de tipo Pairformer con difusión de coordenadas EDM, orientado a resolver el problema del plegamiento y la interacción de complejos biomoleculares.
+Boltz-1 es un modelo de prediccion de estructura tridimensional de complejos biomoleculares (proteinas, ARN y ADN) a nivel atomico. La version alojada en `oteam/boltz1` es una implementacion no oficial del trabajo original "Boltz-1: Democratizing Biomolecular Interaction Modeling" de Wohlwend, Corso, Passaro y colaboradores (MIT), publicada por el equipo de OFoldX. El modelo combina un modulo de alineamiento multiple de secuencias (MSA), un tronco Pairformer con reciclado y difusion de coordenadas EDM para generar estructuras completas con todos los atomos.
 
-La arquitectura combina un módulo MSA, un tronco Pairformer reciclado (4 pasadas), un denoiser de difusión EDM para generar coordenadas y un tronco de confianza que predice métricas como pLDDT, PAE, PDE, pTM e ipTM. El modelo tiene 592,16 millones de parámetros, 48 bloques Pairformer, 24 bloques de denoiser y 48 bloques de confianza, con un tamaño de representación simple de 384 y de par de 128. El repositorio ocupa 2,4 GB en formato safetensors.
+Con 592 millones de parametros, Boltz-1 se posiciona como una alternativa abierta a AlphaFold3 en la prediccion de interacciones biomoleculares, incluyendo proteinas con ligandos, acidos nucleicos y complejos multiméricos. Su relevancia radica en que democratiza el acceso a este tipo de modelado mediante pesos descargables y codigo abierto, algo que otros sistemas comparables no ofrecen.
 
-Su relevancia actual radica en que Boltz-1 se presentó como una alternativa abierta a AlphaFold3 para modelar interacciones biomoleculares, y esta implementación de OFoldX añade controles de inferencia como el guiado por potenciales físicos (Boltz-1x) y el pocket conditioning. La licencia AGPL-3.0 y el carácter no oficial de la implementación son factores determinantes para su evaluación en producción.
+La ficha se refiere exclusivamente a los artefactos distribuidos por OFoldX en este repositorio, que dependen de la libreria `ofoldx` para su ejecucion. No se trata de los pesos oficiales del proyecto original, aunque el modelo subyacente reproduce la arquitectura descrita en el paper.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pairformer con módulo MSA, tronco reciclado, denoiser de difusión EDM y tronco de confianza |
-| Parametros totales | 592.163.134 (592,163 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada estructural, no textual) |
+| Arquitectura | Pairformer con modulo MSA, tronco reciclado y difusion de coordenadas EDM |
+| Parametros totales | 592.243.859 (592,221 M segun model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre secuencias y estructuras) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo biológico, no lingüístico) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | AGPL-3.0-or-later |
 | Formato de pesos | safetensors |
 
+Especificaciones internas adicionales segun la model card: 48 bloques Pairformer, 4 bloques MSA, 24 bloques denoiser, 48 bloques de confianza, dimension single de 384, dimension pair de 128, 4 pasadas de tronco y 200 pasos de muestreo.
+
 ## Arquitectura y entrenamiento
 
-Boltz-1 es un predictor de estructura al-átomo basado en Pairformer. El modelo refina características de átomos y tokens mediante un módulo MSA y un tronco Pairformer reciclado con 4 pasadas. Sobre esa representación, un modelo de difusión EDM genera las coordenadas atómicas y un tronco de confianza independiente predice pLDDT, PAE, PDE, pTM, ipTM y puntuaciones de ranking. La configuración concreta incluye 48 bloques Pairformer, 4 bloques MSA, 24 bloques de denoiser, 48 bloques de confianza, tamaño simple de 384, tamaño de par de 128 y 200 pasos de muestreo.
+Boltz-1 es un predictor de estructura biomolecular de tipo Pairformer. El modulo MSA procesa alineamientos multiples para extraer informacion evolutiva, mientras que el tronco Pairformer refina iterativamente las representaciones de tokens y pares a lo largo de cuatro pasadas de reciclado. Sobre esa representacion, un denoiser basado en difusion de coordenadas EDM genera las posiciones atomicas mediante 200 pasos de muestreo. Un tronco de confianza independiente predice metricas de calidad como pLDDT, PAE, PDE, pTM, ipTM y puntuaciones de ranking.
 
-El entrenamiento se basa en estructuras del PDB y datos de autodestilación de OpenFold, con objetivos de denoising de coordenadas y de confianza/ranking. El ruido sigue la distribución `sigma = sigma_data * exp(-1.2 + 1.5 * z)` para `z ~ N(0, 1)`, y los errores de coordenadas se ponderan por `(sigma^2 + sigma_data^2) / (sigma * sigma_data)^2`. La model card advierte que OFoldX expone únicamente el término de denoising EDM y no reproduce el schedule conjunto de distograma, confianza y ranking ni el pipeline de datos original. El modelo admite pocket conditioning y el guiado de muestreo Boltz-1x mediante potenciales físicos y Feynman-Kac, que son controles de inferencia y no pesos separados.
+El entrenamiento utiliza estructuras del PDB publicadas antes del 30 de septiembre de 2021 y aproximadamente 270.000 estructuras del conjunto de autodestilacion de OpenFold. La fase de estructura emplea una mezcla equitativa de datos PDB y de destilacion durante 53.000 pasos, seguida de 15.000 pasos adicionales solo con PDB y recortes mayores. Los objetivos combinan denoising de coordenadas EDM, distograma, confianza y ranking. El modelo de confianza se entrena por separado inicializandose desde los pesos del tronco ya entrenado. La variante Boltz-1x admite guiado fisico mediante potenciales y Feynman-Kac durante el muestreo.
 
 ## Capacidades
 
-- Predicción de estructura al-átomo de complejos biomoleculares: proteínas, ARN y ADN.
-- Predicción de métricas de confianza por residuo y por par: pLDDT, PAE, PDE, pTM, ipTM y puntuaciones de ranking.
-- Pocket conditioning para condicionar la generación a la geometría de un bolsillo conocido.
-- Guiado por potenciales físicos (Boltz-1x steering): potenciales geométricos y de van der Waals aplicados durante el muestreo.
-- Muestreo con steering de Feynman-Kac como control de inferencia.
-- Preparación de geometría de referencia para átomos sin observaciones experimentales.
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües; no es un modelo de lenguaje.
+- Prediccion de estructura tridimensional a nivel atomico de complejos de proteinas, ARN y ADN.
+- Modelado de interacciones biomoleculares, incluyendo proteinas con ligandos y complejos multiméricos.
+- Prediccion de metricas de confianza por residuo y por par: pLDDT, PAE, PDE, pTM, ipTM y puntuaciones de ranking.
+- Acondicionamiento por bolsillo (pocket conditioning) para restringir la prediccion a una region concreta de la estructura.
+- Guiado fisico en tiempo de muestreo (Boltz-1x) mediante potenciales y Feynman-Kac.
+- Generacion de multiples muestras ordenadas por confianza a partir de una semilla.
+- Extraccion de representaciones internas mediante `Boltz1Representations` para uso en tareas posteriores.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas: es un modelo especializado en estructura biomolecular.
 
 ## Casos de uso
 
-- Predicción de estructura de proteínas individuales: se introduce una secuencia o estructura en formato CIF y el pipeline `ofoldx.pipeline("fold", model="oteam/boltz1")` devuelve coordenadas al-átomo y valores de confianza, útil para priorizar dianas antes de cristalografía o criomicroscopía.
-- Modelado de complejos proteína-proteína: el tronco de confianza predice ipTM y PAE, lo que permite filtrar interfaces plausibles en estudios de interacción y en el diseño de disruptores de complejos.
-- Predicción de estructuras de ARN y ADN: el modelo cubre ácidos nucleicos además de proteínas, lo que lo hace adecuado para analizar ribozimas, aptámeros o complejos nucleoproteicos.
-- Docking guiado por bolsillo: con pocket conditioning se puede generar la conformación de un ligando o péptido dentro de un sitio activo conocido, útil en cribado virtual estructurado.
-- Refinamiento con restricciones físicas: el steering de Boltz-1x aplica potenciales de van der Waals y geometría durante el muestreo para reducir choques estéricos en las conformaciones generadas, adecuado en pipelines de validación estructural.
-- Análisis de variantes y mutaciones: comparar predicciones con y sin una mutación puntual para estimar su impacto en el plegamiento o en la interfaz, usando las métricas de confianza como señal cuantitativa.
-- Generación de hipótesis en biología estructural: al ser un modelo abierto con pesos redistribuidos, permite reproducir experimentos y ejecutar predicciones a gran escala en clústeres propios sin depender de servicios cerrados.
+- Prediccion de estructura de proteinas individuales: se introduce la secuencia en formato CIF y el pipeline `fold` devuelve la estructura con valores de pLDDT y PAE para evaluar la fiabilidad por region.
+- Modelado de complejos proteina-ligando: util para cribado estructural en descubrimiento de farmacos, ya que el modelo genera poses atomicas del ligando dentro del bolsillo y reporta ipTM como metrica de calidad de la interfaz.
+- Prediccion de estructuras de ARN y ADN: permite abordar acidos nucleicos que otros predictores basados solo en proteinas no cubren, con la misma tuberia de inferencia.
+- Acondicionamiento por bolsillo en estudios de union: al aceptar un registro `Boltz1Pocket`, se puede restringir la prediccion a una region conocida para analizar como se acomoda un ligando o una mutacion.
+- Reclasificacion de candidatos en pipelines de biologia estructural: generar multiples muestras con distintas semillas y ordenarlas por confianza permite priorizar hipotesis antes de validacion experimental.
+- Guiado fisico con Boltz-1x: activando `use_potentials=True` se incorporan restricciones fisicas durante el muestreo, util para refinar estructuras con informacion experimental previa (por ejemplo, contactos de cross-linking).
+- Extraccion de representaciones para modelos downstream: las representaciones internas del tronco pueden alimentar clasificadores o modelos de anotacion funcional.
 
 ## Benchmarks y rendimiento
 
@@ -53,43 +56,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio pesa 2,4 GB en safetensors, lo que da una cota inferior del orden de 3 GB solo para los pesos; el consumo real depende de la longitud de la secuencia, del número de pasos de muestreo (200 por defecto) y de las activaciones intermedias.
-- GPU recomendadas: no disponible. No se especifican modelos de GPU en la documentación.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño de pesos sugiere que cabría en GPUs con 8-16 GB, pero el pico de memoria durante el muestreo con 200 pasos y secuencias largas puede exceder esa cifra.
-- Opciones de despliegue: la única vía documentada es la librería `ofoldx` (`pip install ofoldx`) con el pipeline `fold`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 592 M de parametros en safetensors (repo de 2,4 GB) el peso en memoria es moderado, pero el coste real depende del tamano del complejo de entrada, del numero de pasos de muestreo (200) y del reciclado del tronco (4 pasadas).
+- GPU recomendadas: no disponible. Por el perfil del modelo y el coste de muestreo con difusion, se espera que requiera GPU con memoria suficiente para complejos grandes; no se confirma en la documentacion.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: la unica via documentada es la libreria `ofoldx` (`pip install ofoldx`) mediante `ofoldx.pipeline("fold", model="oteam/boltz1")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Cobertura | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Boltz-1 (oteam/boltz1) | 592,16 M | Estructura biomolecular (CIF); 200 pasos de muestreo | AGPL-3.0-or-later | Pesos en Hugging Face, código en OFoldX |
-| Boltz-1 oficial (jwohlwend/boltz) | no disponible en la información | Estructura biomolecular | no disponible en la información | Repositorio oficial en GitHub |
-| AlphaFold3 | no disponible en la información | Estructura biomolecular | no disponible en la información | no disponible en la información |
+| Boltz-1 (OFoldX) | 592 M | Proteinas, ARN, ADN, ligandos | AGPL-3.0-or-later | Pesos en HF, codigo en GitHub |
+| AlphaFold3 | no disponible | Proteinas, acidos nucleicos, ligandos, iones | Codigo abierto con restricciones de uso | Pesos no liberados publicamente |
+| Boltz-1 oficial (jwohlwend/boltz) | mismo modelo base | Proteinas, ARN, ADN, ligandos | MIT (repositorio original) | Codigo y pesos en GitHub |
+| OpenFold | no disponible | Proteinas | Permisiva (ver repositorio) | Pesos y codigo publicos |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
+La comparacion con AlphaFold3 y OpenFold no puede completarse con datos de rendimiento porque no se han proporcionado resultados de benchmarks en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: la model card indica explícitamente que el equipo de Boltz-1 no escribió esta ficha y que los artefactos pertenecen al proyecto OFoldX; la fidelidad respecto al modelo original no está garantizada.
-- Entrenamiento parcial reproducido: OFoldX solo expone el término de denoising EDM y no reproduce el schedule conjunto de distograma, confianza y ranking ni el pipeline de datos original, lo que puede afectar a la calidad de las predicciones frente al modelo oficial.
-- Licencia AGPL-3.0-or-later: impone obligaciones de copyleft fuerte sobre el código que lo integre y su distribución en red; es necesario revisar la License FAQ antes de un uso comercial.
-- Guiado físico limitado: el steering de Boltz-1x requiere números atómicos conocidos y radios tabulados soportados; los elementos no soportados generan errores, y los potenciales empíricos no determinan la identidad química ni la validez de la conformación.
-- Riesgo de alucinación estructural: como todo predictor de estructura, puede generar conformaciones plausibles pero incorrectas; las métricas de confianza (pLDDT, PAE, ipTM) deben usarse como filtro y no como prueba de validez experimental.
-- Sesgos de datos: el entrenamiento con PDB y autodestilación de OpenFold puede infrarepresentar familias proteicas poco presentes en la base de datos.
-- Idiomas: no aplica; el modelo no procesa texto.
-- Sin cuantizaciones documentadas: no se especifican formatos GGUF ni variantes cuantizadas, lo que limita el despliegue en hardware modesto.
-- Repositorio recién creado: 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria conocida.
+- Implementacion no oficial: los pesos y el codigo son de OFoldX, no del equipo original de Boltz-1; pueden existir diferencias respecto al modelo de referencia.
+- Dependencia total de la libreria `ofoldx`; no hay soporte documentado para otras herramientas de inferencia.
+- Licencia AGPL-3.0-or-later: impone obligaciones de copyleft fuerte, incluida la publicacion del codigo modificado si se ofrece como servicio en red. Conviene revisar la License FAQ antes de uso comercial.
+- No se han publicado benchmarks en la informacion disponible, por lo que no es posible verificar el rendimiento frente a AlphaFold3 u otros predictores.
+- El entrenamiento usa PDB anterior a septiembre de 2021 y datos de autodestilacion de OpenFold; puede presentar sesgo hacia familias proteicas sobrerrepresentadas en el PDB.
+- Riesgo de estructuras incorrectas en regiones desordenadas o sin homologia en el MSA; las metricas de confianza (pLDDT, PAE, ipTM) deben usarse para filtrar predicciones.
+- No es un modelo linguistico: no admite instrucciones en lenguaje natural, tool calling ni agentes; la entrada debe ser una estructura en CIF.
+- Coste computacional de muestreo elevado (200 pasos de difusion y 4 pasadas de tronco), que puede limitar su uso interactivo en complejos grandes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oteam/boltz1
-- Paper (Boltz-1): https://doi.org/10.1101/2024.11.19.624167
+- Modelo en Hugging Face: https://huggingface.co/oteam/boltz1
+- Paper original: https://doi.org/10.1101/2024.11.19.624167
 - Repositorio oficial de Boltz-1: https://github.com/jwohlwend/boltz
-- Código de la implementación en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/boltz1
-- Documentación del pipeline: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
-- Datos y pipeline de entrenamiento original: https://github.com/jwohlwend/boltz/blob/main/docs/training.md
-- Librería ofoldx: https://ofoldx.valtech.ai/
+- Documentacion de entrenamiento oficial: https://github.com/jwohlwend/boltz/blob/main/docs/training.md
+- Codigo del modelo en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/boltz1
+- Repositorio OFoldX: https://github.com/OTeam-AI4S/OFoldX
+- Documentacion OFoldX: https://ofoldx.valtech.ai/
+- Referencia `Boltz1Pocket`: https://ofoldx.valtech.ai/models/boltz1/#ofoldx.models.boltz1.Boltz1Pocket
+- Referencia `Boltz1Representations`: https://ofoldx.valtech.ai/models/boltz1/#ofoldx.models.boltz1.Boltz1Representations
 - Licencia: https://github.com/OTeam-AI4S/OFoldX/blob/main/license.md
 - FAQ de licencia: https://github.com/OTeam-AI4S/OFoldX/blob/main/license-faq.md
-- Issues de OFoldX: https://github.com/OTeam-AI4S/OFoldX/issues
+- PDB: https://www.rcsb.org/

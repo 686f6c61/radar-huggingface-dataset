@@ -2,92 +2,93 @@
 
 ## Resumen
 
-`cssr4africa/dec_models` es un repositorio de modelos ONNX empaquetados para su uso con [pepper4dec](https://github.com/yohatad/pepper4dec), una pila ROS 2 que convierte un robot Pepper en guia turistico del Upanzi Digital Experience Center en la Universidad Carnegie Mellon de Africa. No se trata de un modelo fundacional unico, sino de una coleccion de cuatro redes neuronales preentrenadas y exportadas a ONNX que cubren deteccion de personas, deteccion de rostros, estimacion de pose de cabeza y deteccion de actividad vocal.
+`cssr4africa/dec_models` no es un modelo de lenguaje, sino un repositorio de artefactos ONNX que empaqueta cinco modelos de vision y audio empleados por `pepper4dec`, la aplicacion ROS 2 de guia turistica para el robot Pepper en el Upanzi Digital Experience Center de Carnegie Mellon University Africa. El repositorio lo mantiene la organizacion cssr4africa y su funcion es servir como espejo de pesos con una estructura de rutas fija (`<package>/models/<file>`) que replica la del repositorio hermano `cssr4africa/cssr4africa_models`, de modo que cada paquete ROS 2 encuentre el fichero en la ruta exacta que espera.
 
-El repositorio sigue la convencion de rutas `<package>/models/<file>` de [cssr4africa/cssr4africa_models](https://huggingface.co/cssr4africa/cssr4africa_models), de forma que cada paquete ROS 2 del stack encuentra el fichero en la ruta esperada. El script `scripts/fetch_models.sh` del proyecto pepper4dec descarga los ficheros y verifica su SHA-256.
+Los modelos incluidos cubren deteccion de personas (YOLO11m de Ultralytics exportado a ONNX), deteccion de rostros (Gold-YOLO), estimacion de pose de cabeza (6DRepNet360), estimacion de edad y genero (MiVOLO v1) y deteccion de actividad vocal (Silero VAD). El repositorio pesa aproximadamente 0,3 GB y esta etiquetado con `onnx`, `robotics` y `ros2`, con pipeline declarado `robotics`. No contiene pesos de un transformer ni una arquitectura propia: es un contenedor de dependencias binarias para un sistema robotico.
 
-Es relevante para desarrolladores de robotica porque ilustra un patron habitual en despliegues de robotica de servicio: agregar modelos de vision y audio en formato ONNX para inferencia en el borde, con licencias heterogeneas (AGPL-3.0, GPL-3.0, MIT) que condicionan su reutilizacion. El tamano total del repositorio es de 0,2 GB y no registra descargas ni likes en el momento de redactar esta ficha.
+Su relevancia es practica y acotada: cualquier despliegue de `pepper4dec` necesita estos ficheros, y el script `scripts/fetch_models.sh` del proyecto los descarga y verifica su SHA-256. La principal advertencia es la heterogeneidad de licencias (AGPL-3.0, GPL-3.0, MIT, Apache-2.0), que no coinciden con la licencia BSD-3-Clause de `pepper4dec` y condicionan el uso comercial del conjunto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Coleccion de 4 modelos ONNX: YOLO11m (deteccion de objetos), Gold-YOLO (deteccion de rostros), 6DRepNet360 (pose de cabeza) y Silero VAD (deteccion de actividad vocal) |
-| Parametros totales | no disponible (no se especifica el numero de parametros por modelo) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | No es un modelo unico: incluye YOLO11m (detector CNN), Gold-YOLO (detector de rostros), 6DRepNet360 (regresion de pose de cabeza), MiVOLO v1 (red de edad/genero) y Silero VAD (VAD) |
+| Parametros totales | no disponible (no se publica el recuento por fichero) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelos de vision y audio, no generativos de texto) |
-| Tipos de cuantizacion | no disponible (se distribuyen en ONNX; no se indica si estan cuantizados) |
-| Idiomas soportados | no disponible (los modelos de vision y VAD son independientes del idioma) |
-| Licencia | Mixta por fichero: YOLO11m AGPL-3.0, Gold-YOLO GPL-3.0, 6DRepNet360 MIT, Silero VAD MIT. El repositorio no declara una licencia unica |
-| Formato de pesos | ONNX |
+| Tipos de cuantizacion | no disponible; los artefactos se distribuyen como exportaciones ONNX, sin variantes cuantizadas documentadas |
+| Idiomas soportados | no disponible (los modelos de vision no tienen idioma; no se documenta cobertura linguistica) |
+| Licencia | Mixta por fichero: YOLO11m AGPL-3.0; Gold-YOLO GPL-3.0; 6DRepNet360 MIT; MiVOLO v1 Apache-2.0; Silero VAD MIT. El repositorio en si no declara licencia propia |
+| Formato de pesos | ONNX (`.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo propio: agrega artefactos ONNX de terceros ya entrenados. El componente de deteccion de personas es YOLO11m de Ultralytics, exportado a ONNX y entrenado sobre COCO. La deteccion de rostros usa Gold-YOLO, un detector de la familia Efficient-Computing de Huawei Noah's Ark Lab. La estimacion de pose de cabeza emplea 6DRepNet360, que predice la orientacion 3D de la cabeza a partir de una imagen facial. La deteccion de actividad vocal usa Silero VAD, un detector ligero de voz sobre audio.
+El repositorio agrupa cinco artefactos con arquitecturas y origenes independientes. `person_detection_yolov11m.onnx` es una exportacion ONNX de YOLO11m de Ultralytics, un detector de objetos de la familia YOLO entrenado sobre COCO. `face_detection_goldYOLO.onnx` es el detector de rostros Gold-YOLO del repositorio Efficient-Computing de Huawei Noah's Ark Lab. `face_detection_sixdrepnet360.onnx` es 6DRepNet360, un regresor de pose de cabeza que predice orientacion en seis dimensiones. `face_detection_mivolo_agegender.onnx` es MiVOLO v1 (`mivolo_d1`), que estima edad y genero combinando recortes de rostro y cuerpo a 224x224. `silero_vad.onnx` es el detector de actividad vocal de Silero.
 
-No se documentan en la model card los detalles de entrenamiento (numero de tokens o imagenes, composicion del dataset, tecnicas de aumento, ni procesos de ajuste fino o RLHF). Tampoco se especifican las dimensiones de entrada ONNX, el preprocesado exacto ni los umbrales de inferencia; esa informacion debe consultarse en los repositorios de origen de cada modelo y en el codigo de los paquetes ROS 2 correspondientes.
+No se documentan en la informacion disponible los volumenes de entrenamiento, la composicion de los datasets ni si hubo ajuste fino adicional por parte de cssr4africa. Los pesos parecen ser exportaciones directas de los proyectos upstream, sin modificacion declarada, y el valor anadido del repositorio es el empaquetado, la ruta canonica y la verificacion de integridad por SHA-256 mediante `fetch_models.sh`.
 
 ## Capacidades
 
-- Deteccion de personas en imagenes o flujo de video mediante YOLO11m entrenado sobre COCO, util para localizar visitantes en el entorno del robot.
-- Deteccion de rostros con Gold-YOLO, que permite recortar caras para etapas posteriores de analisis.
-- Estimacion de pose de cabeza en 6 grados de libertad con 6DRepNet360, que aporta la orientacion de la cara respecto a la camara.
-- Deteccion de actividad vocal con Silero VAD, que segmenta audio en tramos con y sin voz.
-- Integracion nativa con ROS 2 a traves de los paquetes `person_detection`, `face_detection` y `speech_event` del stack pepper4dec.
-- Inferencia en el borde mediante el runtime ONNX, sin dependencia de servicios en la nube.
-- No ofrece generacion de texto, razonamiento, codigo, matematicas, tool calling, capacidades de agente ni modo de pensamiento: es una coleccion de percepción, no un LLM.
+- Deteccion de personas en imagen mediante YOLO11m sobre las clases de COCO.
+- Deteccion de rostros con Gold-YOLO.
+- Estimacion de pose de cabeza (orientacion 3D) con 6DRepNet360, util para saber si una persona mira al robot.
+- Estimacion de edad y genero con MiVOLO v1, combinando rostro y cuerpo.
+- Deteccion de actividad vocal con Silero VAD, para segmentar habla frente a silencio o ruido.
+- Integracion nativa con nodos ROS 2 de `pepper4dec` (`person_detection`, `face_detection`, `speech_event`).
+- Inferencia via ONNX Runtime, sin dependencia de frameworks de deep learning completos en tiempo de ejecucion.
+- No ofrece generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Recepcion y guiado de visitantes en un centro de demostracion: `person_detection` localiza personas en el campo de vision del Pepper y permite iniciar el guion de visita cuando alguien se aproxima.
-- Interaccion social cara a cara: `face_detection` combina la deteccion de rostros con 6DRepNet360 para estimar hacia donde mira el visitante y orientar el comportamiento del robot en consecuencia.
-- Turnos de conversacion por voz: `speech_event` con Silero VAD detecta cuando el usuario empieza y termina de hablar, lo que permite activar y cortar la captura de audio sin depender de pulsaciones.
-- Segmentacion de audio previa a reconocimiento de voz: el VAD filtra silencios y ruido de fondo antes de enviar el audio a un ASR, reduciendo coste y falsos positivos.
-- Despliegue en robotica de servicio con ROS 2: los modelos se cargan desde las rutas esperadas por cada paquete y se verifican por SHA-256 con `fetch_models.sh`, lo que simplifica la reproducibilidad del entorno.
-- Prototipado de percepcion en el borde: al ser ONNX, los modelos pueden ejecutarse con ONNX Runtime en CPU o con aceleracion segun el hardware del robot, sin GPU dedicada obligatoria.
-- Investigacion en interaccion humano-robot: la combinacion de deteccion de personas, pose de cabeza y actividad vocal proporciona senales basicas para estudiar atencion y turnos de habla.
+- Guia turistica robotico en el Upanzi Digital Experience Center: el robot Pepper usa YOLO11m para detectar visitantes y decidir cuando iniciar una interaccion, apoyandose en la ventana de percepcion del nodo `person_detection`.
+- Recepcion y saludo personalizado: 6DRepNet360 permite estimar si la persona mira hacia el robot antes de dirigirse a ella, reduciendo interacciones no deseadas.
+- Analitica de audiencia en espacios expositivos: MiVOLO v1 aporta estimaciones agregadas de edad y genero de los visitantes para metricas de publico, con las cautelas legales y eticas correspondientes.
+- Segmentacion de voz para interaccion por turnos: Silero VAD en `speech_event` delimita cuando el visitante habla y cuando calla, habilitando dialogos por turnos con el robot.
+- Deteccion de rostros para control de atencion: Gold-YOLO localiza caras en el campo de vision del robot y alimenta la logica de seguimiento o de enfoque de camara.
+- Reproducibilidad de despliegues: `fetch_models.sh` descarga los cinco ficheros y verifica su SHA-256, lo que permite reconstruir un entorno de robot identico en laboratorio y en campo.
+- Prototipado de percepcion en ROS 2: los ONNX pueden reutilizarse en otros nodos ROS 2 fuera de Pepper, ya que la estructura `<package>/models/<file>` es generica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, mAP, latencia ni throughput para ninguno de los cuatro modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al tratarse de modelos ONNX de vision y audio de tamano moderado (repositorio total de 0,2 GB), es plausible la inferencia en CPU, pero no se documentan requisitos oficiales.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; depende del runtime ONNX y del hardware del robot.
-- Opciones de despliegue: ONNX Runtime es el runtime implicito por el formato de los pesos; la integracion concreta se realiza a traves de los paquetes ROS 2 de pepper4dec. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a estos modelos.
+- VRAM estimada: no disponible. Por el tipo de modelos (YOLO11m, Gold-YOLO, 6DRepNet360, MiVOLO v1, Silero VAD) el conjunto es ligero y cabe holgadamente en GPUs de consumo, pero no se publican cifras.
+- GPU recomendadas: no disponible. Al ejecutarse via ONNX Runtime, puede correr en CPU o en GPU compatible con los execution providers de ONNX Runtime.
+- GPU de consumo: probablemente viable en RTX 3060/4060 o superiores por el tamano de los modelos, aunque no hay mediciones publicadas que lo confirmen.
+- Opciones de despliegue: ONNX Runtime dentro de los nodos ROS 2 de `pepper4dec`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a estos modelos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cssr4africa/dec_models | Coleccion ONNX (YOLO11m, Gold-YOLO, 6DRepNet360, Silero VAD) | no disponible | no aplica | Mixta (AGPL-3.0, GPL-3.0, MIT) | Hugging Face, 0 descargas |
-| cssr4africa/cssr4africa_models | Coleccion de modelos para el stack cssr4africa | no disponible | no aplica | no disponible | Hugging Face |
-| pepper4dec (repositorio de codigo) | Pila ROS 2 que consume estos modelos | no aplica | no aplica | BSD-3-Clause | GitHub |
+| `cssr4africa/dec_models` (este repo) | Paquete ONNX de vision y audio para ROS 2 | no disponible | no aplica | Mixta por fichero (AGPL-3.0, GPL-3.0, MIT, Apache-2.0) | Hugging Face, 0 descargas |
+| `cssr4africa/cssr4africa_models` | Repositorio hermano de modelos para ROS 2 | no disponible | no aplica | no disponible | Hugging Face |
+| YOLO11m (Ultralytics) | Detector de objetos | no disponible en la informacion | no aplica | AGPL-3.0 | Upstream en GitHub y pesos oficiales |
+| MiVOLO v2 | Edad y genero | no disponible en la informacion | no aplica | CC BY-NC 4.0 (no comercial) | Upstream en GitHub |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas equivalentes.
+La comparativa relevante es con el repositorio hermano `cssr4africa/cssr4africa_models`, del que este reutiliza los ficheros de Gold-YOLO y 6DRepNet360, y con los proyectos upstream de cada modelo, que ofrecen los mismos pesos con su licencia original.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no puede usarse para texto, codigo, razonamiento ni conversacion; solo cubre percepcion visual y de audio.
-- Licencias heterogeneas: YOLO11m se distribuye bajo AGPL-3.0 y Gold-YOLO bajo GPL-3.0, lo que impone obligaciones de copyleft en productos derivados. El uso comercial requiere revisar cada licencia por separado; el repositorio no declara una licencia unificada.
-- El repositorio no indica una licencia propia, por lo que la reutilizacion del conjunto como tal queda en un limbo juridico que conviene aclarar con el autor.
-- Sin datos de benchmarks ni de rendimiento: no hay evidencia publicada de precision o latencia para validar su uso en produccion.
-- Sin informacion sobre sesgos: no se documenta el rendimiento por demografia, iluminacion, angulo de camara ni condiciones de audio ruidosas.
-- Riesgo de alucinacion no aplicable en el sentido de los LLM, pero si hay riesgo de falsos positivos y negativos en deteccion de personas, rostros y voz, sin tasas publicadas.
-- Dependencia del ecosistema pepper4dec y de las rutas `<package>/models/<file>`; fuera de ese stack la integracion requiere trabajo adicional.
-- Idiomas no documentados; los modelos de vision y VAD son en principio independientes del idioma, pero no se confirma.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en la comunidad ni de mantenimiento continuo.
+- Licencias heterogeneas: YOLO11m es AGPL-3.0 y Gold-YOLO es GPL-3.0, licencias copyleft fuertes que pueden obligar a liberar el codigo que los integra; no coinciden con la BSD-3-Clause de `pepper4dec`.
+- MiVOLO v1 se distribuye como Apache-2.0, pero sus datos de entrenamiento tienen sus propios terminos; hay que revisarlos antes de un uso comercial. La model card advierte explicitamente de que no es MiVOLO v2, que es CC BY-NC 4.0.
+- La estimacion de edad y genero es una inferencia biometrica sujeta a sesgos de dataset y a normativa de proteccion de datos (RGPD); no debe usarse para decisiones individuales.
+- Riesgo de falsos positivos y negativos propio de cada detector; no se publican metricas de precision o recall en la informacion disponible.
+- Dependencia de la ruta canonica `<package>/models/<file>`: mover o renombrar ficheros rompe los nodos ROS 2 que los cargan.
+- Sin garantia de mantenimiento: 0 descargas y 0 likes en el momento de la consulta, y sin licencia propia declarada para el repositorio.
+- No apto para tareas de lenguaje, razonamiento o generacion: es exclusivamente un paquete de percepcion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/cssr4africa/dec_models
-- Repositorio de referencia cssr4africa_models: https://huggingface.co/cssr4africa/cssr4africa_models
+- Repositorio hermano: https://huggingface.co/cssr4africa/cssr4africa_models
 - Proyecto pepper4dec: https://github.com/yohatad/pepper4dec
-- Documento de licencias de pepper4dec: https://github.com/yohatad/pepper4dec/blob/devel/MODELS.md
+- Documentacion de modelos de pepper4dec: https://github.com/yohatad/pepper4dec/blob/devel/MODELS.md
 - Ultralytics (YOLO11m): https://github.com/ultralytics/ultralytics
 - Gold-YOLO (Huawei Noah's Ark Lab): https://github.com/huawei-noah/Efficient-Computing/tree/master/Detection/Gold-YOLO
 - 6DRepNet360: https://github.com/thohemp/6DRepNet360
+- MiVOLO: https://github.com/WildChlamydia/MiVOLO
 - Silero VAD: https://github.com/snakers4/silero-vad

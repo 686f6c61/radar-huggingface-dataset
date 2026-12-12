@@ -2,74 +2,89 @@
 
 ## Resumen
 
-El modelo `int-brain-lab/ea-encoder-channel` es un encoder espacial desarrollado por el International Brain Laboratory (IBL) para predecir el vector de características electrofisiológicas esperado en una posición concreta de un canal de registro. A diferencia de un clasificador de regiones, que toma características y devuelve una región, este modelo toma las coordenadas tridimensionales `x, y, z` de un canal (en el marco de referencia de Allen, en metros) y devuelve las 41 características electrofisiológicas que cabría esperar en ese punto. Para ello combina la posición con contexto anatómico (volúmenes PCA de atlas de expresión génica y de hibridación in situ) y con las características registradas de canales cercanos en otras inserciones, almacenadas en un "banco de vecinos" que forma parte del modelo.
+El modelo `ea-encoder-channel` (ELECTRA channel-level model 1.0.0) es una red neuronal desarrollada por el International Brain Laboratory (IBL) que predice el vector de 43 características electrofisiológicas esperadas en una posición concreta de un electrodo, a partir del contexto anatómico de esa posición y de las características registradas en canales cercanos de otras inserciones. Se trata de un encoder espacial: la entrada son coordenadas `x, y, z` en el marco del atlas Allen (en metros), no características electrofisiológicas. Es el inverso del clasificador de regiones del mismo ecosistema.
 
-El modelo fue entrenado con la versión de características `2026_W32` del Ephys Atlas del IBL, basada en registros con Neuropixels 1.0 en ratón. Su relevancia radica en que permite estimar propiedades electrofisiológicas en posiciones no registradas directamente, facilitando la interpolación espacial y el diseño de experimentos. El repositorio incluye no solo los pesos de la red, sino también los volúmenes de contexto PCA y el banco de vecinos, todos necesarios para la inferencia. La licencia es CC-BY-4.0 y el tamaño del repositorio es de 0.2 GB.
+El modelo se entrenó sobre la release de características `2026_W50` de ELECTRA, el atlas de referencia electrofisiológico del IBL. Su relevancia radica en que permite estimar qué señal cabría esperar en una posición del cerebro antes de registrar allí, lo que resulta útil para planificar inserciones, validar la alineación de sondas y detectar anomalías en registros Neuropixels.
 
-## Especificaciones técnicas
+El repositorio incluye no solo los pesos (`spatial_encoder.pt`) sino también los volúmenes de contexto anatómico (PCA de AGEA y MERFISH), el banco de vecinos (`neighbor_bank.npz`), estadísticas de preprocesado, el split de sondas y un modelo de confianza por canal. La licencia es CC-BY-4.0 y el tamaño del repositorio es de 0,7 GB.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de tipo encoder espacial (detalles internos no disponibles) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (no procesa lenguaje) |
+| Arquitectura | Red neuronal espacial con atención sobre vecinos (encoder de posición a vector de características); detalles internos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana espacial de 500,0 µm con los 8 vecinos más cercanos) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch, sin versiones GGUF/ONNX publicadas) |
+| Idiomas soportados | no aplica (modelo científico, no lingüístico) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (`.pt`), junto con archivos `.npy` y `.npz` para contexto y banco de vecinos |
+| Formato de pesos | PyTorch (`.pt`), volúmenes `.npy`, banco de vecinos `.npz` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta (número de capas, tipo de atención, etc.) no se detalla en la información disponible. Lo que se sabe es que el modelo toma como entrada la posición `(x, y, z)` de un canal en el marco de Allen, muestrea contexto anatómico de dos volúmenes PCA (uno de expresión génica por regiones `agea_vol_pca.npy` y otro de hibridación in situ `merfish_vol_pca.npy`) en esa posición, y además selecciona los canales registrados más cercanos dentro de un radio de 500 µm (hasta 8 vecinos) desde un banco de vecinos (`neighbor_bank.npz`). El modelo atiende a esos vecinos para generar la predicción. El banco de vecinos contiene la posición, el vector de características estandarizado y el identificador de inserción de cada canal de entrenamiento, y es parte integral del modelo, de forma similar a los puntos almacenados en un modelo k-NN.
+El modelo es un encoder espacial que, para cada posición de canal consultada, muestrea el contexto anatómico en esa coordenada (componentes principales del atlas molecular AGEA de expresión génica y del atlas celular MERFISH de densidades de subtipos celulares, denoised con `iblatlas.genomics.merfish.denoise_volume`) y atiende a los canales registrados más cercanos del banco de vecinos. La selección de vecindad es determinista: se toman los 8 canales más cercanos dentro de un radio de 500,0 µm. La red no recibe las coordenadas de forma explícita; la posición determina qué contexto anatómico se muestrea y qué vecinos se seleccionan.
 
-El entrenamiento se realizó con datos del Ephys Atlas del IBL, versión de características `2026_W32`, que incluye registros de Neuropixels 1.0 en ratón. No se especifican detalles sobre el número de canales de entrenamiento, el procedimiento de optimización ni si se usaron técnicas como RLHF o DPO (no aplicables a este tipo de modelo). Durante el entrenamiento se usó una submuestra aleatoria de vecinos dentro del radio, mientras que en la inferencia publicada se usan siempre los más cercanos, lo que garantiza determinismo.
+El entrenamiento se realizó sobre la release `2026_W50` de ELECTRA, con un conjunto de inserciones Neuropixels 1.0 de ratón divididas en train/validation/test según `split.json`. Durante el entrenamiento se usó un subconjunto aleatorio de vecinos dentro del radio; en inferencia publicada se usan los más cercanos, lo que coincide exactamente cuando hay 8 o menos vecinos en radio y difiere solo en regiones densas. Se incluyen estadísticas de preprocesado (percentiles 0,5/99,5 para clipping por característica y estandarización de características y contexto) y un modelo de confianza por canal que evalúa la consistencia entre las características registradas y las predicciones del encoder en las posiciones reportadas.
 
 ## Capacidades
 
-- Predicción de 41 características electrofisiológicas (por ejemplo, tasas de disparo, formas de onda, etc.) a partir de una posición tridimensional en el cerebro de ratón.
-- Uso de contexto anatómico multimodal: combina la posición con volúmenes PCA de expresión génica y de hibridación in situ para mejorar la predicción en regiones sin registros cercanos.
-- Atención a canales vecinos registrados: el modelo selecciona hasta 8 canales dentro de un radio de 500 µm y atiende a sus características, lo que permite incorporar información local de alta densidad.
-- Inferencia determinista: dos llamadas con la misma entrada producen exactamente el mismo resultado, gracias a la selección de vecinos más cercanos en lugar de aleatoria.
-- Integración con el ecosistema `ephysatlas`: la función `load_pretrained` permite cargar el modelo y usar `predict` de forma uniforme para todos los modelos de la familia.
-- Verificación de reproducibilidad mediante `selftest()`.
+- Predicción de 43 características electrofisiológicas por canal a partir de coordenadas `x, y, z` en el marco Allen (metros).
+- Muestreo de contexto anatómico multimodal: expresión génica (AGEA) y densidades celulares (MERFISH).
+- Atención sobre canales vecinos registrados (vecindad determinista de 8 canales en 500,0 µm).
+- Salida indexada por `(pid, channel)` con columnas `pred_<feature>`, compatible con `df.join(out)`.
+- Modelo de confianza por canal para evaluar la alineación de una sonda con las predicciones del encoder.
+- Autotest de reproducibilidad (`model.selftest()`) y metadatos de entorno y semilla en `ephysatlas_model.json`.
+- No soporta tool calling, agentes, multimodalidad texto/imagen ni capacidades lingüísticas.
 
 ## Casos de uso
 
-- Interpolación de características electrofisiológicas en regiones no registradas: dado un conjunto de posiciones objetivo (por ejemplo, una cuadrícula de puntos en el cerebro), el modelo estima las 41 características esperadas, lo que permite construir mapas continuos de propiedades fisiológicas sin necesidad de registrar en cada punto.
-- Diseño de experimentos de registro: antes de realizar una inserción de Neuropixels, se pueden predecir las características esperadas a lo largo de la trayectoria planificada para optimizar la selección de regiones de interés o verificar la cobertura.
-- Validación cruzada de registros: comparar las predicciones del modelo con las características medidas en canales reales puede ayudar a detectar anomalías en los datos o errores de alineación anatómica.
-- Generación de atlas funcionales: combinar las predicciones del modelo con el atlas de Allen para producir volúmenes de características electrofisiológicas que complementen los atlas anatómicos y de expresión génica.
-- Análisis de variabilidad entre inserciones: al predecir características en posiciones donde ya hay registros, se puede estudiar la desviación entre lo esperado y lo observado, lo que informa sobre la reproducibilidad de los registros.
-- Integración en pipelines de análisis de datos neurofisiológicos: el modelo se puede usar como un componente dentro de flujos de trabajo que necesiten estimar propiedades fisiológicas en posiciones arbitrarias, por ejemplo para normalizar o comparar datos de diferentes sesiones.
+- Planificación de inserciones Neuropixels: dado un conjunto de coordenadas candidatas en el atlas Allen, el modelo devuelve el vector de características esperado en cada una, lo que permite comparar trayectorias antes de registrar y elegir las que maximizan la diversidad de señales de interés.
+- Validación de alineación de sonda: comparando las características registradas con las predicciones del encoder en las posiciones reportadas, y apoyándose en `confidence_model.pt`, se puede detectar un desajuste de coordenadas o un error de registro histológico.
+- Control de calidad de registros: canales con desviaciones grandes entre lo registrado y lo predicho pueden marcar electrodos defectuidos, ruido o artefactos de movimiento, al estilo de un detector de anomalías por residuo.
+- Imputación de canales faltantes o dañados: en inserciones con canales sin señal útil, el encoder proporciona una estimación basada en contexto anatómico y vecinos, útil para pipelines de análisis que requieren matrices completas.
+- Construcción de priors para clasificación de regiones: las predicciones pueden alimentar o regularizar el clasificador de regiones del ecosistema ELECTRA, especialmente en canales con señal débil.
+- Diseño experimental y simulación: generar características sintéticas plausibles en regiones concretas para probar pipelines de análisis o para estimar la potencia estadística de un experimento antes de ejecutarlo.
+- Investigación en neuroanatomía computacional: estudiar qué parte de la variabilidad electrofisiológica explica el contexto anatómico (AGEA/MERFISH) frente a la evidencia de vecinos, aislando ambas contribuciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se proporcionan métricas de error, comparaciones con otros modelos ni evaluaciones cuantitativas de precisión.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye en `results/` resúmenes de evaluación held-out (R² por característica en test y validación del modelo de confianza), pero sus valores numéricos no se detallan en la información proporcionada.
 
 ## Requisitos de hardware
 
-- El tamaño total del repositorio es de 0.2 GB, lo que sugiere que el modelo es ligero y puede ejecutarse en hardware modesto.
-- No se especifican requisitos de VRAM ni de GPU. Dado el tamaño, es probable que quepa en una GPU de consumo (por ejemplo, RTX 3060 o superior) e incluso en CPU para inferencia puntual.
-- El primer uso requiere descargar el volumen de Allen CCF desde `download.alleninstitute.org` (varios cientos de MB), que se cachea localmente.
-- No se indican opciones de despliegue específicas (vLLM, llama.cpp, etc.), ya que no es un modelo de lenguaje. La inferencia se realiza mediante la API de `ephysatlas` en Python.
-- No se proporcionan datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 0,7 GB, pero incluye pesos, volúmenes de contexto y banco de vecinos; el reparto exacto entre ellos no se especifica.
+- GPU recomendadas: no disponibles. Al ser un modelo pequeño de inferencia puntual (una pasada por canal consultado), es probable que funcione en CPU, aunque no se confirma en la información.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repositorio, pero no confirmado.
+- Opciones de despliegue: paquete Python `ephysatlas` con `load_pretrained("int-brain-lab/ea-encoder-channel", revision="1.0.0")`; requiere PyTorch. No hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
+- Latencia y throughput: no disponibles. La primera ejecución descarga el volumen Allen CCF (varios cientos de MB) desde `download.alleninstitute.org` y lo cachea, lo que añade latencia solo en el primer arranque.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado modelos comparables en la misma categoría (encoders espaciales de características electrofisiológicas) en la información proporcionada.
+| Modelo | Tipo | Entrada | Salida | Contexto/vecindad | Licencia |
+|---|---|---|---|---|---|
+| `int-brain-lab/ea-encoder-channel` | Encoder espacial | Coordenadas `x,y,z` (Allen, m) | 43 características ephys | 8 vecinos en 500,0 µm + contexto AGEA/MERFISH | CC-BY-4.0 |
+| Clasificador de regiones ELECTRA (IBL) | Clasificador | Características ephys | Región anatómica | no disponible | no disponible |
+| `confidence_model.pt` (incluido en este repo) | Modelo de confianza | Características registradas + predicciones | Puntuación de alineación por canal | no disponible | CC-BY-4.0 |
+
+No se dispone de datos públicos de benchmarks ni de especificaciones detalladas de modelos alternativos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo fue entrenado exclusivamente con registros de Neuropixels 1.0 en ratón del IBL. La transferencia a Neuropixels 2.0, otras especies u otros equipos de registro no ha sido probada y podría degradar el rendimiento.
-- La cobertura espacial sigue el mapa de objetivos del IBL (brain-wide map). En posiciones alejadas de cualquier canal registrado, la predicción se basa únicamente en el contexto anatómico y es correspondientemente más débil.
-- El banco de vecinos es parte del modelo y no puede reconstruirse a partir de los pesos. Si se pierde o se modifica, la inferencia cambia.
-- La inferencia es determinista solo si se usa la selección de vecinos más cercanos; el entrenamiento usaba una submuestra aleatoria, por lo que en regiones densas puede haber pequeñas diferencias entre la predicción publicada y la que se obtendría con el procedimiento de entrenamiento.
-- Es necesario fijar la revisión (`revision="2026_W32"`) para reproducibilidad; usar `main` puede cambiar el modelo cuando se publique una nueva versión de características.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero se recomienda revisar los términos exactos y citar al International Brain Laboratory en cualquier publicación.
+- Entrenado exclusivamente con registros Neuropixels 1.0 en ratón del IBL; la transferencia a NP2, otras especies u otras configuraciones de registro no está probada.
+- La cobertura sigue el targeting del mapa cerebral del IBL; las predicciones lejos de cualquier canal registrado dependen solo del contexto anatómico y son correspondientemente más débiles.
+- El error más común es pasar columnas de características en lugar de coordenadas: `predict` lanza una excepción nombrando las coordenadas que necesita.
+- No se debe omitir `revision` en producción: `main` cambia cuando se publica un modelo nuevo; hay que fijar `revision="1.0.0"`.
+- La selección de vecinos en inferencia (más cercanos) difiere del entrenamiento (subconjunto aleatorio) en regiones densas, lo que puede introducir pequeñas discrepancias respecto al comportamiento entrenado.
+- El primer arranque descarga el volumen Allen CCF desde un servidor externo; en entornos sin red o con proxies restrictivos fallará.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; no se especifican restricciones adicionales, pero conviene revisar los términos del atlas Allen subyacente.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/int-brain-lab/ea-encoder-channel
-- Organización del International Brain Laboratory en Hugging Face: https://huggingface.co/int-brain-lab
-- Sitio web del International Brain Laboratory: https://www.internationalbrainlab.com/
+- International Brain Laboratory: https://www.internationalbrainlab.com/
+- Descarga del volumen Allen CCF: https://download.alleninstitute.org
+- Repositorio del paquete `ephysatlas`: no disponible en la información proporcionada
+- Paper de ELECTRA: no disponible en la información proporcionada
+- Demo o space: no disponible en la información proporcionada

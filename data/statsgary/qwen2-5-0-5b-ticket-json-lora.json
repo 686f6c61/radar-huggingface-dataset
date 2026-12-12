@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "StatsGary/qwen2.5-0.5b-ticket-json-lora",
+  "slug": "statsgary-qwen2-5-0-5b-ticket-json-lora",
+  "author": "StatsGary",
+  "url": "https://huggingface.co/StatsGary/qwen2.5-0.5b-ticket-json-lora",
+  "created_at": "2026-12-12T12:41:21.000Z",
+  "updated_at": "2026-12-12T12:41:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "trl",
+    "sft",
+    "json",
+    "structured-output",
+    "information-extraction",
+    "synthetic-data",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 46659163,
+  "storage_human": "47 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "Synthetic support-ticket extraction (test_seen)",
+      "metric": "Exact match (strict JSON, all fields correct)",
+      "value": 1
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "Synthetic support-ticket extraction (test_novel)",
+      "metric": "Exact match on unseen topics and phrasings",
+      "value": 0.7467
+    }
+  ],
+  "sources": []
+}

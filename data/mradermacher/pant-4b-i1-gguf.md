@@ -2,52 +2,52 @@
 
 ## Resumen
 
-Pant-4B-i1-GGUF es la versión cuantizada en formato GGUF del modelo Pant-4B, desarrollado originalmente por hledwards33 y cuantizado por mradermacher. Se trata de un modelo especializado en traducción entre galés (cymraeg) e inglés, construido sobre una arquitectura derivada de Qwen 3.5 según las etiquetas del repositorio. El modelo base Pant-4B ha sido afinado mediante RS-LoRA y DPO sobre un corpus específico de datos galeses, incluyendo memorias de traducción, legislación del Gobierno del Reino Unido, terminología de BydTermCymru y corpus de la Universidad de Cardiff.
+Pant-4B-i1-GGUF es la versión cuantizada en formato GGUF del modelo Pant-4B, un modelo de traducción bilingüe galés-inglés (cy-en) desarrollado originalmente por hledwards33 y cuantizado por mradermacher. El modelo base parte de una arquitectura de tipo Qwen (etiquetada como qwen3.5 en los tags) con 4.205.751.296 parámetros, afinada mediante técnicas de adaptación de bajo rango (rsLoRA) y optimización por preferencias (DPO) sobre un corpus específicamente galés. El resultado es un modelo especializado en traducción automática de alta calidad entre galés e inglés, una combinación lingüística con escasa cobertura en los modelos generalistas.
 
-La relevancia de este modelo radica en su enfoque en un par de idiomas de bajos recursos como el galés, un idioma con aproximadamente 900.000 hablantes, para el que existen pocos modelos de traducción automática de calidad. El formato GGUF y la cuantización con imatrix lo hacen desplegable en hardware de consumo mediante llama.cpp u Ollama, lo que facilita su uso en entornos con recursos limitados.
+La relevancia de este modelo radica en su especialización: el galés es una lengua de bajos recursos digitales, y los modelos multilingües generalistas suelen ofrecer resultados mediocres en esta combinación. Pant-4B se entrena con datasets específicos de Techiaith (el consorcio de tecnología lingüística del galés), incluyendo memorias del Senedd, legislación del gobierno del Reino Unido, terminología de BydTermCymru, memorias de traducción de la Universidad de Cardiff y el banco de transcripciones de Bangor, complementados con Wikipedia, HPLT2.0, FineWeb-2 y Civil Comments.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 9 de diciembre de 2026. El tamaño del repositorio es de 0.0 GB, lo que sugiere que los archivos cuantizados pueden no estar disponibles o el repositorio está vacío.
+Esta versión i1-GGUF de mradermacher ofrece cuantizaciones con imatrix (importancia matricial) que permiten ejecutar el modelo en hardware de consumo, desde ~1,6 GB en IQ1_S hasta ~3,6 GB en Q6_K, manteniendo la licencia Apache 2.0 del modelo original. Es una opción práctica para despliegues de traducción galés-inglés en local, sin depender de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen 3.5, según etiquetas del repositorio) |
-| Parametros totales | 1.550.888 (dato real de safetensors del modelo base; el nombre "4B" sugiere ~4.000 millones, discrepancia no aclarada) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S (según metadatos de la model card) |
+| Arquitectura | Transformer (base Qwen, tag qwen3.5) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, Q4_0, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas i1/imatrix) |
 | Idiomas soportados | Galés (cy), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones), safetensors (modelo base) |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Pant-4B emplea una arquitectura transformer derivada de Qwen 3.5, según las etiquetas del repositorio. El entrenamiento combina RS-LoRA (Low-Rank Adaptation con rangos específicos) y DPO (Direct Preference Optimization), técnicas que permiten un ajuste eficiente sobre el modelo base y una alineación con preferencias humanas respectivamente. El pipeline declarado es de traducción.
+El modelo base Pant-4B emplea una arquitectura transformer de aproximadamente 4.200 millones de parámetros, derivada de la familia Qwen (según el tag qwen3.5). El entrenamiento se realizó mediante rsLoRA (adaptación de bajo rango con escalado por rango) seguido de DPO (optimización directa por preferencias), técnicas que permiten especializar un modelo base en la tarea de traducción sin reentrenar desde cero. Los datasets de entrenamiento son mayoritariamente específicos del galés: memorias del Senedd (cofnodycynulliad), legislación del gobierno del Reino Unido (legislation-gov-uk), terminología de BydTermCymru, memorias de traducción de la Universidad de Cardiff, el banco de transcripciones de Bangor y el corpus de parsing de intenciones Macsen, complementados con Wikipedia, HPLT2.0, FineWeb-2 y Civil Comments. No se dispone de información sobre el número exacto de tokens de entrenamiento ni sobre la composición porcentual del dataset.
 
-Los datos de entrenamiento provienen de múltiples fuentes especializadas en galés e inglés: memorias de traducción de Techiaith (cofnodycynulliad, llyw-cymru-en-cy-ogl, legislation-gov-uk, bydtermcymru, cardiff-university), el corpus Banc Trawsgrifiadau Bangor, el dataset de parsing de intenciones MACSEN, además de Wikipedia, HPLT 2.0, FineWeb-2 y Civil Comments. No se especifica el número total de tokens de entrenamiento ni la composición exacta del dataset. La cuantización se realizó con imatrix (importance matrix) para preservar la calidad en cuantizaciones de baja precisión.
+La versión aquí descrita es una cuantización GGUF con imatrix (importancia matricial) generada por mradermacher, que calcula matrices de importancia para preservar los pesos más relevantes durante la cuantización, mejorando la calidad respecto a cuantizaciones estáticas equivalentes. El repositorio incluye también el archivo imatrix para que otros usuarios puedan generar sus propias cuantizaciones. No se dispone de información sobre innovaciones arquitectónicas adicionales (decodificación especulativa, atención lineal, etc.) más allá de las mencionadas.
 
 ## Capacidades
 
-- Traducción automática bidireccional entre galés e inglés, con especial énfasis en terminología técnica, legal y administrativa.
-- Generación de texto en galés e inglés.
-- Procesamiento de textos legales y legislativos, gracias al entrenamiento con corpus del Gobierno del Reino Unido.
-- Manejo de terminología especializada (BydTermCymru, Universidad de Cardiff).
-- Capacidad de parsing de intenciones (según el dataset MACSEN incluido en el entrenamiento).
+- Traducción automática bidireccional galés-inglés (cy-en y en-cy), tarea principal del modelo.
+- Generación de texto conversacional en galés e inglés (tag conversational).
+- Comprensión de intenciones (intent parsing), según el dataset Macsen incluido en el entrenamiento.
+- Manejo de terminología especializada: legislación, administración pública y terminología técnica galesa (BydTermCymru).
+- Procesamiento de texto de dominio público y administrativo (memorias del Senedd, legislación británica).
+- Capacidades multilingües limitadas a los dos idiomas declarados (cy, en); no se documentan otros idiomas.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües limitadas a cy y en.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Traducción de documentación administrativa y legal: el modelo puede traducir textos legislativos y administrativos del inglés al galés aprovechando su entrenamiento con corpus del Gobierno del Reino Unido y BydTermCymru, lo que es adecuado para organismos públicos que requieren terminología oficial consistente.
-- Localización de software y sitios web al galés: permite traducir cadenas de interfaz y contenido web manteniendo terminología técnica coherente, gracias al entrenamiento con memorias de traducción de Techiaith.
-- Traducción de contenido educativo y universitario: adecuado para traducir materiales académicos entre inglés y galés, aprovechando el corpus de la Universidad de Cardiff.
-- Atención al ciudadano en galés: puede gestionar consultas y respuestas en galés en servicios públicos, dado su entrenamiento con datos administrativos y de intenciones (MACSEN).
-- Traducción de subtítulos y transcripciones: el corpus Banc Trawsgrifiadau Bangor (transcripciones) lo hace adecuado para traducir transcripciones orales entre ambos idiomas.
-- Procesamiento de corpus multilingües para investigación lingüística: útil para proyectos de lingüística computacional que requieran traducción masiva entre cy y en con recursos limitados, desplegable en hardware de consumo gracias al formato GGUF.
-- Filtrado y moderación de contenido en galés: su entrenamiento con Civil Comments podría permitir clasificar o traducir comentarios en galés para moderación.
+- Traducción de documentación administrativa y legislativa: el modelo se entrenó con legislación del gobierno del Reino Unido y memorias del Senedd, por lo que es adecuado para traducir textos normativos y actas parlamentarias entre galés e inglés manteniendo terminología oficial.
+- Localización de contenido web y aplicaciones al galés: gracias a su entrenamiento con Wikipedia y FineWeb-2, puede traducir interfaces, artículos y contenido divulgativo al galés para cumplir con los requisitos de la lengua galesa en servicios públicos del Reino Unido.
+- Traducción de material educativo y terminología técnica: el uso de BydTermCymru y memorias de la Universidad de Cardiff lo hace útil para traducir textos académicos y glosarios técnicos con terminología galesa estandarizada.
+- Subtitulado y transcripción de contenido audiovisual: el banco de transcripciones de Bangor en el entrenamiento sugiere capacidad para trabajar con texto conversacional y transcripciones, útil para subtitular contenido en galés.
+- Atención al cliente bilingüe en Gales: el modelo puede gestionar conversaciones multi-turno en galés e inglés (tag conversational), adecuado para chatbots de servicios públicos o empresas que operen en Gales.
+- Investigación lingüística y preservación del galés: útil para proyectos de corpus, análisis de intenciones (Macsen) y generación de datos sintéticos en galés para entrenar otros modelos.
+- Despliegue en local con hardware de consumo: las cuantizaciones desde 1,6 GB permiten ejecutar el modelo en portátiles y equipos sin GPU dedicada mediante llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
@@ -55,32 +55,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión, ya que el tamaño del repositorio es 0.0 GB y no se listan archivos cuantizados concretos. Para un modelo de ~4B parámetros, las cuantizaciones Q4_K_M ocuparían aproximadamente 2.5-3 GB, IQ2_M alrededor de 1.5-2 GB, y Q6_K unos 3.5-4 GB, aunque estos valores son estimaciones generales no confirmadas por el repositorio.
-- GPU recomendadas: no disponible. Para un modelo de este tamaño, una RTX 3060 (12 GB) o superior sería suficiente en cuantizaciones bajas, pero no hay datos confirmados.
-- ¿Cabe en GPU de consumo? Probablemente sí en cuantizaciones Q4 o inferiores, pero no confirmado por falta de archivos en el repositorio.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. El repositorio también menciona compatibilidad con endpoints (tag endpoints_compatible).
+- VRAM estimada para inferencia: ~1,6 GB (IQ1_S) hasta ~3,6 GB (Q6_K); la cuantización recomendada Q4_K_M ocupa ~2,8 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor throughput. También funciona en CPU.
+- Cabe en GPU de consumo: sí, en todas las GPU con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); las cuantizaciones IQ1/IQ2 caben en 2 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM o TGI en formato GGUF.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Pant-4B-i1-GGUF | ~4B (según nombre; 1.55M en safetensors, discrepancia) | no disponible | cy, en | Apache 2.0 | GGUF (repo vacío según tamaño 0.0 GB) |
-| Modelos de traducción cy-en de Techiaith | no disponible | no disponible | cy, en | no disponible | no disponible |
-| Modelos multilingües genéricos (p. ej., NLLB) | variable | variable | multilingüe | variable | disponible |
+| Pant-4B-i1-GGUF (este) | 4,2 B | No disponible | cy, en | Apache 2.0 | GGUF (i1) |
+| Pant-4B (base) | 4,2 B | No disponible | cy, en | Apache 2.0 | safetensors |
+| Pant-4B-GGUF (estático) | 4,2 B | No disponible | cy, en | Apache 2.0 | GGUF (estático) |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas de la misma categoría. Los modelos de traducción especializados en galés son escasos y no se han proporcionado datos comparativos en la información disponible.
+No se dispone de información sobre otros modelos comparables especializados en traducción galés-inglés en la información proporcionada. Los modelos multilingües generalistas (por ejemplo, de la familia Qwen o Llama) cubren el galés de forma marginal, pero no se han encontrado datos comparativos en la búsqueda.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas, 0 likes y un tamaño de 0.0 GB, lo que sugiere que los archivos cuantizados pueden no estar disponibles o el repositorio está vacío; verificar antes de su uso.
-- Existe una discrepancia entre el nombre del modelo ("4B") y el número de parámetros en safetensors (1.550.888), que no se aclara en la información disponible; podría deberse a un error en el dato o a una arquitectura con parámetros no contabilizados.
-- El modelo está especializado únicamente en galés e inglés; no se debe esperar un rendimiento adecuado en otros idiomas.
-- Riesgo de alucinación en traducciones de terminología muy especializada no cubierta por los corpus de entrenamiento.
-- Aunque la licencia es Apache 2.0, se recomienda verificar las licencias de los datasets de entrenamiento (especialmente los de Techiaith y legislación) para uso comercial.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad de traducción.
-- El modelo base es Qwen 3.5 según etiquetas, pero no se detalla la versión exacta ni el contexto máximo soportado.
-- Al ser una cuantización, puede haber degradación de calidad respecto al modelo base en cuantizaciones muy bajas (Q2, IQ1, IQ2).
+- Especialización restringida: el modelo solo cubre galés e inglés; no es adecuado para otros idiomas.
+- Riesgo de alucinación: como todo modelo generativo, puede producir traducciones plausibles pero incorrectas, especialmente en terminología muy especializada o textos legales.
+- Sesgos: el entrenamiento con Civil Comments y datasets web puede introducir sesgos presentes en esos corpus; no se documenta mitigación específica.
+- Longitud de contexto no documentada: se desconoce la ventana máxima, lo que limita la planificación de despliegues con documentos largos.
+- Calidad de cuantizaciones extremas: las cuantizaciones IQ1 e IQ2 (1,6-1,9 GB) degradan notablemente la calidad; se recomienda Q4_K_M o superior para producción.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda verificar las licencias de los datasets de entrenamiento originales (algunos, como legislación del gobierno del Reino Unido, tienen condiciones de atribución).
+- Sin soporte documentado de tool calling ni agentes: no apto para pipelines que requieran function calling.
+- Fecha de creación futura en los metadatos (2026): verificar la vigencia y el mantenimiento del repositorio.
 
 ## Enlaces
 
@@ -88,7 +88,8 @@ No se dispone de información suficiente para establecer una comparativa riguros
 - Modelo base: https://huggingface.co/hledwards33/Pant-4B
 - Cuantizaciones estáticas: https://huggingface.co/mradermacher/Pant-4B-GGUF
 - Página de descargas del cuantizador: https://hf.tst.eu/model#Pant-4B-i1-GGUF
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- GitHub de mradermacher: https://github.com/mradermacher

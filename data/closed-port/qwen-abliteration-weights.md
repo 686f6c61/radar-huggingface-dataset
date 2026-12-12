@@ -2,91 +2,92 @@
 
 ## Resumen
 
-`closed-port/Qwen-abliteration-weights` es un repositorio de pesos publicados en Hugging Face por el usuario `closed-port`, etiquetado como investigación (`research`) y orientado a `refusal-robustness` sobre la familia Qwen. El repositorio declara como modelo base principal `Qwen/Qwen3-1.7B` (y su versión cuantizada), aunque en los metadatos figuran también referencias a `Qwen/Qwen3.5-2B`, `Qwen/Qwen3-4B`, `Qwen/Qwen3.5-9B` y `Qwen/Qwen3.8-27B`, lo que sugiere un conjunto de artefactos derivados de varios tamanos de la familia Qwen en lugar de un unico modelo.
+`closed-port/Qwen-abliteration-weights` es un repositorio de pesos derivados de la familia Qwen, publicado por el usuario `closed-port` bajo licencia Apache 2.0 y con acceso restringido (gated) en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un conjunto de pesos resultantes de aplicar técnicas de "abliteration" —una modificación de los pesos orientada a reducir el comportamiento de rechazo (refusal) en modelos alineados— sobre varios modelos base de la familia Qwen, tal como indican las etiquetas `refusal-robustness` y los múltiples `base_model` declarados.
 
-El dato verificable de parametros en safetensors es de 2.031.739.904 parametros (~2,03 mil millones), coherente con un transformer denso de la clase Qwen3-1.7B tras posibles modificaciones. El repositorio ocupa 20,1 GB e incluye pesos en `safetensors` y `gguf`, lo que permite tanto inferencia con frameworks de alto rendimiento como despliegue en CPU/consumer. La licencia declarada es Apache 2.0.
+El repositorio declara como modelos base Qwen/Qwen3-1.7B, Qwen/Qwen3-4B, Qwen/Qwen3.5-2B, Qwen/Qwen3.5-4B, Qwen/Qwen3.5-9B y Qwen/Qwen3.8-27B, aunque el dato real de parámetros en safetensors (2.031.739.904, aproximadamente 2,03 mil millones) corresponde al modelo más pequeño de la familia declarada. El tamaño del repositorio (387,4 GB) sugiere que contiene múltiples variantes de pesos, probablemente en formato safetensors y GGUF, para distintos modelos base y cuantizaciones.
 
-La relevancia de este repositorio es acotada y fundamentalmente experimental: se trata de un artefacto de investigación sobre robustez frente a rechazos (abliteration), no de un modelo de proposito general validado. El acceso esta restringido (gated) y no consta pipeline declarado, idiomas soportados ni documentacion tecnica de entrenamiento. Cualquier evaluacion de produccion debe partir de esa base: es material de estudio, no un modelo listo para despliegue.
+La relevancia de este repositorio es fundamentalmente de investigación: permite estudiar la robustez del alineamiento y los mecanismos de rechazo en modelos Qwen, así como evaluar hasta qué punto la modificación de pesos afecta a las capacidades generales del modelo. No es un modelo de producción, y su acceso restringido, la ausencia de documentación técnica y la falta de datos de benchmarks limitan seriamente su uso fuera de entornos controlados de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-1.7B; detalles no disponibles) |
-| Parametros totales | 2.031.739.904 (~2,03 B) |
-| Parametros activos | no disponible (no es MoE segun los metadatos) |
+| Arquitectura | Transformer (derivada de la familia Qwen; detalles no disponibles) |
+| Parametros totales | 2.031.739.904 (dato real en safetensors, correspondiente a la variante de ~2B) |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF incluido en el repo; niveles concretos no disponibles |
+| Tipos de cuantizacion | no disponible (el repo incluye GGUF, lo que sugiere cuantizaciones, pero no se detallan) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna mas alla de lo inferible de su modelo base: la familia Qwen3 emplea transformers densos con atencion por grupos (GQA) y tokenizer BPE multilingue, pero el repositorio no documenta configuracion, numero de capas, dimensiones ocultas ni vocabulario. El recuento de parametros en safetensors (~2,03 B) es el unico dato estructural verificable.
+La arquitectura subyacente es la de los modelos Qwen declarados como base (Qwen3-1.7B, Qwen3-4B, Qwen3.5-2B, Qwen3.5-4B, Qwen3.5-9B y Qwen3.8-27B), es decir, transformers densos con las innovaciones propias de cada generación de Qwen. Este repositorio no entrena un modelo nuevo: aplica abliteration, una técnica que identifica direcciones en el espacio de activaciones asociadas al comportamiento de rechazo y las proyecta fuera de los pesos, con el objetivo de que el modelo deje de negarse a responder a ciertas peticiones.
 
-Tampoco hay informacion sobre el proceso de entrenamiento: no consta numero de tokens, composicion del dataset, ni si hubo etapas de RLHF, DPO o fine-tuning supervisado. La etiqueta `refusal-robustness` y el nombre del repositorio indican que el artefacto procede de una intervencion de tipo abliteration (modificacion de direcciones de activacion para reducir el comportamiento de rechazo), pero no se publican ni la metodologia exacta, ni los datos de calibracion, ni metricas de evaluacion del efecto. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens utilizados, la composición de datos ni si hubo fases de RLHF o DPO en el proceso de abliteration. Tampoco se documentan innovaciones técnicas adicionales más allá de la propia modificación de pesos. La etiqueta `research` y la ausencia de una model card detallada indican que se trata de un artefacto experimental sin la documentación habitual de un modelo publicado formalmente.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3-1.7B.
-- Razonamiento basico y respuesta a instrucciones a escala de ~2 B de parametros.
-- Generacion de codigo y matematicas elementales, limitada por el tamano del modelo.
-- Soporte de tool calling: no confirmado en la documentacion del repositorio.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: no disponibles en los metadatos (el modelo base Qwen3 es multilingue, pero el efecto de la intervencion sobre idiomas no esta documentado).
-- Comportamiento de rechazo alterado por diseno (objetivo declarado del artefacto), sin metricas publicadas de robustez ni de utilidad tras la intervencion.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto y conversación multi-turno, heredadas de los modelos Qwen base.
+- Razonamiento y resolución de problemas, en la medida en que lo permitan los modelos base subyacentes.
+- Generación de código y matemáticas, dependiendo de la variante Qwen utilizada.
+- Comportamiento de rechazo reducido: el objetivo declarado del repositorio es la robustez frente al refusal, de modo que el modelo tiende a responder a peticiones que los modelos base alineados rechazarían.
+- Soporte de tool calling y function calling: no disponible explícitamente, aunque podría heredarse de los modelos base.
+- Capacidades de agente y razonamiento multi-paso: no disponible explícitamente.
+- Capacidades multilingües: no disponibles; no se declaran idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el artefacto sirve para estudiar como varia la tasa de rechazo de un modelo Qwen3-1.7B tras una intervencion de abliteration, comparando respuestas benignas y adversarias frente al modelo original.
-- Analisis de robustez de filtros de seguridad: permite evaluar si clasificadores o guardrails externos siguen detectando contenido problematico cuando el modelo subyacente ha perdido parte de su comportamiento de rechazo.
-- Experimentos academicos reproducibles: con ~2 B de parametros y pesos GGUF, se puede ejecutar en una sola GPU consumer o en CPU para estudios de mecanistica interpretativa sobre direcciones de activacion.
-- Evaluacion de tecnicas de red-teaming: util como contraparte controlada en pruebas de pipelines de moderacion, midiendo falsos negativos de sistemas de filtrado.
-- Prototipado de bajo coste en local: los GGUF permiten probar rapidamente variantes de prompting sobre un modelo pequeno sin infraestructura dedicada, siempre con fines de investigacion.
-- Estudio de degradacion de capacidades: comparar benchmarks de utilidad (razonamiento, codigo) antes y despues de la intervencion para cuantificar el coste de la abliteration en un modelo de ~2 B.
-- Docencia sobre seguridad en IA: ejemplo practico de como se modifica el comportamiento de rechazo de un LLM y que implicaciones tiene para el despliegue responsable.
+- Investigación sobre alineamiento y robustez del refusal: el repositorio permite comparar el comportamiento del modelo base frente a la variante abliterada para estudiar qué direcciones de activación codifican el rechazo y cómo varía la tasa de negativas ante el mismo conjunto de prompts.
+- Evaluación de la degradación de capacidades tras la abliteration: permite medir, con benchmarks estandarizados, cuánto rendimiento general (razonamiento, código, matemáticas) se pierde al eliminar el comportamiento de rechazo, un dato relevante para la literatura de safety.
+- Auditoría de seguridad de modelos Qwen: los equipos de seguridad pueden usar estas variantes para red-teaming controlado y para comprobar si los filtros externos (guardrails) siguen siendo efectivos cuando el modelo interno ya no rechaza.
+- Estudio de transferibilidad de la técnica entre tamaños: al cubrir variantes de ~2B hasta ~27B, permite analizar si el mismo procedimiento de abliteration funciona igual en modelos pequeños y grandes.
+- Docencia e investigación académica: sirve como ejemplo práctico de modificación de pesos y de los compromisos entre utilidad y seguridad en modelos abiertos.
+- Desarrollo de clasificadores de refusal: generar respuestas con y sin abliteration permite construir datasets etiquetados para entrenar detectores de contenido dañino o de comportamiento de rechazo.
+- Pruebas de pipelines de inferencia con GGUF: las variantes cuantizadas permiten validar despliegues en llama.cpp u Ollama en entornos de laboratorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: en torno a 4-5 GB solo para pesos (2,03 B x 2 bytes) mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 2-2,5 GB; en 4 bits: aproximadamente 1,2-1,5 GB (estimaciones teoricas, no verificadas contra el repo).
-- GPU recomendadas: cualquier GPU consumer con 6-8 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente para FP16; A100/H100 no son necesarias por el tamano del modelo.
-- Cabe en GPU consumer: si, practicamente en toda la gama actual con cuantizacion; en FP16 requiere al menos 6-8 GB de VRAM.
-- Opciones de despliegue: llama.cpp u Ollama para los GGUF; vLLM o TGI para los safetensors; transformers para uso directo en investigacion.
-- Latencia y throughput estimados: no disponibles (dependen del hardware y la cuantizacion; no se publican mediciones).
+- VRAM estimada para la variante de ~2B: aproximadamente 4 GB en FP16 (2,03 mil millones de parámetros × 2 bytes), y en torno a 1,5-2,5 GB con cuantizaciones GGUF de 4-8 bits.
+- Para las variantes mayores declaradas (4B, 9B, 27B), la VRAM necesaria escala en proporción: ~8 GB para 4B en FP16, ~18 GB para 9B en FP16 y ~54 GB para 27B en FP16, con reducciones de aproximadamente un 50-75 % en cuantizaciones de 4-8 bits.
+- GPU recomendadas: la variante de ~2B cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores; las variantes de 9B requieren GPUs de 16-24 GB (RTX 4090, A5000); la variante de 27B requiere A100/H100 de 40-80 GB o múltiples GPUs.
+- Despliegue: los pesos GGUF permiten usar llama.cpp y Ollama; los safetensors permiten vLLM, TGI o transformers. La etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| closed-port/Qwen-abliteration-weights | ~2,03 B | no disponible | Apache 2.0 | Gated en Hugging Face | Artefacto de investigacion, sin benchmarks |
-| Qwen/Qwen3-1.7B | ~1,7 B | no disponible en esta ficha | Apache 2.0 | Publico | Modelo base original, con comportamiento de rechazo intacto |
-| Qwen/Qwen3-4B | ~4 B | no disponible en esta ficha | Apache 2.0 | Publico | Misma familia, mayor capacidad y coste |
-| Llama 3.2 1B / 3B | 1-3 B | 128 K (segun ficha oficial de Meta) | Llama Community License | Publico (gated) | Alternativa de escala similar; licencia mas restrictiva que Apache 2.0 |
+| closed-port/Qwen-abliteration-weights | ~2,03B (variante menor) | no disponible | Apache 2.0 | Gated | Pesos abliterados, sin benchmarks |
+| Qwen/Qwen3-1.7B (base) | 1,7B | no disponible | Apache 2.0 | Abierto | Modelo base alineado, con refusal estándar |
+| Qwen/Qwen3-4B (base) | 4B | no disponible | Apache 2.0 | Abierto | Modelo base alineado, con refusal estándar |
+| Otras variantes abliteradas de la comunidad | variable | no disponible | variable | variable | Repositorios experimentales similares, sin garantías |
 
-La comparacion directa de rendimiento no es posible: el repositorio no publica evaluaciones y su proposito (modificar el comportamiento de rechazo) no es equiparable al de los modelos base de referencia.
+La comparación directa con los modelos base es la más relevante: la diferencia principal no está en parámetros ni en contexto, sino en el comportamiento de rechazo y en la posible degradación de capacidades. No se dispone de datos de rendimiento para cuantificar esa diferencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que el modelo conserve capacidades de razonamiento, codigo o matematicas tras la intervencion.
-- Objetivo declarado de reducir rechazos: el modelo puede producir contenido que el modelo base rechazaria, con implicaciones legales y de seguridad en cualquier uso orientado al publico.
-- Sesgos conocidos: no documentados; los sesgos del modelo base Qwen3-1.7B se heredan y pueden amplificarse por la intervencion, sin que exista evaluacion al respecto.
-- Riesgo de alucinacion: elevado por el tamano (~2 B) y sin datos de mitigacion; no hay evaluaciones de factualidad.
-- Idiomas soportados no declarados: no se puede garantizar el comportamiento multilingue ni la calidad en castellano.
-- Contexto no documentado: se desconoce la ventana efectiva, lo que impide planificar casos de uso con contexto largo.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso esta restringido (gated) y el artefacto es de investigacion; el uso comercial sin evaluacion previa de seguridad es desaconsejable.
-- Metadatos inconsistentes: figuran cinco modelos base distintos y el recuento de parametros (~2,03 B) no coincide exactamente con Qwen3-1.7B, lo que dificulta la trazabilidad del artefacto.
-- Sin pipeline declarado ni documentacion de entrenamiento: imposible auditar la metodologia de abliteration aplicada.
+- Ausencia total de model card técnica: no se documentan datos de entrenamiento, hiperparámetros de la abliteration, idiomas ni contexto.
+- Riesgo elevado de alucinación y de respuestas dañinas: al eliminar el comportamiento de rechazo, el modelo puede generar contenido inseguro, incorrecto o sesgado sin las salvaguardas del modelo base.
+- Posible degradación de capacidades: la modificación de pesos puede afectar al razonamiento, la coherencia y la calidad general, sin que existan benchmarks que lo cuantifiquen.
+- Sesgos heredados: los sesgos de los modelos Qwen base persisten y pueden amplificarse al reducirse los filtros de rechazo.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face; el uso comercial de un modelo abliterado conlleva riesgos legales y reputacionales.
+- No apto para producción sin guardrails externos: cualquier despliegue debería incorporar filtros de entrada y salida independientes.
+- Idiomas no declarados: no se garantiza un comportamiento multilingüe correcto.
+- Fecha de creación futura (2026-11-02) en los metadatos: conviene verificar la autenticidad y procedencia del repositorio antes de su uso.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/closed-port/Qwen-abliteration-weights
-- Modelo base principal: https://huggingface.co/Qwen/Qwen3-1.7B
-- Otros modelos base referenciados: https://huggingface.co/Qwen/Qwen3-4B
-- Organizacion Qwen en Hugging Face: https://huggingface.co/Qwen
+- Repositorio en Hugging Face: https://huggingface.co/closed-port/Qwen-abliteration-weights
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B

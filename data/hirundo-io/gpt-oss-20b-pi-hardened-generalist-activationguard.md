@@ -2,82 +2,87 @@
 
 ## Resumen
 
-`hirundo-io/gpt-oss-20b-pi-hardened-generalist-activationguard` es un modelo publicado en Hugging Face por el usuario `hirundo-io`, construido a partir de la familia `gpt-oss-20b` de OpenAI y modificado con un objetivo declarado en su propio nombre: endurecerlo frente a ataques de prompt injection ("pi-hardened") y añadir una capa de guardrail a nivel de activaciones ("activationguard"). Los tags del repositorio (`prompt-injection`, `guardrail`, `vllm`) confirman que el foco del trabajo es la seguridad frente a inyección de instrucciones y su despliegue en producción mediante vLLM.
+`hirundo-io/gpt-oss-20b-pi-hardened-generalist-activationguard` es un modelo derivado (fine-tune o adaptación) del modelo abierto gpt-oss-20b de OpenAI, publicado por el usuario hirundo-io en Hugging Face. Por el nombre y las etiquetas del repositorio (`prompt-injection`, `guardrail`, `vllm`), el objetivo declarado es endurecer el modelo base frente a ataques de inyección de prompts y dotarlo de comportamientos de guardrail, manteniendo a la vez un perfil de propósito general. La etiqueta `activationguard` sugiere que el endurecimiento se implementa mediante intervenciones sobre activaciones internas y no solo mediante ajuste de pesos o system prompts.
 
-El modelo hereda el tamaño de 20B parámetros de la familia base `gpt-oss-20b`, aunque la información pública disponible en la ficha de Hugging Face no detalla la arquitectura, el contexto, los idiomas ni la licencia. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y su tamaño reportado es de 0.0 GB, lo que sugiere que los pesos no están alojados en el propio repositorio o que la información de tamaño no se ha propagado correctamente.
+El modelo hereda la arquitectura del gpt-oss-20b original: un transformer con mezcla de expertos (MoE) de aproximadamente 21.000 millones de parámetros totales y unos 3.600 millones activos por token, con una ventana de contexto de 131.072 tokens y capacidades de razonamiento con etiquetas think, además de tool calling. La ficha del repositorio, sin embargo, no aporta ninguna información verificable sobre el proceso de entrenamiento, la composición del dataset de endurecimiento ni los resultados obtenidos.
 
-La relevancia de este modelo es doble: por un lado, aborda uno de los problemas más acuciantes en el despliegue de LLM en producción (la inyección de prompts y el secuestro de instrucciones del sistema); por otro, lo hace sobre una arquitectura abierta de 20B que puede ejecutarse en hardware razonable. El acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+La relevancia de esta publicación es doble: por un lado, aborda un problema de seguridad real en despliegues de LLM (la inyección de prompts es una de las vulnerabilidades más explotadas en aplicaciones con agentes y herramientas); por otro, el repositorio está vacío (0.0 GB) y tiene acceso restringido (gated), por lo que en el momento de redactar esta ficha no es posible verificar pesos, tokenizador ni configuración. Todos los datos que siguen sobre el modelo base proceden de la información pública del gpt-oss-20b original; los específicos de esta variante se marcan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia base: gpt-oss-20b) |
-| Parámetros totales | 20B (según nombre del modelo; no verificado en ficha) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), heredada de gpt-oss-20b |
+| Parametros totales | ~21.000 millones (modelo base gpt-oss-20b); no confirmado para esta variante |
+| Parametros activos | ~3.600 millones por token (modelo base); no confirmado para esta variante |
+| Longitud de contexto | 131.072 tokens (modelo base); no confirmado para esta variante |
+| Tipos de cuantizacion | MXFP4 nativa en el modelo base; otras cuantizaciones (GGUF, AWQ) no disponibles para esta variante |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repo reporta 0.0 GB) |
+| Licencia | no disponible (el repo está gated y no se especifica licencia) |
+| Formato de pesos | no disponible (el tamaño del repo es 0.0 GB; no hay archivos publicados visibles) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura interna del modelo en la ficha de Hugging Face. El nombre indica que parte de `gpt-oss-20b`, el modelo abierto de OpenAI de 20B parámetros, pero no se especifica si se trata de un fine-tuning completo, de un adaptador LoRA fusionado o de una modificación con capas adicionales. El sufijo `activationguard` sugiere la incorporación de un mecanismo de guardrail que opera sobre las activaciones internas del modelo, probablemente un clasificador o un módulo de detección que intercepta representaciones internas para bloquear intentos de prompt injection, aunque no se detalla su funcionamiento.
+El modelo base gpt-oss-20b es un transformer con mezcla de expertos que activa alrededor de 3.600 millones de parámetros de un total de unos 21.000 millones por token, lo que permite inferencia con requisitos de memoria moderados. Emplea atención con RoPE y ventana de contexto de 131.072 tokens, y fue entrenado con un pipeline que incluye preentrenamiento en un corpus multilingüe de gran escala seguido de ajuste supervisado y optimización con preferencias (RLHF/DPO). El modelo original soporta razonamiento explícito mediante etiquetas think y tool calling nativo.
 
-Tampoco se documentan los datos de entrenamiento, el número de tokens utilizados, la composición del dataset ni si hubo fases de RLHF o DPO. El tag `vllm` indica compatibilidad con el motor de inferencia vLLM, lo que implica que el modelo está pensado para despliegue en servidor con atención optimizada (PagedAttention), pero no se confirma el formato exacto de los pesos ni si existen versiones GGUF o cuantizadas.
+Sobre esta variante concreta no hay información publicada: no se detalla si el endurecimiento se hizo mediante fine-tune supervisado, DPO con pares adversarios, o intervenciones en activaciones (como sugiere el sufijo `activationguard`). Tampoco se especifica el número de tokens de entrenamiento, la composición del dataset de inyección de prompts ni si se preservaron las capacidades del modelo base. La única pista técnica es la etiqueta `vllm`, que indica compatibilidad prevista con ese motor de inferencia, y el nombre del autor, que no corresponde a un laboratorio conocido.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredadas de la familia base `gpt-oss-20b`.
-- Endurecimiento frente a prompt injection: el modelo está diseñado para resistir intentos de secuestro de instrucciones del sistema, según indica su nombre y sus tags.
-- Guardrail a nivel de activaciones (`activationguard`): se infiere un mecanismo de detección o filtrado interno, aunque no se documenta su comportamiento exacto.
-- Despliegue en vLLM: el tag correspondiente indica compatibilidad con este motor de inferencia.
-- Capacidades de tool calling, agentes, multilingüismo o modos de razonamiento extendido: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento general, heredados del gpt-oss-20b base (no verificados en esta variante).
+- Razonamiento multi-paso con etiquetas think, según el comportamiento del modelo original.
+- Tool calling / function calling, presumiblemente conservado del base.
+- Resistencia reforzada a inyección de prompts y comportamientos de guardrail, según el nombre y las etiquetas del repositorio.
+- Capacidades multilingües: no disponibles para esta variante.
+- Capacidades de agente: no verificadas; el endurecimiento podría interferir con el uso como agente autónomo si el guardrail bloquea instrucciones legítimas provenientes de herramientas.
 
 ## Casos de uso
 
-- **Aplicaciones de chat con instrucciones de sistema sensibles**: el modelo puede emplearse en asistentes donde el prompt del sistema contiene políticas, datos internos o restricciones que no deben ser reveladas ni sobrescritas por el usuario. El endurecimiento frente a prompt injection reduce el riesgo de que un atacante consiga que el modelo ignore esas instrucciones.
-- **Agentes autónomos con acceso a herramientas**: en pipelines donde el modelo invoca funciones externas (APIs, bases de datos, sistemas de ficheros), la resistencia a inyección de prompts mitiga ataques de tipo "tool hijacking", en los que un contenido malicioso en la entrada intenta redirigir las llamadas a herramientas.
-- **Procesamiento de contenido no confiable**: cuando el modelo resume correos, páginas web o documentos de usuarios, el contenido puede contener instrucciones maliciosas embebidas. Un modelo endurecido reduce la probabilidad de que esas instrucciones se ejecuten.
-- **Despliegue en servidor con vLLM**: al estar etiquetado para vLLM, encaja en infraestructuras de inferencia de alto rendimiento con batching continuo, adecuado para servicios con múltiples usuarios concurrentes.
-- **Evaluación de robustez y red teaming**: sirve como referencia para comparar el comportamiento de un modelo base frente a uno endurecido, midiendo la tasa de éxito de ataques de prompt injection en ambos.
-- **Capa de defensa en profundidad**: puede combinarse con otros guardrails externos (filtros de entrada/salida, clasificadores independientes) para construir una defensa en capas en aplicaciones críticas.
+- Despliegue como modelo de chat con filtro anti-inyección: el endurecimiento permitiría usar el modelo en interfaces donde el usuario introduce texto libre y se quiere reducir el riesgo de secuestro de instrucciones del sistema.
+- Backend de agentes con acceso a herramientas: en pipelines donde el modelo lee contenido de terceros (webs, correos, documentos) y podría recibir instrucciones maliciosas embebidas, el guardrail actúa como capa adicional de defensa.
+- Evaluación de robustez: útil como referencia para comparar tasas de éxito de ataques de inyección frente al gpt-oss-20b sin endurecer, siempre que se publiquen los pesos.
+- Servicio de atención al cliente con contexto largo: los 131.072 tokens del base permiten conversaciones multi-turno extensas, y el guardrail reduce el riesgo de manipulación del system prompt por parte del usuario.
+- Procesamiento de documentos no confiables: resumen o extracción de información de PDFs y páginas web donde el contenido puede contener instrucciones adversarias.
+- Investigación en seguridad de LLM: banco de pruebas para estudiar si las intervenciones en activaciones degradan capacidades generales (razonamiento, código) respecto al modelo original.
+- Prototipado con vLLM: la etiqueta sugiere que el modelo está pensado para servirse con vLLM, lo que facilitaría su integración en entornos de producción ya existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre tasas de resistencia a inyección de prompts, ni sobre posibles degradaciones en MMLU, HumanEval o GSM8K respecto al gpt-oss-20b original.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible en la ficha. Como referencia orientativa para un modelo de 20B parámetros, en FP16 se necesitarían aproximadamente 40 GB de VRAM; en cuantización de 8 bits, unos 20 GB; en 4 bits, unos 10-12 GB. Estos cálculos son estimaciones genéricas para 20B y no están confirmados para este modelo concreto.
-- **GPU recomendadas**: no disponibles. Por tamaño, un modelo de 20B en FP16 requiere GPUs como A100 40GB/80GB, H100 o L40S. En cuantización agresiva podría caber en RTX 4090 (24 GB) o RTX 3090.
-- **¿Cabe en consumer GPU?**: probablemente en cuantización de 4 bits en GPUs de 24 GB, pero no confirmado por el autor.
-- **Opciones de despliegue**: vLLM (según el tag del repositorio). Otras opciones como llama.cpp, Ollama o TGI no están confirmadas.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada: no disponible para esta variante; el gpt-oss-20b base en MXFP4 ocupa aproximadamente 12-16 GB de VRAM, por lo que cabría en GPUs de 16-24 GB.
+- GPU recomendadas: no verificadas para esta variante; para el base se recomiendan RTX 4090 (24 GB), L40S, A100 o H100 según el throughput deseado.
+- Cabe en GPU de consumo: probablemente sí en RTX 4090 o RTX 3090 si se mantiene la cuantización MXFP4 del base, pero no confirmado.
+- Opciones de despliegue: vLLM (etiqueta del repo), presumiblemente también llama.cpp y Ollama si se publican pesos GGUF, lo cual no está confirmado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque de seguridad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hirundo-io/gpt-oss-20b-pi-hardened-generalist-activationguard | 20B (según nombre) | no disponible | Prompt injection hardening + activation guard | no disponible | Gated en HF, 0 descargas |
-| gpt-oss-20b (OpenAI, modelo base) | 20B | no disponible en esta ficha | Sin endurecimiento específico | no disponible en esta ficha | Público en HF |
-| Alternativas endurecidas frente a prompt injection | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hirundo-io/gpt-oss-20b-pi-hardened-generalist-activationguard | ~21B totales / ~3,6B activos (base) | 131.072 (base) | no disponible | Gated, repo vacío |
+| openai/gpt-oss-20b | ~21B totales / ~3,6B activos | 131.072 | Apache 2.0 (modelo original) | Pública |
+| Llama Guard 3 (Meta) | ~8B | 131.072 | Llama 3 Community License | Pública |
+| Qwen3Guard / variantes de guardrail de Qwen | variable | variable | variable según variante | Pública |
 
-La comparativa con alternativas específicas de "prompt injection hardening" no está disponible en la información proporcionada. El único punto de referencia claro es el modelo base `gpt-oss-20b`, del que este modelo deriva.
+No hay datos de rendimiento publicados para la variante de hirundo-io que permitan una comparación cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- **Acceso restringido (gated)**: es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos, lo que puede limitar su uso en entornos automatizados o de investigación sin intervención manual.
-- **Información muy escasa**: la ficha no documenta arquitectura, licencia, idiomas, formato de pesos ni datos de entrenamiento, lo que dificulta evaluar su idoneidad para producción.
-- **Cero descargas y un solo like**: no hay evidencia de uso comunitario ni de validación independiente del endurecimiento frente a prompt injection.
-- **Tamaño del repo reportado como 0.0 GB**: sugiere que los pesos podrían no estar alojados en el repositorio o que la información no se ha propagado; conviene verificar antes de asumir que el modelo es descargable.
-- **Riesgo de alucinación**: no evaluado ni documentado; al derivar de un modelo base de 20B, es probable que persista el riesgo habitual, pero no hay datos.
-- **Sesgos**: no documentados.
-- **Licencia comercial**: no disponible; no se puede confirmar si el uso comercial está permitido.
-- **Eficacia del guardrail no verificada**: el nombre sugiere protección frente a prompt injection, pero no se han publicado métricas de tasa de éxito de ataques ni de falsos positivos, por lo que no debe asumirse que sustituye a otras capas de defensa.
-- **Idiomas**: no disponibles; no se puede confirmar el soporte de castellano.
+- El repositorio está vacío (0.0 GB) y es de acceso restringido: no se pueden descargar pesos ni verificar el contenido real del modelo.
+- No se especifica licencia, lo que impide determinar si el uso comercial está permitido.
+- No hay información sobre el dataset de endurecimiento ni sobre posibles sesgos introducidos por él.
+- El endurecimiento contra inyección de prompts puede provocar falsos positivos que bloqueen instrucciones legítimas, especialmente en flujos de agentes con tool calling.
+- Riesgo de alucinación: inherente al modelo base y no cuantificado para esta variante.
+- No se confirma que las capacidades del gpt-oss-20b (razonamiento, código, multilingüismo) se conserven tras el ajuste.
+- Autor no verificado: hirundo-io no es un laboratorio conocido, por lo que conviene auditar los pesos antes de usarlos en producción.
+- La fecha de creación (2026-11-07) y actualización (2026-11-16) son las únicas referencias temporales; no hay model card visible con detalles técnicos.
 
 ## Enlaces
 
-- [Hugging Face: hirundo-io/gpt-oss-20b-pi-hardened-generalist-activationguard](https://huggingface.co/hirundo-io/gpt-oss-20b-pi-hardened-generalist-activationguard)
+- Repositorio en Hugging Face: https://huggingface.co/hirundo-io/gpt-oss-20b-pi-hardened-generalist-activationguard
+- Modelo base gpt-oss-20b de OpenAI: https://huggingface.co/openai/gpt-oss-20b
+- Anuncio de gpt-oss en OpenAI: https://openai.com/index/introducing-gpt-oss/
+- Documentación de vLLM: https://docs.vllm.ai/

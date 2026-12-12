@@ -2,102 +2,110 @@
 
 ## Resumen
 
-ICE (*Isolation of Compounding Error*) es un método de asignación de bits para cuantización de checkpoints de modelos sparse Mixture-of-Experts (MoE), desarrollado por Gökhan Buz (gbuzhf) y publicado como informe técnico en Hugging Face bajo licencia Apache 2.0. El método aborda un problema concreto: los cuantizadores GGUF existentes minimizan el error ponderado por importancia de cada tensor para el token actual, lo cual es correcto solo para tensores cuyo error muere con el token, pero no para aquellos cuyo error se propaga a lo largo de la secuencia o entre tokens. ICE clasifica cada tensor según la distancia que recorre su error y asigna precisión en consecuencia: los tensores con error propagante se congelan en alta precisión (F32 o F16), y el presupuesto de bits restante se concentra en los tensores de efecto instantáneo.
+ICE (Isolation of Compounding Error) es un método de asignación de bits para cuantización de checkpoints de modelos Mixture-of-Experts (MoE) dispersos, publicado como informe técnico y repositorio de evidencias por Gökhan Buz (gbuzhf). No se trata de un modelo de lenguaje entrenado, sino de una metodología de cuantización orientada al ecosistema GGUF y a llama.cpp, que clasifica cada tensor según cómo se propaga su error en lugar de minimizar una única métrica de error ponderado por matriz de importancia para todos los tensores por igual.
 
-La relevancia actual de ICE radica en que los modelos MoE, como Mixtral o DeepSeek, son cada vez más comunes en despliegues locales, y la cuantización eficiente es clave para ejecutarlos en hardware limitado. El método reporta mejoras de hasta un 13% en divergencia KL frente a métodos publicados como Unsloth Dynamic 2.0 (UD) y LocalAI APEX, a igual o menor tamaño de archivo. El repositorio incluye el informe técnico completo, recetas de cuantización, mediciones crudas y un protocolo de reproducción basado en `llama-perplexity`. No se trata de un modelo de lenguaje, sino de una técnica de compresión aplicable a cualquier checkpoint MoE en formato GGUF.
+La aportación central es una taxonomía en cuatro clases: DISCRETE (el error invierte un argmax y cambia el cómputo), RECURRENT (el error entra en un estado con decaimiento y se compone a lo largo de la secuencia), CACHED (el error se escribe en la caché KV y lo releen todos los tokens posteriores) e INSTANT (el error afecta solo al token actual). Las tres primeras clases representan el 0,14 % de los parámetros del modelo de referencia, por lo que se congelan en F32 o F16 y el presupuesto de bits se concentra en la cuarta.
+
+El trabajo se valida sobre Ornith-1.5-35B-A3B, un MoE disperso de 35 000 millones de parámetros totales, con resultados medidos en divergencia KL frente al checkpoint bf16 sobre WikiText-2. El repositorio incluye el informe técnico, las recetas de cuantización por tier (12G a 25G), los registros crudos de llama-perplexity y sumas de verificación SHA-256. La licencia es Apache 2.0 y el repositorio es de documentación, sin pesos publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Metodo de cuantizacion para modelos sparse MoE (no es un modelo) |
-| Parametros totales | no disponible (depende del checkpoint al que se aplique) |
-| Parametros activos | no disponible (depende del checkpoint al que se aplique) |
-| Longitud de contexto | no disponible (no aplica; el metodo opera sobre tensores, no sobre secuencias) |
-| Tipos de cuantizacion | F32, F16, y tipos GGUF de menor precision (Q4, Q5, Q6, IQ4, etc.) asignados por clase de error |
-| Idiomas soportados | no disponible (no aplica; el metodo es agnostico al idioma) |
+| Arquitectura | Método de cuantización (asignación de bits por clase de propagación de error) para modelos transformer MoE dispersos; no es un modelo |
+| Parametros totales | No aplica al método; modelo de referencia Ornith-1.5-35B-A3B con 35 000 millones (aproximado por nomenclatura) |
+| Parametros activos | No disponible (MoE disperso; ratio de activación no especificado en la información) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Tiers ICE de 12G, 15G, 19G, 21G, 23G y 25G; tensores congelados en F32 (DISCRETE, RECURRENT) y F16 (CACHED); resto en cuantización de biblioteca GGUF |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (genera archivos .gguf compatibles con llama.cpp) |
+| Formato de pesos | GGUF (recetas de tipos de tensor para llama.cpp); sin pesos publicados en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-ICE no es un modelo entrenado, sino un procedimiento de cuantización. Su núcleo es una taxonomía de cuatro clases de tensores según la propagación del error de cuantización:
+El método opera sobre checkpoints MoE dispersos y parte de una observación sobre los cuantizadores GGUF existentes: todos minimizan el error de salida de cada tensor ponderado por la matriz de importancia para el token actual. ICE sostiene que ese objetivo es correcto solo para tensores cuyo error muere con el token (clase INSTANT) y erróneo para los otros tres tipos. La clasificación se aplica tensor a tensor y determina un tratamiento diferenciado: precisión exacta en F32 para tensores DISCRETE y RECURRENT, casi exacta en F16 para CACHED, y el presupuesto restante para los INSTANT.
 
-- **DISCRETE**: el error cambia un argmax, alterando la computación posterior. Se mantiene en F32 exacto.
-- **RECURRENT**: el error entra en un estado con decaimiento y se compone a lo largo de la secuencia. Se mantiene en F32 exacto.
-- **CACHED**: el error se escribe en la caché KV y es releído por tokens posteriores. Se mantiene en F16 casi exacto.
-- **INSTANT**: el error afecta solo al token actual. Aquí se concentra el presupuesto de bits.
+El informe formula cuatro leyes empíricas. La ley de dispersión establece que un bit en el núcleo siempre activo equivale a E/k bits en el banco de expertos, con valor medido de 31,8 frente a 32 predicho. La ley de convexidad indica que el error cae como 4^-b, lo que limita la ganancia de la asignación inteligente a +0,139 bpw y aconseja elegir el intervalo de tipos más estrecho a igualdad de media (penalizaciones medidas de +16,6 % y +7,0 % al ensanchar). La ley de colocación cuantifica el criterio shallow-first en aproximadamente −8,5 % de KLD por bpw de diferencia, con inversión por debajo de 0,47 bpw, y perfil de profundidad en U medido como g(t) ≈ exp(−t/9,95). La ley del suelo es epistémica: el límite se ajusta en k₀ = 0,0205 y 0,0219 con dos arneses independientes y se confirma con una sonda directa en 0,018297.
 
-Estas tres primeras clases representan solo el 0,14% del modelo, por lo que congelarlas no supone un coste relevante. El método se rige por cuatro leyes empíricas: (1) *Sparsity*: un bit en el núcleo siempre activo vale E/k bits en el banco de expertos (medido 31,8 frente a 32 predicho); (2) *Convexity*: el error cae como 4^-b, limitando la ganancia de asignación inteligente a +0,139 bpw; (3) *Placement*: dentro de un rango de tipos fijo, la asignación superficial primero aporta ~8,5% de KLD por bpw de diferencia, y se invierte por debajo de 0,47 bpw; (4) *Floor epistémico*: existe un límite inferior de error medido en 0,018297, y el mejor archivo obtenido queda un 8% por encima.
-
-El informe documenta siete resultados negativos, incluida la retracción de una regla propia (subir `ffn_down` por encima de sus proyecciones hermanas resultó un 11,3% peor que uniforme). El protocolo de reproducción usa `llama-perplexity` con `--kl-divergence` sobre WikiText-2, y la misma receta medida por tres vías dio una dispersión inferior al 1%.
+La versión ICE 2.0 añade reparación de expertos preservando el formato y una imatrix emparejada al dominio (Sangreal), con recetas ICE 1.6 y una escalera de 12G a 25G. Frente a ICE 1.6, la comparación emparejada reporta reducciones de KLD en código de entre −4,5 % y −17,5 % en todos los tiers. No se documenta entrenamiento del modelo de referencia ni datos de RLHF o DPO, ya que el objeto del informe es el procedimiento de cuantización.
 
 ## Capacidades
 
-- Asignación de precisión por tensor basada en la clase de propagación del error, no en la magnitud del peso.
-- Generación de archivos GGUF listos para llama.cpp, con recetas específicas para cada nivel de tamaño (19G, 21G, 23G, 25G, etc.).
-- Compatibilidad con checkpoints MoE sparse; el método asume que existe una distinción entre núcleo siempre activo y banco de expertos.
-- Reproducibilidad: incluye checksums SHA-256, recetas y mediciones crudas en el repositorio.
-- Documentación de resultados negativos y límites del método (transparencia metodológica).
-- Comparación objetiva con otros ladders de cuantización (UD, APEX) bajo un mismo harness.
+- Asignación de bits por tensor según clase de propagación de error (DISCRETE, RECURRENT, CACHED, INSTANT).
+- Generación de recetas de tipos de tensor compatibles con llama.cpp para un checkpoint MoE dado.
+- Congelación selectiva en F32 y F16 de los tensores que propagan error, con coste medido del 0,14 % de los parámetros.
+- Producción de una escalera de tiers de tamaño (12G, 15G, 19G, 21G, 23G, 25G) con objetivos de KLD medidos.
+- Reparación de expertos preservando el formato en ICE 2.0, con imatrix emparejada al dominio.
+- Protocolo de medición reproducible mediante llama-perplexity con divergencia KL sobre WikiText-2.
+- Evidencia auditable: registros crudos de medición y sumas SHA-256 de todos los ficheros del repositorio.
+- No incluye capacidades de generación de texto, visión, audio, tool calling ni razonamiento de agente, al no ser un modelo.
 
 ## Casos de uso
 
-- **Despliegue local de modelos MoE en GPU de consumo**: ICE permite reducir el tamaño de un checkpoint MoE (p. ej., 23 GB frente a 24-26 GB de alternativas) manteniendo menor divergencia KL, lo que facilita ejecutar modelos como Mixtral en GPUs con 24 GB de VRAM.
-- **Servicios de inferencia en CPU con llama.cpp**: los archivos GGUF generados con ICE se ejecutan directamente en llama.cpp, permitiendo servir modelos MoE en entornos sin GPU dedicada, con mejor calidad por byte que otros cuantizadores.
-- **Investigación en cuantización**: el informe técnico y las recetas sirven como referencia para estudiar la relación entre propagación de error y asignación de bits, y para validar nuevas técnicas.
-- **Optimización de pipelines de CI/CD para modelos**: al integrar ICE en un flujo de cuantización automática, se pueden generar múltiples niveles de tamaño (19G, 21G, 23G, 25G) con criterios objetivos y reproducibles.
-- **Evaluación comparativa de cuantizadores**: el protocolo de medición con `llama-perplexity` y KLD permite comparar cualquier método de cuantización bajo las mismas condiciones, útil para equipos que deben elegir entre UD, APEX o ICE.
-- **Aplicaciones con restricciones de memoria estricta**: los niveles de 19G y 21G permiten ejecutar modelos MoE en hardware con 16-20 GB de VRAM, donde otros métodos no ofrecen opciones por debajo de 18,5 GB (según el informe, solo APEX cubre ese rango).
+- Cuantización de un MoE disperso para despliegue en llama.cpp: se aplica la receta ICE correspondiente al tier objetivo y se obtiene un GGUF con KLD medido frente al bf16, útil cuando se necesita un tamaño concreto de fichero con garantía de calidad.
+- Selección de tier en función del presupuesto de memoria: la escalera de 12G a 25G permite elegir el fichero que cabe en la VRAM o RAM disponible y conocer de antemano su divergencia KL media (por ejemplo, 0,0608 en 19G o 0,0303 en 25G).
+- Comparación de cuantizadores en un pipeline de evaluación: el arnés único de llama-perplexity con divergencia KL permite contrastar ICE contra tiers publicados como UD-Q4_K_XL o APEX-I-Quality con el mismo protocolo y el mismo corpus.
+- Auditoría de artefactos de cuantización: el repositorio aporta registros crudos y checksums que permiten verificar que las cifras citadas corresponden a las ejecuciones reales, útil en entornos con requisitos de trazabilidad.
+- Investigación sobre propagación de error en MoE: las cuatro leyes y los perfiles de profundidad medidos sirven como base para estudiar asignación de bits en arquitecturas con banco de expertos.
+- Ajuste de recetas para modelos derivados: la metodología de clasificación tensor a tensor es reutilizable sobre otros checkpoints MoE, aunque las recetas publicadas están atadas a Ornith-1.5-35B-A3B.
+- Documentación de decisiones de ingeniería: el informe explica explícitamente los casos en que ICE no gana (UD-Q5_K_S y UD-Q6_K son los dos mejores ficheros medidos), lo que resulta útil para justificar la elección de un tier superior en lugar de uno optimizado.
 
 ## Benchmarks y rendimiento
 
-El informe proporciona la siguiente tabla de divergencia KL media (menor es mejor) contra el checkpoint bf16, medida con un único harness sobre WikiText-2:
+Divergencia KL media frente al checkpoint bf16, medida sobre WikiText-2 con un único arnés para todos los ficheros.
 
-| Nivel | Tamano | KLD media | Nivel publicado mas cercano | Resultado |
+| Tier ICE | Tamano | KLD media | Tier publicado mas cercano | Resultado |
 |---|---:|---:|---|---|
-| `23G-ICE` | 22,83 GB | 0,0361 | `UD-Q4_K_XL` 23,21 GB / 0,0380 | 0,38 GB menor, 5,0% mejor |
-| `23G-ICE` | 22,83 GB | 0,0361 | `APEX-I-Quality` 23,84 GB / 0,0415 | 1,01 GB menor, 13,0% mejor |
-| `25G-ICE` | 24,84 GB | 0,0303 | `APEX-I-Balanced` 26,28 GB / 0,0345 | 1,44 GB menor, 12,2% mejor |
-| `19G-ICE` | 18,82 GB | 0,0608 | `UD-IQ4_XS` 18,68 GB / 0,0723 | 15,8% mejor a +0,14 GB |
+| `23G-ICE` | 22,83 GB | 0,0361 | `UD-Q4_K_XL` 23,21 GB / 0,0380 | 0,38 GB más pequeño, 5,0 % mejor |
+| `23G-ICE` | 22,83 GB | 0,0361 | `APEX-I-Quality` 23,84 GB / 0,0415 | 1,01 GB más pequeño, 13,0 % mejor |
+| `25G-ICE` | 24,84 GB | 0,0303 | `APEX-I-Balanced` 26,28 GB / 0,0345 | 1,44 GB más pequeño, 12,2 % mejor |
+| `19G-ICE` | 18,82 GB | 0,0608 | `UD-IQ4_XS` 18,68 GB / 0,0723 | 15,8 % mejor con +0,14 GB |
 
-En la comparación de doce niveles, nueve son Pareto-óptimos y tres están estrictamente dominados. El informe reconoce que ICE no gana en el extremo superior: `UD-Q5_K_S` y `UD-Q6_K` son los mejores archivos medidos, lo que se explica por la Ley 4 (límite epistémico). No se han publicado resultados en benchmarks de tareas (MMLU, HumanEval, etc.) en la información disponible.
+En la comparación de doce tiers, nueve resultan Pareto-óptimos y tres están estrictamente dominados. El método no supera a los mejores ficheros en la parte alta de la escalera: `UD-Q5_K_S` y `UD-Q6_K` son los dos mejores medidos, hecho que el informe atribuye a la ley 4. El mejor fichero medido queda un 8 % por encima del suelo epistémico ajustado en k₀ = 0,0205 y 0,0219.
 
 ## Requisitos de hardware
 
-- No aplica directamente: ICE es un método de cuantización, no un modelo. Los requisitos dependen del checkpoint MoE al que se aplique.
-- Los archivos generados son GGUF, por lo que se ejecutan con llama.cpp en CPU (con o sin aceleración) o GPU.
-- Para los niveles reportados (19-25 GB), se recomienda al menos 16-24 GB de VRAM en GPU para inferencia cómoda, o 32 GB de RAM en CPU.
-- El proceso de cuantización en sí requiere el checkpoint original en bf16 y herramientas de llama.cpp; no se especifican requisitos de hardware para ejecutar el método.
-- Opciones de despliegue: llama.cpp, Ollama (si soporta GGUF), y cualquier runtime compatible con GGUF.
+- El repositorio no contiene pesos: el tamaño del repo es de 0,0 GB y solo aloja documentación, recetas y registros de medición.
+- Los requisitos de VRAM dependen del tier elegido para el modelo de referencia: de 12 GB a 25 GB de fichero GGUF, más overhead de contexto y caché KV.
+- Para el tier de 19G (18,82 GB) se requiere una GPU de 24 GB o superior, o bien descarga parcial a CPU; los tiers de 12G y 15G son los únicos candidatos realistas para GPU de consumo de 16 GB con cuantización agresiva.
+- GPU recomendadas para los tiers altos: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para el tier de 19G en adelante.
+- Despliegue mediante llama.cpp y llama-perplexity, que son las herramientas citadas en el protocolo de medición; no se documentan integraciones con vLLM, TGI u Ollama.
+- No se publican datos de latencia ni throughput en la información disponible.
+- El coste de cómputo del método es el de una cuantización GGUF convencional más la clasificación de tensores; no se detalla en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-ICE se compara con dos ladders de cuantización publicados:
+| Metodo | Enfoque | Tamano de referencia | KLD medida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ICE (este) | Clasificación por propagación de error, 4 clases | 22,83 GB (23G) | 0,0361 | Apache 2.0 | Recetas y evidencia; sin pesos |
+| UD-Q4_K_XL | Cuantización Unsloth Dynamic | 23,21 GB | 0,0380 | No disponible | Ficheros GGUF publicados |
+| APEX-I-Quality | Cuantización APEX | 23,84 GB | 0,0415 | No disponible | Ficheros GGUF publicados |
+| APEX-I-Balanced | Cuantización APEX | 26,28 GB | 0,0345 | No disponible | Ficheros GGUF publicados |
+| UD-IQ4_XS | Cuantización Unsloth Dynamic | 18,68 GB | 0,0723 | No disponible | Ficheros GGUF publicados |
 
-| Metodo | Tamano tipico | KLD (WikiText-2) | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ICE (23G) | 22,83 GB | 0,0361 | Apache 2.0 | Repositorio publico con recetas |
-| Unsloth Dynamic 2.0 (UD-Q4_K_XL) | 23,21 GB | 0,0380 | no disponible | Publicado por Unsloth |
-| LocalAI APEX (I-Quality) | 23,84 GB | 0,0415 | no disponible | Publicado por LocalAI |
-
-ICE ofrece mejor KLD a menor tamaño en los niveles comparados, pero no supera a UD-Q5_K_S y UD-Q6_K en el extremo superior. La comparativa se basa en un único harness, lo que la hace más fiable que las comparaciones entre ladders con harness propios.
+La comparación es a igualdad de modelo de referencia (Ornith-1.5-35B-A3B) y de arnés de medición. ICE no compite en el extremo superior de la escalera: `UD-Q5_K_S` y `UD-Q6_K` obtienen mejor KLD que los tiers ICE medidos.
 
 ## Limitaciones y advertencias
 
-- El método está diseñado específicamente para modelos MoE sparse; no es aplicable a modelos densos sin adaptación.
-- El límite epistémico (Ley 4) implica que no se puede mejorar indefinidamente la calidad por debajo de un cierto KLD, independientemente de la asignación de bits.
-- Tres de los doce niveles generados están estrictamente dominados y no se incluyen en el repositorio; el método no garantiza optimalidad en todos los tamaños.
-- La retracción de la regla de `ffn_down` muestra que prácticas estándar en cuantización pueden ser perjudiciales; se recomienda validar cada receta en el contexto de uso.
-- No se han publicado evaluaciones en tareas downstream (razonamiento, código, etc.); la métrica principal es KLD, que correlaciona con calidad pero no la sustituye.
-- El informe es un technical report, no un paper revisado por pares; aunque incluye protocolos de reproducción, la validación externa es limitada.
-- La licencia Apache 2.0 permite uso comercial, pero los modelos cuantizados con ICE deben cumplir la licencia del checkpoint original.
+- No es un modelo: no genera texto, no razona y no soporta tool calling. Cualquier uso como modelo de lenguaje es un error de interpretación.
+- El repositorio no publica pesos; solo contiene el informe, las recetas y los registros de medición. El tamaño de 0,0 GB lo confirma.
+- Las recetas publicadas están atadas a Ornith-1.5-35B-A3B; su transferibilidad a otros MoE no está demostrada en la información disponible.
+- ICE no gana en la parte alta de la escalera de tamaños: los tiers UD-Q5_K_S y UD-Q6_K son mejores en KLD, según reconoce el propio informe.
+- Tres de los doce tiers comparados están estrictamente dominados y sus recetas no se conservan; solo quedan sus cifras en el informe.
+- El suelo de error es epistémico según el autor: el mejor fichero medido está un 8 % por encima de k₀ ≈ 0,0205, de modo que aumentar bits no corrige un prior equivocado.
+- Las mediciones se limitan a WikiText-2 con contexto de 2048 y 64 chunks; el comportamiento en otros dominios o longitudes de contexto no está cubierto.
+- El repositorio tiene 0 descargas y 6 likes en el momento de la consulta, lo que indica una validación externa muy limitada.
+- No se especifican sesgos, idiomas soportados ni comportamiento multilingüe, al no tratarse de un modelo.
+- La licencia Apache 2.0 cubre el material del repositorio; el uso comercial de los ficheros GGUF derivados depende además de la licencia del modelo de referencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/gbuzhf/ICE-quantization
-- Informe tecnico (dentro del repo): `paper/ICE_Technical_Report.md`
-- DOI asociado: 10.57967/hf/10112
-- Documentacion de cuantizacion de Hugging Face (contexto general): https://huggingface.co/docs/optimum/concept_guides/quantization
-- Blog de NVIDIA sobre cuantizacion: https://developer.nvidia.com/blog/model-quantization-concepts-methods-and-why-it-matters/
-- Lista de recursos sobre cuantizacion: https://github.com/AI-Efficiency/Awesome-Model-Quantization/
+- Repositorio en Hugging Face: https://huggingface.co/gbuzhf/ICE-quantization
+- Perfil del autor: https://huggingface.co/gbuzhf
+- Informe técnico ICE v1: https://huggingface.co/gbuzhf/ICE-quantization/blob/main/paper/ICE_Technical_Report.md
+- Informe técnico ICE 2.0: https://huggingface.co/gbuzhf/ICE-quantization/blob/main/paper/ICE2_Technical_Report.md
+- DOI del informe: https://doi.org/10.57967/hf/11334
+- Recetas ICE 1.0: https://huggingface.co/gbuzhf/ICE-quantization/tree/main/appendix/recipes/ICE-1.0
+- Recetas ICE 1.6: https://huggingface.co/gbuzhf/ICE-quantization/tree/main/appendix/recipes/ICE-1.6
+- Mediciones crudas: https://huggingface.co/gbuzhf/ICE-quantization/tree/main/appendix/measurements
+- Sumas de verificación: https://huggingface.co/gbuzhf/ICE-quantization/blob/main/appendix/SHA256SUMS.txt

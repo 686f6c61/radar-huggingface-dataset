@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored",
   "created_at": "2026-12-09T00:01:30.000Z",
-  "updated_at": "2026-12-11T09:38:19.000Z",
+  "updated_at": "2026-12-12T09:27:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -62,37 +62,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "GSM8K (Full N=1,319)",
-      "metric": "GSM8K (Q8_0 ref, --reasoning off, greedy)",
-      "value": 94.31
-    },
-    {
-      "task": null,
-      "dataset": "EvalPlus HumanEval+ (Full N=164)",
-      "metric": "HumanEval+ Pass@1 (Q8_0 ref, --reasoning off, greedy)",
-      "value": 89.02
-    },
-    {
-      "task": null,
-      "dataset": "EvalPlus HumanEval+ (Full N=164)",
-      "metric": "HumanEval Base Pass@1 (Q8_0 ref, --reasoning off, greedy)",
-      "value": 93.29
-    },
-    {
-      "task": null,
-      "dataset": "EvalPlus MBPP+ (Full N=378)",
-      "metric": "MBPP+ Pass@1 (Q8_0 ref, --reasoning off, greedy)",
-      "value": 75.13
-    },
-    {
-      "task": null,
-      "dataset": "EvalPlus MBPP+ (Full N=378)",
-      "metric": "MBPP Base Pass@1 (Q8_0 ref, --reasoning off, greedy)",
-      "value": 86.51
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

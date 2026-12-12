@@ -2,105 +2,98 @@
 
 ## Resumen
 
-DepthPro2-B CoreML es una conversión optimizada para el Apple Neural Engine (ANE) del modelo de estimación de profundidad monocular métrica apple/DepthPro2-B, publicada por el usuario twn39. El modelo original, desarrollado por Apple Machine Learning Research, emplea una arquitectura híbrida ViT + DPT (un backbone vit_base_patch16_dinov3 de 96,51 millones de parámetros acoplado a un decodificador DPT) para predecir profundidad inversa métrica a partir de una sola imagen RGB.
+DepthPro2-B CoreML V3 es una conversión optimizada para el Apple Neural Engine (ANE) del modelo de estimación de profundidad monocular `apple/DepthPro2-B`. Lo desarrolla el usuario twn39 como artefacto derivado, no Apple, y se distribuye bajo la licencia Apple Machine Learning Research Model License (`apple-amlr`). El modelo original parte de un backbone `vit_base_patch16_dinov3` de 96,51 millones de parámetros combinado con un `DPTDecoder`, y produce profundidad métrica inversa en `float32`.
 
-La conversión está empaquetada como mlprogram de CoreML, compatible con iOS 18+ y macOS 15+, y reescribe el grafo computacional para alcanzar una residencia del 99,5 % en la ANE, eliminando cuellos de botella como la permutación 5D de los tensores QKV que provocaba fallos del compilador ANE. Incluye variantes cuantizadas en W8A16 (con capas de valores atípicos preservadas en FP16) y una variante de referencia en FP16 completa.
+La relevancia de esta conversión es de ingeniería: consigue un 99,4 % de residencia en el Neural Engine (504 de 507 operaciones) con entrada de tipo `CVPixelBuffer` de copia cero (`ImageType`), lo que la hace apta para inferencia en tiempo real en dispositivos iOS 18+ y macOS 15+. Frente a la versión V2, corrige problemas de desbordamiento a cero en FP16 en las capas `LayerNorm` superficiales y sustituye la cuantización lineal `per_channel` W8A16 por paletización K-Means de 8 bits (`LUT8`, `group_size=64`), reduciendo el error relativo p99 en escenas no vistas del 28,13 % al 5,88 %.
 
-El interés de esta ficha radica en que demuestra una técnica de despliegue de modelos de visión en hardware Apple consumer con latencias de 25,8 fps en un iPhone 17 Pro (A19 Pro) y un consumo de memoria de aplicación de apenas 40,5 MB, manteniendo una paridad numérica con la implementación FP32 de referencia (AbsRel de 0,00794 y correlación de 0,999986). No obstante, la licencia apple-amlr restringe estrictamente el uso a investigación científica no comercial y desarrollo académico.
+Se ofrecen dos builds con resolución 384×512: una paletizada de 104,35 MB (recomendada para iOS) y una FP16 de 184,71 MB (referencia de alta precisión). Ambas alcanzan aproximadamente 26,5–26,7 fps en un iPhone 17 Pro con chip A19 Pro. El repositorio ocupa 0,8 GB e incluye el script de conversión y verificación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-Base (vit_base_patch16_dinov3) + decodificador DPT, convertida a CoreML mlprogram |
-| Parametros totales | 96,51 millones (modelo base DepthPro2-B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión, no de texto; entrada de imagen fija de 384×512 o 480×640) |
-| Tipos de cuantizacion | W8A16 con per_channel outlier-aware (38 capas lineales del ViT en INT8, 10 capas atípicas + patch_embed + DPTDecoder + cabeza en FP16); variante FP16 completa |
-| Idiomas soportados | No disponible (no procesa texto) |
-| Licencia | apple-amlr (Apple Machine Learning Research Model License), solo investigación no comercial |
-| Formato de pesos | CoreML mlpackage / mlmodelc (mlprogram) |
-| Resoluciones de entrada | 384×512 y 480×640 (relación 4:3) |
-| Precisión de salida | float32 (profundidad inversa métrica) |
-| Tamaño del paquete | 124,67 MB (W8Mix 384×512), 124,88 MB (W8Mix 480×640), 184,93 MB (FP16 480×640) |
-| Requisitos de plataforma | iOS 18+ / macOS 15+ |
-| Residencia ANE | 99,5 % (549 operaciones ANE) |
+| Arquitectura | Vision Transformer `vit_base_patch16_dinov3` + `DPTDecoder` (modelo base); grafo CoreML `mlprogram` |
+| Parametros totales | 96,51 M (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, entrada de imagen 384×512) |
+| Tipos de cuantizacion | Paletización K-Means 8 bits `per_grouped_channel` (`group_size=64`, LUT8) con DPT/cabeza en FP16; variante FP16 completa (`divisor=8`) |
+| Idiomas soportados | no disponible (no aplica, tarea de visión) |
+| Licencia | `apple-amlr` (Apple Machine Learning Research Model License) |
+| Formato de pesos | `.mlpackage` y `.mlmodelc` (CoreML) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente DepthPro2-B combina un backbone Vision Transformer de tipo DINOv3 (vit_base_patch16_dinov3) con un decodificador DPT para la predicción de profundidad inversa métrica. La conversión a CoreML reescribe el grafo sin reentrenamiento: sustituye la permutación 5D de los tensores QKV de timm por operaciones 4D puras (split + reshape + transpose), lo que permite al compilador ANE procesar el grafo completo, incluidas las 7 capas ConvTranspose2d del decodificador.
+El modelo base `apple/DepthPro2-B` emplea un backbone ViT de DINOv3 (`vit_base_patch16_dinov3`) de 12 bloques con parches de 16×16, acoplado a un decodificador DPT que reconstruye un mapa de profundidad métrica inversa. La conversión a CoreML preserva esa topología y la adapta al grafo `mlprogram` de CoreML para ejecución en ANE. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens o si hubo etapas de RLHF/DPO; esos datos corresponden al modelo base de Apple y no se detallan en la información proporcionada.
 
-Entre las optimizaciones destacables figuran: escalado FP16 con doble guarda y protección quirúrgica de la atención del bloque 0 (los valores atípicos de LayerNorm en el bloque 11 alcanzan un pico de 401.885, 6,1 veces por encima del máximo FP16 de 65.504, y el pico de logits QK centrados del bloque 0 llega a 890.059); reducción del grafo de 1.619 a 1.411 operaciones MIL mediante el pre-padding de 5 filas identidad en el buffer RoPE y la unificación de los bloques cross_frame [5, 7, 9, 11]; y cuantización selectiva W8A16 que mantiene en FP16 las 10 capas MLP/proj del ViT con valores atípicos extremos (ratio max/rms > 24×). No se dispone de información sobre el dataset de entrenamiento original ni sobre el proceso de alineación (RLHF/DPO) del modelo base.
+La innovación técnica de esta conversión es doble. Por un lado, el ajuste del factor de escala `divisor` de 16 a 8 para evitar el subdesbordamiento a cero (Flush-To-Zero) en FP16 de las varianzas superficiales de `LayerNorm`; el autor documenta que la varianza residual de los 12 bloques abarca ocho órdenes de magnitud y que el `divisor=16` de V2 llevaba `b00.n1` a 1,10e-5, por debajo del mínimo normal FP16. Por otro, la protección selectiva de atención alineada con Apple: centrado de claves y `divided_attention` (`logit_divisor=64.0`) solo en el bloque 0, dejando los bloques 1 a 11 con `F.scaled_dot_product_attention` nativo. La paletización LUT8 evita que las 48 operaciones lineales del ViT caigan a CPU, algo que ocurría con la cuantización lineal `per_block(32)` (residencia ANE del 99,4 % al 72,8 %).
 
 ## Capacidades
 
-- Estimación de profundidad monocular métrica (profundidad inversa) a partir de una sola imagen RGB.
-- Inferencia en tiempo real en dispositivos Apple con Neural Engine: 25,8 fps a 384×512 y 11,6 fps a 480×640 en iPhone 17 Pro (A19 Pro).
-- Entrada zero-copy mediante CVPixelBuffer (ImageType) alineado a 16, sin copias de preprocesado Metal ni padding replicate.
-- Salida en float32 para evitar el escalonado de la profundidad métrica en campo lejano.
-- Ejecución con compute units .cpuAndNeuralEngine (99,5 % ANE, 0 % GPU) o .cpuAndGPU como alternativa.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
-- No dispone de modo thinking, visión general, audio ni generación de texto.
+- Estimación de profundidad monocular métrica (profundidad inversa) a partir de una imagen RGB.
+- Salida en `float32` con mapa de profundidad por píxel.
+- Ejecución nativa en Apple Neural Engine con entrada de copia cero vía `CVPixelBuffer` (`ImageType`).
+- Inferencia en tiempo real en dispositivo: 26,5–26,7 fps en iPhone 17 Pro (A19 Pro).
+- Dos variantes de precisión: paletizada de 8 bits (menor tamaño) y FP16 (mayor fidelidad numérica).
+- Compatibilidad con iOS 18+ y macOS 15+ mediante CoreML `mlprogram`.
+- No soporta tool calling, agentes, texto, código, matemáticas ni capacidades multilingües: es un modelo puramente visual de profundidad.
 
 ## Casos de uso
 
-- Escaneo 3D y reconstrucción de escenas en apps iOS: el modelo genera mapas de profundidad métrica por fotograma a 25,8 fps en el ANE, lo que permite alimentar pipelines de fotogrametría o mallas de profundidad en tiempo real desde la cámara del dispositivo.
-- Realidad aumentada y oclusión: la profundidad inversa float32 de 384×512 permite ocluir objetos virtuales con geometría real en apps ARKit, ejecutándose íntegramente en el Neural Engine con un footprint de 40,5 MB.
-- Enfoque y efecto bokeh computacional: la estimación métrica por píxel posibilita desenfoques selectivos por distancia real en apps de fotografía, con latencia de 38,75 ms por fotograma a resolución 384×512.
-- Segmentación por profundidad en edición de vídeo: el modelo puede procesar fotogramas de vídeo a 11,6 fps en 480×640 para separar primer plano y fondo en herramientas de edición móvil, con paridad FP32 verificada (corr = 0,999983).
-- Navegación asistida y detección de obstáculos: la profundidad métrica permite estimar distancias a objetos en apps de accesibilidad o robótica móvil ligera, aprovechando la salida float32 para evitar artefactos en distancias lejanas.
-- Procesado por lotes en macOS Apple Silicon: la variante CoreML puede ejecutarse en Macs con chip Apple para preprocesar datasets de imágenes y generar mapas de profundidad de referencia en pipelines de investigación académica.
-- Prototipado de investigación en visión por computador: la licencia permite uso académico no comercial, por lo que sirve para experimentar con estimación de profundidad monocular en dispositivos Apple sin infraestructura GPU dedicada.
+- Escaneo 3D y reconstrucción de escenas en apps iOS: el modelo genera mapas de profundidad métrica por fotograma a 26,7 fps, suficientes para reconstrucción en tiempo real con la cámara del iPhone.
+- Realidad aumentada: la profundidad métrica permite oclusión correcta de objetos virtuales sobre el mundo real, con latencia de 37,51 ms por inferencia en ANE.
+- Modo retrato y desenfoque selectivo: la salida de profundidad permite segmentar primer plano y fondo para aplicar bokeh computacional en la app de cámara.
+- Navegación asistida y detección de obstáculos: la profundidad monocular sirve para estimar distancias relativas en apps de accesibilidad, ejecutándose en el propio dispositivo sin enviar imágenes a la nube.
+- Procesamiento por lotes en macOS: la variante FP16 ofrece mayor SNR (+6 a +12 dB) para pipelines de investigación que priorizan precisión sobre tamaño de app.
+- Robótica y drones con Apple Silicon: la conversión CoreML permite desplegar el modelo en hardware Apple embebido para percepción de profundidad de bajo consumo.
+- Edición fotográfica con mapas de profundidad: la salida permite aplicar efectos de reenfoque o sustitución de fondo en apps de edición, con la ventaja de la privacidad del procesamiento local.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en iPhone 17 Pro (A19 Pro) con entrada zero-copy IOSurface-backed CVPixelBuffer, verificados contra la implementación FP32 de PyTorch DepthPro2.infer():
+Datos medidos en un iPhone 17 Pro físico (A19 Pro) con entrada `CVPixelBuffer` respaldada por `IOSurface`, `reshapeFrequency = .infrequent` y `outputBackings` (6/6 aciertos de copia cero). La precisión se evalúa contra PyTorch FP32 puro `DepthPro2.infer()`.
 
-| Variante | Tamaño | Paridad FP32 (AbsRel / δ1 / corr) | Unidades de cómputo | Residencia ANE | Carga en frío | Mediana en caliente (FPS) | Footprint de app | corr GPU vs ANE (NaN) |
-|---|---:|---|---|---:|---:|---:|---:|---|
-| 384×512 W8Mix (recomendada) | 124,7 MB | 0,00794 / 99,91 % / 0,999986 | .cpuAndNeuralEngine | 99,5 % | 5,23 s | 38,75 ms (25,8 fps) | 40,5 MB | 0,999998 (0) |
-| 384×512 W8Mix | 124,7 MB | Igual | .cpuAndGPU | — | 256 ms | 54,97 ms (18,2 fps) | 177,2 MB | baseline |
-| 480×640 W8Mix | 124,9 MB | 0,00979 / 99,91 % / 0,999983 | .cpuAndNeuralEngine | 99,5 % | 5,02 s | 86,39 ms (11,6 fps) | 30,6 MB | 0,999998 (0) |
-| 480×640 W8Mix | 124,9 MB | Igual | .cpuAndGPU | — | 235 ms | 85,14 ms (11,7 fps) | 293,7 MB | baseline |
-| 480×640 FP16 | 184,9 MB | 0,00072 / 100,00 % / 1,000000 | .cpuAndNeuralEngine | 99,5 % | 4,95 s | 87,42 ms (11,4 fps) | 36,4 MB | 0,999990 (0) |
-| 480×640 FP16 | 184,9 MB | Igual | .cpuAndGPU | — | 290 ms | 83,18 ms (12,0 fps) | 293,7 MB | baseline |
+| Variante | Tamano `.mlmodelc` | Unidades de cómputo | Residencia ANE | Carga en frío | Mediana en caliente | `phys_footprint` de app (Δ) |
+|---|---:|---|---:|---:|---:|---:|
+| V3 384×512 LUT8_g64 | 104,35 MB | `.cpuAndNeuralEngine` | 99,4 % | 4,80 s | 37,51 ms (26,7 fps) | 100,7 MB (−5,7 MB) |
+| V3 384×512 LUT8_g64 | 104,35 MB | `.cpuAndGPU` | — | 211 ms | 53,94 ms (18,5 fps) | 266,1 MB (+168,4 MB) |
+| V3 384×512 FP16 | 184,71 MB | `.cpuAndNeuralEngine` | 99,4 % | 4,74 s | 37,78 ms (26,5 fps) | 88,5 MB (+4,3 MB) |
+| V3 384×512 FP16 | 184,71 MB | `.cpuAndGPU` | — | 300 ms | 51,98 ms (19,2 fps) | 283,3 MB (+197,8 MB) |
 
-La paridad matemática de las reescrituras de grafo frente a la implementación FP32 oficial se sitúa en MAE = 1,17e-8 y correlación 1,00000000. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es de lenguaje.
+Métricas de precisión multi-escena (V2 frente a V3): la paletización LUT8_g64 mejora la SNR en escenas no vistas en +8,9 dB y reduce el error relativo p99 del 28,13 % al 5,88 %. El ajuste de `divisor` de 16 a 8 aporta de +5,0 a +6,5 dB en ANE. La variante FP16 mantiene 26,5 fps con +4,3 MB de RAM y ofrece de +6 a +12 dB de SNR frente a la paletizada.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Neural Engine de chips A-series (iOS 18+) y M-series (macOS 15+); medido en iPhone 17 Pro (A19 Pro).
-- VRAM/memoria: footprint de aplicación de 30,6–40,5 MB en ANE frente a 177,2–293,7 MB en GPU; el paquete compilado ocupa 124,7–184,9 MB en disco.
-- Cabe en hardware consumer Apple: sí, en cualquier dispositivo con ANE compatible con iOS 18 / macOS 15. No está pensado para GPU NVIDIA ni AMD.
-- Opciones de despliegue: CoreML nativo en Swift (MLModel con computeUnits .cpuAndNeuralEngine), integrable en apps iOS/macOS; no aplica vLLM, llama.cpp, Ollama ni TGI por ser un modelo visual CoreML.
-- Latencia: 38,75 ms por fotograma a 384×512 (25,8 fps) y 86,39 ms a 480×640 (11,6 fps) en ANE; la carga en frío tarda entre 4,95 y 5,23 s en ANE frente a 235–290 ms en GPU.
-- Throughput: superior en ANE para 384×512 (42 % más rápido que GPU); prácticamente equivalente en 480×640.
+- VRAM/RAM: la variante LUT8 ocupa 104,35 MB en disco y 100,7 MB de `phys_footprint` en app; la FP16 ocupa 184,71 MB en disco y 88,5 MB en app.
+- GPU/dispositivos recomendados: iPhone 17 Pro (A19 Pro) para las cifras publicadas; cualquier dispositivo Apple con ANE e iOS 18+/macOS 15+ (Apple Silicon) debería ejecutar el grafo, aunque el rendimiento no está medido en la información disponible.
+- Cabe en hardware de consumo Apple: sí, está diseñado específicamente para ANE de iPhone y Mac con Apple Silicon.
+- Despliegue: CoreML nativo (`mlprogram`, `.mlpackage`/`.mlmodelc`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: 37,51 ms (26,7 fps) en ANE con LUT8; 53,94 ms (18,5 fps) en `.cpuAndGPU`; carga en frío de 4,80 s en ANE frente 211 ms en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Residencia ANE | Licencia | Formato |
 |---|---|---|---|---|---|
-| DepthPro2-B CoreML (este) | 96,51 M | Imagen 384×512 / 480×640 | CoreML mlprogram | apple-amlr (no comercial) | Hugging Face (twn39) |
-| apple/DepthPro2-B (base) | 96,51 M | Imagen (PyTorch) | PyTorch | apple-amlr (no comercial) | Hugging Face (apple) |
-| DepthPro2-B FP16 CoreML | 96,51 M | Imagen 480×640 | CoreML mlprogram | apple-amlr (no comercial) | Incluido en este repo |
+| DepthPro2-B CoreML V3 LUT8 (este) | 96,51 M | imagen 384×512 | 99,4 % | `apple-amlr` | CoreML |
+| DepthPro2-B CoreML V3 FP16 (este) | 96,51 M | imagen 384×512 | 99,4 % | `apple-amlr` | CoreML |
+| DepthPro2-B CoreML V2 (predecesor) | 96,51 M | imagen 384×512 | no disponible | `apple-amlr` | CoreML |
+| `apple/DepthPro2-B` (original) | 96,51 M | imagen (resolución nativa) | no aplica | `apple-amlr` | PyTorch |
 
-No se dispone de información sobre otros modelos comparables de profundidad monocular convertidos a CoreML en la documentación proporcionada.
+No se dispone de datos de benchmarks de otros modelos de profundidad monocular en la información proporcionada, por lo que la comparación se limita a las variantes del propio modelo y su original.
 
 ## Limitaciones y advertencias
 
-- Licencia apple-amlr: uso estrictamente limitado a investigación científica no comercial y desarrollo académico; queda prohibido el uso comercial sin autorización expresa de Apple.
-- Modelo especializado exclusivamente en profundidad monocular: no genera texto, no razona, no soporta tool calling ni agentes.
-- La cuantización W8A16 introduce una degradación medible frente a FP16 (AbsRel 0,00794–0,00979 frente a 0,00072), aceptable para tiempo real pero no para aplicaciones de alta precisión métrica.
-- La variante FP16 completa ofrece la mejor paridad (δ1 = 100,00 %, corr = 1,000000) pero ocupa 184,93 MB y no mejora la latencia en ANE.
-- Requiere iOS 18+ / macOS 15+ y hardware con Neural Engine; no es desplegable en GPU NVIDIA ni en entornos sin CoreML.
-- La carga en frío en ANE es lenta (aproximadamente 5 s) frente a GPU (235–290 ms), lo que puede afectar al arranque de la app.
-- Los valores atípicos de DINOv3 (picos de LayerNorm de 401.885 y logits QK de 890.059) obligan a protecciones específicas; modificaciones del grafo sin estas salvaguardas pueden producir deriva numérica o NaN.
-- No se han publicado datos sobre sesgos del modelo base ni sobre su comportamiento en dominios visuales fuera de distribución.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- Licencia `apple-amlr`: restringida a investigación científica no comercial y desarrollo académico; no apta para uso comercial sin autorización.
+- El modelo es una conversión de terceros (twn39), no oficial de Apple; la validez de las optimizaciones depende del script incluido y no está respaldada por Apple.
+- Solo estima profundidad monocular; no ofrece texto, código, razonamiento ni capacidades multilingües.
+- La resolución de entrada está fijada a 384×512 (4:3); otras relaciones de aspecto requieren reescalado y pueden degradar la precisión.
+- La variante paletizada introduce error de cuantización (p99 del 5,88 % en escenas no vistas); para aplicaciones sensibles a la precisión se recomienda la FP16.
+- La carga en frío en ANE es de 4,80 s, lo que puede afectar al arranque de la app si no se precarga el modelo.
+- No se documentan sesgos ni tasas de alucinación específicas; al ser un modelo de visión, el riesgo principal es el error de profundidad en escenas extremas (sobreexpuestas, poca luz), que el autor reporta haber auditado pero sin cifras completas en el extracto disponible.
+- Requiere iOS 18+ o macOS 15+; no funciona en versiones anteriores.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/twn39/DepthPro2-B-CoreML
 - Modelo base: https://huggingface.co/apple/DepthPro2-B
-- Licencia apple-amlr: incluida en el repositorio como LICENSE
-- Script de conversión: convert_depthpro2_b_coreml.py (incluido en el repositorio)
+- Repositorio oficial de Apple (referenciado en la model card): `ml-depth-pro-2/demo/export`
+- Licencia: archivo `LICENSE` del repositorio (Apple Machine Learning Research Model License)
+- Script de conversión y verificación: `convert_depthpro2_b_coreml_v3.py` incluido en el repositorio

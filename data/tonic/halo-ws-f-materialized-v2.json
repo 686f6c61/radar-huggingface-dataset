@@ -5,7 +5,7 @@
   "author": "Tonic",
   "url": "https://huggingface.co/Tonic/halo-ws-f-materialized-v2",
   "created_at": "2026-12-10T02:10:19.000Z",
-  "updated_at": "2026-12-11T00:55:37.000Z",
+  "updated_at": "2026-12-12T06:21:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 380,
+  "downloads_30d": 536,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

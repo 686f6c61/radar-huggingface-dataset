@@ -2,108 +2,118 @@
 
 ## Resumen
 
-paddleocr-hebrew es un conjunto de modelos de reconocimiento óptico de caracteres (OCR) especializado en hebreo, desarrollado por Rivok Labs. El problema que aborda es concreto: el OCR de hebreo en herramientas generalistas como Tesseract rinde mal en documentos reales (tickets, facturas, menús, formularios) y especialmente en líneas que mezclan hebreo con palabras en inglés y números. El repositorio contiene únicamente los pesos en formato ONNX; la lógica de pipeline, la documentación y los resultados completos viven en el repositorio de GitHub del proyecto.
+paddleocr-hebrew es un conjunto de modelos de reconocimiento optico de caracteres (OCR) especializado en hebreo, desarrollado por Rivok Labs. Resuelve un problema concreto: la ausencia de un motor OCR open source con licencia permisiva que funcione con fiabilidad sobre documentos reales en hebreo, incluyendo lineas bilingues que mezclan hebreo con palabras y cifras en ingles. El repositorio contiene unicamente los pesos en formato ONNX; el codigo del pipeline, la documentacion y los resultados completos se distribuyen aparte en GitHub bajo licencia Apache-2.0.
 
-El modelo insignia es un reconocedor SVTRv2 con cabezas CTC y NRTR (atención), y se complementa con detectores de palabra y de línea basados en DBNet, además de variantes ligeras para CPU y móvil. Todo el conjunto se ejecuta sobre ONNX Runtime (CPU, CUDA o Jetson) sin necesidad de PaddlePaddle, lo que simplifica el despliegue. La licencia Apache-2.0 permite uso comercial.
+El modelo insignia es un reconocedor SVTRv2 con dos cabezas de decodificacion (CTC y NRTR), acompanado de un detector de palabras DBNet y de variantes ligeras para CPU y movil. La suite se ejecuta exclusivamente sobre ONNX Runtime (CPU, CUDA o Jetson), sin necesidad de PaddlePaddle, lo que simplifica el despliegue en produccion. El repositorio ocupa 0.4 GB e incluye modelos de entre 4.6 MB y 77 MB.
 
-La relevancia actual radica en que no existía un OCR hebreo de código abierto con licencia permisiva que funcionara bien en documentos reales. Según las cifras del autor, en 71 páginas hebreas reales el pipeline por defecto comete aproximadamente la mitad de errores de carácter que Tesseract (7,56 % frente a 14,20 % de CER).
+Un detalle critico del diseno es el tratamiento del orden bidireccional: el modelo emite texto hebreo en orden logico Unicode, y la conversion a orden visual mediante `python-bidi` debe aplicarse solo en el momento de renderizar, nunca antes de almacenar o evaluar. El autor lo senala como la principal fuente de resultados corruptos en integraciones. Sobre 71 paginas hebreas reales, el pipeline por defecto logra un 7.56% de CER frente al 14.20% de Tesseract.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SVTRv2 (reconocedor insignia) con cabezas CTC y NRTR; PPHGNetV2-B4 y PPLCNetV4/V3 en variantes alternativas; DBNet para detección |
-| Parametros totales | no disponible |
+| Arquitectura | SVTRv2 (reconocedor insignia, CTC + NRTR); PPHGNetV2-B4, PPLCNetV4 y PPLCNetV3 en variantes alternativas; DBNet movil para deteccion |
+| Parametros totales | no disponible (solo se publican tamanos de fichero) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen a texto, no de contexto textual) |
-| Tipos de cuantizacion | INT8 disponible para la cabeza CTC (`ctc.int8.onnx`, 20 MB); resto de modelos en FP32 |
-| Idiomas soportados | hebreo (he), inglés (en) |
+| Longitud de contexto | no aplica (modelo OCR linea a linea, no generativo) |
+| Tipos de cuantizacion | FP32 e INT8 (cabeza CTC cuantizada: `ctc.int8.onnx`, 20 MB) |
+| Idiomas soportados | hebreo (he) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`ctc.onnx`, `nrtr-encoder.onnx`, `nrtr-decstep.onnx`, `det.onnx`, `rec.onnx`) |
+| Formato de pesos | ONNX (ONNX Runtime) |
+| Charset | 120 caracteres, identico en todos los reconocedores (`charset_v2f.txt`, md5 `e17ce22e7b4ab8224a3dad9e4c85b6ae`) |
+| Tamano del repositorio | 0.4 GB |
+| Entrada | imagen o PDF |
+
+Desglose de ficheros por carpeta:
+
+| Carpeta | Funcion | Ficheros | Tamano |
+|---|---|---|---|
+| `server-svtrv2/` | Reconocedor servidor insignia (SVTRv2, CTC + NRTR) | `ctc.onnx` (o `ctc.int8.onnx`), `nrtr-encoder.onnx`, `nrtr-decstep.onnx` | 77 MB (INT8: 20 MB) + 72 MB + 27 MB |
+| `light-svtrv2small/` | Reconocedor edge/CPU (estudiante NRTR por destilacion) | `nrtr-encoder.onnx`, `nrtr-decstep.onnx` | 28 MB + 27 MB |
+| `server-v5/` | Reconocedor servidor alternativo a nivel de palabra (PPHGNetV2-B4) | `rec.onnx` | 73 MB |
+| `server-v6/` | Reconocedor servidor alternativo a nivel de palabra (PPLCNetV4) | `rec.onnx` | 60 MB |
+| `mobile-word/` | Reconocedor movil a nivel de palabra (PPLCNetV3 con destilacion) | `rec.onnx` | 7.4 MB |
+| `word-det/` | Detector de palabras (DBNet movil) | `det.onnx` | 4.6 MB |
+| `line-det/` | Detector de lineas (situacional) | `det.onnx` | 4.6 MB |
 
 ## Arquitectura y entrenamiento
 
-El reconocedor principal emplea una arquitectura SVTRv2 con dos estrategias de decodificación: una cabeza CTC y un decodificador NRTR basado en atención. Los pares divididos de ONNX (`nrtr-encoder` + `nrtr-decstep`) constituyen un único modelo lógico, donde el bucle de decodificación por atención se ejecuta en el host. Todas las variantes de reconocimiento comparten un conjunto de caracteres idéntico de 120 caracteres (`charset_v2f.txt`, md5 `e17ce22e7b4ab8224a3dad9e4c85b6ae`), lo que facilita el intercambio entre modelos.
+El reconocedor principal emplea SVTRv2 con dos mecanismos de decodificacion complementarios: una cabeza CTC, rapida y sin bucle autorregresivo, y un decodificador NRTR basado en atencion. Los pares split-ONNX (`nrtr-encoder` + `nrtr-decstep`) constituyen un unico modelo logico: el bucle de decodificacion por atencion se ejecuta en el host, de modo que el grafo ONNX solo contiene el encoder y un paso de decodificacion. Las variantes alternativas usan arquitecturas mas ligeras (PPHGNetV2-B4, PPLCNetV4, PPLCNetV3) y los modelos `light` y `mobile` se obtuvieron por destilacion de conocimiento desde el modelo grande. La deteccion corre a cargo de un DBNet movil en dos configuraciones, por palabras y por lineas.
 
-El repositorio incluye además un detector de palabras (DBNet móvil, 4,6 MB) y un detector de líneas situacional, así como variantes alternativas de reconocimiento: un modelo de nivel de palabra con PPHGNetV2-B4 (73 MB), otro con PPLCNetV4 (60 MB) y un modelo móvil con PPLCNetV3 destilado (7,4 MB). El modelo ligero `light-svtrv2small` es un estudiante NRTR-only destilado a partir del modelo insignia. No se publican los pesos de entrenamiento en Paddle ni las configuraciones, por lo que el ajuste fino no es posible directamente con los artefactos liberados. No se detalla el número de tokens de entrenamiento ni la composición del dataset.
-
-Una innovación destacable es la gestión explícita de la dirección del texto: la salida se entrega en orden lógico Unicode, y solo debe aplicarse `python-bidi` `get_display()` en el momento de la representación visual, nunca antes de almacenar o puntuar. El autor señala este punto como la causa principal de resultados corruptos en integraciones.
+El autor indica que los datos de entrenamiento de las versiones 0.1.x no se registraron de forma completa, por lo que no es posible enumerar todas las fuentes. No se documenta el volumen de tokens ni la composicion del dataset, ni se menciona RLHF o DPO (no aplica a un modelo discriminativo de OCR). Tampoco se publican los pesos de entrenamiento en Paddle ni las configuraciones: el modelo se distribuye exclusivamente en ONNX listo para inferencia, y el fine-tuning requiere contactar con Rivok Labs. La cuantizacion INT8 de la cabeza CTC mantiene la precision dentro de 0.2 puntos de CER en todos los segmentos evaluados (10.39% frente a 10.42% global sobre 1,861 recortes de linea reales), con un cuarto del tamano.
 
 ## Capacidades
 
-- Reconocimiento de texto hebreo en páginas escaneadas, fotografías y PDF.
-- Manejo de líneas bilingües que mezclan hebreo con inglés y números.
-- Detección de palabras y de líneas mediante modelos DBNet dedicados.
-- Decodificación CTC y por atención (NRTR) sobre el mismo reconocedor.
-- Salida en orden lógico Unicode compatible con texto RTL.
-- Ejecución en ONNX Runtime sobre CPU, CUDA y Jetson sin dependencia de PaddlePaddle.
-- Variantes optimizadas para CPU y dispositivos móviles (modelos de 7,4 MB y 4,6 MB).
-- Integración con OCRmyPDF mediante el plugin `ocrmypdf-hebrew` y con Docling mediante `docling-hebrew-ocr`.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de audio o vídeo; es un modelo de imagen a texto.
+- Reconocimiento de texto hebreo impreso en paginas escaneadas, fotografias y PDF.
+- Manejo de lineas bilingues que combinan hebreo con palabras y cifras en ingles.
+- Salida en orden logico Unicode, apta para almacenamiento, busqueda e indexacion.
+- Deteccion de palabras y de lineas como etapas separadas del pipeline.
+- Reconocimiento a nivel de linea (modelo insignia) y a nivel de palabra (variantes v5, v6 y mobile).
+- Perfil de inferencia configurable: servidor con GPU, edge/CPU o movil, segun la carpeta elegida.
+- Ejecucion sobre ONNX Runtime en CPU, CUDA y Jetson, sin dependencia de PaddlePaddle.
+- Entrada directa de imagenes y PDF a traves del paquete `paddleocr-hebrew`.
+- No dispone de tool calling, razonamiento multi-paso, modo thinking, vision general ni audio: es un modelo OCR de proposito especifico.
 
 ## Casos de uso
 
-- Digitalización de archivos de PDF escaneados: el plugin `ocrmypdf-hebrew` sustituye a Tesseract con `-l heb` y añade una capa de texto hebreo buscable, lo que permite indexar y buscar en documentos históricos o administrativos.
-- Procesamiento de facturas y recibos: el detector de palabras más el reconocedor SVTRv2 extraen líneas con importes numéricos y texto hebreo mezclado, un escenario donde Tesseract falla con frecuencia según los benchmarks del autor.
-- Extracción de datos de formularios: el modelo lee campos etiquetados en hebreo y valores alfanuméricos, adecuado para pipelines de automatización documental en back office.
-- Digitalización de menús y cartas de restaurantes: fotografías de móvil con texto hebreo e inglés se procesan con el modelo móvil o el ligero, con latencia baja en CPU.
-- Integración en herramientas de captura de pantalla: LumineCapture, desde su versión 0.5.0, emplea estos modelos para leer hebreo en capturas de Wayland, lo que demuestra su viabilidad en aplicaciones de escritorio.
-- Procesamiento documental con Docling: el motor `docling-hebrew-ocr` permite incorporar OCR hebreo a pipelines de extracción de documentos estructurados, útil en investigación y análisis de corpus.
-- Despliegue en dispositivos edge o Jetson: la variante `light-svtrv2small` (28 + 27 MB) y el modelo móvil de 7,4 MB permiten OCR hebreo en hardware con recursos limitados sin GPU dedicada.
+- Digitalizacion de archivos y bibliotecas: procesar lotes de PDF escaneados en hebreo y generar una capa de texto buscable. La integracion con OCRmyPDF mediante el plugin `ocrmypdf-hebrew` permite sustituir Tesseract con `-l heb` sin reescribir el pipeline.
+- Facturas y albaranes: extraer lineas de texto de documentos administrativos israelies, incluyendo importes y referencias en caracteres latinos, gracias al reconocimiento bilingue hebreo-ingles.
+- Tickets y recibos: el detector de palabras DBNet (4.6 MB) mas el reconocedor ligero permiten procesar capturas de movil en entornos con recursos limitados.
+- Menus y carteles: reconocimiento sobre fotografias con el modelo `light-svtrv2small` (55 MB en total) en CPU, adecuado para aplicaciones moviles o servicios sin GPU.
+- Extraccion de contenido para RAG: alimentar pipelines de recuperacion aumentada con texto hebreo indexable, usando la salida en orden logico directamente en el almacen de documentos.
+- Herramientas de captura de pantalla: integracion en utilidades de escritorio que necesitan leer texto hebreo en el momento, como demuestra LumineCapture desde su version 0.5.0.
+- Procesamiento de formularios: combinacion del detector de lineas con el reconocedor insignia para documentos con estructura variable, donde el recorte por palabras no es fiable.
+- Analisis documental con Docling: el motor `docling-hebrew-ocr` permite incorporar OCR hebreo a pipelines de conversion de documentos ya existentes.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluacion | Modelo | CER |
-|---|---|---|
-| Hebreo puro limpio (GT perfecto) | SVTRv2 NRTR | 0,35 % |
-| Hebreo puro limpio (GT perfecto) | Tesseract | 1,34 % |
-| Bilingüe hebreo+latino real (n=233) | Cascade / NRTR | 2,33 % |
-| Bilingüe hebreo+latino real (n=233) | Tesseract | 16,14 % |
-| Nivel de página (71 páginas GCV) | word-DET + SVTRv2 | 7,56 % |
-| Nivel de página (71 páginas GCV) | Tesseract | 14,20 % |
-| Recortes de línea reales (n=1.861) | CTC FP32 | 10,42 % |
-| Recortes de línea reales (n=1.861) | CTC INT8 | 10,39 % |
+| Prueba | Conjunto | SVTRv2 (NRTR) | Tesseract |
+|---|---|---|---|
+| CER hebreo puro limpio (GT perfecto) | no disponible (n no indicado) | 0.35% | 1.34% |
+| CER bilingue real hebreo + latin | n = 233 | 2.33% (cascada/NRTR) | 16.14% |
+| CER a nivel de pagina (word-DET + SVTRv2) | 71 paginas GCV | 7.56% | 14.20% |
+| CER global cabeza CTC | 1,861 recortes de linea reales | 10.42% (FP32) / 10.39% (INT8) | no disponible |
 
-La cuantización INT8 de la cabeza CTC mantiene la precisión dentro de 0,2 puntos de CER en todos los segmentos evaluados, con un tamaño de 20 MB frente a 77 MB.
+El articulo del autor senala un hallazgo sobre la comparativa CTC frente a atencion; los detalles metodologicos completos estan en el repositorio de GitHub y en la publicacion de Rivok Labs.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; los modelos son pequeños (el reconocedor insignia ocupa 77 MB en FP32 y 20 MB en INT8), por lo que la inferencia en GPU requiere muy poca memoria.
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; el autor menciona CPU, CUDA y Jetson como plataformas objetivo.
-- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño reducido de los modelos.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, Jetson), paquete `paddleocr-hebrew` con `HebrewOCR`, plugin `ocrmypdf-hebrew`, motor `docling-hebrew-ocr`, y ejecución en Google Colab con runtime de CPU gratuito.
-- Latencia y throughput: no disponible; el autor no publica cifras de latencia o throughput en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita. Los modelos son pequenos (el reconocedor insignia completo suma unos 176 MB en FP32 y unos 119 MB en INT8 con la cabeza CTC cuantizada), por lo que la huella de memoria es muy reducida.
+- GPU recomendadas: cualquier GPU compatible con CUDA sirve; el autor menciona soporte explicito para CPU, CUDA y Jetson. No se publican modelos concretos ni cifras de latencia.
+- GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo con soporte CUDA, e incluso en CPU sola. El cuaderno de Colab ejecuta el pipeline completo en un runtime gratuito de CPU.
+- Opciones de despliegue: ONNX Runtime (CPU o CUDA), paquete `paddleocr-hebrew`, plugin `ocrmypdf-hebrew`, motor `docling-hebrew-ocr`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Formato | CER en hebreo (página) |
+| Modelo | Tipo | Idiomas | Licencia | Formato | Rendimiento (CER) |
 |---|---|---|---|---|---|
-| paddleocr-hebrew (Rivok) | OCR especializado hebreo | he, en | Apache-2.0 | ONNX | 7,56 % |
-| Tesseract | OCR generalista | multilingüe | Apache-2.0 | binario/modelos propios | 14,20 % |
-| PaddleOCR estándar | OCR generalista | multilingüe (hebreo limitado) | Apache-2.0 | Paddle/ONNX | no disponible |
-| EasyOCR | OCR generalista | multilingüe (hebreo limitado) | Apache-2.0 | PyTorch | no disponible |
+| paddleocr-hebrew (SVTRv2) | OCR especializado | he, en | Apache-2.0 | ONNX | 7.56% a nivel de pagina; 2.33% bilingue |
+| Tesseract | OCR generalista | multilingue | Apache-2.0 | binario propio | 14.20% a nivel de pagina; 16.14% bilingue |
+| PaddleOCR estandar | OCR generalista | multilingue | Apache-2.0 | Paddle / ONNX | no disponible para hebreo en la informacion proporcionada |
+| EasyOCR | OCR generalista | multilingue | Apache-2.0 | PyTorch | no disponible para hebreo en la informacion proporcionada |
 
-La comparativa se limita a Tesseract, único motor con cifras publicadas por el autor en el mismo conjunto de evaluación. El artículo del autor menciona una comparación de 11 motores OCR gratuitos, pero los resultados de los demás no se detallan en la información disponible.
+La comparacion directa disponible se limita a Tesseract, unico motor con cifras publicadas por el autor en el mismo conjunto de evaluacion. El articulo de Rivok Labs anuncia una comparativa de 11 motores OCR gratuitos sobre hebreo, cuyos resultados completos no se recogen en la model card.
 
 ## Limitaciones y advertencias
 
-- Solo se publican pesos ONNX; no se distribuyen los pesos de entrenamiento en Paddle ni las configuraciones, por lo que el ajuste fino requiere contactar con el autor.
-- El modelo está especializado en hebreo e inglés; no cubre otros idiomas ni escrituras.
-- La salida debe tratarse en orden lógico Unicode; aplicar `get_display()` antes de almacenar o puntuar produce resultados corruptos, según advierte el autor.
-- No se han publicado datos sobre sesgos, tasas de alucinación ni comportamiento en dominios muy alejados de los documentos de evaluación (tickets, facturas, menús, formularios).
-- El conjunto de evaluación es propio del autor (71 páginas y 1.861 recortes de línea), lo que limita la comparabilidad con evaluaciones independientes.
-- La licencia Apache-2.0 permite uso comercial, pero el proyecto no ofrece garantías ni soporte formal; el autor solicita informes de fallos por correo o mediante issues en GitHub.
-- El repositorio tiene un tamaño de 0,4 GB y 516 descargas en el momento de la consulta, con solo 2 likes, lo que indica una adopción todavía reducida.
+- Los datos de entrenamiento de las versiones 0.1.x no se registraron por completo, lo que impide auditar la composicion del corpus y evaluar sesgos de dominio.
+- Riesgo de alucinacion en el sentido de sustituciones y omisiones de caracteres en documentos degradados; el CER a nivel de pagina es del 7.56%, no despreciable para usos que exijan exactitud literal.
+- El orden bidireccional es la principal fuente de errores de integracion: aplicar `get_display()` antes de almacenar o evaluar produce texto corrupto. La conversion debe hacerse solo al renderizar.
+- Cobertura limitada a hebreo e ingles; no se documenta soporte para otros idiomas ni para escrituras mixtas distintas.
+- El modelo se distribuye solo en ONNX: no hay pesos de entrenamiento ni configuraciones Paddle, por lo que el fine-tuning con datos propios requiere contactar con el autor.
+- No se publican cifras de latencia, throughput ni requisitos de VRAM, lo que dificulta el dimensionamiento previo de infraestructura.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias explicitas sobre exactitud en dominios no evaluados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rivok/paddleocr-hebrew
-- Repositorio GitHub: https://github.com/RivoksLab/paddleocr-hebrew
-- Artículo y benchmarks: https://rivoklabs.com/research/hebrew-ocr
-- Comparativa de 11 motores OCR gratuitos: https://rivoklabs.com/research/hebrew-ocr-benchmark
+- Modelo en Hugging Face: https://huggingface.co/Rivok/paddleocr-hebrew
+- Codigo y documentacion en GitHub: https://github.com/RivoksLab/paddleocr-hebrew
+- Articulo y benchmarks: https://rivoklabs.com/research/hebrew-ocr
+- Comparativa de 11 motores OCR gratuitos sobre hebreo: https://rivoklabs.com/research/hebrew-ocr-benchmark
 - Rivok Labs: https://rivoklabs.com/
-- Plugin OCRmyPDF: https://github.com/RivoksLab/ocrmypdf-hebrew
-- Motor para Docling: https://github.com/RivoksLab/docling-hebrew-ocr
-- LumineCapture: https://github.com/Netflate/LumineCapture
-- Notebook de inicio rápido en Colab: https://colab.research.google.com/github/RivoksLab/paddleocr-hebrew/blob/main/examples/colab_quickstart.ipynb
+- Cuaderno de inicio rapido en Colab: https://colab.research.google.com/github/RivoksLab/paddleocr-hebrew/blob/main/examples/colab_quickstart.ipynb
+- Plugin para OCRmyPDF: https://github.com/RivoksLab/ocrmypdf-hebrew
+- Motor OCR hebreo para Docling: https://github.com/RivoksLab/docling-hebrew-ocr
+- LumineCapture (proyecto de terceros que usa los modelos): https://github.com/Netflate/LumineCapture
 - Contacto: ronen@rivoklabs.com

@@ -62,31 +62,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "CetinLM/README.md at main · xertxetin/CetinLM · GitHub",
-      "url": "https://github.com/xertxetin/CetinLM/blob/main/README.md",
-      "snippet": "Efficient large language model built from scratch — focused on capability, multilingual performance, and practical deployment on accessible hardware. - CetinLM/README.md at main · xertxetin/CetinLM"
-    },
-    {
-      "title": "CetinLM — Efficient Large Language Model - GitHub",
-      "url": "https://github.com/xertxetin/CetinLM",
-      "snippet": "CetinLM is an independent large language model research and engineering project focused on one practical question: How capable can a modern language model become while remaining small, efficient, and realistically runnable on accessible hardware?"
-    },
-    {
-      "title": "XertXetin on X: \"CetinLM-1B continues training. We&#x27;ve ... - x.com",
-      "url": "https://x.com/xertxetin/status/2093427429129797633",
-      "snippet": "CetinLM-1B continues training. 🚀 We&#x27;ve now passed 20.5K steps / 167.9M tokens in the current base-model run. 📉 Validation loss: 4.115 📊 Perplexity: 61.26 🧠 Parameters: 1.048B 🎯 Target: 1B training tokens 🖥️ Development target: RTX 4070 Ti SUPER 16GB We also started checkpoint-based benchmarking so we can measure the model as it learns — not just wait until the end ..."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models",
-      "snippet": "Explore machine learning models."
-    },
-    {
-      "title": "CladeTeam/CENO-1B-base · Hugging Face",
-      "url": "https://huggingface.co/CladeTeam/CENO-1B-base",
-      "snippet": "CENO-1B-base CENO-1B-base is the base pretraining checkpoint of the 1B CENO DNA foundation model — a causal language model over genomic sequence built on a Nemotron-H Mamba / Attention / Mixture-of-Experts hybrid backbone (no MSA inputs). It is part of the CENO DNA foundation model family."
-    }
-  ]
+  "sources": []
 }

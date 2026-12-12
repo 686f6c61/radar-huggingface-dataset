@@ -2,99 +2,84 @@
 
 ## Resumen
 
-ORCS (Oracle Robot Control Synthesis) es un conjunto de checkpoints de control robótico para humanoides, publicado por el usuario lkrajan en Hugging Face bajo el identificador lkrajan/orcs. No es un modelo de lenguaje: se trata de políticas de control entrenadas mediante aprendizaje por refuerzo y validadas en comportamiento, pensadas para ejecutarse en simulación MuJoCo con el framework RSL-RL. El release incluye cuatro tareas: Orcs-Dodge-AdaptSonic, Orcs-PerLoco-Grail-AdaptSonic, Orcs-PerLoco-OmRe-AdaptSonic y Orcs-Uolm-AdaptSonic.
+ORCS (Oracle Robot Control Synthesis) es una familia de políticas de control para robots humanoides entrenadas mediante aprendizaje por refuerzo. El repositorio `lkrajan/orcs` de Hugging Face publica los checkpoints validados por comportamiento de la versión v0.1.2 del proyecto ORCS, desarrollado por el autor `lkrajan` sobre el código abierto del repositorio GitHub `lok-i/orcs`. No se trata de un modelo de lenguaje, sino de políticas actor-crítico entrenadas con PPO en el simulador MuJoCo mediante la librería RSL-RL, destinadas a tareas de locomoción y manipulación corporal (dodge, escalada, cruce de ventanas, patada de bicicleta).
 
-El repositorio ocupa 0,3 GB y cada archivo `.pt` es un checkpoint completo de entrenamiento RSL-RL que contiene actor, crítico, estado del optimizador, iteración y metadatos de la ejecución. Cada checkpoint corresponde a una iteración concreta de entrenamiento (7.500, 14.999, 10.500 y 19.999 respectivamente) y se distribuye bajo la revisión inmutable `v0.1.0`, con verificación por SHA-256 registrada en `release.json`.
+La release incluye seis checkpoints: cinco políticas `-AdaptSonic` construidas sobre los pesos del modelo base SONIC, y una política `Orcs-BicycleKick-AdaptSuperMimic` con un LoRA de rango 16 sobre la base congelada SuperMimic. Cada fichero `.pt` contiene el checkpoint completo de RSL-RL (actor, crítico, estado del optimizador, iteración y metadatos), aunque la inferencia solo carga el actor. No se distribuyen exportaciones ONNX en esta versión.
 
-Su relevancia es la de un artefacto de investigación reproducible en robótica con patas: permite reproducir comportamientos concretos sin acceso al proyecto de W&B original ni a los entrenamientos privados, y sirve como punto de partida para experimentos de transferencia sim-to-real. El autor advierte explícitamente de que son modelos de control de propósito especial y deben validarse en simulación antes de cualquier uso sobre hardware.
+El interés actual reside en que ORCS publica políticas de control humanoide con procedencia trazable (ficheros `provenance.json`, checksums SHA-256 y revisiones inmutables) y con licencia NVIDIA Open Model License para los checkpoints que incorporan SONIC. El tamaño del repositorio es de 0,4 GB y la licencia global es `nvidia-open-model-license`, con la excepción del checkpoint BicycleKick, sujeto además a la licencia del dataset BONES-SEED.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Políticas actor-critic de control entrenadas con RSL-RL sobre MuJoCo; topología exacta de la red no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de control robótico, no procesa secuencias de texto) |
-| Tipos de cuantización | no disponible (el release no incluye exportaciones ONNX ni versiones cuantizadas) |
-| Idiomas soportados | no aplica (no procesa lenguaje natural) |
-| Licencia | NVIDIA Open Model License para los checkpoints (incorporan pesos del modelo SONIC); el código y la documentación propios de ORCS son BSD-3-Clause |
-| Formato de pesos | PyTorch `.pt` (checkpoint completo de RSL-RL: actor, crítico, estado del optimizador, iteración y metadatos de la ejecución) |
-| Tareas incluidas | 4 checkpoints: Dodge, PerLoco-Grail, PerLoco-OmRe y Uolm |
-| Iteraciones de entrenamiento | 7.500 (Dodge), 14.999 (PerLoco-Grail), 10.500 (PerLoco-OmRe), 19.999 (Uolm) |
-| Motor de simulación | MuJoCo |
-| Framework de entrenamiento | RSL-RL |
-| Exportaciones ONNX | no incluidas en este release |
-| Tamaño del repositorio | 0,3 GB |
-| Versión recomendada | `v0.1.0` (revisión inmutable) |
-| Idiomas de la documentación | inglés |
+| Arquitectura | Política actor-crítico para RL (PPO) sobre modelo base SONIC o SuperMimic; LoRA de rango 16 en los casos EgoHTR y BicycleKick |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de control robótico, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (checkpoints `.pt` de PyTorch; sin GGUF ni ONNX en la release) |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
+| Licencia | NVIDIA Open Model License (checkpoints `-AdaptSonic`); BicycleKick sujeto además a BONES Motion Capture Dataset License Agreement; código ORCS bajo BSD-3-Clause |
+| Formato de pesos | `.pt` (checkpoint completo de RSL-RL: actor, crítico, optimizador, iteración y metadatos) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles publicados sobre la topología de red, el número de parámetros ni la composición del dataset de entrenamiento. La información disponible indica que cada checkpoint es el resultado completo de una ejecución de RSL-RL (framework de aprendizaje por refuerzo, típicamente PPO, para control de robots) sobre el simulador MuJoCo, y que ORCS carga únicamente el actor para inferencia. Los checkpoints liberados son los validados en comportamiento, seleccionados de las ejecuciones de entrenamiento privadas correspondientes.
+Las políticas se entrenan con PPO usando RSL-RL sobre el simulador MuJoCo. Los checkpoints `-AdaptSonic` incorporan pesos del modelo base SONIC y se adaptan a tareas concretas: `Orcs-Dodge-AdaptSonic` (7.500 iteraciones, sin dataset de movimiento externo), `Orcs-PerLoco-Grail-AdaptSonic` (14.999 iteraciones), `Orcs-PerLoco-OmRe-AdaptSonic` (10.500 iteraciones), `Orcs-PerLoco-EgoHtr-AdaptSonic` (9.999 iteraciones) y `Orcs-Uolm-AdaptSonic` (19.999 iteraciones). Las tareas PerLoco y UOLM requieren sus datasets y assets correspondientes de movimiento, terreno u objetos.
 
-Las tareas PerLoco y UOLM requieren sus conjuntos de datos de movimiento, terreno y objetos correspondientes, además de los recursos (assets) asociados, que deben obtenerse mediante los flujos de configuración del repositorio de ORCS. La tarea Dodge no requiere ningún conjunto de datos de movimiento externo, lo que la convierte en la opción más sencilla para una primera prueba. Los checkpoints incorporan pesos del modelo SONIC, lo que condiciona la licencia aplicable al artefacto distribuido.
+El checkpoint `Orcs-BicycleKick-AdaptSuperMimic` es una política LoRA de rango 16 sobre la base congelada SuperMimic, entrenada con 1.500 actualizaciones PPO y sin pesos SONIC. La política EgoHTR se entrenó con 10.000 actualizaciones PPO, con un annealing de fase inicial que termina en la actualización 7.000, y cubre ascenso rocoso con apoyo de manos y cruce de ventanas. Los datos de referencia de EgoHTR provienen de *EgoHTR: Egocentric 4D Demonstrations of Human Terrain Traversal* (Alex Brandes y coautores, ETH Zurich, 2026), con datos procesados bajo CC-BY-4.0. El checkpoint BicycleKick requiere que el usuario construya su propia referencia a partir de una copia de BONES-SEED; el movimiento no se distribuye.
 
 ## Capacidades
 
-- Control de locomoción humanoide en simulación MuJoCo mediante políticas cargadas desde checkpoints RSL-RL.
-- Ejecución de cuatro comportamientos diferenciados: Dodge (evasión, sin dataset externo), PerLoco-Grail, PerLoco-OmRe y Uolm.
-- Inferencia a partir del actor contenido en el checkpoint; el crítico y el estado del optimizador solo son relevantes para continuar el entrenamiento.
-- Reproducción verificable de comportamientos concretos gracias a la revisión inmutable `v0.1.0` y a los checksums SHA-256 de `release.json`.
-- Integración con el ecosistema ORCS mediante los comandos `play <tarea> --agent release --viewer native`.
-- Descarga y verificación automatizada del conjunto completo de checkpoints mediante `scripts/setup/download_released_models.sh`.
-- Trazabilidad de linaje: cada carpeta de tarea incluye un `provenance.json` con los identificadores privados de W&B conservados como referencia de procedencia.
-- No dispone de tool calling, function calling, razonamiento multi-paso, capacidades multilingües ni procesamiento de visión; no es un modelo de propósito general.
+- Control de locomoción humanoide en simulación MuJoCo: políticas de caminar y desplazarse sobre terrenos definidos por los datasets de cada tarea.
+- Tarea de esquiva (`Dodge`): política entrenada sin dataset de movimiento externo, 7.500 iteraciones.
+- Escalada y cruce de ventanas (`EgoHTR 03 + 05`): ascenso rocoso con apoyo de manos y cruce de ventanas mediante una única política LoRA de rango 16.
+- Tareas PerLoco (`Grail`, `OmRe`, `EgoHtr`) y UOLM: control sobre terrenos, movimientos u objetos según los datasets correspondientes.
+- Patada de bicicleta (`BicycleKick`): imitación de movimiento sobre la base SuperMimic, con referencia construida por el usuario.
+- Reproducción determinista: checkpoints completos con iteración y metadatos, verificados por SHA-256 y revisiones fijadas.
+- No soporta tool calling, agentes, generación de texto, visión ni capacidades multilingües: es un modelo de control motor, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproducción de experimentos de aprendizaje por refuerzo: cargar cualquiera de los cuatro checkpoints liberados con RSL-RL y MuJoCo permite reproducir el comportamiento exacto en la iteración indicada (por ejemplo, 19.999 para Uolm) sin necesidad de reentrenar ni de acceder al proyecto W&B original.
-- Validación previa a la transferencia sim-to-real: el autor indica que estos modelos deben validarse en simulación antes de usarse sobre hardware, por lo que el caso de uso natural es montar una batería de pruebas en MuJoCo que evalúe estabilidad y robustez antes de cualquier despliegue físico.
-- Punto de partida para ajuste fino: al incluir el estado del optimizador y el crítico, los checkpoints permiten reanudar o continuar el entrenamiento con RSL-RL en lugar de partir de cero, lo que reduce el coste computacional de experimentar con variaciones de recompensa o de terreno.
-- Investigación en evasión de obstáculos: la tarea Orcs-Dodge-AdaptSonic no requiere conjuntos de datos externos de movimiento, de modo que es la candidata idónea para estudiar comportamiento reactivo de evasión en un entorno controlado y con la menor fricción de configuración posible.
-- Docencia y formación en robótica: el flujo `play ... --viewer native` permite demostrar en clase o en talleres el resultado de un pipeline completo de entrenamiento por refuerzo, con descarga verificada y caché local en `~/.cache/orcs/releases`.
-- Comparación de algoritmos de control: disponer de checkpoints de referencia validados en comportamiento facilita establecer una línea base reproducible con la que medir nuevas políticas o cambios en el entorno de simulación.
-- Evaluación de control sobre datos de movimiento, terreno y objetos: las tareas PerLoco y Uolm, una vez configurados sus datasets y assets, permiten estudiar el rendimiento del control cuando la política depende de información perceptiva del entorno.
-- Auditoría de licencias y procedencia en proyectos de robótica: el repositorio incluye `NOTICE`, `THIRD_PARTY_NOTICES.md` y `LICENSES/`, lo que lo hace utilizable como caso práctico de gestión de dependencias y licencias en investigación aplicada.
+- Investigación en control humanoide: reproducir los resultados de las políticas publicadas en MuJoCo con RSL-RL, usando los checkpoints validados y los scripts de `play` del repositorio ORCS para comparar iteraciones y configuraciones.
+- Evaluación de técnicas de adaptación: comparar el rendimiento de políticas `-AdaptSonic` frente a la adaptación LoRA de rango 16 de EgoHTR y BicycleKick, midiendo el coste de adaptación (1.500-10.000 actualizaciones PPO) frente al ajuste completo.
+- Estudio de transferencia de movimiento: emplear la política BicycleKick con referencias propias construidas desde BONES-SEED para analizar cómo la calidad de la referencia afecta a la imitación sobre una base congelada.
+- Docencia y demostraciones: ejecutar `play Orcs-Dodge-AdaptSonic --agent release --viewer native` para mostrar control humanoide en tiempo real sin necesidad de acceso a W&B ni de datasets externos.
+- Benchmarking de simulación: usar los checkpoints como línea base reproducible (checksums y revisiones fijadas) en comparativas de algoritmos de RL para robótica.
+- Validación previa a hardware: probar las políticas en simulación antes de cualquier despliegue físico, tal como exige la model card, para tareas de esquiva o escalada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente identifica los checkpoints como «validados en comportamiento» y documenta la iteración de entrenamiento de cada uno, sin cifras de recompensa, tasas de éxito ni comparaciones cuantitativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta el número de iteraciones de entrenamiento por checkpoint y no incluye métricas de recompensa, éxito de tarea ni comparaciones numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 0,3 GB e incluye cuatro checkpoints con estado del optimizador, pero no se documenta el tamaño de las redes ni el consumo en ejecución.
-- GPU recomendadas: no disponible.
-- Ejecución en GPU de consumo: no disponible; no se especifica si la inferencia requiere GPU.
-- Opciones de despliegue: el flujo documentado es el comando `play` de ORCS con RSL-RL y visor nativo sobre MuJoCo. Este release no incluye exportaciones ONNX, por lo que no se documenta un camino directo a runtimes de inferencia ligeros.
-- Almacenamiento: reservar al menos 0,3 GB para los checkpoints, más el espacio de los conjuntos de datos de movimiento, terreno y objetos que requieren las tareas PerLoco y Uolm.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,4 GB y los checkpoints son ficheros `.pt` de RSL-RL, pero no se especifica el tamaño de los tensores del actor.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; al ser políticas de control de tamaño reducido es plausible que quepan en GPU de consumo, pero no hay dato oficial.
+- Opciones de despliegue: ORCS con RSL-RL sobre MuJoCo; visores `native` y `viser`; no se incluyen exportaciones ONNX en esta release.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la información proporcionada, y la model card no referencia alternativas con las que se haya medido ORCS. Como referencia cualitativa de categoría, existen otros ecosistemas abiertos de control de robots con patas entrenados por refuerzo (por ejemplo, `legged_gym`, Isaac Lab o los repositorios de políticas de Unitree), pero no se han publicado cifras que permitan una comparación directa y rigurosa con los checkpoints de este repositorio.
-
-| Modelo o ecosistema | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ORCS (lkrajan/orcs) | no disponible | no aplica | validado en comportamiento, sin cifras publicadas | NVIDIA Open Model License / BSD-3-Clause (código) | 4 checkpoints en Hugging Face |
-| Alternativas de control con patas en RL (legged_gym, Isaac Lab) | no disponible | no aplica | no disponible | según proyecto | repositorios públicos de código |
-| Políticas propietarias de fabricantes de humanoides | no disponible | no aplica | no disponible | propietaria | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables de control humanoide con los que contrastar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Son modelos de control de propósito especial: no generan texto, código ni imágenes, y no admiten instrucciones en lenguaje natural.
-- El propio autor advierte de que deben validarse en simulación antes de cualquier uso sobre hardware; no hay validación física documentada.
-- Las tareas PerLoco y Uolm no son autónomas: requieren sus conjuntos de datos y assets correspondientes, gestionados mediante los flujos de configuración del repositorio ORCS.
-- No se incluyen exportaciones ONNX, lo que limita las opciones de despliegue optimizado en tiempo real.
-- Los checkpoints incorporan pesos del modelo SONIC y se distribuyen bajo la NVIDIA Open Model License, con condiciones distintas de las de una licencia de código abierto permisiva; conviene revisar los términos antes de un uso comercial.
-- El código original de ORCS es BSD-3-Clause, pero el código adaptado y todos los modelos, datasets, assets y ficheros de modelo corporal externos conservan sus propios términos (véanse `NOTICE`, `THIRD_PARTY_NOTICES.md` y `LICENSES/`).
-- No se documentan sesgos, tasas de alucinación (no aplica) ni límites idiomáticos, pero tampoco se publican evaluaciones de robustez frente a perturbaciones, cambios de terreno o condiciones fuera de distribución.
-- Es un release de investigación con 0 descargas y 1 like en el momento de redactar esta ficha; no hay evidencia de adopción ni de mantenimiento continuado más allá de la revisión `v0.1.0`.
-- Los metadatos de Hugging Face indican fecha de creación y actualización en septiembre de 2026, con una separación de unos dos minutos entre ambas; verificar la vigencia de la información antes de depender de ella en producción.
+- Son modelos de control robótico de propósito especial: la model card exige validarlos en simulación antes de cualquier uso sobre hardware físico.
+- El alcance demostrado de EgoHTR se limita a dos escenarios revisados; el rendimiento en terrenos no revisados o en hardware físico no está establecido.
+- Las tareas PerLoco y UOLM requieren datasets y assets externos (movimiento, terreno, objetos); sin ellos las políticas no son reproducibles.
+- BicycleKick requiere que el usuario construya la referencia desde su propia copia de BONES-SEED; el movimiento no se distribuye.
+- Licencia: los checkpoints `-AdaptSonic` se rigen por la NVIDIA Open Model License; BicycleKick está además sujeto a la BONES Motion Capture Dataset License Agreement, cuyas condiciones sobre modelos entrenados aplican al checkpoint. El código ORCS es BSD-3-Clause, pero los modelos, datasets y assets externos conservan sus propios términos.
+- No se distribuyen exportaciones ONNX, lo que limita el despliegue en runtimes que no sean RSL-RL/PyTorch.
+- No hay datos publicados de sesgos, alucinación ni rendimiento multilingüe porque no es un modelo de lenguaje; esas categorías no aplican.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lkrajan/orcs
-- Repositorio ORCS (Oracle Robot Control Synthesis): https://github.com/lok-i/orcs
-- Licencia NVIDIA Open Model License (copia en el repo): https://huggingface.co/lkrajan/orcs/blob/v0.1.0/LICENSES/NVIDIA-OPEN-MODEL-LICENSE.txt
-- No se han encontrado papers, blogs, demos ni publicaciones adicionales en los resultados de búsqueda disponibles.
+- Hugging Face: https://huggingface.co/lkrajan/orcs
+- Repositorio ORCS: https://github.com/lok-i/orcs
+- Paper EgoHTR: https://arxiv.org/abs/2607.13472
+- Dataset EgoHTR: https://huggingface.co/datasets/leggedrobotics/egohtr
+- Discusión de movimientos retargeted (PR #14): https://huggingface.co/datasets/l-k-r/retargeted_motions/discussions/14
+- Assets (PR #58): https://github.com/drcl-deploy/assets/pull/58
+- Licencia NVIDIA Open Model License: https://huggingface.co/lkrajan/orcs/blob/v0.1.0/LICENSES/NVIDIA-OPEN-MODEL-LICENSE.txt
+- Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
+- Bones Studio: https://bones.studio/

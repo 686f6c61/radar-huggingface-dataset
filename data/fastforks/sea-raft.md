@@ -2,116 +2,111 @@
 
 ## Resumen
 
-SEA-RAFT es un modelo de estimación de flujo óptico (optical flow) que implementa la arquitectura presentada por Wang, Lipson y Deng en 2024. El modelo parte de RAFT (Recurrent All-Pairs Field Transforms) e introduce dos cambios clave: codificadores ResNet con un flujo inicial regresado directamente de las características de contexto, y un bloque de actualización basado en ConvNeXt. El resultado es que basta con 4 iteraciones para obtener flujo de alta calidad, frente a las decenas que requieren las variantes clásicas de RAFT. La pirámide de correlación opera a resolución 1/8 y el upsampling final es convexo.
+SEA-RAFT es un modelo de estimación de flujo óptico (optical flow) desarrollado originalmente por Wang, Lipson y Deng (2024) en Princeton-VL, y empaquetado en este repositorio por fastforks como adaptación para su librería de inferencia. Resuelve el problema de estimar el movimiento por píxel entre dos fotogramas RGB consecutivos, devolviendo un campo de flujo (dx, dy) por píxel. Es relevante porque combina la precisión de RAFT con un bloque de actualización ConvNeXt y un flujo inicial regresado directamente de las características de contexto, lo que permite converger con solo 4 iteraciones en lugar de las decenas que requieren los RAFT clásicos.
 
-Este repositorio concreto, `fastforks/sea-raft`, no aloja pesos: es una model card de integración para la librería `fastforks`, que descarga los pesos originales de los repositorios del autor (MemorySlices) y los verifica contra hashes SHA-256. El modelo está pensado para estimar movimiento píxel a píxel (dx, dy) entre dos fotogramas RGB consecutivos, una tarea fundamental en vídeo, robótica, conducción autónoma y postproducción.
+La arquitectura emplea codificadores ResNet, una pirámide de correlación a resolución 1/8 y upsampling convexo. Los checkpoints publicados se entrenan sobre TartanAir (pretraining) y posteriormente sobre la mezcla TSKH (FlyingThings3D, Sintel, KITTI 2015 y HD1K), con variantes específicas para KITTI y para vídeo 1080p (spring). El modelo está pensado para investigación y aplicaciones de visión por computador, no para generación de lenguaje ni tareas multimodales.
 
-Es relevante porque ofrece un rendimiento de referencia en benchmarks de flujo óptico (KITTI, Sintel) con licencia BSD-3-Clause que permite uso comercial, y porque la integración `fastforks` añade backends optimizados (`portable` y `kernels`) con aceleraciones de hasta 5x respecto a la implementación original. Existen variantes M y S, además de checkpoints específicos para KITTI, Sintel/Spring y FlyingThings.
+Este repositorio en concreto no aloja pesos: es una model card que referencia los pesos originales del autor en Hugging Face (MemorySlices) y verifica su integridad mediante SHA-256. La librería fastforks descarga esos pesos y ofrece dos backends de ejecución (`portable` y `kernels`), con aceleraciones significativas sobre la implementación original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RAFT con codificadores ResNet, flujo inicial regresado de features de contexto y bloque de actualización ConvNeXt; pirámide de correlación a 1/8 y upsampling convexo |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | fp32 (original), fp16 (soportado en backend portable) |
-| Idiomas soportados | no disponible (modelo sin capacidades lingüísticas) |
+| Arquitectura | RAFT con codificadores ResNet, flujo inicial regresado de features de contexto, bloque de actualización ConvNeXt, pirámide de correlación a 1/8 y upsampling convexo |
+| Parámetros totales | no disponible (variantes M y S; no se especifica el recuento exacto) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de dos imágenes RGB de cualquier H×W ≥ 128, múltiplo de 8) |
+| Tipos de cuantización | fp16 (probado); fp32 en la implementación original; no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | BSD-3-Clause (código y pesos) |
 | Formato de pesos | safetensors |
-| Entrada | dos imágenes RGB consecutivas |
-| Salida | flujo óptico por píxel (dx, dy) |
-| Tamaño de entrada | cualquier H x W >= 128 (>= 256 en variantes spring), con padding a múltiplo de 8 |
-| Variantes | `sea-raft-m`, `sea-raft-s` y sufijos `-kitti`, `-spring`, `-things` |
-| Backends | `portable`, `kernels` |
 
 ## Arquitectura y entrenamiento
 
-SEA-RAFT sigue el esquema RAFT: un par de imágenes se procesa mediante codificadores ResNet que extraen características a múltiples escalas, sobre las que se construye una pirámide de correlación a resolución 1/8. La innovación principal es que el flujo inicial se regresa directamente de las características de contexto en lugar de partir de cero, y que el bloque iterativo de actualización usa ConvNeXt. Esto reduce drásticamente el número de iteraciones necesarias: con 4 iteraciones se alcanza calidad competitiva, y con 12 iteraciones la variante M equivale a la configuración "L" del paper.
+SEA-RAFT es una evolución de RAFT que sustituye el bloque de actualización recurrente por uno basado en ConvNeXt y añade una regresión directa del flujo inicial a partir de las características de contexto. Con solo 4 iteraciones de refinamiento alcanza resultados competitivos, frente a las muchas iteraciones que necesita RAFT original. La pirámide de correlación opera a resolución 1/8 y el upsampling final es convexo, lo que reduce coste computacional y memoria.
 
-El entrenamiento sigue el protocolo clásico de RAFT en varias fases. Primero, preentrenamiento en TartanAir. Después, ajuste en FlyingChairs y FlyingThings3D. Finalmente, una mezcla de FlyingThings3D, Sintel, KITTI 2015 y HD1K (denominada TSKH) que da lugar a los checkpoints generales `sea-raft-m` y `sea-raft-s`. Las variantes `-kitti` se ajustan específicamente para KITTI, las `-spring` para vídeo a 1080p (evaluadas a media resolución con upsampling y duplicación del flujo), y `sea-raft-m-things` corresponde al ajuste solo con FlyingThings. No se documenta en la información disponible el uso de RLHF ni de técnicas de alineación, algo esperable en un modelo de visión.
+El entrenamiento sigue un pipeline en dos fases: pretraining en TartanAir y ajuste sobre la mezcla TSKH (FlyingThings3D, Sintel, KITTI 2015 y HD1K). Las variantes `-kitti` están especializadas en escenas de conducción y las `-spring` en vídeo 1080p, que se procesa a media resolución (mitad bilineal, flujo reescalado y duplicado). No se documenta uso de RLHF ni DPO, al no tratarse de un modelo generativo de lenguaje. La innovación principal es la reducción del número de iteraciones necesarias manteniendo la precisión del estado del arte en benchmarks de flujo óptico.
 
 ## Capacidades
 
-- Estimación de flujo óptico denso entre dos fotogramas RGB consecutivos, devolviendo un vector (dx, dy) por píxel.
-- Manejo de resoluciones variables: cualquier H x W >= 128 (o >= 256 en variantes spring), con padding automático a múltiplo de 8.
-- Procesamiento de imágenes de alta resolución: probado hasta 1024x2048 en variantes M/S estándar y hasta 1988x2880 en variantes spring.
-- Inferencia en fp16 con backend `portable`, con consumo de memoria reducido respecto a fp32.
-- Backend `kernels` con aceleración de hasta 5x frente a la implementación original.
-- Verificación de integridad de pesos mediante SHA-256.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
+- Estimación de flujo óptico denso entre dos fotogramas RGB consecutivos, con salida por píxel (dx, dy).
+- Variantes especializadas: general (TSKH), KITTI (conducción) y spring (vídeo 1080p a media resolución).
+- Dos backends de inferencia: `portable` y `kernels` (kernels CUDA optimizados).
+- Ejecución en fp16 con verificación de integridad de pesos por SHA-256.
+- Entrada de tamaño flexible: cualquier H×W ≥ 128 (≥ 256 en variantes spring), múltiplo de 8.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües.
+- No dispone de modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Estabilización de vídeo: el modelo estima el movimiento entre fotogramas consecutivos, lo que permite compensar el jitter de cámara en postproducción; su capacidad de procesar 1080p en pocos cientos de milisegundos lo hace viable para pipelines offline.
-- Interpolación de fotogramas: a partir del flujo entre dos fotogramas se pueden sintetizar fotogramas intermedios para aumentar la tasa de refresco en vídeo o animación, usando las variantes spring optimizadas para 1080p.
-- Odometría visual en robótica: el flujo denso alimenta estimadores de movimiento de cámara y SLAM; la licencia BSD-3-Clause permite integrarlo en productos comerciales sin restricciones de copyleft.
-- Conducción autónoma y ADAS: las variantes `-kitti` están ajustadas específicamente para escenas de conducción, donde el flujo permite detectar movimiento de vehículos y peatones respecto al fondo.
-- Análisis de movimiento en vídeo médico o deportivo: el flujo denso cuantifica desplazamientos submilimétricos o de alta velocidad entre fotogramas, útil para seguimiento de tejidos o análisis biomecánico.
-- Segmentación guiada por movimiento: el flujo se usa como señal auxiliar para separar objetos en movimiento del fondo en tareas de matting y rotoscopia.
-- Preprocesado para modelos de vídeo: el flujo generado puede alimentar modelos generativos de vídeo o de predicción de siguiente fotograma que requieran una representación explícita del movimiento.
+- Estimación de movimiento en vídeo: el modelo calcula el flujo denso entre fotogramas consecutivos, adecuado para estabilización, interpolación de frames y análisis de movimiento en pipelines de postproducción.
+- Conducción autónoma y ADAS: las variantes `-kitti` están entrenadas sobre KITTI 2015 y ofrecen flujo preciso en escenas de carretera para detección de obstáculos en movimiento y odometría visual.
+- Vídeo 1080p: las variantes `-spring` procesan footage a media resolución con reescalado de flujo, lo que las hace adecuadas para análisis de movimiento en contenido Full HD con memoria contenida (4,1 GiB en 1988×2880).
+- Investigación en visión por computador: referencia reproducible con pesos verificados por SHA-256 y comparación directa con RAFT original para experimentos de flujo óptico.
+- Segmentación y tracking por movimiento: el campo de flujo alimenta etapas posteriores de agrupación de píxeles o seguimiento de objetos en pipelines de vídeo.
+- Despliegue en GPU de consumo: con 8,3 GiB de pico en 1024×2048 en fp16, cabe en tarjetas de 12-16 GB como la RTX 5060 Ti 16 GB citada por el autor.
+- Prototipado rápido con backend `kernels`: la aceleración de 5,0× frente a la implementación original permite iterar sobre vídeo a 1080×1920 en ~73 ms por par de fotogramas.
 
 ## Benchmarks y rendimiento
 
-Resultados del paper citados en la model card (zero-shot tras FlyingChairs + FlyingThings, pesos C-T):
+Datos de precisión publicados en la model card (paper, zero-shot tras FlyingChairs + FlyingThings, pesos C-T):
 
-| Benchmark | Métrica | Resultado (M) |
-|---|---|---|
-| KITTI 2015 train | EPE | 4.29 |
-| KITTI 2015 train | Fl-all | 14.2 % |
-| Sintel train | EPE clean | 1.21 |
-| Sintel train | EPE final | 4.04 |
+| Benchmark | Variante | Métrica | Valor |
+|---|---|---|---|
+| KITTI 2015 train | M | EPE | 4,29 |
+| KITTI 2015 train | M | Fl-all | 14,2 % |
+| Sintel train (clean) | M | EPE | 1,21 |
+| Sintel train (final) | M | EPE | 4,04 |
+| Sintel train | M con iters=12 | equivalente al SEA-RAFT (L) del paper | — |
 
-Rendimiento medido en la integración `fastforks` (entrada sintética 1080x1920, RTX 5060 Ti 16 GB):
+Rendimiento y memoria en flujo sintético 1080×1920 (RTX 5060 Ti 16 GB):
 
-| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
+| Modelo | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
 |---|---|---|---|---|---|---|---|
-| `sea-raft-m` | 504 | 367 | 270 | 73.1 | 5.0x | 6060 / 6180 | 435 / 514 |
-| `sea-raft-m-spring` | 96.1 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `sea-raft-m` | 504 | 367 | 269 | 73,4 | 5,0× | 5847 / 6570 | 425 / 454 |
+| `sea-raft-m-kitti` | 504 | 367 | 270 | 73,3 | 5,0× | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8.3 GiB en pico asignado (9.4 GiB reservado) para `sea-raft-m` a 1024x2048 en fp16 con backend portable; 4.1 GiB en pico (4.8 GiB reservado) para `sea-raft-m-spring` a 1988x2880.
-- Con backend `kernels`, la memoria pico baja a 435 MiB asignados (514 MiB reservados) en el caso 1080x1920 de `sea-raft-m`.
-- GPU probada en la documentación: RTX 5060 Ti 16 GB. No se documentan pruebas en A100, H100 o RTX 4090.
-- Cabe en GPU de consumo con al menos 8 GB de VRAM para resoluciones 1080p en fp16; para 4K se recomienda 12-16 GB o el backend `kernels`.
-- Opciones de despliegue: librería `fastforks` con backends `portable` (PyTorch) y `kernels` (kernels CUDA optimizados). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
-- Latencia: 73.1 ms por par de fotogramas 1080x1920 con backend `kernels` en RTX 5060 Ti; 270 ms con `portable`; 367 ms con la implementación original.
+- VRAM estimada: 8,3 GiB de pico asignado (9,4 GiB reservado) en 1024×2048 con fp16 para variantes generales; 4,1 GiB (4,8 reservado) en 1988×2880 para variantes spring.
+- GPU recomendadas: RTX 5060 Ti 16 GB (probada por el autor), A100, H100, RTX 4090 para mayores resoluciones o lotes.
+- Cabe en GPU de consumo: sí, en tarjetas con ≥ 12 GB para resoluciones hasta 1024×2048; ≥ 8 GB para variantes spring.
+- Opciones de despliegue: librería fastforks (backends `portable` y `kernels`), PyTorch con los pesos safetensors originales; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a visión).
+- Latencia: ~73 ms por par de fotogramas a 1080×1920 con backend `kernels`; ~269 ms con `portable`; ~367 ms con la implementación original en la misma GPU.
+- Throughput: no disponible de forma explícita; implicado ~13,6 pares/s con `kernels` a 1080×1920.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Iteraciones | Licencia | Uso comercial | Disponibilidad |
+| Modelo | Tipo | Iteraciones | Precisión (Sintel clean EPE) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SEA-RAFT (este) | RAFT + ConvNeXt update | 4 (12 para config. L) | BSD-3-Clause | Sí | Pesos en HF (MemorySlices) + integración fastforks |
-| RAFT original (princeton-vl) | RAFT con GRU | 12-32 | BSD-3-Clause | Sí | Pesos en GitHub |
-| FlowFormer | Transformer | no disponible | no disponible | no disponible | Pesos en GitHub |
-| GMFlow | Transformer global matching | 1 | no disponible | no disponible | Pesos en GitHub |
+| SEA-RAFT (M) | RAFT + ConvNeXt | 4 | 1,21 | BSD-3-Clause | Pesos en HF (MemorySlices) |
+| RAFT original | RAFT con GRU | ~12-32 | no disponible en la información | BSD-3-Clause | Pesos en HF (princeton-vl) |
+| FlowFormer | Transformer | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información proporcionada; la comparativa se limita a características arquitectónicas y de licencia.
+No se dispone de datos comparativos adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: solo la model card. La descarga y verificación de pesos depende de la librería `fastforks` y de los repositorios del autor (MemorySlices).
-- Modelo puramente de visión: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- El flujo óptico asume movimiento entre dos fotogramas consecutivos; oclusiones, cambios de iluminación bruscos y movimientos muy grandes pueden degradar la estimación.
-- Las variantes `-spring` requieren entradas de al menos 256x256 y están diseñadas para evaluarse a media resolución con upsampling posterior; usarlas a resolución completa puede dar resultados distintos a los reportados.
-- Las variantes `-kitti` están ajustadas para escenas de conducción y pueden generalizar peor en otros dominios.
-- Aunque la licencia BSD-3-Clause permite uso comercial, la model card indica que el paquete original es de "research-use" y recomienda revisar las cadenas de licencia antes de otros usos.
-- No se documentan sesgos específicos, pero al ser un modelo entrenado en datasets de conducción y síntesis (KITTI, Sintel, FlyingThings, TartanAir), puede tener peor rendimiento en escenas no representadas (interiores, dominios médicos, animación estilizada).
-- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí de producir flujo erróneo en regiones sin textura o con patrones repetitivos.
+- Modelo de visión: no genera texto ni mantiene conversaciones; no debe evaluarse con criterios de LLM.
+- Este repositorio no contiene pesos: requiere descargar los ficheros originales de MemorySlices y verificar su SHA-256.
+- El autor advierte que la licencia original está registrada como "research-use package"; aunque figura como BSD-3-Clause, conviene revisar los ficheros `LICENSE` antes de uso comercial.
+- Riesgo de error en escenas con oclusiones, superficies sin textura o movimientos muy grandes; el flujo es denso pero no infalible.
+- Las variantes `-spring` trabajan a media resolución, con posible pérdida de detalle en movimientos finos.
+- Requiere padding a múltiplo de 8 y tamaños mínimos de 128 (o 256 en spring); entradas fuera de rango fallan.
+- No hay información sobre sesgos (no aplica en el sentido lingüístico) ni sobre latencia en GPUs distintas de la RTX 5060 Ti.
+- El backend `kernels` depende de kernels CUDA específicos; la portabilidad a otras GPUs no está documentada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/sea-raft
-- Código de la integración fastforks: https://github.com/kleinicke/fastforks
-- Kernels para backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original SEA-RAFT: https://github.com/princeton-vl/SEA-RAFT (commit `9137517ba24e`)
-- Pesos `sea-raft-m`: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH432x960-M
-- Pesos `sea-raft-m-kitti`: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-kitti432x960-M
-- Pesos `sea-raft-m-spring`: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-spring540x960-M
-- Pesos `sea-raft-m-things`: https://huggingface.co/MemorySlices/Tartan-C-T432x960-M
-- Pesos `sea-raft-s`: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH432x960-S
-- Pesos `sea-raft-s-kitti`: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-kitti432x960-S
-- Pesos `sea-raft-s-spring`: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-spring540x960-S
-- Hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/flow/models/sea_raft/card.toml
+- Hugging Face (este repositorio): https://huggingface.co/fastforks/sea-raft
+- Código fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Código original SEA-RAFT: https://github.com/princeton-vl/SEA-RAFT
+- Pesos M general: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH432x960-M
+- Pesos S general: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH432x960-S
+- Pesos M KITTI: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-kitti432x960-M
+- Pesos S KITTI: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-kitti432x960-S
+- Pesos M spring: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-spring540x960-M
+- Pesos S spring: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-spring540x960-S
+- Pesos M things: https://huggingface.co/MemorySlices/Tartan-C-T432x960-M
+- Paper (Wang, Lipson & Deng 2024): no disponible en la información proporcionada

@@ -5,7 +5,7 @@
   "author": "SC117",
   "url": "https://huggingface.co/SC117/Ling-3.0-tiny-abliterated-APEX-GGUF",
   "created_at": "2026-08-13T10:21:20.000Z",
-  "updated_at": "2026-10-03T10:26:05.000Z",
+  "updated_at": "2026-12-11T14:39:59.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 47,
-  "downloads_30d": 6426,
+  "downloads_30d": 6491,
   "trending_score": 8,
   "parameters": 7893392800,
   "parameters_human": "7.89B",
@@ -51,5 +51,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How do interest-free days work? | Amex AU - American Express",
+      "url": "https://www.americanexpress.com/en-au/customer-service/payments-and-billings/faq.interest-free-days.html",
+      "snippet": "An interest-free period or cash flow period refers to a period of time in which no interest is charged on new purchases."
+    }
+  ]
 }

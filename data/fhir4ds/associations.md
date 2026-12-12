@@ -2,84 +2,87 @@
 
 ## Resumen
 
-`fhir4ds/associations` no es un modelo de lenguaje, sino un paquete de datos clinicos estructurados publicado en Hugging Face por el usuario `fhir4ds`. Forma parte del ecosistema fhir4px (concretamente del "Pipeline 4") y contiene datos de asociaciones clinicas orientados a aplicaciones: un grafo determinista indexado por CID (identificadores de concepto clinico) que relaciona conceptos ancla (medicamentos, condiciones, pruebas de laboratorio, constantes vitales y procedimientos) con conceptos asociados organizados en buckets tematicos.
+`fhir4ds/associations` es un paquete de datos clinicos de asociacion, no un modelo de lenguaje. Lo publica el autor `fhir4ds` como parte del ecosistema fhir4px (Pipeline 4) y su funcion es alimentar la capa de asociaciones de una aplicacion de paciente basada en FHIR. El contenido es un grafo determinista indexado por CID en el que cada CID ancla (farmaco, condicion, prueba de laboratorio, constante vital o procedimiento) apunta a un conjunto de conceptos asociados agrupados por bucket.
 
-El problema que resuelve es la vinculacion determinista entre datos FHIR del paciente (codificados con RxNorm, LOINC, SNOMED, ICD-10) y conceptos clinicos asociados, sin necesidad de busquedas semanticas por embeddings: una vez resuelto el CID de un item, el emparejamiento es una simple consulta de diccionario/conjunto con similitud exacta (1.0). Incluye ademas un fallback solo-texto basado en embeddings cuantizados (q8, ONNX, PubMedBERT, 768 dimensiones) para items sin codigo. No hay arquitectura de red neuronal propia, numero de parametros entrenables ni ventana de contexto, ya que se trata de datos y utilidades de resolucion, no de un modelo entrenable. Su relevancia radica en facilitar apps de paciente interoperables con FHIR, con emparejamiento reproducible y sin dependencia de inferencia en el dispositivo para el camino principal.
+La relevancia tecnica esta en el diseno: no hay embeddings en el paquete principal, de modo que la coincidencia entre un item del paciente y los miembros de un bucket es una busqueda pura en diccionario o conjunto, con similitud 1.0 y sin coste de inferencia. Solo cuando un item no tiene CID resoluble se recurre a un fallback de embeddings (PubMedBERT de 768 dimensiones cuantizado a q8 en ONNX) incluido en el subdirectorio `centroids/`.
+
+El repositorio ocupa aproximadamente 0,1 GB, se creo el 31 de octubre de 2026 y se actualizo el 16 de noviembre de 2026. No declara licencia, idiomas ni pipeline de Hugging Face, y no tiene descargas ni likes. Conviene tratarlo como un artefacto de datos versionado (formato `fhir4px_associations_v1`, version 2026-08-17) y no como un modelo entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo: grafo determinista CID-keyed + bundle de centroides de embeddings (PubMedBERT, 768-dim) |
-| Parametros totales | no disponible (no aplica; el modelo de embeddings subyacente es PubMedBERT) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q8 (solo en el bundle de embeddings ONNX del fallback) |
-| Idiomas soportados | no disponible (contenido clinico en ingles) |
-| Licencia | no disponible |
-| Formato de pesos | no aplica; datos en JSON/JSON.gz y embeddings en ONNX |
+| Arquitectura | No aplica: bundle de datos JSON (grafo determinista CID → conceptos por bucket) con fallback de embeddings ONNX |
+| Parametros totales | No disponible (el fallback usa PubMedBERT q8 ONNX, 768 dimensiones; numero de parametros no indicado) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | q8 para el modelo ONNX de embeddings del fallback; el bundle principal no se cuantiza (gzip) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | JSON y JSON.GZ (formato `fhir4px_associations_v1`); ONNX q8 para el fallback de embeddings; modulo ESM JavaScript (`associations_resolver.js`) |
 
 ## Arquitectura y entrenamiento
 
-Al no tratarse de un modelo entrenado, no hay arquitectura transformer propia ni proceso de preentrenamiento/RLHF. El componente central es un grafo determinista con formato `fhir4px_associations_v1`: tres indices (`by_cid`, `by_name`, `concepts`) donde cada concepto ancla expone buckets (`lab`, `vital`, `procedure`, `medication`, `condition`, `treats`) cuyos miembros son pares `{cid, name}`. Los CIDs ancla provienen de value sets canonicos de medterm4ds (`VAL-MED-RXNORM-*`, `VAL-COND-SNOMED-*`, `VAL-LAB-LOINC-*`, `VAL-VIT-*`, `VAL-PROC-*`), y existen CIDs de producto (`RXNORM:<codigo>`) para variantes SCD/SBD/MIN que mapean al registro del ingrediente. Los miembros de clase farmacologica (ATC) van pre-expandidos con los CIDs de sus ingredientes.
+El artefacto no es un modelo neuronal entrenado de extremo a extremo, sino un corpus estructurado derivado del corpus de pares clinicos resueltos del equipo de datos estructurados: 28.550 pares con un 95,7 % de resolucion canonica. Se genera con los scripts `scripts/embedding_eval/build_association_centroids_v2.py` y `export_associations_hf.py` del repositorio fhir4px-model.
 
-El corpus de origen son 28.550 pares clinicos resueltos (95,7% de resolucion canonica), procesados por los scripts `build_association_centroids_v2.py` y `export_associations_hf.py` del repositorio fhir4px-model. Para el fallback solo-texto, el bundle de centroides contiene embeddings de nombres de miembros (q8, ONNX, PubMedBERT, 768 dimensiones), el mismo modelo empleado en `joelmontavon/fhir4px-embeddings-onnx` (`p4_centroids/`). No se detalla el numero de tokens de entrenamiento ni el pipeline completo de ese modelo base.
+El esquema `fhir4px_associations_v1` contiene cuatro claves: `by_cid` (mapa de CID a clave de concepto), `by_name` (mapa de nombre en minusculas a CID), `concepts` (registro por clave con nombre y buckets) y metadatos de formato y version. Los CID ancla siguen el patron de los value sets canonicos de medterm4ds (`VAL-MED-RXNORM-6809` para metformina, `VAL-COND-SNOMED-*`, `VAL-LAB-LOINC-*`, `VAL-VIT-*`, `VAL-PROC-*`), y los CID de producto (`RXNORM:<code>` para variantes SCD, SBD y MIN) se mapean al registro del ingrediente correspondiente. Los buckets disponibles son `lab`, `vital`, `procedure`, `medication`, `condition` (eventos adversos) y `treats` (condiciones que trata el farmaco); cada miembro es un objeto con `cid` y `name`.
+
+La innovacion tecnica es la resolucion en dos niveles: primero se traduce el codigo FHIR a CID ancla mediante los value sets canonicos y los crosswalks incluidos (`loinc_test_to_part` para convertir codigos ordenables como 4548-4 en partes LP, e `icd10_to_snomed` con puente por CUI y fallback por categoria), y despues la coincidencia es una operacion de pertenencia a conjunto. Los miembros de clase terapeutica ATC en los buckets de medicacion y vacunas vienen preexpandidos con los CID ancla de sus ingredientes, de modo que un farmaco concreto coincide directamente con su clase. El fallback de texto usa el bundle de embeddings de `joelmontavon/fhir4px-embeddings-onnx` (directorio `p4_centroids/`) o el endpoint `/api/associations` del servidor de modelos.
 
 ## Capacidades
 
-- Emparejamiento determinista de conceptos clinicos por CID con similitud exacta (1.0), sin inferencia.
-- Resolucion de codigos FHIR a CIDs ancla: RxNorm (incluidos productos SCD/SBD/MIN via `RXNORM:<codigo>`), SNOMED, LOINC, ICD-10.
-- Crosswalks incluidos: codigos de pruebas de laboratorio LOINC a partes LP (p. ej. 4548-4 a LP16413-4) y condiciones ICD-10 a CIDs ancla SNOMED (puente CUI con fallback por categoria).
-- Buckets de asociacion por tipo: `lab`, `vital`, `procedure`, `medication`, `condition` (eventos adversos) y `treats` (condiciones que trata un farmaco).
-- Fallback solo-texto mediante embeddings de centroides (transformers.js o modulo ESM `associations_resolver.js`, con inyeccion de un extractor propio).
-- Pre-expansion de clases farmacologicas ATC para que un farmaco especifico matchee directamente con su clase.
-- No genera texto, no razona, no soporta tool calling ni agentes: es un recurso de datos.
+- Resolucion determinista de asociaciones clinicas: dado un CID ancla, devuelve el conjunto de CID asociados por bucket con similitud 1.0 y sin inferencia.
+- Normalizacion de codigos de laboratorio: convierte codigos de prueba ordenables LOINC en conjuntos de partes LP mediante el crosswalk incluido.
+- Normalizacion de diagnosticos: traduce codigos ICD-10 de condicion a CID ancla SNOMED mediante puente por CUI, con fallback por categoria; los codigos ICD tambien funcionan directamente en `by_cid`.
+- Mapeo de productos farmaceuticos: los CID `RXNORM:<code>` de variantes SCD, SBD y MIN resuelven al registro del ingrediente.
+- Expansion de clases terapeuticas ATC: los miembros de clase en medicacion y vacunas incluyen los ingredientes, de modo que un farmaco especifico coincide con su clase.
+- Fallback de texto sin CID: modulo ESM `associations_resolver.js` que usa embeddings PubMedBERT de 768 dimensiones (q8 ONNX) o el endpoint del servidor; permite inyectar un extractor de transformers.js propio para reutilizar un modelo ya cargado.
+- Carga unica al inicio de la aplicacion: el bundle gzip de aproximadamente 0,9 MB se descomprime en memoria y se consulta como diccionario.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni comportamiento de agente: es un artefacto de datos.
 
 ## Casos de uso
 
-- Apps de paciente sobre FHIR: al recibir un recurso MedicationRequest con codigo RxNorm, el bundle resuelve el producto (p. ej. `RXNORM:860975` a metformina) y expone sus asociaciones sin llamadas a servicios externos.
-- Integracion de resultados de laboratorio: los codigos LOINC de pedidos se convierten a partes LP mediante el crosswalk incluido, permitiendo matchear tests ordenables con miembros LP-keyed.
-- Historial de condiciones: los codigos ICD-10 del paciente se traducen a CIDs ancla SNOMED (via puente CUI) para consultas por `by_cid` sin resolucion adicional.
-- Deteccion de eventos adversos y asociaciones farmaco-condicion: el bucket `treats` y el bucket `condition` permiten vincular medicamentos con condiciones tratadas o adversas.
-- Modo offline o sin codigo: para items solo textuales (sin CID), el resolver ESM con embeddings PubMedBERT q8 en ONNX permite matching en el navegador via transformers.js.
-- Herramientas de depuracion y auditoria clinica: el formato JSON sin comprimir y el fichero de metadatos con checksums facilitan verificacion de versiones y trazabilidad de datos.
+- Aplicacion de paciente con historial FHIR: al abrir la ficha de un paciente, el cliente carga `associations.json.gz` una vez y resuelve cada codigo del historial a un CID ancla para mostrar conceptos relacionados sin llamadas de red ni inferencia.
+- Panel de resultados de laboratorio: se aplica `crosswalks/loinc_test_to_part` en la admision para que un codigo ordenable como 4548-4 coincida con los miembros indexados por partes LP (por ejemplo LP16413-4), evitando falsos negativos por granularidad de codificacion.
+- Conciliacion de medicacion: los codigos de producto `RXNORM:<code>` de FHIR se resuelven directamente al ingrediente, lo que permite agrupar prescripciones, genericos y variantes comerciales bajo un mismo registro y comparar con el bucket `treats`.
+- Deteccion de eventos adversos: el bucket `condition` permite contrastar los problemas activos del paciente con los eventos adversos asociados a cada farmaco de su lista, como apoyo a la revision farmacoterapeutica.
+- Normalizacion de diagnosticos en la ingesta: `crosswalks/icd10_to_snomed` convierte codigos ICD-10 de condicion en CID ancla SNOMED para unificar la terminologia del historial antes de cualquier consulta.
+- Busqueda de texto libre en entradas sin codigo: cuando un item no tiene CID (por ejemplo, texto introducido por el paciente), el resolver ESM calcula un embedding PubMedBERT q8 y busca el centroide mas cercano en el bundle `centroids/`.
+- Herramienta de depuracion y auditoria: la version sin comprimir (`associations.json`, aproximadamente 10 MB) y `associations.meta.json` con version, recuentos y checksums permiten inspeccionar el contenido y verificar integridad en pipelines de validacion.
+- Integracion en backend clinico: el endpoint `/api/associations` del servidor de modelos permite delegar la resolucion cuando el cliente no puede cargar el bundle completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento implicito es el emparejamiento determinista por CID con similitud 1.0 (exacto, sin metricas de evaluacion publicadas). El corpus de origen reporta un 95,7% de resolucion canonica sobre 28.550 pares clinicos.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica declarada es la calidad del corpus de origen: 28.550 pares clinicos resueltos con un 95,7 % de resolucion canonica.
 
 ## Requisitos de hardware
 
-- No requiere GPU: el camino principal (matching por CID) es pura consulta de diccionario/conjunto en memoria.
-- Memoria: bundle comprimido de ~0,9 MB (asociaciones) y ~5,9 MB (centroides); descomprimidos ~10 MB y ~26 MB respectivamente. Carga unica al inicio de la aplicacion.
-- El fallback de embeddings puede ejecutarse en CPU o navegador via transformers.js (ONNX q8, PubMedBERT 768-dim); no se especifican requisitos de VRAM.
-- Despliegue: carga directa en aplicaciones JavaScript/ESM (modulo `associations_resolver.js`); alternativamente, un servidor de modelos puede exponer el endpoint `/api/associations`. No aplica vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo LLM.
-- Latencia y throughput: no disponible.
+- VRAM para el bundle principal: ninguna; es JSON descomprimido en memoria (aproximadamente 0,9 MB comprimido y 10 MB sin comprimir).
+- VRAM para el fallback de embeddings: el modelo PubMedBERT q8 ONNX de 768 dimensiones es pequeno y cabe en CPU; no se especifica huella exacta de memoria.
+- GPU recomendadas: no aplica para el bundle determinista; el fallback puede ejecutarse en CPU o en cualquier GPU consumer (RTX 3060 o superior) mediante ONNX Runtime o transformers.js en el navegador.
+- Cabe en GPU consumer: si, el fallback; el bundle principal no requiere GPU.
+- Opciones de despliegue: carga directa del JSON o JSON.GZ en la aplicacion cliente, modulo ESM `associations_resolver.js` con transformers.js, ONNX Runtime para el modelo de embeddings, o el endpoint `/api/associations` del servidor de modelos.
+- Latencia y throughput: no disponibles de forma cuantificada; la coincidencia por CID es una busqueda en diccionario o conjunto (coste despreciable), y el fallback de embeddings anade el coste de una pasada de PubMedBERT por item de texto.
 
 ## Comparativa con modelos similares
 
-| Recurso | Tipo | Formato | Embeddings | Licencia |
-|---|---|---|---|---|
-| fhir4ds/associations | Grafo de asociaciones clinicas CID-keyed | JSON/JSON.gz + ONNX | PubMedBERT q8, 768-dim (fallback) | no disponible |
-| joelmontavon/fhir4px-embeddings-onnx | Bundle de embeddings ONNX (p4_centroids) | ONNX | PubMedBERT q8, 768-dim | no disponible |
-| UMLS / SNOMED CT | Terminologias clinicas de referencia | Propietario | No | Restringidas (UMLS/SNOMED requieren licencia) |
-
-A diferencia de terminologias generales como UMLS o SNOMED CT, este bundle esta pre-resuelto y orientado a consumo directo por aplicaciones, con crosswalks incluidos, pero cubre un dominio mas estrecho definido por los value sets de medterm4ds.
+No disponible. No se han identificado en la informacion proporcionada artefactos comparables de asociacion clinica determinista indexados por CID; las alternativas habituales serian bases terminologicas (SNOMED CT, LOINC, RxNorm) o sistemas de expansion de value sets, pero no se aportan datos de parametros, contexto ni rendimiento para establecer una comparacion.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, no razona y no sustituye a un LLM en tareas de lenguaje natural.
-- Licencia no declarada en Hugging Face; sin ella, el uso comercial y la redistribucion no pueden considerarse autorizados hasta verificarla.
-- Contenido clinico en ingles; no hay soporte multilingue documentado.
-- En versiones tempranas, los buckets `treats` pueden contener sangrado residual de eventos adversos (flag en `associations.meta.json`); los buckets deterministas (lab/vital/procedure/medication/condition) no se ven afectados.
-- El fallback solo-texto depende de la calidad de los embeddings de PubMedBERT y puede degradar la precision respecto al matching exacto por CID.
-- La cobertura esta limitada a los value sets canonicos de medterm4ds; conceptos fuera de ellos no tendran asociaciones.
-- Riesgo de alucinacion: no aplica por no ser generativo, pero errores de mapeo en los crosswalks (ICD-10 a SNOMED usa fallback por categoria) pueden inducir asociaciones imprecisas.
-- Datos de descargas y likes en cero en el momento de la ficha; adopcion y madurez no contrastadas.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones; cualquier expectativa de inferencia general queda fuera de su alcance.
+- Licencia no declarada: la ausencia de licencia impide asumir permisos de uso comercial o de redistribucion; es necesario contactar con el autor antes de integrarlo en produccion.
+- Idiomas no declarados: el contenido es terminologia clinica en ingles por la naturaleza de SNOMED, LOINC y RxNorm, pero no se documenta cobertura idiomatica.
+- Riesgo de contaminacion en `treats`: la propia model card advierte de posible sangrado residual de eventos adversos en versiones tempranas, marcado en `associations.meta.json`; los buckets deterministas (`lab`, `vital`, `procedure`, `medication`, `condition`) no se ven afectados.
+- Dependencia de la calidad de la codificacion de entrada: sin CID resoluble, la precision cae al fallback de embeddings, con el consiguiente riesgo de falsos positivos por similitud semantica.
+- Cobertura limitada al corpus de origen: 28.550 pares con 95,7 % de resolucion canonica implica que aproximadamente un 4,3 % de los pares no alcanzo resolucion canonica y puede faltar o estar mal mapeado.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de asociaciones espurias derivadas de un mapeo incorrecto de codigos o de la expansion de clases ATC.
+- Versionado critico: el bundle declara version 2026-08-17 y el repositorio se actualizo en noviembre de 2026; conviene fijar la version y verificar checksums en produccion.
+- Sin garantias de soporte: cero descargas y cero likes en el momento de la consulta, sin documentacion externa ni issues publicos conocidos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/fhir4ds/associations
-- Bundle de embeddings relacionado: https://huggingface.co/joelmontavon/fhir4px-embeddings-onnx
-- Repositorio de codigo (fhir4px-model, scripts de construccion): no disponible (no se publica URL)
-- Paper o demo: no disponible
+- Bundle de embeddings de referencia: https://huggingface.co/joelmontavon/fhir4px-embeddings-onnx
+- Repositorio del codigo de generacion (fhir4px-model): no disponible como URL en la informacion proporcionada
+- Paper, blog o demo: no disponibles

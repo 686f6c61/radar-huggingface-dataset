@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Swift-Qwen4-35B-A3B-LiberShift-i1-GGUF",
+  "slug": "mradermacher-swift-qwen4-35b-a3b-libershift-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Swift-Qwen4-35B-A3B-LiberShift-i1-GGUF",
+  "created_at": "2026-12-12T12:22:09.000Z",
+  "updated_at": "2026-12-12T12:56:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "qwen4",
+    "qwen4_moe",
+    "moe",
+    "libershift",
+    "abliterated",
+    "uncensored",
+    "mtp",
+    "research-only",
+    "en",
+    "base_model:akumaburn/Swift-Qwen4-35B-A3B-LiberShift",
+    "base_model:quantized:akumaburn/Swift-Qwen4-35B-A3B-LiberShift",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 181636683776,
+  "storage_human": "181.6 GB",
+  "context_length": 1048576,
+  "base_model": "akumaburn/Swift-Qwen4-35B-A3B-LiberShift",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mradermacher/Qwen3-30B-A3B-abliterated-GGUF · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF",
+      "snippet": "Instructions to use mradermacher/Qwen3-30B-A3B-abliterated-GGUF with libraries, inference providers, notebooks, and local apps. …"
+    },
+    {
+      "title": "mradermacher · GitHub",
+      "url": "https://github.com/mradermacher",
+      "snippet": "Contribution activity December 2026 mradermacher has no activity yet for this period."
+    },
+    {
+      "title": "mradermacher/model_requests · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/model_requests",
+      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Mradermacher - Find Top AI Models on Hugging Face",
+      "url": "https://www.aimodels.fyi/creators/huggingFace/mradermacher",
+      "snippet": "Nov 22, 2026 · Overview A static GGUF quantization of the Qwen3.8-9B-Distill-uncensored-heretic model, maintained by …"
+    }
+  ]
+}

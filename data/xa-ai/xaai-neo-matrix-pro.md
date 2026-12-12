@@ -2,58 +2,49 @@
 
 ## Resumen
 
-xaai-NEO-matrix-PRO es un modelo de lenguaje de tipo causal publicado por Xa-AI bajo licencia Apache 2.0. Se construye sobre la arquitectura LFM3 (`Lfm3ForCausalLM`), un diseño hibrido de 24 capas que intercala convoluciones causales de corto alcance, atencion de ventana deslizante y capas de atencion completa, con el objetivo de mantener calidad en contextos muy largos sin disparar el coste de memoria. El modelo se distribuye cuantizado en 8 bits (afin, `group_size: 64`) en formato MLX y safetensors, con un total de 1.728.801.536 parametros y un peso de repositorio de aproximadamente 1,9 GB.
+xaai-NEO-matrix-PRO es un modelo de generacion de texto publicado por Xa-AI en Hugging Face bajo el identificador `Xa-AI/xaai-NEO-matrix-PRO`. Se presenta como un modelo de aproximadamente 2B parametros (1.728.801.536 parametros reales segun los pesos en safetensors) etiquetado con la familia `lfm3`, lo que lo situa en la estela de los modelos LFM (Liquid Foundation Models) de Liquid AI, aunque el autor de la publicacion es la organizacion Xa-AI y no se documenta una relacion oficial con Liquid AI.
 
-La propuesta de valor es clara: ofrecer una ventana de contexto declarada de 262.144 tokens (256K) en un paquete que cabe en GPU de consumo y en Apple Silicon, algo poco habitual en modelos de ese orden de magnitud. El modelo esta orientado a razonamiento de alta senal, generacion de codigo, analisis tecnico y ejecucion sobre contexto ultra largo, y se etiqueta como "all use cases" en la model card.
+La model card es extremadamente escueta: se limita a indicar que es un modelo de generacion de texto de 2B y familia `lfm3`, sin aportar informacion sobre arquitectura interna, datos de entrenamiento, proceso de alineacion ni resultados de evaluacion. El repositorio ocupa 1.9 GB y los pesos estan en formato safetensors, cargables con la libreria `transformers`.
 
-Es relevante ahora porque combina tres tendencias del ecosistema abierto: arquitecturas hibridas (convolucion + atencion) que reducen el coste cuadratico de la atencion, cuantizacion agresiva con preservacion de calidad, y despliegue local en hardware asequible. La contrapartida es que se trata de un modelo muy reciente (publicado en diciembre de 2026), con cero descargas registradas y sin benchmarks publicados en la informacion disponible, por lo que su rendimiento real esta por validar de forma independiente.
+Su relevancia actual es limitada y debe abordarse con cautela: se trata de una publicacion muy reciente (diciembre de 2026), con un numero bajo de descargas (175) y sin likes, y con una documentacion tecnica practicamente inexistente. Resulta util como objeto de evaluacion para quienes experimentan con modelos pequenos de la familia LFM, pero no como una opcion de produccion contrastada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lfm3ForCausalLM, hibrida de 24 capas (convolucion causal + atencion de ventana deslizante + atencion completa) |
-| Parametros totales | 1.728.801.536 (~1,73 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | 8-bit affine, `group_size: 64` (pesos distribuidos ya cuantizados) |
+| Arquitectura | no disponible (etiquetado como `lfm3`; probable arquitectura tipo transformer/LFM, sin confirmar) |
+| Parametros totales | 1.728.801.536 (~1,73B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, libreria `mlx`), requiere `trust_remote_code=True` |
-| Tamano del repositorio | ~1,9 GB |
-| Dimension oculta / FFN | 2048 / 7680 |
-| Cabezas de atencion | 16 Q / 4 KV (GQA, `head_dim: 128`) |
-| Vocabulario | 128.000 tokens, embeddings atados |
-| RoPE | parcial (`partial_rotary_factor: 0.5`), `rope_theta: 1.000.000` (completa) / 10.000 (deslizante) |
-| Ventana deslizante | 256 tokens |
-| Cache de convolucion | `conv_L_cache: 7` |
+| Licencia | lfm1.0 |
+| Formato de pesos | safetensors (libreria `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una topologia hibrida de 24 capas que combina tres mecanismos de procesamiento de secuencia: convoluciones causales de corto alcance (con cache de convolucion de 7), atencion de ventana deslizante local de 256 tokens y capas de atencion completa global. Esta mezcla permite que la mayor parte del coste de atencion se limite a ventanas locales, reservando la atencion completa para un numero reducido de capas, lo que hace viable el contexto de 256K con una huella de cache KV contenida. La atencion usa GQA con 16 cabezas de consulta y 4 de clave/valor (`head_dim` de 128), y el RoPE es parcial (factor 0,5) con `rope_theta` de 1.000.000 en las capas completas y 10.000 en las deslizantes.
+No se dispone de informacion publicada sobre la arquitectura interna del modelo. La unica pista es la etiqueta `lfm3`, que sugiere una implementacion compatible con la familia LFM3, pero la model card no detalla si se trata de un transformer convencional, de una arquitectura hibrida con capas convolucionales o de un diseno con atencion lineal. Tampoco se especifica el numero de capas, dimensiones ocultas, cabezas de atencion ni el tipo de tokenizador.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion no esta disponible. Lo que si se explicita es el esquema de cuantizacion: pesos en 8 bits con cuantizacion afin y `group_size` de 64, empaquetados en un unico `model.safetensors` de aproximadamente 1,75 GB. El modelo usa normalizacion tipo sandwich y embeddings atados. No se documentan innovaciones adicionales como decodificacion especulativa ni atencion lineal mas alla del esquema hibrido descrito.
+Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composicion del corpus, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones como decodificacion especulativa o modos de razonamiento extendido. Toda esta seccion debe considerarse no disponible a partir de la informacion publicada.
 
 ## Capacidades
 
-- Generacion de texto causal conversacional y de formato largo.
-- Razonamiento tecnico y analisis, con ajustes de muestreo recomendados por el autor para tareas de razonamiento (temperatura 0,3-0,5).
-- Generacion de codigo con ajustes de baja temperatura (0,1) orientados a precision sintactica.
-- Contexto ultra largo de hasta 262.144 tokens, pensado para sesiones de multiples horas o documentos extensos.
-- Etiquetas think: la model card menciona razonamiento, aunque no detalla un modo de pensamiento explicito con etiquetas dedicadas.
-- Soporte de plantilla de chat mediante `apply_chat_template` para conversaciones multi-turno.
-- Capacidades multilingues limitadas: el unico idioma declarado es el ingles.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Generacion de texto en ingles: es la unica capacidad explicitamente declarada en la model card (`text-generation`).
+- Compatibilidad con `transformers`: el modelo se puede cargar mediante la libreria estandar, lo que facilita su integracion en pipelines existentes.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede desplegarse en infraestructuras de inferencia compatibles con la API de Hugging Face.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; solo se declara ingles.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Analisis de repositorios y codebases extensos: con 256K tokens de contexto, el modelo puede ingerir varios ficheros o un arbol de proyecto completo y responder preguntas transversales sin trocear el codigo en fragmentos que pierdan coherencia entre modulos.
-- Asistencia a programacion en local: su huella de ~1,7 GB y su cuantizacion de 8 bits permiten ejecutarlo en un portatil con Apple Silicon o en una GPU de consumo, lo que lo hace adecuado para autocompletado, generacion de funciones y revision de codigo sin depender de la nube.
-- Revision de documentacion tecnica larga: manuales, especificaciones o contratos de cientos de paginas caben en la ventana de contexto, permitiendo extraccion de clausulas, resumenes estructurados y deteccion de inconsistencias en una sola pasada.
-- Generacion de codigo en pipelines de CI/CD: con temperatura baja (0,1) y penalizacion de repeticion de 1,1, puede integrarse en tareas de generacion de tests, parches o migraciones sobre fragmentos de codigo, siempre con revision humana dado que no se documenta tool calling.
-- Analisis forense de logs y trazas: sesiones de depuracion con decenas de miles de lineas de log pueden procesarse en contexto completo, correlacionando eventos distribuidos a lo largo de la traza.
-- Prototipado rapido de asistentes conversacionales en ingles: la plantilla de chat y el formato MLX permiten desplegar un asistente multi-turno en LM Studio o en un entorno MLX sin infraestructura dedicada.
-- Educacion y tutoria tecnica: explicacion paso a paso de algoritmos, estructuras de datos y conceptos de ingenieria, con contexto suficiente para mantener el hilo de una sesion larga de estudio.
+- Prototipado rapido de asistentes conversacionales en ingles: al ser un modelo de ~1,7B parametros con pesos safetensors, se puede cargar en una GPU de gama media para experimentar con respuestas de texto en entornos de desarrollo, aceptando que la calidad no esta validada por benchmarks publicos.
+- Generacion de texto auxiliar en herramientas internas: resumenes breves, reescritura de parrafos o generacion de borradores en ingles dentro de aplicaciones de productividad, siempre con revision humana dado el riesgo de alucinacion.
+- Evaluacion comparativa de la familia LFM: util para investigadores que quieran contrastar variantes etiquetadas como `lfm3` en tareas controladas de generacion, midiendo perplejidad y coherencia con sus propios conjuntos de validacion.
+- Fine-tuning ligero sobre dominios concretos: con 1,7B parametros, es viable aplicar LoRA o QLoRA en una sola GPU consumer para adaptar el modelo a un vocabulario o estilo especifico, partiendo de los pesos base.
+- Experimentacion con despliegue en endpoints: la etiqueta `endpoints_compatible` permite probar el modelo en servicios de inferencia gestionada para medir latencia y coste antes de comprometerse con un modelo mayor.
+- Educacion y demostraciones tecnicas: sirve como ejemplo practico de carga de un modelo `transformers` de tamano medio en tutoriales y cursos, aunque su falta de documentacion limita el valor didactico sobre arquitectura.
 
 ## Benchmarks y rendimiento
 
@@ -61,40 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,7-2 GB para los pesos en 8 bits, mas la cache KV. Con GQA (4 cabezas KV) y ventana deslizante, el coste de cache crece de forma mas contenida que en un transformer denso equivalente, pero a 256K tokens la cache KV sigue siendo el factor dominante y puede requerir varios GB adicionales.
-- GPU recomendadas: cualquier GPU con 4-8 GB de VRAM para contextos moderados; para explotar 256K tokens conviene una GPU con 16-24 GB o mas (RTX 4090, A100, H100) o Apple Silicon con memoria unificada amplia.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060/4060 (8-12 GB) para contextos cortos y medios, y en Mac con chip M-series gracias al backend MLX.
-- Opciones de despliegue: MLX (libreria nativa del repo), Transformers con `trust_remote_code=True`, LM Studio. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible; la cuantizacion es especifica de MLX (8-bit affine), lo que limita la portabilidad a otros runtimes sin reconversion.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,5 GB solo para los pesos (1,73B parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, entre 4 y 6 GB para contextos cortos.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 2 GB para pesos; en 4 bits, alrededor de 1 GB, aunque el autor no publica variantes cuantizadas.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3060 Ti, RTX 4060, RTX 4070); A100 o H100 no son necesarias por tamano, salvo para batcheo intensivo.
+- Cabe en GPU consumer: si, en la mayoria de GPUs consumer modernas con 8 GB o mas en fp16, y en GPUs de 4-6 GB si se cuantiza.
+- Opciones de despliegue: `transformers` con PyTorch es la via documentada; vLLM, llama.cpp, Ollama o TGI no estan confirmados para este modelo concreto y requeririan conversion o verificacion previa.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones oficiales en la informacion proporcionada. A continuacion se comparan caracteristicas estructurales con alternativas de tamano y proposito similares, marcando como "no disponible" los campos sin datos verificables.
-
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| xaai-NEO-matrix-PRO | ~1,73 mil millones | 256K | Apache 2.0 | safetensors MLX 8-bit | Hibrido conv + sliding + full attention |
-| Alternativa compacta de ~1-2B (generica) | ~1-2 mil millones | 8K-32K tipico | variable | safetensors, GGUF | Contexto mucho menor; rendimiento no comparable sin datos |
-| Alternativa de ~7B (generica) | ~7 mil millones | 32K-128K tipico | variable | safetensors, GGUF | Mayor calidad potencial pero 4x mas pesado; no cabe igual en consumo |
+| xaai-NEO-matrix-PRO | ~1,73B | no disponible | en | lfm1.0 | Hugging Face, transformers |
+| Modelos LFM2/LFM3 de referencia (familia Liquid AI) | ~1,2B-2,6B segun variante | no disponible en esta ficha | en | licencias propias de Liquid AI | Hugging Face |
+| Qwen2.5-1.5B | 1,5B | 32.768 tokens (variante base) | multilingue | Apache 2.0 | Hugging Face, GGUF, vLLM |
+| SmolLM2-1.7B | 1,7B | 8.192 tokens | en (principalmente) | Apache 2.0 | Hugging Face, GGUF |
 
-No se identifican en la informacion disponible modelos concretos directamente comparables con datos de rendimiento publicados; la comparativa cuantitativa queda pendiente de evaluacion independiente.
+La comparativa es orientativa: para xaai-NEO-matrix-PRO no hay datos publicados de contexto ni de rendimiento, por lo que la comparacion se limita a tamano, licencia y disponibilidad. Los modelos alternativos citados cuentan con documentacion y evaluaciones publicas que este modelo no ofrece.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
-- No hay benchmarks publicados ni evaluaciones independientes; las afirmaciones de la model card sobre calidad en razonamiento y codigo no estan verificadas.
-- Riesgo de alucinacion inherente a modelos de este tamano (~1,7B), especialmente en tareas de conocimiento factual y razonamiento complejo.
-- La cuantizacion de 8 bits ya aplicada en los pesos limita la precision frente a un modelo en bfloat16; no se documenta la perdida de calidad asociada.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; conviene auditar el codigo antes de usarlo en produccion.
-- La cuantizacion affine especifica de MLX dificulta el uso en runtimes no-MLX (vLLM, llama.cpp, Ollama) sin reconversion, lo que reduce las opciones de despliegue en servidor.
-- Cero descargas registradas en el momento de la consulta y publicacion muy reciente: ecosistema, soporte comunitario y validacion practica son practicamente inexistentes.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados que requieran interaccion con herramientas.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad de validacion recae en el integrador.
+- Documentacion practicamente inexistente: la model card no describe arquitectura, entrenamiento ni evaluacion, lo que impide validar tecnicamente el modelo.
+- Riesgo de alucinacion: sin datos de alineacion (RLHF/DPO) ni evaluaciones, no hay garantias sobre la fidelidad de las respuestas.
+- Sesgos desconocidos: al no documentarse la composicion del corpus de entrenamiento, no se pueden anticipar sesgos de genero, raza, ideologia u otros.
+- Solo ingles declarado: no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Licencia `lfm1.0`: es una licencia especifica de la familia LFM; antes de un uso comercial es imprescindible revisar sus terminos, ya que puede imponer restricciones de atribucion, uso o redistribucion.
+- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo sin verificar experimentalmente la ventana real.
+- Madurez baja: 175 descargas y 0 likes en el momento de la consulta, sin comunidad ni issues documentados; no es una base recomendable para produccion sin una evaluacion interna exhaustiva.
+- Procedencia del etiquetado `lfm3`: no se confirma una relacion oficial con Liquid AI; conviene tratar la etiqueta como indicativa y no como garantia de compatibilidad con herramientas especificas de esa familia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xa-AI/xaai-NEO-matrix-PRO
-- Perfil del autor: https://huggingface.co/Xa-AI
-- Todos los modelos del autor: https://huggingface.co/Xa-AI
-- Modelos en tendencia del autor: https://huggingface.co/models?sort=trending&search=Xa-AI
-- Discusiones de la comunidad: https://huggingface.co/Xa-AI/xaai-NEO-matrix-PRO/discussions
+- Hugging Face: https://huggingface.co/Xa-AI/xaai-NEO-matrix-PRO
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.

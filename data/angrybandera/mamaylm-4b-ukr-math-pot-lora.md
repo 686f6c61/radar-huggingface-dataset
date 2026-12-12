@@ -2,95 +2,95 @@
 
 ## Resumen
 
-MamayLM-4B ukr math pot LoRA es un adaptador LoRA publicado por el usuario AngryBandera sobre el modelo base INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0, una adaptación al ucraniano de Gemma 3 de 4.000 millones de parámetros. El adaptador especializa el modelo en la resolución de problemas de matemáticas de quinto de primaria en ucraniano mediante la técnica program-of-thought: el modelo no calcula directamente, sino que escribe un programa corto en Python que el llamador ejecuta y del que extrae el resultado final de la variable `answer`.
+MamayLM-4B · Ukrainian grade-5 math · tool-use LoRA es un adaptador LoRA entrenado sobre el modelo base INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0, un modelo derivado de Gemma 3 de 4.000 millones de parámetros especializado en ucraniano. El adaptador lo publica el usuario AngryBandera y resuelve problemas de enunciado de matematicas de quinto de primaria en ucraniano mediante la generacion de un programa corto en Python (estrategia program-of-thought) que el llamante ejecuta para obtener la respuesta final. No es un modelo autonomo: es un complemento de 0,2 GB que debe cargarse junto al modelo base.
 
-El adaptador se creó como participación en el concurso de Kaggle de la asignatura UCU AI 2026, tarea 4. Se entrenó con 4.947 ejemplos generados por destilación desde Qwen3-8B en modo no-thinking, verificados contra respuestas oficiales y aumentados con problemas sintéticos con números aleatorios. El resultado es un adaptador pequeño (0,2 GB en el repositorio) que eleva la precisión en el conjunto de validación del 88,2% del modelo base al 99,2%, y al 100% con votación mayoritaria sobre 8 muestras.
+El problema que aborda es concreto y acotado: la resolucion fiable de problemas verbales de aritmetica en ucraniano con verificacion ejecutable. En lugar de pedir al modelo la respuesta numerica directamente, el adaptador produce codigo Python que termina en `answer = <valor>`, lo que permite validar el resultado ejecutando el programa en un sandbox. Se desarrollo para la competicion Kaggle de la asignatura UCU AI 2026 (homework 4).
 
-Es relevante como ejemplo de receta de destilación verificada con rejection sampling para una tarea acotada, y como caso práctico de integración de tool use estructurado (generación de código ejecutable) en un modelo pequeño ajustado con Unsloth en una única GPU T4.
+Es relevante ahora porque demuestra un patron de destilacion con verificacion: un profesor (Qwen3-8B en modo no-thinking) genera programas que se filtran por coincidencia con la respuesta oficial, se aumentan con problemas sinteticos y se refinan por rejection sampling. El resultado es una exactitud del 99,2% en validacion con decodificacion greedy y del 100% con voto mayoritario sobre 8 muestras, sobre un conjunto de 382 problemas retenidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only (Gemma 3 4B, modelo base MamayLM-Gemma-3-4B-IT-v1.0) |
-| Parametros totales | No disponible para el adaptador; el modelo base tiene 4.000 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el entrenamiento uso longitud maxima de 2048 tokens |
-| Tipos de cuantizacion | Base entrenada en 4 bits; el adaptador se distribuye en safetensors (precision del adaptador no especificada) |
-| Idiomas soportados | Ucraniano (uk) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Gemma 3 4B) |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base es de 4B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base; el entrenamiento usa maximo 2048 tokens) |
+| Tipos de cuantizacion | base entrenado en 4-bit; el adaptador se distribuye en safetensors |
+| Idiomas soportados | ucraniano (uk) |
 | Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador LoRA, libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre MamayLM-Gemma-3-4B-IT-v1.0, un transformer decoder-only de la familia Gemma 3 con 4.000 millones de parámetros. El ajuste es un LoRA con r = 16, alpha = 16 y dropout 0, aplicado sobre todas las proyecciones de atención y MLP del modelo de lenguaje. El entrenamiento se hizo con Unsloth sobre el modelo base cuantizado a 4 bits, 2 épocas, tasa de aprendizaje 2e-4 con schedule coseno y 3% de warmup, optimizador AdamW de 8 bits, tamaño de lote efectivo 16 y longitud máxima de 2048 tokens, calculando la pérdida solo sobre el turno del asistente. Todo el entrenamiento cupo en una GPU T4 de Kaggle.
+El adaptador es un LoRA de rango 16 y alpha 16, sin dropout, aplicado a todas las proyecciones de atencion y MLP del modelo de lenguaje del base MamayLM-Gemma-3-4B-IT. Se entreno con Unsloth sobre el base cuantizado a 4 bits, durante 2 epocas, con tasa de aprendizaje 2e-4, schedule coseno con 3% de warmup, AdamW de 8 bits, tamano de lote efectivo 16 y longitud maxima de 2048 tokens. La perdida se calcula solo sobre el turno del asistente. Todo el entrenamiento cupo en una unica GPU T4 de Kaggle.
 
-Los datos se construyeron por destilación desde Qwen3-8B en modo no-thinking con verificación estricta. Para cada uno de los 1.144 problemas de entrenamiento (el train.csv del concurso menos una partición de validación de 382 problemas), el profesor escribió una función `solve(x1..xk)` que solo se conservó si reproducía la respuesta oficial, lo que ocurrió en 936 problemas. A partir de esas funciones verificadas se generaron 5.279 problemas sintéticos sustituyendo los números por valores aleatorios y recalculando la respuesta (con exigencia de acuerdo si había dos programas). Después se aplicó rejection sampling sobre las respuestas del profesor al prompt del estudiante, conservando 1.141 ejemplos originales y 3.975 sintéticos, y se eliminaron 64 enunciados sintéticos idénticos a validación o test y 105 duplicados, hasta los 4.947 ejemplos finales. No se usaron problemas de validación ni de test en el entrenamiento ni datos de modelos propietarios.
+Los datos de entrenamiento son 4.947 ejemplos construidos en cinco fases: (1) el profesor Qwen3-8B en modo no-thinking escribe una funcion `solve(x1..xk)` por problema; (2) se conservan solo los programas que reproducen la respuesta oficial, lo que ocurre en 936 de los 1.144 problemas de entrenamiento (el `train.csv` de la competicion menos un split de validacion de 382 problemas); (3) se generan 5.279 problemas sinteticos sustituyendo numeros en los enunciados y recalculando la respuesta con los programas verificados, exigiendo acuerdo si habia dos programas; (4) rejection sampling sobre las respuestas del profesor al prompt del estudiante, conservando 1.141 ejemplos originales y 3.975 sinteticos; (5) limpieza eliminando enunciados sinteticos identicos a los de validacion o test (64) y duplicados (105). No se uso ningun problema de validacion o test en el entrenamiento ni datos generados por modelos propietarios.
 
 ## Capacidades
 
-- Resolución de problemas aritméticos de quinto de primaria en ucraniano mediante generación de un bloque de código Python que termina en `answer = <valor>`.
-- Program-of-thought: el razonamiento se externaliza en código ejecutable, lo que reduce errores de cálculo frente a la aritmética directa en lenguaje natural.
-- Tool use estructurado: la salida sigue un formato fijo de bloque `python` que el llamador ejecuta con `fractions.Fraction` y `math` disponibles.
-- Soporte de decodificación greedy y de muestreo con temperatura (evaluado a T = 0,7 con 8 muestras y votación mayoritaria).
-- Especialización por habilidad: el prompt incluye el título de la habilidad (`<skill title>`) además del enunciado.
-- No se documentan capacidades de visión, audio, agentes multi-paso ni tool calling genérico más allá del formato de programa descrito.
+- Generacion de programas Python a partir de un enunciado de problema matematico en ucraniano, terminando en una asignacion `answer = <valor>`.
+- Razonamiento aritmetico de nivel de quinto de primaria mediante program-of-thought, con soporte de `from fractions import Fraction` e `import math` en el codigo generado.
+- Tool use en el sentido de producir codigo ejecutable que el llamante corre y cuyo resultado se lee como respuesta.
+- Salida estructurada: un unico bloque de codigo Python delimitado, lo que facilita el parseo.
+- Capacidad multilingue limitada al ucraniano (idioma declarado en la model card).
+- No se documentan capacidades de vision, audio, tool calling nativo por API ni modo thinking propio del adaptador.
 
 ## Casos de uso
 
-- Corrección automática de deberes de matemáticas: el adaptador genera el programa que resuelve el problema y el sistema lo ejecuta en un entorno controlado para obtener la respuesta, lo que permite verificar el resultado de forma determinista en lugar de confiar en la salida textual.
-- Generación de explicaciones paso a paso a partir del código: el programa generado sirve como traza auditable que un tutor puede mostrar o transformar en explicación para el estudiante.
-- Evaluación educativa a escala: al ser un adaptador de 0,2 GB sobre un modelo de 4B, se puede desplegar en una GPU T4 o en hardware consumer para puntuar lotes de problemas de un banco de ejercicios ucranianos.
-- Aumentación de datos para otros modelos: la receta de programas verificados y rejection sampling se puede reutilizar para generar pares problema-programa-respuesta en nuevos dominios o idiomas.
-- Asistente de resolución con votación mayoritaria: en producción se pueden lanzar 8 muestras a T = 0,7 y quedarse con la respuesta más frecuente, estrategia que alcanzó el 100% en validación.
-- Filtrado y control de calidad de bancos de problemas: el sistema puede detectar enunciados ambiguos o con respuestas inconsistentes cuando el programa verificado no reproduce la respuesta oficial.
-- Integración en pipelines de CI/CD de material educativo: el código generado se puede ejecutar con `python -I` y timeout como comprobación automática antes de publicar ejercicios resueltos.
+- Evaluacion educativa automatizada: el adaptador genera el programa de resolucion de cada problema de un examen de primaria y un servicio backend lo ejecuta en sandbox para obtener la respuesta, comparandola con la solucion oficial. Adecuado por su exactitud del 99,2% en validacion con greedy.
+- Generacion de soluciones paso a paso verificables: en lugar de una respuesta opaca, el programa Python resultante sirve como traza auditable de la resolucion, lo que facilita la revision por parte de un docente.
+- Aumento de datos para tutores de matematicas: usar el adaptador para producir pares problema-programa-respuesta y ampliar un corpus de entrenamiento en ucraniano con verificacion automatica.
+- Correccion asistida en plataformas de aprendizaje: integrar el adaptador en un pipeline que, dado un enunciado, devuelva la respuesta calculada por codigo y permita al sistema marcar la solucion del alumno.
+- Benchmark interno de razonamiento matematico en ucraniano: emplear el adaptador como referencia de techo en tareas de aritmetica de primaria dentro de una suite de evaluacion multilingue.
+- Prototipado de agentes con ejecucion de codigo: usar el adaptador como componente de un agente que genera codigo, lo ejecuta con `python -I` y un timeout, y lee la variable `answer`, siempre dentro de un sandbox.
+- Demostracion de destilacion con verificacion: replicar la receta (profesor, filtrado por respuesta oficial, sinteticos, rejection sampling) para otros dominios acotados con respuesta comprobable.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación sobre 382 problemas de entrenamiento reservados (25% por habilidad), con tool use y decodificación greedy:
+Resultados de validacion sobre 382 problemas retenidos del conjunto de entrenamiento (25% por habilidad), con tool use y decodificacion greedy:
 
-| Modelo | Precision |
+| Modelo | Exactitud |
 |---|---|
 | MamayLM-4B, base | 88,2% |
 | Misma receta, solo con los 1.141 problemas originales | 99,2% |
-| Mas este adaptador (4.947 ejemplos) | 99,2% |
-| Mas este adaptador, 8 muestras a T = 0,7, votacion mayoritaria | 100,0% |
+| **+ este adaptador** (4.947 ejemplos) | **99,2%** |
+| + este adaptador, 8 muestras a T = 0,7, voto mayoritario | **100,0%** |
 
-No se han publicado resultados en benchmarks estándar (MMLU, GSM8K, HumanEval) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, HumanEval) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 4B en 4 bits ocupa aproximadamente 2,5-3 GB de pesos; con el adaptador y el contexto de 2048 tokens, el consumo total se sitúa en torno a 4-6 GB según el backend y el tamaño de lote.
-- GPU recomendadas: T4 (usada en el entrenamiento), RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 y H100.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 6-8 GB de VRAM en cuantización de 4 bits.
-- Opciones de despliegue: transformers con PEFT, vLLM con soporte de adaptadores LoRA, llama.cpp u Ollama si se fusiona el adaptador en un GGUF, y TGI.
-- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento se completó en una única T4, lo que da una idea del coste reducido del ajuste, pero no se publican cifras de inferencia.
+- El adaptador pesa 0,2 GB; el modelo base MamayLM-Gemma-3-4B-IT requiere cargarse aparte.
+- VRAM estimada para inferencia: no disponible de forma explicita; un modelo de 4B en 4 bits ocupa del orden de 2,5-3 GB de pesos, mas overhead de contexto y activaciones.
+- GPU recomendadas: el entrenamiento se hizo en una T4 de Kaggle (16 GB), por lo que la inferencia cabe en GPUs consumer de gama media-alta (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090) y en A100/H100 para despliegue por lotes.
+- Cabe en GPU consumer: si, con cuantizacion 4-bit del base.
+- Opciones de despliegue: PEFT sobre transformers para cargar el adaptador; el base puede servirse con vLLM o TGI si se fusiona el adaptador, o con llama.cpp/Ollama si se convierte a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (MamayLM-4B + LoRA PoT) | 4B (base) | No disponible | Program-of-thought en ucraniano | gemma | Hugging Face, 0 descargas |
-| MamayLM-Gemma-3-4B-IT-v1.0 (base) | 4B | No disponible | Instrucción general en ucraniano | gemma | Hugging Face |
-| Qwen3-8B (profesor de la destilación) | 8B | No disponible | Modelo general con modo thinking | Apache 2.0 (según el modelo original) | Hugging Face |
+| Este adaptador (MamayLM-4B math pot LoRA) | 4B (base) + LoRA | no disponible | Program-of-thought en ucraniano | gemma | Hugging Face |
+| MamayLM-Gemma-3-4B-IT-v1.0 (base) | 4B | no disponible | Chat general en bulgaro/ucraniano | gemma | Hugging Face |
+| Qwen3-8B (profesor usado) | 8B | no disponible | Razonamiento general, thinking/no-thinking | no disponible | Hugging Face |
 
-La comparación con alternativas de la misma categoría (adaptadores matemáticos en ucraniano) no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está ajustado a un único conjunto de problemas cortos de quinto de primaria y a un único formato de prompt; fuera de ese formato el rendimiento puede degradarse de forma notable.
-- La ejecución del código generado requiere un sandbox real: el propio autor advierte que `python -I` con timeout no constituye un sandbox completo, por lo que hay riesgo de ejecución de código malicioso o no deseado si se expone a entradas de terceros.
-- Riesgo de alucinación en la generación de programas: el modelo puede producir código sintácticamente válido pero semánticamente incorrecto, por lo que la verificación de la respuesta es imprescindible.
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Gemma 3 y de datos sintéticos generados por Qwen3-8B, puede heredar sesgos de ambos.
-- Limitaciones de idioma: solo se declara soporte de ucraniano; no se garantiza un comportamiento correcto en otros idiomas.
-- Restricciones de licencia: la licencia es la de Gemma (Gemma Terms of Use), que impone condiciones de uso, obligaciones de atribución y restricciones de uso comercial que deben revisarse antes de un despliegue en producción.
-- El repositorio tiene 0 descargas y 0 likes, y el enlace al código del proyecto aparece como pendiente (TBD) en la model card, lo que limita la reproducibilidad.
-- No se han publicado resultados en benchmarks estándar, solo en el conjunto de validación interno de 382 problemas, lo que puede sobreestimar el rendimiento real en problemas nuevos.
+- El adaptador esta ajustado a un unico dataset de problemas cortos de quinto de primaria y a un unico formato de prompt; fuera de ese dominio y plantilla el rendimiento puede degradarse.
+- La ejecucion del codigo generado requiere un sandbox real: `python -I` con timeout no es un sandbox completo, segun advierte el propio autor.
+- Riesgo de alucinacion en el codigo generado: programas sintacticamente validos pero logicamente incorrectos que produzcan una respuesta erronea sin error de ejecucion.
+- Sesgos conocidos: no documentados; al estar entrenado con datos sinteticos generados por Qwen3-8B y problemas de una competicion concreta, puede heredar sesgos de distribucion de esos enunciados.
+- Limitacion de idioma: solo ucraniano declarado; no se garantiza calidad en otros idiomas.
+- Restricciones de licencia: licencia gemma; el uso comercial esta sujeto a los Gemma Terms of Use, que imponen obligaciones de atribucion y restricciones de uso.
+- El modelo base debe cargarse por separado; el adaptador no es util de forma aislada.
+- No se han publicado evaluaciones en conjuntos externos al de la competicion, por lo que la generalizacion mas alla de ese split es desconocida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AngryBandera/mamaylm-4b-ukr-math-pot-lora
+- Hugging Face: https://huggingface.co/AngryBandera/mamaylm-4b-ukr-math-pot-lora
 - Modelo base: https://huggingface.co/INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0
-- Repositorio del proyecto (código de `src/hw4/tools.py` y `src/hw4/prompts.py`): pendiente de publicar según la model card (TBD)
-- Concurso de Kaggle de la asignatura UCU AI 2026, tarea 4: no disponible el enlace directo en la información proporcionada
+- Repositorio del proyecto: https://github.com/AngryMarsLover/homework4

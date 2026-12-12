@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit",
   "created_at": "2026-12-09T12:32:59.000Z",
-  "updated_at": "2026-12-11T01:45:07.000Z",
+  "updated_at": "2026-12-12T09:27:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 60,
+  "downloads_30d": 107,
   "trending_score": 0,
   "parameters": 25805936206,
   "parameters_human": "25.81B",

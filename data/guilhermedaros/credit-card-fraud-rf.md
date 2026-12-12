@@ -2,104 +2,99 @@
 
 ## Resumen
 
-`guilhermedaros/credit-card-fraud-rf` es un clasificador tabular de deteccion de fraude en tarjetas de credito publicado en Hugging Face por el usuario guilhermedaros. No es un modelo de lenguaje ni una red neuronal: es un `RandomForestClassifier` de scikit-learn serializado con joblib, entrenado sobre el dataset publico `mlg-ulb/creditcardfraud` de Kaggle (284.807 transacciones de tarjetas europeas de septiembre de 2013, con 492 fraudes, un 0,17 % del total). El problema que aborda es la clasificacion binaria en regimen de desbalance extremo, donde la exactitud es una metrica enganosa (predecir siempre "legitimo" da un 99,8 %).
+`guilhermedaros/credit-card-fraud-rf` es un proyecto personal de aprendizaje automatico centrado en la deteccion de fraude en tarjetas de credito, publicado por el autor guilhermedaros en Hugging Face. No se trata de un modelo de lenguaje ni de una red neuronal, sino de un clasificador tabular basado en un `Pipeline` de scikit-learn que encapsula un bosque aleatorio (Random Forest) junto con un paso de ingenieria de caracteristicas. El modelo recibe las columnas crudas del conocido dataset `mlg-ulb/creditcardfraud` de Kaggle y devuelve una puntuacion de fraude; un umbral de decision almacenado en el propio artefacto convierte esa puntuacion en una etiqueta binaria.
 
-El autor lo describe explicitamente como un proyecto personal de aprendizaje y no como un sistema de produccion. Los hiperparametros se ajustaron con Optuna (TPE, semilla fija) maximizando PR-AUC mediante predicciones out-of-fold con validacion cruzada estratificada de 3 folds, y el umbral de decision se eligio maximizando F1 sobre probabilidades out-of-fold de 5 folds, nunca sobre el conjunto de test. El modelo final usa `n_estimators=117`, `max_depth=22`, `min_samples_leaf=7`, `max_features=0.3` y `class_weight="balanced_subsample"`.
+El problema que aborda es el de la clasificacion extremadamente desbalanceada: en el conjunto de datos original el fraude representa aproximadamente el 0,173% de las transacciones. El autor emplea `class_weight="balanced_subsample"` en lugar de tecnicas de remuestreo, y evalua el modelo principalmente con una particion temporal (entrenamiento en el pasado, prueba en el 20% mas reciente), alcanzando un PR-AUC de 0,809 con un intervalo de confianza al 95% de 0,729 a 0,892.
 
-Su relevancia es acotada pero real: sirve como referencia reproducible y bien documentada de un pipeline clasico de deteccion de fraude con datos tabulares anonimizados por PCA, con una PR-AUC de 0,854 en test, muy por encima del baseline aleatorio (0,0017). No compite con modelos fundacionales; compite con otros clasificadores tabulares en el mismo dataset.
+Es relevante ahora como ejemplo reproducible y honesto de buenas practicas en clasificacion desbalanceada: separacion temporal, umbral elegido fuera del conjunto de prueba, intervalos de confianza por bootstrap y advertencia explicita de que se trata de un proyecto de aprendizaje y no de un sistema listo para produccion. No dispone de descargas ni likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Random Forest (scikit-learn `RandomForestClassifier`), ensemble de arboles de decision con bagging |
-| Parametros totales | no disponible (no es una red neuronal; el bundle contiene 117 arboles con `max_depth=22`) |
+| Arquitectura | Pipeline de scikit-learn: ingenieria de caracteristicas + Random Forest |
+| Parametros totales | no disponible (numero de arboles configurable entre 100 y 400) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular, sin ventana de contexto) |
-| Tipos de cuantizacion | no aplica; el artefacto se distribuye como `model.joblib` (pickle) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Longitud de contexto | no aplica (modelo tabular, una fila por transaccion) |
+| Tipos de cuantizacion | no aplica (modelo de arboles, sin cuantizacion) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `model.joblib` (serializacion pickle de scikit-learn, cargada con `joblib.load`) |
+| Formato de pesos | joblib (artefacto serializado de scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Random Forest clasico: 117 estimadores de arboles de decision entrenados con bagging, profundidad maxima 22, minimo de 7 muestras por hoja, `max_features=0.3` (fraccion de caracteristicas evaluadas por split) y ponderacion de clases `balanced_subsample`, que recalcula los pesos de clase en cada bootstrap para compensar el desbalance sin resampling. Las caracteristicas de entrada son 30: `V1`-`V28` (componentes PCA del dataset original, sin transformar), `Amount_log = log1p(Amount)` y `Hour = (Time // 3600) % 24`, ambas derivadas solo de la propia fila, sin fuga de informacion.
+El modelo es un `Pipeline` de scikit-learn con dos etapas. La primera anade caracteristicas derivadas: `Amount_log = log1p(Amount)` y, opcionalmente, `Hour = (Time // 3600) % 24`, calculada respecto a la primera transaccion; despues elimina las columnas originales `Time` y `Amount`. La segunda etapa es un Random Forest con `class_weight="balanced_subsample"`. El pipeline acepta las columnas crudas, de modo que el usuario no necesita reconstruir las caracteristicas manualmente, y estas se calculan dentro de cada particion de validacion cruzada para evitar fuga de informacion.
 
-El entrenamiento sigue un protocolo cuidado para un proyecto de este tipo: split estratificado 80/20 con semilla fija, test reservado para una unica evaluacion final, ajuste de hiperparametros con Optuna (TPE, semilla fija, espacio `n_estimators` 100-400, `max_depth` 6-24, `min_samples_leaf` 1-10, `max_features` en {`sqrt`, `log2`, 0.3}) maximizando PR-AUC sobre predicciones out-of-fold de 3 folds, y seleccion del umbral maximizando F1 sobre out-of-fold de 5 folds. No hay RLHF, DPO ni entrenamiento por refuerzo: es aprendizaje supervisado estandar sobre datos etiquetados. El autor advierte que solo se ejecutaron 3 trials de Optuna, por lo que los resultados son preliminares.
+El entrenamiento parte del dataset `mlg-ulb/creditcardfraud` (284.807 filas, 492 fraudos, 0,173%). Tras eliminar 1.081 duplicados exactos (19 de ellos fraudos) quedan 283.726 filas con 473 fraudos (0,167%). Las caracteristicas `V1`-`V28` son resultado de una transformacion PCA sobre datos originales no disponibles por confidencialidad. La particion por defecto es temporal: se entrena con las filas hasta el cuantil 80 de `Time` y se prueba con las posteriores. El ajuste de hiperparametros se realiza con Optuna (muestreo TPE, semilla fija, 20 ensayos) maximizando el PR-AUC sobre predicciones out-of-fold; el espacio de busqueda abarca `n_estimators` 100-400, `max_depth` 6-24, `min_samples_leaf` 1-10 y `max_features` en {`sqrt`, `log2`, 0,3}. La validacion temporal usa `TimeSeriesSplit` (entrenamiento en el pasado, prediccion del siguiente bloque). El umbral se fija maximizando F1 sobre las probabilidades out-of-fold del conjunto de entrenamiento, nunca sobre el de prueba, y se almacena en el fichero del modelo. El modelo final se reajusta sobre todo el conjunto de entrenamiento con los mejores parametros.
 
 ## Capacidades
 
-- Clasificacion binaria tabular: distingue transacciones fraudulentas (`Class=1`) de legitimas (`Class=0`) a partir de 30 caracteristicas numericas.
-- Estimacion de probabilidad calibrada de forma laxa: `predict_proba` devuelve una probabilidad de fraude que se compara con un umbral configurable (0,4525 en el bundle publicado).
-- Manejo nativo de desbalance extremo mediante `class_weight="balanced_subsample"`, sin necesidad de SMOTE ni submuestreo.
-- Umbral de decision ajustable: permite mover el punto de operacion entre precision y recall segun el coste relativo de falsos positivos y falsos negativos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No procesa texto, imagenes, audio ni secuencias; la entrada es exclusivamente un vector de 30 caracteristicas numericas en el orden definido por `bundle["features"]`.
+- Clasificacion binaria tabular de transacciones como fraudulentas o legitimas.
+- Computo interno de caracteristicas derivadas (`Amount_log`, `Hour`) a partir de columnas crudas.
+- Salida de una puntuacion de probabilidad de fraude ademas de la etiqueta binaria.
+- Umbral de decision calibrado sobre validacion cruzada e incluido en el artefacto.
+- Manejo nativo de desbalanceo extremo mediante pesos de clase.
+- Soporte de dos estrategias de particion configurables: temporal y aleatoria estratificada.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Deteccion de fraude en tiempo real en pasarelas de pago: el modelo evalua cada transaccion con las 30 caracteristicas derivadas (componentes PCA, logaritmo del importe y hora del dia) y devuelve una probabilidad; con un umbral bajo se prioriza recall para bloquear preventivamente y con uno alto se reduce la friccion al cliente. La latencia de inferencia de un Random Forest de 117 arboles es del orden de milisegundos en CPU.
-- Scoring por lotes para revision antifraude: procesar el cierre diario de transacciones y ordenar por probabilidad para que el equipo de riesgo revise primero los casos mas sospechosos, usando el umbral de 0,4525 como punto de partida.
-- Sistema de alertas con presupuesto de falsos positivos: si el equipo de operaciones solo puede investigar N casos al dia, se puede fijar el umbral para que el numero esperado de falsos positivos encaje en ese presupuesto, dado que el modelo permite recolocar el punto de operacion sin reentrenar.
-- Prototipo academico y comparativa de metodos: sirve como baseline reproducible frente a modelos mas complejos (XGBoost, LightGBM, redes tabulares) sobre el mismo dataset, con PR-AUC 0,854 como referencia.
-- Ensenanza de pipelines con desbalance: el repositorio incluye notebooks de exploracion y modelado, tests con pytest y scripts de entrenamiento, evaluacion y publicacion, utiles como material didactico de buenas practicas (test reservado, umbral elegido por CV, metrica adecuada).
-- Filtro de segunda capa en un sistema de reglas: combinar reglas heuristicas de negocio con la probabilidad del modelo para reducir falsos positivos de las reglas, usando el modelo solo en la franja de importes o horas donde las reglas son ambiguas.
+- Deteccion de fraude en tiempo real en pasarelas de pago: el pipeline acepta las columnas crudas de una transaccion y devuelve una puntuacion, lo que permite integrarlo como paso de scoring previo a la autorizacion; su naturaleza de arboles lo hace rapido en inferencia por fila.
+- Priorizacion de alertas en equipos de revision manual: dado su recall de 0,770 en la particion temporal, puede usarse para ordenar transacciones sospechosas y reducir el volumen de casos que llegan a analistas humanos.
+- Prototipado academico y docencia: sirve como referencia reproducible de un flujo completo (validacion de esquema con pandera, limpieza, particion temporal, ajuste con Optuna, bootstrap) para cursos de machine learning aplicado.
+- Linea base para comparar modelos mas complejos: al ser un Random Forest con caracteristicas minimas, constituye un punto de partida medible frente a gradient boosting o redes tabulares en el mismo dataset.
+- Monitorizacion de deriva temporal: la particion temporal y la comparacion entre configuraciones permiten estudiar como evoluciona el rendimiento cuando la tasa de fraude cambia entre entrenamiento (0,176%) y prueba (0,130%).
+- Analisis de coste de falsos positivos: con precision de 0,781 en la particion temporal, permite estimar el impacto operativo de las 16 falsas alarmas frente a 57 fraudos detectados en el conjunto de prueba, util para calibrar politicas de bloqueo.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el conjunto de test reservado: 56.962 transacciones, 98 de ellas fraudulentas (tasa de fraude 0,0017). Resultados preliminares segun el autor (solo 3 trials de Optuna).
+Datos extraidos de `reports/metrics_*.json`, con intervalos de confianza al 95% calculados por bootstrap percentil (1.000 remuestras) sobre el conjunto de prueba. Precision, recall y F1 usan el umbral elegido por validacion cruzada.
 
-| Metrica | Valor |
-|---|---|
-| PR-AUC (average precision) | 0,854 |
-| Baseline aleatorio (tasa de fraude) | 0,0017 |
+| Configuracion | PR-AUC [IC 95%] | Precision [IC 95%] | Recall [IC 95%] | F1 [IC 95%] | Fraudos en prueba | Tasa de fraude train / test |
+|---|---|---|---|---|---|---|
+| random | 0,803 [0,722, 0,881] | 0,959 [0,913, 1,000] | 0,747 [0,660, 0,828] | 0,840 [0,777, 0,895] | 95 | 0,167% / 0,167% |
+| temporal | 0,809 [0,729, 0,892] | 0,781 [0,687, 0,875] | 0,770 [0,672, 0,870] | 0,776 [0,702, 0,848] | 74 | 0,176% / 0,130% |
+| temporal, sin `Hour` | 0,816 [0,735, 0,899] | 0,864 [0,776, 0,944] | 0,770 [0,672, 0,870] | 0,814 [0,742, 0,883] | 74 | 0,176% / 0,130% |
 
-Rendimiento del Random Forest en dos umbrales:
-
-| Umbral | Precision | Recall | F1 | TP | FP | FN | TN |
-|---|---|---|---|---|---|---|---|
-| 0,5 (por defecto) | 0,833 | 0,816 | 0,825 | 80 | 16 | 18 | 56.848 |
-| 0,4525 (elegido por CV) | 0,822 | 0,847 | 0,834 | 83 | 18 | 15 | 56.846 |
-
-En el umbral elegido, el modelo detecta 83 de los 98 fraudes y genera 18 falsas alarmas sobre 56.864 transacciones legitimas. No se han publicado comparaciones con otros modelos en la informacion disponible.
+En la configuracion temporal, el modelo detecta 57 de 74 fraudos con 16 falsas alarmas entre 56.670 transacciones legitimas. La comparacion entre particion aleatoria y temporal muestra intervalos de PR-AUC solapados, por lo que este experimento no evidencia que la particion aleatoria sobreestime el rendimiento; al evaluarse sobre conjuntos de prueba distintos, la comparacion es solo aproximada. El efecto de la caracteristica `Hour` (bootstrap pareado de temporal menos sin `Hour`) arroja una diferencia de PR-AUC de -0,007 con intervalo [-0,019, +0,004], sin significacion estadistica.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo se ejecuta en CPU. Un Random Forest de 117 arboles con profundidad 22 ocupa del orden de decenas a pocos cientos de MB en memoria, aunque el tamano exacto no se especifica en la informacion disponible.
-- GPU recomendadas: no aplica; scikit-learn no aprovecha GPU para Random Forest.
-- Cabe en cualquier maquina consumer: un portatil convencional o una instancia pequena de nube es suficiente para inferencia.
-- Opciones de despliegue: carga directa con `joblib.load` en Python, servicio HTTP con FastAPI o Flask envolviendo `predict_proba`, o exportacion a otros runtimes si se reimplementan los arboles. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no se publican mediciones. Por la naturaleza del modelo (arboles de profundidad 22, 117 estimadores, 30 caracteristicas) se espera latencia de milisegundos por muestra en CPU, pero es una estimacion, no un dato del autor.
+- Inferencia en CPU: al ser un Random Forest serializado con joblib, la inferencia no requiere GPU y puede ejecutarse en cualquier maquina con scikit-learn instalado.
+- VRAM estimada: no aplica; no se requiere memoria de GPU.
+- GPU recomendadas: no aplica para inferencia; el entrenamiento con Optuna puede acelerarse marginalmente con CPU multinucleo, pero no hay soporte GPU nativo en el pipeline.
+- Cabe en GPU de consumo: no aplica; el cuello de botella es la memoria RAM para cargar el modelo, que es pequeno (el repositorio ocupa 0,0 GB).
+- Opciones de despliegue: servidor HTTP con FastAPI o Flask envolviendo el `Pipeline` de scikit-learn, o exportacion a ONNX Runtime para reducir dependencias; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponible en la informacion proporcionada; en la practica, un Random Forest de este tamano suele resolver cada fila en el orden de microsegundos a pocos milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparaciones con otros modelos en la informacion disponible. Como referencia contextual, sobre el mismo dataset `mlg-ulb/creditcardfraud` se suelen usar clasificadores tabulares como XGBoost, LightGBM o regresion logistica, pero esta ficha no dispone de resultados de esos modelos medidos por el autor, por lo que no se ofrece tabla comparativa con cifras.
+| Modelo | Tipo | Parametros | Contexto | PR-AUC reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| guilhermedaros/credit-card-fraud-rf | Random Forest (sklearn) | no disponible (100-400 arboles) | no aplica | 0,809 (temporal) | MIT | Hugging Face |
+| XGBoost sobre `creditcardfraud` | Gradient boosting | no disponible | no aplica | no disponible | Apache 2.0 (libreria) | Requiere entrenamiento propio |
+| LightGBM sobre `creditcardfraud` | Gradient boosting | no disponible | no aplica | no disponible | MIT (libreria) | Requiere entrenamiento propio |
+| Regresion logistica sobre `creditcardfraud` | Modelo lineal | no disponible | no aplica | no disponible | depende de implementacion | Requiere entrenamiento propio |
 
-| Aspecto | Este modelo | Alternativas (XGBoost, LightGBM, regresion logistica) |
-|---|---|---|
-| Parametros | 117 arboles, profundidad 22 | no disponible |
-| Contexto | no aplica | no aplica |
-| PR-AUC en test | 0,854 | no disponible |
-| Licencia | MIT | depende de cada proyecto |
-| Disponibilidad | Hugging Face, `model.joblib` | no disponible |
+No se dispone de resultados de benchmarks publicados para los modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa de rendimiento no esta disponible. La comparacion se limita al tipo de modelo, licencia y forma de disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Proyecto de aprendizaje, no sistema de produccion: el propio autor lo declara y advierte que los resultados son preliminares (solo 3 trials de Optuna).
-- Riesgo de seguridad al cargar el modelo: `model.joblib` es un pickle y cargarlo puede ejecutar codigo arbitrario; solo debe cargarse desde fuentes de confianza.
-- Dependencia de version de scikit-learn: el bundle requiere una version compatible (ver `requirements.txt` del repositorio); versiones distintas pueden fallar al deserializar.
-- Datos de 2013 y de tarjetas europeas: los patrones de fraude han cambiado y la distribucion de las componentes PCA puede no transferir a otros mercados, emisores o periodos; no hay validacion fuera de muestra temporal.
-- Las caracteristicas `V1`-`V28` son componentes PCA anonimizadas: no se puede auditar que informacion contienen ni aplicar interpretabilidad directa sobre las variables originales.
-- Sesgos no evaluados: no se han publicado analisis de equidad por segmento, pais, importe o tipo de comercio; el dataset no incluye esas variables.
-- Sin capacidad de generalizacion a otros dominios: el modelo solo predice sobre el esquema exacto de 30 columnas (`Time`, `V1`-`V28`, `Amount`) y fallara o dara resultados invalidos con otro esquema.
-- Falsos positivos no triviales: 18 falsas alarmas sobre 56.864 legitimas en test; en produccion esto implica friccion para clientes legitimos y coste operativo de revision.
-- Sin soporte de texto, vision, audio ni agentes: no es un modelo fundacional y no debe evaluarse como tal.
-- Licencia MIT para el codigo y los pesos, pero el dataset original esta bajo Database Contents License (DbCL) v1.0 y no se incluye en el repositorio.
+- El propio autor declara que es un proyecto de aprendizaje, no un sistema de produccion; no debe desplegarse en un entorno real de deteccion de fraude sin validacion adicional.
+- El conjunto de prueba contiene solo 74 fraudos, por lo que las metricas tienen una incertidumbre considerable, reflejada en intervalos de confianza amplios.
+- El dataset subyacente corresponde a transacciones de tarjetas europeas en septiembre de 2013; el modelo puede no generalizar a otros mercados, epocas o patrones de fraude.
+- Las caracteristicas `V1`-`V28` provienen de una PCA sobre datos originales no disponibles, lo que impide interpretar el modelo a nivel de variable original.
+- Riesgo de deriva temporal: la tasa de fraude cae del 0,176% en entrenamiento al 0,130% en prueba, y el rendimiento podria degradarse con cambios en el comportamiento de los defraudadores.
+- La particion aleatoria y la temporal se evaluan sobre conjuntos distintos, de modo que su comparacion es solo aproximada.
+- La licencia MIT del artefacto no cubre necesariamente el dataset de origen, distribuido bajo Database Contents License (DbCL) v1.0, que impone sus propias condiciones.
+- No se han documentado sesgos especificos ni evaluaciones de equidad; al tratarse de un dataset anonimizado por PCA, no es posible auditar sesgos por segmentos demograficos.
+- El modelo no soporta lenguaje natural, vision ni otras modalidades; cualquier uso fuera de clasificacion tabular binaria queda fuera de su alcance.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/guilhermedaros/credit-card-fraud-rf
+- Repositorio de codigo: https://github.com/guiDaros/credit-card-fraud-detection
 - Dataset en Kaggle: https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud
 - Licencia del dataset (DbCL v1.0): https://opendatacommons.org/licenses/dbcl/1-0/
-- Paper de referencia del dataset: Andrea Dal Pozzolo, Olivier Caelen, Reid A. Johnson and Gianluca Bontempi, "Calibrating Probability with Undersampling for Unbalanced Classification", IEEE CIDM 2015.
-- Repositorio de codigo, notebooks y scripts: referenciado en la model card como estructura del proyecto (`src/train.py`, `src/evaluate.py`, `src/publish.py`, `notebooks/`), sin URL publica indicada en la informacion disponible.
+- Integracion continua (GitHub Actions): https://github.com/guiDaros/credit-card-fraud-detection/actions/workflows/ci.yml
+- Articulo de referencia del dataset: Dal Pozzolo, Caelen, Johnson y Bontempi, "Calibrating Probability with Undersampling for Unbalanced Classification", IEEE CIDM 2015.

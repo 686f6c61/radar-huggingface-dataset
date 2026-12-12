@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "dukintt/lustify-v10-krea-turbo-bf16 · Hugging Face",
-      "url": "https://huggingface.co/dukintt/lustify-v10-krea-turbo-bf16",
-      "snippet": "dukintt / lustify-v10-krea-turbo-bf16 Like 1 Model card FilesFiles and versions xet Community Copy to bucket new No model card Downloads last month -"
-    },
-    {
-      "title": "LUSTIFY! [NSFW checkpoint] - v10 (Krea 2) - civitai.red",
-      "url": "https://civitai.red/models/573152/lustify-nsfw-checkpoint",
-      "snippet": "Lustify is a photoreal checkpoint optimized for creating high-quality imagery of women in explicit/sexual scenarios. Note: While it has a strong NSFW bias, if you guide it properly, it is fully capable of generating stunning SFW photography, objects, animals, and fantasy environments."
-    }
-  ]
+  "sources": []
 }

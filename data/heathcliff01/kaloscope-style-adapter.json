@@ -29,7 +29,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 23,
+  "likes": 24,
   "downloads_30d": 0,
   "trending_score": 15,
   "parameters": null,
@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/?hl=fr",
-      "snippet": "Voici Gemini, l'assistant IA de Google. Faites-vous aider pour rédiger, planifier, trouver des idées et plus encore. Découvrez la …Read more"
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google’s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    },
-    {
-      "title": "Gemini pour ordinateur : téléchargez l'application IA pour Windows et …",
-      "url": "https://gemini.google/fr/desktop/?hl=fr",
-      "snippet": "Téléchargez Gemini pour ordinateur sur Windows et macOS. Un assistant IA natif proposant des raccourcis système et des …"
-    },
-    {
-      "title": "Découvrez Gemini, votre nouvel assistant IA personnel",
-      "url": "https://gemini.google/fr/assistant/?hl=fr",
-      "snippet": "Gemini est un assistant IA d'un nouveau genre, conçu dès le départ pour comprendre tout ce que vous dites et raisonner …"
-    },
-    {
-      "title": "Gemini (intelligence artificielle) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Gemini_(intelligence_artificielle)",
-      "snippet": "Gemini désigne une famille de transformeurs génératifs préentraînés permettant notamment de générer du texte. Le terme désigne …"
-    }
-  ]
+  "sources": []
 }

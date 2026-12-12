@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Granite Speech 5.0 470M TurboCTC es un modelo de reconocimiento automático del habla (ASR) desarrollado originalmente por IBM dentro de la familia Granite. Esta ficha cubre la versión publicada por el usuario `diarizeapp`, que redistribuye los pesos en formato ONNX Runtime optimizados para inferencia de baja latencia en tiempo real. El modelo emplea una arquitectura Conformer CTC de 470 millones de parámetros con 16 bloques Conformer, self-conditioning desde la capa intermedia y atención por chunks, lo que permite transcripción en streaming.
+Granite Speech 5.0 470M TurboCTC es un modelo de reconocimiento automatico del habla (ASR) desarrollado originalmente por IBM dentro de la familia Granite. Esta publicacion concreta, mantenida por el usuario `diarizeapp`, redistribuye los pesos del modelo base `ibm-granite/granite-speech-5.0-470m-turboctc` en formato ONNX Runtime, con variantes FP16 e INT8 dinamica, pensadas para inferencia de baja latencia en tiempo real.
 
-La relevancia de esta release radica en su empaquetado para despliegue práctico: incluye variantes FP16 e INT8 dinámica, un manifiesto de auto-enrutado por hardware (`quant_manifest.json`) y soporte para aceleración en NPU Qualcomm Hexagon HTP mediante el execution provider QNN de ONNX Runtime. Esto lo sitúa como una opción orientada a dispositivos de borde y portátiles ARM64 (Snapdragon X Elite), además de CPU y GPU NVIDIA.
+El modelo emplea una arquitectura Conformer CTC de 16 bloques, con self-conditioning desde la capa intermedia y atencion por chunks, lo que permite procesar audio de forma incremental. Con 470 millones de parametros y una entrada de log-mel de 80 dimensiones a 16 kHz (con deltas y apilado 2x de tramas, dimension de entrada 320), el modelo esta orientado a despliegues en CPU, GPU y NPU (Qualcomm Hexagon HTP) sin necesidad de infraestructura pesada.
 
-El modelo trabaja exclusivamente en inglés, con una frecuencia de muestreo de 16 kHz y una salida CTC sobre un vocabulario de 16.384 tokens. Su licencia Apache-2.0, heredada de la release original de IBM, facilita el uso comercial.
+Su relevancia actual radica en la combinacion de un modelo ASR compacto con artefactos ONNX optimizados y un manifiesto de auto-enrutado por hardware (`quant_manifest.json`), que selecciona automaticamente la precision y el execution provider segun el dispositivo. La licencia Apache-2.0 facilita su uso comercial, aunque el soporte de idiomas declarado se limita al ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer CTC (16 bloques Conformer, self-conditioning desde capa intermedia, chunkwise attention) |
-| Parámetros totales | 470 millones |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (atención por chunks, tamaño de chunk no especificado) |
-| Tipos de cuantización | FP16, INT8 dinámica (W8A32); el manifiesto menciona además `fp8_e4m3fn`, `int4_w4a16_nbits`, `int8_qdq`, `w4a16_qnn_ctx`, `w8a16_qnn_ctx` como preferencias de auto-enrutado |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Conformer CTC (16 bloques Conformer, self-conditioning desde capa intermedia, atencion chunkwise) |
+| Parametros totales | 470 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesamiento por chunks de audio; no se especifica ventana maxima) |
+| Tipos de cuantizacion | FP16, INT8 dinamica (W8A32); el manifiesto menciona ademas FP8 E4M3FN, INT4 W4A16, W8A16, INT8 QDQ y contextos QNN W4A16/W8A16 |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.fp16.onnx`, `model.int8.onnx`, con ficheros `.data` asociados); binarios QNN EPContext compilados por dispositivo |
-| Frontend de audio | log-mel de 80 dimensiones, 16 kHz, delta features, frame stacking 2x (dimensión de entrada 320) |
-| Vocabulario | 16.384 tokens (tokenizer BPE romanizado, blank en ID 0) |
-| Tamaño de artefactos | FP16: 903,0 MiB; INT8: 525,8 MiB |
+| Formato de pesos | ONNX (`.onnx` + `.data`), con tokenizer y configuracion en JSON |
+| Frecuencia de muestreo de entrada | 16 kHz, log-mel de 80 dimensiones, deltas y apilado 2x (dimension 320) |
+| Vocabulario | 16.384 tokens (BPE romanizado, blank en el ID 0) |
+| Tamano del repositorio | 18,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Conformer CTC puro: 16 bloques Conformer que combinan atención multi-cabeza con convoluciones, self-conditioning a partir de la capa intermedia y atención por chunks para habilitar inferencia en streaming. La cabeza de salida es CTC sobre 16.384 tokens, con el token blank en la posición 0. El frontend acústico procesa log-mel de 80 dimensiones a 16 kHz con delta features y apilado de 2 frames, resultando en una entrada de dimensión 320.
+El modelo es un Conformer CTC con 16 bloques, una variante que combina convoluciones y atencion para capturar dependencias locales y globales en la senal de audio. Incorpora self-conditioning desde una capa intermedia y atencion chunkwise, lo que habilita el procesamiento por fragmentos y, por tanto, la inferencia en streaming de baja latencia. La cabeza CTC emplea un vocabulario de 16.384 tokens BPE romanizados con el token blank en la posicion 0.
 
-La información disponible no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO (no aplicables habitualmente en un CTC puro). La release de `diarizeapp` no reentrena el modelo: exporta los pesos de `ibm-granite/granite-speech-5.0-470m-turboctc` a ONNX y aplica cuantización. La variante INT8 usa cuantización dinámica de ONNX Runtime, que cuantiza los pesos MatMul del Conformer a INT8 firmado manteniendo activaciones en float32 y excluyendo la proyección final CTC, con el objetivo de preservar exactitud de transcripción y evitar colapso a blank. La innovación destacable es el enrutado automático por hardware descrito en `quant_manifest.json`.
+La informacion disponible no detalla el volumen de datos de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de RLHF o DPO; estos datos deben consultarse en la model card del modelo base de IBM. La publicacion de `diarizeapp` se centra en la conversion y optimizacion: exportacion a ONNX, cuantizacion dinamica INT8 (que cuantiza las matrices de las capas Conformer a INT8 con activaciones en float32 y excluye la proyeccion CTC final) y compilacion para el EP QNN de Qualcomm, que se registra como plugin mediante `add_provider_for_devices`.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés con salida CTC (transcripción directa, sin decodificador autorregresivo).
-- Inferencia en streaming gracias a la atención por chunks del Conformer.
-- Ejecución en CPU (SIMD) mediante la variante INT8 dinámica.
-- Ejecución en GPU NVIDIA (CUDA, TensorRT) y en DirectML con la variante FP16.
-- Aceleración en NPU Qualcomm Hexagon HTP mediante binarios EPContext compilados con `onnxruntime-qnn` 2.x.
-- Auto-selección de artefacto según hardware (SM de la GPU, EP disponible, SoC).
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo ASR, no un LLM conversacional.
-- No dispone de capacidades de visión, audio generativo ni modo thinking.
+- Reconocimiento automatico del habla en ingles con decodificacion CTC.
+- Inferencia en streaming gracias a la atencion chunkwise y a los ejes dinamicos `[batch_size, time, 320] -> [batch_size, time, 16384]`.
+- Ejecucion en CPU (INT8 dinamica con SIMD), GPU (CUDA, DirectML, TensorRT) y NPU Qualcomm Hexagon HTP.
+- Auto-seleccion de artefacto segun hardware mediante `quant_manifest.json`.
+- Soporte de lotes dinamicos y longitud de audio variable.
+- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Transcripción en tiempo real en aplicaciones de escritorio: el modelo Conformer CTC con atención por chunks y la variante INT8 de 525,8 MiB permiten dictado y subtitulado en vivo en CPU sin GPU dedicada.
-- Subtitulado de reuniones y videollamadas: la naturaleza CTC no autorregresiva reduce la latencia frente a modelos encoder-decoder, adecuada para flujos de captioning continuo en inglés.
-- Asistentes de voz en portátiles ARM64: los binarios QNN para Hexagon HTP habilitan inferencia en NPU en equipos Snapdragon X Elite, liberando CPU y GPU.
-- Procesamiento por lotes de audio en servidores: la variante FP16 con ejes dinámicos `[batch_size, time, 320]` permite lotes de duración variable en CUDA o TensorRT.
-- Integración en pipelines de transcripción offline: el formato ONNX con `onnxruntime` facilita el despliegue en contenedores sin dependencias de frameworks de deep learning pesados.
-- Transcripción en dispositivos de borde con presupuesto de memoria reducido: el artefacto INT8 de ~526 MiB cabe en entornos con menos de 1 GB de RAM dedicada al modelo.
-- Generación de transcripciones para indexación y búsqueda de audio en inglés: la salida CTC directa simplifica el postprocesado frente a pipelines con decodificador.
+- Transcripcion en tiempo real en aplicaciones de escritorio: el modelo FP16 con ejes dinamicos y atencion chunkwise permite transcribir microfono en vivo con latencia baja en GPUs con SM >= 7.5.
+- Subtitulado de reuniones y videollamadas: la variante INT8 (525,9 MiB) puede ejecutarse en CPU con SIMD y mantener precision de transcripcion, adecuada para portatiles sin GPU dedicada.
+- Dictado por voz en dispositivos ARM64 con Snapdragon X Elite: la compilacion QNN para Hexagon HTP descarga la inferencia a la NPU y reduce el consumo energetico.
+- Procesamiento por lotes de archivos de audio en servidores: el grafo ONNX con lotes dinamicos permite transcribir multiples ficheros en paralelo con TensorRT o CUDA EP.
+- Integracion en pipelines de accesibilidad: generacion de subtitulos automaticos en aplicaciones de video, con licencia Apache-2.0 que permite redistribucion.
+- Preprocesado para sistemas de diarizacion: el autor (`diarizeapp`) orienta el modelo a escenarios de diarizacion, donde la transcripcion por segmentos alimenta la asignacion de hablantes.
+- Despliegue en entornos embebidos o edge: el modelo de 470 M parametros y los artefactos cuantizados facilitan la ejecucion en hardware con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta métricas de fidelidad de la cuantización frente a los pesos FP32:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta metricas de fidelidad de la cuantizacion frente al modelo FP32:
 
-| Artefacto | Precisión | Cosine vs FP32 | SNR (dB) | Tamaño |
-|---|---|---|---|---|
-| `model.fp16.onnx` | FP16 | 1,000000 | 70,22 | 903,0 MiB |
-| `model.int8.onnx` | INT8 dinámica (W8A32) | 0,999076 | 26,62 | 525,8 MiB |
+| Artefacto | Precision | EP objetivo | SM / SoC minimo | Tamano | Coseno vs FP32 | SNR (dB) |
+|---|---|---|---|---|---|---|
+| `model.fp16.onnx` | FP16 | CUDA, DirectML, TensorRT | SM >= 7.5 | 903,0 MiB | 0,999987 | 40,38 |
+| `model.int8.onnx` | INT8 | CPU, CUDA | Cualquiera | 525,9 MiB | 0,999797 | 29,99 |
 
-No se proporcionan cifras de WER, latencia ni throughput.
+Ademas, el texto de la model card cita para el grafo FP16 `cos=1.000000` y `SNR=70,22 dB`, y para el INT8 `cos=0.999076` y `SNR=26,62 dB`; estas cifras no coinciden con las de la tabla del manifiesto, por lo que se recomienda verificar el artefacto concreto antes de desplegar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante FP16 ocupa 903,0 MiB en disco; en memoria, el modelo de 470M parámetros en FP16 requiere del orden de 1 GB, más overhead de activaciones. La variante INT8 ocupa 525,8 MiB en disco.
-- GPU recomendadas: NVIDIA con SM >= 7.5 para FP16 (Turing, Ampere, Ada, Blackwell); TensorRT EP preferido en Ada/Blackwell (SM >= 8.9), con fallback a INT8 QDQ o INT4 W4A16 en Turing/Ampere con VRAM ajustada (<= 8 GB).
-- GPU de consumo: cabe holgadamente en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en iGPU vía DirectML.
-- CPU: la variante INT8 dinámica está pensada para CPU SIMD; el tamaño reducido permite ejecución en portátiles convencionales.
-- NPU: Qualcomm Hexagon HTP mediante `onnxruntime-qnn` 2.x; el binario EPContext es específico de cada dispositivo y debe compilarse localmente con `scripts/compile_qnn_granite.py`.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML, TensorRT, QNN), con auto-enrutado mediante `quant_manifest.json`. No se mencionan vLLM, llama.cpp ni Ollama, no aplicables a un modelo CTC de este tipo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: inferior a 1 GB para FP16 (903 MiB de pesos) y en torno a 526 MiB para INT8, mas memoria de activaciones segun la longitud de audio.
+- GPU recomendadas: NVIDIA con SM >= 7.5 (Turing, Ampere, Ada, Blackwell) para FP16 con CUDA o TensorRT; DirectML para GPUs compatibles en Windows.
+- GPU consumer: cabe holgadamente en cualquier GPU consumer moderna (RTX 20xx en adelante); el limite practico es la version de CUDA/TensorRT, no la memoria.
+- CPU: la variante INT8 dinamica esta pensada para CPU con SIMD; el rendimiento depende del numero de nucleos y del soporte de instrucciones vectoriales.
+- NPU: Qualcomm Hexagon HTP mediante `onnxruntime-qnn` 2.x; el binario de contexto es especifico de cada dispositivo y debe compilarse localmente con `scripts/compile_qnn_granite.py`.
+- Opciones de despliegue: ONNX Runtime con Execution Providers CUDA, TensorRT, DirectML, CPU y QNN. No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Granite Speech 5.0 470M TurboCTC (esta release) | 470M | chunkwise, no especificado | en | Apache-2.0 | ONNX (FP16, INT8) |
-| `ibm-granite/granite-speech-5.0-470m-turboctc` (upstream) | 470M | chunkwise, no especificado | en | Apache-2.0 | pesos originales (formato no detallado) |
-| Whisper (variantes small/base) | 244M–769M | 30 s por ventana | multilingüe | MIT | múltiples (incl. ONNX) |
-| NVIDIA Parakeet CTC / Canary | no disponible | no disponible | en / multilingüe según variante | según release | NeMo, ONNX en algunos casos |
+| Granite Speech 5.0 470M TurboCTC (esta publicacion) | 470 M | Audio 16 kHz, chunkwise | Ingles | Apache-2.0 | ONNX |
+| OpenAI Whisper (small / medium) | 244 M / 769 M | Audio 16 kHz, ventana de 30 s | Multilingue | MIT | PyTorch, ONNX, GGML |
+| NVIDIA Parakeet CTC / RNNT | ~120 M - 1,1 B | Audio 16 kHz, streaming | Ingles (variantes) | CC-BY-4.0 (segun variante) | NeMo, ONNX |
+| Meta MMS / Wav2Vec2 CTC | 300 M - 1 B | Audio 16 kHz | Multilingue | MIT / CC-BY-NC | PyTorch |
 
-La comparación con Whisper es la más directa en tamaño y despliegue, aunque Whisper es encoder-decoder autorregresivo y multilingüe, mientras que este modelo es CTC monolingüe con menor latencia potencial. No se dispone de datos de rendimiento comparativo en la información proporcionada.
+Los datos de modelos comparables no provienen de la informacion proporcionada y deben verificarse en sus respectivas model cards; no se dispone de comparaciones de WER entre ellos en este contexto.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo reconoce inglés; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- Riesgo de alucinación: inherente a los sistemas ASR, especialmente en audio con ruido, acentos no representados o dominio fuera de distribución; un CTC puede producir transcripciones plausibles pero incorrectas.
-- La cuantización INT8 dinámica conserva el cosine a 0,999076 frente a FP32, pero el SNR baja a 26,62 dB; conviene validar el WER en el dominio concreto antes de producción.
-- Los binarios QNN EPContext no se incluyen en este repositorio: deben compilarse por dispositivo, lo que añade un paso de despliegue específico de hardware.
-- El modelo no es un LLM: no soporta instrucciones, tool calling ni razonamiento; no debe usarse para tareas conversacionales.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar la procedencia de los datos de entrenamiento originales de IBM para cumplimiento normativo.
-- Sesgos conocidos: no documentados en la información disponible; como todo ASR entrenado mayoritariamente en inglés, es probable un peor rendimiento en variedades dialectales y hablantes no nativos.
-- El repositorio ocupa 13,0 GB, muy superior al tamaño de los artefactos listados, lo que sugiere la presencia de pesos adicionales o históricos no detallados en la model card.
+- Solo soporta ingles; no se declaran otros idiomas pese a la etiqueta `multilingual` del repositorio.
+- Es un modelo CTC sin componente de lenguaje externo, por lo que la puntuacion y el formato del texto pueden ser inferiores a los de modelos seq2seq con decodificador.
+- Riesgo de alucinacion y de errores en audio con ruido, acentos no representados en el entrenamiento o solapamiento de hablantes; no se documentan tasas de WER.
+- La cuantizacion INT8 preserva la cabeza CTC, pero las metricas de fidelidad publicadas son inconsistentes entre el texto y la tabla; conviene validar el artefacto con un conjunto propio.
+- El binario QNN compilado es especifico de cada dispositivo y no se incluye en el repositorio.
+- La licencia Apache-2.0 permite uso comercial, pero debe conservarse la atribucion a IBM Granite y revisarse las condiciones del modelo base.
+- Repositorio de terceros: la publicacion la mantiene `diarizeapp`, no IBM; para produccion conviene contrastar con los pesos oficiales del modelo base.
+- No se documentan sesgos especificos ni evaluaciones de robustez.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/diarizeapp/granite-speech-5.0-470m-turboctc-onnx
-- Modelo upstream de IBM: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
-- Release QNN para NPU Qualcomm: https://huggingface.co/diarizeapp/granite-speech-5.0-470m-turboctc-onnx-qnn
+- Repositorio ONNX: https://huggingface.co/diarizeapp/granite-speech-5.0-470m-turboctc-onnx
+- Variante QNN para NPU: https://huggingface.co/diarizeapp/granite-speech-5.0-470m-turboctc-onnx-qnn
+- Modelo base de IBM: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
+- Organizacion IBM Granite en Hugging Face: https://huggingface.co/ibm-granite

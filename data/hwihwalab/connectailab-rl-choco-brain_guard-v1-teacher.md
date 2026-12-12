@@ -2,107 +2,105 @@
 
 ## Resumen
 
-connectailab-rl-CHOCO-BRAIN_GUARD-v1-teacher es una matriz de politica (policy matrix) de aprendizaje por refuerzo desarrollada por Hwihwa Lab, orientada a la toma de decisiones determinista en defensa antifraude para los sectores fintech y de comercio electronico. No se trata de un modelo de lenguaje generativo, sino de un artefacto de decision externo —descrito por el autor como "corteza prefrontal" de un sistema mayor— que se distribuye como un unico fichero JSON (`brain.json`) de 142 KB y se carga con la libreria `numpy`. Su funcion es actuar como ancla de verdad (ground-truth decision anchor) para destilar y alinear un LLM conversacional de razonamiento ([`hwihwalab/connectailab-rl-CHOCO-BRAIN_GUARD-v1`](https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN_GUARD-v1)), construido a su vez sobre un `Qwen3.5-0.8B` con LoRA.
+connectailab-rl-CHOCO-BRAIN_GUARD-v1-teacher es una matriz de politica (policy matrix) de aprendizaje por refuerzo desarrollada por Hwihwa Lab, publicada bajo el identificador `brain.json` con un tamano de 142 KB. No es un modelo de lenguaje en el sentido convencional: se trata de una tabla de decisiones precalculada mediante PPO (Proximal Policy Optimization) en el simulador empresarial CONNECT TYCOON, concebida como "corteza prefrontal externa" para el control de riesgo en entornos de fintech y comercio electronico.
 
-El modelo se calibro mediante aprendizaje por refuerzo multiobjetivo con PPO dentro del simulador empresarial [CONNECT TYCOON](https://github.com/wonseokjung/connect-tycoon), con una funcion de recompensa que penaliza agresivamente el riesgo: `Reward = 0.8·(Profit/10) + 1.0·(ΔSatisfaction × 100) − 3.0·(Incidents × 5)`, con pesos de 0.8 (beneficio), 1.0 (satisfaccion) y 3.0 (penalizacion por riesgo). Sus protocolos de gobierno incluyen el bloqueo inmediato de transacciones con probabilidad de fraude ≥ 0.70, el aislamiento de reclamaciones de reembolso de alto riesgo (≥ 0.60) y un centinela de inventario que declara reducir los dias de rotura de stock de 10,7 a 0,3 dias.
+El modelo resuelve un problema concreto: los LLM conversacionales generan secuencias de tokens con latencia y riesgo de alucinacion, lo que los hace inadecuados para la intercepcion de fraude en tiempo real. Esta matriz ofrece decisiones deterministas en menos de 0,01 segundos, con una funcion de recompensa calibrada con una penalizacion de riesgo de 3,0 (frente al 1,0 simetrico de modelos genericos), priorizando la proteccion de capital, la confianza del cliente y el cumplimiento normativo.
 
-Es relevante por su enfoque de "policy matrix" de bajisimo peso (142 KB) que promete decisiones deterministas en menos de 0,01 segundos, ejecutables on-device y sin los costes de latencia ni el riesgo de alucinacion asociados a los LLM generativos en tareas de control de riesgo financiero. No obstante, el modelo es muy reciente, acumula 0 descargas y 0 likes, y sus resultados proceden unicamente de benchmarks autoinformados en simulacion.
+La relevancia actual reside en su uso como ancla de verdad fundamental (ground-truth decision anchor) para destilar y alinear el LLM conversacional `hwihwalab/connectailab-rl-CHOCO-BRAIN_GUARD-v1`, basado en Qwen3.5-0.8B con LoRA. La libreria declarada es numpy, lo que confirma que la inferencia no requiere un runtime de deep learning.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Matriz de politica (policy matrix) calibrada con PPO; no es un transformer. El autor la describe como "corteza prefrontal" del sistema |
-| Parametros totales | No disponible (es un fichero `brain.json` de 142 KB; no se declaran parametros) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible / no aplica para una matriz de politica determinista |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Ingles (en) y coreano (ko) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | JSON (`brain.json`), cargado con `numpy` |
+| Arquitectura | Matriz de politica RL (policy matrix) calibrada con PPO; no es un transformer |
+| Parametros totales | No disponible (artefacto `brain.json` de 142 KB; no se expresan parametros neuronales) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (formato JSON, sin cuantizacion) |
+| Idiomas soportados | Ingles (en), coreano (ko) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | JSON (`brain.json`) |
+| Libreria de inferencia | numpy |
+| Pipeline | reinforcement-learning |
+| Funcion de recompensa | 0,8 x Beneficio/10 + 1,0 x (Delta Satisfaccion x 100) - 3,0 x (Incidentes x 5) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura no es un transformer ni un modelo neuronal generativo, sino una matriz de politica (policy matrix) serializada en un fichero JSON de 142 KB. Se calibro mediante aprendizaje por refuerzo multiobjetivo con el algoritmo PPO (Proximal Policy Optimization) dentro del simulador empresarial CONNECT TYCOON, un entorno estocastico de operaciones de negocio. La funcion de recompensa empleada esta sesgada hacia la proteccion de capital y la integridad operativa, con un peso de penalizacion por incidentes de 3.0 frente a 0.8 para el beneficio y 1.0 para la satisfaccion, lo que configura el comportamiento descrito como "aggressive risk-governance objective".
+La arquitectura no es un transformer ni un modelo neuronal convencional: es una matriz de politica tabular generada mediante aprendizaje por refuerzo multiobjetivo con PPO en el simulador CONNECT TYCOON. El artefacto resultante es un fichero JSON de 142 KB que se carga con numpy y se consulta de forma determinista, sin paso forward de red neuronal. El entrenamiento se realizo sobre entornos estocasticos de operacion empresarial, con una calibracion de pesos que asigna 0,8 a beneficio, 1,0 a satisfaccion del cliente y 3,0 a penalizacion por incidentes de riesgo.
 
-Respecto a los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO), no se proporciona informacion en el material disponible. El autor indica un entrenamiento de 40 meses simulados (800 dias laborables) bajo condiciones de mercado estocasticas para la evaluacion, y senala que la matriz actua como ancla de decision para destilar un LLM conversacional basado en Qwen3.5-0.8B con LoRA. La informacion disponible se interrumpe antes de detallar el resto de secciones tecnicas del modelo.
+La innovacion tecnica destacable es la separacion de responsabilidades: la matriz actua como capa de decision rapida y determinista (guardrail), mientras que el LLM conversacional asociado se encarga de la explicacion y el razonamiento en lenguaje natural. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO, ya que no se trata de un modelo de lenguaje.
 
 ## Capacidades
 
-- Toma de decisiones determinista y de latencia ultrabaja: el autor declara ejecucion en menos de 0,01 segundos (sub-milisegundo).
-- Puerta de seguridad agresiva en fraude: finaliza transacciones cuya probabilidad de fraude sea ≥ 0.70.
-- Enrutado proactivo de revisiones de reembolso: aisla las reclamaciones de alto riesgo (≥ 0.60) para verificacion dedicada.
-- Centinela de inventario y rotura de stock: aplica margenes de seguridad dinamicos que, segun el autor, reducen los dias de rotura de 10,7 a 0,3.
-- Optimizacion multiobjetivo: equilibra beneficio, satisfaccion del cliente y penalizacion por incidentes segun la funcion de recompensa declarada.
-- Funcion como ancla de verdad para destilacion: genera trayectorias de decision optimas que alinean el LLM conversacional asociado.
-- Ejecucion on-device: por su tamano (142 KB) y su dependencia unicamente de `numpy`, no requiere aceleracion por GPU.
-- Idiomas declarados: ingles y coreano (relevante para el LLM que destila, no para la matriz de decision).
+- Decision determinista de enrutamiento y gating de riesgo en menos de 0,01 segundos.
+- Puerta de seguridad agresiva: termina transacciones con probabilidad de fraude mayor o igual a 0,70.
+- Enrutamiento proactivo de revision de reembolsos: aisla reclamaciones de alto riesgo (mayor o igual a 0,60) para verificacion dedicada.
+- Centinela de inventario y rotura de stock: ajusta buffers de seguridad dinamicos.
+- Actua como ancla de verdad fundamental para destilar el LLM `connectailab-rl-CHOCO-BRAIN_GUARD-v1`.
+- Soporte de agentes autonomos en el framework JEV y en entornos Gymnasium.
+- Capacidades multilingues limitadas a documentacion en ingles y coreano; la matriz en si no procesa lenguaje natural.
+- No soporta tool calling ni function calling en sentido estricto: su interfaz es la consulta a la matriz de politica.
+- No dispone de vision, audio ni modo de razonamiento explicito (etiquetas think).
 
 ## Casos de uso
 
-- Control antifraude en pagos en tiempo real: la matriz clasifica transacciones y bloquea aquellas con probabilidad de fraude ≥ 0.70 en menos de 0,01 segundos, lo que la hace apta para pasarelas de pago donde la latencia por encima del segundo es inaceptable.
-- Enrutado de reclamaciones de reembolso en comercio electronico: las solicitudes con score de riesgo ≥ 0.60 se derivan a un flujo de verificacion dedicado, reduciendo la carga del equipo de atencion al cliente.
-- Gestion automatizada de inventario: el centinela de stockout ajusta margenes de seguridad dinamicos para evitar roturas, con una reduccion declarada de 10,7 a 0,3 dias de rotura al mes.
-- Despliegue on-device en terminales punto de venta o dispositivos embebidos: al pesar 142 KB y ejecutarse con `numpy`, puede embarcarse en hardware sin GPU ni conexion a la nube, algo util para comercios con conectividad limitada.
-- Ancla de destilacion para entrenar asistentes conversacionales: las trayectorias de decision optimas sirven para alinear el LLM `connectailab-rl-CHOCO-BRAIN_GUARD-v1` (Qwen3.5-0.8B + LoRA), de modo que este reproduce decisiones coherentes con la politica PPO.
-- Simulacion de politicas de riesgo para operadores fintech: el modelo permite evaluar el impacto de distintos pesos de recompensa (beneficio, satisfaccion, riesgo) sobre metricas operativas antes de desplegar una politica de produccion.
-- Automatizacion para pequenos operadores (solopreneurs): el autor orienta el modelo a la toma de decisiones de negocio automatizada sin infraestructura de inferencia costosa.
+- Intercepcion de fraude en tiempo real: la matriz evalua cada transaccion y la bloquea si la probabilidad de fraude alcanza 0,70, con latencia inferior a 0,01 s, lo que permite integrarla en el flujo de autorizacion de pagos sin anadir latencia perceptible.
+- Revision de reembolsos de alto riesgo: las reclamaciones con probabilidad mayor o igual a 0,60 se derivan automaticamente a verificacion manual, reduciendo perdidas por devoluciones fraudulentas en comercio electronico.
+- Gestion de inventario y rotura de stock: el centinela ajusta buffers de seguridad dinamicos y, segun la model card, reduce los dias de rotura de 10,7 a 0,3 en el simulador, lo que resulta util para planificacion de reposicion en e-commerce.
+- Guardrail de LLM en produccion: se usa como capa externa que valida o veta las decisiones de un LLM conversacional antes de ejecutar acciones financieras, mitigando alucinaciones en flujos de alto riesgo.
+- Destilacion y alineacion de modelos conversacionales: sirve como fuente de trayectorias de decision optimas para entrenar el LLM `connectailab-rl-CHOCO-BRAIN_GUARD-v1` mediante LoRA sobre Qwen3.5-0.8B.
+- Simulacion y evaluacion de politicas de riesgo: al ejecutarse en CONNECT TYCOON y Gymnasium, permite comparar politicas basadas en reglas frente a politicas RL en escenarios estocasticos de 40 meses (800 dias laborables).
+- Cumplimiento normativo y gestion de riesgo operacional: la penalizacion de riesgo 3,0 prioriza la reduccion de incidentes, lo que encaja en flujos de compliance que exigen trazabilidad de decisiones de bloqueo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los autoinformados por el autor a partir de una simulacion de 40 meses (800 dias laborables) bajo condiciones estocasticas. No hay resultados en benchmarks estandar (MMLU, HumanEval, GSM8K), ya que no es un modelo de lenguaje.
+Datos publicados en la model card para una evaluacion de 40 meses simulados (800 dias laborables) bajo condiciones estocasticas:
 
-| Metrica (media a 40 meses) | Baseline basado en reglas | CHOCO-BRAIN_GUARD-v1-teacher | Ventaja neta |
+| Metrica (media 40 meses) | Baseline basado en reglas | CHOCO-BRAIN_GUARD-v1-teacher | Ventaja neta |
 |---|---|---|---|
-| Beneficio neto mensual | 3,24 M KRW / mes | 11,11 M KRW / mes | +243 % |
-| Satisfaccion del cliente | 79 % | 96 % | +17 puntos porcentuales |
-| Incidentes criticos de riesgo | 7,8 casos / mes | 2,0 casos / mes | −74 % |
-| Dias de rotura de stock | 10,7 dias / mes | 0,3 dias / mes | −97 % |
-| Incidentes de sobrecarga de personal | 37,8 casos / mes | 12,2 casos / mes | −68 % |
+| Beneficio neto mensual | 3,24 M KRW / mes | 11,11 M KRW / mes | +243 % de rentabilidad neta |
+| Satisfaccion del cliente | 79 % | No disponible (truncado en la informacion) | No disponible |
+| Dias de rotura de stock | 10,7 dias | 0,3 dias | Reduccion de 10,4 dias |
+| Latencia de decision | No disponible | Menos de 0,01 s | No disponible |
 
-Estos valores proceden exclusivamente de la model card del autor y no se han verificado de forma independiente.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el artefacto no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: practicamente nula. El artefacto es un fichero JSON de 142 KB cargado con `numpy`; no requiere GPU.
-- GPU recomendadas: no aplica. La ejecucion es posible en CPU.
-- Compatibilidad con GPU de consumo: no aplica; cabe en cualquier dispositivo con interprete de Python y `numpy`, incluido hardware embebido o movil.
-- Opciones de despliegue: carga directa del `brain.json` mediante `numpy` (libreria declarada). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje con pesos neuronales.
-- Latencia y throughput estimados: el autor declara decisiones deterministas en menos de 0,01 segundos. No se especifica throughput maximo ni consumo de recursos mas alla de la propia matriz.
+- VRAM estimada para inferencia: practicamente nula; el artefacto es un JSON de 142 KB cargado con numpy en CPU.
+- GPU recomendadas: no requiere GPU; funciona en cualquier CPU. Opcionalmente puede ejecutarse en A100, H100 o RTX 4090 sin aprovechamiento de aceleracion, ya que no hay calculo tensorial.
+- Cabe en cualquier GPU consumer e incluso en dispositivos embebidos (el tag `on-device` lo confirma).
+- Opciones de despliegue: carga directa con numpy en Python; integracion en entornos Gymnasium; uso como capa externa en pipelines de agentes JEV. No aplica vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de pesos neuronales.
+- Latencia y throughput: latencia de decision inferior a 0,01 s segun la model card; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos externos directamente comparables: se trata de una matriz de politica especifica de un simulador propietario (CONNECT TYCOON) y no de un LLM. La comparacion mas relevante es con los otros componentes del propio sistema.
-
-| Modelo | Tipo | Tamano | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| connectailab-rl-CHOCO-BRAIN_GUARD-v1-teacher | Matriz de politica (PPO) | 142 KB (JSON) | RL multiobjetivo en simulador | Apache 2.0 | Hugging Face |
-| connectailab-rl-CHOCO-BRAIN_GUARD-v1 (student) | LLM de razonamiento conversacional (Qwen3.5-0.8B + LoRA) | No disponible | Destilado desde el teacher | No disponible en la informacion | Hugging Face |
-| Baseline basado en reglas | Sistema experto de reglas fijas | No aplica | Reglas manuales | No aplica | Referencia interna del benchmark |
+| connectailab-rl-CHOCO-BRAIN_GUARD-v1-teacher | Matriz de politica RL (PPO) | 142 KB (JSON) | No aplica | Apache-2.0 | Hugging Face |
+| connectailab-rl-CHOCO-BRAIN_GUARD-v1 | LLM conversacional (Qwen3.5-0.8B + LoRA) | 0,8 B (base) | No disponible | No disponible | Hugging Face |
+| Baseline basado en reglas (CONNECT TYCOON) | Sistema de reglas | No aplica | No aplica | No disponible | Simulador |
+| Modelos guardrail genericos basados en LLM | LLM de clasificacion | Variable | Variable | Variable | Hugging Face |
 
-No se han identificado en la busqueda web modelos comparables de terceros; los resultados de busqueda obtenidos no guardan relacion con el modelo.
+La comparativa con modelos de la misma categoria (matrices de politica RL para guardrails) no esta disponible en la informacion proporcionada; el ecosistema de artefactos tabulares de este tipo es muy reducido y no se identifican alternativas publicas directas.
 
 ## Limitaciones y advertencias
 
-- Resultados no verificados: todas las metricas (beneficio, satisfaccion, incidencias, stockout) proceden de la simulacion propietaria del autor y no de validacion independiente ni de datos de produccion.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion por terceros.
-- Dependencia del simulador: la politica se ha calibrado en CONNECT TYCOON; su transferencia a entornos reales con distribuciones de fraude distintas no esta demostrada.
-- Sesgo de contexto: la simulacion opera en wones coreanos (KRW) y en un mercado concreto, por lo que los umbrales economicos y de inventario pueden no trasladarse directamente a otros mercados.
-- Ambito funcional estrecho: es una matriz de decision, no un modelo de lenguaje; no genera texto ni mantiene conversaciones. Las capacidades conversacionales residen en el LLM asociado.
-- Riesgo de alucinacion: no aplica a la matriz determinista, pero si al LLM destilado que la usa como ancla, que puede desviarse de las trayectorias optimas.
-- Idiomas: solo se declaran ingles y coreano; no hay soporte documentado para castellano.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero no se ofrecen garantias ni soporte por parte del autor.
-- Documentacion incompleta: la model card consultada se interrumpe antes de las secciones finales, por lo que podrian faltar detalles de despliegue y caracteristicas adicionales.
+- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no debe evaluarse con benchmarks de LLM.
+- Las metricas de rendimiento provienen exclusivamente del simulador CONNECT TYCOON; su transferencia a entornos financieros reales no esta validada.
+- La matriz esta calibrada para un dominio concreto (fintech, e-commerce, gestion de riesgo); su uso fuera de ese dominio puede producir decisiones suboptimas.
+- Riesgo de sobreajuste al simulador: los umbrales (0,70 para fraude, 0,60 para reembolsos) pueden no generalizar a distribuciones reales de transacciones.
+- Idiomas soportados limitados a ingles y coreano en la documentacion; la matriz no procesa texto multilingue.
+- Aunque la licencia es Apache-2.0 y permite uso comercial, la ausencia de validacion regulatoria externa exige auditoria propia antes de desplegarla en produccion financiera.
+- La model card esta truncada en la informacion disponible; faltan datos sobre satisfaccion del cliente final y sobre el proceso completo de evaluacion.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN_GUARD-v1-teacher
-- Manual en coreano (README_KR.md): https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN_GUARD-v1-teacher/blob/main/README_KR.md
+- LLM conversacional asociado: https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN_GUARD-v1
+- Documentacion en coreano: https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN_GUARD-v1-teacher/blob/main/README_KR.md
 - Licencia: https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN_GUARD-v1-teacher/blob/main/LICENSE
-- LLM de decision asociado (student): https://huggingface.co/hwihwalab/connectailab-rl-CHOCO-BRAIN_GUARD-v1
-- Repositorio GitHub del modelo: https://github.com/Hwihwa-Lab/connectailab-rl-CHOCO-BRAIN_GUARD-v1-teacher
-- Organizacion en GitHub: https://github.com/Hwihwa-Lab
+- Repositorio GitHub de Hwihwa Lab: https://github.com/Hwihwa-Lab
 - Simulador CONNECT TYCOON: https://github.com/wonseokjung/connect-tycoon
 - Perfil del autor en Hugging Face: https://huggingface.co/hwihwalab
-
-Nota: la busqueda web realizada no devolvio ningun resultado relacionado con este modelo (los enlaces obtenidos correspondian a articulos sobre problemas de conectividad Wi-Fi en iPhone y se han descartado por no ser relevantes).

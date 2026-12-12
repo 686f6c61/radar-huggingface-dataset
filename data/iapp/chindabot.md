@@ -2,105 +2,91 @@
 
 ## Resumen
 
-ChindaBot es una aplicación de escritorio para ejecutar modelos de lenguaje de forma local, publicada por iApp Technology (Tailandia) bajo el identificador `iapp/chindabot` en Hugging Face. No se trata de un modelo de lenguaje en sí, sino de un cliente de inferencia local que distribuye binarios e instaladores para macOS (Apple silicon), Windows (x64 y Arm64) y Linux (arm64), junto con un catálogo de modelos GGUF recomendados que el usuario descarga desde la propia aplicación. El instalador pesa entre 9 y 38 MB y no incluye pesos de modelo; la aplicación lee la memoria disponible del equipo y sugiere qué fichero GGUF encaja, se ejecuta parcialmente en CPU o resulta demasiado grande.
+ChindaBot es una aplicación de escritorio de IA local desarrollada por iApp Technology (Tailandia) que combina un cliente de chat, una biblioteca de modelos y un conjunto de herramientas de agente. El repositorio de Hugging Face `iapp/chindabot` (5,7 GB) aloja los artefactos distribuibles de la aplicación, no un modelo de pesos único: la propia model card indica que el instalador (21–50 MB, AppImage de 101 MB) no incluye ningún modelo y que la aplicación recomienda uno para descargar en el primer arranque. La inferencia se ejecuta íntegramente en el equipo del usuario mediante llama.cpp y pesos en formato GGUF.
 
-El objetivo declarado es ofrecer una experiencia de chat con IA en tailandés que funcione íntegramente en el equipo del usuario, sin que el texto salga del ordenador. La aplicación se apoya en el runtime de llama.cpp para la inferencia y permite seleccionar modelos de la familia OpenThai (4B, 27B, legal 30B-A3B) o de terceros como NVIDIA Nemotron 3.5 Bolt 74B-A9B, además de buscar cualquier GGUF alojado en Hugging Face. También contempla la instalación sin conexión copiando ficheros desde una carpeta local o unidad USB, con verificación SHA-256.
+El proyecto está orientado al idioma tailandés y al inglés (etiquetas `th`, `en`) y se posiciona como una alternativa de privacidad: las conversaciones no se envían a ningún servidor salvo las consultas de las herramientas web, los datos entregados a herramientas de iApp o, cuando el equipo no puede ejecutar un modelo, los mensajes que responde OpenThai en la nube de iApp (indicado bajo la respuesta). La versión documentada en la model card es la 1.9.12, con historial de cambios desde la 1.1.4.
 
-La relevancia actual del proyecto reside en su enfoque de privacidad por diseño y en la curaduría de modelos para hardware modesto, incluyendo equipos con GPU de 4 a 12 GB y plataformas Arm (RTX Spark, DGX Spark, Mac con memoria unificada). La información pública disponible sobre el repositorio es escasa: no se especifican parámetros, contexto ni benchmarks del propio producto, y la licencia no aparece indicada en la model card.
+La relevancia actual del proyecto reside en su enfoque de "IA local con agentes": galería de servidores MCP, modo desarrollador con acceso a carpetas de proyecto, control por voz, gestión de archivos locales y soporte de documentos PDF, Word y Excel como base de conocimiento. No se trata, por tanto, de un modelo fundacional nuevo, sino de una plataforma de inferencia y orquestación de agentes sobre modelos GGUF de terceros y propios.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicación de escritorio cliente de inferencia local sobre llama.cpp (no es un modelo de lenguaje) |
-| Parámetros totales | no disponible (la aplicación no incluye pesos; los modelos sugeridos van de 4B a 74B-A9B) |
-| Parámetros activos | no disponible (el modelo MoE sugerido, Nemotron 3.5 Bolt 74B-A9B, declara 9B activos en su nombre) |
-| Longitud de contexto | no disponible (depende del modelo GGUF seleccionado) |
-| Tipos de cuantización | GGUF (la aplicación descarga ficheros GGUF; los niveles concretos dependen de cada modelo del catálogo) |
-| Idiomas soportados | tailandés (th), inglés (en) |
+| Arquitectura | no disponible (la aplicación ejecuta modelos GGUF de terceros mediante llama.cpp; no se especifica la arquitectura de los pesos subyacentes) |
+| Parametros totales | no disponible (el repositorio contiene la aplicación, no un modelo único; se menciona OpenThai 2.1 Bolt 74B-A9B como modelo descargable de 22,8 GB) |
+| Parametros activos | no disponible (OpenThai 2.1 Bolt 74B-A9B sugiere una arquitectura MoE con ~9B activos, según la nomenclatura, pero no se confirma en la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones compatibles con llama.cpp; niveles concretos no disponibles) |
+| Idiomas soportados | tailandés (th) e inglés (en) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (runtime llama.cpp); instaladores `.dmg`, `.zip`, `.deb` y `.AppImage` |
+| Formato de pesos | GGUF (ejecución vía llama.cpp); el repositorio contiene instaladores de la aplicación (AppImage y otros) |
 
 ## Arquitectura y entrenamiento
 
-ChindaBot no es un modelo entrenado, sino una aplicación de escritorio que actúa como front-end de chat y gestor de modelos. La inferencia se delega en llama.cpp, cuyo archivo de runtime la aplicación descarga o copia junto con los pesos GGUF. La aplicación incorpora un catálogo (`recommended.json`) con modelos preseleccionados y una heurística que evalúa la memoria del sistema (solo CPU, VRAM de la GPU, memoria que la GPU toma del sistema en RTX Spark o memoria unificada en Mac) para clasificar cada fichero como "encaja", "se ejecuta parcialmente en CPU" o "demasiado grande". La instalación offline copia los ficheros desde una carpeta o USB y verifica su SHA-256 contra `SHA256SUMS`.
+No se dispone de información sobre la arquitectura de un modelo fundacional propio: ChindaBot es una aplicación de escritorio que actúa como front-end y orquestador sobre modelos GGUF ejecutados localmente con llama.cpp. La model card no documenta tokens de entrenamiento, composición del dataset ni procesos de RLHF o DPO, porque el repositorio no contiene un modelo entrenado por iApp con esos detalles publicados.
 
-No se dispone de información sobre datos de entrenamiento, proceso de alineación (RLHF/DPO) ni innovaciones de arquitectura propias, porque el repositorio no contiene pesos ni documentación técnica de un modelo base. Los modelos que la aplicación recomienda pertenecen a la familia OpenThai de iApp (OpenThai Chinda 4B basado en Qwen3, OpenThai2.0 27B basado en Qwen3.8, OpenThai2.0 Legal 30B-A3B basado en Nemotron 3 Nano) y a NVIDIA (Nemotron 3.5 Bolt 74B-A9B); sus arquitecturas y entrenamientos se documentan en sus respectivas model cards, no en esta.
+Las innovaciones técnicas documentadas son de producto y de integración, no de arquitectura de red neuronal: galería de servidores MCP con servicios preconfigurados (iApp Ley Tailandesa, iApp Idioma Tailandés, Microsoft Learn, Hugging Face, DeepWiki, Context7 y Zapier para Gmail y Google Sheets), modo desarrollador con un agente que lee y modifica código de una carpeta de proyecto y ejecuta comandos previa autorización, gestión de archivos locales con confirmación antes de borrar y uso de la papelera del sistema, conversaciones incógnito mantenidas solo en memoria, base de conocimiento por bot a partir de PDF, Word y Excel, entrada y salida de voz con ONNX Runtime (paquete de Microsoft en PyPI), reconocimiento de texto tailandés en imágenes y normalización de años entre calendario budista (พ.ศ.) y gregoriano (ค.ศ.).
 
 ## Capacidades
 
-- Chat local de texto con modelos GGUF descargados desde la propia aplicación o desde Hugging Face.
-- Selección asistida de modelo según la memoria del equipo, con etiquetas de compatibilidad ("recomendado para este equipo", "parcial en CPU", "demasiado grande").
-- Descarga e instalación de modelos con verificación de integridad mediante SHA-256.
-- Funcionamiento sin conexión: instalación desde carpeta local o USB y chat sin red una vez descargado el modelo.
-- Búsqueda de modelos GGUF de terceros en Hugging Face desde la interfaz.
-- Soporte de modelos con capacidad de lectura de imágenes (OpenThai2.0 27B y Nemotron 3.5 Bolt 74B-A9B se anuncian como "lee imágenes").
-- Interfaz bilingüe tailandés/inglés y orientación al mercado tailandés, incluyendo un modelo específico para trabajo legal tailandés.
-- La versión completa de ChindaBot (instalable aparte, hoy solo en RTX Spark con Windows on Arm) añade herramientas, búsqueda web, lectura de documentos y voz en tailandés; la versión ligera no incluye estas funciones.
-- No se documentan en esta ficha capacidades de tool calling, agentes multi-paso ni modo de razonamiento propios de la aplicación; dependerán del modelo GGUF cargado.
+- Chat multi-turno con modelos locales en tailandés e inglés, con conversación que no sale del equipo salvo las excepciones indicadas en la model card.
+- Biblioteca de modelos que recomienda qué modelo se ajusta al hardware del usuario y permite descargarlo desde la propia aplicación.
+- Tool calling y uso de agentes mediante servidores MCP: integración con Microsoft Learn, Hugging Face, DeepWiki, Context7, Zapier (Gmail y Google Sheets) y servicios propios de iApp.
+- Modo desarrollador: un agente lee, modifica y ejecuta código de una carpeta de proyecto cuando el usuario lo autoriza.
+- Gestión de archivos en local: creación de carpetas, escritura, copia y movimiento de archivos; borrado con listado previo y confirmación.
+- Base de conocimiento por bot a partir de documentos PDF, Word y Excel.
+- Generación y edición de imágenes a partir de fotos del usuario, con soporte de texto tailandés sobre la imagen.
+- Voz: control del ordenador por comandos de voz y respuestas habladas si el sistema dispone de voz en tailandés.
+- Exportación de conversaciones a Word y guardado de respuestas.
+- Conversaciones incógnito (Ctrl+Shift+N / ⌘⇧N) que solo residen en memoria.
+- Fallback a OpenThai en la nube de iApp cuando el equipo no puede ejecutar un modelo, con aviso explícito bajo la respuesta.
+- Monitor de recursos de la máquina: memoria de los modelos, medidores y prueba de velocidad en una sola página.
 
 ## Casos de uso
 
-- Asistencia conversacional en tailandés con privacidad estricta: despachos, clínicas u oficinas donde el texto no puede salir del equipo; el modelo se ejecuta localmente y la aplicación no requiere conexión tras la descarga.
-- Equipos sin GPU o con GPU de 4 a 12 GB: la aplicación recomienda OpenThai Chinda 4B (2,3 GB), que cabe en portátiles convencionales y permite prototipar asistentes en tailandés sin infraestructura de servidor.
-- Trabajo legal en tailandés: el catálogo incluye OpenThai2.0 Legal 30B-A3B (23 GB), pensado para consultas sobre normativa tailandesa en estaciones con 24 GB de VRAM o Mac de 32 GB o más.
-- Despliegue en estaciones Arm: instaladores para Windows on Arm (RTX Spark), Linux arm64 (DGX Spark) y macOS Apple silicon permiten usar el mismo cliente en flotas heterogéneas de escritorio.
-- Entornos aislados o con red restringida: la instalación desde USB con verificación SHA-256 facilita poner en marcha el chat en máquinas sin acceso a Internet.
-- Evaluación rápida de modelos GGUF: la búsqueda integrada en Hugging Face y las etiquetas de compatibilidad de memoria permiten comparar modelos (4B, 27B, 30B-A3B, 74B-A9B) en el mismo equipo sin montar un stack de inferencia manualmente.
-- Digitalización de documentos con modelos multimodales: usando OpenThai2.0 27B o Nemotron 3.5 Bolt 74B-A9B, que leen imágenes, se pueden consultar capturas o páginas escaneadas dentro del chat local (la aplicación no incluye OCR dedicado; iApp publica OpenThai2.0-OCR como modelo aparte que la versión ligera no ejecuta).
+- Asistencia jurídica y administrativa en tailandés: con la herramienta MCP de iApp Ley Tailandesa, el bot puede consultar normativa local desde el propio escritorio, sin enviar la conversación completa a la nube y consumiendo créditos IC de la cuenta de iApp.
+- Atención al ciudadano o soporte interno en organismos tailandeses: el despliegue local con modelos GGUF permite cumplir requisitos de residencia del dato, ya que las conversaciones no se transmiten salvo las consultas explícitas a herramientas web.
+- Desarrollo de software asistido: el modo desarrollador permite a un agente leer y modificar el código de una carpeta de proyecto y ejecutar comandos con autorización, útil para refactorizaciones guiadas o tareas repetitivas en el repositorio local.
+- Automatización de correo y hojas de cálculo: mediante la integración MCP con Zapier para Gmail y Google Sheets, el bot puede redactar correos o actualizar hojas usando el token del propio usuario, guardado en el equipo.
+- Gestión documental interna: la carga de PDF, Word y Excel como conocimiento del bot permite consultar manuales, contratos o catálogos locales sin subirlos a servicios externos.
+- Accesibilidad y manos libres: el control por voz del ordenador y las respuestas habladas en tailandés permiten operar la aplicación en escenarios donde el usuario no puede usar teclado o ratón.
+- Investigación y formación con documentación técnica: las integraciones con Microsoft Learn, Hugging Face, DeepWiki y Context7 permiten al bot consultar documentación actualizada invocando el servicio por su nombre en la pregunta.
+- Equipos con hardware limitado: cuando el equipo no puede ejecutar un modelo local, la aplicación deriva la respuesta a OpenThai en la nube y lo indica bajo la respuesta, lo que mantiene la continuidad del servicio.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
+La model card menciona una prueba de velocidad integrada en el monitor de recursos de la máquina, pero no publica cifras de latencia ni de throughput.
+
 ## Requisitos de hardware
 
-- La aplicación no incluye pesos; el requisito de VRAM depende del modelo GGUF elegido.
-- Guía de la propia aplicación por memoria del equipo:
-  - Sin GPU o GPU de 4 a 12 GB: OpenThai Chinda 4B, 2,3 GB.
-  - GPU de 24 GB, RTX Spark o Mac con 32 GB o más: OpenThai2.0 27B, 16 GB (multimodal).
-  - RTX Spark, Mac con 48 GB o más o DGX Spark: NVIDIA Nemotron 3.5 Bolt 74B-A9B, 22 GB (multimodal).
-  - Trabajo legal tailandés: OpenThai2.0 Legal 30B-A3B, 23 GB.
-- Plataformas soportadas: macOS Apple silicon (M1 o superior), Windows x64 (Intel/AMD), Windows on Arm (RTX Spark) y Linux arm64 (DGX Spark), en formato `.deb` o AppImage.
-- Runtime de inferencia: llama.cpp (la aplicación descarga su archivo de runtime o lo copia desde una carpeta local).
-- Opciones de despliegue: únicamente la aplicación de escritorio ChindaBot; no se documentan integraciones con vLLM, TGI, Ollama ni servidores compatibles con OpenAI.
-- Latencia y throughput: no disponibles.
+- El instalador ocupa entre 21 y 50 MB (AppImage de 101 MB) y no incluye modelos; el espacio en disco necesario depende del modelo GGUF descargado. El repositorio completo ocupa 5,7 GB.
+- El modelo OpenThai 2.1 Bolt 74B-A9B se distribuye en un archivo de 22,8 GB y se indica para RTX Spark, lo que sugiere requisitos de VRAM en el entorno de 24 GB para esa variante.
+- Al ejecutarse sobre llama.cpp, la VRAM necesaria depende del modelo y de la cuantización elegidos; la aplicación ofrece una biblioteca que recomienda el modelo adecuado según el hardware detectado.
+- No se especifican GPU recomendadas, modelos de consumer GPU compatibles, ni cifras de latencia o throughput en la información disponible.
+- Opciones de despliegue: la aplicación de escritorio con llama.cpp es el mecanismo documentado; no se mencionan vLLM, TGI, Ollama ni otros servidores de inferencia.
+- Requiere iniciar sesión con una cuenta de iapp.co.th para su uso.
 
 ## Comparativa con modelos similares
 
-| Producto | Tipo | Modelos incluidos | Plataformas | Licencia | Notas |
-|---|---|---|---|---|---|
-| ChindaBot (iapp/chindabot) | Cliente de escritorio con catálogo GGUF | No incluye pesos; sugiere OpenThai 4B/27B/30B-A3B y Nemotron 74B-A9B | macOS arm64, Windows x64/arm64, Linux arm64 | no disponible | Enfoque en tailandés y privacidad local; instalación offline por USB |
-| Ollama | Runtime y cliente CLI/API de modelos GGUF | Catálogo amplio de modelos abiertos | macOS, Linux, Windows | MIT (software) | Sin curaduría específica para tailandés ni etiquetado por memoria del equipo |
-| LM Studio | Cliente de escritorio GUI | Catálogo amplio de GGUF y MLX | macOS, Windows, Linux | Propietaria (freeware) | Interfaz gráfica similar; no orientada al mercado tailandés |
-| llama.cpp | Runtime de inferencia | Cualquier GGUF | Multiplataforma | MIT | Base técnica sobre la que se apoya ChindaBot; requiere configuración manual |
-
-No se dispone de datos de rendimiento comparativos entre estas herramientas en la información proporcionada.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de pesos que permitan una comparación rigurosa con otros modelos. Como referencia de categoría, ChindaBot compite con otros entornos de escritorio para IA local basados en llama.cpp (por ejemplo, LM Studio u Ollama con interfaz gráfica), pero no se dispone de datos verificables en esta ficha para establecer una comparación numérica.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no aporta pesos, tokenizador ni arquitectura propios; cualquier evaluación de calidad debe hacerse sobre el modelo GGUF cargado.
-- La licencia no está indicada en la model card, por lo que no puede confirmarse el uso comercial de los instaladores ni de la aplicación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y los instaladores de Windows no están firmados digitalmente (provocan advertencia de SmartScreen); el de macOS está firmado pero no notarizado, lo que obliga a autorizar la apertura manualmente en Ajustes del sistema.
-- La versión ligera no ejecuta los modelos de voz y OCR de iApp (ASR, OCR-Markdown, OCR-Text), que se distribuyen por separado.
-- La funcionalidad de agentes, herramientas, búsqueda web y voz en tailandés solo está disponible en la versión completa, hoy limitada a RTX Spark con Windows on Arm.
-- El soporte lingüístico declarado se limita a tailandés e inglés; el rendimiento en otros idiomas dependerá del modelo GGUF elegido y no está documentado.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; son atribuibles a los modelos subyacentes, no a la aplicación.
-- La búsqueda web realizada no devolvió documentación técnica de iApp Technology ni de ChindaBot; los resultados corresponden a la International Association of Privacy Professionals (IAPP), una organización sin relación con este proyecto.
+- La licencia no está disponible en la información proporcionada; no puede confirmarse si el uso comercial está permitido. Es imprescindible verificarla antes de un despliegue en producción.
+- El repositorio no contiene un modelo con pesos propios documentados; el rendimiento real dependerá del modelo GGUF que el usuario descargue, no de ChindaBot en sí.
+- Los idiomas soportados declarados son tailandés e inglés; no se garantiza un comportamiento adecuado en castellano u otros idiomas.
+- Riesgo de alucinación inherente a los modelos de lenguaje subyacentes; la model card no documenta evaluaciones de fiabilidad ni tasas de error.
+- No se documentan sesgos conocidos, pero al estar orientado a Tailandia y entrenado sobre modelos de terceros, pueden aparecer sesgos culturales y lingüísticos no evaluados.
+- Privacidad condicionada: aunque la conversación no se envía a la nube, las consultas de las herramientas web, los datos entregados a herramientas de iApp y las respuestas de OpenThai en la nube (cuando el equipo no puede ejecutar un modelo) sí salen del dispositivo. El modo "preguntar primero" desactiva estas salidas, pero debe configurarse explícitamente.
+- El uso requiere una cuenta de iapp.co.th y, para las herramientas propias de iApp, créditos IC; esto introduce una dependencia de terceros y un coste operativo.
+- El acceso a carpetas de proyecto y la ejecución de comandos en modo desarrollador implican riesgos de seguridad si se autorizan sin revisión; el borrado de archivos usa la papelera y pide confirmación, pero conviene auditar los permisos concedidos.
+- La longitud de contexto no está documentada, por lo que no puede garantizarse el manejo de conversaciones o documentos extensos.
+- No se han publicado benchmarks que permitan estimar la calidad del sistema frente a alternativas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/iapp/chindabot
-- Instalador macOS arm64: https://huggingface.co/iapp/chindabot/resolve/main/ChindaBot-mac-arm64.dmg
-- Instalador Windows arm64: https://huggingface.co/iapp/chindabot/resolve/main/ChindaBot-windows-arm64.zip
-- Instalador Windows x64: https://huggingface.co/iapp/chindabot/resolve/main/ChindaBot-windows-x64.zip
-- Paquete Linux arm64 (.deb): https://huggingface.co/iapp/chindabot/resolve/main/ChindaBot-linux-arm64.deb
-- AppImage Linux arm64: https://huggingface.co/iapp/chindabot/resolve/main/ChindaBot-linux-arm64.AppImage
-- Script de instalación macOS: https://huggingface.co/iapp/chindabot/resolve/main/install.sh
-- Modelo recomendado OpenThai Chinda 4B (GGUF): https://huggingface.co/iapp/openthai-chinda-v1.0-qwen3-4b-gguf
-- Modelo recomendado OpenThai2.0 27B (GGUF): https://huggingface.co/iapp/openthai2.0-qwen3.8-27b-GGUF
-- Modelo recomendado OpenThai2.0 Legal 30B-A3B (GGUF): https://huggingface.co/iapp/openthai2.0-legal-thaillm-nemotron-3-nano-30b-a3b-GGUF
-- Modelo recomendado NVIDIA Nemotron 3.5 Bolt 74B-A9B (GGUF): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF
-- OpenThai2.0-ASR-Streaming: https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming
-- OpenThai2.0-OCR-Markdown: https://huggingface.co/iapp/OpenThai2.0-OCR-Markdown
-- OpenThai2.0-OCR-Text: https://huggingface.co/iapp/OpenThai2.0-OCR-Text
+- Sitio de iApp Technology (cuenta y servicios): https://iapp.co.th
+- No se han encontrado en la información proporcionada enlaces a papers, blogs técnicos, repositorios de código o demos adicionales.

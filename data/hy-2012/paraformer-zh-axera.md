@@ -2,85 +2,114 @@
 
 ## Resumen
 
-El modelo `HY-2012/paraformer-zh.AXERA` es un artefacto publicado en Hugging Face por el usuario HY-2012 bajo licencia MIT. El nombre sugiere que se trata de una variante del modelo Paraformer en su configuracion para chino (`zh`), un reconocedor de voz automatico (ASR) no autorregresivo desarrollado originalmente por el equipo FunASR del Instituto de Investigacion de Inteligencia Artificial de Alibaba. El sufijo `AXERA` apunta a una posible adaptacion o empaquetado orientado a hardware de inferencia AXERA, aunque la model card no lo confirma.
+Paraformer-zh.AXERA es una conversión optimizada del modelo de reconocimiento automático del habla (ASR) Paraformer-zh de FunASR, adaptada para ejecutarse sobre las NPU de los chips AX650N y AX8860 de AXERA. El modelo original, desarrollado por el equipo de FunASR (Alibaba DAMO Academy), es un transformer no autorregresivo con predictor de longitud variable que resuelve la transcripción de voz a texto en chino y inglés con baja latencia. Esta versión portada por HY-2012 compila el modelo a formato axmodel para inferencia en hardware embebido con NPU dedicada.
 
-La model card asociada es practicamente vacia: unicamente declara la licencia MIT, sin descripcion, sin especificaciones tecnicas, sin datos de entrenamiento ni ejemplos de uso. El repositorio registra cero descargas y cero likes en la fecha de consulta, y no declara pipeline ni idiomas soportados en los metadatos.
+La relevancia de esta ficha radica en que permite desplegar ASR de calidad producción en dispositivos de borde (edge) sin GPU, con tasas de tiempo real (RTF) de 0,023 en modo no fluido y 0,066 en modo fluido con bloques de 600 ms. El modelo tiene aproximadamente 0,22 mil millones de parámetros y ofrece dos modos de inferencia: no fluido (hasta 18 segundos por segmento) y fluido (streaming por bloques de 600 ms).
 
-Dado que la informacion publicada por el autor es minima, esta ficha se apoya en las caracteristicas conocidas de la familia Paraformer para contextualizar el modelo, marcando explicitamente como "no disponible" cualquier dato que no pueda confirmarse en la informacion proporcionada. Se recomienda precaucion antes de usar este artefacto en produccion.
+La conversión incluye binarios C++ y SDK Python, scripts de conversión ONNX a axmodel mediante Pulsar2, y artefactos de calibración con voz real. Está publicada bajo licencia Apache 2.0 y el repositorio ocupa 1,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la model card; por el nombre, familia Paraformer (ASR no autorregresivo tipo CIF + predictor) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible en metadatos; el sufijo `zh` sugiere chino |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer no autorregresivo (Paraformer) con predictor de longitud; exportado a axmodel para NPU AXERA |
+| Parametros totales | ~0,22B (220 millones, segun model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo ASR, no de texto; segmentos no fluidos de hasta 18 s, streaming por bloques de 600 ms) |
+| Tipos de cuantizacion | No disponible (compilado a axmodel para NPU; calibracion con voz real) |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | axmodel (artefactos para NPU AX650N / AX8860); modelos ONNX de origen para conversion |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura concreta de este artefacto en la model card. El nombre remite a Paraformer, un modelo de reconocimiento de voz no autorregresivo que emplea un mecanismo de prediccion de longitud continua (CIF) para alinear secuencias acusticas con tokens de texto y un decodificador paralelo, lo que reduce la latencia frente a los enfoques autorregresivos clasicos. Sin embargo, no es posible confirmar que este repositorio contenga esa arquitectura ni en que variante.
+El modelo base es Paraformer-zh de FunASR, un transformer no autorregregresivo para ASR que emplea un predictor de longitud variable para estimar la duracion de cada token y un mecanismo de decodificacion paralela que evita la generacion secuencial token a token. Esta version AXERA no reentrena el modelo: parte de los pesos de `funasr/paraformer-zh` (no fluido) y `funasr/paraformer-zh-streaming` (fluido), los exporta a ONNX y los compila a axmodel mediante Pulsar2 para las NPU AX650N (tres nucleos NPU3) y AX8860 (cuatro nucleos NPU4).
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de horas de audio, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste fino, destilacion o cuantizacion. El sufijo `AXERA` podria indicar una conversion a un formato de inferencia especifico para aceleradores AXERA, pero esta hipotesis no esta respaldada por la model card.
+La innovacion tecnica principal es la adaptacion a hardware embebido con calibracion de cuantizacion usando voz real, manteniendo una similitud de coseno del encoder de 0,9896 (AX650N) y 0,9892 (AX8860) respecto al modelo FP32, con SNR entre 16,6 y 30,7 dB. El pipeline no fluido usa tres grafos y el fluido cinco subgrafos de encoder mas un decoder. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre el uso de RLHF/DPO en la model card proporcionada.
 
 ## Capacidades
 
-- Reconocimiento de voz automatico (ASR): capacidad inferida del nombre del modelo, no confirmada por el autor.
-- Transcripcion de audio en chino: inferida del sufijo `zh`, sin confirmacion documental.
-- Generacion de texto, razonamiento, codigo o matematicas: no disponible; no hay indicios de que sea un modelo de lenguaje.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el audio seria plausible por la familia del modelo, pero no esta documentado.
+- Reconocimiento automatico del habla (ASR) en chino e ingles.
+- Modo no fluido: transcripcion de segmentos de audio de hasta 18 segundos.
+- Modo fluido (streaming): procesamiento por bloques de 600 ms con primer token calculado en 0,06 s.
+- Inferencia en NPU AX650N (NPU3) y AX8860 (NPU4).
+- SDK Python (`asr_ax` + `run_asr.py` / `run_stream.py`) y binarios C++ (`paraformer_ax650` / `paraformer_ax8860`).
+- Modelo de puntuacion (标点模型) referenciado en la model card para post-procesado de texto.
+- No soporta tool calling, function calling, agentes ni vision: es exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripcion de reuniones en chino: si el artefacto funciona como un Paraformer estandar, podria convertir audio de reuniones en texto con baja latencia, aunque la ausencia de documentacion obliga a validarlo antes.
-- Subtitulado automatico de video: un ASR no autorregresivo como Paraformer es adecuado para generar subtitulos en tiempo casi real, pero la falta de especificaciones impide garantizar el rendimiento.
-- Dictado por voz en aplicaciones de escritorio: la licencia MIT facilitaria la integracion en productos propietarios, previa verificacion del funcionamiento real del artefacto.
-- Analitica de centros de llamadas: transcripcion masiva de grabaciones para extraer metricas, condicionada a que el modelo supere una prueba de calidad.
-- Indexacion y busqueda de contenido audiovisual: convertir audio en texto para alimentar motores de busqueda internos, con la misma cautela sobre validacion.
-- Prototipos de asistentes de voz: uso en entornos de investigacion donde la licencia permisiva y el coste cero son prioritarios, asumiendo el riesgo de que el repositorio este incompleto.
+- Transcripcion de reuniones en dispositivos de borde: el modo no fluido permite transcribir segmentos de hasta 18 s en una NPU AX650N con RTF de 0,023, adecuado para grabar y procesar audio localmente sin enviar datos a la nube.
+- Subtitulado en tiempo real: el modo fluido con bloques de 600 ms y primer token en 0,06 s permite generar subtitulos con latencia baja en dispositivos como M4N-Dock o AI Pyramid.
+- Asistentes de voz embebidos: la integracion C++/Python y el bajo consumo de la NPU permiten incorporar ASR en dispositivos IoT o industriales con restricciones termicas y energeticas.
+- Transcripcion de llamadas de atencion al cliente: el modelo procesa audio chino/ingles con CER de 2,34 % (no fluido) en test50, util para generar registros automaticos en centros de contacto.
+- Accesibilidad para personas con discapacidad auditiva: el streaming de baja latencia facilita subtitulos en vivo en entornos presenciales sin infraestructura cloud.
+- Procesamiento por lotes en el borde: los scripts `run_ax650.sh` y `run_ax8860.sh` permiten evaluar directorios completos de audio (`--eval --eval-dir samples`), util para pipelines de transcripcion masiva en campo.
+- Kioscos y terminales de voz: el binario C++ y la NPU dedicada permiten desplegar reconocimiento de comandos y dictado en terminales sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | AX650N NPU3 | AX8860 NPU4 |
+|---|---:|---:|
+| CER no fluido (test50) | 2,34 % | 2,47 % |
+| CER fluido C++ (test50) | 3,35 % | 3,58 % |
+| CER fluido Python SDK | 3,50 % | 3,72 % |
+| RTF no fluido | 0,023 | 0,014 |
+| RTF fluido | 0,066 | 0,054 |
+| Primer token fluido (calculo) | 0,06 s | 0,06 s |
+| Similitud coseno encoder (9 audios) | 0,9896 | 0,9892 |
+| SNR encoder (9 audios) | 16,8–30,4 dB | 16,6–30,7 dB |
+| Texto identico a FP32 (no fluido) | 48/50 | 47/50 |
+
+Comparativa de implementaciones en modo fluido (CER test50, primer token, RTF):
+
+| Implementacion | CER | Primer token | RTF |
+|---|---:|---:|---:|
+| C++ (AX650N / AX8860) | 3,35 % / 3,58 % | 0,06 s | 0,066 / 0,054 |
+| Python SDK | 3,50 % / 3,72 % | 0,31 / 0,13 s | 0,257 / 0,094 |
+| PyTorch FP32 | 3,39 % | — | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano real del modelo, que no se declara.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; si se confirma la familia Paraformer, seria habitual usar FunASR o sherpa-onnx, pero no hay confirmacion en este repositorio.
-- Latencia y throughput estimados: no disponible.
+- NPU requerida: AX650N (NPU3, tres nucleos) o AX8860 (NPU4, cuatro nucleos). No se ejecuta en GPU convencional sin reconversion.
+- Plataformas soportadas: M4N-Dock (爱芯派 Pro), AI Pyramid, M.2 Accelerator Card y placa DEMO AX8860.
+- VRAM estimada: no aplica; el modelo usa memoria unificada de la NPU del SoC. Tamano del repo: 1,0 GB (incluye modelos, binarios, muestras y runtime).
+- No cabe en GPU consumer porque no es un formato GPU; requiere el hardware AXERA indicado.
+- Despliegue: binarios C++ (`bin/paraformer_ax650`, `bin/paraformer_ax8860`) o SDK Python con `axengine` (AX650 lo incluye de fabrica; AX8860 requiere `bash setup.sh` para instalar `runtime/ax8860/`).
+- Conversion: scripts en `model_convert/` con exportacion ONNX, calibracion con voz real y configuracion Pulsar2.
+- Latencia y throughput: RTF no fluido 0,023/0,014 y fluido 0,066/0,054; primer token fluido 0,06 s (calculo) en C++.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / modo | Idiomas | Licencia | Hardware |
 |---|---|---|---|---|---|
-| HY-2012/paraformer-zh.AXERA | no disponible | no disponible | no disponible | MIT | Hugging Face, sin descargas |
-| Paraformer-zh (FunASR, Alibaba) | ~220M (variante grande, referencia de la familia) | no aplica (audio) | no disponible en esta ficha | MIT | Hugging Face / ModelScope |
-| Whisper large-v3 (OpenAI) | ~1550M | 30 s de audio por ventana | benchmarks publicos en la model card oficial | MIT | Hugging Face / OpenAI |
-| Wav2Vec2 (Meta) | ~95M-317M segun variante | no aplica (audio) | benchmarks publicos en la model card oficial | MIT / Apache-2.0 segun variante | Hugging Face |
+| Paraformer-zh.AXERA | ~0,22B | No fluido (≤18 s) + fluido 600 ms | zh, en | Apache 2.0 | NPU AX650N / AX8860 |
+| funasr/paraformer-zh (original) | ~0,22B | No fluido | zh, en | Apache 2.0 (segun upstream) | GPU/CPU PyTorch |
+| funasr/paraformer-zh-streaming (original) | ~0,22B | Fluido | zh, en | Apache 2.0 (segun upstream) | GPU/CPU PyTorch |
+| Whisper (referencia general) | Variable (tiny a large) | No fluido | Multilingue | MIT | GPU/CPU |
 
-Nota: los datos de los modelos comparables corresponden a sus fichas oficiales; los de este repositorio no estan disponibles.
+La comparativa se limita a los modelos upstream citados en la model card; no se dispone de datos de benchmarks de terceros en la informacion proporcionada para comparar CER con Whisper u otros ASR.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripcion, ejemplos ni especificaciones; es imposible verificar que el artefacto sea funcional.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- El autor no declara pipeline ni idiomas en los metadatos, lo que dificulta la integracion automatica en herramientas como transformers.
-- Riesgo de sesgos y de alucinacion: no evaluable sin datos de entrenamiento ni pruebas.
-- Uso comercial: la licencia MIT lo permite, pero la ausencia de documentacion traslada todo el riesgo de calidad al integrador.
-- Posible incompatibilidad con el ecosistema estandar si el sufijo `AXERA` implica un formato propietario no documentado.
-- No se debe asumir que reproduce el rendimiento de los Paraformer oficiales de FunASR.
+- Solo soporta chino e ingles; no se ha validado para otros idiomas.
+- El modo no fluido limita cada segmento a 18 segundos; el fluido usa bloques de 600 ms y puede acumular errores en audio muy largo.
+- El CER fluido (3,35–3,72 %) es superior al no fluido (2,34–2,47 %); para maxima precision debe usarse el modo no fluido.
+- Dependencia de hardware AXERA: no es portable a GPU sin reconversion a traves de Pulsar2.
+- La cuantizacion a axmodel introduce divergencias menores: 48/50 y 47/50 textos identicos a FP32 en no fluido.
+- No se han publicado datos sobre sesgos, alucinacion o robustez ante ruido en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia de los modelos upstream (`funasr/paraformer-zh`) y de las dependencias de runtime (`axengine`).
+- El repositorio tiene pocas descargas (21) y 0 likes; madurez y soporte comunitario limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HY-2012/paraformer-zh.AXERA
-- Repositorio FunASR (referencia de la familia Paraformer): https://github.com/modelscope/FunASR
-- Paper Paraformer (arXiv): https://arxiv.org/abs/2206.08317
+- GitHub (codigo, scripts de conversion, C++): https://github.com/ZY-2012/paraformer-zh.AXERA
+- Modelo upstream no fluido: https://huggingface.co/funasr/paraformer-zh
+- Modelo upstream fluido: https://huggingface.co/funasr/paraformer-zh-streaming
+- AXERA Platform: https://github.com/AXERA-TECH
+- Pulsar2 (conversion ONNX a axmodel): https://pulsar2-docs.readthedocs.io/en/latest/pulsar2/introduction.html
+- axengine (pyaxengine releases): https://github.com/AXERA-TECH/pyaxengine/releases/latest
+- M4N-Dock: https://wiki.sipeed.com/hardware/zh/maixIV/m4ndock/m4ndock.html
+- AI Pyramid: https://docs.m5stack.com/zh_CN/ai_hardware/AI_Pyramid-Pro
+- M.2 Accelerator Card: https://docs.m5stack.com/zh_CN/ai_hardware/LLM-8850_Card

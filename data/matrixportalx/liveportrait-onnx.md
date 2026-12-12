@@ -2,98 +2,93 @@
 
 ## Resumen
 
-LivePortrait-onnx es un espejo de artefactos ONNX del sistema LivePortrait (Kuaishou/KlingTeam, licencia MIT), un framework de animación y reenactment de retratos faciales. No es un modelo de lenguaje: el repositorio empaqueta cuatro redes independientes que, encadenadas, permiten transferir la expresión y el movimiento de un vídeo o secuencia de conductor sobre una fotografía estática de un rostro. En concreto incluye el extractor de características de apariencia, el extractor de movimiento, la red de stitching (fusión de la cara generada con el resto del fotograma) y el generador warping+SPADE, que sintetiza la imagen final.
+LivePortrait-onnx es un espejo de los pesos ONNX del sistema LivePortrait, un modelo de animacion facial desarrollado originalmente por Kuaishou (KlingTeam) bajo licencia MIT. El repositorio, publicado por el usuario matrixportalx, empaqueta los cuatro componentes necesarios para la transferencia de expresiones faciales: extractor de caracteristicas de apariencia, extractor de movimiento, red de costura (stitching) y generador warping+SPADE. No se trata de un modelo de lenguaje, sino de un pipeline de vision por computador para edicion y animacion de rostros a partir de una imagen de referencia y una senal de movimiento.
 
-El repositorio lo publica el usuario matrixportalx como espejo de la conversión de warmshao/FasterLivePortrait (revisión `eb937f4bec71`), con el objetivo declarado de que las aplicaciones Rüya y Esin sigan teniendo acceso a los ficheros aunque los repositorios de origen se eliminen o se oculten. Según la model card, esos mismos ONNX se ejecutan con ONNX Runtime sobre CPU de teléfono para la función de edición de expresión facial de la app.
+La conversion a ONNX proviene de warmshao/FasterLivePortrait (tambien MIT) y esta pensada para ejecutarse en CPU mediante ONNX Runtime, con el objetivo declarado de alimentar la funcion de edicion de expresiones faciales de las aplicaciones moviles Rüya y Esin. El repositorio actua como espejo de respaldo para que esas aplicaciones sigan accediendo a los ficheros aunque los repositorios de origen desaparezcan o se privaticen.
 
-Su relevancia es fundamentalmente práctica: ofrece un pipeline de animación facial ligero y portable en formato ONNX, con 0,5 GB de repositorio, lo que facilita el despliegue en dispositivos sin GPU dedicada. Ahora bien, no hay información publicada sobre arquitectura interna detallada, número de parámetros, datos de entrenamiento ni resultados de benchmarks, y el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+El interes actual del artefacto es practico: ofrece un conjunto de pesos ONNX listos para desplegar en inferencia local (incluido movil y Snapdragon, segun las etiquetas), sin dependencia de frameworks de entrenamiento. El tamano del repositorio es de 1,6 GB y todos los ficheros se mantienen sin modificaciones respecto a la fuente citada, salvo la variante de warping_spade.onnx que usa GridSample estandar en lugar de la version que requiere un plugin de TensorRT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | conjunto de cuatro redes para animación de retrato: extractor de características de apariencia, extractor de movimiento, red de stitching y generador warping+SPADE (detalle de backbones no disponible) |
+| Arquitectura | Pipeline de redes neuronales para animacion facial (extractor de apariencia, extractor de movimiento, red de stitching y generador warping+SPADE) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; la entrada es imagen y fotogramas de conducción) |
-| Tipos de cuantizacion | no disponible; los artefactos publicados son ONNX y no se indica precisión (fp32/fp16) ni variantes cuantizadas |
-| Idiomas soportados | no disponible (la tarea es independiente del idioma; la model card está redactada en turco) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos ONNX; las etiquetas mencionan GGUF, pero no se detalla esquema de cuantizacion) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`.onnx`); el repo lleva las etiquetas `gguf` y `stable-diffusion.cpp`, pero no se listan ficheros en esos formatos |
-| Tamano del repositorio | 0,5 GB |
-| Ficheros incluidos | `appearance_feature_extractor.onnx`, `motion_extractor.onnx`, `stitching.onnx`, `warping_spade.onnx`, `KAYNAK-README.md` |
-| Runtime previsto | ONNX Runtime (CPU de móvil según la model card) |
-| Resolucion de entrada | no disponible |
-| Pipeline de Hugging Face | no disponible |
+| Formato de pesos | ONNX (ficheros .onnx); etiquetas del repo incluyen gguf y stable-diffusion.cpp |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo: es una conversión y espejo de pesos ya existentes. La cadena de inferencia que describen los nombres de los ficheros es la clásica de LivePortrait: un extractor de apariencia que codifica la identidad y textura del retrato de origen; un extractor de movimiento que estima los parámetros de movimiento (puntos clave implícitos y transformaciones) del sujeto conductor; un módulo de warping que deforma las características de apariencia según ese movimiento; y un generador con bloques SPADE que renderiza la imagen final. La red de stitching se encarga de recomponer la región facial generada con el resto del fotograma para evitar costuras visibles.
+El pipeline sigue el diseno de LivePortrait: un extractor de caracteristicas de apariencia codifica la identidad de la imagen fuente, un extractor de movimiento estima parametros de expresion y pose a partir de un video o imagen de conduccion, una red de stitching fusiona la informacion de apariencia y movimiento, y un generador warping+SPADE deforma y sintetiza la imagen final con la expresion transferida. La variante distribuida en este repositorio usa GridSample estandar en warping_spade.onnx, lo que evita depender de plugins especificos de TensorRT y facilita la ejecucion en ONNX Runtime sobre CPU.
 
-La model card indica que la conversión procede de warmshao/FasterLivePortrait (MIT) y que `warping_spade.onnx` es la variante que usa `GridSample` estándar, no la versión `-fix` que requiere un plugin de TensorRT. No se especifican tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones de decodificación; esos datos corresponden al proyecto original de Kuaishou/KlingTeam y no están disponibles en la información proporcionada. Tampoco se documenta si los ONNX se exportaron en fp32 o fp16, ni con qué versión de opset.
+No se dispone de informacion sobre el numero de tokens, la composicion del dataset de entrenamiento ni sobre si hubo etapas de RLHF o DPO; estos datos corresponden al modelo original de Kuaishou y no se detallan en la model card del espejo. La model card indica que los ficheros no fueron modificados respecto a la conversion de warmshao/FasterLivePortrait, por lo que las innovaciones tecnicas son las del LivePortrait original y la conversion a ONNX, no las de este repositorio.
 
 ## Capacidades
 
-- Transferencia de expresión facial: reproduce la mímica de un vídeo o secuencia de conducción sobre una imagen estática de un rostro.
-- Reenactment de retratos: anima fotografías manteniendo la identidad del sujeto de origen.
-- Edición de expresión sobre imagen fija, que es el uso declarado en la app Rüya ("Yüz İfadesi").
-- Composición con stitching: integra la cara generada en el fotograma completo en lugar de devolver un recorte aislado.
-- Ejecución en CPU mediante ONNX Runtime, sin requerir GPU.
-- Portabilidad de runtime: al ser ONNX, puede ejecutarse en distintos backends compatibles (no verificado en este repo más allá de ONNX Runtime).
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multilingües, de código, matemáticas, visión general o audio; su dominio es exclusivamente el rostro humano.
+- Transferencia de expresiones faciales desde una imagen o video de conduccion a una imagen fuente.
+- Animacion de retratos: generacion de movimientos faciales a partir de senales de movimiento estimadas.
+- Extraccion de caracteristicas de apariencia para preservar la identidad del rostro fuente.
+- Extraccion de parametros de movimiento (expresion y pose) para conduccion.
+- Fusion de apariencia y movimiento mediante red de stitching.
+- Sintesis de imagen final con warping y SPADE.
+- Ejecucion en CPU mediante ONNX Runtime, segun la model card.
+- Orientado a despliegue movil (etiqueta snapdragon).
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no aplica.
+- Modo thinking, vision general o audio: no disponible; la vision se limita a rostros.
 
 ## Casos de uso
 
-- Edición de expresión en apps móviles de fotografía: el pipeline ONNX se ejecuta en CPU de teléfono con ONNX Runtime, de modo que la app puede ofrecer sonrisas, parpadeos o gestos sobre un selfi sin enviar la imagen a un servidor.
-- Animación de avatares para VTubing o videollamada: usar el extractor de movimiento sobre la cámara del usuario y el generador para renderizar un avatar o un retrato fijo, con la ventaja de que el coste de cómputo se mantiene en el dispositivo.
-- Reenactment para doblaje y localización de vídeo: transferir la mímica de un actor a un retrato para generar versiones dobladas manteniendo la expresividad, aprovechando que el modelo separa apariencia y movimiento.
-- Prototipado de pipelines ONNX en edge: validar cadenas de cuatro modelos ONNX encadenados en dispositivos Snapdragon (etiqueta del repo) antes de invertir en optimizaciones específicas de NPU.
-- Generación de contenido para redes sociales y marketing: producir variaciones de expresión de un retrato aprobado por el retratado para campañas, con revisión humana previa a publicación.
-- Pruebas de privacidad on-device: escenario en el que el procesado biométrico debe permanecer local por requisitos de RGPD, ya que el modelo no necesita conectividad.
-- Integración en aplicaciones de mensajería como filtro o reacción animada, siempre que la latencia del pipeline completo sobre CPU resulte aceptable (no hay cifras publicadas).
+- Edicion de expresiones faciales en aplicaciones moviles: la model card indica que la funcion "Yüz Ifadesi" de la app Rüya ejecuta estos pesos en CPU del telefono con ONNX Runtime, lo que permite retocar la expresion de un retrato sin enviar la imagen a un servidor.
+- Animacion de avatares en tiempo real en dispositivos de gama media: al usar GridSample estandar y ONNX Runtime, el pipeline puede correr en CPU sin GPU dedicada, adecuado para apps de mensajeria con avatares animados.
+- Transferencia de movimiento facial para doblaje o reenactment: a partir de un video de conduccion se pueden trasladar gestos y expresiones a un retrato fijo, util en produccion de video divulgativo o corporativo.
+- Prototipado rapido de efectos de retoque fotografico: los cuatro modelos ONNX permiten montar un pipeline de prueba en Python con onnxruntime sin necesidad de entrenar ni convertir pesos.
+- Despliegue en entornos sin acceso a GPU: al estar en ONNX y disenado para CPU, encaja en servidores modestos o en el propio dispositivo del usuario, reduciendo costes de inferencia.
+- Respaldo de dependencias en produccion: al ser un espejo de los ficheros de warmshao/FasterLivePortrait, sirve como fuente estable para pipelines que necesitan los pesos aunque el repositorio original cambie o se retire.
+- Investigacion en animacion facial: permite reproducir el pipeline LivePortrait en entornos ONNX para experimentar con variantes de stitching o warping.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de calidad de reconstrucción, identidad, latencia ni throughput, y el repositorio no referencia ningún paper o evaluación asociada a esta conversión concreta.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia de orden de magnitud, el repositorio completo ocupa 0,5 GB, por lo que los pesos en fp32 caben holgadamente en cualquier GPU consumer actual; el pico de memoria real depende de la resolución de trabajo y del número de fotogramas, datos no publicados.
-- GPU recomendadas: no disponibles. El caso de uso declarado es CPU de móvil con ONNX Runtime, no GPU.
-- Cabe en GPU consumer: sí con alta probabilidad, dado el tamaño del repo, aunque no hay requisitos oficiales publicados.
-- Opciones de despliegue: ONNX Runtime (incluida la variante móvil) es la vía documentada. Las etiquetas `gguf` y `stable-diffusion.cpp` del repo sugieren otros entornos previstos, pero no se incluyen ficheros en esos formatos. TensorRT solo sería aplicable con la variante `-fix` del generador, que este repositorio explícitamente no incluye.
-- Latencia y throughput estimados: no disponibles. La model card solo afirma que la inferencia se ejecuta en CPU de teléfono, sin cifras.
+- VRAM estimada: no disponible; el pipeline esta pensado para ejecucion en CPU con ONNX Runtime, por lo que no requiere VRAM dedicada en el escenario declarado.
+- GPU recomendadas: no disponible; la model card no cita GPU concretas. Al ser ONNX, podria acelerarse con CUDA o TensorRT, pero no se documenta.
+- Compatibilidad con GPU de consumo: no confirmada; el enfasis esta en CPU y en dispositivos moviles con Snapdragon.
+- Opciones de despliegue: ONNX Runtime (CPU y potencialmente GPU), con soporte declarado para movil; las etiquetas mencionan stable-diffusion.cpp y GGUF, aunque la model card no detalla ese flujo.
+- Latencia y throughput: no disponible.
+- Espacio en disco: el repositorio ocupa 1,6 GB, lo que da una cota superior del espacio necesario para los pesos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato de pesos | Licencia | Enfoque de despliegue | Disponibilidad |
-|---|---|---|---|---|
-| matrixportalx/LivePortrait-onnx (este repo) | ONNX | MIT | ONNX Runtime en CPU de móvil | espejo, 0 descargas y 0 likes |
-| warmshao/FasterLivePortrait | ONNX y variantes TensorRT | MIT segun la model card | ONNX Runtime y TensorRT | repositorio de origen de la conversion (revision `eb937f4bec71`) |
-| LivePortrait (Kuaishou/KlingTeam) | PyTorch | MIT segun la model card | CUDA/GPU | proyecto original, no enlazado en la model card |
-| Variante `warping_spade-fix` con plugin TensorRT de GridSample | no disponible | no disponible | TensorRT | no incluida en este repositorio |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LivePortrait-onnx (este repo) | no disponible | no aplica | Animacion facial ONNX para CPU | MIT | Hugging Face (espejo) |
+| LivePortrait original (Kuaishou/KlingTeam) | no disponible | no aplica | Animacion facial en PyTorch | MIT | Repositorio oficial |
+| warmshao/FasterLivePortrait | no disponible | no aplica | Conversion ONNX de LivePortrait | MIT | Hugging Face |
+| Otros modelos de reenactment facial | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-No se dispone de datos de parámetros, contexto ni rendimiento de las alternativas en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+La comparativa se limita a variantes del mismo linaje, ya que no se dispone de datos de rendimiento ni de parametros de alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un espejo, no un proyecto mantenido: no hay garantía de actualizaciones, versionado ni soporte, y su función declarada es servir de respaldo a dos aplicaciones concretas.
-- Sin validación comunitaria: 0 descargas y 0 likes, sin issues ni discusiones que permitan contrastar el comportamiento real de los ficheros.
-- Metadatos incompletos: no consta pipeline, no consta idioma, y las etiquetas `gguf` y `stable-diffusion.cpp` no se corresponden con los ficheros listados, lo que puede inducir a error al buscar artefactos.
-- Sin documentación de precisión ni opset: la compatibilidad con versiones concretas de ONNX Runtime no está garantizada.
-- El generador no es la variante `-fix`, por lo que no funcionará con el plugin TensorRT de GridSample; quien necesite esa ruta debe acudir al repositorio de origen.
-- Riesgo alto de uso indebido: la tecnología de reenactment facial permite suplantación visual y deepfakes; requiere consentimiento explícito del retratado y trazabilidad en producción.
-- Datos biométricos: el tratamiento de rostros entra en el ámbito del RGPD; el procesado local ayuda, pero no exime de base jurídica ni de evaluación de impacto.
-- No apto para tareas de lenguaje, razonamiento, código o agentes; cualquier expectativa en ese sentido es un error de categoría.
-- Licencia MIT para estos ficheros, pero conviene verificar los términos del proyecto LivePortrait original antes de un uso comercial a gran escala.
-- Sin métricas de calidad: no hay forma de estimar de antemano el error de identidad o los artefactos en perfiles extremos, gafas, barba densa u oclusiones.
+- No es un modelo de lenguaje: no genera texto, codigo ni mantiene conversaciones; cualquier uso en ese sentido es invalido.
+- La model card no documenta sesgos, tasas de alucinacion ni evaluaciones de calidad; no hay garantias de fidelidad en la transferencia de expresiones.
+- El repositorio es un espejo sin modificaciones; los fallos o limitaciones del pipeline original se heredan sin correccion.
+- La licencia MIT permite uso comercial, pero conviene verificar la procedencia de los pesos originales de Kuaishou y de la conversion de warmshao antes de desplegar en produccion.
+- El uso de imagenes de rostros plantea riesgos de privacidad y consentimiento; no se documentan salvaguardas en la model card.
+- La etiqueta GGUF y la referencia a stable-diffusion.cpp no se explican en la model card; no hay confirmacion de que existan pesos en ese formato dentro del repositorio.
+- No se especifican requisitos minimos de CPU, memoria RAM ni latencia, por lo que el rendimiento en movil debe medirse empiricamente.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/matrixportalx/LivePortrait-onnx
-- Origen de la conversión (warmshao/FasterLivePortrait): https://huggingface.co/warmshao/FasterLivePortrait
-- Perfil del autor: https://huggingface.co/matrixportalx
-- Proyecto original LivePortrait (Kuaishou/KlingTeam): https://github.com/KwaiVGI/LivePortrait (no enlazado en la model card; referencia del proyecto del que proceden los pesos)
-- Página del proyecto original: https://liveportrait.github.io (no enlazada en la model card)
+- Fuente de la conversion: https://huggingface.co/warmshao/FasterLivePortrait
+- Perfil del autor del espejo: https://huggingface.co/matrixportalx

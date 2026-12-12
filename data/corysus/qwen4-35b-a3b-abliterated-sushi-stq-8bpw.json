@@ -26,8 +26,8 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 34,
+  "likes": 1,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": 40395090579,
   "parameters_human": "40.40B",
@@ -47,5 +47,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "corysus/Qwen4-35B-A3B-abliterated-Sushi-STQ-2.25bpw",
+      "url": "https://abliteration.org/models/corysus/Qwen4-35B-A3B-abliterated-Sushi-STQ-2.25bpw",
+      "snippet": "2 days ago · Qwen4-35B-A3B-abliterated-Sushi-STQ-2.25bpw by corysus. Method: M1 or M10 Undetermined."
+    },
+    {
+      "title": "Xylolabs/Qwen4-35B-A3B-Sushi-STQ-3bpw · Hugging Face",
+      "url": "https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Sushi-STQ-3bpw",
+      "snippet": "6 days ago · Efficient model architecture design: Built on a hybrid of linear attention and sparse attention, the Qwen4 architecture …Read more"
+    },
+    {
+      "title": "beamster/Qwen4-35B-A3B-Sushi-STQ-8bpw · Hugging Face",
+      "url": "https://huggingface.co/beamster/Qwen4-35B-A3B-Sushi-STQ-8bpw",
+      "snippet": "6 days ago · Machine learning model with 39B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Qwen 4 Uncensored API: Qwen4-35B-A3B Abliterated - GitHub",
+      "url": "https://github.com/Oathbreaker-AI/qwen4-35b-a3b-abliterated",
+      "snippet": "6 days ago · Qwen4-35B-A3B is the Qwen team's open-weight mixture-of-experts model, released on 4 December 2026 under …Read more"
+    },
+    {
+      "title": "Stock vs abliterated Qwen4-35B-A3B: 57% of authorized security …",
+      "url": "https://joshuawarren.com/blog/qwen4-35b-stock-vs-abliterated/",
+      "snippet": "Qwen4-35B-A3B is a Mixture-of-Experts model. It holds 35 billion parameters, but only about 3 billion of them do work on each token …Read more"
+    }
+  ]
 }

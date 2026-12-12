@@ -2,90 +2,91 @@
 
 ## Resumen
 
-`drinnird/parakeet-tdt-0.6b-v3-sm8850-v81-fp16` es un artefacto de pesos publicado en Hugging Face por el usuario drinnird el 4 de octubre de 2026. La model card del repositorio esta practicamente vacia: unicamente contiene la declaracion de licencia `cc-by-4.0`, sin documentacion tecnica, sin pipeline declarado, sin idiomas indicados y sin resultados de evaluacion. El repositorio acumula 0 descargas y 0 likes, por lo que no existe validacion alguna por parte de la comunidad.
+Parakeet TDT 0.6B v3 (SM8850, FP16) es un despliegue específico de dispositivo del modelo de reconocimiento automático del habla NVIDIA Parakeet TDT 0.6B v3, adaptado por el usuario drinnird para ejecutarse en la NPU Hexagon HTP V81 del SoC Qualcomm SM8850 (plataforma del Samsung Galaxy S26, mercado estadounidense). No es un checkpoint generalista de PyTorch, NeMo u ONNX: es un paquete compilado con QNN para un target de hardware concreto (arm64-v8a) con contextos neuronales en FP16.
 
-El identificador del modelo permite deducir su proposito probable, aunque ninguna de estas deducciones esta confirmada por el autor. El segmento `parakeet-tdt-0.6b-v3` remite a la familia Parakeet TDT de NVIDIA, modelos de reconocimiento automatico del habla (ASR) de aproximadamente 600 millones de parametros basados en arquitectura FastConformer con decodificador TDT (Token-and-Duration Transducer). El segmento `sm8850` coincide con el nombre de plataforma de Qualcomm asociado al Snapdragon 8 Elite Gen 5, y `v81`/`fp16` sugieren una exportacion en precision media destinada a la NPU Hexagon de dicha plataforma, presumiblemente mediante el stack QNN/QAIRT de Qualcomm.
+El modelo subyacente es un FastConformer con decodificador TDT (Token-and-Duration Transducer) de aproximadamente 600 millones de parámetros, entrenado por NVIDIA para transcripción multilingüe en 25 idiomas europeos con detección automática de idioma. Esta conversión conserva las capacidades del modelo original pero las empaqueta para inferencia local offline en Android mediante ONNX Runtime con el QNN Execution Provider.
 
-Por tanto, lo mas plausible es que se trate de un artefacto de conversion y despliegue en dispositivo, no de un modelo entrenado desde cero ni de una nueva generacion de la familia. Su relevancia actual es limitada mientras no exista model card, pesos verificables ni resultados publicados: sin esa informacion no es posible confirmar ni la arquitectura, ni el dominio de tarea, ni la fidelidad numerica de la conversion.
+La relevancia práctica es que permite transcripción de voz completamente offline en un teléfono de gama alta, sin enviar audio a la nube, con integración en la aplicación WhisperRecorder v6.4. El autor advierte explícitamente de que no se han publicado benchmarks de precisión, latencia, consumo o temperatura para este port, y de que la validación se limita al hardware objetivo declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. El identificador remite a FastConformer-TDT, pero la model card no lo confirma |
-| Parametros totales | No disponible. El sufijo `0.6b` del nombre sugiere unos 600 millones, sin confirmacion del autor |
-| Parametros activos | No aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | No disponible. En tareas ASR la magnitud relevante es la duracion de audio, no la ventana de tokens |
-| Tipos de cuantizacion | No disponible. El sufijo `fp16` sugiere pesos en precision media, sin confirmar |
-| Idiomas soportados | No disponible |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | No disponible. El nombre no especifica contenedor (safetensors, GGUF, ONNX, QNN, etc.) |
+| Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer) |
+| Parametros totales | 0,6 mil millones (aprox., heredado de NVIDIA Parakeet TDT 0.6B v3) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como ventana de texto; audio procesado en ventanas de 40 s con 2 s de solapamiento en la app |
+| Tipos de cuantizacion | FP16 (contextos neuronales compilados en FP16); no se documentan otras |
+| Idiomas soportados | 25 idiomas europeos: bg, hr, cs, da, nl, en, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, es, sv, ru, uk |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | Paquete QNN/Hexagon HTP V81 con contextos neuronales compilados; no es safetensors ni GGUF |
+| Target de hardware | Qualcomm SM8850, HTP V81, arm64-v8a |
+| Runtime | ONNX Runtime 1.27.0, QNN Execution Provider 2.6.0, QNN runtime 2.50.0 |
+| Tamano del repositorio | 1,3 GB |
+| Entrada de audio | PCM mono, 16 kHz |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no aporta informacion sobre arquitectura, composicion del dataset, numero de tokens de audio procesados en entrenamiento, ni sobre si hubo etapas de ajuste fino con RLHF, DPO o similares. Tampoco se documenta si el modelo parte de un checkpoint preentrenado de terceros o si el artefacto solo contiene pesos ya convertidos.
+La arquitectura del modelo base es FastConformer, una variante de Conformer con downsampling agresivo en el encoder que reduce el coste computacional manteniendo calidad de transcripción, combinada con un decodificador TDT. El decodificador TDT predice conjuntamente tokens y duraciones, lo que permite emitir varios tokens por paso y mejora la eficiencia frente a un CTC o un transducer clásico. Esta conversión no reentrena el modelo: parte del checkpoint nvidia/parakeet-tdt-0.6b-v3 y compila los grafos neuronales para el HTP V81 de Qualcomm.
 
-Lo unico inferible es lo que sugiere el propio identificador: una base de tipo FastConformer-TDT con decodificador Token-and-Duration Transducer, un esquema que predice de forma conjunta el token y su duracion para acelerar la decodificacion no autorregresiva, y un proceso posterior de exportacion a FP16 orientado a la NPU Hexagon de la plataforma SM8850. Ninguna de estas afirmaciones esta respaldada por documentacion en el repositorio.
+Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no se documentan en esta model card y se remiten a la model card del modelo original de NVIDIA. La innovación técnica de esta ficha es de despliegue, no de entrenamiento: sesiones NPU persistentes y precalentadas, proceso NPU aislado, transferencia de audio por memoria compartida de solo lectura, solapamiento de preprocesado con inferencia y un contexto de decodificador enlazado cuando está disponible. El decodificador TDT se validó contra la referencia fijada de Transformers con 237 pasos de controlador en el flujo de referencia registrado.
 
 ## Capacidades
 
-No hay informacion confirmada sobre capacidades. Bajo la hipotesis de que el artefacto corresponda a una conversion de un modelo ASR de la familia Parakeet TDT, cabria esperar:
-
-- Transcripcion de voz a texto en streaming o por lotes, condicionada a la confirmacion de que se trata de un modelo ASR.
-- Generacion de marcas de tiempo a nivel de palabra o de segmento, habitual en decodificadores TDT, sin confirmar en este repositorio.
-- Procesamiento en dispositivo mediante la NPU Hexagon, si la exportacion SM8850/v81 es correcta.
-- Soporte multilingue: no disponible.
-- Tool calling, function calling, razonamiento multi-paso, vision, audio generativo o modo de razonamiento explicito: no aplica o no disponible, dado que no se trata de un modelo de lenguaje generativo segun la evidencia disponible.
+- Reconocimiento automático del habla offline una vez instalado el paquete; la red solo se necesita para la descarga inicial.
+- Detección automática de idioma y transcripción en 25 idiomas europeos (capacidad heredada del modelo upstream; no se publican precisiones por idioma para este port).
+- Puntuación y capitalización heredadas del modelo fuente, con calidad variable según grabación e idioma.
+- Procesamiento de grabaciones largas mediante transcripción por trozos de 40 s con 2 s de solapamiento y eliminación de duplicados en los límites.
+- Gestión de progreso, cancelación cooperativa y guardado de transcripciones en el flujo normal de la aplicación.
+- Descarga y reparación de paquetes basada en manifiesto con verificación de tamaño y SHA-256.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-Los siguientes escenarios son condicionales: solo tienen sentido si el artefacto es efectivamente una exportacion utilizable de un modelo ASR y si el runtime de destino (QNN, ONNX Runtime u otro) puede cargar los pesos. No estan respaldados por documentacion del autor.
-
-- Transcripcion en dispositivo en telefonos con Snapdragon 8 Elite Gen 5: el sufijo `sm8850` apunta a este SoC, de modo que el caso natural es ejecutar ASR local sin enviar audio a la nube, con la ventaja de privacidad y de latencia que ello implica.
-- Subtitulado automatico de video: si el modelo emite marcas de tiempo, podria integrarse en un pipeline de postproduccion para generar subtitulos en bruto que despues se revisan manualmente.
-- Dictado por voz en aplicaciones de notas: al residir en el propio dispositivo, el dictado funcionaria sin conexion y sin cuotas de API.
-- Actas de reuniones: transcripcion de audio largo dividido en segmentos, con posterior resumen mediante un modelo de lenguaje independiente.
-- Accesibilidad para personas con discapacidad auditiva: conversion en tiempo real de conversaciones presenciales a texto en pantalla.
-- Indexacion y busqueda de archivos de audio: transcripcion masiva de un archivo historico para permitir busqueda por texto completo sobre el contenido hablado.
-- Analisis de llamadas de atencion al cliente: transcripcion de grabaciones para su clasificacion y analisis posterior, sujeto a las obligaciones legales de tratamiento de datos y a la licencia del modelo base.
+- Transcripción de reuniones y notas de voz en el dispositivo: la app procesa audio mono a 16 kHz en ventanas de 40 s con solapamiento, de modo que una reunión de una hora se transcribe por trozos sin cargar todo el audio en la NPU a la vez.
+- Dictado offline en movilidad: al ejecutarse localmente tras la instalación, funciona en aviones, zonas rurales o entornos con conectividad restringida, sin enviar audio a servicios externos.
+- Aplicaciones de privacidad estricta: la inferencia ocurre en la NPU del teléfono mediante un proceso `:npu` aislado y memoria compartida de solo lectura, lo que reduce la exposición de datos de voz a terceros.
+- Subtitulado y actas multilingües: la detección automática de idioma y el soporte de 25 idiomas europeos permiten transcribir contenido en varios idiomas sin seleccionar el idioma manualmente, útil en entornos educativos o de investigación.
+- Integración en flujos de accesibilidad: transcripción de conversaciones en tiempo casi real para personas con dificultades auditivas, aprovechando sesiones NPU precalentadas para reducir la latencia por ventana.
+- Procesamiento por lotes de archivos de audio en el dispositivo: la app decodifica y remuestrea a PCM, divide en ventanas y guarda transcripciones mediante su flujo habitual, adecuado para periodistas o investigadores que recopilan entrevistas en campo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de WER, MMLU, HumanEval, GSM8K ni de ninguna otra metrica, y no se dispone de cifras de latencia ni de throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se suministran benchmarks de precisión, latencia, consumo energético ni temperatura en Android para este paquete, y advierte de que no deben interpretarse las cifras de throughput o duración máxima del modelo upstream en GPU/NeMo como medidas de este port a NPU.
 
 ## Requisitos de hardware
 
-Todas las estimaciones siguientes son calculos derivados del supuesto de 600 millones de parametros en FP16 y no estan confirmadas por el autor.
-
-- VRAM estimada para inferencia: en torno a 1,2 GB solo para los pesos (600 M x 2 bytes), mas el overhead del runtime, lo que situa el consumo total probable entre 1,5 GB y 2,5 GB.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de memoria puede alojar un modelo de este tamano; no se requiere A100 ni H100. Para despliegue en servidor con lotes grandes, una RTX 4090 o una L4 serian suficientes.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna (RTX 3060 en adelante) e incluso en iGPU con memoria unificada.
-- Plataforma objetivo declarada por el nombre: NPU Hexagon de Qualcomm SM8850 (Snapdragon 8 Elite Gen 5), lo que implica despliegue movil mediante Qualcomm AI Hub, QNN o ONNX Runtime con el execution provider de QNN. No confirmado.
-- Opciones de despliegue: no disponibles. vLLM, TGI y llama.cpp no son aplicables a un modelo de reconocimiento de voz de este tipo.
-- Latencia y throughput: no disponible.
+- Hardware objetivo: Qualcomm SM8850 con Hexagon HTP V81, arm64-v8a (plataforma del Samsung Galaxy S26, mercado estadounidense). No se valida ni se anuncia compatibilidad con otras generaciones de Snapdragon o HTP.
+- VRAM: no aplica; la inferencia se ejecuta en la NPU del SoC, no en una GPU dedicada. No se documenta el consumo de memoria del paquete en el dispositivo.
+- GPU recomendadas: no aplica para este paquete. El modelo original de NVIDIA puede ejecutarse en GPU, pero esta conversión no es un checkpoint para GPU.
+- Cabe en GPU de consumo: no aplica; el paquete está compilado para NPU móvil.
+- Opciones de despliegue: ONNX Runtime 1.27.0 con QNN Execution Provider 2.6.0 y QNN runtime 2.50.0, integrado en WhisperRecorder v6.4. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La app usa sesiones precalentadas, proceso NPU aislado, transferencia por memoria compartida y solapamiento de preprocesado para reducir latencia, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No es posible completar una comparativa rigurosa con la informacion disponible. Los unicos candidatos razonables son la familia Parakeet TDT de NVIDIA como posible modelo de origen y los modelos Whisper de OpenAI como alternativa de la misma categoria funcional, pero no se dispone de datos confirmados del artefacto evaluado.
-
-| Modelo | Parametros | Contexto o duracion de audio | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Formato / target | Licencia | Notas |
 |---|---|---|---|---|---|
-| drinnird/parakeet-tdt-0.6b-v3-sm8850-v81-fp16 | No disponible (el nombre sugiere ~0,6 B) | No disponible | No disponible | cc-by-4.0 | Repositorio sin descargas ni validacion |
-| Familia Parakeet TDT de NVIDIA (posible origen) | No disponible | No disponible | No disponible | No disponible | No confirmado en la informacion proporcionada |
-| Whisper de OpenAI (alternativa de categoria) | No disponible | No disponible | No disponible | No disponible | No confirmado en la informacion proporcionada |
+| drinnird/parakeet-tdt-0.6b-v3-sm8850-v81-fp16 | ~0,6 B | 25 europeos | QNN/HTP V81, FP16, Android | CC-BY-4.0 | Port específico para SM8850; sin benchmarks publicados |
+| nvidia/parakeet-tdt-0.6b-v3 | ~0,6 B | 25 europeos | NeMo/PyTorch (upstream) | CC-BY-4.0 | Modelo fuente; documenta entrenamiento y evaluación upstream |
+| OpenAI Whisper (variantes) | 39 M – 1,55 B | ~99 | PyTorch, GGUF, ONNX, etc. | MIT (código y pesos) | Amplia disponibilidad multiplataforma; no es un port NPU específico |
+| Modelos ASR móviles genéricos | variable | variable | variable | variable | No disponible una comparación directa validada en el mismo hardware |
+
+La comparación con Whisper es orientativa por categoría de tarea, no por paridad de despliegue: este paquete solo se ejecuta en el target SM8850/HTP V81 documentado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion sobre arquitectura, datos de entrenamiento, idiomas ni metricas. Cualquier uso en produccion exige validacion propia.
-- Sin validacion de la comunidad: 0 descargas y 0 likes. No hay informes independientes de reproducibilidad ni de calidad.
-- Arquitectura inferida, no confirmada: toda la descripcion funcional de esta ficha depende de interpretar el identificador, lo que puede inducir a error.
-- Riesgo de alucinacion: no evaluado. En modelos ASR el fallo tipico es la sustitucion o invencion de palabras en audio con ruido, acentos marcados o solapamiento de hablantes, pero no hay datos al respecto para este artefacto.
-- Limitaciones de contexto e idioma: no disponibles. Si el modelo base es Parakeet TDT, la cobertura idiomatica puede diferir de la de Whisper y conviene verificarla antes de comprometerse.
-- Licencia: `cc-by-4.0` permite uso comercial con atribucion, pero la model card no aclara las condiciones del modelo del que derivan los pesos. Si procede de un checkpoint de terceros, hay que comprobar los terminos de ese modelo original antes de distribuirlo o explotarlo comercialmente.
-- Fidelidad de la cuantizacion: no hay ninguna evaluacion del impacto de la conversion a FP16 sobre la tasa de error de palabra. En sistemas ASR, conversiones deficientes pueden degradar el WER de forma perceptible.
-- Fecha de publicacion: los metadatos indican el 4 de octubre de 2026, lo que puede deberse a un error del propio repositorio o a un artefacto con fecha futura, y es un indicio mas de la escasa fiabilidad documental del conjunto.
+- Es un despliegue específico de dispositivo, no un checkpoint generalista de PyTorch, NeMo, ONNX ni cross-Snapdragon; no debe usarse fuera del hardware objetivo.
+- No se han publicado benchmarks de precisión, latencia, consumo ni temperatura para este port; la integración en la app no implica validación independiente de cada idioma y escenario.
+- El manifiesto conserva el estado heredado `controller_validated_runtime_pending` y el esquema `1-draft` por contrato con WhisperRecorder v6.4; no deben modificarse sin una release coordinada.
+- Las marcas de tiempo: el modelo upstream documenta timestamps a nivel de palabra y segmento, pero el backend NPU actual devuelve principalmente texto a nivel de trozo; no debe presentarse como timestamps nativos a nivel de palabra validados.
+- Riesgo de alucinación y errores de transcripción inherentes al modelo ASR, con calidad variable según idioma, acústica y puntuación heredada.
+- Sesgos: no se documentan análisis de sesgo específicos para este port; se remite a las limitaciones del modelo upstream.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; deben respetarse los términos de la licencia del modelo base y de los componentes QNN/ONNX Runtime.
+- La descarga inicial requiere red; la verificación por SHA-256 y el almacenamiento duradero están implementados, pero la reparación depende del manifiesto de la app.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/drinnird/parakeet-tdt-0.6b-v3-sm8850-v81-fp16
-- No se han proporcionado en la informacion disponible otros enlaces a papers, blogs, repositorios de codigo o demos. No se incluye enlace al posible modelo base por no estar confirmado en la documentacion consultada.
+- Modelo en Hugging Face: https://huggingface.co/drinnird/parakeet-tdt-0.6b-v3-sm8850-v81-fp16
+- Modelo base NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos.

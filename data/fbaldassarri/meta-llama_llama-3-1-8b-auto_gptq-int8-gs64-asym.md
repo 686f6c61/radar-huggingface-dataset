@@ -2,90 +2,90 @@
 
 ## Resumen
 
-Este repositorio contiene una versión cuantizada a INT8 del modelo Llama 3.1 8B de Meta, generada por el usuario fbaldassarri mediante Intel AutoRound v0.16.1 con el algoritmo AutoGPTQ. Se trata de un artefacto de pesos con cuantización de solo pesos (weight-only quantization, WoQ) a 8 bits, con tamaño de grupo 64 y esquema asimétrico, pensado para reducir la huella de memoria del modelo original sin requerir reentrenamiento. El modelo base es un transformer causal de tipo Llama 3.1 con 8.030 millones de parámetros nominales, aunque el checkpoint cuantizado declara 2.933.329.920 parámetros en sus safetensors (producto de la compresión INT8 por grupos).
+Esta ficha describe una versión cuantizada del modelo Llama 3.1 8B de Meta, publicada por el usuario fbaldassarri. Se trata de un artefacto derivado que aplica cuantización de solo pesos (weight-only quantization, WoQ) mediante el algoritmo GPTQ implementado en Intel AutoRound v0.16.1, con precisión INT8, tamaño de grupo 64 y esquema asimétrico. El objetivo es reducir el espacio de almacenamiento y los requisitos de memoria del modelo original manteniendo una calidad de generación próxima al modelo en bfloat16, y está específicamente orientado a la inferencia sobre hardware Intel: CPU, iGPU Arc (a través de intel-extension-for-pytorch) y NPU AI Boost de la serie Core Ultra (mediante OpenVINO).
 
-La relevancia de esta ficha es acotada: no se trata de un modelo nuevo ni de una variante con mejoras de capacidades, sino de un checkpoint de inferencia derivado. Su interés práctico reside en que está optimizado para ejecución en CPU Intel, iGPU Arc mediante intel-extension-for-pytorch y NPU Intel (AI Boost en Core Ultra) vía OpenVINO, lo que permite desplegar un Llama 3.1 8B en hardware sin GPU dedicada. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026.
+El modelo base es Llama 3.1 8B, un transformer causal decoder-only de Meta con 8.030 millones de parámetros nominales y una ventana de contexto de 128.000 tokens, entrenado sobre datos multilingües y con capacidades de tool calling y razonamiento. Al ser un modelo base (completion), no incorpora ajuste por instrucciones ni plantilla de chat: se le debe alimentar directamente con texto crudo. La cuantización preserva la arquitectura y el tokenizador del original, pero sustituye los pesos lineales por versiones INT8 con metadatos GPTQ.
 
-Es importante subrayar que este checkpoint es un modelo base (base/completion), no una variante instruct ni chat. La model card indica explícitamente que debe usarse con texto crudo y no incluye plantilla de prompt conversacional. Por tanto, no cabe esperar comportamientos de seguimiento de instrucciones, tool calling ni razonamiento multi-paso sin un ajuste posterior.
+La relevancia de esta ficha es acotada: se trata de un artefacto de cuantización con 18 descargas y sin likes en el momento de la consulta, publicado en diciembre de 2026, lo que sugiere un uso experimental o de validación de pipelines de cuantización más que un despliegue en producción a gran escala. El interés principal reside en que documenta de forma reproducible el proceso de cuantización (receta, condiciones de ejecución y telemetría de pérdida por bloque) y en que apunta a un stack de inferencia Intel poco habitual en el ecosistema de Llama.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only (familia Llama 3.1) |
-| Parametros totales | 2.933.329.920 (según safetensors del checkpoint cuantizado); modelo base nominal de 8B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el modelo base Llama 3.1 8B soporta 128K tokens, pero la model card no lo confirma para este checkpoint) |
-| Tipos de cuantizacion | INT8, weight-only quantization (WoQ), grupo 64, asimétrica, método AutoGPTQ |
+| Arquitectura | Transformer causal decoder-only (Llama 3.1), pesos lineales cuantizados a INT8 con GPTQ (AutoRound) |
+| Parámetros totales | 8.030 millones nominales en el modelo base; el safetensors del artefacto reporta 2.933.329.920 elementos (pesos cuantizados empaquetados) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1 8B) |
+| Tipos de cuantización | INT8, group size 64, asimétrico (sym=false), formato auto_gptq; dtype de carga bfloat16 |
 | Idiomas soportados | en, de, fr, it, pt, hi, es, th |
 | Licencia | llama3.1 (Llama 3.1 Community License) |
-| Formato de pesos | safetensors (cuantización GPTQ/AutoGPTQ), librería transformers |
+| Formato de pesos | safetensors con configuración GPTQ (auto_gptq), compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de la familia Llama 3.1, con atención causal estándar. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo original de Meta. Lo que sí está documentado es el proceso de cuantización: se cargó el modelo base en torch.bfloat16 y se aplicó Intel AutoRound v0.16.1 con el algoritmo AutoGPTQ, usando 128 muestras de calibración, 200 iteraciones de ajuste SignSGD, longitud de secuencia 512 y batch size 4, todo sobre CPU. La duración registrada del proceso fue de 33.728,2 segundos (562,1 minutos).
+El modelo subyacente es Llama 3.1 8B, un transformer denso decoder-only con atención por cabezas agrupadas (GQA), activación SwiGLU, normalización RMSNorm y embeddings rotatorios (RoPE). Meta lo entrenó sobre un corpus multilingüe de más de 15 billones de tokens (dato público del modelo original, no verificado en esta ficha), con fases de ajuste supervisado y optimización por preferencias para la variante instruct; esta versión concreta es la base, por lo que no incorpora RLHF ni DPO.
 
-La innovación técnica del artefacto es la cuantización WoQ con ajuste de pesos mediante SignSGD, que busca minimizar la pérdida de reconstrucción por bloque. La model card reporta telemetría por bloque de 32 bloques, con factores de mejora que oscilan entre 1,32× y 2,22× según el bloque, y un peor bloque identificado en el índice 31 con una mejora de 1,60×. No obstante, los valores de loss inicial y loss best aparecen como 0.00000 en la información disponible, lo que impide evaluar la calidad real de la reconstrucción a partir de esos datos. No se documenta decodificación especulativa, atención lineal ni otras innovaciones de arquitectura.
+La innovación técnica de este artefacto no está en la arquitectura, sino en el proceso de cuantización. Intel AutoRound aplica una búsqueda de redondeo basada en SignSGD sobre los pesos para minimizar la pérdida de reconstrucción por bloque, con 128 muestras de calibración, 200 iteraciones, longitud de secuencia 512 y batch de 4, ejecutado en CPU con torch 2.15.0+cpu y transformers 4.55.3. La telemetría reportada por el autor muestra 32 bloques procesados, con un factor de mejora medio de 1,4× y máximo de 1,6× en el bloque 31, y una duración total de 34.292,8 segundos (unas 9,5 horas). Los valores de pérdida inicial y final se reportan como 0,00000 en la model card, lo que impide evaluar cuantitativamente la degradación introducida por la cuantización a partir de esos datos.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en modo completion: el modelo está pensado para continuar texto crudo, no para seguir instrucciones.
-- Capacidades multilingües heredadas del modelo base, limitadas a los idiomas declarados: inglés, alemán, francés, italiano, portugués, hindi, español y tailandés.
-- Generación de código y matemáticas en la medida en que el modelo base Llama 3.1 8B las posee, aunque no se han validado para este checkpoint cuantizado.
-- No se documenta soporte de tool calling ni function calling en este artefacto.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, visión ni audio.
-- No se documenta plantilla de prompt conversacional; el prompt_template es simplemente `{prompt}`.
+- Generación de texto autoregresiva en modo completion, sin plantilla de chat ni instrucciones.
+- Razonamiento general y respuesta a preguntas en los ocho idiomas declarados (en, de, fr, it, pt, hi, es, th).
+- Generación de código y matemáticas, heredada del modelo base Llama 3.1 8B.
+- Soporte de tool calling y function calling en el modelo original; esta versión base no incluye el formato de plantilla necesario para explotarlo directamente.
+- Capacidad de contexto largo (hasta 128.000 tokens), sujeta a la memoria disponible en el hardware de destino.
+- No incluye visión, audio ni modo de razonamiento explícito (thinking mode).
+- Inferencia optimizada para CPU Intel, iGPU Arc y NPU Core Ultra mediante intel-extension-for-pytorch y OpenVINO.
 
 ## Casos de uso
 
-- Inferencia en CPU Intel sin GPU dedicada: el checkpoint está cuantizado específicamente para ejecutarse con intel-extension-for-pytorch en CPU, lo que permite desplegar un Llama 3.1 8B en servidores sin acelerador gráfico.
-- Despliegue en iGPU Intel Arc: la model card indica soporte para iGPU Arc (por ejemplo, Core Ultra 185H), útil para prototipos en portátiles y equipos compactos.
-- Ejecución en NPU Intel AI Boost: orientado a equipos Core Ultra, permite inferencia de baja potencia en el dispositivo.
-- Generación de texto y autocompletado en pipelines de NLP: al ser un modelo base, encaja en tareas de continuación de texto, resumen extractivo o generación de borradores donde no se requiere instrucción explícita.
-- Base para ajuste fino posterior: al conservar la estructura Llama 3.1, puede servir como punto de partida para fine-tuning o para aplicar un adaptador instruct, aunque la cuantización INT8 puede complicar el entrenamiento.
-- Evaluación comparativa de cuantización: útil para investigadores que quieran medir la degradación de un Llama 3.1 8B tras cuantización AutoGPTQ INT8 con grupo 64 asimétrico frente al modelo en bfloat16.
-- Reproducibilidad de pipelines de cuantización: la model card incluye una receta completa con auto-round-pipeline y AutoRound, lo que permite reproducir el artefacto y auditar el proceso.
+- Validación de pipelines de cuantización: sirve como artefacto de referencia para comprobar que una instalación de Intel AutoRound v0.16.1 reproduce exactamente los mismos pesos y telemetría, útil en equipos que mantienen cadenas de compresión de modelos.
+- Inferencia en CPU Intel sin GPU dedicada: al ser INT8 con group size 64, reduce el footprint de memoria frente a bfloat16 y permite ejecutar generación de texto en servidores con CPU Xeon o Core de gama alta usando intel-extension-for-pytorch.
+- Despliegue en equipos con NPU AI Boost (Core Ultra): la model card indica compatibilidad vía OpenVINO, lo que habilita asistentes locales de texto en portátiles sin consumo de GPU.
+- Prototipado de completado de texto en entornos de investigación: al ser un modelo base, es adecuado para experimentos de continuación de texto, análisis de perplejidad y evaluación de calidad tras cuantización.
+- Generación de código en local para entornos con requisitos de privacidad: el modelo hereda la capacidad de código de Llama 3.1 8B y puede ejecutarse en estaciones de trabajo Intel sin enviar datos a la nube.
+- Evaluación comparativa de esquemas de cuantización: útil para contrastar INT8 gs64 asimétrico frente a otras variantes (INT4, simétricas, GPTQ vs. AWQ) sobre el mismo modelo base en tareas de generación y perplejidad.
+- Fine-tuning ligero sobre el artefacto cuantizado: aunque no es el flujo recomendado, permite experimentar con adaptadores sobre pesos INT8 en hardware Intel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye telemetría interna de pérdida de reconstrucción por bloque durante la cuantización, con valores de loss que aparecen como 0.00000 y factores de mejora relativos, pero sin métricas de calidad downstream (MMLU, HumanEval, GSM8K u otras).
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye telemetría interna de pérdida de reconstrucción por bloque durante la cuantización, con valores reportados como 0,00000 que no permiten extraer conclusiones cuantitativas sobre la degradación de calidad.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: al ser INT8 con grupo 64, el checkpoint ocupa aproximadamente 11,5 GB en disco; en memoria se puede estimar en torno a 8-10 GB para los pesos, más overhead de activaciones y KV cache. No se dispone de mediciones oficiales.
-- GPU recomendadas: no se documentan GPUs NVIDIA o AMD específicas; el artefacto está orientado a CPU Intel, iGPU Arc y NPU Intel.
-- Cabe en GPU de consumo: no confirmado para este checkpoint; el modelo base 8B en bfloat16 requiere ~16 GB, por lo que una RTX 4090 (24 GB) podría albergarlo, pero la model card no lo valida.
-- Opciones de despliegue: transformers con AutoGPTQ, intel-extension-for-pytorch (CPU/iGPU Arc), OpenVINO (NPU Intel AI Boost). No se documenta vLLM, llama.cpp, Ollama ni TGI para este artefacto concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 11,5 GB en disco; en inferencia INT8 el modelo requiere aproximadamente 8-9 GB de memoria para pesos, más overhead de activaciones y caché KV según la longitud de contexto.
+- GPU recomendadas: no se especifican GPU NVIDIA o AMD en la model card; el artefacto está orientado a CPU Intel, iGPU Arc (por ejemplo Core Ultra 185H) y NPU AI Boost de la serie Core Ultra.
+- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) siempre que el backend soporte GPTQ INT8; no obstante, el soporte oficial declarado es para hardware Intel.
+- Opciones de despliegue: transformers con auto_gptq, intel-extension-for-pytorch (CPU/iGPU), OpenVINO (NPU), y text-generation-inference según los tags del repositorio. No se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles. La model card no reporta métricas de rendimiento en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| fbaldassarri/meta-llama_Llama-3.1-8B-auto_gptq-int8-gs64-asym | 2.933.329.920 (checkpoint INT8); base 8B | no disponible | INT8, grupo 64, asimétrica, AutoGPTQ | llama3.1 | Hugging Face, 0 descargas |
-| meta-llama/Llama-3.1-8B | 8B | 128K (según Meta) | bfloat16 original | llama3.1 | Hugging Face, modelo oficial |
-| Otras cuantizaciones INT8 de Llama 3.1 8B (GPTQ/AutoRound) | ~8B nominales | 128K (heredado) | INT8 variable | llama3.1 | Hugging Face, múltiples autores |
+| Este artefacto (Llama 3.1 8B INT8 GPTQ) | 8.030 M (2.933 M elementos en safetensors) | 128.000 | INT8 gs64 asimétrico | llama3.1 | Hugging Face, 18 descargas |
+| meta-llama/Llama-3.1-8B (original) | 8.030 M | 128.000 | bfloat16 | llama3.1 | Hugging Face, ampliamente adoptado |
+| meta-llama/Llama-3.1-8B-Instruct | 8.030 M | 128.000 | bfloat16 | llama3.1 | Hugging Face, con plantilla de chat |
+| Otras cuantizaciones INT8/INT4 de Llama 3.1 8B (GPTQ, AWQ) | 8.030 M | 128.000 | INT4/INT8 | llama3.1 | Múltiples repositorios comunitarios |
 
-No se dispone de datos de rendimiento comparativo para este checkpoint frente a alternativas, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no instruct: no sigue instrucciones ni mantiene conversaciones multi-turno de forma fiable sin ajuste adicional.
-- La model card marca `inference: false`, lo que sugiere que el autor no garantiza la inferencia directa con el stack estándar; conviene validar el despliegue antes de usarlo en producción.
-- Los valores de pérdida de reconstrucción por bloque aparecen como 0.00000, lo que impide verificar la calidad de la cuantización a partir de la telemetría publicada.
-- No se han publicado benchmarks downstream; se desconoce la degradación real frente al modelo en bfloat16.
-- Riesgo de alucinación inherente al modelo base Llama 3.1 8B, no mitigado en este artefacto.
-- Sesgos heredados del modelo original de Meta, no evaluados ni documentados para este checkpoint.
-- Licencia Llama 3.1 Community License: impone restricciones de uso comercial (umbral de 700 millones de usuarios mensuales), obligaciones de atribución y políticas de uso aceptable; es necesario revisar el texto completo antes de un despliegue comercial.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso en producción ni validación comunitaria.
-- La receta de replicación apunta a un repositorio en `git.epicdynamic.com`, un dominio no estándar que conviene verificar antes de ejecutar scripts de setup.
-- El soporte de hardware está acotado a Intel (CPU, iGPU Arc, NPU); no se documenta compatibilidad con CUDA o ROCm para este checkpoint concreto.
+- Es un modelo base: no sigue instrucciones ni mantiene conversaciones con formato de chat; requiere prompts de completion en texto crudo.
+- La cuantización INT8 introduce una degradación de calidad no cuantificada en la información disponible; los valores de pérdida reportados como 0,00000 impiden estimar el impacto real.
+- Sesgos conocidos: hereda los sesgos del corpus de entrenamiento de Llama 3.1, no evaluados en esta ficha.
+- Riesgo de alucinación: presente como en cualquier modelo generativo de 8B; no se han publicado evaluaciones específicas para esta versión cuantizada.
+- Limitaciones de idioma: los ocho idiomas declarados no implican calidad uniforme; el rendimiento en hindi, tailandés o español puede ser inferior al inglés.
+- Restricciones de licencia: la Llama 3.1 Community License impone condiciones de uso comercial, atribución y restricciones para empresas con más de 700 millones de usuarios mensuales; debe revisarse antes de un despliegue en producción.
+- Compatibilidad de hardware limitada: el artefacto está pensado para el stack Intel (intel-extension-for-pytorch, OpenVINO); su uso en GPU NVIDIA/AMD no está documentado por el autor.
+- Repositorio de bajo uso (18 descargas, 0 likes) y publicado en diciembre de 2026: no hay evidencia de validación comunitaria ni de mantenimiento a largo plazo.
+- El enlace de receta de replicación apunta a un dominio no estándar (git.epicdynamic.com), lo que conviene verificar antes de ejecutar scripts de instalación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fbaldassarri/meta-llama_Llama-3.1-8B-auto_gptq-int8-gs64-asym
+- Modelo en Hugging Face: https://huggingface.co/fbaldassarri/meta-llama_Llama-3.1-8B-auto_gptq-int8-gs64-asym
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
 - Licencia Llama 3.1: https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/LICENSE
 - Intel AutoRound: https://github.com/intel/auto-round
-- auto-round-pipeline (receta de replicación): https://git.epicdynamic.com/auto-round-pipeline
+- Receta de replicación (auto-round-pipeline): https://git.epicdynamic.com/auto-round-pipeline

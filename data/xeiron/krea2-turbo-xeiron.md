@@ -2,55 +2,55 @@
 
 ## Resumen
 
-Xeiron/krea2-turbo-xeiron es una cuantización del transformer de generación de imágenes Krea 2 Turbo (krea/Krea-2-Turbo), publicada por el desarrollador Axel Rocholl Gullón bajo la organización Xeiron. El modelo aplica una técnica propia de cuantización polar sobre el toro de Clifford, almacenada en un formato binario propietario denominado `.xeiron`, que no es compatible directamente con `diffusers` y requiere el código de XEIRON y una GPU NVIDIA para su uso. El pipeline declarado es text-to-image y el repositorio ocupa 105,9 GB, incluyendo pesos en varias configuraciones de bits por peso y material de evaluación.
+Krea 2 Turbo · XEIRON es una cuantización del transformer de difusión Krea 2 Turbo (modelo base `krea/Krea-2-Turbo`) realizada por Axel Rocholl Gullón bajo el sello Xeiron. Se trata de un trabajo derivado no oficial que aplica una técnica propia de cuantización polar sobre la variedad de Clifford torus y almacena los pesos en el formato binario `.xeiron`, no compatible de forma nativa con `diffusers`. El objetivo es reducir el peso del transformer para que quepa en GPUs de consumo manteniendo una fidelidad medible frente al modelo sin cuantizar.
 
-La relevancia de esta ficha reside en que se trata de la primera publicación experimental de un formato de cuantización alternativo orientado a GPU de consumo, con una batería de evaluación explícita (PSNR, SSIM, LPIPS y FID frente al modelo sin cuantizar) ejecutada en una RTX 5090 y una RTX 5070 Ti. El autor publica además un preprint con DOI en Zenodo que describe la geometría polar y el formato binario.
+El repositorio contiene nueve variantes del transformer con distintos bits por peso (de 4,48 a 8,23 bpw), cada una con su tamaño en disco, pico de VRAM y métricas de fidelidad (PSNR, SSIM, LPIPS, FID) medidas sobre 100 prompts en una RTX 5090 a 1024×1024, 8 pasos y CFG 0. La variante más ligera ocupa 7,18 GB y requiere unos 8,91 GB de VRAM pico, mientras que la más pesada llega a 13,19 GB de pesos y 14,39 GB de VRAM pico.
 
-Los pesos se distribuyen en nueve variantes que van de 4,48 a 8,23 bits por peso, con tamaños de 7,18 a 13,19 GB y picos de VRAM de 8,91 a 14,39 GB. El modelo base subyacente es Krea 2 Turbo, un transformer de difusión para texto a imagen; esta ficha no dispone de los detalles de arquitectura del modelo original, por lo que los campos correspondientes se marcan como no disponibles.
+Es relevante para quien quiera ejecutar Krea 2 Turbo en hardware de consumo (RTX 5090, 5070 Ti) sin renunciar por completo a la calidad del modelo original, aceptando a cambio una dependencia estricta del código XEIRON, GPU NVIDIA y un ecosistema experimental. El repo completo pesa 108,7 GB, pero solo es necesario descargar el archivo `.xeiron` correspondiente más los componentes del modelo base (text encoder, tokenizer, VAE).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion texto a imagen (modelo base Krea 2 Turbo); detalles internos no disponibles |
+| Arquitectura | Transformer de difusion (modelo base Krea 2 Turbo), cuantizado con XEIRON (cuantizacion polar sobre Clifford torus); detalles de capas del base no disponibles |
 | Parametros totales | No disponible |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (modelo de imagen; no aplica ventana de tokens de texto) |
-| Tipos de cuantizacion | Cuantizacion polar XEIRON sobre el toro de Clifford, formato `.xeiron`; variantes de 4,48 a 8,23 bits por peso (A4-S, A4-L, A5-S, A5-L, A6-S, A6-L, A7-S, A7-L, A8-S) |
-| Idiomas soportados | Ingles y espanol |
-| Licencia | krea-2-community-license (licencia "other", PDF en el repositorio) |
-| Formato de pesos | `.xeiron` (formato binario propietario); requiere el codigo de XEIRON, no funciona con `diffusers` de forma autonoma |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo text-to-image) |
+| Tipos de cuantizacion | Nueve variantes `.xeiron`: A4-S (4,48 bpw), A4-L (4,82), A5-S (5,31), A5-L (5,80), A6-S (6,28), A6-L (6,77), A7-S (7,26), A7-L (7,75), A8-S (8,23) |
+| Idiomas soportados | Ingles y espanol (segun tags del repo) |
+| Licencia | krea-2-community-license (license: other) |
+| Formato de pesos | `.xeiron` (formato binario propio); requiere codigo XEIRON y GPU NVIDIA; no compatible con diffusers por si solo |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del transformer de difusion Krea 2 Turbo. La innovacion tecnica no esta en el modelo generativo en si, sino en el metodo de compresion: XEIRON aplica cuantizacion polar en un espacio transformado, con angulos definidos sobre el toro de Clifford, y serializa los tensores en un formato binario propio (`.xeiron`). El nombre de cada fichero `A<n>-<S|L>` codifica los bits por peso reales: `n` es la parte entera y `S` o `L` indica la mitad inferior o superior de la parte decimal. Asi, `A4-S` corresponde a 4,48 bits por peso y `A8-S` a 8,23 bits por peso.
+El modelo subyacente es Krea 2 Turbo, un transformer de difusion para generacion texto-a-imagen. XEIRON no reentrena el modelo: aplica una cuantizacion post-entrenamiento en espacio transformado, descrita en el preprint del autor como "cuantizacion polar con geometria de Clifford torus". Cada tensor se representa en coordenadas polares sobre una variedad toroidal, y los pesos resultantes se serializan en el formato `.xeiron`.
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni sobre si hubo RLHF o DPO, ya que la model card se centra exclusivamente en el proceso de cuantizacion y su evaluacion. La evaluacion publicada mide la fidelidad respecto al modelo sin cuantizar mediante PSNR, SSIM, LPIPS y FID, con 100 prompts en una RTX 5090 a 1024x1024, 8 pasos, CFG 0 y semilla 4386, y un segundo conjunto de 10 prompts en una RTX 5070 Ti. Las cifras corresponden a la ejecucion sin kernels fusionados.
+No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens vistos ni si hubo etapas de RLHF o ajuste fino preferencial; esos datos corresponden a la model card de `krea/Krea-2-Turbo`, no incluida aqui. La innovacion tecnica destacable de este repo es el propio esquema de cuantizacion y el formato binario, junto con la publicacion de un paper (DOI 10.5281/zenodo.24864290) y un plugin para ComfyUI. Las metricas de fidelidad se midieron con y sin kernels fusionados; las cifras de la tabla corresponden a la ejecucion sin kernels fusionados.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) con resolucion de al menos 1024x1024 segun la evaluacion publicada.
-- Inferencia en 8 pasos con CFG 0, lo que indica un modelo destilado o turbo orientado a baja latencia.
-- Soporte de prompts en ingles y espanol.
-- Integracion con ComfyUI mediante un plugin propio y un flujo de trabajo JSON (`Xeiron_Krea2_t2i.json`).
-- Evaluacion reproducible: el repositorio incluye embeddings de texto precalculados, galerias de imagenes, mapas de diferencia y un informe HTML navegable.
-- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento, por lo que se consideran no disponibles.
+- Generacion de imagenes a partir de prompts de texto (pipeline text-to-image), en resolucion de al menos 1024×1024 segun la evaluacion publicada.
+- Inferencia con pocos pasos: la evaluacion usa 8 pasos y CFG 0, coherente con el caracter "Turbo" del modelo base.
+- Ajuste de calidad frente a coste mediante seleccion de variante: desde 4,48 bpw (mas ligera, menor fidelidad) hasta 8,23 bpw (mas pesada, mayor fidelidad).
+- Integracion con ComfyUI a traves del plugin oficial del proyecto XEIRON (`Xeiron_Krea2_t2i.json`).
+- Uso de embeddings de texto precalculados incluidos en el repo (`embeddings-krea2-turbo/`), lo que permite reproducir la evaluacion sin GPU.
+- Soporte de idiomas de prompt: ingles y espanol segun los tags del repositorio.
 
 ## Casos de uso
 
-- Generacion de imagenes en estaciones de trabajo con GPU de consumo: las variantes A4-S y A4-L caben en picos de 8,91 y 9,38 GB de VRAM, lo que permite ejecutar el modelo en tarjetas de gama alta para consumidores sin recurrir a hardware de centro de datos.
-- Prototipado rapido de conceptos visuales: la inferencia en 8 pasos con CFG 0 y latencias de 5,21 a 6,68 segundos por imagen a 1024x1024 en una RTX 5090 facilita iteraciones de diseno en ciclos cortos.
-- Produccion de ilustraciones para publicaciones en espanol e ingles: el soporte declarado de ambos idiomas permite redactar prompts en castellano sin traduccion previa.
-- Integracion en flujos de ComfyUI: el plugin y el JSON incluidos permiten incorporar el modelo a grafos de generacion existentes para tareas de posprocesado o composicion.
-- Investigacion sobre cuantizacion: las nueve variantes con metricas de fidelidad publicadas permiten estudiar el compromiso entre bits por peso y calidad de imagen (por ejemplo, el salto de FID de 71,2 en A4-S a 31,3 en A8-S).
-- Despliegue en entornos con VRAM limitada: la variante A4-S, con 7,18 GB de fichero y 8,91 GB de pico, es la opcion adecuada cuando el presupuesto de memoria es el factor restrictivo.
-- Evaluacion sin GPU: el material de evaluacion (informe HTML y graficas, unos 12 MB) puede descargarse y revisarse sin hardware grafico, util para comparar configuraciones antes de invertir en despliegue.
+- Generacion de imagenes en estaciones de trabajo con RTX 5090: la variante A8-S (14,39 GB de VRAM pico) cabe en una GPU de 24-32 GB y ofrece la mayor fidelidad del conjunto (PSNR 27,06 dB, SSIM 0,900).
+- Prototipado en GPUs de gama media-alta: la variante A4-S (8,91 GB de VRAM pico, 7,18 GB en disco) permite iterar en tarjetas con 12 GB o mas, aceptando un FID de 71,2 frente al modelo sin cuantizar.
+- Flujos de trabajo en ComfyUI: el plugin y el grafo `Xeiron_Krea2_t2i.json` permiten integrar el modelo en pipelines nodales existentes sin reescribir la logica de muestreo.
+- Investigacion sobre cuantizacion: el repo incluye mapas de diferencia, galerias por configuracion y los prompts usados, lo que facilita reproducir y comparar tecnicas de cuantizacion sobre el mismo modelo base.
+- Evaluacion sin GPU: descargando solo `evaluation-5090/index.html` y las graficas (unos 12 MB) se puede revisar el informe completo y las metricas sin hardware NVIDIA.
+- Despliegue en entornos con VRAM limitada y requisitos de calidad moderados: la variante A5-S (10,11 GB de VRAM pico, FID 53,4) ofrece un equilibrio intermedio entre tamano y fidelidad.
+- Reproduccion de resultados academicos: los embeddings precalculados y la lista de prompts permiten replicar las cifras publicadas con semilla fija (4386) y configuracion conocida.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad respecto al modelo sin cuantizar (no de calidad estetica), medidas con 100 prompts en RTX 5090 a 1024x1024, 8 pasos, CFG 0, semilla 4386, sin kernels fusionados.
+Metricas de fidelidad frente al modelo sin cuantizar, medidas en RTX 5090 (Runpod) con 100 prompts, 1024×1024, 8 pasos, CFG 0, semilla 4386, sin kernels fusionados:
 
-| Fichero | Tamano (GB) | Bits/peso | VRAM pico (GB) | Latencia (s) | PSNR (dB) | SSIM | LPIPS | FID |
+| Variante | Tamano (GB) | Bits/peso | VRAM pico (GB) | Latencia (s) | PSNR (dB) | SSIM | LPIPS | FID |
 |---|---|---|---|---|---|---|---|---|
 | A4-S | 7,18 | 4,48 | 8,91 | 5,21 | 19,86 | 0,704 | 0,260 | 71,2 |
 | A4-L | 7,73 | 4,82 | 9,38 | 5,22 | 21,36 | 0,753 | 0,221 | 62,7 |
@@ -62,43 +62,50 @@ La model card publica metricas de fidelidad respecto al modelo sin cuantizar (no
 | A7-L | 12,41 | 7,75 | 13,73 | 6,58 | 26,68 | 0,889 | 0,110 | 35,0 |
 | A8-S | 13,19 | 8,23 | 14,39 | 6,68 | 27,06 | 0,900 | 0,102 | 31,3 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos de generacion de imagen en la informacion disponible.
+Nota: PSNR, SSIM, LPIPS y FID miden similitud con las imagenes del modelo sin cuantizar, no calidad estetica. La latencia depende del hardware y de la implementacion del cargador. Tambien existe un informe con 10 prompts en RTX 5070 Ti, pero sus cifras no se detallan en la informacion disponible. No hay resultados de MMLU, HumanEval ni GSM8K porque no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: de 8,91 GB (A4-S) a 14,39 GB (A8-S), segun los picos medidos en RTX 5090.
-- GPU recomendadas: RTX 5090 para las mediciones publicadas; el autor menciona tambien una ejecucion en RTX 5070 Ti con 10 prompts. No se documentan pruebas en A100, H100 ni otras GPU de centro de datos.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 9 GB de VRAM para la variante A4-S y al menos 15 GB para la A8-S. Se requiere GPU NVIDIA.
-- Opciones de despliegue: el codigo de XEIRON desde GitHub y el plugin de ComfyUI con el flujo `Xeiron_Krea2_t2i.json`. No es compatible con `diffusers`, vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.xeiron` es propietario.
-- Componentes adicionales necesarios: text encoder, tokenizer y VAE descargados del modelo original `krea/Krea-2-Turbo`.
-- Latencia y throughput: 5,21 a 6,68 segundos por imagen a 1024x1024 en RTX 5090, segun la configuracion. El autor advierte que la latencia depende del hardware y de la implementacion del cargador.
+- GPU NVIDIA obligatoria: el formato `.xeiron` no funciona con `diffusers` por si solo y requiere el codigo XEIRON.
+- VRAM pico por variante: entre 8,91 GB (A4-S) y 14,39 GB (A8-S), segun la tabla anterior.
+- Espacio en disco por variante: entre 7,18 GB (A4-S) y 13,19 GB (A8-S); el repo completo ocupa 108,7 GB.
+- Cabe en GPUs de consumo: RTX 5090 (evaluada), RTX 5070 Ti (evaluada con 10 prompts) y tarjetas con 12 GB o mas para las variantes A4 y A5.
+- Despliegue: ComfyUI mediante el plugin oficial de XEIRON; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion con formato propio).
+- Latencia observada: entre 5,21 s y 6,68 s por imagen en RTX 5090, 1024×1024, 8 pasos, CFG 0, sin kernels fusionados.
+- Ademas del archivo `.xeiron`, hay que descargar del modelo base el text encoder, el tokenizer y el VAE.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de otros modelos de generacion de imagen comparables, ni del modelo base sin cuantizar en terminos de parametros o contexto.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Krea 2 Turbo · XEIRON (A8-S) | no disponible | no disponible | `.xeiron` | krea-2-community-license | Hugging Face (repo propio) |
+| Krea 2 Turbo (original) | no disponible | no disponible | safetensors (presumible, no confirmado) | krea-2-community-license | Hugging Face (`krea/Krea-2-Turbo`) |
+| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparacion mas directa es contra el modelo sin cuantizar: la variante A8-S alcanza PSNR 27,06 dB y SSIM 0,900, mientras que A4-S baja a 19,86 dB y 0,704. No se dispone de datos de otros esquemas de cuantizacion (por ejemplo, formatos de 4 u 8 bits de uso comun) sobre este mismo modelo base, por lo que no es posible una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Primera version experimental: el autor la califica como lanzamiento inicial y experimental, sin garantias de estabilidad.
-- El formato `.xeiron` no funciona de forma autonoma con `diffusers`; requiere el codigo de XEIRON y una GPU NVIDIA, lo que limita la portabilidad frente a GGUF o safetensors.
-- Las metricas PSNR, SSIM, LPIPS y FID miden similitud con las imagenes del modelo sin cuantizar, no calidad estetica; no deben interpretarse como una medida absoluta de calidad.
-- La evaluacion se realizo sin kernels fusionados; el rendimiento con kernels fusionados puede diferir.
-- La latencia depende del hardware y de la implementacion del cargador, por lo que los valores publicados no son extrapolables directamente a otros equipos.
-- Licencia krea-2-community-license: es una licencia "other" con condiciones especificas recogidas en un PDF; es imprescindible revisarla antes de cualquier uso comercial.
-- Obra derivada modificada: no es un producto oficial de Krea ni esta respaldada por Krea.
-- Riesgo de alucinacion visual y sesgos del modelo base: no se documentan en la informacion disponible, pero son inherentes a los modelos de difusion entrenados con datos web a gran escala.
-- Idiomas limitados a ingles y espanol segun la model card.
-- El repositorio completo ocupa 105,9 GB; la descarga del material de evaluacion completo (unos 12 GB y alrededor de 14.000 ficheros) puede toparse con el limite de tasa de Hugging Face (error 429).
-- El autor advierte de obtener la herramienta de verificacion exclusivamente desde el repositorio oficial de GitHub, nunca desde una descarga de modelo.
+- Trabajo derivado no oficial: no es un producto de Krea ni esta respaldado por Krea.
+- Primera version experimental: los archivos `.xeiron` no funcionan con `diffusers` sin el codigo XEIRON y exigen GPU NVIDIA.
+- Licencia `krea-2-community-license`: hay que revisar el PDF de licencia antes de cualquier uso comercial; las condiciones no se detallan en la informacion disponible.
+- Las metricas PSNR, SSIM, LPIPS y FID miden similitud con el modelo sin cuantizar, no calidad estetica subjetiva.
+- Las cifras publicadas corresponden a una unica configuracion (RTX 5090, 100 prompts, 8 pasos, CFG 0, semilla 4386) y a la ejecucion sin kernels fusionados; el rendimiento puede variar con otra implementacion del cargador.
+- La variante mas ligera presenta perdida notable de fidelidad (FID 71,2, SSIM 0,704): no es adecuada si se busca maxima calidad.
+- Descarga masiva de la evaluacion completa (unos 12 GB, ~14.000 archivos) puede toparse con el limite de peticiones de Hugging Face (error 429).
+- No se dispone de informacion sobre sesgos del modelo base, riesgo de alucinacion visual ni limitaciones de idioma mas alla de los tags en/es.
+- La model card advierte de que el autor no habla ingles y que el texto en ingles es una traduccion; pueden existir imprecisiones en la documentacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xeiron/krea2-turbo-xeiron
 - Modelo base: https://huggingface.co/krea/Krea-2-Turbo
-- Organizacion Xeiron en Hugging Face: https://huggingface.co/xeiron
+- Organizacion XEIRON en Hugging Face: https://huggingface.co/xeiron
 - Codigo en GitHub: https://github.com/Aishor/xeiron
 - Instrucciones del plugin de ComfyUI: https://github.com/Aishor/xeiron/blob/main/Plugin_ComfyUI/README.md
-- Licencia (PDF): https://huggingface.co/xeiron/krea2-turbo-xeiron/blob/main/LICENSE.pdf
+- Web del proyecto: https://xeiron.dev
+- Informe RTX 5090: https://krea.xeiron.dev
 - Paper (DOI): https://doi.org/10.5281/zenodo.24864290
 - Paper en ingles (PDF): https://zenodo.org/records/24864290/files/xeiron-paper-v1-en.pdf
 - Paper en espanol (PDF): https://zenodo.org/records/24864290/files/xeiron-paper-v1-es.pdf
+- Licencia (PDF): https://huggingface.co/xeiron/krea2-turbo-xeiron/blob/main/LICENSE.pdf

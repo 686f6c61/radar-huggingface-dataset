@@ -2,88 +2,97 @@
 
 ## Resumen
 
-MiniCPM5-2B-abliterated-FIT-GGUF es una cuantización GGUF del modelo base openbmb/MiniCPM5-2B, publicada por el usuario SC117. El modelo base es un transformer denso de 2.516.756.480 parámetros (2,5B) con una ventana de contexto declarada de 128K tokens, orientado a inferencia en dispositivo (on-device) y entrenado para inglés y chino. Esta variante concreta aplica una técnica de "abliteration" (eliminación de rechazos) sobre el modelo original y distribuye los pesos en cuatro niveles de fidelidad cuantizados, generados y verificados con la herramienta FIT-GGUF.
+MiniCPM5-2B-abliterated-FIT-GGUF es una cuantizacion GGUF del modelo MiniCPM5-2B de OpenBMB, publicada por el usuario SC117. Se trata de una variante "abliterated", es decir, una version en la que se han eliminado (ablacionado) direcciones de rechazo en el espacio de activaciones para reducir las negativas del modelo a responder determinadas peticiones. Sobre esa variante se aplica el pipeline FIT-GGUF, una capa de planificacion de cuantizacion a nivel de tensor construida sobre llama.cpp que persigue contratos de fidelidad verificados en lugar de presets fijos.
 
-La relevancia de esta ficha reside en dos aspectos. Por un lado, ofrece una vía para ejecutar un modelo de 2,5B con contexto largo en hardware de consumo, algo poco habitual en esta franja de tamaño. Por otro, el proceso de cuantización no sigue los presets estándar de llama.cpp, sino que fija un contrato de fidelidad medido (KL macro y tasa de mismo-top) y verifica cada archivo contra su referencia BF16, lo que permite auditar la pérdida de calidad de forma explícita.
+El modelo base es un transformer denso de aproximadamente 2.500 millones de parametros con una ventana de contexto declarada de 128K tokens, orientado a inferencia en dispositivo (on-device). Esta publicacion ofrece cuatro niveles de fidelidad ("tiers") que ocupan entre 1,14 y 1,46 GiB por archivo, lo que la hace especialmente interesante para despliegues en hardware de consumo y entornos con memoria muy limitada.
 
-La licencia es Apache-2.0, lo que facilita el uso comercial. No obstante, la modificación de abliteration altera el comportamiento de rechazo del modelo original, un aspecto que debe considerarse antes de desplegarlo en producción. Esta ficha se limita a los datos publicados en la model card y en los metadatos de Hugging Face; no se dispone de información sobre benchmarks ni sobre la composición exacta del dataset de entrenamiento.
+La relevancia actual radica en dos factores: por un lado, la posibilidad de ejecutar un modelo de contexto largo en CPU o GPU modesta; por otro, la metodologia FIT-GGUF, que documenta verificaciones de divergencia KL y de coincidencia de token top-1 frente al modelo en BF16, un nivel de trazabilidad poco habitual en cuantizaciones comunitarias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (según modelo base MiniCPM5-2B; detalles no disponibles) |
-| Parametros totales | 2.516.756.480 (2,5B) |
+| Arquitectura | Transformer denso (modelo base MiniCPM5-2B de OpenBMB); pesos en formato GGUF |
+| Parametros totales | 2.516.756.480 (2,52 mil millones) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128K tokens (declarado en la model card) |
-| Tipos de cuantizacion | GGUF en 4 niveles de fidelidad (FIT-GGUF), entre 1,14 y 1,46 GiB por archivo |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Longitud de contexto | 128K tokens (segun model card del autor) |
+| Tipos de cuantizacion | Cuatro tiers FIT-GGUF de fidelidad creciente, entre 1,14 GiB y 1,46 GiB por archivo; niveles concretos de bits por peso no disponibles |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Tamano del repositorio | 15,3 GB |
+| Modelo base | openbmb/MiniCPM5-2B |
+| Herramienta de cuantizacion | FIT-GGUF v0.3.3 (capa de planificacion sobre llama.cpp) |
+| Fecha de creacion | 10 de septiembre de 2026 |
+| Ultima actualizacion | 11 de diciembre de 2026 |
+| Descargas | 3.462 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base openbmb/MiniCPM5-2B es un transformer denso de 2,5B parámetros. La model card de esta variante no detalla la arquitectura interna (número de capas, dimensión oculta, mecanismo de atención, uso de RoPE u otras innovaciones), por lo que esos datos se consideran no disponibles. Sí se declara una ventana de contexto de 128K tokens, lo que sitúa al modelo en la franja alta de contexto para su tamaño.
+El modelo subyacente es un transformer denso de 2,52 mil millones de parametros desarrollado por OpenBMB, disenado para ejecucion en dispositivo con una ventana de contexto de 128K tokens. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de fases de RLHF o DPO en la informacion proporcionada.
 
-El entrenamiento del modelo base no está documentado en la información proporcionada: se desconoce el número de tokens, la composición del dataset y si hubo fases de RLHF, DPO u otras técnicas de alineación. La modificación "abliterated" se aplicó en el trial #68 según la model card, y su objetivo es eliminar la dirección de rechazo del modelo. La cuantización se realizó con FIT-GGUF v0.3.3, una capa de planificación determinista sobre llama.cpp que fija un contrato de fidelidad (KL macro por debajo del ancla del nivel y tasa de mismo-top por encima de un umbral calibrado por modelo) y verifica cada archivo entregado contra su referencia BF16 con delta cero en el gate G2. La propia model card advierte que FIT verifica contratos de fidelidad, no un óptimo universal de calidad.
+La contribucion tecnica de esta publicacion no esta en el entrenamiento sino en la cuantizacion. El pipeline FIT-GGUF planifica la asignacion de bits por tensor de forma determinista y verifica cada archivo entregado contra su referencia en BF16, comprobando dos criterios: una divergencia KL macro por debajo del ancla del tier y una tasa de coincidencia de token top-1 por encima de un umbral calibrado para el modelo. El autor declara validacion de prediccion de tamano con delta cero (puerta G2) y advierte explicitamente de que no reclama un optimo universal de calidad, sino contratos de fidelidad verificados. La variante abliterated corresponde al intento numero 68 segun la model card, e implica la supresion de direcciones de activacion asociadas al rechazo.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino, con soporte multi-turno.
-- Contexto largo de hasta 128K tokens, adecuado para documentos extensos y conversaciones prolongadas.
-- Inferencia en dispositivo (on-device) gracias a su tamaño reducido y a los archivos GGUF de 1,14-1,46 GiB.
-- Compatibilidad con llama.cpp y con endpoints compatibles con la API de OpenAI (según los tags del repositorio).
-- Comportamiento "uncensored" derivado de la abliteration: reduce los rechazos del modelo original ante peticiones sensibles.
-- Capacidades de tool calling, agentes o razonamiento multi-paso: no disponibles en la información proporcionada.
-- Capacidades de visión o audio: no disponibles; el pipeline declarado es text-generation.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento y respuesta multi-turno con ventana de contexto de hasta 128K tokens.
+- Ejecucion local en dispositivo mediante llama.cpp, sin dependencia de servicios en la nube.
+- Cuatro niveles de fidelidad seleccionables segun el compromiso entre tamano y calidad.
+- Comportamiento "uncensored" por la ablacion aplicada: menor tendencia a rechazar peticiones.
+- Compatibilidad con endpoints (tag endpoints_compatible) para integracion en servicios.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision, audio o modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes locales en dispositivos con recursos limitados: el modelo cabe en 1,14-1,46 GiB en GGUF, por lo que puede ejecutarse en portátiles, mini-PC o incluso Raspberry Pi con suficiente RAM, sin conexión a internet.
-- Procesamiento de documentos largos en local: la ventana de 128K permite resumir contratos, informes o artículos extensos sin fragmentación agresiva, manteniendo la coherencia entre secciones.
-- Chat multi-turno en inglés y chino: útil para aplicaciones de atención al cliente o asistentes personales bilingües donde se requiere privacidad y baja latencia.
-- Experimentación en investigación sobre alineación y abliteration: la variante permite estudiar cómo cambia el comportamiento de rechazo respecto al modelo base, con archivos verificados byte a byte contra BF16.
-- Prototipado rápido con llama.cpp u Ollama: al ser GGUF, se integra en pipelines de desarrollo sin necesidad de GPU dedicada, lo que acelera la iteración.
-- Generación de texto creativo sin filtros editoriales: el carácter uncensored resulta útil en entornos de escritura o guionización donde se necesita explorar temas sensibles sin rechazos automáticos.
-- Evaluación comparativa de cuantizaciones: los cuatro niveles de fidelidad permiten medir el impacto de la compresión en la calidad de salida con una metodología reproducible.
+- Asistentes locales en dispositivos con poca memoria: con archivos de 1,14 a 1,46 GiB, el modelo cabe en telefonos de gama alta, Raspberry Pi con 4-8 GB de RAM o mini-PC, permitiendo un asistente conversacional totalmente offline.
+- Procesamiento de documentos largos en el borde: la ventana de 128K tokens permite resumir contratos, informes o transcripciones extensas sin fragmentacion, en entornos donde no se puede enviar datos a la nube.
+- Generacion de texto en ingles y chino para aplicaciones de traduccion o redaccion bilingue: el modelo cubre ambos idiomas de forma nativa, adecuado para herramientas de soporte a la localizacion.
+- Prototipado rapido de chatbots: la licencia Apache-2.0 y el formato GGUF permiten integrar el modelo en demos con llama.cpp u Ollama en minutos, sin coste de licencia.
+- Investigacion sobre alineacion y seguridad: la variante abliterated sirve como objeto de estudio para medir el efecto de la ablacion en las tasas de rechazo y en la calidad general, comparandola con el modelo base.
+- Evaluacion de tecnicas de cuantizacion: los cuatro tiers con verificacion KL y same-top permiten a investigadores comparar el impacto de la fidelidad de cuantizacion en tareas concretas con una linea base reproducible.
+- Filtrado y clasificacion de contenido en pipelines locales: su tamano reducido permite desplegar varias instancias en paralelo en una sola GPU de consumo para tareas de etiquetado o moderacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas internas del proceso de cuantización (KL macro y tasa de mismo-top por nivel de fidelidad), sin valores numéricos concretos en el texto proporcionado. No se dispone de datos de MMLU, HumanEval, GSM8K ni de comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas internas del proceso de cuantizacion (divergencia KL macro y tasa de coincidencia top-1 frente a BF16 por tier), sin valores numericos concretos en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: entre 1,14 y 1,46 GiB solo para los pesos GGUF según el nivel de fidelidad; hay que añadir la memoria de la caché KV, que con 128K de contexto puede ser considerable y depende de la implementación.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, cualquier GPU con 4-8 GB de VRAM puede alojar los pesos; una RTX 3060, RTX 4060 o superior ofrece margen para contexto largo.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer actuales, así como en CPU con suficiente RAM.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama, endpoints compatibles con la API de OpenAI. No se confirma soporte para vLLM o TGI con GGUF en la información proporcionada.
-- Latencia y throughput: no disponibles. Dependerán del hardware, del nivel de cuantización y de la longitud de contexto utilizada.
+- VRAM estimada: aproximadamente 1,5-2,5 GB para los pesos en los tiers de 1,14-1,46 GiB, mas el espacio para la cache KV, que crece con la longitud de contexto y puede superar los pesos en contextos cercanos a 128K tokens.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo esta claramente sobredimensionado para estas ultimas.
+- GPU de consumo: si, cabe en practicamente cualquier GPU de consumo de los ultimos diez anos, e incluso en GPUs integradas con memoria compartida suficiente.
+- CPU: viable en CPU gracias a llama.cpp; se recomienda al menos 4 GB de RAM libre, con rendimiento aceptable en procesadores modernos de 8 nucleos.
+- Opciones de despliegue: llama.cpp, Ollama (previa conversion o importacion del GGUF), servidores compatibles con endpoints; vLLM y TGI no soportan GGUF de forma nativa generalizada, por lo que requeririan el modelo base en safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MiniCPM5-2B-abliterated-FIT-GGUF (este) | 2,5B | 128K | Apache-2.0 | GGUF (4 niveles) | Variante abliterated, verificada contra BF16 |
-| openbmb/MiniCPM5-2B (base) | 2,5B | 128K | Apache-2.0 (según este repo) | Safetensors | Modelo original sin modificar; comportamiento de rechazo intacto |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32K | Apache-2.0 | Safetensors, GGUF | Alternativa más pequeña y con menos contexto; datos de benchmark no verificados aquí |
-| Llama-3.2-1B-Instruct | 1,2B | 128K | Llama 3.2 Community License | Safetensors, GGUF | Contexto comparable, licencia más restrictiva y menor número de parámetros |
+| MiniCPM5-2B-abliterated-FIT-GGUF (este) | 2,52B | 128K | Apache-2.0 | GGUF | Cuatro tiers verificados, variante abliterated |
+| openbmb/MiniCPM5-2B (base) | 2,52B | 128K | Apache-2.0 | safetensors | Modelo original sin ablacion ni cuantizacion FIT |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32K | Apache-2.0 | safetensors, GGUF | Alternativa de tamano similar con ecosistema amplio |
+| Llama-3.2-1B-Instruct | 1,24B | 128K | Llama 3.2 Community | safetensors, GGUF | Menor numero de parametros, contexto comparable |
 
-La comparación se basa en características públicas de los modelos citados; no se dispone de resultados de benchmarks que permitan contrastar rendimiento real entre ellos en esta ficha.
+Los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada; la comparacion se limita a parametros, contexto, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina o reduce los mecanismos de rechazo del modelo original; esto puede producir respuestas ante peticiones que el modelo base rechazaría, con implicaciones legales y éticas en producción.
-- Riesgo de alucinación inherente a un modelo de 2,5B: la capacidad de razonamiento y de verificación factual es limitada en comparación con modelos de mayor tamaño.
-- Idiomas soportados únicamente inglés y chino; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- La ventana de 128K es una declaración de la model card; no se aportan mediciones de calidad de atención en contextos largos (por ejemplo, pruebas de recuperación en el rango completo).
-- La model card advierte que FIT-GGUF verifica contratos de fidelidad, no un óptimo universal de calidad; los niveles más comprimidos pueden degradar tareas específicas aunque superen los umbrales globales.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo modificado; conviene auditar las salidas antes de desplegarlo.
-- No se dispone de información sobre sesgos del modelo base ni sobre el impacto de la abliteration en ellos.
-- El repositorio ocupa 15,3 GB, pero cada archivo individual pesa entre 1,14 y 1,46 GiB; hay que seleccionar el nivel adecuado según el compromiso calidad/tamaño.
+- La ablacion puede degradar capacidades generales y aumentar la probabilidad de respuestas inapropiadas o daninas; no se han publicado evaluaciones de calidad tras la ablacion.
+- Riesgo de alucinacion inherente a un modelo de 2,5B parametros, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- Soporte limitado a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
+- La ventana de 128K debe validarse en la practica: la calidad en contextos muy largos no esta verificada y el consumo de memoria de la cache KV crece de forma significativa.
+- Aunque la licencia Apache-2.0 permite uso comercial, el caracter "uncensored" traslada al desplegador la responsabilidad sobre el filtrado y la moderacion del contenido generado.
+- La cuantizacion introduce perdida de fidelidad; los tiers mas pequenos (1,14 GiB) pueden mostrar degradacion notable en tareas sensibles, aunque el autor reporta verificacion KL y same-top.
+- La informacion sobre tool calling, agentes y otras capacidades avanzadas no esta disponible, por lo que no deben asumirse en produccion sin pruebas previas.
+- El repositorio ocupa 15,3 GB, lo que implica descargar todos los tiers si se clona completo; conviene descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SC117/MiniCPM5-2B-abliterated-FIT-GGUF
+- Hugging Face: https://huggingface.co/SC117/MiniCPM5-2B-abliterated-FIT-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Herramienta FIT-GGUF: https://github.com/Scorp1o117/FIT-GGUF
 - README en chino: https://huggingface.co/SC117/MiniCPM5-2B-abliterated-FIT-GGUF/blob/main/README.zh-CN.md
+- Repositorio FIT-GGUF: https://github.com/Scorp1o117/FIT-GGUF
+- Banner del proyecto: https://huggingface.co/SC117/MiniCPM5-2B-abliterated-FIT-GGUF/resolve/main/assets/fit-gguf-banner.png

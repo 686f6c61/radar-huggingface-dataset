@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "StatsGary/all-MiniLM-L6-v2-allnli-mnrl",
+  "slug": "statsgary-all-minilm-l6-v2-allnli-mnrl",
+  "author": "StatsGary",
+  "url": "https://huggingface.co/StatsGary/all-MiniLM-L6-v2-allnli-mnrl",
+  "created_at": "2026-12-12T11:10:46.000Z",
+  "updated_at": "2026-12-12T11:10:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "bert",
+    "sentence-similarity",
+    "feature-extraction",
+    "information-retrieval",
+    "contrastive-learning",
+    "multiple-negatives-ranking-loss",
+    "statsgary-portfolio",
+    "en",
+    "dataset:sentence-transformers/all-nli",
+    "arxiv:1908.10084",
+    "arxiv:1705.00652",
+    "base_model:sentence-transformers/all-MiniLM-L6-v2",
+    "base_model:finetune:sentence-transformers/all-MiniLM-L6-v2",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22713216,
+  "parameters_human": "22.7M",
+  "storage_bytes": 90864192,
+  "storage_human": "91 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Information Retrieval",
+      "dataset": "AllNLI (pair) test",
+      "metric": "Cosine NDCG@10",
+      "value": 0.8301
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "AllNLI (pair) test",
+      "metric": "Cosine MRR@10",
+      "value": 0.8086
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "AllNLI (pair) test",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.7532
+    },
+    {
+      "task": "Semantic Similarity",
+      "dataset": "STS Benchmark test",
+      "metric": "Spearman (cosine)",
+      "value": 0.8278
+    }
+  ],
+  "sources": []
+}

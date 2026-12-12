@@ -2,54 +2,56 @@
 
 ## Resumen
 
-Gemma 4 E2B IT GGUF es una conversión al formato GGUF del modelo google/gemma-4-E2B-it, publicada por Xylolabs para su uso con llama.cpp. El modelo base pertenece a la familia Gemma 4 de Google y está afinado para instrucciones (sufijo IT), con un total de 4.647.450.147 parámetros reales según los pesos en safetensors. Esta versión GGUF omite las torres de visión y audio del modelo original, de modo que el paquete principal es exclusivamente de texto, aunque se ofrecen proyectores multimodales (mmproj) separados para recuperar la entrada visual.
+Gemma 4 E2B IT es un modelo de lenguaje de Google disponible en formato GGUF, cuantizado por Xylolabs para su uso con llama.cpp. Esta ficha describe la versión cuantizada publicada en Hugging Face bajo el identificador `Xylolabs/gemma-4-E2B-it-GGUF`, que incluye los pesos de texto del modelo original con las torres de visión y audio omitidas en el paquete principal, aunque se ofrecen ficheros `mmproj` separados para entrada multimodal.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de la familia Gemma 4 en hardware de consumo mediante cuantización agresiva, con ficheros que van desde 2,33 GB (Q2_K) hasta 4,38 GB (Q6_K). El autor publica una tabla de fidelidad frente a BF16 con métricas de divergencia KL y acuerdo top-1, además de una medición de velocidad en un iPad con chip M4, lo que facilita la selección del fichero según el hardware disponible.
+El modelo cuenta con aproximadamente 4.647 millones de parámetros totales (según los datos de safetensors del modelo base) y está orientado a generación de texto conversacional. La cuantización permite ejecutarlo en hardware de consumo, con ficheros que van desde 1,98 GB (IQ1_S) hasta 4,95 GB (Q8_0), lo que lo hace accesible en GPUs de gama media y alta, así como en CPU.
 
-El modelo se distribuye bajo licencia Apache 2.0 y declara soporte para inglés y coreano. Está pensado para generación de texto conversacional y admite un modo de razonamiento (etiquetas think) que puede desactivarse mediante argumentos de plantilla de chat.
+La relevancia de esta publicación radica en que Xylolabs proporciona una matriz completa de cuantizaciones (Q2 a Q6, además de variantes IQ) con métricas de fidelidad respecto a BF16 (KL divergence y top-1 agreement) sobre conversaciones retenidas, lo que permite a los desarrolladores elegir el equilibrio entre tamaño y calidad de forma informada. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4), conversión GGUF; torres de visión y audio omitidas en los pesos principales |
+| Arquitectura | Transformer (familia Gemma 4, detalles no disponibles en la información proporcionada) |
 | Parametros totales | 4.647.450.147 |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 128K según la tabla de hardware del autor (ejemplos con `-c 8192` en la guía de ejecución) |
-| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, IQ3_M, Q2_K; proyectores mmproj en BF16 y Q8_0 |
+| Longitud de contexto | 128K (según tabla de hardware de la model card) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, IQ4_NL, Q3_K_M, IQ3_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S |
 | Idiomas soportados | en, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, release b12531 o posterior); incluye fichero imatrix |
+| Formato de pesos | GGUF (con ficheros mmproj separados para multimodal) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es google/gemma-4-E2B-it, un transformer de la familia Gemma 4 con 4.647 millones de parámetros totales. Xylolabs realiza únicamente la conversión a GGUF y la cuantización, sin reentrenamiento; por tanto, los detalles de composición del dataset, número de tokens de entrenamiento y fases de alineación (RLHF/DPO) corresponden al modelo original de Google y no se detallan en la información disponible.
+La información proporcionada no detalla la arquitectura interna del modelo base `google/gemma-4-E2B-it` más allá de su pertenencia a la familia Gemma 4 y su pipeline de text-generation. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
 
-La conversión emplea una matriz de importancia (imatrix) para guiar la cuantización, lo que se refleja en los ficheros IQ y en la tabla de fidelidad publicada. Los pesos principales omiten las torres de visión y audio; para entrada multimodal se proporcionan proyectores separados (mmproj) en BF16 (0,987 GB) y Q8_0 (0,557 GB) que se cargan con `llama-mtmd-cli`. La ejecución requiere llama.cpp b12531 o superior y admite `--jinja` para el procesamiento de la plantilla de chat.
+Lo que sí se documenta es el proceso de cuantización realizado por Xylolabs: se generaron múltiples variantes GGUF con distintos esquemas de cuantización (K-quants e I-quants), utilizando un fichero `imatrix` (5,66 MB) para guiar la cuantización. La model card incluye métricas de fidelidad respecto a BF16 sobre WikiText-2, conversaciones retenidas en la plantilla de chat del modelo y un conjunto held-out, reportando KL divergence y top-1 agreement para cada cuantización. Además, se ofrecen ficheros `mmproj` en BF16 (0,987 GB) y Q8_0 (0,557 GB) para habilitar entrada multimodal mediante `llama-mtmd-cli`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat propia.
-- Modo de razonamiento explícito mediante etiquetas think, desactivable con `--chat-template-kwargs '{"enable_thinking":false}'`.
-- Entrada multimodal (visión) si se carga el proyector mmproj correspondiente con `llama-mtmd-cli`.
-- Soporte de tool calling y function calling a través de la plantilla de chat en llama.cpp (`--jinja`).
-- Capacidades multilingües limitadas a inglés y coreano según la model card.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue como servicio.
+- Generación de texto conversacional multi-turno.
+- Capacidades multimodales (visión y audio) disponibles mediante los ficheros `mmproj` separados, usando `llama-mtmd-cli` con el flag `--mmproj`.
+- Modo de razonamiento configurable: se puede desactivar el "thinking" con `--chat-template-kwargs '{"enable_thinking":false}'` para obtener respuestas directas.
+- Soporte de plantilla de chat Jinja (`--jinja`).
+- Idiomas: inglés (en) y coreano (ko) declarados.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en estaciones de trabajo: con el fichero Q4_K_M (3,11 GB) se puede ejecutar en una GPU de consumo y mantener diálogos multi-turno con contexto amplio, útil para prototipos sin conexión.
-- Despliegue en dispositivos Apple Silicon: la medición del autor en un iPad Air M4 (12 GB) con Q4_K_M reporta 1851,90 tok/s de procesamiento de prompt y 40,59 tok/s de generación, adecuado para asistentes embebidos.
-- Análisis de documentos con entrada visual: cargando el mmproj Q8_0 junto al modelo de texto se pueden procesar capturas o páginas escaneadas y generar resúmenes o extracciones.
-- Automatización de tareas con tool calling: integrado en `llama-server`, el modelo puede invocar funciones definidas por el desarrollador para consultar APIs o bases de datos en flujos de agentes.
-- Generación de texto en coreano e inglés: útil para aplicaciones bilingües de atención al cliente o localización de contenidos en esos dos idiomas.
-- Evaluación y experimentación en investigación: la tabla de fidelidad por cuantización (KL y top-1 frente a BF16) permite estudiar el impacto de la cuantización en la calidad de salida con datos reproducibles.
+- Asistente conversacional en local: el modelo puede gestionar diálogos multi-turno con una ventana de contexto de hasta 128K tokens, adecuado para aplicaciones de chat en escritorio o servidor propio sin depender de APIs externas.
+- Despliegue en GPUs de consumo: con cuantizaciones Q4_K_M (3,11 GB) o Q5_K_M (3,36 GB) cabe en GPUs de 8-12 GB de VRAM, permitiendo prototipado rápido en estaciones de trabajo con RTX 3060/4060 o superiores.
+- Procesamiento de documentos largos: la ventana de 128K tokens permite resumir o extraer información de documentos extensos en una sola pasada, usando la cuantización Q6_K para maximizar fidelidad.
+- Análisis de imágenes y audio: mediante los ficheros `mmproj`, se puede usar `llama-mtmd-cli` para tareas de descripción de imágenes o transcripción/comprensión de audio en pipelines locales.
+- Servicio de inferencia ligero: `llama-server` permite exponer el modelo como API compatible con OpenAI, útil para integrarlo en aplicaciones web o backends internos con bajo coste de infraestructura.
+- Investigación en cuantización: la disponibilidad de 18 variantes de cuantización con métricas KL y top-1 frente a BF16 lo convierte en un banco de pruebas para estudiar el impacto de la cuantización en calidad.
+- Entornos con memoria limitada: las variantes IQ1_S (1,98 GB) e IQ2_XXS (2,09 GB) permiten ejecutar el modelo en dispositivos con 4 GB de RAM/VRAM, a costa de una fidelidad reducida (top-1 en WikiText-2 del 87,9% para Q2_K, por ejemplo).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica métricas de fidelidad de cuantización frente a BF16:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí incluye métricas de fidelidad de cuantización respecto a BF16:
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL (held-out) | Chat top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Q2_K | 2,325 GB | 0,110754 | 87,946% | 0,086295 | 91,814% | 0,112531 | 89,471% |
 | IQ3_M | 2,373 GB | 0,099355 | 88,196% | 0,076995 | 92,255% | 0,099136 | 90,275% |
@@ -57,47 +59,36 @@ No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) 
 | Q4_K_S | 3,044 GB | 0,029542 | 93,706% | 0,019518 | 96,284% | 0,024407 | 95,118% |
 | Q4_K_M | 3,107 GB | 0,025646 | 94,147% | 0,016835 | 96,225% | 0,020722 | 95,569% |
 | Q5_K_M | 3,356 GB | 0,014401 | 95,515% | 0,011227 | 97,118% | 0,013787 | 96,382% |
-| Q6_K | 4,384 GB | 0,008152 | 96,76% | 0,005417 | 98,049% | 0,00721 | 97,422% |
-
-Velocidad medida por el autor:
-
-| Hardware | Runtime | Fichero | Prompt processing | Generación | Contexto |
-|---|---|---|---:|---:|---:|
-| iPad Air 13" M4, 12 GB | PocketPal 1.24.0 (llama.cpp b12292), Metal | Q4_K_M | 1851,90 tok/s | 40,59 tok/s | 128K |
+| Q6_K | 4,384 GB | 0,008152 | 96,760% | 0,005417 | 98,049% | 0,007210 | 97,422% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 2,33 GB (Q2_K) y 4,38 GB (Q6_K) para los pesos de texto; sumar 0,557 GB (mmproj Q8_0) o 0,987 GB (mmproj BF16) si se usa entrada visual.
-- GPU recomendadas según el autor: RTX 4090/3090 (24 GB) con Q6_K y contexto 128K; RTX 5090 (32 GB); RTX 6000 Ada o 2 x 24 GB (48 GB); H100 (80 GB); RTX PRO 6000 Blackwell (96 GB); H200 (141 GB); B200 (192 GB); B300 (288 GB).
-- Cabe en GPU de consumo: sí, cualquier GPU con 4-6 GB libres puede ejecutar Q4_K_M o Q6_K; también en Apple Silicon con memoria unificada (Mac Studio M5 Max/Ultra, DGX Spark).
-- Opciones de despliegue: llama.cpp (b12531 o superior), `llama-cli`, `llama-server`, `llama-mtmd-cli` para multimodal, PocketPal en iOS; el tag `endpoints_compatible` sugiere compatibilidad con servicios de inferencia tipo endpoint.
-- Latencia y throughput: única medición publicada en iPad Air M4 con Q4_K_M (1851,90 tok/s de prompt y 40,59 tok/s de generación); no hay datos para GPU en la información disponible.
+- VRAM estimada para inferencia: entre 2 GB (IQ1_S, 1,98 GB) y 5 GB (Q8_0, 4,95 GB) solo para pesos; añadir overhead de contexto KV cache.
+- GPU recomendadas: RTX 4090 / RTX 3090 (24 GB) con Q6_K y contexto 128K; RTX 5090 (32 GB) con Q6_K; GPUs de 8-12 GB pueden usar Q4_K_M o Q5_K_M.
+- Cabe en GPU de consumo: sí, desde GPUs con 4 GB (variantes IQ1/IQ2) hasta 8 GB (Q4/Q5).
+- Opciones de despliegue: llama.cpp (versión b12531 o posterior), `llama-cli`, `llama-server`, `llama-mtmd-cli` para multimodal. Compatible con endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento de modelos comparables (otros GGUF de la familia Gemma 4 o de tamaño similar) más allá de las referencias internas del propio autor a "rivals" en BENCHMARKS.md, cuyo contenido no se detalla. Por tanto:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Gemma 4 E2B IT GGUF (Xylolabs) | 4.647.450.147 | hasta 128K | Apache 2.0 | Hugging Face, GGUF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card menciona la existencia de "rivals" en el fichero BENCHMARKS.md, pero no se incluyen sus datos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no documentados en la información disponible; al derivar del modelo base de Google, hereda los sesgos de sus datos de entrenamiento, no especificados aquí.
-- Riesgo de alucinación: inherente a los modelos generativos; no se publican evaluaciones de veracidad en esta ficha.
-- Idiomas: solo se declaran inglés y coreano; el rendimiento en castellano no está garantizado ni evaluado.
-- Contexto: la tabla de hardware indica 128K, pero la guía de ejecución usa `-c 8192`; conviene validar el comportamiento real a contextos largos.
-- Multimodalidad: los pesos principales omiten las torres de visión y audio; sin el mmproj no hay entrada visual, y el audio no se recupera con los ficheros publicados.
-- Licencia: Apache 2.0 permite uso comercial, pero debe conservarse el fichero LICENSE y verificarse las condiciones del modelo base de Google.
-- Producción: la única medición de velocidad es en un iPad; no hay datos de throughput en GPU, por lo que el dimensionamiento debe hacerse con pruebas propias.
-- Cuantizaciones bajas (Q2_K, IQ3_M) muestran una degradación notable (top-1 del 87,9% y 88,2% en WikiText-2), por lo que no se recomiendan para tareas sensibles a la calidad.
+- Idiomas limitados: solo inglés y coreano declarados; el rendimiento en castellano no está garantizado ni documentado.
+- Las torres de visión y audio están omitidas en los ficheros GGUF principales; para multimodal hay que usar los `mmproj` separados con `llama-mtmd-cli`.
+- Las cuantizaciones por debajo de 4,5 bits por peso (Q3_K_M, IQ3_S, IQ3_XXS, IQ2_*, IQ1_*) están marcadas como "pending" y orientadas a entornos con memoria limitada, con degradación de calidad documentada (top-1 en WikiText-2 del 87,9% para Q2_K frente al 96,8% de Q6_K).
+- Algunos ficheros (Q8_0, IQ4_NL, Q3_K_M y las variantes IQ de baja precisión) figuran como "pending" en la model card, lo que puede indicar que no estaban finalizados en el momento de la publicación.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de los modelos de lenguaje.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los términos del modelo base `google/gemma-4-E2B-it`.
+- Requiere llama.cpp b12531 o posterior; versiones anteriores pueden no ser compatibles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E2B-it-GGUF
-- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Licencia: https://huggingface.co/Xylolabs/gemma-4-E2B-it-GGUF/blob/main/LICENSE
-- Benchmarks del autor: https://huggingface.co/Xylolabs/gemma-4-E2B-it-GGUF/blob/main/BENCHMARKS.md
-- llama.cpp (release b12531): https://github.com/ggml-org/llama.cpp/tree/b12531
-- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- [Hugging Face: Xylolabs/gemma-4-E2B-it-GGUF](https://huggingface.co/Xylolabs/gemma-4-E2B-it-GGUF)
+- [Modelo base: google/gemma-4-E2B-it](https://huggingface.co/google/gemma-4-E2B-it)
+- [Repositorio llama.cpp](https://github.com/ggml-org/llama.cpp/tree/b12531)
+- [BENCHMARKS.md](./BENCHMARKS.md) (referenciado en la model card)
+- [LICENSE](./LICENSE) (referenciado en la model card)
+- [Repositorio XylolabsInc/tensix-bfp-gptq](https://github.com/XylolabsInc/tensix-bfp-gptq)

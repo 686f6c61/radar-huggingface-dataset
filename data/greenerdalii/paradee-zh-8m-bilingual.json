@@ -5,7 +5,7 @@
   "author": "greenerdalii",
   "url": "https://huggingface.co/greenerdalii/paradee-zh-8m-bilingual",
   "created_at": "2026-12-03T04:09:01.000Z",
-  "updated_at": "2026-12-04T04:49:00.000Z",
+  "updated_at": "2026-12-11T10:48:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -19,6 +19,11 @@
     "paradee",
     "text-to-speech",
     "tts",
+    "rust",
+    "native",
+    "zero-dependency",
+    "no-gpl",
+    "streaming",
     "int8",
     "quantized",
     "kokoro",
@@ -41,12 +46,12 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 72,
+  "downloads_30d": 76,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 9934154,
-  "storage_human": "10 MB",
+  "storage_bytes": 26921148,
+  "storage_human": "27 MB",
   "context_length": null,
   "base_model": "hexgrad/Kokoro-82M-v1.1-zh, sahilmahendrakar/Paradee-8M-v1.3",
   "formats": [
@@ -90,6 +95,24 @@
       "dataset": "Paradee-zh held-out set (200 Mandarin / 200 English / 200 code-switch)",
       "metric": "UTMOS22 zh ↑ (relative only)",
       "value": 3.57
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Paradee-zh Public-400 (200 Mandarin / 100 English / 100 code-switch, v2.0.0 Rust)",
+      "metric": "Mandarin CER ↓ (v2.0.0 Rust, Paraformer-zh)",
+      "value": 1.64
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Paradee-zh Public-400 (200 Mandarin / 100 English / 100 code-switch, v2.0.0 Rust)",
+      "metric": "English WER ↓ (v2.0.0 Rust, Whisper large-v3)",
+      "value": 0.16
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Paradee-zh Public-400 (200 Mandarin / 100 English / 100 code-switch, v2.0.0 Rust)",
+      "metric": "Code-switch CER ↓ (v2.0.0 Rust, Whisper large-v3)",
+      "value": 3.36
     }
   ],
   "sources": []

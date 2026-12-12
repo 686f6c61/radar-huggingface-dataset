@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Pixtorium Assistant 4B es un modelo multimodal de tipo image-text-to-text desarrollado por pixtorium como asistente integrado y local para Pixtorium, un editor de imágenes nativo de IA. Se trata de un ajuste fino (LoRA, fusionado) del modelo base Qwen/Qwen3.5-4B, entrenado sobre aproximadamente 15.000 diálogos de edición en nueve idiomas y cuantizado a Q4_K_M para su uso con llama.cpp. Su función es interpretar instrucciones en lenguaje natural sobre una fotografía ("¿está demasiado oscura?", "corrige lo que esté mal", "haz el vestido rojo") y traducirlas en llamadas a las herramientas del editor, ejecutándose íntegramente en local sin cuenta ni nube.
+Pixtorium Assistant 4B es un modelo de lenguaje y vision (image-text-to-text) afinado por pixtorium a partir de Qwen/Qwen3.5-4B mediante LoRA fusionado. Su proposito es actuar como asistente integrado y local del editor de imagenes Pixtorium, un producto de Yovico, Inc.: interpreta ordenes en lenguaje natural ("esta foto esta demasiado oscura?", "arreglalo", "ponle el vestido rojo") y las traduce en llamadas a las herramientas de edicion del propio editor, todo en la maquina del usuario, sin cuenta ni nube.
 
-El modelo no analiza la imagen por sí mismo: el editor mide la fotografía y le comunica al modelo los hallazgos en cada petición (por ejemplo, subexposición o dominante de color), de modo que la tarea del modelo es decidir la acción adecuada, invocar la herramienta correspondiente y explicar en palabras el resultado real de la edición. Esta arquitectura de colaboración editor-modelo es la innovación central del sistema.
+El modelo combina un decodificador de 4.205.751.296 parametros con el proyector visual del modelo base (sin modificar), empaquetado en formato GGUF para llama.cpp. Se distribuye en una cuantizacion Q4_K_M de 2,7 GB mas un mmproj de 0,37 GB, y esta pensado para ejecutarse en una GPU de 8 GB, en Apple Silicon o incluso en CPU con cuatro hilos.
 
-Con 4.205.751.296 parámetros totales, licencia Apache 2.0 y un tamaño de repositorio de 3,1 GB, el modelo está pensado para ejecutarse en una GPU de 8 GB, en Apple Silicon o incluso solo con CPU. Es relevante ahora porque demuestra que un modelo pequeño ajustado y acoplado a herramientas específicas puede igualar a modelos frontera en tareas acotadas: en su conjunto de evaluación alcanza un 90,7 % de tareas superadas, frente al 90,6 % de DeepSeek en la nube.
+Es relevante porque demuestra un caso de uso muy concreto de modelos pequenos en dispositivo: en lugar de razonar sobre la imagen por si mismo, el editor mide la foto y le pasa al modelo un diagnostico estructurado; el modelo decide la accion (tool calling), la ejecuta y explica el resultado, corrigiendose ante instrucciones como "un poco mas" o "no eso". Su licencia Apache 2.0 y su soporte de nueve idiomas lo hacen reutilizable fuera de Pixtorium, aunque con matices importantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), ajuste fino LoRA fusionado sobre Qwen3.5-4B |
+| Arquitectura | Transformer multimodal (decodificador de Qwen3.5-4B + proyector visual del modelo base) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 tokens (configurado en el ejemplo de llama-server con `-c 16384`) |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 16.384 tokens en el ejemplo de ejecucion (`-c 16384`); contexto nativo del base no disponible |
+| Tipos de cuantizacion | Q4_K_M (unica publicada) |
 | Idiomas soportados | en, es, ru, fr, de, it, ar, zh, ja |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (`pixtorium-assistant-4b-Q4_K_M.gguf` 2,7 GB + `mmproj-pixtorium-assistant-4b.gguf` 0,37 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer multimodal que combina un codificador de imagen con un modelo de lenguaje. El ajuste se realizó mediante LoRA sobre aproximadamente 15.000 diálogos de edición en nueve idiomas, y los pesos resultantes se fusionaron en el modelo base. El codificador de imagen (`mmproj-pixtorium-assistant-4b.gguf`, 0,37 GB) es el del modelo base, sin modificar; solo se ajustó la parte lingüística encargada de razonar sobre las mediciones del editor y de emitir llamadas a herramientas.
+El modelo parte de Qwen3.5-4B, un transformer denso de unos 4.200 millones de parametros, y se afina con LoRA que posteriormente se fusiona en los pesos. El ajuste se realizo sobre aproximadamente 15.000 dialogos de edicion en nueve idiomas, orientados a tres comportamientos: responder preguntas sobre la imagen sin modificarla, emitir la llamada de herramienta que el editor indica cuando se pide corregir, y ejecutar cambios concretos cuando se pide modificar algo. El proyector visual es el del modelo base, sin cambios, y se distribuye como archivo mmproj independiente.
 
-La innovación técnica clave no reside en la arquitectura sino en el protocolo de interacción: el editor mide la imagen y le inyecta al modelo un informe estructurado de hallazgos (por ejemplo, "encontrado: demasiado oscuro (subexpuesta): light {"exposure":0.9}. No encontrado: dominante de color, sobreexpuesta, grano"). El modelo debe entonces responder en palabras sin tocar la imagen, invocar la herramienta nombrada por el editor, ejecutar el cambio solicitado o corregirse ante un "más", "menos" o "eso no". Tras cada cambio, el editor vuelve a medir y reporta qué se arregló o se rompió, de modo que el modelo informa del resultado real. No se dispone de datos sobre el número total de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
+La innovacion principal no es arquitectonica sino de diseno del sistema: el modelo no juzga la imagen por si mismo. El editor analiza la foto en cada peticion y le entrega un diagnostico textual estructurado (por ejemplo, "encontrado: demasiado oscura; luz {exposure:0.9}; no encontrado: dominante de color, sobreexposicion, grano"). Tras cada cambio, el editor vuelve a medir y reporta que se ha corregido o roto, de modo que el modelo informa de lo que realmente ocurrio. El prompt de sistema espera `enable_thinking: false` (etiquetas think desactivadas) en la plantilla de chat de llama.cpp con `--jinja`.
 
 ## Capacidades
 
-- Edición de imágenes guiada por lenguaje natural: interpreta instrucciones como "corrige lo que esté mal" o "haz el vestido rojo" y las traduce en llamadas a las herramientas del editor.
-- Respuesta a preguntas sobre la imagen sin modificarla (modo consejo): puede describir problemas detectados y sugerir cambios sin aplicarlos.
-- Tool calling y function calling: emite llamadas estructuradas a las herramientas de Pixtorium.
-- Corrección iterativa: entiende matices como "un poco más", "menos" o "eso no es lo que quería" y ajusta la acción.
-- Informe honesto del resultado: tras la edición, comunica qué se arregló y qué no, basándose en la nueva medición del editor.
-- Multilingüe: nueve idiomas (inglés, español, ruso, francés, alemán, italiano, árabe, chino y japonés).
-- Ejecución en dispositivo: funciona en local con llama.cpp, sin nube ni cuenta.
-- Modo conversacional con etiquetas think desactivables mediante `enable_thinking: false`.
+- Generacion de texto conversacional y respuesta a preguntas sobre la imagen (consejo sin modificar la foto).
+- Razonamiento guiado por diagnostico: interpreta el informe del editor y decide la accion adecuada.
+- Tool calling / function calling para invocar las herramientas de edicion de Pixtorium (exposicion, color, generacion de elementos, capas de texto).
+- Edicion de imagen por lenguaje natural: corregir problemas, anadir o reemplazar elementos, poner texto sobre la imagen.
+- Correccion iterativa ante "mas", "menos" o "no eso", apoyada en la re-medicion posterior del editor.
+- Capacidades multilingues en nueve idiomas: en, es, ru, fr, de, it, ar, zh, ja.
+- Comprension de imagen mediante el proyector visual heredado de Qwen3.5-4B.
+- Ejecucion en dispositivo (on-device), sin cuenta ni conexion a la nube.
 
 ## Casos de uso
 
-- Edición fotográfica asistida en local: un usuario pregunta "¿está demasiado oscura esta foto?" y el modelo responde en palabras; si pide "corrígela", invoca la herramienta de exposición adecuada. Es adecuado porque el editor aporta las mediciones y el modelo solo decide la acción.
-- Corrección automática de problemas comunes: el editor detecta subexposición, dominante de color o grano, y el modelo aplica la herramienta correspondiente con los parámetros indicados, informando después de lo que se arregló.
-- Ajustes iterativos conversacionales: tras un primer cambio, el usuario pide "un poco más" o "menos" y el modelo recalibra la acción gracias a su entrenamiento específico en diálogos de edición.
-- Asistente integrado en aplicaciones de escritorio: al ejecutarse en CPU o en una GPU de 8 GB, puede embeberse en un editor sin depender de servicios en la nube ni de conexión a internet.
-- Soporte multilingüe en herramientas de edición: un usuario hispanohablante, arabohablante o japonés puede interactuar en su idioma sin cambiar de modelo.
-- Automatización de flujos de retoque por lotes: integrado en un pipeline que mida cada imagen y consulte al modelo qué herramienta aplicar, puede estandarizar correcciones de exposición o color en colecciones grandes.
-- Educación y demostración de agentes con herramientas: sirve como ejemplo de acoplamiento editor-modelo donde el modelo razona sobre informes estructurados y emite llamadas a funciones.
+- Asistente integrado en editor de imagenes: el modelo recibe el diagnostico del editor y traduce ordenes como "arreglalo" en llamadas concretas a herramientas, explicando despues que cambio; es su caso de uso nativo y el unico para el que esta afinado.
+- Correccion fotografica guiada por conversacion: ante una foto subexpuesta, el editor reporta "demasiado oscura" y el modelo emite `light {"exposure":0.9}`; tras la re-medicion, confirma el resultado y ofrece ajustar mas o menos.
+- Edicion de contenido ("ponle el vestido rojo"): el modelo selecciona la region, lanza la generacion y, si se rechaza, explica el motivo, gracias al ajuste de diciembre de 2026.
+- Anadido de capas de texto sobre la imagen: el modelo coloca palabras como capa de texto, capacidad que paso de 4/15 a 15/15 en el benchmark interno de 40 casos.
+- Procesado por lotes en local para estudios o flujos de retoque: al correr en CPU con cuatro hilos o en GPU de 8 GB, permite automatizar diagnosticos y correcciones sin enviar imagenes a la nube, util por privacidad.
+- Prototipado de agentes de edicion de imagen: su soporte de tool calling y su formato GGUF permiten integrarlo en pipelines propios con llama.cpp, aunque el prompt y las herramientas esperadas son las de Pixtorium.
+- Asistente multilingue de soporte al usuario dentro de la app: responde en nueve idiomas a preguntas del tipo "esta foto esta demasiado oscura?" sin modificar la imagen.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 327 tareas de edición reservadas (imágenes y formulaciones no vistas en el ajuste), cada una ejecutada tres veces en nueve idiomas:
+Resultados publicados por el autor sobre 327 tareas de edicion no vistas (imagenes y enunciados no presentes en el ajuste), tres ejecuciones cada una, en nueve idiomas:
 
 | Modelo | Tareas superadas | Ediciones | Preguntas de ayuda | Consejo (responder sin cambiar) |
 |---|---|---|---|---|
 | Pixtorium Assistant 4B (en dispositivo) | 90,7 % | 87,5 % | 92,0 % | 100 % |
 | DeepSeek (frontera, nube, razonamiento activado) | 90,6 % | 87,5 % | 95,8 % | 93,2 % |
-| Qwen3.5-4B sin ajustar, mismo prompt | 67,6 % | no disponible | no disponible | no disponible |
+| Qwen3.5-4B sin ajustar, mismo prompt | 67,6 % (sobre 186 tareas compartidas) | no disponible | no disponible | no disponible |
 
-Nota de la model card: la comparación con Qwen3.5-4B sin ajustar se realizó sobre las 186 tareas que comparten ambas ejecuciones, donde el modelo ajustado obtiene un 87,5 %. En fotografías realistas con problemas introducidos artificialmente: preguntas respondidas correctamente en el 87 % de los casos, imagen sin modificar en todas las preguntas y problemas corregidos en el 77 %.
+Notas del autor: en las 186 tareas que ambas ejecuciones comparten, el modelo ajustado obtiene 87,5 %. En fotos realistas con problemas introducidos artificialmente: preguntas respondidas correctamente 87 %, imagen sin modificar en todas las preguntas y problemas corregidos 77 %. Benchmark interno de 40 casos ejecutado 15 veces: 544 a 560 de 600 (texto sobre la imagen 4 a 15 de 15); tareas reservadas 92,5 % a 91,6 % (cambio no significativo).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo Q4_K_M ocupa 2,7 GB y el codificador de imagen 0,37 GB; con overhead de contexto (16.384 tokens) cabe holgadamente en 8 GB.
-- GPU recomendadas: cualquier GPU con 8 GB o más; funciona también en Apple Silicon y solo con CPU.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 3070) y en Apple Silicon.
-- Opciones de despliegue: llama.cpp mediante `llama-server` con `--mmproj`, `--jinja` y `--chat-template-kwargs '{"enable_thinking":false}'`; también a través de la propia aplicación Pixtorium, que descarga el modelo en el primer uso.
-- Latencia y throughput: la model card menciona una ejecución real en CPU con cuatro hilos, pero no publica cifras de latencia ni de tokens por segundo.
+- VRAM estimada: aproximadamente 3,1 GB para los pesos en Q4_K_M (2,7 GB del modelo + 0,37 GB del proyector), mas overhead de contexto; el autor indica que funciona en una GPU de 8 GB.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (el autor cita 8 GB como minimo); no se especifican modelos concretos como RTX 4090, A100 o H100.
+- Cabe en GPU consumer: si, con 8 GB de VRAM; tambien en Apple Silicon (Metal) y en CPU sola (el ejemplo de conversacion se ejecuto en CPU con cuatro hilos).
+- Opciones de despliegue: llama.cpp mediante `llama-server` con `--mmproj`, `--jinja`, `--chat-template-kwargs '{"enable_thinking":false}'` y `-c 16384`; integracion nativa en la aplicacion Pixtorium, que descarga el modelo en el primer uso. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles; solo se documenta que la conversacion de ejemplo se ejecuto en CPU con cuatro hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tareas de edicion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pixtorium Assistant 4B | 4,2 B | 16.384 tokens | Asistente de edición de imágenes acoplado a herramientas | Apache 2.0 | GGUF en Hugging Face |
-| Qwen3.5-4B (base) | 4 B | no disponible | Modelo multimodal generalista | no disponible | Hugging Face |
-| DeepSeek (frontera, nube) | no disponible | no disponible | Modelo de razonamiento en la nube | no disponible | API en la nube |
+| Pixtorium Assistant 4B | 4.205.751.296 | 16.384 (configuracion de ejemplo) | 90,7 % en 327 tareas reservadas | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3.5-4B (base sin ajustar) | ~4B (no disponible con exactitud) | no disponible | 67,6 % en las 186 tareas compartidas | no disponible en la informacion | Hugging Face (Qwen/Qwen3.5-4B) |
+| DeepSeek (modelo de frontera, nube, razonamiento activado) | no disponible | no disponible | 90,6 % en las mismas 327 tareas | no disponible | servicio en nube |
 
-La comparación con DeepSeek es la única ofrecida por el autor y se limita a las tareas de edición evaluadas; no cubre capacidades generales. Frente a su modelo base, el ajuste mejora de forma notable en la tarea específica (67,6 % a 87,5 % en el subconjunto compartido), pero fuera de Pixtorium el modelo se comporta como un modelo pequeño ordinario.
+La comparacion con DeepSeek es la que aporta el autor: un modelo de frontera en nube iguala en tareas superadas (90,6 % frente a 90,7 %) pero queda por debajo en consejo sin modificar (93,2 % frente a 100 %). No se dispone de comparaciones con otros modelos pequenos de edicion de imagen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Inclinación de horizontes: el editor aún no dispone de comprobación de rectitud, por lo que el modelo adivina y a menudo se equivoca con horizontes torcidos.
-- Dependencia del entorno: está ajustado para las herramientas y el prompt de Pixtorium; fuera de ese contexto es un modelo pequeño convencional.
-- Problemas de prueba artificiales: los fallos evaluados son introducidos (fotos oscurecidas, tintadas o con ruido); las fotografías naturales están pendientes de evaluar.
-- Riesgo de alucinación: al no analizar la imagen por sí mismo, depende de las mediciones del editor; si estas faltan o son incompletas, sus respuestas pueden ser inexactas.
-- Licencia: Apache 2.0 permite uso comercial, pero Pixtorium como producto es propietario y separado, de Igor Plotnikov; el uso del modelo fuera de la aplicación requiere aportar las herramientas y el prompt del sistema.
-- Idiomas: aunque soporta nueve idiomas, el rendimiento puede variar entre ellos; no se publican métricas desglosadas por idioma.
-- Advertencia de producción: la ventana de contexto de 16.384 tokens y el modo de pensamiento desactivado son la configuración recomendada; cambiarla puede alterar el comportamiento.
+- Inclinacion: el editor aun no comprueba la rectitud, por lo que el modelo adivina y se equivoca a menudo con horizontes torcidos.
+- Esta afinado para las herramientas y el prompt de Pixtorium; fuera de ese entorno se comporta como un modelo pequeno corriente y su ventaja desaparece.
+- Los problemas de los tests son artificiales (fotos oscurecidas, tintadas o con ruido); las fotos naturales estan pendientes de evaluacion.
+- Riesgo de alucinacion en la descripcion de la imagen si se usa sin el diagnostico del editor, ya que el modelo no mide la foto por si mismo.
+- Dependencia del diagnostico del editor: sin ese informe estructurado, la calidad de las decisiones de edicion no esta garantizada.
+- El contexto de 16.384 tokens es la configuracion de ejemplo; no se documenta el contexto nativo ni el comportamiento con conversaciones muy largas.
+- Licencia Apache 2.0 permite uso comercial del modelo, pero Pixtorium es un producto propietario de Yovico, Inc.; el prompt de sistema y las herramientas son de Pixtorium (`pixtorium --assistant-prompt` los imprime).
+- Cobertura multilingue declarada en nueve idiomas, pero los benchmarks no desglosan resultados por idioma.
+- Solo se publica una cuantizacion (Q4_K_M); no hay variantes de mayor o menor precision.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pixtorium/pixtorium-assistant-4b
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Aplicación Pixtorium: https://pixtorium.com
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Producto Pixtorium: https://pixtorium.com
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Autor: https://igorplotnikov.com

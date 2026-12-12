@@ -2,51 +2,49 @@
 
 ## Resumen
 
-`llama31-tulu3-8b-dpo-if-rlvr-constraint-only-kl0p02` es un checkpoint de investigación publicado por el usuario `just1nseo` en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un ajuste fino por aprendizaje por refuerzo (RL) sobre `allenai/Llama-3.1-Tulu-3-8B-DPO`, un modelo de 8 000 millones de parámetros de la familia Llama 3.1 de Meta, previamente afinado por el Allen Institute for AI (Ai2) con SFT y DPO.
+`llama31-tulu3-8b-dpo-if-rlvr-constraint-only-kl0p02` es un conjunto de checkpoints de ajuste fino derivados de `allenai/Llama-3.1-Tulu-3-8B-DPO`, publicados por el usuario just1nseo en Hugging Face. No se trata de un modelo nuevo entrenado desde cero, sino de una serie de instantaneas (carpetas `global_step_<N>/`) generadas durante un entrenamiento con GRPO (Group Relative Policy Optimization) mediante la libreria verl, orientado a mejorar el seguimiento de instrucciones (instruction-following) con recompensas verificables (RLVR, Reinforcement Learning with Verifiable Rewards).
 
-El modelo se ha entrenado con GRPO (Group Relative Policy Optimization) mediante la librería `verl`, usando RLVR (Reinforcement Learning with Verifiable Rewards) centrado exclusivamente en el cumplimiento de restricciones (*constraint-only*). El nombre del run incluye además `kl0p02`, lo que sugiere un coeficiente de penalización KL de 0,02 frente al modelo de referencia, y `nonthink`, indicando que el entrenamiento no emplea modo de razonamiento extendido. El objetivo declarado es mejorar la adherencia a instrucciones y restricciones verificables.
+El modelo hereda la arquitectura transformer decoder-only de Llama 3.1 con 8.000 millones de parametros y una ventana de contexto de 128.000 tokens, sobre la que AllenAI aplico su pipeline Tulu 3 (SFT, DPO y RLVR). Este repositorio anade una etapa adicional de GRPO con una penalizacion KL de 0,02 respecto al modelo de referencia y una restriccion centrada exclusivamente en el cumplimiento de restricciones ("constraint only"), sin modo de razonamiento explicito (non-think).
 
-El repositorio no es un artefacto de producción: contiene múltiples subcarpetas `global_step_<N>/`, cada una con un modelo completo en bfloat16. El tamaño del repo (32,1 GB) confirma que aloja varias copias de los pesos de 8B. No hay model card descriptiva, ni licencia declarada, ni idiomas especificados, ni resultados de evaluación publicados.
+Es relevante para investigadores interesados en reproducir o inspeccionar el efecto del RLVR sobre el seguimiento de instrucciones en modelos de 8B, asi como para quienes quieran evaluar checkpoints intermedios de un entrenamiento GRPO. El repositorio tiene 128,5 GB porque contiene multiples pasos completos en bfloat16, no un unico modelo final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), ajustado con GRPO/RLVR |
-| Parametros totales | 8 000 millones (aproximado, heredado del modelo base Llama 3.1 8B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 8B soporta 128 000 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | no disponible (los pesos subidos estan en bfloat16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (familia Llama 3.1) |
+| Parametros totales | 8.000 millones (heredados del modelo base) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | no disponible en el repositorio (pesos en bfloat16) |
+| Idiomas soportados | no disponible (el modelo base soporta principalmente ingles y varios idiomas, sin confirmacion en esta ficha) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (bfloat16), organizados en subcarpetas `global_step_<N>/` |
+| Formato de pesos | safetensors (bfloat16), compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.1 8B: un transformer decoder-only con atención causal, normalización RMSNorm y activaciones SwiGLU, en su variante afinada por Ai2 como Tulu 3 8B DPO. Sobre esa base, el autor aplica un ciclo de RL con GRPO implementado en `verl`, empleando recompensas verificables (RLVR) restringidas al cumplimiento de restricciones. El run se identifica como `nonthink`, es decir, sin modo de razonamiento explícito, y con un coeficiente KL de 0,02 respecto al modelo de referencia. El batch indicado en el nombre es 1024 (`b1024`) y el parámetro `c1` probablemente corresponde a la configuración de generación por prompt.
+La arquitectura subyacente es la de Llama 3.1 8B: transformer decoder-only denso con atencion por cabezas agrupadas (GQA), activacion SwiGLU, RoPE y ventana de contexto de 128.000 tokens. Sobre esa base, AllenAI entreno Tulu 3 8B DPO, que combina ajuste supervisado sobre datasets de instrucciones curados y una etapa de DPO (Direct Preference Optimization) para alinear preferencias.
 
-No se especifican en la información disponible el volumen de datos de entrenamiento, la composición del dataset de prompts, el número de pasos totales ni la metodología exacta de verificación de restricciones. Tampoco se documenta si hubo una fase posterior de DPO o de filtrado de checkpoints. Cada carpeta `global_step_<N>/` es un snapshot completo en bfloat16 exportado por el entrenador, lo que permite reproducir la curva de entrenamiento paso a paso.
+Este repositorio parte de ese checkpoint DPO y aplica una etapa adicional de GRPO con verl. Segun la model card, el entrenamiento usa recompensas verificables (RLVR) centradas en restricciones de instrucciones ("constraint only") y una penalizacion KL de 0,02 frente al modelo de referencia. La configuracion indicada en el nombre (`b1024_c1_kl0p02`) sugiere un tamano de batch de 1024 y una generacion por prompt (c1). El entrenamiento opera en modo "non-think", es decir, sin forzar cadenas de razonamiento explicitas. Cada carpeta `global_step_<N>/` contiene un modelo completo en bfloat16 exportado al terminar ese paso, lo que permite inspeccionar la evolucion del entrenamiento paso a paso.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés y otros idiomas, heredada del modelo base Tulu 3 8B.
-- Seguimiento de instrucciones con énfasis en restricciones verificables (formato, longitud, presencia o ausencia de elementos concretos), objetivo directo del entrenamiento RLVR.
-- Razonamiento de un solo paso (*non-think*): no se ha entrenado para cadenas de pensamiento largas.
-- Generación de código y matemáticas a nivel de un modelo de 8B, sin mejoras específicas documentadas por el ajuste RL.
-- Soporte de *tool calling* / *function calling*: no confirmado explícitamente en la información disponible; el modelo base Tulu 3 incluye capacidades de este tipo, pero no se garantiza que se conserven tras el RL.
-- Capacidades de agente multi-paso: no documentadas.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo *thinking*: explícitamente ausente (`nonthink`).
+- Generacion de texto en ingles (y potencialmente otros idiomas del modelo base, sin confirmacion).
+- Seguimiento de instrucciones con restricciones explicitas, reforzado mediante RLVR en esta etapa.
+- Razonamiento multi-paso basico heredado del modelo base, sin modo de pensamiento explicito.
+- Generacion de codigo y resolucion de problemas matematicos dentro de las capacidades del modelo base.
+- Soporte de tool calling / function calling heredado de Llama 3.1 y Tulu 3 (no verificado en estos checkpoints).
+- Capacidades multilingues limitadas a las del modelo base (no documentadas en esta ficha).
+- No incluye vision ni audio.
 
 ## Casos de uso
 
-- Investigación en RLVR: el repositorio permite estudiar la evolución del cumplimiento de restricciones a lo largo de los pasos (`global_step_<N>`), comparando checkpoints intermedios con el modelo base Tulu 3 DPO.
-- Evaluación de recetas GRPO: útil para reproducir experimentos con `verl`, distintos coeficientes KL y configuraciones de batch, y medir su impacto en la adherencia a instrucciones.
-- Generación con formato estricto: tareas donde la salida debe respetar plantillas, longitudes máximas o campos obligatorios (por ejemplo, extracción de datos estructurados), aprovechando el entrenamiento *constraint-only*.
-- Baseline para ablaciones: punto de comparación frente a las variantes `anchor-only` y `constraint-only` publicadas por el mismo autor.
-- Prototipado de asistentes conversacionales de un solo turno: el modelo puede gestionar instrucciones directas sin razonamiento extendido, adecuado para latencia baja.
-- Fine-tuning posterior: al estar en bfloat16 y formato `transformers`, sirve como punto de partida para SFT o DPO adicionales en dominios concretos.
-- Despliegue en entornos de investigación con GPUs de 24-48 GB, gracias a su tamaño de 8B.
+- Investigacion sobre RLVR: comparar checkpoints intermedios (`global_step_91`, etc.) para medir como evoluciona el cumplimiento de restricciones durante el entrenamiento GRPO.
+- Evaluacion de seguimiento de instrucciones: usar el modelo para tareas con restricciones de formato estrictas (longitud, campos obligatorios, tono) y medir la tasa de cumplimiento frente al checkpoint DPO original.
+- Reproduccion de experimentos: servir de referencia para replicar entrenamientos GRPO con verl sobre modelos de 8B.
+- Generacion de texto controlada: redaccion de respuestas con restricciones de estilo o estructura en pipelines internos de evaluacion.
+- Fine-tuning posterior: usar el checkpoint como punto de partida para experimentos de alineacion adicionales.
+- Analisis de divergencia KL: estudiar el efecto de la penalizacion KL 0,02 sobre la distribucion de salidas respecto al modelo de referencia.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 20-24 GB para contexto moderado.
-- VRAM en cuantización de 8 bits: alrededor de 8-9 GB; en 4 bits (GGUF/AWQ/GPTQ, si se generan): alrededor de 5-6 GB.
-- GPU recomendadas: A100 40/80 GB, H100 para entrenamiento o inferencia de alto throughput; RTX 4090 (24 GB) para inferencia en bf16 con contexto limitado; RTX 3090 y A6000 también viables.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 en bf16 con contexto moderado, y en GPUs de 8-12 GB si se cuantiza a 4-8 bits.
-- Opciones de despliegue: `transformers` (soporte nativo del repo), vLLM, TGI y llama.cpp/Ollama tras conversión a GGUF. El tag `endpoints_compatible` sugiere compatibilidad con Inference Endpoints de Hugging Face.
-- Latencia y throughput: no disponibles; dependen del hardware y del backend. Como referencia orientativa para un 8B en bf16 sobre A100, cabría esperar decenas de tokens por segundo por petición, pero no se aporta medición concreta.
+- Inferencia en bfloat16: aproximadamente 16 GB de VRAM solo para pesos, mas KV cache; se recomienda al menos 24 GB.
+- Cuantizacion a 8 bits: en torno a 8-9 GB de VRAM.
+- Cuantizacion a 4 bits: en torno a 5-6 GB de VRAM.
+- GPU consumer: cabe en RTX 4090 (24 GB) en bfloat16 con contexto moderado; en RTX 3090/4080 con cuantizacion.
+- GPU profesional: A100 40/80 GB, H100, L40S para contexto largo o serving de alta concurrencia.
+- Despliegue: transformers (nativo), vLLM, TGI, llama.cpp/Ollama tras conversion a GGUF (no incluida en el repo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `just1nseo/llama31-tulu3-8b-dpo-if-rlvr-constraint-only-kl0p02` | ~8B | no disponible | GRPO/RLVR sobre Tulu 3 8B DPO | no disponible | Hugging Face (repo de investigación) |
-| `allenai/Llama-3.1-Tulu-3-8B-DPO` | 8B | 128 000 tokens (modelo base Llama 3.1) | SFT + DPO | Llama 3.1 Community License (según el modelo base) | Hugging Face |
-| `just1nseo/llama31-tulu3-8b-dpo-if-rlvr-anchor-only` | ~8B | no disponible | GRPO/RLVR variante *anchor-only* | no disponible | Hugging Face |
-| `just1nseo/llama31-tulu3-8b-dpo-if-rlvr-constraint-only` | ~8B | no disponible | GRPO/RLVR variante *constraint-only* | no disponible | Hugging Face |
-
-Las variantes del mismo autor comparten base y receta, diferenciándose en la señal de recompensa; no se dispone de métricas comparativas publicadas.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Este checkpoint (GRPO sobre Tulu 3 DPO) | 8B | 128k | no disponible | Multiples pasos intermedios, uso experimental |
+| allenai/Llama-3.1-Tulu-3-8B-DPO | 8B | 128k | Llama 3.1 Community License | Modelo base de referencia, alineado con DPO |
+| Meta-Llama-3.1-8B-Instruct | 8B | 128k | Llama 3.1 Community License | Alternativa generalista de Meta |
+| Qwen2.5-7B-Instruct | 7B | 128k | Apache 2.0 | Alternativa con licencia permisiva |
 
 ## Limitaciones y advertencias
 
-- No se declara licencia en el repositorio; el uso comercial queda indeterminado y depende de la licencia del modelo base Llama 3.1, que impone restricciones adicionales.
-- El modelo es un artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación externa.
-- No se han publicado evaluaciones de calidad, seguridad ni alineación; el riesgo de alucinación es el propio de un 8B sin verificación factual.
-- El entrenamiento *nonthink* limita el rendimiento en tareas que requieren razonamiento multi-paso o matemáticas complejas.
-- No se especifican idiomas soportados; el comportamiento multilingüe puede degradarse respecto al modelo base tras el RL.
-- El repositorio contiene múltiples checkpoints completos (32,1 GB), lo que complica el despliegue directo: es necesario seleccionar una subcarpeta `global_step_<N>/`.
-- El ajuste RLVR *constraint-only* puede sobreoptimizar el cumplimiento de restricciones superficiales a costa de la calidad general del texto; conviene evaluar ambos aspectos.
-- No hay información sobre sesgos, filtrado de datos ni mitigaciones de seguridad.
-- El identificador del modelo incluye el coeficiente KL (0,02) y el batch (1024), pero no se documenta la configuración completa del entrenamiento.
+- Repositorio experimental sin model card detallada: no hay datos de evaluacion ni de rendimiento.
+- Licencia no indicada: verificar los terminos del modelo base (Llama 3.1 Community License) antes de cualquier uso comercial.
+- Al ser checkpoints intermedios de un entrenamiento GRPO, la calidad puede variar entre pasos y no representar un modelo final pulido.
+- Riesgo de alucinacion inherente a los modelos de 8B, sin mitigaciones documentadas.
+- El entrenamiento se centra en restricciones de instrucciones en modo non-think; no se espera mejora en razonamiento profundo.
+- Idiomas soportados no documentados; el modelo base esta optimizado principalmente para ingles.
+- Sin datos sobre sesgos; se heredan los del modelo base y los del dataset de RLVR.
+- Tamano del repositorio (128,5 GB) por los multiples checkpoints: descargar solo la subcarpeta del paso deseado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/just1nseo/llama31-tulu3-8b-dpo-if-rlvr-constraint-only-kl0p02
-- Variante `constraint-only`: https://huggingface.co/just1nseo/llama31-tulu3-8b-dpo-if-rlvr-constraint-only
-- Variante `anchor-only`: https://huggingface.co/just1nseo/llama31-tulu3-8b-dpo-if-rlvr-anchor-only
+- Hugging Face: https://huggingface.co/just1nseo/llama31-tulu3-8b-dpo-if-rlvr-constraint-only-kl0p02
 - Modelo base: https://huggingface.co/allenai/Llama-3.1-Tulu-3-8B-DPO
-- Librería de entrenamiento `verl`: https://github.com/volcengine/verl
+- Libreria verl: https://github.com/volcengine/verl

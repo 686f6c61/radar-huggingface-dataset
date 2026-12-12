@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen2.5-32B-Instruct-Abliterated-Unslop-v1-GGUF",
   "created_at": "2026-11-29T22:19:28.000Z",
-  "updated_at": "2026-12-09T09:38:32.000Z",
+  "updated_at": "2026-12-11T10:38:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5933,
+  "downloads_30d": 5969,
   "trending_score": 0,
   "parameters": 32763876352,
   "parameters_human": "32.76B",

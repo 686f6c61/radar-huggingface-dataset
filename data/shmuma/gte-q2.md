@@ -2,113 +2,99 @@
 
 ## Resumen
 
-gte-q2 es un modelo de embeddings de texto publicado por el usuario Shmuma en Hugging Face, construido sobre la arquitectura Qwen2 y empaquetado con sentence-transformers. Con 1.543.271.936 parametros totales segun los pesos en safetensors, esta pensado para tareas de similitud semantica y recuperacion de informacion (retrieval), y aparece evaluado en el marco MTEB con resultados de clasificacion, clustering, reranking y STS. La model card lo referencia internamente como "gte-qwen2-7B-instruct", aunque el repositorio publicado declara un tamano de parametros inferior y un tamano de repo de 13,3 GB.
+Shmuma/gte-q2 es un modelo de embeddings de frases (sentence transformer) publicado por el usuario Shmuma en Hugging Face. Su funcion es transformar texto en vectores densos de 1536 dimensiones que permiten medir similitud semantica entre fragmentos, lo que lo hace util para busqueda semantica, mineria de parafrasis, clasificacion y clustering. Se distribuye bajo licencia Apache 2.0 y con la libreria sentence-transformers.
 
-El modelo se distribuye bajo licencia Apache 2.0 y es compatible con text-embeddings-inference y con endpoints de Hugging Face, lo que facilita su despliegue como servicio de embeddings. La informacion disponible no detalla el proceso de entrenamiento, la composicion del dataset ni la longitud de contexto, por lo que buena parte de las especificaciones tecnicas deben considerarse no disponibles a partir de los datos proporcionados.
+El modelo se construye sobre una arquitectura Qwen2 (Qwen2Model) como codificador y aplica un pooling de tipo lasttoken para producir el embedding final. Con 1.543.268.864 parametros totales (aproximadamente 1,54 mil millones) y una longitud maxima de secuencia de 32768 tokens, esta pensado para manejar documentos largos en una sola pasada sin truncar, algo que muchos modelos de embeddings de menor contexto no permiten.
 
-Su relevancia actual radica en el uso de un backbone tipo Qwen2 para generar representaciones densas de alta calidad en tareas de recuperacion y similitud, un enfoque habitual en la familia GTE (General Text Embeddings). No obstante, el repositorio presenta cero descargas y cero likes en el momento de la consulta, y la model card no documenta instrucciones de uso propias, por lo que debe evaluarse con cautela antes de adoptarlo en produccion.
+Es relevante ahora porque combina un contexto muy amplio, una dimensionalidad de salida estandar (1536, compatible con indices vectoriales habituales) y una licencia permisiva, lo que facilita su integracion en sistemas RAG y pipelines de recuperacion. No obstante, la informacion publicada es escasa: la model card no detalla el dataset de entrenamiento, los idiomas soportados ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder basado en Qwen2, adaptado como modelo de embeddings (sentence-transformers) |
-| Parametros totales | 1.543.271.936 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer basado en Qwen2Model (codificador) + pooling lasttoken |
+| Parametros totales | 1.543.268.864 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32768 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/ONNX) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Dimension de salida | 1536 |
+| Funcion de similitud | similitud coseno |
+| Modalidades | texto y mensaje (message) |
+| Libreria | sentence-transformers 6.3.0 |
+| Tamano del repositorio | 19,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un backbone Qwen2, una arquitectura transformer decoder, reutilizada como encoder de frases dentro del ecosistema sentence-transformers. La presencia de la etiqueta custom_code y del pipeline sentence-similarity indica que la capa de pooling y el flujo de inferencia requieren codigo personalizado del repositorio para producir embeddings normalizados. El tamano declarado en safetensors (aproximadamente 1,54 mil millones de parametros) no coincide con la denominacion "gte-qwen2-7B-instruct" que aparece en el model-index, lo que sugiere que el autor reutilizo la estructura de evaluacion de un modelo mayor o que la model card esta parcialmente sin actualizar.
+El modelo sigue el patron clasico de sentence-transformers: un modulo Transformer que extrae el estado oculto de la ultima capa (feature-extraction, arquitectura Qwen2Model) seguido de un modulo de Pooling con pooling_mode "lasttoken", embedding_dimension 1536 e include_prompt activado. La configuracion de modalidad admite entrada de texto y de mensaje, con formato "flat" para este ultimo. El contexto maximo declarado es de 32768 tokens, lo que sugiere que el codificador base conserva la ventana extendida de la familia Qwen2.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como atencion lineal o decodificacion especulativa. La unica referencia tecnica explicita es el paper arXiv:2308.03281, asociado habitualmente a la familia GTE, pero la informacion proporcionada no confirma que los detalles de entrenamiento de este repositorio concreto coincidan con dicho paper.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los pares o tripletas, ni sobre si se aplicaron tecnicas de RLHF, DPO o destilacion. La model card no documenta el modelo base exacto (aparece como "Unknown" en el campo comentado) ni la estrategia de entrenamiento. Las versiones de framework declaradas son Python 3.14.10, Sentence Transformers 6.3.0, Transformers 5.15.1, PyTorch 2.15.0, Accelerate 1.16.0 y Tokenizers 0.22.2.
 
 ## Capacidades
 
-- Generacion de embeddings densos de frases y parrafos para similitud semantica.
-- Recuperacion de informacion (retrieval) en colecciones documentales, segun las tareas MTEB declaradas.
-- Clasificacion de texto por similitud (AmazonCounterfactual, AmazonPolarity, AmazonReviews, Banking77).
-- Clustering de documentos y frases (ArxivClustering, BiorxivClustering).
-- Reranking de candidatos (AskUbuntuDupQuestions).
-- Evaluacion de similitud semantica textual (BIOSSES).
-- Integracion con text-embeddings-inference y endpoints compatibles de Hugging Face.
-- Soporte de tool calling, agentes, vision o audio: no disponible.
+- Generacion de embeddings densos de 1536 dimensiones para texto y para mensajes con formato estructurado.
+- Similitud semantica entre textos (semantic textual similarity) mediante similitud coseno.
+- Busqueda semantica sobre documentos largos gracias a la ventana de 32768 tokens.
+- Mineria de parafrasis: deteccion de reformulaciones y duplicados semanticos.
+- Clasificacion de texto por similitud con prototipos o etiquetas de referencia.
+- Clustering de documentos y agrupacion semantica sin etiquetas.
+- Soporte de integracion con text-embeddings-inference y endpoints compatibles.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, audio ni tool calling; es un modelo exclusivamente de representacion.
 
 ## Casos de uso
 
-- Busqueda semantica en documentacion tecnica: indexar fragmentos con el modelo y recuperar los mas proximos a la consulta del usuario mediante similitud coseno, aprovechando su rendimiento declarado en tareas de retrieval como ArguAna.
-- Reranking en pipelines RAG: usar el modelo como segunda etapa para reordenar los candidatos recuperados por un buscador lexico, apoyandose en los resultados de AskUbuntuDupQuestions.
-- Deduplicacion de contenido: agrupar articulos o tickets casi identicos mediante clustering de embeddings, alineado con las tareas de clustering declaradas en MTEB.
-- Clasificacion de tickets de soporte: asignar categorias comparando el embedding del ticket con embeddings de referencia de cada categoria, con resultados declarados en Banking77.
-- Moderacion y analisis de sentimiento a escala: clasificar resenas y opiniones mediante similitud con prototipos, segun los resultados en AmazonPolarity y AmazonReviews.
-- Motor de recomendacion de contenido: calcular similitud entre documentos o productos para sugerir elementos relacionados a partir de sus representaciones densas.
-- Deteccion de similitud entre textos cientificos o biomedicos: comparar resumenes y articulos, respaldado por los resultados en BIOSSES y BiorxivClustering.
+- Busqueda semantica en bases documentales: indexar fragmentos de hasta 32768 tokens y recuperar los mas similares a una consulta mediante similitud coseno, aprovechando el contexto largo para no fragmentar en exceso.
+- Sistemas RAG (retrieval-augmented generation): generar embeddings de los pasajes de una base de conocimiento y de la pregunta del usuario para alimentar un LLM con el contexto recuperado.
+- Deduplicacion de contenido: comparar embeddings de articulos, tickets o registros para detectar duplicados y near-duplicates, util en limpieza de datasets.
+- Clustering de feedback de usuarios: agrupar encuestas, resenas o tickets por tematica sin etiquetas previas, usando los vectores de 1536 dimensiones y un algoritmo como HDBSCAN o k-means.
+- Clasificacion zero-shot de documentos: comparar el embedding de un texto con los de descripciones de categoria para asignar etiquetas sin entrenamiento especifico.
+- Mineria de parafrasis en corpus legales o cientificos: identificar secciones equivalentes entre documentos extensos aprovechando la ventana de contexto amplia.
+- Motor de recomendacion de contenido: calcular similitud entre articulos o productos para sugerir elementos relacionados a partir de sus representaciones vectoriales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados, "verified": false):
-
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Classification | AmazonCounterfactualClassification (en) | accuracy | 83,99 |
-| Classification | AmazonCounterfactualClassification (en) | f1 | 78,50 |
-| Classification | AmazonPolarityClassification | accuracy | 96,61 |
-| Classification | AmazonPolarityClassification | f1 | 96,61 |
-| Classification | AmazonReviewsClassification (en) | accuracy | 55,61 |
-| Classification | AmazonReviewsClassification (en) | f1 | 54,91 |
-| Classification | Banking77Classification | accuracy | 87,31 |
-| Classification | Banking77Classification | f1 | 87,25 |
-| Retrieval | ArguAna | ndcg_at_10 | 69,72 |
-| Retrieval | ArguAna | recall_at_10 | 95,45 |
-| Retrieval | ArguAna | map_at_10 | 61,52 |
-| Retrieval | CQADupstackAndroidRetrieval | map_at_10 | 47,20 |
-| Retrieval | CQADupstackAndroidRetrieval | ndcg_at_10 | no disponible en el extracto |
-| Clustering | ArxivClusteringP2P | v_measure | 50,51 |
-| Clustering | ArxivClusteringS2S | v_measure | 45,01 |
-| Clustering | BiorxivClusteringP2P | v_measure | 43,21 |
-| Clustering | BiorxivClusteringS2S | v_measure | 38,82 |
-| Reranking | AskUbuntuDupQuestions | map | 64,55 |
-| Reranking | AskUbuntuDupQuestions | mrr | 77,66 |
-| STS | BIOSSES | cos_sim_spearman | 82,11 |
-| STS | BIOSSES | cos_sim_pearson | 85,65 |
-
-El extracto de la model card no incluye el resto de tareas MTEB ni la media agregada, por lo que no es posible presentar una puntuacion global.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MTEB, BEIR ni de tareas de similitud semantica, por lo que no es posible comparar su calidad de recuperacion con otros modelos de embeddings sin una evaluacion propia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB solo para pesos (1,54 mil millones de parametros), mas overhead de activaciones y contexto; en la practica se recomienda reservar al menos 6-8 GB.
-- En cuantizacion de 8 bits, los pesos ocuparian alrededor de 1,5 GB; en 4 bits, alrededor de 0,8 GB, aunque el repositorio no publica variantes cuantizadas.
-- GPU recomendadas: A100 o H100 para alto throughput en produccion; RTX 4090, RTX 3090 o RTX 4080 para despliegues de menor volumen.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en fp16, y en tarjetas de 4-6 GB con cuantizacion.
-- Opciones de despliegue: text-embeddings-inference (declarado compatible), sentence-transformers, y servidores de inferencia compatibles con endpoints de Hugging Face. El soporte de vLLM, llama.cpp u Ollama no esta confirmado en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para pesos (1,54 mil millones de parametros), mas memoria para activaciones que crece con la longitud de secuencia; con 32768 tokens la huella puede superar los 10-12 GB segun el lote.
+- VRAM estimada en FP32: aproximadamente 6,2 GB para pesos.
+- GPU recomendadas: A100, H100 o L40S para lotes grandes y secuencias largas; RTX 4090 (24 GB) y RTX 3090 (24 GB) son adecuadas para uso en produccion moderada.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para secuencias cortas y lotes pequenos; con contexto completo de 32768 tokens se recomienda 16-24 GB.
+- Opciones de despliegue: sentence-transformers (Python), text-embeddings-inference (TGI para embeddings), integracion con endpoints compatibles; no se documentan variantes GGUF para llama.cpp u Ollama.
+- Latencia y throughput: no disponible; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Shmuma/gte-q2 | 1,54 mil millones | no disponible | Apache 2.0 | Sin descargas ni likes; model card incompleta |
-| gte-qwen2-7B-instruct (familia GTE) | 7 mil millones (segun denominacion) | no disponible | no disponible | Referenciado en el model-index del propio repositorio |
-| Otros modelos de embeddings basados en Qwen2 | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Dimension de salida | Licencia | Notas |
+|---|---|---|---|---|---|
+| Shmuma/gte-q2 | 1,54 B | 32768 | 1536 | Apache 2.0 | Basado en Qwen2, pooling lasttoken |
+| BAAI/bge-large-en-v1.5 | 335 M | 512 | 1024 | MIT | Referencia en recuperacion en ingles, contexto corto |
+| intfloat/multilingual-e5-large | 560 M | 512 | 1024 | MIT | Multilingue, contexto corto |
+| jina-embeddings-v3 | 570 M | 8192 | 1024 | CC BY-NC 4.0 (no comercial) | Contexto largo, licencia restrictiva para uso comercial |
 
-La informacion disponible no permite establecer una comparativa cuantitativa fiable con alternativas concretas, ya que no se aportan resultados de otros modelos ni sus especificaciones completas.
+La comparativa se basa en caracteristicas publicas de modelos de embeddings ampliamente conocidos; no se dispone de resultados de benchmark del modelo Shmuma/gte-q2 que permitan contrastar su calidad frente a estas alternativas. Su principal ventaja diferencial es la combinacion de contexto de 32768 tokens y licencia Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el proceso de entrenamiento, los datos utilizados ni la longitud de contexto, lo que dificulta evaluar su robustez.
-- Los resultados de benchmarks estan marcados como no verificados por el autor.
-- Existe una discrepancia entre el nombre "gte-qwen2-7B-instruct" del model-index y los 1,54 mil millones de parametros declarados en safetensors; conviene validar el modelo real antes de usarlo.
-- El repositorio registra cero descargas y cero likes, sin senales de adopcion ni validacion por parte de la comunidad.
-- No se especifican los idiomas soportados; los benchmarks disponibles son mayoritariamente en ingles.
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la ausencia de documentacion sobre datos de entrenamiento impide descartar riesgos de procedencia de datos.
-- Requiere codigo personalizado (custom_code) para cargar el modelo, lo que puede complicar la integracion en pipelines estandar.
+- No se documentan los sesgos conocidos del modelo ni la composicion del dataset de entrenamiento, lo que impide evaluar riesgos de sesgo demografico o linguistico.
+- Riesgo de alucinacion no aplicable en sentido estricto (no genera texto), pero si de representaciones pobres para dominios o idiomas no vistos en entrenamiento.
+- Idiomas soportados no disponibles: no hay garantia de buen rendimiento en castellano ni en otros idiomas distintos del ingles sin evaluacion previa.
+- La longitud de contexto de 32768 tokens incrementa el coste computacional y la memoria; para recuperacion de fragmentos cortos puede ser mas eficiente un modelo de contexto menor.
+- La model card esta incompleta (campos de dataset, idioma y licencia comentados) y el modelo tiene muy pocas descargas y cero likes, lo que reduce la evidencia empirica sobre su calidad.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen2 subyacente y de los datos de entrenamiento, no documentados.
+- No se ofrecen variantes cuantizadas ni ONNX, lo que limita el despliegue en entornos sin GPU o con restricciones de memoria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Shmuma/gte-q2
-- Paper referenciado: https://arxiv.org/abs/2308.03281
+- Documentacion de Sentence Transformers: https://sbert.net
+- Repositorio de Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
+- Modelos de Sentence Transformers en Hugging Face: https://huggingface.co/models?library=sentence-transformers
+- Guia de entrenamiento de modelos de embeddings: https://huggingface.co/blog/train-sentence-transformers
+- Introduccion a modelos Matryoshka: https://huggingface.co/blog/matryoshka
+- Cuantizacion binaria y escalar de embeddings: https://huggingface.co/blog/embedding-quantization
+- Embeddings y rerankers multimodales: https://huggingface.co/blog/multimodal-sentence-transformers
+- Entrenamiento de embeddings y rerankers multimodales: https://huggingface.co/blog/train-multimodal-sentence-transformers

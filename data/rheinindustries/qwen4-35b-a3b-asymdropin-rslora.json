@@ -5,7 +5,7 @@
   "author": "RheinIndustries",
   "url": "https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-AsymDropIn-rsLoRA",
   "created_at": "2026-12-06T23:20:36.000Z",
-  "updated_at": "2026-12-09T02:22:37.000Z",
+  "updated_at": "2026-12-11T10:45:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -63,7 +63,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 170,
+  "downloads_30d": 187,
   "trending_score": 0,
   "parameters": 16583680,
   "parameters_human": "16.6M",

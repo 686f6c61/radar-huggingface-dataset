@@ -2,134 +2,107 @@
 
 ## Resumen
 
-FocalNet es una familia de clasificadores de imagen jerárquicos presentados por Yang et al. en 2022 que sustituyen la autoatención de los transformers por "modulación focal": pilas de convoluciones depthwise con agregación condicionada por compuertas. Este repositorio concreto, `fastforks/focalnet`, no contiene pesos: es una model card de integración para la librería `fastforks`, que descarga los pesos originales de los repos de `timm` y los verifica mediante SHA-256.
+FocalNet es una arquitectura de clasificación de imágenes jerárquica presentada por Yang et al. en 2022 que sustituye la autoatención de los transformers visuales por un mecanismo de "modulación focal": pilas de convoluciones depthwise con agregación mediante compuertas. El resultado es un modelo que conserva la capacidad de modelar contexto global de un ViT, pero con un coste computacional más cercano al de una CNN, lo que lo hace atractivo para despliegues de visión por computador con requisitos estrictos de latencia.
 
-El modelo resuelve clasificación de imágenes sobre ImageNet-1k (ILSVRC 2012), devolviendo logits sobre las 1000 clases. Se publican seis variantes: base, small y tiny, cada una en configuración `lrf` (focal modulation con niveles de enfoque largos) y `srf` (enfoques cortos). Todas operan a una resolución fija de 224x224.
+La ficha que nos ocupa, `fastforks/focalnet`, no es un modelo entrenado por su autor, sino una *model card* de integración: el repositorio no aloja pesos. La librería `fastforks` descarga los pesos originales publicados por el equipo de `timm` en Hugging Face y verifica su integridad mediante SHA-256 antes de cargarlos. Se ofrecen seis variantes (tiny, small y base, cada una en configuración LRF y SRF) entrenadas sobre ImageNet-1k y con licencia MIT, lo que permite uso comercial.
 
-Su relevancia es doble: por un lado, FocalNet es una alternativa eficiente a ViT y Swin en visión, con menor coste de memoria que la atención global; por otro, este repo ejemplifica un patrón de empaquetado reproducible (verificación de hashes, backend portable y kernels) para modelos de terceros en el ecosistema `fastforks`. La licencia MIT de los pesos permite uso comercial.
+El interés práctico de esta ficha reside en los datos de rendimiento que aporta: tiempos de inferencia, memoria pico y aceleraciones con los backends `portable` y `kernels` sobre una RTX 5060 Ti de 16 GB, además de comparativas con `torch.compile` y TensorRT. Es material útil para quien evalúe FocalNet como backbone de clasificación en producción, aunque conviene tener presente que el proyecto se etiqueta explícitamente como "experimental".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FocalNet (jerárquica, modulación focal con convoluciones depthwise y agregación con compuertas; sin autoatención) |
-| Parametros totales | no disponible (variantes base, small y tiny; cifras concretas no publicadas en la información disponible) |
+| Arquitectura | FocalNet (jerárquica con modulación focal en lugar de autoatención) |
+| Parametros totales | no disponible (variantes tiny, small y base; cifras concretas no publicadas en la información) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (visión; entrada fija de 224x224 píxeles) |
-| Tipos de cuantizacion | fp32 y fp16 documentados en las pruebas; otras cuantizaciones no disponibles |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
-| Licencia | MIT (pesos y código original Apache-2.0) |
-| Formato de pesos | safetensors (alojados en los repos de `timm`, no en este repo) |
-
-Variantes publicadas:
-
-| Variante | Pesos (SHA-256, 12 hex) | Licencia de pesos | Uso comercial |
-|---|---|---|---|
-| `focalnet_base_lrf.ms_in1k@1` | `e1c36016eaef` | MIT | sí |
-| `focalnet_base_srf.ms_in1k@1` | `05a7ff7cda7e` | MIT | sí |
-| `focalnet_small_lrf.ms_in1k@1` | `c7d963802b47` | MIT | sí |
-| `focalnet_small_srf.ms_in1k@1` | `2590faabe2cd` | MIT | sí |
-| `focalnet_tiny_lrf.ms_in1k@1` | `f5f73a0b0430` | MIT | sí |
-| `focalnet_tiny_srf.ms_in1k@1` | `fc5ae22ca975` | MIT | sí |
+| Longitud de contexto | no aplica (visión; entrada fija de 224x224) |
+| Tipos de cuantizacion | fp32 (original) y fp16 (probado en portable y kernels); otras no disponibles |
+| Idiomas soportados | no aplica (clasificación de imágenes) |
+| Licencia | MIT (pesos y modelo); código original Apache-2.0 |
+| Formato de pesos | safetensors (alojados en repos `timm`; no incluidos en este repo) |
 
 ## Arquitectura y entrenamiento
 
-FocalNet es un transformer jerárquico de visión en el que el bloque de autoatención se reemplaza por un bloque de modulación focal. Cada bloque aplica una pila de convoluciones depthwise sobre el mapa de características para agregar contexto local, y después combina esa información mediante compuertas que modulan la representación de cada posición. El resultado conserva la capacidad de modelar dependencias espaciales con un coste computacional lineal en el número de tokens, en lugar del coste cuadrático de la atención global. La jerarquía multiescala sigue el patrón de Swin: mapas de resolución decreciente con canales crecientes.
+FocalNet abandona la autoatención multi-cabeza de los ViT y la reemplaza por *focal modulation*: en cada bloque se apilan convoluciones depthwise con distintos campos receptivos y se combinan mediante compuertas (gating) que actúan como mecanismo de agregación de contexto. La red mantiene una estructura jerárquica por etapas, con resolución espacial decreciente, lo que la asemeja a una CNN moderna pero con capacidad de modelar dependencias de largo alcance. Existen dos configuraciones: SRF (campo receptivo pequeño) y LRF (campo receptivo grande), que ajustan el alcance de la modulación focal.
 
-Los pesos incluidos corresponden al preentrenamiento y ajuste fino sobre ImageNet-1k (ILSVRC 2012), con resolución de entrada fija de 224x224 (redimensionado del lado corto a 248 y recorte central). Las variantes `lrf` y `srf` difieren en la configuración de los niveles de enfoque de la modulación focal (largo y corto respectivamente). No se dispone en la información proporcionada de detalles sobre número de tokens de entrenamiento, composición exacta del dataset más allá de ImageNet-1k, ni sobre si se aplicaron técnicas de regularización adicionales, RLHF o DPO (no aplicables en un clasificador de imagen).
-
-La innovación técnica destacable es la propia modulación focal, que sustituye la atención por convoluciones depthwise apiladas con agregación condicionada, reduciendo el coste de memoria y cómputo. En el plano del empaquetado, `fastforks` añade verificación criptográfica de pesos (SHA-256), un backend "portable" y kernels opcionales para el backend `kernels`.
+Los pesos disponibles han sido entrenados sobre ImageNet-1k (ILSVRC 2012) para clasificación en 1000 clases, según la información de la model card. No se detallan en la documentación proporcionada el número exacto de tokens de entrenamiento, la composición del dataset más allá de ImageNet-1k, ni si se aplicaron fases de ajuste fino con RLHF/DPO (no aplicable en clasificación). El código de referencia es el de `pytorch-image-models` (timm) en el commit `0df212b369a5`, y la implementación de kernels para el backend `kernels` se publica en el repo `fastforks/kernels`.
 
 ## Capacidades
 
-- Clasificación de imágenes en las 1000 clases de ImageNet-1k, con salida de logits.
-- Entrada de una única imagen RGB a resolución fija de 224x224 (redimensionado de lado corto a 248 y recorte central).
-- Extracción de características jerárquicas multiescala, aprovechable como backbone para tareas posteriores (detección, segmentación) aunque no se documenta en esta card.
-- Inferencia en fp32 y fp16; el backend portable reduce el uso de memoria frente a la implementación original.
-- Compatibilidad con `torch.compile` y exportación a ONNX/TensorRT (fp16) según las pruebas del autor.
-- Soporte de backend `portable` y kernels opcionales; el backend `kernels` aparece sin datos de rendimiento en las tablas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de imagen puro.
+- Clasificación de imágenes en ImageNet-1k: salida de logits para 1000 clases.
+- Entrada de imagen RGB única con preprocesado fijo: redimensionado de lado corto a 248 y recorte central a 224x224.
+- Backends de ejecución: `portable` (PyTorch puro) y `kernels` (kernels optimizados), con verificación de integridad de pesos por SHA-256.
+- Compatibilidad con `torch.compile` y exportación a TensorRT (fp16) y ONNX.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador puro.
+- No dispone de capacidades multilingües ni de procesamiento de audio o vídeo.
+- No incluye modo "thinking" ni etiquetas think; la salida es exclusivamente `logits`.
 
 ## Casos de uso
 
-- Moderación de contenido visual: clasificar imágenes entrantes en categorías ImageNet para filtrar contenido no deseado en plataformas, usando la variante tiny por su bajo coste (7,36 ms por imagen en portable).
-- Etiquetado automático de catálogos de producto: predecir la clase dominante de cada foto para poblar metadatos y mejorar la búsqueda; la variante base ofrece mayor capacidad a 14-15 ms por imagen.
-- Preprocesado en pipelines de datos de visión: clasificación rápida a gran escala para filtrar o particionar datasets antes de entrenar modelos mayores, con throughput alto gracias al bajo uso de memoria (95-212 MiB asignados en portable).
-- Backbone para transfer learning: extraer características jerárquicas y ajustar una cabeza ligera para tareas específicas de dominio (detección de defectos, clasificación médica), partiendo de pesos ImageNet con licencia MIT.
-- Clasificación en el borde o en GPUs de consumo: las variantes tiny y small caben en GPUs modestas y en fp16 con muy poca memoria, lo que permite despliegue en estaciones de trabajo o dispositivos con acelerador.
-- Servicio de inferencia de baja latencia: con TensorRT fp16 la variante base baja a 1,74-2,08 ms por imagen, adecuado para APIs de clasificación en tiempo real.
-- Validación de pipelines de despliegue: el repo sirve como referencia reproducible (hashes verificados) para probar backends portable, compile y TensorRT antes de adoptar FocalNet en producción.
+- Moderación de contenido visual en plataformas: el modelo clasifica imágenes en las 1000 clases de ImageNet y sirve como etapa rápida de triaje antes de modelos más costosos; con 2-5 ms por imagen en GPU y ~0,1-0,2 GiB de memoria pico, permite procesar lotes grandes en tiempo real.
+- Etiquetado automático de catálogos de producto: para imágenes de e-commerce que caen en categorías genéricas de ImageNet (animales, objetos, vehículos), FocalNet base ofrece un clasificador listo para usar con licencia MIT y sin necesidad de reentrenamiento.
+- Backbone para *fine-tuning* en dominios específicos: la estructura jerárquica y la licencia MIT lo hacen adecuado como extractor de características en pipelines de visión médica, industrial o agrícola, sustituyendo la cabeza de clasificación.
+- Filtrado previo en sistemas de visión embebida: las variantes tiny y small caben en GPUs de consumo (0,1 GiB pico en fp16) y permiten descartar imágenes irrelevantes antes de invocar modelos mayores, reduciendo coste energético.
+- *Benchmarking* de infraestructura de inferencia: los datos de latencia y memoria de la model card (comparando portable, kernels, torch.compile y TensorRT) permiten usar FocalNet como carga de trabajo de referencia para validar GPUs y stacks de despliegue.
+- Detección de duplicados y similitud visual: extrayendo las activaciones intermedias del backbone se pueden construir embeddings de imagen para búsqueda por similitud, con la ventaja de un coste de extracción muy bajo.
+- Prototipado rápido en investigación: al no requerir descarga manual de pesos (la librería `fastforks` los obtiene y verifica), se puede integrar en cuadernos y scripts de experimentación con pocas líneas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (top-1, top-5) en la información disponible. Sí se documentan métricas de latencia y memoria medidas por el autor en una RTX 5060 Ti de 16 GB:
+La información disponible no incluye resultados de benchmarks de precisión (top-1/top-5 en ImageNet) para las variantes. Sí se publican métricas de latencia y memoria medidas en una RTX 5060 Ti de 16 GB con entrada 224x224:
 
-| Modelo | Entrada | Tiempo original fp32 (ms) | Portable (ms) | torch.compile (ms) | TensorRT fp16 (ms) | Memoria pico portable (MiB) |
-|---|---|---|---|---|---|---|
-| `focalnet_base_lrf.ms_in1k` | 224x224 | 18,0 | 15,5 | 7,47 | 2,08 | 212 / 234 |
-| `focalnet_base_srf.ms_in1k` | 224x224 | 17,1 | 14,2 | 6,94 | 1,74 | 211 / 234 |
-| `focalnet_small_lrf.ms_in1k` | 224x224 | 16,8 | 15,8 | no disponible | no disponible | 136 / 152 |
-| `focalnet_small_srf.ms_in1k` | 224x224 | 15,9 | 14,0 | no disponible | no disponible | 136 / 152 |
-| `focalnet_tiny_lrf.ms_in1k` | 224x224 | 8,92 | 8,07 | no disponible | no disponible | 95 / 118 |
-| `focalnet_tiny_srf.ms_in1k` | 224x224 | 8,39 | 7,36 | no disponible | no disponible | 95 / 118 |
+| Modelo | Tiempo original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB) |
+|---|---|---|---|---|---|
+| focalnet_base_lrf.ms_in1k | 18,0 | 15,5 | 5,44 | 3,3x | 212 |
+| focalnet_base_srf.ms_in1k | 17,1 | 14,2 | 4,99 | 3,4x | 211 |
+| focalnet_small_lrf.ms_in1k | 16,8 | 15,8 | 4,18 | 4,0x | 136 |
+| focalnet_small_srf.ms_in1k | 15,9 | 14,0 | 3,73 | 4,3x | 136 |
+| focalnet_tiny_lrf.ms_in1k | 8,92 | 8,07 | 2,39 | 3,7x | 95 |
+| focalnet_tiny_srf.ms_in1k | 8,39 | 7,36 | 2,19 | 3,8x | 95 |
 
-Tiempos de carga y primera llamada (segundos):
-
-| Modelo | Carga original | Carga portable | Primera llamada original | Primera llamada portable |
-|---|---|---|---|---|
-| `focalnet_base_lrf.ms_in1k` | 0,91 | 1,89 | 0,03 | 0,62 |
-| `focalnet_base_srf.ms_in1k` | 0,89 | 1,92 | 0,05 | 0,49 |
-| `focalnet_small_lrf.ms_in1k` | 0,54 | 1,86 | 0,03 | 0,69 |
-| `focalnet_small_srf.ms_in1k` | 0,54 | 1,73 | 0,02 | 0,49 |
-| `focalnet_tiny_lrf.ms_in1k` | 0,36 | 2,56 | 0,15 | 0,77 |
-| `focalnet_tiny_srf.ms_in1k` | 0,40 | 1,49 | 0,45 | 0,49 |
-
-Preparación de `torch.compile` y TensorRT (solo base): compilación en frío de 17,8-19,7 s; construcción de ONNX y engine de 63,8-63,9 s; memoria pico con TensorRT de 404-432 MiB (engine más torch).
+Con `torch.compile` y TensorRT se observan mejoras adicionales: por ejemplo, `focalnet_base_lrf` pasa de 15,5 ms en portable a 7,47 ms con compile y 2,08 ms con TensorRT fp16; los kernels alcanzan 5,44 ms. No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K no aplican; top-1 de ImageNet no está en la información disponible).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0,1 GiB asignados para tiny y small, 0,2 GiB para base en backend portable a fp16 (224x224). Con TensorRT fp16, la variante base requiere unos 404-432 MiB incluyendo engine y runtime de torch.
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 1 GB de VRAM; las pruebas se realizaron en una RTX 5060 Ti de 16 GB. Para TensorRT, se recomienda una GPU Ampere o superior.
-- Cabe en GPU de consumo: sí, todas las variantes caben en GPUs de consumo (RTX 3060, RTX 4060, RTX 4090, etc.), incluso en fp32.
-- Opciones de despliegue: backend portable de `fastforks`, `torch.compile`, exportación a ONNX y TensorRT fp16. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de imagen).
-- Latencia y throughput: 7,36-15,8 ms por imagen en portable; 1,74-2,08 ms con TensorRT fp16 en la variante base. El throughput no se publica explícitamente, pero a 2 ms por imagen el límite superior teórico ronda las 500 imágenes por segundo en una sola GPU.
+- VRAM estimada: 0,1 GiB pico para variantes tiny y small en fp16; 0,2 GiB pico para variantes base en fp16 (medido en RTX 5060 Ti 16 GB).
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; probado en RTX 5060 Ti. Para TensorRT fp16 se recomienda RTX 4090, A100 o H100 si se busca máximo throughput.
+- Cabe en GPU de consumo: sí, todas las variantes caben holgadamente en GPUs de 4 GB o más; incluso en iGPU o CPU con backend portable.
+- Opciones de despliegue: librería `fastforks` (backends portable y kernels), `torch.compile`, exportación ONNX y TensorRT. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a clasificación de imágenes).
+- Latencia y throughput: 2,19-5,44 ms por imagen con kernels en RTX 5060 Ti; 7,36-15,5 ms con portable; 2,08-7,47 ms con compile/TensorRT según variante. El arranque (carga de pesos) oscila entre 0,36 y 3,85 s según backend y variante.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de precisión ni de especificaciones de modelos comparables (por ejemplo, Swin Transformer o ViT) para establecer una comparación cuantitativa fiable. La siguiente tabla recoge únicamente los datos disponibles de las variantes de FocalNet:
-
-| Modelo | Parámetros | Contexto/entrada | Licencia | Uso comercial | Disponibilidad |
+| Modelo | Arquitectura | Parámetros | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FocalNet base (lrf/srf) | no disponible | 224x224 | MIT | sí | pesos en `timm` |
-| FocalNet small (lrf/srf) | no disponible | 224x224 | MIT | sí | pesos en `timm` |
-| FocalNet tiny (lrf/srf) | no disponible | 224x224 | MIT | sí | pesos en `timm` |
-| Swin Transformer | no disponible | no disponible | no disponible | no disponible | no disponible |
-| ViT | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FocalNet (tiny/small/base) | Focal modulation jerárquica | no disponible | 224x224 | MIT | Pesos en `timm`, integración en `fastforks` |
+| ViT-B/16 (timm) | Transformer visual plano | ~86 M | 224x224 | Apache-2.0 | Pesos en `timm` |
+| ConvNeXt (tiny/small/base) | CNN moderna jerárquica | no disponible en esta ficha | 224x224 | MIT/Apache-2.0 según variante | Pesos en `timm` |
+| Swin Transformer (tiny/small/base) | Transformer jerárquico con ventanas | no disponible en esta ficha | 224x224 | MIT | Pesos en `timm` |
+
+No se dispone de datos de precisión comparativos en la información proporcionada; la comparativa se limita a arquitectura, licencia y disponibilidad. Para una evaluación rigurosa frente a ViT, ConvNeXt o Swin sería necesario consultar los resultados de ImageNet publicados en el paper original de FocalNet, que no se incluyen aquí.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es solo una model card; la descarga y verificación de pesos depende de los enlaces a los repos de `timm` y de la integridad de los SHA-256.
-- Modelo de clasificación de imagen exclusivamente; no genera texto, no razona, no soporta tool calling ni agentes.
-- Entrada fija de 224x224: imágenes de otra resolución deben redimensionarse y recortarse, lo que puede perder detalle en objetos pequeños o alargados.
-- Entrenado solo sobre ImageNet-1k: las 1000 clases pueden no cubrir dominios específicos (medicina, industria, satélite) y el rendimiento fuera de distribución no está documentado.
-- Riesgo de sesgos heredados del dataset ImageNet-1k (desequilibrios de clase, sesgos culturales y geográficos en las anotaciones).
-- No se publican métricas de precisión (top-1/top-5) en la información disponible, por lo que no es posible validar la calidad del modelo sin evaluarlo.
-- El backend `kernels` aparece sin datos de rendimiento; su uso en producción no está validado en esta card.
-- El backend portable tiene mayor tiempo de carga (1,49-2,56 s) y primera llamada (0,49-0,77 s) que la implementación original; tenerlo en cuenta en despliegues con arranque en frío.
-- La licencia del código original es Apache-2.0 y los pesos MIT, pero la card advierte que las cadenas de licencia del código original se registran tal cual y deben revisarse antes de otros usos.
-- No hay información sobre cuantizaciones más allá de fp32/fp16, ni sobre soporte de otros formatos de pesos.
+- Proyecto experimental: la propia model card etiqueta el tier como "experimental"; no debe asumirse estabilidad de API ni de kernels para producción crítica.
+- El repositorio no contiene pesos: depende de la disponibilidad de los repos `timm` enlazados y de la verificación SHA-256; si un peso cambia o se retira, la carga falla.
+- Sesgos: al entrenarse solo con ImageNet-1k, hereda los sesgos de esa base de datos (representación desigual de clases, sesgos geográficos y culturales en las imágenes).
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones erróneas con alta confianza en imágenes fuera de distribución.
+- Limitaciones de entrada: solo admite imágenes RGB de 224x224 tras un preprocesado fijo; no soporta resoluciones variables ni otras modalidades.
+- Restricciones de licencia: los pesos son MIT y permiten uso comercial, pero el código original se distribuye como Apache-2.0 y la model card advierte que se trata de un paquete de uso de investigación; conviene revisar las cadenas de licencia antes de cualquier otro uso.
+- Idiomas: no aplica; el modelo no procesa texto.
+- Para producción, verificar la reproducibilidad de los kernels y el comportamiento de `torch.compile`/TensorRT en la GPU objetivo, ya que las métricas publicadas corresponden a una única RTX 5060 Ti.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fastforks/focalnet
-- Código de `fastforks`: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original (pytorch-image-models, commit `0df212b369a5`): https://github.com/huggingface/pytorch-image-models
+- Model card en Hugging Face: https://huggingface.co/fastforks/focalnet
+- Repositorio de código de fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
+- Código original (timm, commit 0df212b369a5): https://github.com/huggingface/pytorch-image-models
 - Pesos `focalnet_base_lrf.ms_in1k`: https://huggingface.co/timm/focalnet_base_lrf.ms_in1k
 - Pesos `focalnet_base_srf.ms_in1k`: https://huggingface.co/timm/focalnet_base_srf.ms_in1k
 - Pesos `focalnet_small_lrf.ms_in1k`: https://huggingface.co/timm/focalnet_small_lrf.ms_in1k
 - Pesos `focalnet_small_srf.ms_in1k`: https://huggingface.co/timm/focalnet_small_srf.ms_in1k
 - Pesos `focalnet_tiny_lrf.ms_in1k`: https://huggingface.co/timm/focalnet_tiny_lrf.ms_in1k
 - Pesos `focalnet_tiny_srf.ms_in1k`: https://huggingface.co/timm/focalnet_tiny_srf.ms_in1k
-- Evidencia de licencia (README de `timm`): https://huggingface.co/timm/focalnet_tiny_srf.ms_in1k/blob/de75c3a73e9ed84fee554a7138d4bac119751645/README.md
-- Hashes completos (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/focalnet/card.toml
+- Evidencia de licencia (README de `timm/focalnet_tiny_srf.ms_in1k`): https://huggingface.co/timm/focalnet_tiny_srf.ms_in1k/blob/de75c3a73e9ed84fee554a7138d4bac119751645/README.md
+- Hashes completos en `card.toml`: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/focalnet/card.toml

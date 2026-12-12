@@ -42,7 +42,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 176,
+  "likes": 177,
   "downloads_30d": 0,
   "trending_score": 10,
   "parameters": null,
@@ -61,31 +61,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Accueil | Administration numérique pour les étrangers en France (ANEF)",
-      "url": "https://administration-etrangers-en-france.interieur.gouv.fr/usagers/",
-      "snippet": "Je demande ou renouvelle un titre de séjour Je demande un premier titre Sans numéro étranger, sans visa"
-    },
-    {
-      "title": "Faire une demande sur internet pour un titre de séjour, un …",
-      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/R59398",
-      "snippet": "Faire une demande sur internet pour un titre de séjour, un changement de situation, un titre de voyage, une demande de …"
-    },
-    {
-      "title": "Renouvellement titre de séjour 2026 : délais, ANEF et erreurs ...",
-      "url": "https://demarchesetrangers.fr/titre-de-sejour/renouvellement-titre-sejour",
-      "snippet": "Renouveler son titre de séjour en 2026 sans rupture de droits : quand déposer, la procédure ANEF, ce qui change avec la loi de …"
-    },
-    {
-      "title": "Je demande le renouvellement de mon titre de séjour",
-      "url": "https://www.rhone.gouv.fr/Prendre-un-rendez-vous/Accueil-des-etrangers/Vous-etes-ressortissant-non-europeen-ou-europeen-hors-beneficiaire-d-une-protection-internationale4/Je-demande-un-titre-de-sejour/Je-demande-le-renouvellement-de-mon-titre-de-sejour",
-      "snippet": "Je demande le renouvellement de mon titre de séjour Je clique sur le pictogramme correspondant à ma demande. Pour plus …"
-    },
-    {
-      "title": "Administration numérique pour les étrangers en France",
-      "url": "https://administration-etrangers-en-france.interieur.gouv.fr/",
-      "snippet": "Vous ne pourrez pas avoir accès aux services dédiés aux étrangers en France."
-    }
-  ]
+  "sources": []
 }

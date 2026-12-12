@@ -53,6 +53,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "GSM8K",
+      "metric": "accuracy (zero-shot, greedy)",
+      "value": 17.66
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "GSM8K",
+      "metric": "maj@8 (zero-shot)",
+      "value": 20.17
+    }
+  ],
   "sources": []
 }

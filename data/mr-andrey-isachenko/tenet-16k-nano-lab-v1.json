@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-16K-Nano-Lab-v1",
   "created_at": "2026-11-16T20:32:14.000Z",
-  "updated_at": "2026-12-09T09:39:41.000Z",
+  "updated_at": "2026-12-11T10:41:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 1084,
+  "downloads_30d": 1098,
   "trending_score": 0,
   "parameters": 16384,
   "parameters_human": "16384",

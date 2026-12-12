@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "frsrcom/Bursar-9b-v0.2 · Hugging Face",
-      "url": "https://huggingface.co/frsrcom/Bursar-9b-v0.2",
-      "snippet": "Bursar-9B v0.1 An open model that pays safely on Stellar from your own device, with an exact computer compiled into its weights. Language models guess at numbers. When an agent pays, a guessed amount, address or hash is lost money. Bursar doesn't guess."
-    }
-  ]
+  "sources": []
 }

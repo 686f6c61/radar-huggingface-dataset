@@ -2,81 +2,85 @@
 
 ## Resumen
 
-ThinkMorph Grounded GRPO es un conjunto de checkpoints intermedios de adaptadores LoRA sobre el modelo multimodal ThinkMorph-7B, publicados por el usuario denizakkoc en Hugging Face. El modelo base ThinkMorph-7B es un modelo de 7.000 millones de parámetros con arquitectura multimodal (expertos separados de imagen y texto) orientado a tareas de razonamiento visual y grounding. Estos checkpoints se han entrenado con GRPO (Group Relative Policy Optimization) sobre el dataset ThinkMorph-Grounding-GRPO-10k, con el objetivo de mejorar la capacidad de localización y fundamentación de respuestas en imágenes.
+ThinkMorph-Grounded-GRPO-10k es un repositorio de checkpoints de investigación que recoge la evolución del entrenamiento mediante GRPO (Group Relative Policy Optimization) con recompensa de grounding sobre el modelo multimodal ThinkMorph-7B. Lo publica el usuario denizakkoc y no constituye un modelo independiente, sino un conjunto de adaptadores LoRA nativos de ThinkMorph (rank 64, alpha 128, 322.961.408 parámetros) que deben cargarse sobre los pesos base de ThinkMorph/ThinkMorph-7B. El objetivo es reforzar la capacidad del modelo para localizar y fundamentar respuestas en imágenes (grounding), usando un juez externo de Gemini para evaluar la calidad del anclaje visual.
 
-El interés de esta publicación es principalmente metodológico: se trata de un experimento de ajuste por refuerzo con recompensas compuestas (imagen, texto y terminal) sobre un modelo multimodal, con pesos 1/1/4 respectivamente. Se publican dos checkpoints intermedios (update 100 y update 150) junto con el código de entrenamiento completo, lo que permite reproducir el proceso. No se trata de un modelo listo para producción, sino de material de investigación para estudiar el efecto del GRPO con grounding en modelos multimodales.
+El repositorio contiene 17 checkpoints que abarcan desde la actualización 100 hasta la 750 del optimizador, procesando 12.000 preguntas en total (10.000 del dataset original y 2.000 adicionales de continuación). El entrenamiento se realizó en 16 GPUs H200 y posteriormente en clústeres de 16 y 8 H100, con 8 rollouts por pregunta y un batch efectivo de 16 preguntas / 128 rollouts. Los pesos ocupan 88,8 GB en total, aunque cada adaptador individual ronda los 1,29 GB.
 
-La relevancia actual reside en la creciente atención hacia el entrenamiento por refuerzo con verificación de recompensas en tareas multimodales, donde el grounding (la capacidad de señalar regiones concretas de la imagen) actúa como señal de recompensa verificable. El autor declara explícitamente que no se reclama mejora en benchmarks de held-out ni generalización.
+La relevancia de esta ficha es doble: por un lado documenta una receta reproducible de RL multimodal con grounding y pesos de recompensa explícitos (imagen/texto/terminal 1/1/4); por otro, advierte de que son checkpoints de investigación sin garantía de mejora en benchmarks held-out, lo que exige cautela antes de cualquier uso en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal con expertos separados de imagen y texto (ThinkMorph-7B), adaptadores LoRA de rango 64, alpha 128 |
-| Parámetros totales | 7B (modelo base); adaptadores LoRA: 322.961.408 parámetros |
-| Parámetros activos | no disponible (no se especifica si el base es MoE) |
+| Arquitectura | Adaptadores LoRA nativos sobre ThinkMorph-7B (modelo multimodal con expertos de imagen y texto) |
+| Parametros totales | 322.961.408 parámetros en adaptadores LoRA (rank 64, alpha 128); el modelo base ThinkMorph-7B no se detalla en la información disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (adaptadores en FP32) |
+| Tipos de cuantizacion | no disponible (los adaptadores se distribuyen en FP32; no se documentan versiones GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | adaptadores nativos ThinkMorph en `adapters.pt` y `checkpoint.pt` (no safetensors, no GGUF, no PEFT estándar) |
+| Formato de pesos | `adapters.pt` (PyTorch), `checkpoint.pt` (estado completo con Adam y RNG), no son safetensors ni GGUF ni exports PEFT estándar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ThinkMorph-7B emplea una arquitectura multimodal con expertos diferenciados para imagen y texto. Los adaptadores LoRA publicados se aplican tanto al experto de imagen como al de texto, con rango 64, alpha 128 y precisión FP32, sumando 322.961.408 parámetros por checkpoint. El entrenamiento se realizó con GRPO sobre el dataset ThinkMorph-Grounding-GRPO-10k, con 8 rollouts por pregunta y pesos de recompensa de 1 (imagen), 1 (texto) y 4 (terminal). Se utilizó un juez de grounding directo basado en Gemini para evaluar las respuestas. El entrenamiento se ejecutó en 16 GPUs H200.
+El modelo base ThinkMorph-7B es multimodal y, según la model card, emplea expertos separados de imagen y texto, ambos con adaptadores LoRA en FP32 de rango 64 y alpha 128. El ajuste se realiza con GRPO, un algoritmo de RL sin crítico que normaliza recompensas dentro de cada pregunta a partir de 8 rollouts independientes. La señal de recompensa combina tres componentes con pesos 1/1/4 (imagen, texto y terminal) y utiliza un juez de grounding directo basado en Gemini para puntuar la fundamentación visual de las respuestas.
 
-Una innovación técnica destacable es la máscara de vocabulario del tokenizador, introducida a partir de la actualización 29: los IDs sin entrada en el tokenizador se excluyen de forma consistente del muestreo de texto y del cálculo de verosimilitud. Además, los checkpoints incluyen sidecars de RNG por rango y recibos de validación de recarga, lo que permite reanudar el entrenamiento de forma exacta. El checkpoint-100 procesó 1.600 preguntas y el checkpoint-150 procesó 2.400 preguntas (los recuentos incluyen grupos omitidos).
+El entrenamiento arrancó en 16 GPUs H200, se reanudó en 16 H100 (cuatro nodos de cuatro GPUs) entre las actualizaciones 570 y 625, y continuó en 8 H100 (dos nodos de cuatro GPUs) para los checkpoints 650, 700 y 750, acumulando dos preguntas N8 completas por GPU antes de cada paso del optimizador. Se procesaron 12.000 preguntas con 8 rollouts cada una, con normalización independiente dentro de cada pregunta. Una innovación destacable es la máscara de vocabulario del tokenizer introducida desde la actualización 29, que excluye de forma consistente los IDs sin entrada en el tokenizer tanto del muestreo de texto como del cálculo de verosimilitud; debe preservarse al cargar los adaptadores. El repositorio incluye además el código de entrenamiento original (`training_code`) y el de continuación con acumulación (`training_code_accum2`), con hashes de fuente registrados en cada checkpoint.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal sobre imágenes, heredado del modelo base ThinkMorph-7B.
-- Grounding visual: localización de regiones de imagen como parte del proceso de razonamiento, reforzado mediante GRPO.
-- Razonamiento multi-paso con señal de recompensa verificable (juez de grounding basado en Gemini durante el entrenamiento).
-- Soporte de adaptadores LoRA nativos para los expertos de imagen y texto de forma independiente.
-- Reproducibilidad del entrenamiento mediante código incluido y sidecars de RNG.
-- No se documentan capacidades de tool calling, function calling, agentes, audio ni thinking mode explícito.
+- Razonamiento multimodal con grounding: el modelo está entrenado específicamente para localizar y fundamentar respuestas sobre imágenes, no solo para describirlas.
+- Generación de texto y respuestas condicionadas a imagen, con expertos separados para cada modalidad.
+- Procesamiento de preguntas visuales de distinto tipo (el dataset de entrenamiento incluye ejemplos de SFT reutilizados y preguntas de grounding).
+- Soporte de modo de razonamiento con etiquetas think, heredado del modelo base ThinkMorph-7B.
+- Evaluación reproducible mediante el cargador de adaptadores incluido en `training_code/scripts/evaluate.py`, que valida nombres, formas y digests de política.
+- Integración con VLMEvalKit a través de un cargador separado, siempre que se instale la misma máscara de vocabulario.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, audio ni otros idiomas distintos del inglés (los idiomas no están disponibles en la información).
 
 ## Casos de uso
 
-- Investigación en RLHF/GRPO multimodal: los checkpoints permiten estudiar la evolución del aprendizaje entre las actualizaciones 100 y 150, comparando el efecto de los pesos de recompensa 1/1/4 sobre el comportamiento del modelo.
-- Reproducción de experimentos de grounding: el código en `training_code/` y los recibos de validación permiten replicar el pipeline completo de entrenamiento y evaluación.
-- Evaluación de adaptadores LoRA nativos: el cargador `evaluate.py` valida nombres de parámetros, formas y digests de política antes de la evaluación, útil para pipelines de verificación de adaptadores.
-- Estudio de máscaras de vocabulario en modelos multimodales: la máscara introducida en la actualización 29 sirve como caso de estudio sobre cómo excluir IDs inválidos del muestreo y del scoring.
-- Base para ajuste fino posterior: los adaptadores pueden servir como punto de partida para experimentos adicionales de GRPO con otras funciones de recompensa.
-- Análisis de estabilidad del entrenamiento: los sidecars de RNG e historial de intentos fallidos permiten auditar la reproducibilidad y la estabilidad del proceso.
+- Investigación en RL multimodal: reproducir la receta GRPO con recompensa de grounding usando los checkpoints intermedios para estudiar la curva de aprendizaje y el efecto de los pesos 1/1/4.
+- Evaluación de grounding visual: comparar checkpoint-625 (run completo de 10.000 preguntas) frente a checkpoint-750 (continuación con 2.000 adicionales) para medir si el entrenamiento extra mejora la localización de objetos y regiones.
+- Análisis de estabilidad del entrenamiento: los sidecars de RNG e historial de muestras permiten auditar qué preguntas se procesaron en cada actualización y detectar intentos fallidos previos.
+- Desarrollo de sistemas de anclaje visual en asistentes de accesibilidad: el modelo puede señalar regiones concretas de una imagen y justificar la respuesta, útil para descripción asistida de escenas.
+- Verificación de pipelines de RL: el código de entrenamiento y el cargador de adaptadores sirven como referencia para validar implementaciones propias de GRPO con jueces externos.
+- Docencia y formación técnica: los checkpoints intermedios permiten ilustrar cómo evoluciona un adaptador LoRA durante el entrenamiento sin necesidad de reentrenar desde cero.
+- Base para ajustes posteriores de grounding: al ser adaptadores LoRA, se pueden componer o continuar entrenando sobre ThinkMorph-7B para dominios específicos (documentos, imágenes médicas, etc.), siempre que se respete la máscara de vocabulario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente que esta release no reclama mejora en benchmarks de held-out ni generalización.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la release no reclama mejoras en benchmarks held-out ni generalización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el modelo base completo; los adaptadores LoRA (1,29 GB en `adapters.pt`) requieren cargar el modelo base ThinkMorph-7B, que por su tamaño en FP16 necesitaría aproximadamente 14 GB de VRAM, aunque este dato no se confirma en la información proporcionada.
-- GPU recomendadas: el entrenamiento se realizó en 16 GPUs H200; para inferencia no se especifican GPU concretas.
-- Compatibilidad con GPU de consumo: no confirmada; dependería de la cuantización del modelo base, que no se documenta.
-- Opciones de despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI; el flujo nativo requiere el cargador específico de ThinkMorph y el paquete `thinkmorph_grpo` en `PYTHONPATH`.
+- VRAM estimada: no disponible para el modelo base; los adaptadores suman 322.961.408 parámetros en FP32 (aproximadamente 1,29 GB por checkpoint), pero requieren cargar ThinkMorph-7B completo, cuyo tamaño y requisitos no se detallan.
+- GPU de entrenamiento documentadas: 16 H200, 16 H100 (cuatro nodos de cuatro GPUs) y 8 H100 (dos nodos de cuatro GPUs) según la fase.
+- GPU consumer: no disponible; no se confirma que quepa en RTX 4090 u otras consumer.
+- Opciones de despliegue: carga nativa mediante `runtime.load_native` y el cargador de `training_code/scripts/evaluate.py`; integración con VLMEvalKit mediante un cargador separado. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 88,8 GB; cada adaptador individual 1,29 GB y cada checkpoint completo 3,89 GB.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (multimodales de 7B con grounding) ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (grounding multimodal mediante RL) ni datos de rendimiento que permitan una comparación rigurosa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Son checkpoints intermedios de investigación, no modelos finales ni listos para producción.
-- El autor declara explícitamente que no se reclama mejora en benchmarks de held-out ni generalización.
-- Los adaptadores no son exportaciones PEFT estándar `from_pretrained`; requieren el cargador nativo de ThinkMorph y el paquete de entrenamiento específico.
-- La licencia no está disponible, lo que impide confirmar si se permite uso comercial.
-- Los idiomas soportados no están documentados.
-- El dataset incluye ejemplos SFT reutilizados, según la model card del dataset.
-- Los checkpoints completos retienen rutas de sistema de archivos originales y configuración histórica; reubicar archivos requiere una migración explícita de configuración.
-- No se incluyen credenciales, imágenes de rollout generadas ni registros RPC del juez.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero inherentes a modelos multimodales de 7B.
-- La máscara de vocabulario del tokenizador debe preservarse al cargar los adaptadores para generación nativa; ignorarla altera el comportamiento del modelo.
+- Son checkpoints de investigación, no un modelo listo para producción; la model card declara explícitamente que no se reclama mejora en benchmarks held-out ni generalización.
+- No son exports PEFT estándar ni modelos base fusionados: requieren el cargador nativo y la revisión exacta del modelo base (`ad1a4abccca4df166f2c9d2178eb33ed61ae367e`).
+- La máscara de vocabulario del tokenizer debe instalarse al cargar los adaptadores; omitirla altera el muestreo de texto y el cálculo de verosimilitud.
+- El reanudado completo del entrenamiento exige el cargador específico del proyecto con el sidecar de RNG y la identidad de configuración y fuente; mover rutas requiere migración explícita.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución.
+- Idiomas no disponibles: no se documenta el soporte multilingüe.
+- Riesgo de sesgos y alucinación: no evaluado en la información disponible; al ser un modelo de grounding, los errores de anclaje visual pueden ser especialmente difíciles de detectar.
+- El dataset incluye ejemplos SFT reutilizados, lo que puede introducir contaminación entre fases de entrenamiento.
+- No se incluyen credenciales, imágenes de rollout ni logs RPC del juez; la reproducibilidad depende de los artefactos publicados.
+- Checkpoint-750 es intermedio (12.000 preguntas procesadas), no el resultado final de la continuación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/denizakkoc/ThinkMorph-Grounded-GRPO-10k
-- Dataset: https://huggingface.co/datasets/denizakkoc/ThinkMorph-Grounding-GRPO-10k
+- Repositorio Hugging Face: https://huggingface.co/denizakkoc/ThinkMorph-Grounded-GRPO-10k
 - Modelo base: https://huggingface.co/ThinkMorph/ThinkMorph-7B
-- Repositorio de código de entrenamiento: https://github.com/DenizBilgeAkkoc/thinkmorph-grounded-grpo
+- Dataset original: https://huggingface.co/datasets/denizakkoc/ThinkMorph-Grounding-GRPO-10k
+- Dataset adicional: https://huggingface.co/datasets/denizakkoc/ThinkMorph-Grounding-GRPO-Additional-10k
+- Repositorio de código: https://github.com/DenizBilgeAkkoc/thinkmorph-grounded-grpo

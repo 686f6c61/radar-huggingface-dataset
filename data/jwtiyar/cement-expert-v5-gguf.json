@@ -5,10 +5,10 @@
   "author": "jwtiyar",
   "url": "https://huggingface.co/jwtiyar/cement-expert-v5-gguf",
   "created_at": "2026-12-01T13:22:37.000Z",
-  "updated_at": "2026-12-08T08:24:59.000Z",
+  "updated_at": "2026-12-11T11:21:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": "gguf",
   "languages": [
     "en"
@@ -22,6 +22,7 @@
     "qlora",
     "grpo",
     "ollama",
+    "text-generation",
     "en",
     "base_model:Qwen/Qwen3-8B",
     "base_model:quantized:Qwen/Qwen3-8B",
@@ -36,8 +37,8 @@
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",
-  "storage_bytes": 9710857888,
-  "storage_human": "9.7 GB",
+  "storage_bytes": 14738642112,
+  "storage_human": "14.7 GB",
   "context_length": 40960,
   "base_model": "Qwen/Qwen3-8B",
   "formats": [
@@ -49,32 +50,38 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "jwtiyar/cement-expert-v6-gguf",
-  "renamed_at": "2026-12-08T09:20:58.269Z",
+  "renamed_to": "jwtiyar/cement-expert-v7-gguf",
+  "renamed_at": "2026-12-12T10:03:26.568Z",
   "benchmarks": [
     {
       "task": "Cement Engineering 5-Suite Benchmark",
-      "dataset": "cement-llm-trainer-eval-v6",
+      "dataset": "cement-llm-trainer-eval-v7",
       "metric": "Suite 3 - Tool-Math JSON Validity",
       "value": 100
     },
     {
       "task": "Cement Engineering 5-Suite Benchmark",
-      "dataset": "cement-llm-trainer-eval-v6",
+      "dataset": "cement-llm-trainer-eval-v7",
+      "metric": "Suite 3 - Tool-Math Tool Execution",
+      "value": 100
+    },
+    {
+      "task": "Cement Engineering 5-Suite Benchmark",
+      "dataset": "cement-llm-trainer-eval-v7",
       "metric": "Suite 3 - Tool-Math Exact Field Accuracy",
-      "value": 92.8
+      "value": 96.1
     },
     {
       "task": "Cement Engineering 5-Suite Benchmark",
-      "dataset": "cement-llm-trainer-eval-v6",
+      "dataset": "cement-llm-trainer-eval-v7",
       "metric": "Suite 4 - Lab-QC Anomaly Detection",
-      "value": 76
+      "value": 84
     },
     {
       "task": "Cement Engineering 5-Suite Benchmark",
-      "dataset": "cement-llm-trainer-eval-v6",
+      "dataset": "cement-llm-trainer-eval-v7",
       "metric": "Suite 4 - Lab-QC F1",
-      "value": 0.842
+      "value": 0.9
     }
   ],
   "sources": []

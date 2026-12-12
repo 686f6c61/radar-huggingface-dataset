@@ -2,96 +2,98 @@
 
 ## Resumen
 
-`hsu-lab/ldm-pathology-ssda` es un modelo de difusión latente (latent diffusion model, LDM) entrenado para generar imágenes sintéticas de histopatología en el contexto de adaptación de dominio semi-supervisada (semi-supervised domain adaptation, SSDA). Lo desarrolla el grupo de investigación de William Hsu (hsu-lab) y acompaña al artículo «Semi-Supervised Domain Adaptation with Latent Diffusion for Pathology Image Classification» (arXiv:2601.17228). El problema que aborda es la brecha de dominio entre cohortes de tejido preparadas o escaneadas de forma distinta: un clasificador entrenado con una cohorte fuente pierde rendimiento al aplicarse a una cohorte objetivo con apariencia diferente.
+`hsu-lab/ldm-pathology-ssda` es un modelo de difusion latente (latent diffusion model, LDM) desarrollado por el laboratorio Hsu para generar imagenes sinteticas de histopatologia en el contexto de adaptacion de dominio semi-supervisada. Acompana al articulo "Semi-Supervised Domain Adaptation with Latent Diffusion for Pathology Image Classification" (Zhang et al., arXiv:2601.17228) y su objetivo es mitigar el desajuste de dominio entre cohortes de tejido patologico distintas, generando muestras que preservan la morfologia del dominio fuente pero incorporan la apariencia del dominio objetivo.
 
-La propuesta consiste en generar imágenes sintéticas que preserven la morfología tisular del dominio fuente pero incorporen la apariencia del dominio objetivo, condicionando la generación en características de un modelo fundacional, la identidad de cohorte y el método de preparación del tejido. Esas imágenes sintéticas se combinan con las imágenes etiquetadas del dominio fuente para entrenar el clasificador downstream, lo que mejora el F1 ponderado de 0,611 a 0,706 en el conjunto de test de la cohorte objetivo retenida.
+El modelo se entrena con imagenes no etiquetadas de ambos dominios y condiciona la generacion en caracteristicas de un modelo fundacional, la identidad de cohorte y el metodo de preparacion del tejido. Las imagenes generadas se combinan con las imagenes etiquetadas del dominio fuente para entrenar un clasificador descendente (downstream). La implementacion del LDM esta adaptada de PathLDM.
 
-No es un modelo de lenguaje ni un modelo multimodal de propósito general: es un componente generativo de un pipeline de investigación en imagen médica. El repositorio publica un único checkpoint (`last.ckpt`, 5,1 GB) y la implementación de difusión latente está adaptada de PathLDM. La información pública disponible es escasa en cuanto a arquitectura detallada, datos de entrenamiento y licencia.
+Es relevante porque aborda un problema practico y recurrente en patologia computacional: los modelos entrenados en una cohorte (por ejemplo, un hospital o un escaner) pierden rendimiento al aplicarse en otra. El checkpoint publicado (`last.ckpt`, 5,1 GB de repositorio) permite reproducir la generacion de muestras sinteticas y el pipeline de clasificacion descrito en el articulo. No es un modelo de lenguaje: es un modelo generativo de imagenes medicas, por lo que varias filas de la ficha tecnica no aplican y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión latente (latent diffusion) adaptada de PathLDM, con condicionamiento en características de modelo fundacional, identidad de cohorte y método de preparación del tejido |
+| Arquitectura | Difusion latente (latent diffusion model), adaptada de PathLDM |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo generativo de imágenes, no de texto) |
+| Longitud de contexto | no aplica (modelo de imagen; no procesa texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de imagen; sin soporte de texto) |
+| Idiomas soportados | no aplica (generacion de imagenes de histopatologia) |
 | Licencia | no disponible |
-| Formato de pesos | checkpoint de PyTorch (`.ckpt`); no se indica safetensors ni GGUF |
-| Tamaño del repositorio | 5,1 GB |
-| Modalidad | Generación de imágenes de histopatología (imagen a imagen condicionada) |
-| Checkpoint publicado | `last.ckpt` (configuración `feature_cond/uni_and_others_from_scratch_concat.yaml`) |
+| Formato de pesos | checkpoint PyTorch (`.ckpt`) |
+| Condicionamiento | Caracteristicas de modelo fundacional, identidad de cohorte y metodo de preparacion del tejido |
+| Tamano del repositorio | 5,1 GB |
+| Checkpoint publicado | `last.ckpt` (config `feature_cond/uni_and_others_from_scratch_concat.yaml`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un modelo de difusión latente: un autoencoder comprime las imágenes de patología a un espacio latente y un modelo de difusión aprende a generar en ese espacio, condicionado por características extraídas de un modelo fundacional de patología, por la identidad de la cohorte y por el método de preparación del tejido. La implementación se apoya en PathLDM, según declara el autor. La configuración publicada (`uni_and_others_from_scratch_concat.yaml`) sugiere que el condicionamiento combina características de UNI con otras fuentes concatenadas, aunque el detalle exacto de la arquitectura (número de bloques, dimensión latente, mecanismo de atención) no está disponible en la información proporcionada.
+El modelo es un LDM que opera en el espacio latente de un autoencoder, siguiendo el diseno de PathLDM. La generacion se condiciona de forma concatenada sobre tres senales: caracteristicas extraidas por un modelo fundacional de patologia (referido como "uni" en el nombre de la configuracion), la identidad de la cohorte y el metodo de preparacion del tejido. Esta combinacion es la que permite sintetizar imagenes con la morfologia del dominio fuente y la apariencia del dominio objetivo.
 
-El entrenamiento es semi-supervisado: utiliza imágenes no etiquetadas tanto del dominio fuente como del dominio objetivo, y el objetivo es que las muestras sintéticas conserven la morfología del tejido fuente e incorporen la apariencia del objetivo. El repositorio de código documenta el entrenamiento del autoencoder y del modelo de difusión, el cálculo de estadísticas FID y los experimentos de clasificación downstream. No se especifican el número de imágenes de entrenamiento, la composición exacta de las cohortes ni si se emplearon técnicas de ajuste por preferencias (no aplicables a este tipo de modelo). Tampoco se detalla si se usó decodificación especulativa u otras optimizaciones de muestreo; el script de muestreo expone un parámetro `--scale` (guía de clasificador sin clasificador) fijado en 1,5 en el ejemplo.
+El entrenamiento es semi-supervisado a nivel de dominio: utiliza imagenes no etiquetadas tanto del dominio fuente como del objetivo para ajustar el generador. Las imagenes sinteticas resultantes se combinan con las imagenes etiquetadas del dominio fuente para entrenar el clasificador descendente. El repositorio de GitHub documenta el entrenamiento del autoencoder y del modelo de difusion, el calculo de estadisticas FID y los experimentos de clasificacion. No se especifican en la informacion disponible el numero de imagenes de entrenamiento, la resolucion nativa ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generación de imágenes sintéticas de histopatología condicionadas por características de modelo fundacional, cohorte y método de preparación del tejido.
-- Transferencia de apariencia entre dominios: preserva la morfología del dominio fuente e incorpora la apariencia del dominio objetivo.
-- Generación por lotes mediante `sample_images_lmdb.py` con parámetros de configuración, checkpoint, directorio de salida, tamaño de lote y escala de guía.
-- Soporte de cálculo de estadísticas FID para evaluar la calidad y la fidelidad de las muestras generadas.
-- Integración en un pipeline de clasificación downstream: las muestras sintéticas se combinan con imágenes etiquetadas del dominio fuente para entrenar el clasificador.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No se documentan capacidades de visión general (VQA, detección, segmentación) más allá de la generación de parches de tejido.
+- Generacion de imagenes sinteticas de histopatologia condicionadas por cohorte y metodo de preparacion del tejido.
+- Transferencia de apariencia entre dominios preservando la morfologia del tejido fuente.
+- Aumento de datos para clasificacion downstream en escenarios de adaptacion de dominio semi-supervisada.
+- Condicionamiento sobre caracteristicas de un modelo fundacional de patologia.
+- Muestreo controlado mediante parametro de escala (`--scale`) y tamano de lote en el script `sample_images_lmdb.py`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No dispone de capacidades multilingues, vision general, audio ni modo de razonamiento textual.
 
 ## Casos de uso
 
-- Adaptación de dominio entre cohortes de patología: generar muestras sintéticas con la apariencia de una cohorte objetivo (por ejemplo, otro escáner o otro protocolo de tinción) para aumentar el conjunto de entrenamiento del clasificador y reducir la caída de rendimiento al desplegarlo en esa cohorte.
-- Aumento de datos para clases minoritarias: sintetizar parches de clases poco representadas en el dominio fuente con la apariencia del objetivo, equilibrando el entrenamiento del clasificador sin necesidad de anotaciones adicionales.
-- Validación cruzada entre centros: simular la apariencia de un centro hospitalario distinto al del conjunto de entrenamiento para estimar la robustez del clasificador antes de su despliegue real.
-- Investigación en armonización de imágenes: usar las muestras generadas como referencia para estudiar qué componentes de la apariencia (tinción, escáner, preparación) afectan más al rendimiento del clasificador.
-- Preentrenamiento y regularización: incorporar las imágenes sintéticas en el entrenamiento de clasificadores de tejido como regularizador, especialmente cuando el dominio objetivo tiene pocas etiquetas.
-- Evaluación de modelos fundacionales de patología: emplear el condicionamiento en características de modelos fundacionales para analizar cómo distintas representaciones afectan a la fidelidad morfológica de las muestras generadas.
-- Docencia y comunicación: generar ejemplos sintéticos de morfología tisular para materiales formativos, con la advertencia de que no son imágenes clínicas reales.
+- Adaptacion de clasificadores entre cohortes: entrenar un clasificador en una cohorte fuente y usar las imagenes sinteticas generadas para acercarlo a la distribucion de una cohorte objetivo, reduciendo la caida de rendimiento por cambio de dominio.
+- Armonizacion entre centros hospitalarios: generar muestras que imiten la apariencia de un escaner o protocolo de tincion distinto para aumentar la robustez del modelo ante variaciones de preparacion del tejido.
+- Aumento de datos en clases minoritarias: sintetizar imagenes de clases poco representadas en el dominio objetivo combinando el condicionamiento de cohorte con la morfologia fuente.
+- Investigacion en adaptacion de dominio: reproducir los experimentos del articulo y comparar estrategias de condicionamiento (caracteristicas fundacionales, cohorte, preparacion) sobre el mismo checkpoint.
+- Preentrenamiento y validacion de pipelines de patologia computacional: usar las muestras sinteticas como conjunto de validacion controlado antes de desplegar un clasificador en un nuevo centro.
+- Evaluacion de sensibilidad a la tincion: generar variantes sinteticas con distintos metodos de preparacion para medir cuanto afecta este factor al clasificador.
+- Docencia y prototipado: disponer de imagenes sinteticas para desarrollar y depurar codigo de clasificacion sin depender de datos clinicos restringidos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en el conjunto de test de la cohorte objetivo retenida:
+Resultados reportados en el conjunto de test de la cohorte objetivo reservada (del articulo y la model card):
 
-| Metrica | Baseline | Con aumento propuesto |
+| Metrica | Baseline | Con el aumento propuesto |
 |---|---:|---:|
 | F1 ponderado (weighted F1) | 0,611 | 0,706 |
 | F1 macro (macro F1) | 0,641 | 0,716 |
 
-No se han publicado en la información disponible resultados de FID, número de muestras sintéticas empleadas ni comparaciones con otros métodos de adaptación de dominio.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de lenguaje, ya que no aplican a este modelo. Tampoco se detallan valores FID ni comparaciones con otros metodos de adaptacion de dominio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el checkpoint ocupa 5,1 GB y el pipeline requiere además el autoencoder y el extractor de características del modelo fundacional, por lo que se recomienda al menos 16-24 GB de VRAM para muestreo por lotes.
-- GPU recomendadas: no especificadas por el autor; por el tamaño del checkpoint y el coste del muestreo de difusión, son razonables GPU de datacenter (A100, H100) o consumer de gama alta (RTX 4090, RTX 3090).
-- Compatibilidad con GPU consumer: probable en tarjetas con 24 GB o más, sujeta a verificación empírica; no confirmada por el autor.
-- Opciones de despliegue: el repositorio proporciona scripts de muestreo en PyTorch (`sample_images_lmdb.py`) con entorno Conda (`environment_olivia.yaml`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint ocupa aproximadamente 5,1 GB en disco, por lo que la inferencia requiere al menos esa cantidad de memoria mas el overhead del autoencoder y del pipeline de muestreo.
+- GPU recomendadas: no especificadas en la informacion disponible; el ejemplo de la model card usa `CUDA_VISIBLE_DEVICES=0` con un unico dispositivo.
+- Cabe en GPU de consumo: probablemente si en GPUs con 12-16 GB o mas, dado el tamano del checkpoint, aunque no se confirma en la documentacion.
+- Opciones de despliegue: script propio `sample_images_lmdb.py` del repositorio, con entorno conda `environment_olivia.yaml`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles; el ejemplo usa `--batch_size 16`, pero no se reportan tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Condicionamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `hsu-lab/ldm-pathology-ssda` | Difusión latente para patología | Características de modelo fundacional, cohorte y preparación | no disponible | Checkpoint único en Hugging Face |
-| PathLDM | Difusión latente para patología | Texto (informes) | no disponible en la información proporcionada | Repositorio público |
-| Modelos de difusión genéricos (p. ej. Stable Diffusion) | Difusión latente de propósito general | Texto | Varía según versión | Amplia |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ldm-pathology-ssda | LDM condicionado para patologia | no disponible | no aplica | F1 ponderado 0,706 en cohorte objetivo | no disponible | Hugging Face + GitHub |
+| PathLDM | LDM para patologia (base de la implementacion) | no disponible | no aplica | no disponible | no disponible | no disponible en la informacion |
+| Otros metodos de adaptacion de dominio en patologia | no disponible | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento (FID, F1) frente a PathLDM ni frente a otros métodos de adaptación de dominio en la información proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Las imágenes generadas son sintéticas y no deben interpretarse como evidencia clínica; no se han validado para diagnóstico.
-- Riesgo de que el modelo reproduzca sesgos presentes en las cohortes de entrenamiento (por ejemplo, distribución por sexo, edad o tipo de tejido), lo que puede afectar a la equidad del clasificador downstream.
-- El condicionamiento depende de un modelo fundacional de patología cuyas características pueden introducir sus propios sesgos y limitaciones.
-- La licencia no está declarada, lo que impide confirmar si se permite el uso comercial; es un bloqueo para producción hasta que el autor la especifique.
-- El rendimiento reportado (F1 ponderado 0,706) se ha medido en una única cohorte objetivo retenida; la generalización a otras cohortes o tareas no está demostrada.
-- No hay información sobre el número de pasos de muestreo, la resolución de las imágenes generadas ni los parámetros del autoencoder, lo que dificulta reproducir el pipeline sin el repositorio de código.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación independiente de la comunidad.
-- No es un modelo de texto: no admite prompts en lenguaje natural ni tareas de razonamiento, código o matemáticas.
+- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni tareas de razonamiento general.
+- Licencia no declarada: antes de cualquier uso comercial es imprescindible contactar con los autores y verificar los terminos.
+- Uso clinico: es una herramienta de investigacion; las imagenes sinteticas no deben emplearse para diagnostico sin validacion exhaustiva y supervision medica.
+- Riesgo de artefactos y alucinacion visual: el modelo puede generar estructuras histologicas irreales que sesguen al clasificador descendente si no se filtran.
+- Dependencia del modelo fundacional de caracteristicas: el condicionamiento requiere las caracteristicas del modelo "uni", lo que anade una dependencia externa al pipeline.
+- Generalizacion limitada: el rendimiento reportado corresponde a una cohorte objetivo concreta; no se garantiza su transferencia a otros tejidos, tinciones o escaneres.
+- Sesgos de cohorte: la identidad de cohorte y el metodo de preparacion pueden introducir sesgos sistematicos en las muestras generadas.
+- Documentacion incompleta: no se detallan dataset, resolucion, numero de pasos de muestreo ni hiperparametros de entrenamiento en la informacion disponible.
+- Repositorio con 0 descargas y 0 likes: ecosistema de validacion practicamente inexistente por el momento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hsu-lab/ldm-pathology-ssda
-- Artículo (arXiv): https://arxiv.org/abs/2601.17228
-- Código y entrenamiento: https://github.com/hsu-lab/ldm-pathology-ssda
+- Articulo (arXiv): https://arxiv.org/abs/2601.17228
+- Codigo y entrenamiento (GitHub): https://github.com/hsu-lab/ldm-pathology-ssda
+- PathLDM (implementacion base referenciada): no disponible en la informacion proporcionada

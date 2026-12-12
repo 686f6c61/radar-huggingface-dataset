@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "RockTheBoat/dinkelwaffeln-1-64-superbpe-tokenmatch-decay",
+  "slug": "rocktheboat-dinkelwaffeln-1-64-superbpe-tokenmatch-decay",
+  "author": "RockTheBoat",
+  "url": "https://huggingface.co/RockTheBoat/dinkelwaffeln-1-64-superbpe-tokenmatch-decay",
+  "created_at": "2026-12-12T11:34:54.000Z",
+  "updated_at": "2026-12-12T11:35:14.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "pl",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "pl",
+    "en",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 63578624,
+  "parameters_human": "63.6M",
+  "storage_bytes": 254322712,
+  "storage_human": "254 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

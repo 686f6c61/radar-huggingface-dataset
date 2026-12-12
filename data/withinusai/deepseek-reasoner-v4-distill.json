@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "WithinUsAI/DeepSeek.Reasoner-V4-Distill",
+  "slug": "withinusai-deepseek-reasoner-v4-distill",
+  "author": "WithinUsAI",
+  "url": "https://huggingface.co/WithinUsAI/DeepSeek.Reasoner-V4-Distill",
+  "created_at": "2026-12-12T01:08:33.000Z",
+  "updated_at": "2026-12-12T04:41:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "withinus_reasoner",
+    "custom_code",
+    "en",
+    "dataset:beyoru/Deepseek-v4-pro-max-distill-1500x",
+    "dataset:Banaxi-Tech/Deepseek-V4-Reasoning-Code-2500",
+    "base_model:11-47/DeepSeek.Reasoner",
+    "base_model:finetune:11-47/DeepSeek.Reasoner",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 111139717,
+  "parameters_human": "111.1M",
+  "storage_bytes": 4239558038,
+  "storage_human": "4.2 GB",
+  "context_length": null,
+  "base_model": "11-47/DeepSeek.Reasoner",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

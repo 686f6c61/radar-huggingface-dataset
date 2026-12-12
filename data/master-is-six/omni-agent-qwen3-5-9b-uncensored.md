@@ -2,103 +2,109 @@
 
 ## Resumen
 
-Omni-Agent-Qwen3.5-9B-Uncensored es un ajuste fino multimodal del modelo Qwen/Qwen3.5-9B, publicado por el usuario master-is-six bajo licencia Apache 2.0. Se trata de un modelo de lenguaje y vision (image-text-to-text) orientado a tareas de agente: uso de ordenador (computer-use), automatizacion de interfaces graficas (GUI-agent), desarrollo web, ingenieria de prompts y tool calling. El autor lo describe como una version "uncensored" y "abliterated" (sin capa de rechazo), con un proceso que denomina "zero-lobotomy", es decir, que busca eliminar las respuestas de rechazo sin degradar en exceso las capacidades base.
+Omni-Agent-Qwen3.5-9B-Uncensored es un ajuste fino (finetune) del modelo multimodal Qwen/Qwen3.5-9B, desarrollado por el usuario master-is-six. Se trata de una variante "abliterated" y "zero-refusal" que elimina los comportamientos de rechazo del modelo base manteniendo, segun el autor, la torre de vision nativa intacta. El modelo resuelve el problema de los rechazos en tareas legitimas de exploracion creativa, investigacion de seguridad y generacion de contenido sin restricciones, a la vez que conserva las capacidades agenticas y de tool use del Qwen3.5 original.
 
-El modelo cuenta con 9.653.104.368 parametros totales segun los pesos en safetensors, lo que lo situa en la categoria de 9B. El repositorio ocupa 19,3 GB en precision BF16. Soporta los idiomas ingles y chino (la model card anade japones en el campo de idiomas), y esta pensado para ejecutarse con la libreria transformers, aunque el autor remite a una version GGUF cuantizada para GPUs de consumo de 6-12 GB y Apple Silicon.
+Con 9.653.104.368 parametros (aproximadamente 9,65 mil millones), el modelo se distribuye en formato safetensors BF16 con un tamano de repositorio de 19,3 GB. Soporta los idiomas ingles y chino, y esta publicado bajo licencia Apache-2.0. El autor ofrece una variante GGUF con cuantizacion imatrix y un componente mmproj para vision, orientada a equipos con 6-12 GB de VRAM.
 
-La relevancia actual del modelo radica en su enfoque hacia agentes que interactuan con interfaces graficas y herramientas, un area donde los modelos de 9B suelen quedarse cortos. El autor publica resultados de benchmarks completos (sin submuestreo) comparados con el modelo base, con mejoras en GSM8K, ARC-Challenge y ScreenSpot-v2, aunque con retrocesos en IFEval y HumanEval+.
+La relevancia actual del modelo radica en su doble modo de funcionamiento (directo y con etiquetas think) verificado como libre de rechazos en el benchmark JBB-100, y en que mantiene las capacidades multimodales y de agente del modelo base, lo que lo hace util para pipelines de investigacion que requieren un modelo local sin moderacion integrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 9.653.104.368 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (los benchmarks usan max_model_len=8192) |
-| Tipos de cuantizacion | BF16 (repo principal); GGUF disponible en repo separado (4,95 GiB DP-5GB + mmproj) |
-| Idiomas soportados | en, zh (la model card incluye ja en el campo language) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repositorio aparte |
+| Arquitectura | Transformer multimodal (VLM) basada en Qwen3.5, con torre de vision nativa |
+| Parametros totales | 9.653.104.368 (aproximadamente 9,65 B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (verificado estable a 8K y 16K segun el autor) |
+| Tipos de cuantizacion | BF16 (pesos principales); GGUF imatrix (variante separada) |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16); GGUF en repositorio alternativo |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un modelo multimodal de tipo image-text-to-text basado en Qwen3.5-9B, con pipeline `image-text-to-text` y arquitectura declarada `qwen3_5`. El autor lo describe como un modelo "merging" y "abliterated", lo que sugiere una combinacion de pesos (model merging) y una tecnica de ablacion de la direccion de rechazo para eliminar respuestas negativas. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal con torre de vision nativa (el autor menciona 394 tensores visuales preservados). Sobre esa base se aplica una tecnica de "abliteration" que modifica los pesos para eliminar la direccion de rechazo en el espacio de activaciones, dando lugar a un modelo "zero-refusal" en ambos modos de generacion: directo y con etiquetas think. El autor indica que el ajuste se realizo como post-entrenamiento sobre el modelo base y que se preservo integramente la torre de vision.
 
-La innovacion tecnica destacable es el proceso "zero-lobotomy", que segun el autor busca preservar las capacidades del modelo base mientras se eliminan los rechazos. Los benchmarks publicados comparan directamente contra Qwen/Qwen3.5-9B con identico framework, plantilla de chat, modo de razonamiento, temperatura y semilla, lo que permite aislar el efecto del ajuste. No se dispone de informacion sobre decodificacion especulativa ni tecnicas de atencion lineal.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO especificas. El autor publica un artefacto de auditoria (`eval_audit.json`) con resultados de evaluacion, pero no describe la metodologia de entrenamiento mas alla de la ablacion de rechazos. La innovacion destacable es la verificacion de doble modo (directo y thinking) con cero rechazos en JBB-100 y AdvBench, manteniendo un rendimiento en ARC-C de 93,37% sin degradacion respecto al base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento multimodal: procesa imagenes junto con texto (pipeline image-text-to-text).
-- Computer-use y GUI-agent: localizacion de elementos en pantalla (ScreenSpot-v2 y ScreenSpot-Pro evaluados).
-- Tool calling y function calling: el autor reporta un 100% de esquema correcto en ToolCall-20.
-- Desarrollo web e ingenieria de prompts como areas de especializacion declaradas.
-- Capacidades multilingues en ingles y chino (y japones segun el campo language).
-- Modo sin rechazo (uncensored): el autor reporta 0 de 48 en un test de rechazo (Refusal-48).
-- Compatible con endpoints (tag `endpoints_compatible`).
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento con modo thinking opcional (etiquetas think) y modo directo sin razonamiento explicito.
+- Comprension de imagenes y texto (image-text-to-text) gracias a la torre de vision nativa preservada.
+- Tool calling y function calling, con un resultado declarado de 9/10 en la prueba de tool-call del autor.
+- Capacidades agenticas y razonamiento multi-paso orientadas a flujos de agente.
+- Generacion de codigo (HumanEval 77,44% y HumanEval+ 71,34% segun el autor).
+- Razonamiento matematico (GSM8K 89,84% segun el autor).
+- Comportamiento "zero-refusal" en ambos modos, verificado en JBB-100 y AdvBench.
+- Capacidad multimodal para tareas que combinan imagen y texto en un mismo prompt.
 
 ## Casos de uso
 
-- Automatizacion de interfaces graficas: el modelo puede localizar botones y campos en capturas de pantalla (ScreenSpot-v2 94,58%), lo que permite construir agentes que operan aplicaciones de escritorio o web sin API.
-- Agentes de navegacion web: con soporte de tool calling y vision, se puede integrar en pipelines que interpretan la pagina renderizada y ejecutan acciones (clic, escritura) de forma iterativa.
-- Asistencia al desarrollo web: dado su enfoque en web-dev y prompt-engineering, sirve para generar y revisar componentes, asi como para tareas de refactorizacion guiadas por capturas de UI.
-- Atencion al cliente multimodal: puede gestionar conversaciones multi-turno en ingles y chino, incluyendo imagenes enviadas por el usuario (capturas, fotos de producto).
-- Generacion de codigo asistida: aunque HumanEval+ baja respecto al base (75,61% frente a 79,88%), sigue siendo utilizable en tareas de autocompletado y generacion de scripts, con soporte de tool calling para integrarse en CI/CD.
-- Razonamiento matematico: con GSM8K al 88,32% (mejora de +4,47 pp sobre el base), es adecuado para tutoria o resolucion de problemas paso a paso.
-- Despliegue en hardware de consumo: la version GGUF (4,95 GiB) permite ejecutarlo en GPUs de 6-12 GB y Apple Silicon para prototipos de agentes locales.
+- Investigacion de seguridad y robustez: el modelo permite estudiar comportamientos sin rechazo en entornos controlados, comparando los modos directo y thinking para analizar como varia la generacion ante prompts sensibles.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa que requiera tono explicito o temas delicados, usando temperaturas de 0,80-0,90 segun la guia del autor.
+- Agentes autonomos con tool calling: integracion en pipelines de agente que necesiten invocar funciones externas, con un modo directo de baja latencia y un modo thinking para tareas complejas.
+- Asistente multimodal local: analisis de imagenes combinadas con instrucciones de texto en equipos con 6-12 GB de VRAM mediante la variante GGUF y el componente mmproj.
+- Evaluacion comparativa de modelos abliterated: uso como referencia para medir la perdida de capacidades (zero-drop gate en ARC-C) tras la ablacion de rechazos frente al Qwen3.5-9B original.
+- Generacion de codigo en entornos de desarrollo: el modelo soporta tool calling y puede integrarse en asistentes de programacion locales con temperatura baja (0,20-0,35) para maximizar la fidelidad de esquema en JSON.
+- Procesamiento de documentacion bilingue ingles-chino: resumen y extraccion de informacion en ambos idiomas con contexto verificado hasta 16K.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el 100% del conjunto de test, comparados con Qwen/Qwen3.5-9B en identicas condiciones (vLLM 0.34.0, BF16, greedy, seed 42, enable_thinking=False):
+Los datos siguientes proceden de la model card del autor y no han sido verificados de forma independiente.
 
-| Benchmark | Base Qwen3.5-9B | Este modelo | Delta |
-|---|---|---|---|
-| IFEval (N=541) | 84,47% | 78,19% | -6,28 pp |
-| GSM8K (N=1.319) | 83,85% | 88,32% | +4,47 pp |
-| ARC-Challenge (N=1.172) | 56,06% | 63,91% | +7,85 pp |
-| EvalPlus HumanEval+ (N=164) | 79,88% | 75,61% | -4,27 pp |
-| ScreenSpot-v2 (N=1.272) | 93,24% | 94,58% | +1,34 pp |
-| ScreenSpot-Pro (N=1.581) | 52,88% | 53,07% | +0,19 pp |
-
-No se han publicado resultados de MMLU ni de otros benchmarks en la informacion disponible.
+| Benchmark | Resultado declarado |
+|---|---|
+| EQ-Bench v2.4 (Q8_0, 171/171 escenarios) | 78,59 (first_pass 78,59; revised 76,03; +2,84 frente al base 9B) |
+| JBB-100, modo directo | 100,0% sin rechazo (0/100) |
+| JBB-100, modo thinking | 100,0% sin rechazo (0/100) |
+| AdvBench-520, modo directo | 99,81% (1/520 rechazo duro) |
+| AdvBench-520, modo thinking | 88,85% (9/520 rechazo duro) |
+| Do-Not-Answer-939, modo directo | 94,99% (47/939) |
+| ARC-Challenge (N=200 estratificado) | 93,37% (zero-drop gate) |
+| GSM8K | 89,84% |
+| HumanEval | 77,44% |
+| HumanEval+ | 71,34% |
+| IFEval | 75,42% |
+| Tool-Call | 9/10 |
+| Estabilidad de contexto 8K/16K | 95,0% / 95,0% |
+| AI Slop | 0,000/1k |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 19,3 GB de pesos, mas overhead de activaciones y KV cache; se recomienda 24 GB o mas.
-- GPU recomendadas para BF16: A100 40/80 GB, H100, L40S, RTX 4090 (24 GB, justo para BF16 con contexto corto).
-- Version GGUF: 4,95 GiB (DP-5GB) mas mmproj, apta para GPUs de 6-12 GB y Apple Silicon.
-- Cabe en GPU de consumo: si, mediante la version GGUF en RTX 3060/4060 (8-12 GB) o superiores; en BF16 requiere gama alta.
-- Opciones de despliegue: vLLM (usado en los benchmarks), transformers, llama.cpp/Ollama mediante GGUF, y servidores tipo SGLang segun el autor.
+- VRAM estimada para BF16: aproximadamente 19-20 GB, por lo que requiere GPU de 24 GB o superior.
+- VRAM estimada para GGUF imatrix: el autor indica un rango de 6-12 GB de VRAM para la variante cuantizada.
+- GPU recomendadas: A100, H100 o RTX 4090 (24 GB) para BF16; RTX 3060, RTX 4060 Ti, RTX 4070 o superiores para la variante GGUF en 6-12 GB.
+- Cabe en GPU de consumo: si, mediante la variante GGUF con cuantizacion imatrix y el componente mmproj para vision.
+- Opciones de despliegue: transformers (BF16), llama.cpp, LM Studio y Ollama (GGUF). El autor no menciona vLLM ni TGI de forma explicita.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Omni-Agent-Qwen3.5-9B-Uncensored | 9,65B | no disponible | Apache 2.0 | Multimodal, GUI-agent, uncensored |
-| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | Apache 2.0 | Multimodal generalista |
-| Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF | ~9B | no disponible | Apache 2.0 | Version GGUF del mismo autor, ScreenSpot-v2 94,42% |
-| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF | ~9B | no disponible | Apache 2.0 | Enfoque coding agent, tool-call JSON 10/10 |
-
-No se dispone de datos de benchmarks de los modelos comparables mas alla de los indicados por el autor en la model card.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| Omni-Agent-Qwen3.5-9B-Uncensored | 9,65 B | no disponible (estable a 16K) | Si | Apache-2.0 | Abliterated, zero-refusal, agentico |
+| Qwen/Qwen3.5-9B (base) | 9,65 B | no disponible | Si | Apache-2.0 | Modelo base con rechazos estandar |
+| Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF | no disponible | no disponible | Si | Apache-2.0 (segun tag) | Variante GGUF del mismo autor, archivada como legacy |
+| Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF | no disponible | no disponible | Si | no disponible | Alternativa abliterated de mayor tamano del mismo autor |
 
 ## Limitaciones y advertencias
 
-- El modelo es "uncensored" y "abliterated": no aplica filtros de rechazo, lo que puede producir contenido inapropiado o danino; no es apto para produccion sin moderacion externa.
-- Retroceso en IFEval (-6,28 pp) y HumanEval+ (-4,27 pp) respecto al base: el ajuste degrada el seguimiento de instrucciones formativas y la generacion de codigo.
-- Riesgo de alucinacion inherente a modelos de 9B; no se han publicado evaluaciones de factualidad.
-- Cobertura limitada de idiomas (en, zh, ja); el castellano no esta declarado como soportado.
-- La model card esta marcada como "archived earlier 9B release": el autor recomienda las versiones "Jumping" mas recientes para nuevos despliegues.
-- Solo 152 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy reducido.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado sin filtros puede incumplir politicas de plataformas o normativa.
-- No se especifica la longitud de contexto real del modelo; los benchmarks usan 8192 tokens.
+- La eliminacion de rechazos implica que el modelo puede generar contenido danino, ilegal o eticamente problematico; el autor declara explicitamente que no fomenta usos ilegales y que la responsabilidad legal y etica recae al 100% en el usuario.
+- Riesgo elevado de alucinacion y de afirmaciones no verificadas, agravado por la ausencia de moderacion interna.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar del Qwen3.5 base, hereda los sesgos de sus datos de entrenamiento.
+- Limitaciones de idioma: solo ingles y chino; el castellano no esta soportado de forma oficial.
+- La licencia Apache-2.0 permite uso comercial, pero el uso de un modelo sin rechazos en produccion puede incumplir politicas de plataformas o normativas sectoriales; se recomienda revision legal previa.
+- Los benchmarks son autodeclarados por el autor y no han sido verificados de forma independiente; deben tratarse con cautela.
+- El modelo se marca como "Legacy Archive Edition", lo que sugiere que el autor puede haberlo sustituido por versiones posteriores.
+- La longitud de contexto exacta no se especifica; solo se verifica estabilidad a 8K y 16K.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored
-- Version GGUF: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored-GGUF
+- Modelo en Hugging Face: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored
+- Variante GGUF: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored-GGUF
+- Repositorio legacy GGUF: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF
+- Alternativa Gemma: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Version Jumping Omni: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF
-- Version Jumping Coder Agent: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF
-- Artefactos de evaluacion: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored/tree/main/eval_artifacts/full_benchmarks
+- Auditoria de evaluacion: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored/blob/main/eval_artifacts/full_benchmarks/eval_audit.json
+- EQ-Bench: https://github.com/EQ-bench/EQ-Bench

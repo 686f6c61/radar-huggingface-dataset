@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Trelis/gemma-4-31B-it-conversational es un ajuste fino (fine-tune) del modelo multimodal google/gemma-4-31B-it, publicado por Trelis, un estudio especializado en modelos conversacionales y de instrucciones. El modelo parte de una base de 31.273.088.876 parametros con capacidad image-text-to-text, es decir, acepta tanto texto como imagenes como entrada y genera texto. Su proposito es reforzar el comportamiento conversacional multiturno del Gemma 4 base, orientandolo a dialogos mas naturales y consistentes.
+Trelis/gemma-4-31B-it-conversational es un ajuste fino conversacional del modelo google/gemma-4-31B-it, publicado por Trelis. Está diseñado específicamente para entrenamiento de habilidades conversacionales mediante juegos de rol: el modelo puede interpretar tanto el papel de "llamante" (un interlocutor ficticio con un caso predefinido) como el de "asistente" (un agente que atiende la llamada y usa herramientas). El modelo base es Gemma 4 31B Instruct de Google, sobre el que se han aplicado modificaciones conversacionales y una conversión de los pesos a FP8.
 
-La relevancia de esta ficha radica en que se trata de un modelo derivado de una familia reciente (Gemma 4) con licencia Polyform Small Business 1.0.0, una licencia de tipo source-available que restringe el uso comercial a pequenas empresas segun sus terminos. El repositorio esta marcado como gated, por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo. El checkpoint se distribuye en formato safetensors con cuantizacion fp8, lo que reduce el peso en disco a 35,3 GB.
+El checkpoint se distribuye ya cuantizado en FP8, sin adaptadores ni pasos de conversión adicionales, y requiere una GPU CUDA con soporte nativo de FP8 para su carga. El repositorio ocupa 35,3 GB y contiene 31.273.088.876 parámetros. La licencia es Apache 2.0, heredada de los pesos originales de Gemma 4.
 
-Al ser un fine-tune conversacional y no un modelo nuevo desde cero, su interes es practico: ofrece un punto de partida ya alineado para asistentes de dialogo, con la ventaja de heredar las capacidades multimodales del Gemma 4 base. No obstante, la informacion publica disponible es limitada: no se detallan idiomas soportados, composicion del dataset de ajuste ni resultados de benchmarks.
+Su relevancia actual reside en el nicho concreto al que apunta: simulación de interlocutores realistas para formación de personal en ventas y en entornos clínicos, con soporte de tool calling para escenarios de agente. La model card incluye un esquema de herramientas `end_call` y un archivo `caller.json` para reproducir los prompts localmente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), base google/gemma-4-31B-it |
-| Parametros totales | 31.273.088.876 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp8 (checkpoint publicado); otras cuantizaciones no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | polyform-small-business-1.0.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Gemma 4 |
+| Parámetros totales | 31.273.088.876 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la configuración de vLLM de ejemplo usa `--max-model-len 4096`) |
+| Tipos de cuantización | FP8 (checkpoint ya cuantizado, sin adaptador) |
+| Idiomas soportados | inglés conversacional (según la model card); resto no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Gemma 4 base de Google, un transformer multimodal capaz de procesar entradas de imagen y texto (pipeline image-text-to-text). El ajuste realizado por Trelis se orienta a conversacion, partiendo de la variante instruction-tuned (sufijo -it) del modelo base. El checkpoint publicado esta cuantizado en fp8, lo que explica un tamano de repositorio de 35,3 GB para 31,27 mil millones de parametros.
+El modelo parte de google/gemma-4-31B-it, un transformer multimodal de 31B parámetros capaz de procesar imagen y texto (la clase de carga indicada es `AutoModelForImageTextToText`). Sobre esa base, Trelis ha aplicado modificaciones conversacionales orientadas a diálogo multi-turno con roles definidos y a tool calling, y ha convertido los pesos resultantes a FP8. No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-No se dispone de informacion publica sobre el numero de tokens de ajuste, la composicion del dataset conversacional, ni si se emplearon tecnicas de RLHF o DPO en esta etapa. Tampoco se documentan innovaciones tecnicas adicionales introducidas por Trelis mas alla del ajuste conversacional. Cualquier afirmacion sobre el proceso de entrenamiento mas alla de lo indicado seria especulativa.
+La innovación destacable es el formato de uso: el mismo chat template sirve para que el modelo actúe como llamante (con una "caller card" de hechos ficticios y un estilo de habla) o como asistente (con instrucciones de trabajo y esquemas de herramientas). El modelo invoca `end_call` con un argumento `farewell` como despedida hablada, y el ejemplo de asistente usa `lookup_repair`. La generación se realiza con `enable_thinking=False` en el ejemplo de la model card, es decir, sin modo de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto conversacional multiturno, objetivo principal del ajuste.
-- Procesamiento de imagenes junto con texto (image-text-to-text), heredado del modelo base.
-- Generacion de texto general y respuesta a instrucciones (variante -it del base).
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita el despliegue en infraestructuras de inferencia compatibles.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
-- Capacidades especiales (modo thinking, audio): no disponibles.
+- Generación de texto conversacional multi-turno en inglés, orientada a juegos de rol con roles de llamante y asistente.
+- Interpretación de personajes con hechos predefinidos: el modelo responde desde una "caller card" y revela información solo cuando el interlocutor la pregunta.
+- Tool calling / function calling con esquemas JSON, incluyendo la herramienta de cierre de llamada `end_call`.
+- Soporte de agentes en el papel de asistente: consulta de herramientas y respuesta hablada a partir del resultado devuelto.
+- Procesamiento de imagen y texto según el modelo base (pipeline image-text-to-text), aunque la model card no detalla casos de uso de visión.
+- Capacidades multilingües: no disponibles; el ajuste se describe como inglés conversacional.
 
 ## Casos de uso
 
-- Asistentes conversacionales de atencion al cliente: el ajuste conversacional permite mantener dialogos multiturno con un tono consistente; adecuado para prototipos de chatbot donde se prioriza la fluidez del dialogo sobre el control fino.
-- Descripcion y analisis de imagenes en soporte tecnico: al aceptar entradas image-text-to-text, puede recibir capturas de pantalla o fotos de producto y generar respuestas textuales explicativas.
-- Generacion de respuestas en foros o comunidades: el modelo puede redactar respuestas contextualizadas a preguntas de usuarios, aprovechando su alineacion conversacional.
-- Prototipado rapido de productos de dialogo: al estar disponible en safetensors y ser compatible con transformers, se integra en pipelines de experimentacion sin necesidad de reentrenar desde cero.
-- Investigacion sobre ajuste fino conversacional: sirve como referencia para estudiar como un fine-tune sobre Gemma 4 modifica el comportamiento dialogico respecto al base.
-- Despliegue en entornos con requisitos de licencia especificos: la licencia Polyform Small Business permite su uso por parte de pequenas empresas segun los terminos, lo que lo hace apto para proyectos que no encajan en licencias puramente permisivas pero necesitan acceso al codigo y pesos.
-- Evaluacion comparativa de variantes Gemma 4: util para investigadores que comparan el comportamiento del base -it frente a un ajuste conversacional en tareas de dialogo.
+- Formación de comerciales: un representante de ventas entrevista a un comprador ficticio generado por el modelo para descubrir necesidades. El modelo responde desde la caller card y solo menciona detalles relevantes cuando se le pregunta, lo que obliga al alumno a indagar.
+- Práctica clínica de anamnesis: un profesional sanitario toma la historia a un paciente ficticio definido en un caso revisado por un clínico. El modelo mantiene el rol y responde a las preguntas del trainee.
+- Simulación de llamadas de atención al cliente: el modelo actúa como cliente que llama a un taller o servicio, con un problema inicial y datos ocultos que el agente debe descubrir mediante preguntas.
+- Agente telefónico con herramientas: el modelo hace de asistente que consulta el estado de una reparación con `lookup_repair` y comunica el resultado al llamante, integrable en un backend que ejecute las herramientas.
+- Evaluación ciega de modelos conversacionales: el Space privado de Trelis permite comparar dos llamantes de forma ciega, útil para validar la calidad del ajuste frente al modelo base.
+- Prototipado de flujos de voz: al devolver mensajes `assistant` en texto y despedidas mediante `end_call`, el modelo se puede conectar a un pipeline de TTS/STT para demos de telefonía.
+- Generación de datos sintéticos de diálogo: los guiones de llamante y asistente permiten producir conversaciones etiquetadas para entrenar o evaluar otros sistemas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con el checkpoint fp8 de 35,3 GB, se necesita al menos ~40 GB de VRAM para cargarlo sin cuantizacion adicional; con cuantizaciones de 4 bits (no publicadas en el repo) podria reducirse a ~18-20 GB, aunque dichas variantes no estan disponibles.
-- GPU recomendadas: A100 80 GB, H100 80 GB o A6000 48 GB para el checkpoint fp8; para cuantizaciones menores, RTX 4090 24 GB podria ser viable si se generan pesos GGUF/AWQ, que no se distribuyen en el repo.
-- ¿Cabe en GPU de consumo? El checkpoint fp8 no cabe en GPUs de consumo de 24 GB; requeriria cuantizacion adicional no incluida.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, TGI, llama.cpp u Ollama no estan confirmados en la informacion disponible, aunque la compatibilidad con endpoints sugiere soporte en plataformas de inferencia gestionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: los pesos en FP8 suman aproximadamente 31,3 GB, por lo que se necesita una GPU con al menos 32 GB de VRAM para cargar el modelo completo; el repo ocupa 35,3 GB.
+- GPU recomendadas: se requiere una GPU CUDA con soporte nativo de FP8. Encajan H100, H200, L40S, L4 y GPUs de la serie RTX 40/50 con FP8, siempre que la memoria alcance.
+- GPU de consumo: no cabe en GPUs de 24 GB (RTX 4090, 3090) en FP8 sin técnicas de offload; se necesita una GPU de consumo con 32 GB o más, o bien recurrir a cuantizaciones adicionales no incluidas en el repo.
+- Despliegue: transformers con `AutoModelForImageTextToText` y `dtype="auto"`; vLLM con `vllm serve Trelis/gemma-4-31B-it-conversational --max-model-len 4096 --enable-auto-tool-choice --tool-call-parser gemma4`. No se documentan opciones con llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. La model card advierte que el Space de demo tarda unos cuatro minutos en cargar desde arranque en frío y que la primera respuesta puede tardar un minuto o más.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Trelis/gemma-4-31B-it-conversational | 31,27 B | no disponible | Polyform Small Business 1.0.0 | Gated en HF |
-| google/gemma-4-31B-it (base) | 31,27 B (aprox.) | no disponible | terminos de Gemma | no disponible en la informacion |
-| Otros fine-tunes conversacionales de Gemma 4 | no disponible | no disponible | variable | no disponible |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| Trelis/gemma-4-31B-it-conversational | 31,3B | no disponible | FP8 | Apache 2.0 | Conversacional y tool calling para role-play |
+| google/gemma-4-31B-it | 31B (según nombre) | no disponible | no disponible | Apache 2.0 (según este repo) | Modelo base instruct multimodal |
+| Alternativas de role-play conversacional | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base del que deriva, ya que no se dispone de datos de rendimiento ni de otros fine-tunes comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Licencia restrictiva: Polyform Small Business 1.0.0 no es una licencia open source permisiva; el uso comercial esta limitado a pequenas empresas segun sus terminos, por lo que debe revisarse antes de produccion.
-- Idiomas no declarados: no se especifica que lenguas soporta el ajuste, lo que impide garantizar calidad multilingue.
-- Sin benchmarks publicados: no hay evidencia cuantitativa del rendimiento del fine-tune frente al base, lo que dificulta evaluar la mejora conversacional.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no se documentan mitigaciones especificas.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad para este ajuste.
-- Contexto desconocido: al no declararse la longitud de contexto, no se puede planificar su uso en tareas de contexto largo.
-- Cuantizacion fp8 unica: la ausencia de variantes GGUF/AWQ limita el despliegue en hardware de consumo.
-- Fine-tune de terceros: al no ser un modelo oficial de Google, no cuenta con el respaldo ni las garantias de la familia Gemma original.
+- El ajuste está orientado a inglés conversacional; el rendimiento en otros idiomas no está documentado.
+- Riesgo de alucinación inherente a los modelos generativos: en el rol de llamante, el modelo debe ceñirse a la caller card, pero puede inventar detalles no definidos si el prompt no lo restringe.
+- La demo de llamante no ejecuta herramientas de negocio; el `end_call` solo produce la despedida hablada. La ejecución real de herramientas corre a cargo de la aplicación.
+- Requiere GPU con soporte nativo de FP8; no es directamente desplegable en GPUs de 24 GB sin cuantización adicional u offload.
+- La licencia Apache 2.0 se declara en este repo, pero conviene verificar las condiciones de uso comercial de los pesos originales de Gemma 4 en el repositorio de Google.
+- El contexto de ejemplo en vLLM se limita a 4096 tokens; la longitud máxima real del modelo base no se especifica en la información disponible.
+- El modelo está pensado para simulación formativa; no debe usarse como sustituto de asesoramiento clínico real ni de decisiones profesionales sin supervisión.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Trelis/gemma-4-31B-it-conversational
+- Modelo en Hugging Face: https://huggingface.co/Trelis/gemma-4-31B-it-conversational
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Perfil del autor: https://huggingface.co/Trelis
+- Demo privada (Space): https://huggingface.co/spaces/Trelis/gemma-4-31B-it-conversational
+- API de Conversational Gemma: https://trelis.com/api/conversational-gemma/
+- Consola de Trelis: https://console.trelis.com
+- Archivo de prompt de llamante: https://huggingface.co/Trelis/gemma-4-31B-it-conversational/blob/main/caller.json
+- Licencia: https://huggingface.co/Trelis/gemma-4-31B-it-conversational/blob/main/LICENSE

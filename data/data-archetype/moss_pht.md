@@ -2,48 +2,50 @@
 
 ## Resumen
 
-moss_pht es un ajuste fino (fine-tune) completo y orientado a fotografía realista del modelo de generación de imágenes MOSS-Image-Base, publicado por el usuario data-archetype en Hugging Face. Se trata de un modelo de texto a imagen construido sobre la arquitectura de difusión de MOSS-Image, que emplea como codificador de texto Qwen3.5-9B y un VAE decodificador pequeño derivado de FLUX.2. El repositorio solo incluye el transformer del modelo de difusión (unos 5.082 millones de parámetros, 20,3 GB), ya que el resto de componentes se reutilizan sin cambios del modelo base.
+moss_pht es un ajuste fino completo (full fine-tune) orientado a fotografía del modelo de difusión texto-a-imagen MOSS-Image-Base, publicado por el usuario data-archetype. El repositorio no redistribuye el pipeline completo: solo incluye los pesos del transformer (5.082.308.624 parámetros), mientras que el codificador de texto (Qwen3.5-9B), el VAE (decoder pequeño de FLUX.2), el tokenizador y el scheduler se cargan sin cambios desde el repositorio oficial de OpenMOSS-Team. Se distribuye en dos versiones (v1 y v2) tanto en formato Diffusers como en un único archivo safetensors compatible con ComfyUI.
 
-Su relevancia radica en ofrecer una variante ligera y especializada en fotografía dentro del ecosistema MOSS-Image, compatible tanto con la librería Diffusers como con ComfyUI. El entrenamiento se ha realizado con un optimizador híbrido poco habitual (dionw, que combina Dion/NorMuon con AdamW), 12.500 pasos a 64 imágenes por paso y resolución de aproximadamente 1 megapíxel. Está publicado bajo licencia Apache 2.0, lo que permite su uso comercial sin restricciones.
+El interés del modelo reside en que demuestra un flujo de trabajo de ajuste fino sobre una arquitectura de difusión moderna con un presupuesto de entrenamiento contenido: 12.500 pasos a 64 imágenes por paso (unas 800.000 muestras), resolución de aproximadamente 1 megapíxel y prompts de hasta 2.304 tokens. La v2 reemplaza el optimizador híbrido dionw de la v1 por AdamW puro, lo que simplifica la receta y facilita su reproducción.
+
+Es relevante para desarrolladores que quieran una variante de MOSS-Image especializada en estética fotográfica y que puedan reutilizar el resto de componentes del modelo base, sustituyéndolos por alternativas cuantizadas si el presupuesto de VRAM es limitado. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales sobre los pesos publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (flow-matching), pipeline text-to-image de MOSS-Image |
+| Arquitectura | Transformer de difusión (flow matching) sobre MOSS-Image-Base; codificador de texto Qwen3.5-9B y VAE FLUX.2 small decoder congelados |
 | Parametros totales | 5.082.308.624 (solo transformer) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | Prompts de hasta 2.304 tokens (durante el entrenamiento) |
-| Tipos de cuantizacion | bfloat16 (pesos publicados); el text encoder Qwen3.5-9B admite variantes int8 y w4a8 en la distribucion de Comfy-Org |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Prompts de hasta 2.304 tokens |
+| Tipos de cuantizacion | Pesos publicados en bfloat16; el codificador de texto admite variantes int8 y w4a8 (Comfy-Org); no se documentan cuantizaciones del transformer en el repo |
 | Idiomas soportados | Ingles y chino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Diffusers en `transformer/` y archivo unico ComfyUI en `diffusion_models/moss_pht_bf16.safetensors`) |
+| Formato de pesos | safetensors (carpetas Diffusers `transformer/` y `transformer_v2/`; archivos únicos `moss_pht_bf16.safetensors` y `moss_pht_v2_bf16.safetensors` para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo de todos los parametros del transformer de MOSS-Image-Base, con pesos maestros en fp32 y autocast en bf16; el codificador de texto (Qwen3.5-9B) y el VAE (decodificador pequeño de FLUX.2) permanecen congelados y se cargan desde el repositorio base. El pipeline emplea un scheduler propio de MOSS-Image con objetivo de flow-matching, y admite parametros de inferencia especificos como `uncond_skip_layers`.
+El transformer sigue la arquitectura de MOSS-Image-Base, un modelo de difusión con objetivo de flow matching. El ajuste fino entrena todos los parámetros del transformer en fp32 con autocast bf16, manteniendo congelados el codificador de texto y el VAE. La resolución de entrenamiento es de aproximadamente 1 megapíxel con buckets por relación de aspecto, y el 10% de los captions se descarta hacia el prompt vacío para permitir guidance sin clasificador. Los niveles de ruido se muestrean de una logit-normal truncada (μ 1,09, σ 0,95, truncada en 0,95), con un 1% uniforme y un 1% de ruido puro.
 
-El entrenamiento consistio en 12.500 pasos con un tamano de lote de 64 imagenes, usando buckets de relaciones de aspecto a unos 1 megapixel de resolucion. Las leyendas alcanzan hasta 2.304 tokens y el 10 % de los captions se descartaron (prompt vacio) como regularizacion. Los niveles de ruido se muestrearon de una logit-normal truncada (μ 1,09, σ 0,95, truncada en 0,95), mas 1 % uniforme y 1 % de ruido puro. Como novedad tecnica destacable, se uso el optimizador dionw: Dion (row-selected NorMuon) sobre las matrices de atencion y MLP, con Newton-Schulz por Gram, momentum heavy-ball de 0,95 y actualizacion del 25 % de las filas por paso; AdamW (β 0,9/0,975) para embeddings, proyecciones AdaLN, cabeza de salida, normas y sesgos. La tasa de aprendizaje fue 9e-6 con 200 pasos de calentamiento lineal, fase constante hasta el paso 10.500 y enfriamiento de 2.000 pasos siguiendo 1 − √. Los pesos publicados son la EMA (decay 0,999) en el paso 12.500, almacenados en bfloat16.
+La v1 empleó el optimizador dionw (Dion con selección de filas NorMuon sobre las matrices de atención y MLP, AdamW para embeddings, proyecciones AdaLN, cabeza de salida, normas y sesgos), con tasa de aprendizaje 9e-6, warmup lineal de 200 pasos, fase constante hasta el paso 10.500 y cooldown de 2.000 pasos con perfil 1 − √. Las matrices Dion actualizan el 25% de las filas por paso con Newton–Schulz de Gram, momentum heavy-ball 0,95 y normalización NorMuon β₂ 0,975; el weight decay es 0,01 solo en esas matrices y el recorte de gradiente es de norma global 1,0. Los pesos liberados son una EMA (decay 0,999, fp32, actualizada cada paso) almacenada en bfloat16. La v2 mantiene la receta pero cambia a AdamW en todos los parámetros (β = (0,9, 0,99)) y usa un dataset ligeramente distinto.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) con orientacion fotografica y realista, heredada del ajuste fino.
-- Comprension de prompts en lenguaje natural, etiquetas (tags) y formatos JSON de layout, segun la documentacion del modelo base.
-- Soporte bilingue de prompts en ingles y chino.
-- Generacion a resolucion de aproximadamente 1 megapixel (por ejemplo 1024x1024) con buckets de relaciones de aspecto.
-- Control de inferencia mediante guidance scale, numero de pasos y saltos de capas en el paso incondicional (`uncond_skip_layers`).
-- Compatibilidad con LoRA destilados DMD para muestreo en pocos pasos y mayor estabilidad.
-- Integracion con Diffusers (carga modular de componentes, incluido text encoder cuantizado) y con ComfyUI de forma nativa.
+- Generación de imágenes texto-a-imagen a partir de prompts en lenguaje natural, etiquetas o layouts JSON, heredando los formatos del modelo base.
+- Especialización en estética fotográfica: retratos, escenas urbanas, iluminación natural y composiciones realistas.
+- Prompts largos de hasta 2.304 tokens, útiles para descripciones densas o instrucciones de composición detalladas.
+- Control de relación de aspecto mediante buckets de resolución alrededor de 1 megapíxel.
+- Integración con sampling multi-paso estándar y con LoRA DMD destilados desde MOSS-Image-Base para acelerar y estabilizar la generación.
+- Soporte bilingüe de prompts en inglés y chino.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente generativo de imágenes.
 
 ## Casos de uso
 
-- Generacion de fotografia sintetica realista: el ajuste fino esta orientado a imagenes con aspecto fotografico (escenas callejeras, retratos, paisajes), util para material de stock, moodboards y prototipado visual.
-- Rellenado de bancos de imagenes para diseno: generacion de composiciones a 1024x1024 u otras relaciones de aspecto mediante buckets, integrable en flujos de trabajo de ComfyUI.
-- Creacion de contenido bilingue: gracias al soporte de prompts en ingles y chino, permite equipos en entornos chino-espanol o chino-ingles generar imagenes desde prompts en su idioma.
-- Generacion en lote con layouts estructurados: el formato JSON de prompts permite especificar composiciones de forma programatica en pipelines automatizados.
-- Inferencia en hardware limitado: la posibilidad de sustituir el text encoder por una version cuantizada (int8 o w4a8) y usar `enable_model_cpu_offload()` permite desplegar el modelo en GPUs de consumo.
-- Generacion rapida en produccion: combinando el modelo con un LoRA DMD destilado se reduce el numero de pasos de muestreo, adecuado para servicios interactivos.
-- Investigacion en difusion: al publicarse en formato Diffusers con carga modular, es util como punto de partida para experimentos de fine-tuning o destilacion sobre MOSS-Image.
+- Fotografía de producto simulada: generar bodegones con iluminación controlada mediante prompts descriptivos largos, aprovechando la ventana de 2.304 tokens para especificar materiales, fondo y esquema de luz.
+- Creación de fondos para interfaces y webs: producir imágenes de ~1 megapíxel en distintas relaciones de aspecto con un solo checkpoint y el pipeline de MOSS-Image, sin reentrenar.
+- Previsualización de conceptos en estudios de diseño: iterar sobre variantes fotográficas de una escena urbana o de interiores usando semillas fijas y guidance_scale en torno a 3,0.
+- Generación de material para campañas en redes: combinar el transformer con un codificador de texto cuantizado (int8 o w4a8) para reducir VRAM y desplegar en GPUs de consumo.
+- Integración en ComfyUI: sustituir `moss_image_base_bf16.safetensors` por `moss_pht_v2_bf16.safetensors` en flujos existentes para obtener un sesgo fotográfico sin cambiar el grafo.
+- Prototipado de datasets sintéticos: producir lotes de imágenes fotorrealistas con prompts controlados para aumentar datos de entrenamiento de modelos de visión, siempre que se revise la calidad por muestra.
+- Investigación en ajuste fino de difusión: usar la receta documentada (dionw frente a AdamW, EMA, schedule de learning rate) como referencia reproducible para experimentos propios.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el transformer ocupa unos 10 GB en bfloat16 (20,3 GB de repo incluyen ambos formatos); sumando text encoder Qwen3.5-9B (unos 18 GB en bf16) y VAE, una configuracion completa en bf16 requiere del orden de 28-32 GB de VRAM. No disponible una cifra oficial exacta.
-- GPUs recomendadas: no disponible oficialmente; por tamano de memoria, una A100 u H100 de 40-80 GB acomoda el pipeline completo en bf16, y una RTX 4090 (24 GB) requeriria offload a CPU o text encoder cuantizado.
-- Cabe en GPU de consumo: parcialmente; con `pipe.enable_model_cpu_offload()` o un text encoder int8/w4a8, el modelo puede ejecutarse en GPUs de 24 GB como la RTX 3090 o RTX 4090.
-- Opciones de despliegue: Diffusers (>= 0.38, con transformers >= 5.3, accelerate >= 1.10), ComfyUI con soporte nativo de MOSS-Image (cargador "Load Diffusion Model" para el archivo unico). No se menciona soporte para vLLM, llama.cpp, Ollama o TGI (no aplicable al ser un modelo de difusion).
-- Latencia y throughput: no disponible; con el sampler multipaso estandar se recomiendan 50 pasos de inferencia, y con un LoRA DMD se reduce el numero de pasos.
+- El transformer solo pesa unos 10 GB en bfloat16 (5.082 millones de parámetros × 2 bytes); el repositorio completo ocupa 40,7 GB.
+- El codificador de texto Qwen3.5-9B en bfloat16 añade aproximadamente 18 GB, por lo que la inferencia completa sin cuantizar ronda los 28-30 GB de VRAM más el VAE en fp32.
+- GPU recomendadas para el pipeline completo en bf16: A100 40/80 GB, H100, L40S o RTX 6000 Ada. En RTX 4090 (24 GB) es necesario usar `enable_model_cpu_offload()` o un codificador de texto cuantizado.
+- En GPUs de consumo con 12-16 GB, la ruta práctica es ComfyUI con el codificador int8 o w4a8 de Comfy-Org/MOSS-Image y offload parcial.
+- Opciones de despliegue: Diffusers ≥ 0.38 con transformers ≥ 5.3, accelerate ≥ 1.10 y safetensors ≥ 0.6; ComfyUI con soporte nativo de MOSS-Image. No se documenta soporte para vLLM, llama.cpp ni Ollama, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles. El ejemplo de la model card usa 50 pasos de inferencia con guidance_scale 3,0 y `uncond_skip_layers=[22]`; se recomienda añadir un LoRA DMD para reducir pasos y estabilizar la salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (transformer) | Contexto de prompt | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| data-archetype/moss_pht | 5.082 millones | hasta 2.304 tokens | Apache 2.0 | safetensors (Diffusers y ComfyUI) | Fine-tune fotografico de MOSS-Image-Base; text encoder Qwen3.5-9B y VAE FLUX.2 small |
-| OpenMOSS-Team/MOSS-Image-Base | no disponible | hasta 2.304 tokens | Apache 2.0 | safetensors (Diffusers y ComfyUI) | Modelo base generalista del que deriva moss_pht; mismo pipeline y componentes |
-| FLUX.2 (componente VAE small) | no disponible | no disponible | no disponible | safetensors | Aporta el decodificador VAE pequeño usado por MOSS-Image; no se compara el modelo completo |
+| Modelo | Parametros (transformer) | Contexto de prompt | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| moss_pht (este) | 5.082 M | 2.304 tokens | Apache 2.0 | Hugging Face, safetensors Diffusers y ComfyUI |
+| MOSS-Image-Base | No disponible en la informacion | 2.304 tokens (heredado) | No disponible en la informacion | Hugging Face (OpenMOSS-Team) |
+| FLUX.2 (referencia por VAE) | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion |
 
-Comparaciones cuantitativas de rendimiento no disponibles: no hay benchmarks publicados para ninguno de los modelos de la tabla en la informacion proporcionada.
+La comparación cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada; moss_pht se posiciona como un fine-tune del propio MOSS-Image-Base, por lo que su comparación natural es contra el checkpoint base y contra variantes cuantizadas del mismo pipeline.
 
 ## Limitaciones y advertencias
 
-- Inestabilidad en muestreo: el propio autor indica que las generaciones con el sampler multipaso estandar pueden ser algo inestables; se recomienda usar un LoRA DMD destilado de MOSS-Image-Base.
-- Especializacion fotografica: al ser un fine-tune orientado a fotografia, su rendimiento en estilos no fotograficos (ilustracion, pintura) puede haberse degradado respecto al modelo base; no disponible una evaluacion concreta.
-- Dependencia de componentes externos: el repositorio solo contiene el transformer; es necesario descargar text encoder, tokenizer, VAE y scheduler desde OpenMOSS-Team/MOSS-Image-Base o Comfy-Org/MOSS-Image.
-- Codigo remoto: la carga del pipeline requiere `trust_remote_code=True` (clases dinamicas desde el repo base), lo que implica ejecutar codigo de terceros.
-- Sesgos: no disponible informacion especifica sobre sesgos; al tratarse de un modelo generativo de imagenes entrenado con datos fotograficos, hereda los sesgos del dataset del modelo base, que no esta documentado en la ficha.
-- Alucinacion / artefactos: no disponible informacion especifica; la inestabilidad del sampler multipaso es el problema documentado.
-- Idioma: soporte limitado a prompts en ingles y chino; el rendimiento con prompts en otros idiomas (incluido el espanol) no esta documentado.
-- Licencia: Apache 2.0, sin restricciones de uso comercial; el texto de la licencia se copia del modelo base.
-- Uso en produccion: con 0 descargas registradas en el momento de la ficha, es un modelo muy nuevo y sin adopcion comunitaria verificada; conviene validar calidad y estabilidad antes de desplegarlo.
+- El repositorio solo contiene el transformer: es imprescindible cargar codificador de texto, VAE, tokenizador y scheduler desde OpenMOSS-Team/MOSS-Image-Base o desde Comfy-Org/MOSS-Image, con el riesgo de incompatibilidades si se mezclan versiones.
+- La propia model card advierte de que las generaciones con el sampler multi-paso estándar pueden ser inestables; se recomienda usar un LoRA DMD destilado desde MOSS-Image-Base.
+- Solo se documentan prompts en inglés y chino; el rendimiento en castellano no está verificado.
+- No hay datos publicados de sesgos, tasas de alucinación visual ni evaluaciones de fidelidad prompt-imagen.
+- El ajuste fino se orienta a fotografía: puede degradar el rendimiento en estilos ilustrados, 3D o artísticos respecto al modelo base.
+- La licencia Apache 2.0 cubre los pesos publicados, pero el uso comercial debe verificar también las licencias del codificador Qwen3.5-9B y del VAE de FLUX.2 cargados por separado.
+- El repositorio registra 0 descargas y 7 likes en el momento de la consulta, por lo que no existe validación comunitaria amplia.
+- Las fechas de creación y actualización del repositorio (2026) deben tratarse con cautela al planificar dependencias.
 
 ## Enlaces
 
-- Ficha del modelo: https://huggingface.co/data-archetype/moss_pht
+- Repositorio Hugging Face: https://huggingface.co/data-archetype/moss_pht
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Guia de usuario de MOSS-Image: https://github.com/OpenMOSS/MOSS-Image/blob/main/USERGUIDE.md
-- Componentes para ComfyUI (text encoder y VAE): https://huggingface.co/Comfy-Org/MOSS-Image
+- Componentes para ComfyUI: https://huggingface.co/Comfy-Org/MOSS-Image
+- Guía de usuario de MOSS-Image: https://github.com/OpenMOSS/MOSS-Image/blob/main/USERGUIDE.md
 - Optimizador dionw: https://github.com/JTriggerFish/dionw

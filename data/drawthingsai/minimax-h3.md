@@ -2,117 +2,114 @@
 
 ## Resumen
 
-MiniMax H3 es un sistema generativo omni-modal desarrollado por MiniMax, distribuido en Hugging Face a través del repositorio MiniMaxAI/MiniMax-H3 y replicado en la cuenta drawthingsai. Está diseñado para comprender contextos multimodales compuestos por texto, imagen, vídeo y audio, y para generar vídeo con audio estéreo nativo sincronizado, con resoluciones por defecto de 768 píxeles en el lado corto (ampliables a 2K mediante el módulo H3-Regenerate-2K) y duraciones de 4 a 15 segundos a 24 FPS.
+MiniMax H3 es un sistema generativo omni-modal desarrollado por MiniMax (la empresa detrás de Hailuo AI) que unifica la comprensión de contextos multimodales compuestos por texto, imagen, vídeo y audio, y genera vídeo con audio estéreo nativo. El sistema produce clips de 4 a 15 segundos a 24 FPS, con resolución de lado corto de 768 píxeles por defecto y hasta 2K mediante el módulo H3-Regenerate-2K. La arquitectura completa se compone de tres módulos: H3-Context-IR (comprensión y refinado de instrucciones multimodales), H3-Base (generación de audio y vídeo) y H3-Regenerate-2K (remuestreo a alta resolución).
 
-El sistema no se limita a un único modo de entrada: la variante H3-Base-FL2VA admite texto, primer fotograma o primer y último fotograma como entrada, mientras que H3-Base-Ref2VA acepta referencias multimodales de hasta 9 imágenes, 3 clips de vídeo y 3 clips de audio (máximo 12 ficheros en total). Esta amplitud de modos (text-to-video, image-to-video, video-to-video, audio-to-video y sus combinaciones) lo sitúa en la categoría de modelos de generación de vídeo con audio integrado, un nicho donde la sincronización audio-vídeo y el control por referencias múltiples son los principales diferenciadores técnicos.
+El repositorio `drawthingsai/MiniMax-H3` es una réplica (mirror) del modelo oficial publicado por MiniMax, orientada a su integración en el ecosistema Draw Things. El pipeline declarado es image-text-to-video y la librería de referencia es `minimax-h3`, con compatibilidad con diffusers. El tamaño del repositorio es de 375 GB, lo que refleja el peso de los pesos del modelo y sus variantes.
 
-Su relevancia actual radica en que unifica en un solo sistema tareas que hasta ahora requerían pipelines separados de generación de vídeo, generación de audio y sincronización labial, e incorpora un módulo de interpretación de instrucciones (H3-Context-IR) que el propio autor señala como crítico para la calidad final. La información pública disponible no incluye el número de parámetros, la arquitectura interna detallada ni resultados de benchmarks, por lo que esta ficha se limita a lo declarado en la model card y en los metadatos del repositorio.
+La relevancia de H3 radica en la generación sincronizada de vídeo y audio estéreo en un único sistema, con soporte estable de diálogo en 11 idiomas y modos de entrada que abarcan desde texto e imagen hasta referencias multimodales mixtas (hasta 9 imágenes, 3 clips de vídeo y 3 clips de audio). La licencia es la MiniMax-H3 Community License Agreement, no una licencia de código abierto estándar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (sistema generativo omni-modal; tag `diffusers`, librería `minimax-h3`) |
+| Arquitectura | Sistema omni-modal con tres modulos (H3-Context-IR, H3-Base, H3-Regenerate-2K); detalles de red no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | 11 idiomas con soporte estable para diálogo: árabe, chino, inglés, francés, alemán, italiano, japonés, coreano, portugués, ruso y español; otros idiomas con soporte variable |
-| Licencia | `minimax-h3-community-license-agreement` (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | no disponible en la información proporcionada |
-| Duración de salida | 4–15 segundos |
-| Resolución de salida | lado corto a 768 píxeles por defecto; 2K mediante H3-Regenerate-2K |
+| Idiomas soportados | Dialogo estable en 11 idiomas: arabe, chino, ingles, frances, aleman, italiano, japones, coreano, portugues, ruso y espanol; otros idiomas con soporte variable |
+| Licencia | MiniMax-H3 Community License Agreement |
+| Formato de pesos | no disponible (repositorio de 375 GB; libreria `minimax-h3`, compatible con diffusers) |
+
+Especificaciones de salida:
+
+| Parametro | Valor |
+|---|---|
+| Duracion de salida | 4-15 segundos |
+| Resolucion de salida | Lado corto 768 px por defecto; 2K con H3-Regenerate-2K |
 | Frecuencia de fotogramas | 24 FPS |
-| Audio de salida | estéreo a 32 kHz |
+| Audio de salida | Estereo a 32 kHz |
 | Relaciones de aspecto | 21:9, 16:9, 4:3, 1:1, 3:4, 9:16 y otras |
-| Modalidades de entrada | texto, imagen, vídeo, audio y combinaciones (image-text-to-video como pipeline declarado) |
-| Límites de referencia (H3-Base-Ref2VA) | ≤ 9 imágenes; ≤ 3 clips de vídeo de 2–15 s cada uno (total ≤ 15 s); ≤ 3 clips de audio de 2–15 s cada uno (total ≤ 15 s); máximo 12 ficheros entre todos los tipos |
-| Repositorio | drawthingsai/MiniMax-H3 (réplica); original en MiniMaxAI/MiniMax-H3 |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
-| Fecha de creación del repositorio | 11 de septiembre de 2026 (según metadatos de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe H3 como un «sistema generativo omni-modal de propósito general» con comprensión unificada de contextos formados por texto, imagen, vídeo y audio. El sistema completo se organiza en tres módulos diferenciados: H3-Context-IR, que interpreta y refina instrucciones multimodales complejas y las convierte en una representación intermedia de contexto; H3-Base, que genera audio y vídeo a 768p a partir de esa representación; y H3-Regenerate-2K, que reinyecta el resultado de 768p junto con el contexto original para regenerar la salida a resolución 2K.
+MiniMax H3 se presenta como un sistema generativo de proposito general orientado a la generalizacion de tareas. El diseno separa explicitamente la comprension de instrucciones de la generacion: H3-Context-IR procesa y refina contextos multimodales complejos y los convierte en una Representacion Intermedia de Contexto que H3-Base consume para generar audio y video a 768p. Posteriormente, H3-Regenerate-2K reinyecta el resultado de 768p junto con el contexto original para regenerar la salida a 2K, aprovechando tanto la capacidad generativa del modelo como la informacion del contexto de entrada.
 
-El autor afirma que el diseño está orientado a la generalización de tareas, de modo que el modelo ya presenta capacidades amplias de comprensión y generación de contexto multimodal desde la fase de preentrenamiento, lo que le permite seguir instrucciones multimodales complejas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones de atención o decodificación. Tampoco se detalla la naturaleza exacta del generador (difusión, transformer multimodal u otra familia), más allá de la etiqueta `diffusers` y del nombre de librería `minimax-h3`.
+Segun la model card, H3 adquiere capacidades amplias de comprension y generacion multimodal ya en la fase de preentrenamiento, lo que le permite seguir instrucciones multimodales complejas. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La documentacion recomienda encarecidamente incorporar H3-Context-IR en el pipeline de generacion o construir un sistema propio de procesamiento de contexto siguiendo la guia de prompting, lo que indica que la calidad de salida depende criticamente de esta etapa.
 
-Un aspecto operativo relevante es que el propio autor recomienda incorporar H3-Context-IR al pipeline de generación o construir un sistema propio de procesado de contexto siguiendo su guía de prompting, ya que lo considera determinante para la calidad del resultado final. Para la resolución 2K, el pipeline implica necesariamente dos pasadas (generación a 768p y regeneración), lo que duplica el coste computacional respecto a una generación simple.
+Variantes y modos de entrada:
+
+| Variante | Modo de entrada | Especificaciones |
+|---|---|---|
+| H3-Base-FL2VA | Primer y ultimo fotograma | Cero imagenes (texto a video), una imagen (primer o ultimo fotograma) o dos imagenes (primer y ultimo fotograma) |
+| H3-Base-Ref2VA | Referencia omni-modal | Hasta 9 imagenes; hasta 3 clips de video de 2-15 s (total <= 15 s); hasta 3 clips de audio de 2-15 s (total <= 15 s); maximo 12 archivos combinados |
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto, con audio estéreo nativo sincronizado a 32 kHz.
-- Generación de vídeo a partir de imagen (primer fotograma, último fotograma o ambos) mediante H3-Base-FL2VA.
-- Generación guiada por referencias multimodales mixtas con H3-Base-Ref2VA: hasta 9 imágenes, 3 clips de vídeo y 3 clips de audio combinados.
-- Conversión vídeo a vídeo y audio a vídeo, incluyendo variantes etiquetadas como text-to-audio-video, image-to-audio-video, video-to-audio-video y audio-to-audio-video.
-- Comprensión de contexto multimodal: el sistema procesa instrucciones que combinan texto, imagen, vídeo y audio antes de generar.
-- Diálogo con audio nativo en 11 idiomas estables (árabe, chino, inglés, francés, alemán, italiano, japonés, coreano, portugués, ruso y español).
-- Control de formato de salida: duraciones de 4 a 15 segundos y relaciones de aspecto que van de 21:9 a 9:16.
-- Escalado a 2K mediante un módulo de regeneración específico que reutiliza el contexto original.
-- Generación en modo referencia a audio-vídeo, útil para clonar estilo, identidad o atmósfera sonora a partir de material de ejemplo.
-- No se declara soporte de tool calling, function calling ni de razonamiento multi-paso orientado a agentes en la información disponible.
+- Generacion de video a partir de texto, imagen, video y audio, con modos dedicados de texto a video, imagen a video, primer y ultimo fotograma, y referencia omni-modal.
+- Generacion nativa de audio sincronizado con el video, en estereo a 32 kHz, incluyendo dialogo hablado.
+- Dialogo estable en 11 idiomas (arabe, chino, ingles, frances, aleman, italiano, japones, coreano, portugues, ruso y espanol).
+- Comprension de contextos multimodales mixtos con hasta 12 archivos de entrada combinando imagenes, video y audio.
+- Generacion a multiples relaciones de aspecto (21:9, 16:9, 4:3, 1:1, 3:4, 9:16 y otras).
+- Generacion en dos etapas con refinado a 2K mediante H3-Regenerate-2K.
+- Procesamiento de instrucciones complejas mediante H3-Context-IR.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling ni razonamiento agentico multi-paso.
 
 ## Casos de uso
 
-- Publicidad y marketing de formato corto: generar piezas de 4 a 15 segundos en 16:9 o 9:16 con audio estéreo ya sincronizado, evitando el paso separado de musicalización y doblaje. El control de relación de aspecto permite producir en vertical para redes y en horizontal para televisión con el mismo modelo.
-- Localización de contenido audiovisual: el soporte estable de diálogo en 11 idiomas permite regenerar escenas con voces en distintos idiomas manteniendo la sincronización labial, algo relevante para distribuidoras que necesitan versiones multilingües de un mismo spot.
-- Previsualización de storyboards y animáticas: partiendo de dos imágenes (primer y último fotograma) mediante H3-Base-FL2VA, un equipo de producción puede obtener una animática con movimiento y audio antes de rodar, reduciendo el coste de validación creativa.
-- Contenido para redes sociales y creadores: el modo image-to-video con una sola imagen de entrada permite animar ilustraciones o fotografías con audio generado, un flujo adecuado para creadores que publican varias piezas al día.
-- Vídeo musical y experimentación sonora: el modo audio-to-audio-video y las referencias de audio de hasta 3 clips permiten condicionar la imagen a una pista existente, generando visuales que respetan la estructura sonora de entrada.
-- Prototipado de efectos visuales y cinemáticas para videojuegos: el modo vídeo a vídeo permite transformar previsiones de baja calidad o capturas de motor en fragmentos con acabado final de 768p, y escalarlos a 2K solo para las tomas seleccionadas.
-- Formación corporativa y e-learning: generación de clips explicativos breves con narración en varios idiomas a partir de texto o de una imagen de portada, sin necesidad de equipo de grabación.
-- Integración en productos vía API: el acceso a H3 a través de platform.minimax.io y platform.minimaxi.com permite incorporar la generación de vídeo con audio directamente en herramientas SaaS sin desplegar los pesos.
+- Produccion de spots publicitarios cortos: el modelo genera clips de 4 a 15 segundos con audio estéreo nativo y relaciones de aspecto como 16:9 o 9:16, adecuadas para television y redes sociales, partiendo de un guion textual o de un fotograma de referencia.
+- Doblaje y localizacion de video: con soporte estable de dialogo en 11 idiomas, se puede generar una version de un clip con dialogo en espanol, frances o japones, manteniendo la sincronizacion audio-video en una sola pasada.
+- Creacion de contenido para redes sociales verticales: el modo texto a video con relacion 9:16 y duracion de hasta 15 segundos encaja en formatos de reels y shorts sin reencuadre posterior.
+- Animacion de ilustraciones y fotografia: el modo de primer y ultimo fotograma permite interpolar movimiento entre dos imagenes proporcionadas, util para animar storyboards o material grafico existente.
+- Prototipado de escenas con referencia visual: el modo Ref2VA admite hasta 9 imagenes y 3 clips de video de referencia, lo que permite fijar estilo, personajes o continuidad de vestuario en una misma generacion.
+- Generacion de video con locucion integrada: al producir audio estereo sincronizado, el modelo evita el paso separado de sintesis de voz y alineacion, simplificando pipelines de formacion o marketing interno.
+- Refinado a alta resolucion para exhibicion: el flujo H3-Base a 768p seguido de H3-Regenerate-2K permite obtener salidas de 2K con detalle adicional reutilizando el contexto original, adecuado para pantallas grandes o impresion de fotogramas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (FVD, CLIP score, precisión de sincronización labial, MOS de audio ni comparaciones numéricas con otros sistemas), y las búsquedas web realizadas no aportaron datos verificables sobre este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El autor no publica requisitos de memoria ni tablas de cuantización.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Viabilidad en GPU de consumo: no disponible; no puede determinarse sin conocer el tamaño del modelo y los formatos de pesos.
-- Consideración operativa: la generación a 2K requiere dos pasadas (H3-Base a 768p y H3-Regenerate-2K), por lo que el coste de cómputo y de memoria es superior al de una generación simple a 768p.
-- Opciones de despliegue: uso vía API en platform.minimax.io (global) y platform.minimaxi.com (China); uso vía aplicación web y de escritorio en hailuoai.video / hailuoai.com y hub.minimax.io / hub.minimaxi.com.
-- Despliegue local: el repositorio declara la librería `minimax-h3` y la etiqueta `diffusers`, lo que apunta a una integración con el ecosistema Diffusers, pero no se detallan comandos, scripts ni compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 375 GB, lo que sugiere pesos de gran tamano y necesidad de aceleradores con memoria alta, pero no se especifican requisitos oficiales.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el volumen del repositorio, es previsible que requiera GPUs de centro de datos (A100, H100) o configuraciones multi-GPU, aunque este dato no esta confirmado.
+- Compatibilidad con GPU de consumo: no disponible. No se confirma que quepa en RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: la model card menciona la libreria `minimax-h3`, compatibilidad con diffusers, una API oficial (platform.minimax.io y platform.minimaxi.com) y aplicaciones web y de escritorio (hailuoai.video, hub.minimax.io). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos verificables (parámetros, contexto, licencia o resultados) de modelos comparables, por lo que no es posible construir una comparativa cuantitativa sin inventar cifras. A efectos de categoría, MiniMax H3 compite con sistemas omni-modales de generación de vídeo con audio nativo sincronizado de otros proveedores; las diferencias declaradas por el autor frente a esa categoría son:
+No se dispone de datos de benchmarks ni de especificaciones de parametros de MiniMax H3 en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa fiable con modelos de generacion de video similares. Los datos disponibles solo permiten comparar caracteristicas cualitativas:
 
-- Soporte de audio estéreo nativo a 32 kHz generado conjuntamente con el vídeo, en lugar de un pipeline separado de vídeo más audio.
-- Modo de referencia omni-modal (H3-Base-Ref2VA) con hasta 12 ficheros de entrada combinando imágenes, vídeo y audio.
-- Escalado a 2K mediante regeneración condicionada por el contexto original, en lugar de un simple upscaler.
-- Licencia de comunidad propia (`minimax-h3-community-license-agreement`), cuyos términos concretos no se detallan en la información disponible.
+| Modelo | Duracion de salida | Audio nativo | Idiomas de dialogo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax H3 | 4-15 s | Si, estereo 32 kHz | 11 estables | MiniMax-H3 Community License | Pesos en HF, API, apps |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se publican datos sobre sesgos demográficos, culturales o lingüísticos del modelo; el análisis de sesgo no puede realizarse con la información disponible.
-- Riesgo de artefactos propios de la generación de vídeo: incoherencia temporal, deformaciones anatómicas, desincronización labial o deriva de identidad en clips largos. El límite de 15 segundos de duración acota este riesgo pero no lo elimina.
-- La calidad depende fuertemente del módulo H3-Context-IR. El propio autor advierte de que es crítico para el resultado final y recomienda integrarlo o replicar su función, lo que añade complejidad al pipeline.
-- Límites de entrada estrictos en el modo de referencia: máximo 9 imágenes, 3 clips de vídeo y 3 clips de audio, cada clip de 2 a 15 segundos y un total de 12 ficheros. Superar estos límites requiere trocear la petición.
-- El soporte multilingüe estable se limita a 11 idiomas; el resto de lenguas funciona «en diversos grados», sin garantías de calidad.
-- Licencia de tipo `other` con nombre `minimax-h3-community-license-agreement`: es imprescindible revisar el fichero LICENSE antes de cualquier uso comercial, ya que las condiciones de atribución, redistribución o límite de ingresos no se detallan en la información proporcionada.
-- El repositorio consultado (drawthingsai/MiniMax-H3) es una réplica con 0 descargas y 0 likes. Para producción conviene verificar la procedencia de los pesos y contrastar con el repositorio oficial MiniMaxAI/MiniMax-H3.
-- No se detallan los formatos de pesos ni los requisitos de hardware, lo que impide planificar el despliegue local o estimar costes de inferencia con rigor.
-- La generación a 2K exige dos pasadas, con el consiguiente incremento de latencia y coste; no se publican cifras de rendimiento para ese flujo.
+- La licencia es la MiniMax-H3 Community License Agreement, no una licencia de codigo abierto estandar; es necesario revisar sus terminos antes de cualquier uso comercial.
+- La duracion maxima de salida esta limitada a 15 segundos, lo que restringe su uso a clips cortos y no a video de formato largo.
+- La resolucion por defecto es de lado corto 768 px; el 2K requiere una segunda etapa (H3-Regenerate-2K) con el coste computacional adicional correspondiente.
+- La calidad de salida depende criticamente de H3-Context-IR; la propia documentacion advierte que omitirlo o sustituirlo por un procesamiento deficiente degrada el resultado.
+- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad en la informacion disponible.
+- El repositorio de 375 GB implica requisitos de almacenamiento y ancho de banda considerables para su descarga y despliegue.
+- El soporte de idiomas adicionales a los 11 principales es variable y no esta cuantificado.
+- No se dispone de informacion sobre requisitos de hardware, latencia ni throughput, lo que dificulta planificar un despliegue en produccion.
 
 ## Enlaces
 
-- Repositorio consultado en Hugging Face: https://huggingface.co/drawthingsai/MiniMax-H3
+- Repositorio en Hugging Face (mirror): https://huggingface.co/drawthingsai/MiniMax-H3
 - Repositorio oficial en Hugging Face: https://huggingface.co/MiniMaxAI/MiniMax-H3
 - Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
 - Repositorio GitHub: https://github.com/MiniMax-AI/MiniMax-H3
-- Guías de prompting (skills) en GitHub: https://github.com/MiniMax-AI/MiniMax-H3/tree/main/skills
-- API global (documentación): https://platform.minimax.io/docs/api-reference/video-generation-v2-create
-- API China (documentación): https://platform.minimaxi.com/docs/api-reference/video-generation-v2-create
-- Documentación de generación de texto de la plataforma: https://platform.minimax.io/docs/guides/text-generation
-- Aplicación web global: https://hailuoai.video/tools/minimax-h3
-- Aplicación web China: https://hailuoai.com/
-- Aplicación de escritorio global: https://hub.minimax.io/
-- Aplicación de escritorio China: https://hub.minimaxi.com/
-- Sitio corporativo: https://www.minimax.io
-- Contacto (FAQ): https://platform.minimaxi.com/docs/faq/contact-us
+- Skills de prompting: https://github.com/MiniMax-AI/MiniMax-H3/tree/main/skills
+- API global: https://platform.minimax.io/docs/api-reference/video-generation-v2-create
+- API China: https://platform.minimaxi.com/docs/api-reference/video-generation-v2-create
+- WebApp global: https://hailuoai.video/tools/minimax-h3
+- WebApp China: https://hailuoai.com/
+- App de escritorio global: https://hub.minimax.io/
+- App de escritorio China: https://hub.minimaxi.com/
+- Web oficial: https://www.minimax.io
 - ModelScope: https://modelscope.cn/organization/minimax
 - Discord: https://discord.com/invite/dbMxutw7tP

@@ -45,6 +45,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Image Classification",
+      "dataset": "ImageNet-1k (50,000-image validation split)",
+      "metric": "Top-1 Accuracy (Standalone Sparse Stage Attention P3/P4/P5, e88)",
+      "value": 74.02
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "ImageNet-1k (50,000-image validation split)",
+      "metric": "Top-1 Accuracy (Bit-for-Bit Matched Sparse Stage Attention P3/P4/P5, e86)",
+      "value": 73.878
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "ImageNet-1k (50,000-image validation split)",
+      "metric": "Top-1 Accuracy (Bit-for-Bit Matched Plain-B0 Control, e87)",
+      "value": 72.924
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "ImageNet-1k (50,000-image validation split)",
+      "metric": "Top-1 Accuracy (Stage-6 Alternating Weight Sharing [B1, A, B, A], 1-Ep Continuation)",
+      "value": 70.916
+    }
+  ],
   "sources": []
 }

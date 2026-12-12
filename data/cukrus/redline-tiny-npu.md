@@ -2,90 +2,93 @@
 
 ## Resumen
 
-redline-tiny-npu es un repositorio de programas compilados para la NPU AMD XDNA2 (arquitectura Strix, 32 núcleos AIE) que permiten ejecutar el modelo de generación y edición de imágenes Qwen-Image-2.1-Turbo sobre la NPU integrada en portátiles con procesador AMD Ryzen AI bajo Windows. Lo desarrolla el usuario cukrus (Cukrus-directive) y no contiene pesos de modelo: es un paquete de artefactos binarios (ficheros ELF fusionados, xclbin, flujos de instrucciones y metadatos de compilación) que la aplicación redline-tiny descarga y verifica contra un `manifest.json` con tamaños y SHA-256.
+redline-tiny-npu es un repositorio de programas compilados para la NPU AMD XDNA2 (arquitectura Strix) que permiten ejecutar el modelo de difusion Qwen-Image-2.1-Turbo para edicion fotografica y generacion texto-a-imagen sobre el NPU integrado en portatiles con Ryzen AI. Lo desarrolla el autor independiente cukrus y no contiene pesos del modelo: es un paquete de artefactos de ejecucion (ficheros ELF fusionados, xclbin, flujos de instrucciones y metadatos) que el instalador de la aplicacion redline-tiny descarga y verifica contra un manifiesto de sumas SHA-256.
 
-El problema que resuelve es la ausencia de soporte práctico para ejecutar difusión de imágenes de forma local en la NPU de estos equipos: el autor compila a mano los kernels con mlir-aie v1.4.4 (IRON) y Peano/llvm-aie 22.0.0.2026092101, y los empaqueta en programas fusionados por etapa del DiT para evitar cambios de contexto entre pasos. El repositorio ocupa 0,3 GB y está verificado en Ryzen AI 9 HX 375 y Ryzen AI 7 350 con driver NPU 32.0.20102.
+El interes tecnico del repositorio esta en el trabajo de compilacion: el pipeline completo de Qwen-Image-2.1-Turbo (codificador de texto Qwen3-VL-8B, transformer de difusion DiT y decodificador VAE) se ha troceado y mapeado a los 32 nucleos AIE de la NPU, con ELF fusionados que ejecutan cada etapa en un unico contexto de hardware y evitan cambios de contexto entre kernels. Es un ejemplo poco habitual de despliegue de un modelo generativo de imagen multimodal sobre aceleradores NPU de consumo en Windows, en lugar de GPU.
 
-Es relevante ahora porque demuestra una vía concreta de inferencia de un modelo de imagen de gran tamaño (text encoder Qwen3-VL-8B más DiT y VAE) sobre hardware de consumo sin GPU dedicada, aunque con una salvedad importante: los pesos del modelo base están bajo Qwen Research License (solo uso no comercial), mientras que este repositorio se publica bajo Apache-2.0.
+El repositorio ocupa 0,4 GB y esta publicado bajo licencia Apache-2.0, pero esa licencia cubre unicamente los programas compilados y los kernels, no el modelo subyacente: Qwen-Image-2.1-Turbo se distribuye bajo Qwen Research License, restringida a uso no comercial. Cualquier uso en produccion debe tener en cuenta esa separacion de licencias.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Programas compilados para NPU AMD XDNA2 (Strix), 32 núcleos AIE; ejecutan el pipeline de Qwen-Image-2.1-Turbo (text encoder Qwen3-VL-8B, DiT y VAE) |
-| Parámetros totales | no disponible (no se incluyen pesos; el modelo base es Qwen-Image-2.1-Turbo) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el instalador empaqueta los ficheros oficiales de Qwen-Image-2.1-Turbo para la NPU) |
+| Arquitectura | Programas compilados para NPU AMD XDNA2 (32 nucleos AIE); ejecutan un pipeline de difusion con codificador de texto Qwen3-VL-8B, DiT y VAE |
+| Parametros totales | no disponible (los pesos no estan en el repositorio; dependen de Qwen-Image-2.1-Turbo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica en el sentido de contexto de texto; la atencion del DiT lee el numero de claves validas en tiempo de ejecucion) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (el modelo base Qwen-Image-2.1-Turbo usa Qwen Research License, solo uso no comercial) |
-| Formato de pesos | No contiene pesos. Artefactos: `final.xclbin`, `insts.bin`, `meta.json`, ELF fusionados (`dit_step1_v7.elf`, `dit_cached_v7.elf`), `manifest.json` |
+| Licencia | Apache-2.0 para los programas; el modelo base Qwen-Image-2.1-Turbo usa Qwen Research License (solo uso no comercial) |
+| Formato de pesos | No contiene pesos. Artefactos: `final.xclbin`, `insts.bin`, `meta.json`, ELF fusionados (`.elf`), `vae_dec.json`, `manifest.json` |
+| Tamano del repositorio | 0,4 GB |
+| Toolchain de compilacion | mlir-aie v1.4.4 (IRON), Peano / llvm-aie 22.0.0.2026092101 |
+| Target de hardware | `npu2`: XDNA2 (Strix), 32 nucleos AIE |
+| Hardware probado | Ryzen AI 9 HX 375 y Ryzen AI 7 350, driver NPU 32.0.20102 |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena ningún modelo: distribuye artefactos de compilación para la NPU. El pipeline que ejecuta corresponde a Qwen-Image-2.1-Turbo, un modelo de difusión con text encoder Qwen3-VL-8B (torre de visión y modelo de lenguaje), un transformer de difusión (DiT) y un decodificador VAE. La descomposición en programas es la siguiente: 38 programas para el text encoder, 1 ELF fusionado para el paso 1 de una edición, 1 ELF fusionado para los pasos 2 a 8, 24 programas para el paso 1 de text-to-image (atención una vez por bucket de longitud de prompt) y 64 programas para el decodificador VAE.
+Este repositorio no entrena ningun modelo: es un artefacto de compilacion y empaquetado. El modelo que ejecuta, Qwen-Image-2.1-Turbo, es un modelo de difusion para generacion y edicion de imagenes desarrollado por Qwen, con un codificador de texto basado en Qwen3-VL-8B (torre de vision y modelo de lenguaje), un transformer de difusion (DiT) y un decodificador VAE. Los detalles de entrenamiento, numero de tokens y composicion del dataset corresponden a la model card de Qwen-Image-2.1-Turbo y no se recogen en la informacion disponible.
 
-La innovación técnica principal es el empaquetado en ELF fusionados: un ELF contiene una etapa completa del DiT en un único contexto de hardware, de modo que los kernels de un paso se ejecutan sin cambios de contexto. Además, la atención lee en tiempo de ejecución el número de claves válidas, por lo que un único ELF sirve para cualquier longitud de prompt. Cada carpeta de programa incluye `final.xclbin` (programa que ejecutan los núcleos AIE), `insts.bin` (flujo de instrucciones de movimiento de datos y parámetros), `meta.json` (diseño y argumentos de compilación para reconstruirlo exactamente) y, solo en VAE, `final.prj/cdo_main/*.bin` para verificar que todas las formas de tensor de un kernel comparten un programa. La compilación usa mlir-aie v1.4.4 (IRON) y Peano/llvm-aie 22.0.0.2026092101, con destino `npu2`. No se dispone de información sobre datos de entrenamiento, tokens ni técnicas de alineación del modelo base.
+La innovacion del repositorio esta en el particionado y la compilacion para la NPU. El codificador de texto se divide en 47 programas (9 de ellos, con sufijo `*-m2560*`, sirven para prompts de dos fotografias). El DiT se agrupa en ELF fusionados: uno para el paso 1 de una edicion (`merged/dit_step1_v7.elf`), otro para los pasos 2 a 8 (`merged/dit_cached_v7.elf`) y dos adicionales para ediciones con dos fotografias de referencia. La generacion texto-a-imagen usa 24 programas con la atencion calculada una vez por cada bucket de longitud de prompt. El decodificador VAE se empaqueta como un ELF fusionado con 20 kernels y una secuencia de ejecucion por forma de tensor, con 64 programas separados como alternativa.
+
+El trabajo de optimizacion mas relevante es la reduccion de tamano de los ELF: la version 1.1 reescribe las configuraciones para que cada kernel declare solo su propio PDI y los reensambla con `aiebu-asm`, evitando que `aiecc` de mlir-aie v1.4.4 duplique el PDI de cada dispositivo en todos los kernels. Los ELF del DiT pasaron de 65 y 96 MB a 15 y 21 MB, y el del decodificador quedo en 7,7 MB, manteniendo los mismos bytes de PDI y codigo de control y, por tanto, la misma salida. La atencion lee en tiempo de ejecucion el numero de claves validas, de modo que un unico ELF sirve para cualquier longitud de prompt.
 
 ## Capacidades
 
-- Edición de imágenes guiada por texto (image editing) sobre la NPU del portátil, con un paso inicial dedicado y pasos 2 a 8 en un ELF fusionado.
-- Generación de imágenes a partir de texto (text-to-image), con atención precompilada por bucket de longitud de prompt.
-- Codificación de texto y visión mediante Qwen3-VL-8B, empaquetado en 38 programas para la NPU.
-- Decodificación VAE en 64 programas especializados.
-- Verificación de integridad de los artefactos mediante `manifest.json` (tamaño y SHA-256 de cada fichero).
-- Reconstrucción reproducible de cada programa a partir de `meta.json` y de las fuentes en `kernels/`.
-- Soporte de tool calling, agentes, razonamiento multi-paso, audio o modo thinking: no disponible (no es un modelo de lenguaje con interacción; es un paquete de ejecución para un modelo de imagen).
+- Edicion de imagenes guiada por instrucciones en lenguaje natural, ejecutada sobre la NPU del portatil.
+- Generacion texto-a-imagen a partir de prompts, con atencion precalculada por bucket de longitud de prompt.
+- Edicion con dos fotografias de referencia, mediante los ELF especificos `dit_step1_2ref.elf` y `dit_cached_2ref.elf`.
+- Codificacion de texto y vision a traves de Qwen3-VL-8B, lo que aporta comprension de la imagen de entrada y del prompt.
+- Ejecucion en un unico contexto de hardware por etapa del DiT, sin cambios de contexto entre kernels de un mismo paso.
+- Verificacion de integridad de todos los ficheros mediante `manifest.json` (tamano y SHA-256).
+- Reconstruccion reproducible de cada programa a partir de `meta.json` y de las fuentes en `kernels/`.
+- No expone tool calling, function calling, modo agente ni capacidades de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Edición de fotos local en portátil Windows con Ryzen AI: la aplicación redline-tiny descarga este repositorio, verifica cada fichero con el manifiesto y ejecuta el pipeline de edición sobre la NPU, sin GPU dedicada ni subida de imágenes a la nube.
-- Generación de imágenes a partir de texto en local: útil para prototipado de ilustraciones o material gráfico en entornos con requisitos de privacidad, aprovechando los programas de atención por bucket de longitud de prompt.
-- Evaluación de la NPU XDNA2 como plataforma de inferencia: el repositorio sirve como referencia para medir latencia y viabilidad de un pipeline de difusión completo (text encoder de 8B, DiT y VAE) en 32 núcleos AIE.
-- Investigación en compilación para aceleradores: `meta.json` y las fuentes en `kernels/` permiten reproducir y modificar los diseños con mlir-aie, útil para estudiar fusión de kernels y reducción de cambios de contexto.
-- Integración en aplicaciones de escritorio: el instalador automatiza la descarga y el empaquetado de los pesos oficiales para la NPU del equipo, lo que simplifica el despliegue en flotas de portátiles Ryzen AI homologados.
-- Desarrollo de flujos de edición por pasos: la separación entre el paso 1 de edición y los pasos 2 a 8 facilita experimentar con estrategias de muestreo y caché dentro de la aplicación.
+- Retoque fotografico local en portatil: el usuario aplica instrucciones en lenguaje natural sobre una fotografia y el pipeline completo (codificador de texto, DiT y VAE) se ejecuta en la NPU, sin enviar la imagen a la nube y sin ocupar la GPU integrada.
+- Generacion de imagenes en movilidad: con 0,4 GB de programas y pesos empaquetados en el equipo por el instalador, es viable crear ilustraciones o bocetos en un portatil Ryzen AI sin conexion a internet.
+- Edicion con dos referencias: composicion de una persona u objeto de una segunda fotografia en la imagen principal, usando los ELF de dos referencias cargados solo cuando la operacion lo requiere.
+- Prototipado de aplicaciones de imagen sobre NPU: desarrolladores que quieran evaluar el rendimiento real de XDNA2 en un modelo de difusion pueden usar el repositorio y la aplicacion redline-tiny como referencia de particionado y de compilacion con mlir-aie.
+- Investigacion en compilacion para aceleradores: los `meta.json`, las fuentes de `kernels/` y la documentacion de `docs/BUILDING.md` permiten reproducir exactamente cada programa y estudiar tecnicas como la reescritura de PDI con `aiebu-asm`.
+- Flujos de trabajo con requisitos de privacidad: al ejecutarse en local sobre la NPU, encaja en entornos donde las imagenes no pueden salir del dispositivo, como documentacion medica o material interno de empresa, siempre que se respete la licencia del modelo base.
+- Demostraciones y benchmarks de eficiencia energetica: la NPU permite ejecutar el modelo con un consumo inferior al de una GPU dedicada, util para comparar latencia y consumo en portatiles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a la Space `cukrus/redline-tiny` para benchmarks, pero no se incluyen cifras en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una galeria y benchmarks en el Space `cukrus/redline-tiny`, pero no incluye cifras concretas de latencia, throughput ni calidad de imagen.
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA2 (Strix) con 32 núcleos AIE; destino de compilación `npu2`.
-- Verificado en Ryzen AI 9 HX 375 y Ryzen AI 7 350, con driver NPU 32.0.20102.
-- Sistema operativo: Windows (según la descripción de la aplicación).
-- VRAM: no aplica directamente; la ejecución es sobre NPU. No se especifica memoria del sistema requerida.
-- GPU dedicada: no necesaria para el pipeline descrito.
-- Despliegue: aplicación redline-tiny (instalador que descarga este repositorio y los pesos oficiales de Qwen/Qwen-Image-2.1-Turbo y los empaqueta para la NPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- NPU AMD XDNA2 (Strix) con 32 nucleos AIE; probado en Ryzen AI 9 HX 375 y Ryzen AI 7 350 con driver NPU 32.0.20102.
+- Sistema operativo Windows en portatil, segun la descripcion de la aplicacion redline-tiny.
+- VRAM: no aplica directamente, ya que la inferencia se ejecuta en la NPU; no se especifica el consumo de memoria del sistema ni el reparto entre NPU y RAM.
+- No se indica compatibilidad con GPU dedicadas ni con GPU integradas; el paquete esta compilado especificamente para `npu2`.
+- Despliegue mediante el instalador de redline-tiny, que descarga el repositorio, verifica los ficheros con `manifest.json` y empaqueta los pesos oficiales de Qwen-Image-2.1-Turbo para la NPU del equipo.
+- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; el formato de artefactos (ELF, xclbin) es especifico de la NPU.
 - Latencia y throughput: no disponibles.
-- Espacio en disco del repositorio: 0,3 GB (sin contar los pesos del modelo base, que se descargan aparte).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Hardware objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| redline-tiny-npu (este) | Programas NPU para Qwen-Image-2.1-Turbo | NPU AMD XDNA2 (Strix) | Apache-2.0 (base: Qwen Research License, no comercial) | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen-Image-2.1-Turbo | Modelo de difusión texto-imagen y edición | GPU (no especificado) | Qwen Research License (no comercial) | Hugging Face |
-| Alternativas de difusión texto-imagen para NPU XDNA2 | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han encontrado en la informacion proporcionada paquetes comparables de programas NPU para modelos de difusion de imagen, ni datos de rendimiento que permitan una comparacion con alternativas.
 
 ## Limitaciones y advertencias
 
-- No contiene pesos: sin la aplicación redline-tiny y la descarga de Qwen/Qwen-Image-2.1-Turbo, el repositorio no es funcional por sí mismo.
-- Restricción de licencia del modelo base: Qwen-Image-2.1-Turbo se distribuye bajo Qwen Research License, solo uso no comercial; la licencia Apache-2.0 de este repositorio no habilita el uso comercial del pipeline completo.
-- Dependencia estricta de hardware: solo NPU AMD XDNA2 (Strix) con 32 núcleos AIE; no funciona en otras NPU ni en GPU sin recompilación.
-- Verificación limitada a dos equipos (Ryzen AI 9 HX 375 y Ryzen AI 7 350) y a una versión concreta de driver (32.0.20102); otras combinaciones pueden fallar.
-- Cadena de compilación fijada a versiones concretas (mlir-aie v1.4.4, llvm-aie 22.0.0.2026092101); reconstruir con otras versiones puede producir artefactos distintos.
-- Sin datos publicados de benchmarks, latencia ni calidad de salida en la información disponible.
-- Idiomas soportados no disponibles; la cobertura multilingüe del text encoder no se documenta aquí.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema muy incipiente y poca validación externa.
-- Riesgo de alucinación y sesgos: no documentados para este paquete; dependen del modelo base Qwen-Image-2.1-Turbo.
+- El repositorio no contiene pesos: sin el instalador de redline-tiny y sin descargar Qwen-Image-2.1-Turbo, los programas no son utiles por si solos.
+- Dependencia estricta de hardware: solo funciona en NPU AMD XDNA2 (Strix) con la version de driver indicada; no hay soporte para otras NPU, GPU o CPU.
+- Licencia del modelo base: Qwen-Image-2.1-Turbo esta bajo Qwen Research License, restringida a uso no comercial. La licencia Apache-2.0 del repositorio no habilita el uso comercial del pipeline completo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y lo mantiene un autor individual; no hay garantia de soporte ni de mantenimiento a largo plazo.
+- No se documentan sesgos, tasas de alucinacion visual ni limitaciones de idioma del modelo subyacente en la informacion disponible.
+- La calidad de la edicion depende del modelo Qwen-Image-2.1-Turbo y de su empaquetado para NPU; no se publican metricas que permitan verificarla.
+- Algunas partes de los kernels GEMM derivan de ejemplos de mlir-aie de AMD (Apache-2.0 WITH LLVM-exception), lo que conviene revisar si se redistribuyen los artefactos.
+- Los ELF fusionados dependen de la reescritura de PDI con `aiebu-asm`; cambios de version del toolchain o del driver pueden requerir recompilacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cukrus/redline-tiny-npu
-- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
-- Repositorio GitHub (aplicación, instalador, fuentes de kernels): https://github.com/Cukrus-directive/redline-tiny
-- Guía de compilación: https://github.com/Cukrus-directive/redline-tiny/blob/main/docs/BUILDING.md
-- Space (galería, benchmarks, funcionamiento): https://huggingface.co/spaces/cukrus/redline-tiny
-- mlir-aie (AMD): https://github.com/Xilinx/mlir-aie
+- Repositorio en Hugging Face: https://huggingface.co/cukrus/redline-tiny-npu
+- Aplicacion, instalador y fuentes de kernels: https://github.com/Cukrus-directive/redline-tiny
+- Documentacion de compilacion: https://github.com/Cukrus-directive/redline-tiny/blob/main/docs/BUILDING.md
+- Galeria, benchmarks y explicacion tecnica (Space): https://huggingface.co/spaces/cukrus/redline-tiny
+- Modelo base Qwen-Image-2.1-Turbo: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+- Proyecto de referencia xdna2-npu-experiments: https://github.com/ghost-intuit/xdna2-npu-experiments
+- Toolchain mlir-aie de AMD: https://github.com/Xilinx/mlir-aie

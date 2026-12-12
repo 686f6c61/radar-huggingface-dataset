@@ -2,117 +2,103 @@
 
 ## Resumen
 
-VPTQ LLaMA-2-13B 2-bit es una versión cuantizada a 2 bits del modelo NousResearch/Llama-2-13b-hf, publicada por el usuario manlen en Hugging Face. El modelo aplica Vector Post-Training Quantization (VPTQ), una técnica de cuantización post-entrenamiento desarrollada por Microsoft Research, que comprime los pesos lineales del transformer hasta aproximadamente 2,0163 bits por peso. Sobre esta base cuantizada se ha realizado un ajuste supervisado específico para la tarea BoolQ (preguntas de sí/no sobre pasajes de texto), actualizando únicamente 10 240 parámetros del LM head original.
+VPTQ 2-bit demo es un paquete de despliegue offline que contiene dos modelos Llama-2 (13B y 7B) cuantizados a 2 bits mediante VPTQ (Vector Post-Training Quantization), una tecnica de cuantizacion post-entrenamiento basada en cuantizacion vectorial por codebooks. Lo publica el usuario manlen en Hugging Face y no es una release oficial ni de Meta ni de Microsoft, aunque reutiliza el codigo de VPTQ de Microsoft Research y pesos base de NousResearch.
 
-La relevancia del modelo es fundamentalmente demostrativa y de evaluación de técnicas de compresión extrema: permite ejecutar un modelo de 13 000 millones de parámetros en una GPU con solo 8 GB de VRAM, manteniendo una precisión del 81,04 % en BoolQ. El paquete se distribuye como un ZIP de 8,2 GB que incluye el modelo cuantizado, un entorno Python 3.12.12 con Torch 2.8.0+cu128 y Transformers 4.46.3, scripts de evaluación y un conjunto de datos de 3270 preguntas de BoolQ. No es un modelo generalista: es un artefacto de demostración de una técnica de cuantización concreta sobre una tarea concreta.
+El objetivo del paquete es demostrar que un Llama-2-13B puede ejecutarse en una GPU consumer con apenas 8 GB de VRAM, reduciendo el peso de los tensores FP16 de 24,24 GiB a 3,63 GiB. Para compensar la perdida de precision del 2-bit, el autor aplica una recuperacion supervisada de las filas no/yes del LM head sobre BoolQ (SuperGLUE), con 10.240 parametros ajustados en el caso del 13B y 8.192 en el 7B.
 
-El modelo base es Llama 2 13B, un transformer decoder-only de Meta con 13 000 millones de parámetros, contexto de 4096 tokens y licencia Llama 2 Community License. La versión aquí presentada hereda esas características arquitectónicas, pero con los pesos lineales comprimidos y un LM head parcialmente adaptado a BoolQ. El repositorio tiene 16,4 GB de tamaño total (incluyendo el ZIP y archivos auxiliares) y no registra descargas ni likes en el momento de la consulta.
+Es relevante ahora porque muestra un flujo completo de cuantizacion extrema reproducible: ZIP de 10,43 GB con entorno Python 3.12, Torch 2.8 y Transformers 4.46.3, un script `one_click.sh` y evaluacion completa sobre las 3.270 preguntas de BoolQ. La ficha se centra en el modelo 13B, que es el referenciado en el ID del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 2), pesos lineales cuantizados con VPTQ |
-| Parametros totales | 13 000 millones (aproximado, modelo base Llama-2-13b) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (heredado de Llama 2; no confirmado explícitamente en la model card) |
-| Tipos de cuantizacion | VPTQ 2-bit (aprox. 2,0163 bit/peso en capas lineales; 2,3688 bit/peso promedio incluyendo embeddings y LM head en FP16) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer decoder-only (Llama-2), capas lineales cuantizadas con VPTQ |
+| Parametros totales | 13B (modelo principal del repo); el paquete incluye tambien un 7B |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Llama-2-13b-hf) |
+| Tipos de cuantizacion | VPTQ 2-bit en capas lineales; embeddings y LM head en FP16 |
+| Idiomas soportados | Ingles (segun model card; Llama-2 base multilingue no declarado) |
 | Licencia | Llama 2 Community License |
-| Formato de pesos | Pesos cuantizados VPTQ empaquetados en ZIP con entorno de ejecución; no se especifica safetensors ni GGUF |
-| Tamano del repo | 16,4 GB (ZIP de despliegue: 8 196 427 946 bytes) |
-| Tamano de pesos cuantizados | 3 854 129 040 bytes |
-| Modelo base | NousResearch/Llama-2-13b-hf |
-| Fecha de creacion | 2026-10-31 |
+| Formato de pesos | safetensors (repo), empaquetado en ZIP de despliegue con entorno offline |
+| Presupuesto de bits | ~2,0163 bit/peso en lineales; ~2,3688 bit/peso contando embedding/head FP16 (13B) |
+| Modelo base | NousResearch/Llama-2-13b-hf (y Llama-2-7b-hf para el segundo modelo) |
+| Tamano del repo | 29,1 GB (ZIP de despliegue: 10.430.950.909 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 2 13B: un transformer decoder-only con atención multi-cabeza estándar, normalización RMSNorm y activación SwiGLU. Sobre esta arquitectura, VPTQ sustituye los pesos de las capas lineales por representaciones vectoriales cuantizadas a 2 bits, con un esquema de decodificación que mantiene los pesos comprimidos en memoria y decodifica únicamente la matriz lineal activa en cada paso. Según la model card, el peso cuantizado ocupa 3 854 129 040 bytes, lo que corresponde a aproximadamente 2,0163 bits por peso en las capas lineales.
+El modelo es un Llama-2-13B estandar (transformer decoder-only con atencion causal, RoPE y SwiGLU) cuyas capas lineales se sustituyen por capas VPTQ. VPTQ es una tecnica de cuantizacion vectorial post-entrenamiento que agrupa pesos en vectores y los representa mediante codebooks compartidos, con indices y residuales cuantizados, alcanzando presupuestos de 2 bits por peso. El paquete fija el codigo de Microsoft VPTQ en la revision `5a8dfb93d2a7475151f66c559a44e057fe5322f9`.
 
-El entrenamiento posterior a la cuantización consistió en un ajuste supervisado específico para BoolQ: se actualizaron únicamente las dos filas (no/yes) del LM head original, es decir, 10 240 parámetros existentes. El conjunto de entrenamiento fue de 7379 preguntas y el de desarrollo de 2048, sin solapamiento de hashes con la validación oficial de BoolQ. No se realizó RLHF ni DPO. La model card indica explícitamente que el objetivo de perplejidad WikiText2 de 5,32 del paper no se ha reproducido (el modelo adaptado obtiene ~5,615) y que este ajuste no sigue la receta de entrenamiento end-to-end del paper. El modelo no incluye pesos FP16 en el paquete, por lo que no es posible reproducir la comparación directa de precisión entre cuantizado y FP16 dentro del ZIP.
+No hay entrenamiento desde cero ni RLHF/DPO. El unico ajuste es una recuperacion supervisada de las filas `no`/`yes` del LM head sobre BoolQ: 10.240 parametros en el 13B, con splits de 7.379 preguntas de train y 2.048 de dev, verificando que no hay solapamiento por hash con la validacion oficial. Los codebooks, indices y demas pesos permanecen congelados. El autor documenta que la version sin adaptar daba 76,4220% en BoolQ y que la adaptada sube a 81,0398%, y advierte que el PPL de WikiText2 objetivo del paper (5,32) no se ha reproducido: el modelo adaptado queda en ~5,615.
 
 ## Capacidades
 
-- Generación de texto por continuación simple (el modelo es un LM base, no un modelo de instrucciones).
-- Clasificación binaria de preguntas de sí/no sobre pasajes de texto (BoolQ), gracias al ajuste supervisado del LM head.
-- Razonamiento básico de comprensión lectora en inglés, limitado a la tarea BoolQ.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües limitadas al inglés (idioma declarado en la model card).
-- No se documenta modo thinking, visión ni audio.
-- Inferencia con pesos comprimidos en memoria y decodificación por capa, lo que permite ejecución en GPU de gama media.
+- Generacion de texto autoregresiva en ingles, heredada de Llama-2-13B.
+- Clasificacion binaria de preguntas (si/no) mediante comparacion de logits de las filas `no`/`yes` del LM head, con recuperacion especifica para BoolQ.
+- Razonamiento basico y respuesta a preguntas de sentido comun, con la precision degradada propia de un 2-bit.
+- Inferencia offline completa: el ZIP incluye Python 3.12.12, Torch 2.8.0+cu128, Transformers 4.46.3, datos de evaluacion y scripts.
+- Modo de generacion opcional con `--generate` (no activado por defecto).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking.
+- Capacidad multilingue no garantizada: la model card declara solo `en`.
 
 ## Casos de uso
 
-- Demostración de cuantización extrema en hardware de consumo: el modelo permite mostrar en una GPU de 8 GB (por ejemplo, RTX 3070/4060 Ti) cómo un modelo de 13B puede ejecutarse con pesos de ~2 bits, midiendo VRAM con `watch_gpu.sh` y comparando el pico del allocator de PyTorch (4,96 GiB) con el pico de nvidia-smi (6,80 GiB).
-- Evaluación de la técnica VPTQ: investigadores pueden reproducir la evaluación BoolQ de 3270 preguntas y comparar la precisión (81,04 %) con la versión sin adaptar (76,42 %) y con FP16 (80,49 %), usando los CSV de resultados incluidos en el paquete.
-- Clasificación binaria de preguntas sobre pasajes en inglés: el modelo puede usarse como clasificador BoolQ en pipelines de extracción de respuestas sí/no, siempre que se respete el formato de prompt y se acepte la limitación de ser un modelo base.
-- Pruebas de despliegue offline en entornos aislados: el ZIP incluye CPython 3.12.12, Torch 2.8.0+cu128 y Transformers 4.46.3, y la model card confirma que la instalación y ejecución funcionan sin conexión a internet, sin sudo y sin Python preinstalado, lo que lo hace adecuado para servidores air-gapped.
-- Benchmarking de memoria y latencia en distintas GPU: el paquete permite medir VRAM y tiempos de carga en H200 (resultados ya publicados) y en otras tarjetas, con la advertencia de que en RTX 4090 no se ha probado oficialmente.
-- Educación y formación: sirve como ejemplo práctico de cuantización post-entrenamiento vectorial, mostrando la diferencia entre bits/peso lineales (2,0163) y promedio del modelo (2,3688) y el impacto en precisión de una tarea concreta.
-- Prototipado de ajuste de LM head: el script de exportación de nuevos checkpoints cuantizados permite experimentar con adaptaciones de bajo rango sobre el LM head sin reentrenar el modelo completo.
+- Evaluacion de tecnicas de cuantizacion extrema: el paquete permite reproducir la comparativa FP16 vs 2-bit sobre las 3.270 preguntas de BoolQ con `bash one_click.sh --full`, util para investigar el impacto de VPTQ en tareas de clasificacion.
+- Despliegue en GPUs de gama media o consumer: con 8 GB de VRAM y 16 GB de RAM host se puede cargar el 13B cuantizado (3,63 GiB de pesos residentes), lo que habilita prototipos en estaciones de trabajo modestas.
+- Docencia y formacion en cuantizacion: el ZIP autocontenido evita instalar Python, PyTorch o Conda y sirve para demostrar en clase el flujo completo de un modelo cuantizado.
+- Entornos air-gapped: al no requerir red tras la descarga, encaja en laboratorios o servidores aislados donde no se puede acceder a Hugging Face.
+- Benchmarking de infraestructura: el script `watch_gpu.sh` y las mediciones de memoria de proceso (27,02 → 6,80 GiB en 13B) permiten comparar GPUs (H200, B200) en cargas de inferencia con modelos cuantizados.
+- Clasificacion binaria de preguntas en ingles a bajo coste: para pipelines donde baste una respuesta si/no sobre texto corto, el modelo adaptado a BoolQ ofrece ~81% de accuracy con una huella de VRAM muy reducida.
+- Prototipado de asistentes conversacionales en ingles: aunque no esta afinado para dialogo, el Llama-2 base subyacente puede generar texto con `--generate` para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Condiciones |
-|---|---|---|
-| BoolQ (3270 preguntas) | 2650/3270 correctas (81,0398 %) | H200, SDPA, batch=8, pesos comprimidos en memoria |
-| BoolQ sin adaptación | 76,4220 % | Versión anterior, misma metodología |
-| BoolQ FP16 (referencia) | 80,4893 % | Modelo FP16, no incluido en el paquete |
-| WikiText2 PPL | ~5,615 | Objetivo del paper: 5,32 (no reproducido) |
-| PIQA (control negativo) | No supera el criterio de caída de precisión | Según model card |
+| Modelo | BoolQ oficial (Meta) | FP16 local | 2-bit + recuperacion | VRAM pesos FP16 → 2-bit | VRAM proceso FP16 → 2-bit |
+|---|---:|---:|---:|---:|---:|
+| Llama-2-13B | 81,70% | 80,4893% | 81,0398% | 24,24 → 3,63 GiB | 27,02 → 6,80 GiB |
+| Llama-2-7B | 77,40% | 77,7676% | 78,3486% | 12,55 → 2,04 GiB | 14,88 → 4,65 GiB |
 
-Métricas de memoria en H200 (SDPA, batch=8):
-
-| Métrica | Valor |
-|---|---|
-| GPU tensores residentes | 3,63 GiB |
-| Pico allocator PyTorch | 4,96 GiB |
-| Pico nvidia-smi | 6,80 GiB |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Notas: evaluacion completa de 3.270 preguntas, SDPA, batch=8, comparacion de logits no/yes, sin BOS ni plantilla de chat. Mediciones de 13B en H200 y de 7B en B200, cada par FP16/2-bit en la misma GPU. El 7B upstream sin recuperacion daba 71,3456%. Tiempo de worker en B200: ~12,90 s (13B) y ~4,08 s (7B) para la demo corta. No hay benchmarks de MMLU, HumanEval ni GSM8K en la informacion disponible, y el PPL de WikiText2 (~5,615) no alcanza el 5,32 del paper.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al menos 7 GiB libres al inicio; recomendado 8 GB o más. En H200 el pico de nvidia-smi fue de 6,80 GiB con batch=8.
-- GPU recomendadas: H200 (medido), RTX 4090 24 GB (capacidad suficiente según el autor, pero no probado oficialmente), GPUs con 8 GB o más de VRAM en general.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3070, 4060 Ti, 4070, etc.), siempre que se cumplan los requisitos de driver NVIDIA y glibc >= 2.28.
-- Requisitos de sistema: Linux x86_64, glibc >= 2.28, driver NVIDIA funcional, 16 GB de RAM de host, 30 GB de disco libre.
-- Opciones de despliegue: el paquete incluye su propio entorno (CPython 3.12.12, Torch 2.8.0+cu128, Transformers 4.46.3) y scripts `one_click.sh`, `demo.py` y `watch_gpu.sh`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor indica que el tiempo total en RTX 4090 no se ha medido y que la velocidad debe medirse en cada GPU.
+- VRAM minima recomendada: 8 GB (al menos 7 GiB libres al arrancar); el 13B cuantizado ocupa 3,63 GiB de pesos y 6,80 GiB de pico de proceso.
+- RAM host: 16 GB; disco libre: 40 GB.
+- GPU validadas: H200 (13B) y B200 (7B); RTX 4090 (24 GB) se considera suficiente pero no se ha medido.
+- Sistema: Linux x86_64, glibc >= 2.28, driver NVIDIA funcional; no requiere sudo, Conda ni Docker.
+- Despliegue: paquete propietario con `one_click.sh` sobre Torch 2.8 + Transformers 4.46.3; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI. Los pesos safetensors podrian cargarse con el runtime VPTQ de Microsoft, aunque no se detalla en la model card.
+- Latencia: ~12,90 s (13B) y ~4,08 s (7B) por demo corta en B200, sin incluir instalacion ni arranque del proceso padre.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VPTQ LLaMA-2-13B 2-bit (este) | 13B | 4096 (heredado) | VPTQ 2-bit | Llama 2 Community | Hugging Face, ZIP offline |
-| Llama-2-13b-hf (FP16) | 13B | 4096 | FP16 | Llama 2 Community | Hugging Face |
-| NousResearch/Llama-2-13b-hf | 13B | 4096 | FP16 | Llama 2 Community | Hugging Face |
-| Otras cuantizaciones 2-bit de Llama 2 13B | 13B | 4096 | 2-bit (varias técnicas) | Llama 2 Community | Depende del autor |
+| Modelo | Parametros | Cuantizacion | Contexto | BoolQ | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| VPTQ Llama-2-13B 2-bit (este) | 13B | VPTQ 2-bit + recuperacion BoolQ | no disponible | 81,04% | Llama 2 | HF (repo de autor) |
+| Llama-2-13B FP16 (NousResearch) | 13B | FP16 | no disponible | 80,49% (local) | Llama 2 | HF oficial |
+| VPTQ-community Llama-2-7B 2-bit | 7B | VPTQ 2-bit | no disponible | 71,35% (antes de recuperacion) | Llama 2 | HF (VPTQ-community) |
+| GPTQ/AWQ Llama-2-13B 4-bit | 13B | 4-bit GPTQ/AWQ | no disponible | no disponible | Llama 2 | HF (multiples autores) |
 
-No se dispone de datos de benchmarks comparativos con otras cuantizaciones 2-bit en la información proporcionada. La comparación con FP16 se limita a BoolQ (81,04 % vs 80,49 %) y WikiText2 PPL (~5,615 vs objetivo 5,32 del paper).
+La comparativa se limita a los datos publicados por el autor; no hay resultados de alternativas 4-bit en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de tarea única: el ajuste supervisado solo actualiza las filas no/yes del LM head para BoolQ. No es un modelo de instrucciones ni un asistente general.
-- El modelo base es Llama 2, con sesgos conocidos de ese modelo (género, raza, religión, etc.) que persisten tras la cuantización.
-- Riesgo de alucinación: al ser un LM base, la generación por continuación puede producir texto plausible pero incorrecto; no hay alineación RLHF.
-- Limitación de idioma: solo inglés declarado; el rendimiento en otros idiomas no está evaluado.
-- La licencia Llama 2 Community License impone restricciones de uso comercial (límite de 700 millones de usuarios mensuales, obligaciones de atribución y políticas de uso aceptable). Es necesario revisar LICENSE y USE_POLICY.md.
-- El modelo no es una publicación oficial de Meta ni de Microsoft; es un artefacto de terceros (manlen) basado en VPTQ de Microsoft Research.
-- El objetivo de perplejidad del paper no se ha reproducido; el modelo adaptado obtiene ~5,615 frente a 5,32.
-- El control negativo PIQA no supera el criterio de caída de precisión, lo que sugiere que la adaptación BoolQ puede degradar otras tareas.
-- El paquete requiere Linux x86_64 y driver NVIDIA; no funciona en macOS, Windows nativo ni CPU.
-- El ZIP se distribuye con enlaces que pueden redirigir a `cas-bridge.xethub.hf.co`; en redes restringidas puede fallar la descarga y requerir transferencia manual por SCP/SFTP.
-- No hay garantía de compatibilidad con frameworks de despliegue estándar (vLLM, llama.cpp, Ollama, TGI); el paquete incluye su propio entorno.
-- El repositorio no registra descargas ni likes, y la fecha de creación (2026-10-31) es futura respecto a la mayoría de referencias, lo que puede indicar un artefacto de demostración sin validación comunitaria.
+- El 2-bit degrada la precision fuera de BoolQ: el autor advierte explicitamente que la recuperacion no garantiza menos de 2 puntos de caida en tareas zero-shot, y que la prueba negativa en PIQA no supero el umbral fijado.
+- El PPL de WikiText2 (~5,615) no alcanza el objetivo del paper (5,32); no es una reproduccion exacta de la receta VPTQ.
+- El ajuste se limita a 10.240 parametros (13B) y 8.192 (7B); el resto del modelo queda congelado y puede conservar sesgos de Llama-2 (genero, raza, religion, etc.).
+- Riesgo de alucinacion propio de Llama-2-13B, agravado por la cuantizacion extrema.
+- Solo se declara ingles; el multilingue de Llama-2 no esta verificado en esta version.
+- Licencia Llama 2 Community License: restricciones de uso comercial (umbral de 700 millones de usuarios mensuales) y prohibiciones de uso contempladas en USE_POLICY.md; no es una licencia open source pura.
+- Repo de autor individual, sin publicacion oficial de Meta ni Microsoft; 0 descargas y 0 likes en el momento de la ficha, sin garantia de mantenimiento.
+- El paquete esta pensado para Linux x86_64 y no se ha probado en RTX 4090; el rendimiento en otras GPU puede diferir.
+- No hay integracion documentada con servidores de inferencia estandar (vLLM, TGI) ni con formatos GGUF.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/manlen/vptq-llama2-13b-2bit-demo
-- Descarga del ZIP: https://huggingface.co/manlen/vptq-llama2-13b-2bit-demo/resolve/main/vptq-2bit-deploy.zip?download=true
-- Checksum SHA256: https://huggingface.co/manlen/vptq-llama2-13b-2bit-demo/resolve/main/vptq-2bit-deploy.zip.sha256?download=true
+- Repositorio Hugging Face: https://huggingface.co/manlen/vptq-llama2-13b-2bit-demo
 - Paper VPTQ: https://arxiv.org/abs/2409.17066
-- Repositorio VPTQ (Microsoft): https://github.com/microsoft/VPTQ
-- Modelo base: https://huggingface.co/NousResearch/Llama-2-13b-hf
-- Espejo HF: https://hf-mirror.com/manlen/vptq-llama2-13b-2bit-demo
+- Codigo VPTQ de Microsoft: https://github.com/microsoft/VPTQ
+- Modelo base 13B: https://huggingface.co/NousResearch/Llama-2-13b-hf
+- Modelo base 7B: https://huggingface.co/NousResearch/Llama-2-7b-hf
+- Pesos 7B upstream: https://huggingface.co/VPTQ-community/Llama-2-7b-hf-v6-k4096-0-ft
+- Paper Llama 2 (tabla 20, resultados BoolQ): https://ar5iv.labs.arxiv.org/html/2307.09288#A1.T20
+- Descarga del ZIP: https://huggingface.co/manlen/vptq-llama2-13b-2bit-demo/resolve/main/vptq-2bit-deploy.zip
+- Checksum SHA256: https://huggingface.co/manlen/vptq-llama2-13b-2bit-demo/resolve/main/vptq-2bit-deploy.zip.sha256

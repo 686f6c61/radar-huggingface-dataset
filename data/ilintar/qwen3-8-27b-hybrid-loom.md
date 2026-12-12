@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Qwen3.8-27B-hybrid-loom es un paquete de despliegue publicado por el usuario ilintar en Hugging Face, no un modelo entrenado desde cero. Empaqueta el checkpoint GGUF `Qwen3.8-27B-Q4_K_M.gguf` de bartowski (a su vez derivado de la familia Qwen3.8 de 27 mil millones de parametros) junto con programas `.loom`, una tarjeta `model.json`, un fichero de despliegue y una configuracion de dispositivos para ejecutarlo de forma hibrida sobre GPU y NPU en un AMD Ryzen AI Max+ 395 "Strix Halo".
+Qwen3.8-27B-hybrid-loom es un paquete de despliegue publicado por el usuario ilintar para el checkpoint GGUF Qwen3.8-27B en cuantizacion Q4_K_M, originalmente generado por bartowski. No se trata de un modelo nuevo ni de un fine-tune: los pesos son los del checkpoint base sin modificar, y lo que aporta este repositorio es una configuracion de ejecucion hibrida GPU/NPU para el runtime Loom, orientada al APU AMD Ryzen AI Max+ 395 "Strix Halo" con GPU Radeon 8060S (gfx1151) y NPU XDNA2.
 
-La aportacion tecnica es la orquestacion heterogenea: el prefill se reparte entre la GPU Radeon 8060S (gfx1151) y la NPU XDNA2 integrada, de modo que las primeras columnas de salida de las proyecciones gate/up de cada FFN se calculan en la NPU como multiplicacion i8 x i8 a i32 sin escalado, mientras la GPU aplica las escalas de columna en un SwiGLU fusionado y ejecuta atencion, control y toda la decodificacion. El autor reporta una mejora medida de 615,0 frente a 453,5 tok/s en prefill a 8k (1,36x) respecto al mismo runtime en modo GPU pura, con decodificacion identica.
+La innovacion principal es la distribucion del prefill entre la GPU y la NPU: las primeras columnas de salida de las proyecciones gate/up de cada FFN se ejecutan en la NPU en formato i8 x i8 a i32, mientras la GPU aplica las escalas de columna en un merge/SwiGLU fusionado, calcula el resto de columnas, la proyeccion down y toda la atencion y la fase de decode. El autor reporta una mejora medida en prefill de 615,0 frente a 453,5 tok/s a 8k de contexto (1,36x) sobre el mismo runtime en modo solo GPU, con decode equivalente.
 
-Es relevante ahora porque demuestra un patron practico de uso de NPU integradas en APUs de AMD para acelerar inferencia de modelos grandes cuantizados, aunque con requisitos muy estrictos: runtime nativo parcheado, tarjeta de modelo en schema v2 y ausencia de soporte en los lanzadores publicados. El contexto configurado en el preset es de 40.960 tokens con 4.096 tokens de salida.
+El interes practico es acotado pero especifico: demuestra una via para aprovechar la NPU integrada en APUs Strix Halo para acelerar la fase de prefill de modelos de 27B en cuantizacion Q4_K_M, algo relevante para despliegues locales en hardware consumer de gama alta. El paquete incluye tambien decodificacion especulativa mediante DFlash con profundidad de borrador 4 y soporte de ventana completa de 262.144 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.8-27B); el paquete anade orquestacion hibrida GPU/NPU con programas `.loom` |
-| Parametros totales | 27 mil millones (segun el nombre del checkpoint base) |
+| Arquitectura | Transformer (Qwen3.8-27B base), ejecucion hibrida GPU/NPU mediante runtime Loom |
+| Parametros totales | 27B (segun denominacion del checkpoint base; no verificado en la informacion disponible) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 40.960 tokens (preset `chat` del deployment) |
-| Tipos de cuantizacion | Q4_K_M para el checkpoint principal y para el draft DFlash2; mmproj en f16; paneles NPU derivados en i8 con escalas de columna |
+| Longitud de contexto | 262.144 tokens (ventana completa del modelo, segun el preset `chat`) |
+| Tipos de cuantizacion | Q4_K_M para pesos principales; mmproj en f16; paneles NPU derivados en i8 con escalas de columna |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (Q4_K_M, mmproj f16) mas artefactos `.loom`, `model.json`, `deployment.json` y `devices.json` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (Qwen3.8-27B-Q4_K_M.gguf, mmproj-Qwen3.8-27B-f16.gguf, Qwen3.8-27B-DFlash2-Q4_K_M.gguf) mas artefactos `.loom`, `model.json`, `deployment.json` y `devices.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer denso de 27 mil millones de parametros en la estela de la familia Qwen3.8, distribuido como GGUF Q4_K_M. El paquete no modifica el checkpoint: lo consume tal cual y anade una capa de planificacion de ejecucion. En el prefill, las primeras columnas de salida de las proyecciones gate/up de cada FFN se ejecutan en la NPU XDNA2 mediante un kernel `bqv` que realiza i8 x i8 a i32 sin escalado; la NPU cubre 8.192 columnas antes de la posicion 2048 y 9.216 despues, y ese calendario queda compilado en `program/control.loom`. La GPU calcula el resto de columnas gate/up, aplica las escalas en un merge/SwiGLU fusionado, ejecuta la proyeccion down, la atencion y todo el decode.
+El modelo subyacente es Qwen3.8-27B, un transformer denso de 27.000 millones de parametros del que esta ficha no tiene detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) porque la model card del paquete no los incluye. Lo que si documenta el autor es la capa de ejecucion: un runtime Loom que reparte el prefill entre la NPU XDNA2 y la GPU Radeon 8060S.
 
-El esquema de ejecucion usa dos bancos de prefill de 1.024 filas emparejados (`group_mode: two_bank`, `plan_provider: two_bank_v1`): el trabajo gate/up del banco A en la NPU se solapa con el del banco B en la GPU, con un comando compuesto de GPU y una vida util de descriptor v4 residente en NPU por pareja. La colocacion enruta el `resident_lifetime` raiz a `xdna` y todo lo demas a `amdgpu`, con intercambio de datos a traves de un pool `exchange` fijo y no cacheado. Los pesos de la NPU no se distribuyen: se derivan en la primera carga a partir del GGUF (6,88 GB de paneles i8 y 5,4 MB de escalas de columna) y se reutilizan despues. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni las fases de RLHF o DPO del modelo base.
+En concreto, la NPU ejecuta las primeras columnas de salida de gate/up de cada FFN como kernel `bqv` en i8 x i8 a i32 sin escalar, cubriendo 8.192 columnas antes de la posicion 2.048 y 9.216 a partir de ahi; ese calendario esta compilado en `program/control.loom`. La GPU aplica despues las escalas de columna en un merge/SwiGLU fusionado, calcula las columnas restantes y la proyeccion down, y ejecuta atencion, control y todo el decode. El esquema `two_bank` empareja dos bancos de prefill de 1.024 filas para solapar el trabajo de la NPU con el de la GPU. Los pesos de la NPU no se distribuyen: se derivan en la primera carga desde el GGUF (6,88 GB de paneles i8 y 5,4 MB de escalas de columna) y se cachean en `parameter/derived-cache-raw/`. El paquete incorpora ademas decodificacion especulativa DFlash con profundidad de borrador 4 (las mediciones de prefill se tomaron con profundidad 0 y las de decode con profundidad 3).
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante endpoint compatible con OpenAI `/v1/chat/completions`.
-- Razonamiento y codigo heredados del modelo base Qwen3.8-27B (no se detallan capacidades especificas en la informacion disponible).
-- Procesamiento multimodal: el paquete incluye `mmproj-Qwen3.8-27B-f16.gguf`, lo que sugiere soporte de entrada de vision, aunque no se documenta su alcance.
-- Decodificacion especulativa mediante un draft DFlash2 (`Qwen3.8-27B-DFlash2-Q4_K_M.gguf`), usada con profundidad 3 en las mediciones de decode.
-- Aceleracion hibrida de prefill en GPU y NPU con solapamiento por bancos.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generacion de texto y conversacion multi-turno mediante endpoint compatible con `/v1/chat/completions`.
+- Ventana de contexto completa de 262.144 tokens, con un prefijo retenido y sin cache de sesion en el preset por defecto.
+- Procesamiento de imagenes: el paquete incluye `mmproj-Qwen3.8-27B-f16.gguf`, proyector multimodal del checkpoint base.
+- Decodificacion especulativa DFlash con profundidad de borrador configurable (4 en el preset, 3 en las mediciones de decode).
+- Ejecucion hibrida GPU/NPU para acelerar el prefill en hardware Strix Halo.
+- Capacidades de razonamiento, codigo, matematicas y tool calling: no disponibles en la informacion proporcionada; dependen del checkpoint Qwen3.8-27B base, no documentado aqui.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos en local: con 40.960 tokens de contexto y prefill acelerado a 615 tok/s a 8k, resulta adecuado para resumir o extraer informacion de contratos, informes o expedientes en una estacion de trabajo con Strix Halo, sin depender de la nube.
-- Asistente de codigo en escritorio: el modelo base de 27B ofrece capacidad de generacion de codigo; el preset `chat` con 4.096 tokens de salida permite completar funciones, explicar errores y generar tests desde un cliente compatible con la API de OpenAI.
-- Analisis de imagenes tecnicas: la presencia del `mmproj` f16 habilita, si el runtime lo expone, consultas sobre capturas, diagramas o documentacion escaneada combinadas con texto largo en el mismo contexto.
-- Servicio de chat interno para equipos pequenos: el servidor sirve una sola fila con contexto de 40.960 tokens, suficiente para un asistente departamental con prompts de sistema extensos y recuperacion de documentos.
-- Evaluacion de pipelines de inferencia heterogenea: util como banco de pruebas para medir el impacto de descargar parte del prefill a la NPU XDNA2 y validar esquemas de solapamiento por bancos en hardware AMD.
-- Prototipado de decodificacion especulativa: el draft DFlash2 incluido permite experimentar con profundidades de borrador y medir su efecto en latencia de decode sobre el mismo entorno.
-- Demostracion de despliegue local con licencia permisiva: al ser apache-2.0, sirve para pilotos internos o productos derivados sin obligaciones de copyleft, siempre que se cumplan los requisitos de runtime.
+- Despliegue local de un modelo de 27B en un APU Strix Halo: el paquete permite servir Qwen3.8-27B en Q4_K_M aprovechando los 123,5 GiB de memoria del host y el pool GPU de 52 GB, sin necesidad de GPU dedicada.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto se pueden ingerir informes, expedientes o bases de codigo completas en una sola peticion; el autor verifico una respuesta a un prompt de 66.035 tokens en el host de medicion.
+- Investigacion sobre computacion heterogenea: sirve como referencia reproducible para medir el reparto de cargas entre GPU y NPU en cargas de prefill, con cifras concretas de comparacion (615,0 frente a 453,5 tok/s a 8k).
+- Evaluacion de decodificacion especulativa: el uso de DFlash con profundidad de borrador permite estudiar el equilibrio entre tasa de aceptacion y coste de verificacion en decode.
+- Prototipado de asistentes conversacionales con contexto largo: el endpoint OpenAI-compatible facilita la integracion con clientes existentes sin adaptadores propios.
+- Benchmarking de runtimes alternativos: util para comparar Loom con vLLM, llama.cpp u Ollama sobre el mismo checkpoint GGUF en hardware AMD.
 
 ## Benchmarks y rendimiento
 
-| Metrica | GPU pura | Hibrido GPU+NPU | Mejora |
+| Metrica | Hibrido GPU/NPU | Solo GPU (mismo runtime) | Mejora |
 |---|---|---|---|
-| Prefill a 8k (tok/s) | 453,5 | 615,0 | 1,36x |
-| Decode | igual que la ruta GPU | igual que la ruta GPU | sin cambio |
-| Primera carga (tiempo hasta primera respuesta) | no disponible | 183 s (179 s derivando y hasheando la cache NPU) | no aplica |
-| Cargas posteriores | no disponible | 4,4 s (reutilizacion por identidad stat, 0,05 s de validacion) | no aplica |
-| Carga con `LOOM_DERIVE_VERIFY=1` | no disponible | 63 s (hashes completos de GGUF y payload) | no aplica |
+| Prefill a 8k de contexto | 615,0 tok/s | 453,5 tok/s | 1,36x |
+| Decode | Equivalente al camino GPU | Referencia | Sin cambios |
+
+Tiempos de carga medidos por el autor:
+
+| Carga | Tiempo hasta primera respuesta | Detalle |
+|---|---|---|
+| Primera | 183 s | 179 s dedicados a derivar y hashear la cache NPU |
+| Posteriores | 4,4 s | Reutilizacion por identidad de stat, 0,05 s de validacion |
+| Con `LOOM_DERIVE_VERIFY=1` | 63 s | Fuerza hashes completos de GGUF y payload |
 
 No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- APU: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151); es el unico hardware medido y declarado como requerido.
-- NPU: XDNA2 de Strix Halo (`1022:17f0` rev 11), expuesta como `xdna://0?columns=8`; se requieren 8 columnas.
-- Memoria del sistema: 123,5 GiB medidos (MemTotal 129.461.956 kB); el pool de modelo de la GPU tiene un techo de 52.000.000.000 B en `devices.json`.
-- Disco: 19,5 GB para los GGUF mas 6,88 GB escribibles para la cache derivada de la NPU.
-- Sistema operativo medido: Ubuntu 26.04.1 LTS con Linux 7.0.0-43-generic.
-- VRAM estimada para inferencia: no disponible como cifra aislada; el modelo Q4_K_M de 27B se sirve desde el pool de 52 GB declarado.
-- GPU recomendadas: Radeon 8060S integrada en Strix Halo; no se documenta soporte para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: solo en el escenario APU Strix Halo descrito; no hay datos para GPUs discretas de consumo.
-- Opciones de despliegue: `loom-serve` con `deployment.json` y `devices.json` del bundle; `loom-launch` solo en modo `show`, ya que `serve` y `bench` generan su propio despliegue monodispositivo y no sirven para este perfil.
-- Runtime: se necesita el runtime nativo Loom parcheado del checkout de HRX (dispatch multidispositivo, vidas utiles residentes de descriptor v4 en NPU y transformacion de carga `i8-panel` en `i8_panel.c`), cambios no incluidos en ninguna release de `hrx-loom` en el momento de la publicacion. `hrx-loom 0.1.0` de PyPI rechaza la tarjeta por ser `schema_version: 2`.
-- Latencia y throughput: prefill de 615 tok/s a 8k en modo hibrido; decode sin mejora respecto a GPU pura; tiempos de carga de 183 s en frio y 4,4 s en caliente.
+- APU: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151); Strix Halo es requisito explicito.
+- NPU: XDNA2 (`1022:17f0` rev 11), con 8 columnas (`xdna://0?columns=8`).
+- Memoria: 123,5 GiB medidos en el host (MemTotal 129.461.956 kB); el pool GPU tiene un techo de 52.000.000.000 B declarado en `devices.json`.
+- Disco: 19,5 GB de GGUFs mas 6,88 GB escribibles para la cache derivada de la NPU.
+- Sistema: Ubuntu 26.04.1 LTS, Linux 7.0.0-43-generic (lectura del 2026-11-12, no registrada en el momento de la medicion).
+- VRAM estimada para inferencia: no disponible como cifra aislada; el modelo reside en el pool GPU de 52 GB y comparte memoria con el host.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas por este paquete, que esta atado a gfx1151 y XDNA2.
+- Opciones de despliegue: `loom-serve` con `deployment.json` y `devices.json` del bundle, o `loom-launch` (Rust) en modo `serve`. No es compatible con vLLM, llama.cpp, Ollama ni TGI tal como se publica.
+- Latencia y throughput: prefill de 615,0 tok/s a 8k y decode equivalente al camino GPU; no se detalla la cifra absoluta de decode.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque de despliegue | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Aceleracion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-hybrid-loom (este) | 27B | 40.960 tokens (preset) | Hibrido GPU Radeon 8060S + NPU XDNA2 con runtime Loom parcheado | apache-2.0 | Hugging Face, requiere instalacion manual |
-| bartowski/Qwen3.8-27B-GGUF | 27B | no disponible | GGUF estandar para llama.cpp y similares | no disponible | Hugging Face |
-| z-lab/Qwen3.8-27B-DFlash2-GGUF | 27B (draft) | no disponible | Modelo borrador para decodificacion especulativa | no disponible | Hugging Face |
+| Qwen3.8-27B-hybrid-loom | 27B | 262.144 | Prefill hibrido GPU/NPU, 1,36x a 8k | Apache 2.0 | Hugging Face, requiere runtime Loom parcheado |
+| bartowski/Qwen3.8-27B-GGUF | 27B | No disponible | Solo GPU/CPU | Apache 2.0 (heredada) | Hugging Face, ampliamente usado |
+| Qwen3.8-27B-DFlash2-GGUF (z-lab) | 27B | No disponible | Decodificacion especulativa DFlash | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento de las alternativas en la informacion proporcionada para establecer una comparacion cuantitativa.
+La comparacion con otras familias de 27B (por ejemplo, Gemma o Mistral en ese rango) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un modelo nuevo: cualquier limitacion del checkpoint Qwen3.8-27B Q4_K_M (sesgos, alucinaciones, conocimiento desactualizado) se hereda sin cambios.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo en BF16 o FP8; no se documenta una evaluacion de calidad diferencial.
-- El soporte esta restringido a una unica plataforma: AMD Ryzen AI Max+ 395 con Radeon 8060S y NPU XDNA2; no hay ruta documentada para otras GPU o NPU.
-- Requiere un runtime nativo parcheado no publicado en releases; sin el, el bundle no arranca.
-- `loom-fetch` falla en la instalacion completa con el mensaje `i8-panel derivation belongs to the native runtime loader`; hay que instalar a mano y verificar tamanos y sha256 contra `parameter/*.gguf.json`.
-- `loom-launch serve` y `loom-launch bench` no son utilizables con este bundle porque escriben su propio despliegue monodispositivo y no pasan `deployment.json` ni `devices.json`.
-- La primera carga tarda 183 s por la derivacion de la cache NPU y consume 6,88 GB adicionales de disco escribible.
-- El preset sirve una sola fila, sin cache de prefijo ni de sesion, y con profundidad de borrador 0 por defecto; la decodificacion especulativa con profundidad 3 solo se uso en el arnes de medicion.
-- El script `runtime/serve.sh` incluye rutas absolutas del host de medicion y exige las variables `GPU_GRANT` y `NPU_GRANT`, que deben sobrescribirse.
-- No se documentan idiomas soportados ni evaluaciones de sesgo; la licencia apache-2.0 permite uso comercial, pero la responsabilidad sobre el modelo base y sobre el runtime recae en el integrador.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de las cifras reportadas por el autor.
+- Requiere un runtime Loom parcheado del checkout HRX: despacho multi-dispositivo, lifetimes NPU residentes descriptor-v4 y la transformacion de carga `i8-panel` (`i8_panel.c`). En el momento de la publicacion esos cambios no estan en ninguna release de `hrx-loom`.
+- La model card usa `schema_version: 2`; `hrx-loom 0.1.0` de PyPI la rechaza con `unsupported model-card version; supported: 1`.
+- `loom-launch serve` no puede ejecutar este perfil segun el propio autor.
+- La instalacion completa con `loom-fetch` falla con `i8-panel derivation belongs to the native runtime loader`; hay que instalar a mano descargando los GGUF y verificando tamanos y sha256 contra `parameter/*.gguf.json`.
+- Hardware muy restrictivo: solo Strix Halo con gfx1151 y XDNA2 de 8 columnas. No es portable a GPU dedicadas ni a otras NPU.
+- La primera carga tarda 183 s por la derivacion de la cache NPU; se necesitan 6,88 GB escribibles adicionales.
+- El preset sirve 1 fila, sin cache de sesion y con un unico prefijo retenido, lo que limita el despliegue multiusuario concurrente.
+- No hay datos de sesgos, riesgo de alucinacion ni evaluaciones de calidad del checkpoint base en la informacion disponible; deben consultarse en la model card de Qwen3.8-27B.
+- Idiomas soportados no documentados en este paquete.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa conocida.
 
 ## Enlaces
 
-- [Hugging Face: ilintar/Qwen3.8-27B-hybrid-loom](https://huggingface.co/ilintar/Qwen3.8-27B-hybrid-loom)
-- [Modelo base GGUF: bartowski/Qwen3.8-27B-GGUF](https://huggingface.co/bartowski/Qwen3.8-27B-GGUF)
-- [Draft especulativo: z-lab/Qwen3.8-27B-DFlash2-GGUF](https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF)
-- [Runtime Loom (ROCm/hrx-system)](https://github.com/ROCm/hrx-system)
+- Repositorio Hugging Face: https://huggingface.co/ilintar/Qwen3.8-27B-hybrid-loom
+- Checkpoint base GGUF: https://huggingface.co/bartowski/Qwen3.8-27B-GGUF
+- Runtime Loom (ROCm HRX): https://github.com/ROCm/hrx-system
+- Modelo de decodificacion especulativa: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF

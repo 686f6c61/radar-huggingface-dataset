@@ -2,82 +2,86 @@
 
 ## Resumen
 
-Este repositorio contiene un checkpoint experimental derivado de Wan2.1-T2V-1.3B, el modelo de generación de vídeo a partir de texto desarrollado por Alibaba Wan-AI. El autor, ducvh5, ha aplicado una modificación arquitectónica descrita como "recurrent-transformer" con una estructura de bloques A5 → B5×4 → C5, lo que resulta en 15 bloques únicos y 30 bloques ejecutados. Se trata, por tanto, de un fine-tuning con alteraciones estructurales sobre el modelo base, no de un modelo nuevo entrenado desde cero.
+Este repositorio contiene un ajuste fino (fine-tune) experimental del modelo de generación de vídeo Wan2.1-T2V-1.3B de Alibaba, publicado por el usuario ducvh5. Se trata de un checkpoint derivado que modifica la arquitectura original introduciendo un esquema de bloques recurrentes ("A5 → B5×4 → C5", con 15 bloques únicos ejecutados 30 veces), lo que sugiere una reutilización de pesos a lo largo de la profundidad de la red. El modelo mantiene el pipeline text-to-video y se distribuye en formato diffusers con pesos safetensors.
 
-La model card es extremadamente escueta y críptica: emplea abundantes siglas sin desarrollar (TF, FM, TM, OV, QT, VB, FW-HD, LN2, U5) y no documenta ni la licencia, ni los idiomas, ni el número de parámetros, ni los resultados de evaluación. El campo más relevante es la nota "Archive: no checkpoint saved", que indica que el repositorio no contiene pesos utilizables en la fecha del snapshot (2026-11-02). El interés de esta ficha es, por tanto, principalmente documental: sirve para registrar la existencia de una variante experimental y para advertir a desarrolladores e investigadores de que no deben esperar un modelo desplegable.
+El interés de esta ficha es limitado desde el punto de vista de producción: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, sin model card convencional ni documentación de uso. La información disponible se reduce a metadatos técnicos del entrenamiento (función de pérdida, programación de ruido, composición de datos) y a la estructura de checkpoints del snapshot.
 
-El modelo base, Wan2.1-T2V-1.3B, sí es un sistema consolidado de difusión para text-to-video con 1.300 millones de parámetros, pensado para generar clips cortos a partir de descripciones textuales. Cualquier evaluación práctica de esta variante debería remitirse al comportamiento del modelo original, ya que la información publicada sobre el derivado no permite validar su rendimiento.
+No debe confundirse con el modelo oficial Wan2.1: es un derivado no validado, sin licencia declarada y sin benchmarks publicados. Se documenta aquí por rigor, indicando explícitamente qué datos faltan.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Recurrent transformer sobre difusión (base: Wan2.1-T2V-1.3B-Diffusers); estructura A5 → B5×4 → C5, 15 bloques únicos / 30 ejecutados |
-| Parámetros totales | no disponible (el modelo base Wan2.1-T2V-1.3B tiene 1.300 M) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer recurrente por bloques (derivado de Wan2.1 T2V); esquema A5 → B5×4 → C5, 15 bloques únicos / 30 ejecutados |
+| Parametros totales | 1.3B (heredados del modelo base Wan2.1-T2V-1.3B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones de la comunidad no verificadas) |
+| Idiomas soportados | no disponible (el prompt de texto se procesa vía el text encoder del modelo base) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible; la model card indica "no checkpoint saved" |
+| Formato de pesos | safetensors (librería diffusers); incluye `step0008000/state.pt` como último estado |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un "recurrent-transformer" construido sobre Wan2.1-T2V-1.3B. La notación A5 → B5×4 → C5 sugiere una secuencia de bloques con repetición interna: cinco bloques de tipo A, seguidos de cuatro repeticiones de un bloque B (o cinco bloques B repetidos cuatro veces, la notación es ambigua) y cinco bloques de tipo C, totalizando 15 bloques únicos que se ejecutan 30 veces. Esta reutilización de bloques es coherente con esquemas de peso compartido o recursión en profundidad, habituales en propuestas para reducir parámetros manteniendo capacidad efectiva.
+El modelo parte de Wan2.1-T2V-1.3B-Diffusers, un transformer de difusión para texto-a-vídeo. La modificación declarada consiste en una reorganización en bloques recurrentes: cinco bloques de tipo A, seguidos de cinco bloques B repetidos cuatro veces y cinco bloques C, sumando 15 bloques únicos que se ejecutan 30 veces en total. Esta reutilización de pesos reduce el número de parámetros únicos respecto a una pila equivalente no recurrente, aunque el coste computacional por paso de inferencia se mantiene ligado a los 30 bloques ejecutados.
 
-El entrenamiento combina tres objetivos denotados como TF, FM y TM, con una programación de ruido σ basada en una mezcla de distribución lognormal (q = 0,5 LN(0,1; s=2) + 0,5 U(s=5)) y ratios p_LN2/q para TF y FM, y p_U5/q para TM. Los datos se describen como "OV" con subtítulos "QT" en proporción 50/50 entre VB y completo, y una mezcla 50/50 entre OV y FW-HD por ítem, además de dropout de texto vacío. Ninguna de estas siglas se define en la documentación, por lo que no es posible determinar la composición real del dataset, el número de tokens o pasos de entrenamiento, ni si hubo RLHF o DPO.
+El entrenamiento combina tres objetivos de pérdida (TF, FM y TM) sobre una programación de ruido σ mixta: para TF y FM se usa una distribución lognormal con q=0.5 y una uniforme con q=0.5, mientras que para TM se emplea una uniforme con q=0.5. Los datos declarados incluyen "OV" y captions QT con mezcla 50/50 entre VB y full, y una proporción 50/50 entre OV y FW-HD por ítem, con dropout de caption vacío. No se especifica el número de tokens, pasos de entrenamiento completos ni si hubo RLHF/DPO (en un modelo de difusión estos mecanismos no aplican del mismo modo). El snapshot contiene 21 pesos EMA/non-EMA y el último estado guardado corresponde al paso 8000.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (pipeline text-to-video), heredada del modelo base Wan2.1-T2V-1.3B.
-- Generación de clips cortos condicionados por prompts textuales, con la salvedad de que la variante incorpora dropout de texto vacío, lo que sugiere soporte para generación no condicionada.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de vídeo a partir de texto (pipeline text-to-video), heredada del modelo base Wan2.1.
+- Ejecución con la librería diffusers y pesos en safetensors.
+- Reutilización de bloques recurrentes, que puede interesar para experimentos de eficiencia de parámetros.
+- No se documentan capacidades de tool calling, function calling, agentes ni razonamiento multi-paso (no aplicables a un modelo de difusión de vídeo).
+- Capacidades multilingües: no disponibles; dependen del text encoder del modelo base, no verificadas en este derivado.
+- No se declaran modos especiales (thinking, visión, audio) más allá de la generación de vídeo.
 
 ## Casos de uso
 
-- Investigación sobre recursión en transformers de difusión: el modelo sirve como artefacto de estudio para analizar cómo la estructura A5 → B5×4 → C5 afecta a la calidad de generación frente al Wan2.1 original, siempre que se obtengan pesos utilizables.
-- Reproducción de experimentos académicos: útil para grupos que investiguen esquemas de compartición de pesos en modelos de vídeo y quieran replicar la configuración descrita.
-- Generación de vídeo promocional de baja resolución: si se recuperasen los pesos, podría emplearse para crear clips cortos de demostración a partir de descripciones textuales, aprovechando la base de 1.300 M de parámetros.
-- Prototipado de pipelines text-to-video: integrable en flujos de experimentación con Diffusers, dado que el modelo base es compatible con esa librería.
-- Docencia y formación: como ejemplo de model card incompleta y de buenas prácticas de documentación en modelos derivados.
-- Auditoría de linaje de modelos: permite rastrear la genealogía de fine-tunings sobre Wan2.1 y estudiar patrones de publicación en Hugging Face.
-- No se recomienda su uso en producción dada la ausencia de pesos y de licencia.
+- Investigación sobre arquitecturas recurrentes en difusión: el esquema A5 → B5×4 → C5 permite estudiar el impacto de compartir pesos entre bloques en la calidad del vídeo generado, comparándolo con el Wan2.1 original.
+- Reproducción de experimentos de pérdida: la combinación TF+FM+TM con programaciones de ruido específicas sirve para validar hipótesis sobre objetivos de entrenamiento en modelos de vídeo.
+- Generación de clips cortos de prueba: al derivar de un modelo de 1.3B, puede emplearse para prototipos de texto-a-vídeo en entornos con recursos moderados, siempre que se valide la calidad de salida.
+- Estudio de mezclas de datos: la proporción 50/50 OV/FW-HD y la mezcla de captions QT (VB/full) documentadas permiten analizar el efecto de la composición del dataset en el ajuste fino.
+- Base para nuevos fine-tunes: al estar en formato diffusers, puede servir como punto de partida para experimentos posteriores de la comunidad.
+- Análisis de checkpoints EMA vs non-EMA: el snapshot con 21 pesos permite comparar el comportamiento de ambas variantes en la generación.
+- Docencia y divulgación: ejemplo práctico de cómo se documenta (y qué falta por documentar) un derivado experimental de un modelo de vídeo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para esta variante; para el modelo base Wan2.1-T2V-1.3B se sitúa habitualmente en el rango de 8-16 GB en precisión reducida, aunque no se confirma en la documentación proporcionada.
-- GPU recomendadas: no disponibles para la variante.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: Diffusers es la vía natural por el formato del modelo base; vLLM, llama.cpp, Ollama y TGI no aplican a modelos de difusión de vídeo.
+- VRAM estimada para inferencia: no disponible con precisión; el modelo base Wan2.1-T2V-1.3B requiere típicamente varios GB de VRAM, pero este derivado recurrente no documenta cifras.
+- GPU recomendadas: no disponible; por tamaño (1.3B) podría ejecutarse en GPUs de consumo con suficiente VRAM, pero no hay confirmación del autor.
+- Compatibilidad con GPU de consumo: no verificada.
+- Opciones de despliegue: diffusers (librería declarada); otras opciones (vLLM, llama.cpp, Ollama, TGI) no son aplicables o no están documentadas para este modelo.
 - Latencia y throughput: no disponibles.
+- Tamaño del repositorio: 144.5 GB, lo que condiciona el almacenamiento necesario para descargar el snapshot completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / duracion | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ducvh5/wan21-a5b5x4c5-tf-fm-tm-ln2-u5-qt-fw-hd-item-empty | no disponible | no disponible | no disponible | no disponible | Sin checkpoint guardado |
-| Wan-AI/Wan2.1-T2V-1.3B-Diffusers | 1.300 M | no disponible | no disponible en esta ficha | no disponible en esta ficha | Pesos publicados |
-| Otros derivados de Wan2.1 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ducvh5/wan21-a5b5x4c5-... (este) | 1.3B | no disponible | no disponible | Hugging Face, 0 descargas | Derivado experimental recurrente |
+| Wan-AI/Wan2.1-T2V-1.3B | 1.3B | no disponible en esta ficha | según modelo base | Hugging Face, oficial | Modelo original del que deriva |
+| Otros T2V de ~1-2B | no disponible | no disponible | no disponible | no disponible | Sin datos verificados en la información proporcionada |
+
+La comparación con alternativas de la misma categoría no puede completarse con datos verificados a partir de la información disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene checkpoint: la model card indica explícitamente "no checkpoint saved", por lo que no es posible descargar ni ejecutar el modelo.
-- La licencia no está declarada, lo que impide determinar si el uso comercial está permitido; además, la licencia del modelo base Wan2.1 condiciona cualquier uso derivado.
-- La documentación emplea siglas sin definir (TF, FM, TM, OV, QT, VB, FW-HD, LN2, U5), lo que hace imposible reproducir el entrenamiento.
-- No se especifican idiomas soportados, parámetros totales ni formato de pesos.
-- Riesgo elevado de alucinación visual y artefactos en la generación de vídeo, inherente a los modelos de difusión de este tamaño, agravado por la falta de evaluación.
-- No hay información sobre sesgos del dataset de entrenamiento.
-- El modelo fue creado y actualizado el 2026-11-02, con cero descargas y cero likes, lo que sugiere ausencia de validación por parte de la comunidad.
-- No debe emplearse en producción sin una evaluación independiente y sin aclaración de licencia.
+- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribución; consultar los términos del modelo base Wan2.1 antes de cualquier uso.
+- Cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad.
+- Ausencia de model card convencional: no se documentan sesgos, límites de contexto, idiomas ni calidad de salida.
+- Riesgo de artefactos y alucinaciones visuales inherente a los modelos de difusión de vídeo, agravado por la falta de evaluación publicada.
+- El esquema recurrente puede degradar la calidad respecto al modelo base; no hay benchmarks que lo confirmen o desmientan.
+- Tamaño del repositorio (144.5 GB) elevado para un modelo de 1.3B, lo que sugiere múltiples checkpoints y estados de optimizador; conviene revisar antes de descargar.
+- No apto para producción sin una evaluación independiente previa.
+- La fecha de creación (2026-11-02) y actualización (2026-11-05) deben interpretarse según los metadatos del repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ducvh5/wan21-a5b5x4c5-tf-fm-tm-ln2-u5-qt-fw-hd-item-empty
+- Hugging Face: https://huggingface.co/ducvh5/wan21-a5b5x4c5-tf-fm-tm-ln2-u5-qt-fw-hd-item-empty
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.

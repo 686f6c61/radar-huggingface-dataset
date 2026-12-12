@@ -2,89 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-GGUF es la distribucion en formato GGUF del modelo Qwen4-35B-A3B-uncensored, una variante "sin censura" (uncensored) derivada de la familia Qwen4 y publicada por el usuario aichatdiy. El nombre del modelo sugiere una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token (el sufijo "A3B"), aunque el dato real de safetensors del repositorio base indica 56.376.690.560 parametros totales, una discrepancia que conviene tener en cuenta. La model card menciona una edicion con "ablacion direccional" atribuida a un autor llamado Shrike.
+Qwen4-35B-A3B-uncensored-GGUF es una colección de cuantizaciones en formato GGUF del modelo Qwen4-35B-A3B-uncensored, una variante sin censura (edición de ablación direccional, atribuida a Shrike) derivada de la familia Qwen4. El repositorio lo publica el usuario aichatdiy y está pensado para ejecución local mediante llama.cpp, LM Studio u otros motores compatibles con GGUF, con una tabla de recomendaciones por VRAM que va desde 8 GB hasta configuraciones de CPU pura.
 
-El modelo base es aichatdiy/Qwen4-35B-A3B-uncensored y esta distribucion se centra en cuantizaciones GGUF para inferencia local con llama.cpp, LM Studio y herramientas compatibles. Incluye ademas cabezas de decodificacion especulativa (MTP) y un proyector de vision (mmproj), lo que indica soporte multimodal de entrada de imagen. El repositorio acumula mas de 10.000 descargas, lo que refleja interes practico en la comunidad de inferencia local.
+El modelo es de tipo MoE (mezcla de expertos) con 35B de parámetros nominales y 3B activos por token, según la nomenclatura A3B del nombre. El dato real de parámetros en safetensors asciende a 56.376.690.560 (unos 56,4B), lo que sugiere que el total del modelo base es mayor que el indicado en el nombre; conviene tratar esa discrepancia con cautela. La licencia declarada es Apache 2.0.
 
-La relevancia de esta ficha radica en que ofrece una via para ejecutar un modelo grande de tipo MoE en hardware de consumo mediante cuantizacion agresiva y decodificacion especulativa, con licencia Apache 2.0. No obstante, la informacion publica es escasa: no hay benchmarks, no se detalla la composicion del dataset de entrenamiento ni el proceso de alineacion, y el caracter "uncensored" implica riesgos adicionales de contenido.
+Su relevancia actual radica en que ofrece pesos cuantizados listos para consumo con decodificación especulativa mediante cabezas MTP (multi-token prediction), soporte de visión a través de un proyector multimodal y una familia paralela con tabla n-gram a precisión q8_0. Está orientado a desarrolladores que quieren desplegar un modelo conversacional grande en hardware de consumo o en servidores modestos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, segun nomenclatura del nombre; detalles no disponibles |
-| Parametros totales | 56.376.690.560 (dato real de safetensors del modelo base); el nombre indica 35B |
-| Parametros activos | Aproximadamente 3B segun el sufijo "A3B"; no confirmado en la informacion disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS; cabezas draft en Q8_0 y Q4_0 |
-| Idiomas soportados | No disponibles (la model card incluye seccion en chino, lo que sugiere soporte multilingue, sin confirmar) |
+| Arquitectura | MoE transformer (35B totales, 3B activos según nomenclatura A3B); detalles internos no disponibles |
+| Parametros totales | 56.376.690.560 (dato real en safetensors); nombre comercial indica 35B |
+| Parametros activos | 3B (según nomenclatura A3B) |
+| Longitud de contexto | no disponible (la model card menciona duplicar la capacidad de contexto con KV cache q8_0, pero no cifra el máximo) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS; familia engram_Q8 con tabla n-gram q8_0 |
+| Idiomas soportados | no disponible (la model card incluye sección en chino, pero no declara lista de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF; cabezas draft MTP Q8_0 y Q4_0; proyector mmproj para visión |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de lo que sugiere el nombre: un modelo de mezcla de expertos con 35.000 millones de parametros totales y unos 3.000 millones activos por token. El dato de safetensors del repositorio base (56.376.690.560 parametros) contradice el "35B" del nombre, por lo que la cifra exacta de parametros totales debe tratarse con cautela. La model card describe el modelo base como una "edicion de ablacion direccional" atribuida a Shrike, una tecnica de modificacion de pesos orientada a eliminar comportamientos de rechazo o censura, aunque no se aportan detalles tecnicos sobre el procedimiento.
+La información disponible indica que se trata de un modelo MoE con 35B de parámetros totales y 3B activos, aunque el recuento real en safetensors (56,4B) no coincide con esa cifra, por lo que la arquitectura exacta y el reparto de expertos no pueden confirmarse. El modelo base es una edición "uncensored" mediante ablación direccional, una técnica de modificación de pesos orientada a eliminar direcciones de activación asociadas a rechazos, atribuida a Shrike.
 
-En cuanto al entrenamiento, no se especifica el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. La distribucion GGUF incorpora cabezas de decodificacion especulativa de tipo MTP (multi-token prediction) y un proyector de vision (mmproj) de aproximadamente 1 GB, lo que apunta a un modelo base multimodal con capacidad de generacion especulativa. La model card recomienda usar profundidad 2 en la decodificacion especulativa (`--spec-draft-n-max 2`) como punto optimo, citando benchmarks de Unsloth.
+El repositorio incluye cabezas MTP para decodificación especulativa, lo que implica que el modelo base fue entrenado con objetivos de predicción multi-token. También incluye un proyector multimodal (mmproj, ~1 GB) que habilita entrada de imágenes. No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
-- Entrada de imagen: el repositorio incluye un proyector de vision (mmproj), necesario para entrada multimodal.
-- Decodificacion especulativa mediante cabezas MTP, con ganancia estimada de aproximadamente 1,3x en velocidad.
-- Cuantizacion GGUF para despliegue en CPU y GPU con llama.cpp, LM Studio y herramientas compatibles.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Comportamiento "uncensored": el modelo ha sido modificado para reducir rechazos, lo que amplia el rango de respuestas pero incrementa riesgos.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: no confirmadas; la presencia de una seccion en chino en la model card es indicativa pero no concluyente.
+- Generación de texto conversacional multi-turno, con formato compatible con endpoints de chat.
+- Razonamiento y respuesta a instrucciones, heredado del modelo base Qwen4.
+- Entrada de imágenes mediante el proyector mmproj incluido en el repositorio.
+- Decodificación especulativa con cabezas MTP, que según la model card aporta aproximadamente 1,3x de velocidad con profundidad 2.
+- Cuantización de KV cache a q8_0 para duplicar la capacidad de contexto con pérdida de calidad calificada como insignificante.
+- Comportamiento sin censura por ablación direccional, orientado a reducir rechazos en dominios restringidos.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: con cuantizaciones IQ4_XS (31,2 GB) o Q4_K_M (36,1 GB) el modelo puede ejecutarse en configuraciones de 8-24 GB de VRAM combinadas con 32 GB de RAM, segun la tabla de la model card, con velocidades de 15-70 tok/s segun el hardware.
-- Despliegue en servidores con GPU de 32 GB o mas: la cuantizacion Q6_K (51,3 GB) y Q8_0 (60,0 GB) permiten ejecutar el modelo con alta fidelidad y velocidades de 50-80 tok/s en configuraciones de 32 GB de VRAM y 64 GB de RAM.
-- Procesamiento de imagenes con el proyector mmproj: util para tareas de descripcion de imagenes o analisis visual combinado con texto, siempre que se cargue el proyector junto con el modelo.
-- Aceleracion de pipelines de generacion: la decodificacion especulativa con cabezas MTP permite reducir latencia en produccion con una ganancia estimada de 1,3x, configurando profundidad 2.
-- Experimentacion con modelos sin censura: para investigadores que estudian comportamientos de rechazo, alineacion y modificaciones de pesos (ablacion direccional), el modelo sirve como objeto de estudio controlado frente a la version original.
-- Ejecucion en CPU con mucha RAM: para entornos sin GPU, la model card indica 8-15 tok/s con IQ4_XS o Q4_K_M en configuraciones de 64 GB o mas de RAM.
-- Contexto largo con KV-cache cuantizada: la recomendacion de usar KV-cache q8_0 duplica la capacidad de contexto efectiva, util para conversaciones multi-turno o documentos extensos, aunque la longitud maxima de contexto no se especifica.
+- Asistente conversacional local en estaciones de trabajo con 16-24 GB de VRAM: con Q4_K_M o Q5_K_M y KV cache q8_0 se obtienen entre 30 y 70 tok/s según la tabla del autor, suficiente para chat interactivo multi-turno.
+- Despliegue en portátiles con GPU de 8-12 GB y 32 GB de RAM: la variante IQ4_XS de la familia engram permite 15-35 tok/s, viable para prototipado y uso personal.
+- Procesamiento por lotes en CPU: con IQ4_XS o Q4_K_M y 64 GB de RAM se alcanzan 8-15 tok/s, adecuado para tareas asíncronas de generación o resumen donde la latencia no es crítica.
+- Análisis de imágenes con el proyector mmproj: descripción de capturas, extracción de texto de documentos escaneados o asistencia sobre diagramas, siempre que el motor GGUF soporte entrada multimodal.
+- Investigación sobre alineación y censura: la edición por ablación direccional permite estudiar cómo se comporta el modelo ante prompts que el base rechazaría, en entornos controlados de evaluación.
+- Servicio de inferencia con decodificación especulativa: integración en llama.cpp con las cabezas draft para reducir latencia en aplicaciones de chat de baja concurrencia.
+- Fine-tuning o evaluación comparativa de cuantizaciones: el repositorio ofrece cinco niveles de cuantización más la familia engram, útil para medir el impacto de la compresión en calidad y velocidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta estimaciones de velocidad (tok/s) por configuracion de hardware y la ganancia de la decodificacion especulativa, sin datos de calidad como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card únicamente aporta cifras de throughput estimado por configuración de hardware:
+
+| Configuración | Cuantización recomendada | Rendimiento esperado |
+|---|---|---|
+| 8 GB VRAM + 32 GB RAM | IQ4_XS engram_Q8 | 15-25 tok/s |
+| 12 GB VRAM + 32 GB RAM | IQ4_XS engram_Q8 | 20-35 tok/s |
+| 16 GB VRAM + 32 GB RAM | Q4_K_M engram_Q8 | 30-50 tok/s |
+| 24 GB VRAM + 32 GB RAM | Q5_K_M engram_Q8 | 45-70 tok/s |
+| 32 GB+ VRAM + 64 GB RAM | Q6_K | 50-80 tok/s |
+| Solo CPU, 64 GB+ RAM | IQ4_XS o Q4_K_M | 8-15 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: IQ4_XS 31,2 GB, Q4_K_M 36,1 GB, Q5_K_M 41,0 GB, Q6_K 51,3 GB, Q8_0 60,0 GB (tamanos de fichero; la VRAM necesaria depende de si se descargan capas a CPU).
-- Configuraciones recomendadas por la model card: 8 GB VRAM + 32 GB RAM (IQ4_XS, 15-25 tok/s), 12 GB + 32 GB (IQ4_XS, 20-35 tok/s), 16 GB + 32 GB (Q4_K_M, 30-50 tok/s), 24 GB + 32 GB (Q5_K_M, 45-70 tok/s), 32 GB+ VRAM + 64 GB RAM (Q6_K, 50-80 tok/s).
-- Solo CPU con 64 GB o mas de RAM: IQ4_XS o Q4_K_M a 8-15 tok/s.
-- GPU recomendadas: no se especifican modelos concretos; las configuraciones de 24-32 GB de VRAM encajan con tarjetas de gama alta de consumo y profesionales. No se confirma compatibilidad con A100/H100 mas alla de que el tamano lo permite.
-- Cabe en GPU de consumo: si, en tarjetas de 16-24 GB con descarga parcial a RAM; en 8-12 GB solo con IQ4_XS y descarga a RAM.
-- Opciones de despliegue: llama.cpp (con flags `-ctk q8_0 -ctv q8_0` para KV-cache), LM Studio (KV Cache Quantization), y herramientas compatibles con GGUF. Compatibilidad con vLLM o TGI no confirmada.
-- Latencia y throughput: estimaciones de 8-80 tok/s segun hardware, segun la tabla del autor; la decodificacion especulativa anade aproximadamente 1,3x.
+- VRAM estimada: desde 8 GB con IQ4_XS (31,2 GB de fichero, con descarga parcial a RAM) hasta 32 GB o más con Q6_K (51,3 GB) o Q8_0 (60 GB).
+- GPU recomendadas: RTX 4090 (24 GB) para Q5_K_M; A100 o H100 para Q8_0 y despliegues con concurrencia; GPUs de 16 GB como RTX 4080 para Q4_K_M.
+- Cabe en GPU de consumo: sí, en RTX 4090 con Q5_K_M y en GPUs de 16 GB con Q4_K_M; en 8-12 GB requiere offload parcial a RAM del sistema.
+- Opciones de despliegue: llama.cpp, LM Studio (con KV Cache Quantization), y cualquier runtime compatible con GGUF y cabezas MTP; no se mencionan vLLM ni TGI en la información disponible.
+- Latencia y throughput: ver tabla de la sección anterior; la decodificación especulativa con `--spec-draft-n-max 2` añade aproximadamente 1,3x de velocidad según el autor.
+- Recomendación del autor: activar siempre KV cache q8_0 (`-ctk q8_0 -ctv q8_0`) para duplicar contexto con pérdida mínima.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia estructural, el propio modelo base (aichatdiy/Qwen4-35B-A3B-uncensored) y la variante engram (Qwen4-35B-A3B-uncensored-engram-GGUF, recomendada por el autor sobre las variantes base) son las alternativas mas directas, pero no se aportan datos de rendimiento para comparar.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-uncensored-GGUF (este) | 56,4B (safetensors) / 35B nominal | No disponible | Apache 2.0 | GGUF | Variantes Q8_0 a IQ4_XS |
-| Qwen4-35B-A3B-uncensored-engram-GGUF | Igual | No disponible | Apache 2.0 | GGUF | Tabla ngram en q8_0; recomendada por el autor |
-| Qwen4-35B-A3B-uncensored (base) | 56,4B (safetensors) | No disponible | Apache 2.0 | Safetensors | Modelo base sin cuantizar |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-uncensored-GGUF | 35B nominales (56,4B reales en safetensors) | 3B | no disponible | Apache 2.0 | GGUF | Variante sin censura con MTP y visión |
+| Qwen4-35B-A3B-uncensored-engram-GGUF | mismos | 3B | no disponible | Apache 2.0 | GGUF | Misma base con tabla n-gram q8_0; recomendada por el autor |
+| Qwen4-35B-A3B-uncensored (base) | 35B nominales | 3B | no disponible | Apache 2.0 | safetensors | Pesos sin cuantizar del que derivan ambas |
+| Otros modelos MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de benchmarks para comparar rendimiento |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la ablacion direccional reduce los rechazos, lo que puede producir contenido inapropiado, ofensivo o inseguro; no es apto para aplicaciones orientadas al publico sin filtros adicionales.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; en modelos modificados mediante ablacion de pesos el riesgo puede aumentar.
-- Discrepancia de parametros: el nombre indica 35B pero los safetensors del modelo base registran 56,4B; verificar antes de dimensionar infraestructura.
-- Contexto e idiomas no documentados: no se especifica la longitud maxima de contexto ni la lista de idiomas soportados.
-- Licencia Apache 2.0 permite uso comercial, pero el caracter uncensored y la falta de documentacion sobre el dataset de entrenamiento trasladan al desplegador la responsabilidad legal y etica del contenido generado.
-- Sin benchmarks: no hay datos de calidad que permitan comparar con alternativas; las cifras de velocidad son estimaciones del autor.
-- La model card esta parcialmente en chino e ingles; no hay documentacion en castellano.
-- El repositorio tiene 0 likes y un pipeline no definido, lo que sugiere una validacion comunitaria limitada.
+- La edición "uncensored" por ablación direccional elimina rechazos de forma deliberada; el modelo puede generar contenido dañino, ilegal o inseguro sin filtros. No es apto para aplicaciones de cara al público sin capas de moderación adicionales.
+- Riesgo elevado de alucinación y de afirmaciones no verificadas, agravado por la modificación de pesos, que puede degradar la calibración del modelo base.
+- Discrepancia entre el nombre (35B) y el recuento real de parámetros (56,4B); conviene verificar el tamaño efectivo antes de planificar hardware.
+- No se declara la longitud máxima de contexto ni la lista de idiomas soportados; el rendimiento multilingüe es incierto.
+- La licencia Apache 2.0 permite uso comercial, pero la naturaleza sin censura traslada al desplegador toda la responsabilidad legal y de cumplimiento.
+- El repositorio ocupa 360,8 GB; la descarga de cuantizaciones individuales va de 31,2 GB (IQ4_XS) a 60 GB (Q8_0).
+- El autor recomienda la familia engram_Q8 sobre las variantes base de este repositorio, lo que sugiere que estas últimas pueden tener menor fidelidad en la tabla n-gram.
+- No hay resultados de benchmarks publicados, por lo que la calidad real frente al modelo base no está cuantificada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/aichatdiy/Qwen4-35B-A3B-uncensored-GGUF
-- Modelo base: https://huggingface.co/aichatdiy/Qwen4-35B-A3B-uncensored
-- Variante engram (recomendada por el autor): https://huggingface.co/aichatdiy/Qwen4-35B-A3B-uncensored-engram-GGUF
+- Modelo base (sin cuantizar): https://huggingface.co/aichatdiy/Qwen4-35B-A3B-uncensored
+- Familia engram_Q8: https://huggingface.co/aichatdiy/Qwen4-35B-A3B-uncensored-engram-GGUF
+- llama.cpp (motor de inferencia GGUF): no disponible en la información proporcionada
+- Paper o blog del modelo base: no disponible en la información proporcionada

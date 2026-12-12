@@ -2,48 +2,38 @@
 
 ## Resumen
 
-`distribution_detection_a2_qclip001_20step_n16_122970` es un repositorio de checkpoints de entrenamiento publicado por el usuario huaw2 en Hugging Face. No se trata de un modelo listo para inferencia, sino de un artefacto experimental que almacena estados reanudables de un proceso de entrenamiento basado en RLSI-EM (un esquema de expectation-maximization con puntuaciones de fiabilidad derivadas del modelo) sobre el modelo base Qwen3-1.7B-Base. El repositorio contiene estados del actor, estados del dataloader y estados del proceso EM, junto con metricas por paso.
+El repositorio `huaw2/distribution_detection_a2_qclip001_20step_n16_122970`, publicado por el usuario huaw2 en Hugging Face, es un artefacto de gran tamano (175,2 GB) cuyo nombre sugiere un experimento de deteccion de distribuciones ("distribution_detection") con un esquema de cuantizacion o recorte tipo "qclip001", un muestreo o paso de 20 ("20step") y un parametro n16. No se dispone de model card, pipeline declarado, licencia ni idiomas especificados en la informacion proporcionada.
 
-La model card describe un experimento de "confidence training" en el que se calculan dos tipos de fiabilidad: una confianza bruta heredada (media geometrica de probabilidades de tokens procesados sobre la mascara de respuesta) y una fiabilidad A2 definida como `0.5 + (0.5 - 1e-8) * raw_confidence`. Estas puntuaciones se usan como entrada `c` en un proceso EM offline/online, con un rango de aplicacion de q entre `[0.01, 0.99]`. El autor advierte explicitamente de que estas puntuaciones no son probabilidades calibradas de correccion de respuesta.
+Por el identificador y el volumen del repositorio, todo apunta a un checkpoint de investigacion (posiblemente pesos de un modelo de difusion o de un detector entrenado con tecnicas de cuantizacion/recorte de distribucion), pero no hay metadatos que confirmen arquitectura, parametros ni proposito. La ausencia de descargas y likes indica que es un repositorio recien creado y sin validacion comunitaria.
 
-La relevancia de este repositorio es limitada para el publico general: no contiene prompts, respuestas generadas ni el parquet de entrenamiento, y no se ofrece pipeline, licencia ni idiomas declarados. Es util principalmente para quien quiera reproducir o reanudar exactamente este experimento concreto, respetando los metadatos de A2, q-clip e iteraciones online, y el mismo tamano de mundo distribuido.
+Dado que no se ha publicado documentacion tecnica asociada, esta ficha se limita a reflejar los datos verificables del repositorio y marca explicitamente como "no disponible" todo aquello que no puede confirmarse. Cualquier uso en produccion requeriria inspeccionar los ficheros de pesos y el codigo de entrenamiento incluidos en el repo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base citado es Qwen3-1.7B-Base) |
-| Parametros totales | no disponible (modelo base citado: 1.7B) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el nombre sugiere un esquema "qclip001", sin confirmar) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio almacena checkpoints reanudables: estado del actor, `data.pt` y `rlsi_em_state.json`) |
+| Formato de pesos | no disponible (repo de 175,2 GB; formato de fichero sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura del modelo en si; la model card unicamente referencia Qwen3-1.7B-Base como base del experimento. Lo que si describe es el procedimiento de entrenamiento: un esquema RLSI-EM en el que cada respuesta recibe una puntuacion de fiabilidad derivada del modelo. La confianza bruta heredada se calcula como la media geometrica de las probabilidades de los tokens procesados sobre la mascara de respuesta, y la fiabilidad A2 se obtiene mediante la transformacion `0.5 + (0.5 - 1e-8) * raw_confidence`. Esa fiabilidad A2 es la entrada `c` del proceso EM offline/online.
+No se ha publicado informacion sobre la arquitectura del modelo, el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o similares. El identificador del repositorio incluye terminos que podrian referirse a un pipeline de cuantizacion con recorte de distribucion ("qclip001"), un numero de pasos de muestreo ("20step") y un parametro "n16", pero no hay documentacion que permita confirmar su significado ni como afectan al entrenamiento o a la inferencia.
 
-El experimento se ejecuta con un clip de q de 0.01 y un rango de aplicacion de q de `[0.01, 0.99]`, separado del epsilon numerico de `1e-8`. Se almacenan metricas por paso en dos ficheros JSONL: uno de confianza (con paso global, ID estable de prompt, indice de respuesta, `c_ij` heredado y `a2_c_ij`) y otro de q (con una fila por paso global keyed por prompt/respuesta, incluyendo q final y posterior `gamma_ij`, no una fila por actualizacion interna). Los checkpoints reanudables se guardan en `checkpoints/global_step_N/` e incluyen estado del actor, estado del dataloader y estado del prompt RLSI-EM. El autor indica que este experimento usa una ejecucion nueva y no debe reanudar un checkpoint heredado porque la semantica de fiabilidad y q ha cambiado; una reanudacion aprobada de la misma ejecucion debe conservar los metadatos coincidentes de A2, q-clip e iteraciones online, y el mismo tamano de mundo distribuido.
+El tamano del repositorio (175,2 GB) es coherente con pesos en precision alta de un modelo de gran tamano o con un conjunto de checkpoints intermedios, pero sin model card ni ficheros de configuracion accesibles en la informacion proporcionada no es posible determinar la arquitectura subyacente (transformer, MoE, SSM o hibrida).
 
 ## Capacidades
 
-- No se documentan capacidades de inferencia en la informacion disponible; el repositorio es un artefacto de entrenamiento, no un modelo desplegable.
-- El contenido almacenado son checkpoints reanudables y metricas por paso, no prompts ni respuestas generadas.
-- No se declara soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se declaran capacidades multilingues ni idiomas soportados.
-- No se declaran modos especiales (thinking mode, vision, audio) en la informacion disponible.
-- La unica funcionalidad descrita es la produccion de puntuaciones de fiabilidad (`c_ij` heredado y `a2_c_ij`) y de parametros q/posterior `gamma_ij` por paso global.
+No se dispone de informacion verificable sobre las capacidades del modelo. No consta que soporte generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes, capacidades multilingues ni modos especiales como thinking. Cualquier afirmacion al respecto seria especulativa y no se incluye en esta ficha.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de calibracion: el repositorio permite reanudar exactamente la ejecucion RLSI-EM con los mismos metadatos de A2, q-clip e iteraciones online, util para validar resultados de investigacion sobre fiabilidad derivada del modelo.
-- Analisis de la evolucion de la confianza: los JSONL de confianza permiten estudiar como varia `c_ij` y `a2_c_ij` por prompt y respuesta a lo largo de los pasos globales.
-- Inspeccion del posterior EM: el JSONL de q permite examinar la q final y `gamma_ij` por paso global para diagnosticar la convergencia del proceso EM.
-- Auditoria de semantica de reanudacion: sirve como referencia para verificar que una reanudacion conserva el mismo tamano de mundo distribuido y los metadatos requeridos.
-- Desarrollo de pipelines de entrenamiento distribuido: el estado del dataloader (`data.pt`) y el estado del actor facilitan probar mecanismos de checkpoint y reanudacion en entornos multi-nodo.
-- Investigacion sobre puntuaciones de fiabilidad no calibradas: util para comparar la confianza bruta heredada con la transformacion A2 en tareas de deteccion de distribucion, tal como sugiere el nombre del repositorio.
+No es posible enumerar casos de uso concretos y realistas sin conocer la tarea, la arquitectura y las capacidades del modelo. El identificador sugiere un posible uso en deteccion o analisis de distribuciones, pero no hay evidencia documental que lo respalde. Se recomienda inspeccionar los ficheros del repositorio (configuracion, tokenizer, scripts de entrenamiento) antes de plantear cualquier aplicacion.
 
 ## Benchmarks y rendimiento
 
@@ -51,29 +41,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio no incluye pesos desplegables ni instrucciones de inferencia.
+- VRAM estimada para inferencia: no disponible.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el artefacto es un conjunto de checkpoints de entrenamiento.
-- Latencia y throughput: no disponible.
-- Requisito operativo documentado: para reanudar, debe mantenerse el mismo tamano de mundo distribuido que en la ejecucion original.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el numero de parametros y el formato de pesos.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende de la arquitectura y del formato de los pesos, que no constan.
+- Latencia y throughput estimados: no disponible.
+
+El unico dato objetivo es el tamano del repositorio (175,2 GB), que sugiere que la carga completa de los pesos requeriria al menos esa cantidad de almacenamiento y, en funcion del formato, una VRAM considerable o estrategias de offloading.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la informacion proporcionada, ya que este repositorio no es un modelo de inferencia sino un artefacto de checkpoints de un experimento RLSI-EM sobre Qwen3-1.7B-Base.
+No disponible. Al no conocerse la categoria, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene prompts, respuestas generadas ni el parquet de entrenamiento, por lo que no es util para evaluacion directa del modelo.
-- Las puntuaciones de fiabilidad (`c_ij` y `a2_c_ij`) son derivadas del modelo y no probabilidades calibradas de correccion de respuesta; no deben interpretarse como tal en produccion.
-- No se puede reanudar un checkpoint heredado: la semantica de fiabilidad y q ha cambiado en este experimento.
-- Una reanudacion solo es valida si se conservan los metadatos coincidentes de A2, q-clip e iteraciones online y el mismo tamano de mundo distribuido.
-- No se declara licencia, lo que impide determinar las restricciones de uso comercial.
-- No se declaran idiomas soportados ni sesgos conocidos.
-- Riesgo de alucinacion: no evaluable con la informacion disponible, al no existir pesos de inferencia ni evaluaciones publicadas.
-- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado, lo que sugiere que no ha sido validado por la comunidad.
+- Ausencia total de model card: no hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones.
+- Riesgo de alucinacion y comportamiento no caracterizado: sin benchmarks ni evaluaciones publicadas no puede estimarse la fiabilidad.
+- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; debe contactarse con el autor o revisar los ficheros del repositorio.
+- Idiomas no declarados: se desconoce el soporte multilingue real.
+- Repositorio sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
+- Fecha de creacion futura (2026-11-11) en los metadatos: conviene verificar la integridad y procedencia del repositorio antes de su uso.
+- El nombre del repositorio sugiere un experimento de investigacion, no un modelo listo para produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/huaw2/distribution_detection_a2_qclip001_20step_n16_122970
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.

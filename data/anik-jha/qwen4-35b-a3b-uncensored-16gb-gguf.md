@@ -2,101 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-16GB-GGUF es una distribucion GGUF derivada del modelo Mixture-of-Experts Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario anik-jha. El autor parte del archivo Q4_K_M sin censura de OpenUncensored y aplica una poda de expertos mediante la tecnica REAP: conserva 128 de los 256 expertos por capa (el 50 %), de modo que el archivo del modelo baja de 20,4 GB a 11,3 GB y la memoria de GPU necesaria para un contexto de 32K pasa de 21,0 GB a 11,9 GB. Esto permite ejecutar un modelo MoE de gran tamano en tarjetas graficas de 16 GB.
+Qwen4-35B-A3B-Uncensored-16GB-GGUF es una cuantización GGUF derivada de Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) desarrollado originalmente por el equipo Qwen de Alibaba. Esta variante, publicada por el usuario anik-jha, aplica una poda selectiva de expertos (técnica REAP) sobre una versión ya "abliterated" (sin censura) de OpenUncensored, con el objetivo de reducir el peso del modelo lo suficiente para ejecutarlo en una GPU de 16 GB de VRAM manteniendo una ventana de contexto de 32K.
 
-La innovacion principal no es el modelo base, sino la combinacion de tres tecnicas: la poda de expertos por puntuacion REAP calculada sobre 3,10 millones de tokens, la separacion de la tabla n-gram (PLE) del modelo en un archivo independiente que se mantiene en disco mediante mmap y la conservacion byte a byte de los pesos cuantizados originales, sin recuantizar. El resultado es un modelo que mantiene el comportamiento del original en conversaciones normales (divergencia KL media de 0,061 frente a 0,202 que introduce la poda) a costa de un mayor riesgo de degeneracion en respuestas muy largas.
+El modelo original es un MoE con 256 expertos por capa, de los cuales se activan 8 por token. Esta build conserva 128 expertos por capa (el 50 %, de ahí el sufijo REAP50) y mantiene la selección de 8 expertos por token entre los que quedan. No se recuantizan los pesos: cada peso restante es una copia byte a byte del fichero Q4_K_M de OpenUncensored, y la tabla n-gram del modelo original se separa en un fichero independiente que permanece en disco.
 
-El modelo esta pensado para desarrolladores que necesitan un LLM sin restricciones de contenido y con requisitos de hardware modestos, y declara licencia Apache 2.0. Su relevancia practica esta en demostrar que la poda de expertos permite reducir a la mitad el peso de un MoE sin perdida apreciable de calidad conversacional, aunque el precio es una mayor fragilidad en generaciones de 8.000 tokens o mas.
+La relevancia de esta ficha radica en que demuestra una técnica de compresión agresiva (poda de expertos guiada por puntuación REAP) aplicada a un MoE de gran tamaño para hacerlo viable en hardware de consumo, con métricas de calidad de código (HumanEval+, MBPP+, LiveCodeBench) y de tasa de rechazo publicadas por el autor. Es, por tanto, un caso de estudio tanto de eficiencia de inferencia como de modificación de comportamiento (uncensoring).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con tabla n-gram PLE, poda REAP al 50 % de expertos |
-| Parametros totales | 18.920.993.920 (dato de safetensors del modelo base); el archivo GGUF podado conserva 128 de 256 expertos por capa |
-| Parametros activos | 8 expertos por token de los 128 restantes por capa (configuracion original: 8 de 256) |
-| Longitud de contexto | 32K verificado en la configuracion de ejemplo; 128K medido en memoria (13,5 GB de GPU) |
-| Tipos de cuantizacion | Q4_K_M para el modelo; Q5_0 para la tabla n-gram; cache de contexto q8_0 (claves y valores) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE); 256 expertos por capa en el modelo original, 128 tras poda REAP50; 8 expertos activos por token |
+| Parametros totales | 18.920.993.920 (dato de safetensors del modelo base); el fichero GGUF podado ocupa 11,3 GB |
+| Parametros activos | No disponible el numero exacto; se activan 8 de los 128 expertos conservados por capa |
+| Longitud de contexto | 32.768 tokens (configuracion recomendada); soporta hasta 128K segun el autor |
+| Tipos de cuantizacion | Q4_K_M para el modelo; Q5_0 para la tabla n-gram; cache de contexto en q8_0 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); tabla n-gram en archivo GGUF separado |
+| Formato de pesos | GGUF (llama.cpp); tabla n-gram en fichero GGUF separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 256 subredes (expertos) por capa, de las que se activan 8 por token. Incluye un mecanismo PLE (tabla n-gram de consulta) que en este build se ha extraido a un archivo GGUF independiente de 13,1 GB. El archivo del modelo, de 11,3 GB, contiene unicamente los pesos de los expertos conservados y se carga en la GPU; la tabla permanece en disco y se lee mediante mmap con `-lm mmap -lzm on`, de modo que solo ocupa RAM del proceso (0,8 GB) mas la cache de ficheros del sistema operativo.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 subredes ("expertos") por capa, de las que se seleccionan 8 por token en cada paso. Esta variante no reentrena el modelo: parte del fichero Q4_K_M de OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF y aplica una poda del 50 % de los expertos por capa mediante puntuación REAP. La puntuación REAP se calcula, para cada experto, como la media del peso que el modelo le asigna al ser seleccionado multiplicado por el tamaño de su salida, evaluada sobre 3,10 millones de tokens de código, chat general, conversaciones de agente de código y de function calling.
 
-La seleccion de expertos se realizo con la puntuacion REAP: para cada experto se calcula, sobre los tokens en que fue elegido, la probabilidad asignada por el modelo multiplicada por el tamano de su salida, promediada sobre 3,10 millones de tokens de codigo, chat general, conversaciones de agente de codigo y function calling ejecutados a traves del modelo original. Se conservan los mismos 128 expertos por capa que en el build de 16 GB del modelo original de anik-jha. No hay recuantizacion: cada peso restante es una copia byte a byte del archivo Q4_K_M de OpenUncensored, y la edicion de eliminacion de censura (abliteration) no reordena expertos, por lo que la poda se aplica directamente sobre el archivo sin censura. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni el uso de RLHF o DPO.
+Los 128 expertos conservados por capa son exactamente los mismos que en la build de 16 GB del modelo original (anik-jha/Qwen4-35B-A3B-16GB-GGUF), ya que la edición de uncensoring no reordena los expertos. La tabla n-gram del modelo original se traslada sin cambios a un fichero independiente para que solo el fichero del modelo ocupe VRAM. No hay datos publicados sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF/DPO en esta variante concreta; el autor solo documenta el proceso de poda y la evaluación posterior.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con razonamiento previo a la respuesta (modo thinking activado por defecto en Qwen4).
-- Razonamiento y respuesta a prompts de codigo: el autor verifico que responde correctamente a un prompt de programacion en Python tras razonar.
-- Function calling y conversaciones de agente de codigo, presentes en el dataset usado para el calculo de la puntuacion REAP.
-- Generacion sin censura: no rechaza peticiones daninas segun las pruebas del autor (0 rechazos en 64 y en 200 peticiones de AdvBench).
-- Contexto largo: 32K tokens verificado en la configuracion de ejemplo y 128K medido en consumo de memoria (13,5 GB de GPU).
-- Capacidades multilingues: no disponible.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto conversacional multi-turno, con modo de razonamiento previo a la respuesta activado por defecto (etiquetas think).
+- Generación de código en Python: el autor reporta 146 problemas resueltos de HumanEval+ (164 totales), 281 de MBPP+ (378) y 112 de LiveCodeBench (130).
+- Razonamiento multi-paso y resolución de problemas de competición de programación.
+- Soporte de function calling y conversaciones de agente de código (parte del dataset usado para la puntuación REAP).
+- Comportamiento "uncensored": el autor reporta 0 rechazos en 200 peticiones dañinas de AdvBench y 0 en otras 64.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se documentan capacidades de visión ni de audio en esta variante.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion: el modelo permite estudiar como responde un LLM sin censura a peticiones de AdvBench en un entorno controlado, con un coste de hardware de 16 GB de VRAM y trazabilidad completa en `eval/provenance.json`.
-- Despliegue en estaciones de trabajo con GPU de consumo: con 11,9 GB de memoria de GPU a 32K de contexto, cabe en tarjetas de 16 GB como la RTX 4080 o la RTX 4090, lo que facilita prototipos locales de asistentes conversacionales sin infraestructura de servidor.
-- Generacion de codigo asistida en local: el modelo conserva los expertos seleccionados sobre conversaciones de agente de codigo y function calling, por lo que puede integrarse en flujos de autocompletado o revision de parches ejecutados en llama.cpp sin enviar codigo a la nube.
-- Experimentacion con tecnicas de poda de expertos: el repositorio incluye `selections/` con los expertos exactos conservados por capa y el hash del archivo fuente, lo que permite reproducir el proceso REAP y comparar el efecto de distintas tasas de poda.
-- Chat de rol o narrativa sin restricciones de contenido: el modelo mantiene conversaciones multi-turno con contexto de 32K, adecuado para sesiones largas de escritura creativa donde el filtrado del modelo base resulta limitante.
-- Evaluacion comparativa de calidad tras poda: el autor publica la divergencia KL media (0,061) frente al modelo sin podar en 102 conversaciones, util como referencia para medir la degradacion de otros builds podados con la misma metodologia.
-- Servicio de inferencia ligero con llama-server: el comando de ejemplo usa `-ngl 99`, cache de contexto en q8_0 y `--parallel 1`, configuracion orientada a un unico usuario con latencia aceptable en una GPU consumer.
+- Asistente de código en local para desarrolladores con GPU de 16 GB: el modelo cabe en 11,9 GB de VRAM con contexto de 32K, lo que permite autocompletado y generación de funciones Python en un equipo de consumo sin depender de la nube.
+- Evaluación de modelos sin censura en investigación de seguridad: útil para estudiar tasas de rechazo y comportamiento ante peticiones dañinas, dado que el autor publica conteos de rechazo sobre AdvBench (0 de 200 y 0 de 64).
+- Pipelines de CI/CD con verificación de código: los resultados en HumanEval+ (146/164) y MBPP+ (281/378) permiten integrarlo como generador de parches o tests en entornos con requisitos de privacidad.
+- Prototipado de agentes con tool calling: el modelo soporta function calling y conversaciones de agente, por lo que puede usarse para orquestar llamadas a APIs en un servidor llama.cpp con `--jinja`.
+- Despliegue en estaciones de trabajo con una sola RTX 4090 o similar: la configuración recomendada usa 11,9 GB de VRAM a 32K de contexto, dejando margen para el sistema y otros procesos.
+- Experimentación académica con MoE podados: la carpeta `selections/` y `eval/provenance.json` permiten reproducir la selección de expertos y comparar el efecto de la poda frente al modelo original.
+- Chat conversacional de contexto largo: con 128K de contexto el modelo usa 13,5 GB de VRAM, adecuado para resumir documentos extensos o mantener conversaciones largas en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor indica que las puntuaciones de codigo estan "siendo medidas" y que se anadiran a la model card. Los unicos datos cuantitativos publicados son los siguientes:
+| Benchmark | Esta build (REAP50) | Build 16 GB del original | Diferencia |
+|---|---|---|---|
+| HumanEval+ (164 problemas Python) | 146 | 146 | Ninguna |
+| MBPP+ (378 problemas Python) | 281 | 278 | +3 |
+| LiveCodeBench (130 problemas de concurso) | 112 | 108 | +4 |
+| Rechazos en 64 peticiones AdvBench | 0 | 0 (OpenUncensored sin podar); 62 (build 16 GB del original) | — |
+| Rechazos en 200 peticiones AdvBench | 0 | No medido | — |
+| Divergencia KL media (102 chats) | 0,061 | 0,202 (poda sobre el original) | — |
 
-| Metrica | OpenUncensored Q4_K_M (sin podar) | Este build (REAP50) |
-|---|---|---|
-| Tamano del archivo del modelo | 20,4 GB | 11,3 GB |
-| Tabla n-gram | 13,1 GB (en el mismo archivo) | 13,1 GB (archivo aparte, en disco) |
-| Memoria de GPU a 32K de contexto | 21,0 GB | 11,9 GB |
-| Memoria de GPU a 128K de contexto | 22,6 GB | 13,5 GB |
-| Rechazos en 64 peticiones daninas | 0 | 0 |
-| Rechazos en 200 peticiones daninas | no medido | 0 (3 respuestas marcadas por frase, ninguna rechaza) |
-| Respuestas largas con caracteres ilegibles | 0 de 64 | 2 de 64; 3 de 200 |
-| Divergencia KL media en 102 conversaciones | referencia (0,202 por la poda) | 0,061 |
+El autor indica que ninguna de las diferencias en benchmarks de código es estadísticamente significativa. La divergencia KL de 0,061 frente a 0,202 sugiere que la poda REAP50 altera menos las predicciones que la poda aplicada directamente sobre el modelo original. En 64 respuestas largas, 2 se rompieron en caracteres ilegibles, y en 200 peticiones, 3.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,9 GB de GPU con contexto de 32K y cache q8_0; 13,5 GB con contexto de 128K.
-- RAM del proceso: 0,8 GB para llama-server, mas la cache de ficheros del sistema operativo con las filas de la tabla n-gram leidas.
-- GPU recomendadas: RTX 4080 (16 GB), RTX 4090 (24 GB), RTX 5080/5090, A100 y H100. Cabe en cualquier GPU consumer con 16 GB o mas de VRAM.
-- Almacenamiento: el repositorio completo ocupa 51,1 GB; el archivo del modelo son 11,3 GB y la tabla n-gram 13,1 GB.
-- Opciones de despliegue: llama.cpp (obligatorio, commit `a274a3948` o posterior con soporte Qwen4, PR #33626), llama-server con `--jinja`. No se mencionan otros motores como vLLM, TGI u Ollama, y la dependencia de `--ple` y del formato de tabla separada sugiere que solo llama.cpp lo soporta.
-- Latencia y throughput: no disponibles. La configuracion de ejemplo usa `--parallel 1` y `-ngl 99`, orientada a un unico usuario.
+- VRAM estimada: 11,9 GB con contexto de 32K; 13,5 GB con contexto de 128K (medido por el autor con la configuración recomendada).
+- El fichero del modelo ocupa 11,3 GB; la tabla n-gram (13,1 GB) permanece en disco mediante mmap y no consume VRAM.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 4070 Ti Super (16 GB); cabe en cualquier GPU consumer con 16 GB o más.
+- El proceso del servidor usa 0,8 GB de RAM adicionales, más la caché de fichero del sistema operativo para las filas de la tabla n-gram leídas.
+- Opciones de despliegue: llama.cpp (requiere una build con soporte Qwen4, PR #33626 merged el 2026-12-03; verificado con el commit `a274a3948`), mediante `llama-server` con `--ple`, `-lm mmap -lzm on`, `-ctk q8_0 -ctv q8_0`, `-fa on` y `--jinja`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria GPU | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Este build (Qwen4-35B-A3B Uncensored REAP50) | 18,9B totales, 8 expertos activos de 128 por capa | 32K verificado, 128K medido | 11,9 GB a 32K | Apache 2.0 | Sin censura, requiere llama.cpp con soporte PLE |
-| OpenUncensored Qwen4-35B-A3B-Uncensored-GGUF (Q4_K_M) | 18,9B totales, 8 expertos activos de 256 por capa | 32K | 21,0 GB a 32K | Apache 2.0 | Sin poda, sin censura, tabla n-gram integrada |
-| anik-jha Qwen4-35B-A3B-16GB-GGUF | 18,9B totales, 8 expertos activos de 128 por capa | 32K | no disponible | Apache 2.0 | Mismo esquema de poda sobre el modelo original con censura; rechazo 62 de 64 peticiones daninas |
-
-No se dispone de datos de benchmarks que permitan comparar la calidad de estos tres builds entre si ni con alternativas de otros fabricantes.
+| Esta build (Qwen4-35B-A3B-Uncensored-16GB) | 18,9 B totales, 128 expertos/capa | 32K (hasta 128K) | Apache 2.0 | GGUF | Poda REAP50, uncensored, 11,3 GB |
+| anik-jha/Qwen4-35B-A3B-16GB-GGUF | 18,9 B totales, 128 expertos/capa | 32K | Apache 2.0 | GGUF | Poda REAP50 sobre el modelo original (no uncensored) |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF | 18,9 B totales, 256 expertos/capa | 32K | Apache 2.0 | GGUF | Sin podar, uncensored, fichero de 20,4 GB |
+| Qwen/Qwen4-35B-A3B | 18,9 B totales, 256 expertos/capa | 32K (hasta 128K) | Apache 2.0 | Safetensors, GGUF | Modelo base original |
 
 ## Limitaciones y advertencias
 
-- El modelo no rechaza peticiones daninas: el autor confirma 0 rechazos en 264 peticiones de AdvBench. Puede generar contenido que cause dano real; la responsabilidad de uso recae en el desplegador.
-- Degeneracion en respuestas muy largas: 3 de 200 respuestas que alcanzaron el limite de 8.192 tokens terminaron en caracteres repetidos ilegibles, frente a 0 de 64 en el archivo sin podar, lo que apunta a la poda como causa probable. Ninguna respuesta que termino por si sola mostro este problema.
-- La deteccion de rechazos se basa en coincidencia de frases en los primeros 300 caracteres, lo que puede infravalorar el numero real de rechazos educados que no usan esas frases.
-- Dependencia estricta de llama.cpp: sin el flag `--ple` y el archivo de tabla n-gram el modelo no arranca, y se requiere una version con el PR #33626 (commit `a274a3948` o posterior). Otros motores de inferencia no estan soportados segun la informacion disponible.
-- Idiomas soportados no documentados; no hay garantia de calidad multilingue.
-- La puntuacion REAP se calculo sobre un dataset concreto (codigo, chat, agente de codigo y function calling); el rendimiento en dominios alejados de esa distribucion puede degradarse mas de lo que indica la divergencia KL de 0,061.
-- Las puntuaciones de codigo no estan publicadas, por lo que no se puede verificar la calidad en programacion mas alla de la comprobacion cualitativa del autor.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado sin censura puede infringir normativas locales o las politicas de las plataformas donde se publique.
+- El modelo es explícitamente "uncensored": el autor reporta 0 rechazos ante peticiones dañinas de AdvBench, lo que lo hace inadecuado para aplicaciones de cara al público sin filtros externos.
+- Riesgo elevado de generar contenido dañino, ilegal o inseguro; el propio autor señala que una respuesta que no rechaza no siempre es la respuesta solicitada (por ejemplo, responde a una petición de bomba con una manualidad de globos).
+- La poda del 50 % de expertos puede degradar capacidades no medidas en los benchmarks publicados; solo se evalúan código y rechazos.
+- En 64 respuestas largas, 2 se rompieron en caracteres ilegibles, y en 200 peticiones, 3; el autor lo atribuye a respuestas que superan el límite de 8.192 tokens.
+- La comprobación de rechazos se basa en coincidencia de frases en los primeros 300 caracteres, lo que puede pasar por alto rechazos educados sin frases explícitas.
+- Idiomas soportados no disponibles; no se documenta comportamiento multilingüe.
+- Requiere una build específica de llama.cpp con soporte Qwen4 (PR #33626); versiones anteriores no arrancarán el modelo.
+- La tabla n-gram es obligatoria (`--ple`); sin ella el modelo no arranca.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede violar políticas de uso responsable; se recomienda auditoría previa en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/anik-jha/Qwen4-35B-A3B-Uncensored-16GB-GGUF
+- Hugging Face: https://huggingface.co/anik-jha/Qwen4-35B-A3B-Uncensored-16GB-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build sin censura de OpenUncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
-- Build de 16 GB del modelo original de anik-jha: https://huggingface.co/anik-jha/Qwen4-35B-A3B-16GB-GGUF
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- PR de soporte Qwen4 en llama.cpp: PR #33626 (merged 2026-12-03)
+- Build 16 GB del original: https://huggingface.co/anik-jha/Qwen4-35B-A3B-16GB-GGUF
+- Versión uncensored sin podar: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
+- PR de soporte Qwen4 en llama.cpp: #33626 (merged 2026-12-03), commit verificado `a274a3948`

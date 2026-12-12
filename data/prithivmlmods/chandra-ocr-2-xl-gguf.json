@@ -5,7 +5,7 @@
   "author": "prithivMLmods",
   "url": "https://huggingface.co/prithivMLmods/chandra-ocr-2-XL-GGUF",
   "created_at": "2026-12-11T12:55:27.000Z",
-  "updated_at": "2026-12-11T15:36:42.000Z",
+  "updated_at": "2026-12-11T15:50:48.000Z",
   "license": "openrail",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -39,7 +39,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 684,
   "trending_score": 0,
   "parameters": 4326350848,
   "parameters_human": "4.33B",

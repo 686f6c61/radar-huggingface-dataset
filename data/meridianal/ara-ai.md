@@ -2,98 +2,114 @@
 
 ## Resumen
 
-Ara.AI es un modelo de aprendizaje automático para predicción de retornos bursátiles desarrollado por MeridianAlgo, una iniciativa de investigación cuantitativa. El repositorio aloja dos generaciones de modelos: la versión actual (v8) es un ensemble de tres regresores de gradiente boosting que ordena acciones por su retorno esperado relativo a la media del universo, mientras que la v7 (un transformer con arquitectura Mamba-2 + MoE) queda congelada con fines de reproducibilidad. El problema que resuelve es la selección de valores para estrategias long/short neutrales al mercado, un área donde los modelos lineales o de boosting suelen superar a las redes profundas por su robustez con datos tabulares ruidosos.
+Ara.AI v8 es un modelo de ranking bursátil cross-seccional desarrollado por meridianal (MeridianAlgo), publicado en Hugging Face bajo licencia MIT. No es un modelo de lenguaje: es un conjunto de tres `HistGradientBoostingRegressor` de scikit-learn, promediados, que predicen el retorno del día siguiente de cada acción **relativo a la media del universo** ese mismo día, no el retorno absoluto. La salida es una puntuación de ranking pensada para construir carteras dollar-neutral long/short (largos en las mejores puntuaciones, cortos en las peores).
 
-La relevancia actual radica en su enfoque honesto y transparente: los autores publican métricas de walk-forward, reconocen que el edge medido es pequeño (IC diario medio de +0.0205, t-statístico de 2.26) y advierten explícitamente de las limitaciones de costes, supervivencia y significancia estadística. El modelo no es un LLM ni procesa lenguaje; es un sistema de ML clásico sobre características numéricas diarias de mercado. El repositorio pesa 48.9 GB, pero eso incluye los checkpoints v7 en PyTorch; el modelo v8 es un archivo joblib de tamaño reducido.
+El modelo opera sobre un universo de 99 símbolos de gran capitalización, con una mediana de 70 nombres negociables por día, y utiliza aproximadamente 40 características diarias invariantes de escala por par (símbolo, fecha): retornos multi-horizonte, volatilidad realizada, shocks normalizados por volatilidad, distancias a medias móviles, estructura intradía, ATR, RSI de Wilder, z-scores de volumen, distancias a máximos de 52 semanas y variables de calendario. Ocho de ellas se incluyen además como percentiles cross-seccionales dentro del día.
 
-## Especificaciones técnicas
+La relevancia actual del modelo es metodológica: el autor documenta de forma explícita y poco habitual las métricas de validación walk-forward, reconoce que la ventaja medida es pequeña (IC de rango medio +0,0208, Sharpe long/short pre-coste de +1,24) y advierte que no sobreviviría a los costes de transacción en una cartera de cinco nombres por lado. La versión v7, basada en transformers y congelada, se conserva solo por reproducibilidad y el propio autor confirma que no tenía ventaja predictiva.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de 3 HistGradientBoostingRegressor (sklearn) promediados |
-| Parametros totales | No disponible (modelo basado en árboles, sin parámetros de red neuronal) |
+| Arquitectura | Gradient boosting de árboles (`HistGradientBoostingRegressor` × 3 semillas, promediadas); 400 iteraciones, 15 hojas, lr 0,03, L2 1,0, `max_features` 0,7, sin early stopping |
+| Parametros totales | No disponible (modelo de árboles; no aplica recuento de parámetros en el sentido de redes neuronales) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es modelo de lenguaje) |
-| Tipos de cuantizacion | No aplica (modelo sklearn, no requiere cuantización) |
-| Idiomas soportados | No disponible (modelo numérico, no procesa texto) |
+| Longitud de contexto | No disponible (no es un modelo de contexto; entrada fija de ~40 características diarias por símbolo y fecha) |
+| Tipos de cuantizacion | No disponible; el ONNX se ejecuta en fp16 sobre NPU Hexagon |
+| Idiomas soportados | No disponible (no procesa lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | joblib (v8), PyTorch .pt (v7) |
+| Formato de pesos | `joblib` (pickle de sklearn) y `onnx` (grafo de tensores densos para NPU/ONNX Runtime); los checkpoints v7 son `.pt` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La versión v8 utiliza tres `HistGradientBoostingRegressor` con 400 iteraciones, 15 nodos hoja, tasa de aprendizaje 0.03, regularización L2 de 1.0, `max_features` 0.7 y sin early stopping. Las predicciones de las tres semillas se promedian. Las características son aproximadamente 40 variables diarias por símbolo y fecha, todas invariantes a escala: retornos multi-horizonte, volatilidad realizada, shocks normalizados por volatilidad, distancias a medias móviles, estructura de rango intradía/gap, ATR, RSI de Wilder, z-scores de volumen y distancias a máximos/mínimos de 52 semanas. Ocho de estas características se transforman adicionalmente en percentiles cross-seccionales dentro del día. El target es el retorno forward demediado cross-seccionalmente y winsorizado a 4 desviaciones estándar diarias. El entrenamiento se realiza con walk-forward de ventana expansiva, 4 pliegues entre junio de 2025 y agosto de 2026, reentrenando desde cero antes de cada pliegue con un embargo de 1 día entre entrenamiento y test. El universo son 99 símbolos, con una mediana de 70 nombres negociables por día.
+El modelo v8 es un ensemble de tres regresores de gradient boosting sobre árboles histogramados, entrenados con semillas distintas y promediados en inferencia. Cada árbol tiene 15 nodos hoja, 400 iteraciones, tasa de aprendizaje 0,03, regularización L2 de 1,0 y `max_features` de 0,7, sin parada temprana. La entrada son ~40 características diarias invariantes de escala por (símbolo, fecha) —retornos multi-horizonte, volatilidad realizada, shocks normalizados por volatilidad, distancias a SMA, rango intradía y estructura de gaps, ATR, RSI de Wilder, z-scores de volumen, distancias a 52 semanas y calendario—, de las cuales 8 se añaden como percentiles cross-seccionales dentro del día. El autor elimina deliberadamente cualquier nivel de precio o volumen porque codifican la identidad del símbolo en lugar de señal.
 
-La v7, por el contrario, era un transformer con atención eficiente (GQA + Flash Attention 2) y capas Mamba-2 SSM, pero su evaluación posterior demostró que no tenía edge predictivo (precisión direccional de 50.23% frente a un baseline siempre-al-alza de 51.44%). Por eso se congeló y se sustituyó por el enfoque de boosting.
+El objetivo de entrenamiento es el retorno futuro cross-seccionalmente demeaneado (restada la media del universo del día) y winsorizado a 4 desviaciones típicas diarias. La validación es walk-forward con ventana expansiva, 4 pliegues entre el 2 de junio de 2025 y el 2 de diciembre de 2026, reentrenando desde cero antes de cada pliegue con un embargo de 1 día entre entrenamiento y test, sobre 98 símbolos, mediana de 70 nombres por día y 379 días de test. El ONNX exporta los mismos árboles como cinco operaciones tensoriales densas (Gather, Less, MatMul, Equal, MatMul) sobre índices de bins, con tamaño de lote fijo de 512 filas y metadatos autocontenidos (orden de características, bordes de bins y escala de salida).
 
 ## Capacidades
 
-- Predicción de retorno relativo al promedio del universo para el día siguiente (ranking cross-seccional).
-- Generación de señales para estrategias dollar-neutral long/short (comprar los mejores, vender los peores).
-- Manejo de características numéricas de series temporales financieras (retornos, volatilidad, indicadores técnicos).
-- No tiene capacidades de generación de texto, código, razonamiento, visión, tool calling ni agentes.
-- No es multilingüe; opera exclusivamente sobre datos numéricos.
-- No incluye modo de pensamiento ni procesamiento de audio.
+- Predicción de ranking cross-seccional de retornos a un día para acciones, relativa a la media del universo.
+- Generación de puntuaciones para construir carteras dollar-neutral long/short.
+- Inferencia en CPU vía sklearn/joblib y en NPU Snapdragon vía ONNX Runtime (Hexagon, fp16).
+- Exportación ONNX autocontenida con metadatos de características y bins.
+- Ejecución en lote fijo de 512 filas en la ruta ONNX (requiere padding de entradas menores).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No procesa texto, visión ni audio.
 
 ## Casos de uso
 
-- Construcción de carteras long/short neutrales al mercado: el modelo genera un ranking diario de acciones; el usuario puede tomar las 5 mejores y las 5 peores para una estrategia de reversión a corto plazo.
-- Investigación cuantitativa y backtesting: los investigadores pueden usar el modelo como baseline de ML para comparar con otros enfoques de selección de valores.
-- Validación de hipótesis de eficiencia de mercado: las métricas publicadas (IC, t-statístico, hit rate) permiten evaluar si existe un edge explotable en el universo de 99 grandes capitalizaciones.
-- Educación en ML aplicado a finanzas: el código y los documentos de diseño (docs/ARA_V8.md) sirven como ejemplo de buenas prácticas en walk-forward, embargo temporal y manejo de sesgos de supervivencia.
-- Análisis de señales de corto plazo: el modelo produce una puntuación diaria que puede integrarse en pipelines de análisis cuantitativo, aunque con la advertencia de que es pre-coste y no significativa individualmente.
-- Reproducibilidad de experimentos: los checkpoints v7 congelados permiten replicar los resultados negativos de la generación anterior, útil para entender por qué fallaron los transformers en este dominio.
+- Investigación cuantitativa de señales: usar el modelo como referencia reproducible de un ranking cross-seccional con validación walk-forward documentada, útil para comparar nuevas señales contra una línea base honesta.
+- Prototipado de carteras long/short: puntuar la última sesión y seleccionar los 5 mejores y 5 peores nombres para simular un libro dollar-neutral antes de añadir costes.
+- Despliegue en hardware de bajo consumo: ejecutar el ONNX en una NPU Snapdragon X Elite (unos 8 ms por llamada) para generar rankings diarios en un portátil ARM64 sin GPU.
+- Monitorización de CI de modelos financieros: el repositorio re-mide el IC en cada ejecución diaria y no publica resultados cuando el IC es negativo, lo que sirve como ejemplo de gating de calidad en pipelines.
+- Evaluación de infraestructura de inferencia: comparar la ruta joblib (CPU) con la ruta ONNX (NPU) verificando equivalencia (error máximo 5e-9 en CI, 7e-6 en fp16) para validar exportaciones.
+- Docencia y auditoría de metodología: estudiar el diseño de features invariantes de escala, el demeaneado cross-seccional y el embargo de 1 día como caso práctico de construcción de señales sin fuga de información.
+- No es adecuado para trading automatizado en producción con capital real sin modelar costes, slippage, préstamo de acciones y capacidad.
 
 ## Benchmarks y rendimiento
 
-La model card reporta métricas de walk-forward expandiente sobre 297 días de test (2025-06-02 a 2026-08-06), con 4 pliegues y reentrenamiento completo antes de cada uno. Los resultados son:
+Validación walk-forward con ventana expansiva, 4 pliegues (2025-06-02 a 2026-12-02), 98 símbolos, mediana de 70 nombres por día, 379 días de test, reentrenamiento desde cero por pliegue con embargo de 1 día.
 
 | Metrica | Valor | Referencia |
 |---|---|---|
-| IC diario medio (rank IC) | +0.0205 | 0.0 = sin habilidad |
-| t-statístico del IC | +2.26 | > 2 es el umbral de significancia |
-| Tasa de acierto del IC | 56.6% de los días | 50% = sin habilidad |
-| Spread long/short (top-5 vs bottom-5) | +18.6 pb/día | — |
-| Sharpe anualizado long/short (pre-coste) | +1.58 | — |
-| Baseline de reversión a 1 día | IC +0.0025, −8.4 pb/día | v8 lo supera |
-| Precisión direccional sobre el residual | 51.03% | 50% = sin habilidad |
+| IC de rango medio diario | +0,0208 | 0,0 = sin habilidad |
+| t-estadístico del IC | +2,51 | > 2 es el umbral de significación |
+| Tasa de acierto del IC | 57,0% de los días | 50% = sin habilidad |
+| Spread long/short top-5 vs bottom-5 | +16,3 bp/día | — |
+| Sharpe long/short anualizado, pre-coste | +1,24 | — |
+| Línea base de reversión a 1 día | IC +0,0087, −1,8 bp/día | v8 la supera |
+| Precisión direccional sobre residual | 50,98% | 50% = sin habilidad |
 
-El IC es positivo en los cuatro pliegues, pero el autor advierte que un pliegue (+0.0405) contribuye desproporcionadamente a la media, mientras que los otros tres rondan +0.013 con t < 1 individualmente. Las cifras long/short son pre-coste y no sobrevivirían a comisiones de trading diario con cinco nombres por lado. La v7, en comparación, no mostró edge (precisión direccional de 50.23% en acciones y 48.68% en forex, ambas por debajo del baseline siempre-al-alza).
+El IC es positivo en los cuatro pliegues (+0,016 a +0,033), pero ningún pliegue es significativo por sí solo (t de 0,98 a 1,83); el t agrupado es el que supera el umbral. El spread long/short oscila entre −3 y +30 bp/día entre pliegues y es pre-coste.
+
+Comparación con v7 (entrenado con datos anteriores a 2025-06-01 y evaluado en el año siguiente):
+
+| Modelo v7 | Precision direccional | Baseline siempre-arriba | MAE de retorno | MAE de predicción cero |
+|---|---|---|---|---|
+| Acciones | 50,23% | 51,44% | 0,0127 | 0,0127 |
+| Forex (embargo 1 día) | 48,68% | 52,02% | 0,0031 | 0,0030 |
+
+v7 no tenía ventaja y su magnitud de predicción quedaba exactamente en el suelo de predicción cero. Cualquier cifra superior en documentación antigua procedía de un checkpoint de CI que había entrenado a través de su propia ventana de evaluación.
 
 ## Requisitos de hardware
 
-- El modelo v8 es un archivo joblib con tres árboles de boosting; se ejecuta en CPU sin necesidad de GPU.
-- Requisitos de RAM estimados: menos de 1 GB para cargar el modelo y las características (el archivo joblib no tiene un tamaño publicado, pero el repo completo pesa 48.9 GB debido a los checkpoints v7 en PyTorch).
-- Cualquier máquina con Python y scikit-learn puede ejecutarlo, incluyendo instancias cloud pequeñas o un portátil convencional.
-- Para la v7 (transformer), se requeriría una GPU con al menos 16 GB de VRAM, pero está congelada y no se recomienda su uso.
-- Opciones de despliegue: no aplica vLLM, llama.cpp u Ollama; se integra directamente en scripts Python con `joblib.load()` y `predict()`.
-- Latencia: inferencia en milisegundos para un lote de 70 símbolos, dado el pequeño tamaño del ensemble.
+- VRAM: no aplica; el modelo es de árboles y no requiere GPU para inferencia estándar.
+- CPU: suficiente para la ruta joblib/sklearn; el repositorio de 49 GB incluye datos y checkpoints, pero el modelo en sí es ligero.
+- NPU: Snapdragon X Elite con Hexagon, en fp16, con unos 8 ms por llamada y ranking idéntico a sklearn (Spearman 1,0000000, error máximo 7e-6).
+- GPU: no necesaria; no hay ruta CUDA documentada.
+- Cabe en cualquier portátil consumer; la única dependencia de hardware específica es la NPU para la ruta ONNX acelerada.
+- Despliegue: scikit-learn + joblib en CPU, ONNX Runtime en CPU o NPU; requiere Python nativo ARM64 para la ruta NPU (`requirements-npu.txt`).
+- Lote ONNX fijo de 512 filas; hay que rellenar (padding) entradas menores.
+- Throughput y latencia: ~8 ms por llamada en NPU Hexagon; latencia en CPU no disponible.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables publicados con la misma metodología y transparencia. Se puede comparar con la v7 del mismo autor y con un baseline de reversión a 1 día:
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ara.AI v8 | Gradient boosting cross-seccional | No aplica | No aplica | IC +0,0208, Sharpe pre-coste +1,24 | MIT | Hugging Face + GitHub |
+| Ara.AI v7 (congelado) | Transformer | No disponible | No disponible | Sin ventaja (50,23% direccional vs 51,44% baseline) | MIT | Hugging Face |
+| Alternativas de ranking financiero open source | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | IC diario | Precisión direccional | Observaciones |
-|---|---|---|---|
-| Ara.AI v8 (boosting) | +0.0205 | 51.03% | Edge pequeño, no significativo individualmente |
-| Ara.AI v7 (transformer) | no reportado | 50.23% (acciones) | Sin edge, por debajo del baseline |
-| Baseline 1-day reversal | +0.0025 | — | Referencia simple |
-
-La licencia MIT permite uso comercial, pero las limitaciones estadísticas y de costes hacen que no sea adecuado para trading real sin un análisis adicional.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con acciones de gran capitalización de EE. UU. (99 nombres, mediana de 70 negociables por día); no aplica a forex (el autor encontró fugas de información en datos diarios de FX).
-- Universo reducido: 5 nombres por lado implica pocas apuestas independientes, lo que aumenta la volatilidad del P&L.
-- Solo predice retorno diario close-to-close; no hay horizonte intradía ni multi-día.
-- Las métricas son pre-coste: no se modelan comisiones, slippage, costes de préstamo ni capacidad.
-- Sesgo de supervivencia: la lista de símbolos corresponde a los grandes valores actuales; las empresas excluidas no aparecen en el histórico.
-- El edge medido es pequeño y no estadísticamente robusto: un solo pliegue contribuye la mayor parte del IC medio, y el t-statístico de 2.26 supera el umbral convencional por poco.
-- No es un sistema de trading completo; el autor recomienda uso exclusivo para investigación y educación.
-- No se proporcionan datos de entrenamiento ni el dataset completo; solo el código para construirlos desde una base de datos SQLite.
+- Solo acciones: 22 pares de divisas son una sección transversal demasiado fina para rankear, y las barras diarias de FX filtran información del día siguiente a través del high/low del día t.
+- Universo de 99 nombres: mediana de 70 nombres negociables al día y 5 por lado implican pocas apuestas independientes, por lo que el P&L long/short es mucho más ruidoso que el IC de rango.
+- Solo cierre a cierre diario: sin intradía ni horizontes multi-día.
+- Pre-coste: no modela costes de transacción, slippage, coste de préstamo ni capacidad; el propio autor indica que no sobreviviría a la rotación diaria en una cartera de cinco nombres por lado con comisiones minoristas.
+- Supervivencia: la lista de símbolos son los grandes valores actuales; los nombres retirados de cotización están ausentes del histórico.
+- Ningún pliegue individual es estadísticamente significativo; solo el t agrupado supera el umbral.
+- El modelo no predice la dirección del mercado y no debe compararse con un baseline siempre-arriba.
+- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de sobreajuste y de interpretar erróneamente la escala de las puntuaciones (un score de +0,004 significa "batir la media del universo unos 40 bp mañana", no "subir un 0,4%").
+- Licencia MIT permite uso comercial, pero el autor desaconseja explícitamente tratar el modelo como un sistema de trading.
+- La ruta ONNX exige lote fijo de 512 filas y padding; la ruta NPU requiere Python nativo ARM64.
+- El repositorio pesa 49 GB, lo que puede complicar su descarga y almacenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/meridianal/ARA.AI
+- Hugging Face: https://huggingface.co/meridianal/ARA.AI
 - Repositorio GitHub: https://github.com/MeridianAlgo/AraAI
-- Documento de diseño de v8: https://github.com/MeridianAlgo/AraAI/blob/main/docs/ARA_V8.md
-- Página alternativa en Hugging Face (MeridianAlgo): https://huggingface.co/MeridianAlgo/ARA.AI
+- Notas de diseño v8: https://github.com/MeridianAlgo/AraAI/blob/main/docs/ARA_V8.md
+- Documentación NPU: https://github.com/MeridianAlgo/AraAI/blob/main/docs/NPU.md

@@ -52,8 +52,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "axia-ai/Tvelsis-1-4B-GGUF",
+  "renamed_at": "2026-12-12T06:11:47.983Z",
   "benchmarks": [],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "farefaine",
   "url": "https://huggingface.co/farefaine/qal-base",
   "created_at": "2026-11-13T07:47:53.000Z",
-  "updated_at": "2026-11-23T05:18:07.000Z",
+  "updated_at": "2026-12-11T15:28:11.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

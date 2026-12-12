@@ -2,97 +2,88 @@
 
 ## Resumen
 
-Kaguya-Lora es un LoRA de personaje (character LoRA) para modelos de difusion de la familia Stable Diffusion XL (SDXL), concretamente entrenado sobre el checkpoint comunitario waiIllustriousSDXL v17, un modelo derivado de Illustrious. Lo desarrolla el usuario abbuibuibui y reproduce la identidad visual de Kaguya Shinomiya, personaje del manga y anime Kaguya-sama: Love is War. No es un modelo de lenguaje ni un modelo fundacional: es un adaptador de bajo rango que se aplica sobre un modelo base SDXL para condicionar la generacion de imagenes hacia ese personaje concreto.
+kaguya-Lora es un LoRA de personaje no oficial para **Kaguya Shinomiya**, protagonista del manga y anime *Kaguya-sama: Love is War*. Lo desarrolla el usuario de Hugging Face `abbuibuibui` y está entrenado sobre el modelo base **waiIllustriousSDXL v17**, una variante de SDXL orientada a ilustración anime dentro de la familia Illustrious/NoobAI. El repositorio contiene tres linajes distintos de LoRA (raíz para WAI/Illustrious, `autism_pony/` para AutismMix Pony y `moss/` para MOSS-Image), cada uno con su propio modelo base y prompts incompatibles entre sí.
 
-El repositorio contiene los pesos de siete epocas (E1-E7) del entrenamiento, ademas de una segunda variante alojada en el subdirectorio moss/ orientada a MOSS-Image, que no debe mezclarse con la variante principal ni con sus prompts. La evaluacion comparativa del autor recomienda la epoca E5 con una fuerza de LoRA de 0.8 como configuracion por defecto, al ofrecer el mejor equilibrio entre fidelidad facial y el uniforme escolar de vestido negro.
+El objetivo es capturar la identidad visual del personaje (pelo negro largo, ojos rojos) y dos conjuntos de vestuario etiquetados (`kaguya_school_uniform` y `kaguya_casual`) para su uso en pipelines de generación de imagen con diffusers. El autor publica los pesos de las siete épocas de entrenamiento y recomienda la época **E5** con fuerza **0.8** como configuración por defecto, respaldada por una evaluación comparativa propia de 108 imágenes.
 
-Su relevancia es la habitual en el ecosistema de LoRAs de personaje para generacion de imagenes: permite incorporar un personaje concreto a pipelines de SDXL/Illustrious con un coste de almacenamiento reducido (repo de 3,1 GB que incluye las siete epocas) y con documentacion de evaluacion poco habitual en este tipo de adaptadores, incluyendo matrices de fuerza y comparativas publicas por epoca.
+Es relevante ahora porque los LoRA de personaje sobre SDXL/Illustrious son el mecanismo estándar para personalización barata en flujos de generación de anime, y este repositorio destaca por documentar de forma inusualmente detallada el proceso de selección de época y fuerza, incluyendo matrices de evaluación públicas y hashes de verificación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre UNet y ambos text encoders de SDXL / Illustrious |
-| Parametros totales | no disponible (rango de red dim 32, alpha 16; numero exacto de parametros no publicado) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre UNet y ambos text encoders de SDXL |
+| Parametros totales | no disponible (rango de red dim 32, alpha 16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de difusion de imagenes) |
-| Tipos de cuantizacion | no disponible (pesos en bf16 durante el entrenamiento; no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | en, zh (etiquetas del repositorio; los prompts de ejemplo estan en ingles) |
+| Longitud de contexto | no disponible (modelo de difusion, no de lenguaje) |
+| Tipos de cuantizacion | no disponible; pesos en bf16 durante entrenamiento |
+| Idiomas soportados | en, zh (etiquetas de la model card y del dataset) |
 | Licencia | creativeml-openrail-m |
 | Formato de pesos | safetensors |
+| Modelo base | waiIllustriousSDXL-v17 (`waiIllustriousSDXL_v170`) |
+| Tamano del repositorio | 6,3 GB |
+| Epocas publicadas | E1 a E7 (E5 recomendada) |
+| Resolucion recomendada | 832x1216 |
+| Descargas | 274 |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA de difusion aplicado sobre waiIllustriousSDXL v17 (fichero habitual `waiIllustriousSDXL_v170`), un checkpoint de la familia Illustrious/NoobAI construido sobre SDXL. El adaptador se entrena sobre la UNet y sobre ambos text encoders, con rango de red (network dim) 32 y alpha 16. El entrenamiento uso AdamW de 8 bits, precision bf16 y atencion SDPA. El dataset consta de 42 imagenes: 34 con la etiqueta `kaguya_school_uniform` y 8 con `kaguya_casual`. Se aplicaron 3 repeticiones durante 7 epocas, lo que da un total de 882 pasos. Las leyendas (captions) se generaron con `keep_tokens = 2` y `shuffle_caption = true`. La model card indica que el log guardado no imprime la tasa de aprendizaje, por lo que no se declara.
+Se trata de un adaptador LoRA de rango 32 con alpha 16, aplicado sobre el UNet y los dos text encoders de SDXL. El entrenamiento se realizó con AdamW de 8 bits, precisión bf16 y atención SDPA. El dataset consta de **42 imágenes** (34 con la etiqueta `kaguya_school_uniform` y 8 con `kaguya_casual`), con 3 repeticiones por imagen, 7 épocas y un total de **882 pasos**. Las leyendas se generaron con `keep_tokens = 2` y `shuffle_caption = true`. El registro de entrenamiento no imprime la tasa de aprendizaje, por lo que el autor no la declara.
 
-El repositorio publica exclusivamente los pesos por epoca, no los checkpoints intermedios por paso. La seleccion de la epoca recomendada (E5) se hizo mediante una evaluacion en dos rondas: una primera criba de E1-E7 a fuerza 0.8 sobre un retrato y un cuerpo completo con uniforme escolar (14 imagenes), que descarto E3 (resplandor duro en el retrato) y penalizo E1 (mangas claras en el uniforme) y E7 (anade adornos rojos en el pelo). Solo E1, E5 y E7 pasaron a la matriz de fuerza, que genero 9 escenas a fuerzas 0.4, 0.6, 0.8 y 1.0 (108 imagenes): frontal, tres cuartos, perfil, cuerpo completo escolar, cuerpo completo casual, sentada, calle nocturna, sin palabras de vestimenta y sin trigger. E5 a 0.8 resulto el mejor equilibrio.
+La innovación metodológica destacable no está en la arquitectura sino en el proceso de selección: una primera ronda evaluó E1–E7 a fuerza 0.8 sobre un retrato y un cuerpo completo escolar (14 imágenes), descartando E3 por un resalte de luz duro en el retrato y E1 por mangas claras en el uniforme. Solo E1, E5 y E7 pasaron a una matriz de fuerza que generó 9 escenas a 0.4, 0.6, 0.8 y 1.0 (108 imágenes), cubriendo frontal, tres cuartos, perfil, cuerpo completo escolar, cuerpo completo casual, sentada, calle nocturna, sin palabras de ropa y sin trigger. E5 a 0.8 fue la configuración con mejor equilibrio entre rostro simétrico y uniforme negro.
 
 ## Capacidades
 
-- Generacion de imagenes de un personaje concreto (Kaguya Shinomiya) condicionada por el trigger `kaguya_shinomiya`, con rasgos estables: pelo negro, ojos rojos y pelo largo.
-- Control de vestimenta mediante tokens de outfit: `kaguya_school_uniform` (vestido negro, cuello blanco, cinta roja) y `kaguya_casual` (funciona mejor en planos sentados que en cuerpo completo de pie).
-- Composicion de escenas y angulos: retrato frontal, tres cuartos, perfil, cuerpo completo, plano sentado y escena nocturna en calle con neon.
-- Integracion con ecosistema diffusers y con interfaces de Stable Diffusion (prompts con sintaxis `<lora:nombre:fuerza>`).
-- Ajuste fino de la intensidad del personaje mediante la fuerza del LoRA (0.4-1.0), con comportamiento documentado en cada rango.
-- Soporte de prompts negativos estandar para calidad y anatomia.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es un adaptador de imagen.
+- Generación de imágenes de personaje con identidad consistente de Kaguya Shinomiya mediante el token `kaguya_shinomiya`.
+- Control de vestuario mediante tokens dedicados: `kaguya_school_uniform` (vestido negro, cuello blanco, cinta roja) y `kaguya_casual` (limitado, solo 8 imágenes de entrenamiento).
+- Composición multiángulo: frontal, tres cuartos, perfil, cuerpo completo y planos nocturnos.
+- Integración con prompts de estilo anime típicos de Illustrious/NoobAI (etiquetas como `masterpiece`, `best quality`, `absurdres`, `anime screencap`).
+- Funciona con fuerza ajustable; a 0.6 ya identifica al personaje y a 1.0 sobreajusta.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje: es exclusivamente un adaptador de difusión.
+- Capacidades multilingües limitadas a prompts en inglés y chino según la metadata.
 
 ## Casos de uso
 
-- Ilustracion de fan art de Kaguya-sama: el LoRA permite generar ilustraciones del personaje con identidad consistente usando el trigger `kaguya_shinomiya` y el token de uniforme, con ajustes documentados (Euler a, 28 pasos, CFG 4.5, CLIP skip 2, 832x1216) que reproducen los resultados de la model card.
-- Creacion de paneles para doujinshi o comic amateur: la matriz de evaluacion cubre angulos frontal, tres cuartos y perfil, lo que facilita mantener la coherencia del personaje entre viñetas de una misma secuencia.
-- Generacion de avatares y retratos de perfil: la epoca E5 a fuerza 0.8 esta optimizada para retrato simetrico, segun la evaluacion del autor, lo que la hace adecuada para imagenes de cabecera o avatares.
-- Escenas ambientadas (calle nocturna con neon): el LoRA conserva el vestido negro, el cuello blanco y el lazo rojo en entornos nocturnos, util para ilustraciones de atmosfera urbana.
-- Prototipado rapido de personajes en pipelines de SDXL/Illustrious: al ser un adaptador ligero sobre un checkpoint comunitario, se puede cargar y descargar en flujos de diffusers sin reentrenar el modelo base.
-- Investigacion sobre entrenamiento de LoRAs de personaje: el repositorio publica las siete epocas, el dataset y una evaluacion comparativa detallada, lo que sirve como referencia metodologica para estudiar el efecto de la epoca y la fuerza en la fidelidad de personaje.
-- Variantes de vestuario: el token `kaguya_casual` permite experimentar con ropa alternativa, aunque el autor advierte que solo hay 8 imagenes de entrenamiento para esa etiqueta y funciona mejor en planos sentados.
+- **Generación de fan art de personaje**: usar E5 a 0.8 con el prompt de ejemplo de la model card para producir retratos consistentes de Kaguya en estilo anime, aprovechando que el autor publica ajustes exactos (Euler a, 28 pasos, CFG 4.5, CLIP skip 2, 832x1216).
+- **Ilustración de escenas escolares**: el token `kaguya_school_uniform` reproduce el vestido negro con cuello blanco y cinta roja, adecuado para viñetas o ilustraciones de temática académica.
+- **Pruebas de composición multiángulo**: la matriz de evaluación del repositorio demuestra que el LoRA mantiene la identidad en vistas frontal, tres cuartos y perfil, útil para hojas de personaje o referencias de modelado.
+- **Comparación de épocas en investigación de LoRA**: el repositorio conserva E1–E7 con hashes y matrices de evaluación, lo que permite estudiar el efecto del sobreajuste por época y fuerza en un caso documentado.
+- **Prototipado rápido de personajes en pipelines diffusers**: al ser un safetensors compatible con la librería diffusers, se puede cargar junto al base waiIllustriousSDXL v17 en scripts de generación por lotes.
+- **Escenas nocturnas y de ambiente urbano**: la model card documenta que la escena de calle nocturna conserva el vestido negro, cuello blanco y lazo rojo, útil para ilustraciones con iluminación de neón.
+- **Generación sin token de vestuario**: el token de identidad por sí solo tiende al uniforme escolar, lo que simplifica prompts cuando se busca el atuendo canónico sin especificarlo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos (FID, CLIP score, etc.) en la informacion disponible. El autor aporta una evaluacion cualitativa estructurada:
-
-| Evaluacion | Configuracion | Resultado documentado |
-|---|---|---|
-| Ronda 1 (criba de epocas) | E1-E7 a fuerza 0.8, 14 imagenes | E3 descartada por resplandor duro en retrato; E1 mantiene mangas claras; E7 anade adornos rojos; pasan E1, E5 y E7 |
-| Matriz de fuerza | E1/E5/E7 x 0.4/0.6/0.8/1.0, 9 escenas, 108 imagenes | E5 a 0.8: mejor equilibrio entre cara simetrica y vestido negro |
-| Fuerza 0.6 | E5 | Ya identifica al personaje |
-| Fuerza 1.0 | E5 | Sobreajuste: gira las caras y bloquea las manos |
-| Fuerza 1.0 | E7 | Sobreajuste confirmado por el autor |
+No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, similitud facial) en la información disponible. El autor aporta únicamente evaluación cualitativa mediante matrices de imágenes comparativas por época y fuerza, sin métricas numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica para el LoRA; depende del checkpoint base waiIllustriousSDXL v17, no del adaptador. El LoRA anade una sobrecarga minima sobre el modelo base.
-- GPU recomendadas: no documentadas por el autor. Al tratarse de SDXL a 832x1216, se requiere una GPU con VRAM suficiente para el modelo base completo; no se aportan cifras concretas.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; depende del checkpoint base y de la precision de carga.
-- Opciones de despliegue: libreria diffusers (declarada en el repositorio) y entornos compatibles con LoRAs de SDXL que acepten safetensors y la sintaxis `<lora:...>`. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion).
-- Latencia y throughput: no disponibles.
+- **VRAM estimada**: no disponible de forma explícita. Al ser un LoRA sobre SDXL, el requisito lo marca el modelo base; el adaptador añade una sobrecarga mínima (rango 32 sobre UNet y text encoders).
+- **GPU recomendadas**: no especificadas por el autor. Por el modelo base SDXL, cabe esperar GPUs con al menos 8–12 GB de VRAM en precisión reducida, aunque este dato no está confirmado en la información proporcionada.
+- **Consumer GPU**: no disponible; la model card no documenta pruebas en GPU de consumo.
+- **Opciones de despliegue**: librería `diffusers` (declarada en la metadata). El autor no menciona ComfyUI, Automatic1111, vLLM, llama.cpp ni TGI; estos últimos no aplican a un modelo de difusión.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros LoRAs de personaje comparables en la informacion proporcionada (no se aportan alternativas de Kaguya Shinomiya ni metricas cruzadas). Se indica "no disponible".
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kaguya-Lora (E5) | no disponible (LoRA dim 32, alpha 16) | no aplica | evaluacion cualitativa del autor | creativeml-openrail-m | Hugging Face, 154 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye otros LoRA de personaje comparables ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un derivado no oficial (fan-made): los derechos del personaje y de la obra pertenecen a Aka Akasaka / Shueisha. No es un producto oficial.
-- Licencia creativeml-openrail-m: impone restricciones de uso comercial que deben revisarse antes de cualquier explotacion en produccion; no se detallan aqui las clausulas concretas.
-- El token `kaguya_casual` es debil en cuerpo completo de pie y solo cuenta con 8 imagenes de entrenamiento; las tomas sentadas si cambian a camisa blanca.
-- A fuerza 1.0 el modelo sobreajusta: gira las caras y bloquea las manos, segun la evaluacion del autor. Se recomienda 0.8.
-- E7 tiende a colocar una cinta roja detras del pelo a partir de fuerza media; E1 puede mostrar mangas claras en lugar del vestido negro en cuerpo completo y perfil.
-- El repositorio contiene dos familias de modelos (raiz WAI/Illustrious y subdirectorio moss/ para MOSS-Image); mezclar modelos base o prompts entre ambas produce resultados incorrectos.
-- Riesgo de alucinacion visual y artefactos anatomicos inherente a los modelos de difusion; el autor recomienda un prompt negativo extenso (lowres, bad anatomy, bad hands, etc.).
-- La tasa de aprendizaje del entrenamiento no se declara en la model card, lo que limita la reproducibilidad exacta.
-- El dataset es pequeno (42 imagenes), lo que restringe la variedad de poses, angulos y vestuarios cubiertos.
-- Idiomas declarados en/zh; la calidad de seguimiento de prompts en otros idiomas no esta documentada.
+- **Licencia**: CreativeML OpenRAIL-M impone restricciones de uso; conviene revisar sus cláusulas de uso aceptable antes de un despliegue comercial.
+- **Derechos del personaje**: es una obra derivada no oficial; los derechos sobre Kaguya Shinomiya pertenecen a Aka Akasaka / Shueisha, lo que limita el uso comercial del personaje.
+- **Sobreajuste**: a fuerza 1.0 el modelo desvía los rostros y bloquea las manos; el autor recomienda no superar 0.8.
+- **Artefactos en épocas alternativas**: E3 presenta un resalte de luz duro en el retrato y E1 tiende a mangas claras en el uniforme escolar.
+- **Token `kaguya_casual` débil**: solo 8 imágenes de entrenamiento; no cambia el atuendo en cuerpos completos de pie y solo funciona de forma fiable en poses sentadas.
+- **Aparición temprana de la cinta roja**: desde fuerza 0.6 algunos prompts colocan una cinta roja detrás del pelo, incluso sin pedirla.
+- **Riesgo de mezcla de linajes**: el repositorio contiene tres familias (WAI/Illustrious, AutismMix Pony y MOSS-Image); mezclar sus modelos base o prompts produce resultados incorrectos.
+- **Idioma**: los prompts deben formularse en inglés o chino; no hay soporte documentado para castellano.
+- **Alucinación y sesgos**: no aplica el concepto de alucinación textual, pero el modelo puede generar anatomía incorrecta (manos, dedos), como refleja el prompt negativo del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abbuibuibui/kaguya-Lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/abbuibuibui/kaguya-Dataset
 - README en chino: https://huggingface.co/abbuibuibui/kaguya-Lora/blob/main/README_zh.md
-- Registro de evaluacion (en chino): https://huggingface.co/abbuibuibui/kaguya-Lora/blob/main/evaluation/%E6%A8%AA%E5%90%91%E6%B5%8B%E8%AF%84%E8%AE%B0%E5%BD%95.md
-- Modelo base waiIllustriousSDXL v17: no disponible como enlace en la informacion proporcionada
+- Registro de evaluación (chino): https://huggingface.co/abbuibuibui/kaguya-Lora/blob/main/evaluation/横向测评记录.md
+- Modelo base waiIllustriousSDXL v17: no disponible como enlace en la información proporcionada

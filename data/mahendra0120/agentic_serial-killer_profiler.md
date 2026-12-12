@@ -2,52 +2,52 @@
 
 ## Resumen
 
-ASP (Agentic Serial-crime Profiler) es un sistema agéntico publicado en Hugging Face bajo el identificador `mahendra0120/Agentic_Serial-killer_Profiler`. No se trata de un modelo base entrenado desde cero, sino de un pipeline de dos agentes construidos sobre Qwen3-VL que se comunican mediante el protocolo A2A (Agent-to-Agent). El primer agente, denominado Forensic, analiza imágenes de un caso y genera un informe forense; el segundo, el Profiler, recibe ese informe y produce un perfil conductual apoyándose en un servidor MCP de visualización de imágenes y en una búsqueda RAG sobre una base de conocimiento forense local.
+Agentic_Serial-killer_Profiler es un pipeline agéntico multimodal publicado por el usuario mahendra0120 que convierte fotografías de una escena (hasta 15 imágenes por caso) en un informe forense estructurado y, a partir de él, en un perfil conductual de cinco secciones. No es un modelo único entrenado desde cero, sino un sistema de dos agentes construidos sobre Qwen3-VL-8B-Thinking: un agente forense que consume únicamente las imágenes y un agente perfilador que trata el informe forense como evidencia. Ambos agentes se comunican mediante el protocolo A2A (Agent-to-Agent) y se orquestan desde una interfaz Gradio.
 
-El repositorio ocupa 19,2 GB y contiene pesos en formato safetensors, lo que sugiere que incluye los pesos de los modelos Qwen3-VL utilizados por los agentes, aunque la model card no detalla qué variantes concretas se emplean ni sus parámetros. La aplicación se distribuye como un proyecto Python con interfaz Gradio, orquestación de servidores A2A, persistencia en PostgreSQL y scripts de despliegue pensados para RunPod con volumen de red montado en `/workspace`.
+El repositorio de Hugging Face (19,2 GB) empaqueta los pesos necesarios para ejecutar el sistema en local, incluyendo una variante abliterated del modelo base (Kizzington/Qwen3-VL-8B-Thinking-heretic, unos 17,5 GB en bfloat16 repartidos en 4 shards), un adaptador LoRA de rango 8 entrenado con SFT para el rol forense y un modelo de embeddings de 1024 dimensiones (Octen-Embedding-0.6B) que alimenta una capa RAG sobre resúmenes educativos de tipos de lesión. La persistencia se resuelve con PostgreSQL, que guarda checkpoints de cada paso para reanudar ejecuciones interrumpidas.
 
-La relevancia del proyecto es principalmente demostrativa: ilustra un patrón de orquestación multiagente con modelos visión-lenguaje, tool calling vía MCP, checkpointing en base de datos y recuperación aumentada, más que un modelo con benchmarks publicados. La información disponible no permite evaluar su calidad predictiva ni su rendimiento comparado con alternativas.
+Es relevante ahora como ejemplo práctico de orquestación multiagente con modelos de visión-lenguaje de 8B parámetros en hardware de consumo o semi-profesional, y como caso de estudio de los riesgos de aplicar modelos generativos a dominios de alto impacto (criminalística). El autor lo etiqueta explícitamente como prototipo de investigación y educación, no apto para uso forense real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de dos agentes (Forensic y Profiler) sobre Qwen3-VL, comunicados por A2A; servidor MCP de visión y RAG local |
-| Parametros totales | no disponible (depende de las variantes de Qwen3-VL empleadas, no especificadas) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Pipeline multiagente sobre transformer denso con vision-lenguaje (Qwen3-VL-8B-Thinking); dos agentes A2A + capa RAG con FAISS |
+| Parametros totales | 8B por agente (dos instancias del mismo modelo base); adaptador LoRA r=8 para el agente forense |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bfloat16 nativo; carga en 4 bits soportada mediante configuracion (el README menciona "4-bit loading") |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (4 shards, ~17,5 GB en bf16 para el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no entrena un modelo propio: compone dos agentes sobre Qwen3-VL. El agente Forensic procesa las imágenes del caso y emite un informe forense; el agente Profiler consume ese informe y genera un perfil conductual, consultando opcionalmente 23 páginas de referencia avanzadas a través de un servidor MCP de tipo stdio (`image_viewer_mcp.py`) que expone las herramientas `list_sections`, `view_section` y `view_image`. La comunicación entre agentes se realiza mediante A2A, con un cliente de streaming mínimo (`a2a_client.py`) y dos servidores independientes en los puertos 8011 (Profiler) y 8002 (Forensic).
+El sistema no entrena un modelo fundacional: parte de Qwen3-VL-8B-Thinking, un transformer denso multimodal de 8B parámetros con capacidad de razonamiento visual, y le superpone dos componentes. El agente perfilador usa directamente la variante Kizzington/Qwen3-VL-8B-Thinking-heretic, una versión "abliterated" (sin rechazos de contenido) del base. El agente forense añade un adaptador LoRA de rango 8 entrenado con SFT (supervised fine-tuning) sobre ese mismo base, que se fusiona en tiempo de carga; el adaptador se publica por separado como mahendra0120/Forensic-Agent-4.0-2026-09-08_14.31.12. No se documentan el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-El pipeline incorpora una búsqueda RAG sobre el directorio `forensic_knowledge/` (`octen_rag.py`), que combina recuperación por embeddings con selección de tipo de trauma. El estado se persiste en PostgreSQL mediante `CaseStore` y `CheckpointDB`, lo que permite reanudar ejecuciones interrumpidas y reutilizar resultados parciales: al relanzar un caso con otra versión de referencia solo se vuelve a ejecutar el Profiler, reutilizando el informe forense, la consulta RAG y los resúmenes de referencia. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF o DPO, ya que el autor no entrena los modelos subyacentes.
+La innovación técnica está en la orquestación, no en el modelo: comunicación A2A entre agentes (puertos 8002 y 8011), un servidor MCP para el visor de imágenes en las páginas de referencia avanzadas, checkpoints en PostgreSQL con identificador de caso derivado de SHA-256(imágenes + contexto)[:12], y una capa RAG que activa ficheros de `ASP/forensic_knowledge/` mediante una función de disparo por palabras clave y recupera con FAISS + embeddings Octen de 1024 dimensiones ejecutados en CPU. El pipeline ejecuta el agente forense y, en paralelo, el paso RAG y el agente perfilador.
 
 ## Capacidades
 
-- Análisis de imágenes de casos mediante un modelo visión-lenguaje (Qwen3-VL) para producir un informe forense estructurado.
-- Generación de perfiles conductuales a partir del informe forense previo.
-- Orquestación multiagente con protocolo A2A entre dos servidores independientes.
-- Tool calling a través de un servidor MCP que permite al agente Profiler listar secciones, ver secciones y visualizar imágenes de referencia bajo demanda.
-- Recuperación aumentada (RAG) sobre una base de conocimiento forense local con selección de tipo de trauma.
-- Tres modos de uso de material de referencia: Auto (el modelo decide si consultar las páginas avanzadas), Basic (solo 5 páginas básicas, sin herramientas MCP) y Advanced (instrucción de consultar las secciones avanzadas antes de redactar).
-- Persistencia y reanudación de casos mediante checkpointing en PostgreSQL, con copias de seguridad automáticas cada 5 minutos.
-- Interfaz Gradio con galería de miniaturas de imágenes subidas previamente y control de arranque, parada y reinicio de servidores.
-- Capacidades multilingües: no disponibles explícitamente; dependen de las variantes de Qwen3-VL, no documentadas en la model card.
+- Generación de informes forenses a partir de hasta 15 imágenes por caso, cubriendo cada tipo de lesión listado.
+- Perfilado conductual en cinco secciones: Crime Scene Report, Victimology, Organization Level, Offender Typology, Rationale & Confidence.
+- Comprensión de imagen y texto (pipeline image-text-to-text) con razonamiento en modo thinking (etiquetas think del modelo base Qwen3-VL).
+- Recuperación aumentada (RAG) sobre una base de conocimiento local de tipos de lesión, con resúmenes educativos generados por el agente forense.
+- Comunicación agente a agente mediante el protocolo A2A y exposición de herramientas vía MCP (servidor de visor de imágenes).
+- Ejecución reanudable: cada paso se persiste en PostgreSQL y las ejecuciones interrumpidas se retoman desde el último checkpoint.
+- Integración con pydantic-ai para la definición de agentes y herramientas.
+- Interfaz Gradio para carga de imágenes, contexto opcional y descarga del informe final (`pipeline_result.md`).
+- Capacidad de ejecución totalmente local y en modo offline del Hub una vez cacheados los modelos.
 
 ## Casos de uso
 
-- Docencia y demostración de sistemas multiagente: el proyecto sirve como referencia ejecutable de orquestación A2A con dos agentes especializados y comunicación por streaming, útil en cursos o talleres sobre agentes.
-- Prototipado de pipelines visión-lenguaje con MCP: el servidor `image_viewer_mcp.py` ejemplifica cómo exponer un corpus de imágenes de referencia a un agente mediante herramientas de listado y visualización por secciones.
-- Investigación sobre RAG aplicado a dominios especializados: `octen_rag.py` muestra una recuperación por embeddings con selección de categoría (tipo de trauma) sobre un directorio de conocimiento local, reutilizable como plantilla en otros dominios.
-- Evaluación de estrategias de uso de contexto: el selector Basic/Advanced/Auto permite comparar el comportamiento de un agente cuando se le fuerzan, se le retiran o se le dejan a su criterio las herramientas de consulta de material de referencia.
-- Sistemas con tolerancia a interrupciones: el checkpointing en PostgreSQL y la reutilización de resultados parciales sirven de patrón para pipelines largos que deben reanudarse tras fallos o reinicios de pod.
-- Despliegue reproducible en infraestructura cloud con GPU: los scripts idempotentes (`start.sh`, `setup_env.sh`, `setup_postgres.sh`, `backup_postgres.sh`) y el uso de un volumen de red en `/workspace` ofrecen un ejemplo de empaquetado para RunPod.
-- Gestión de credenciales en entornos con modelos restringidos: el patrón de `HF_TOKEN` en `.env` con `HF_HUB_OFFLINE` tras la primera descarga ilustra un flujo de trabajo offline-first.
+- Docencia en ciencias forenses: el pipeline sirve para que estudiantes comparen un informe generado automáticamente con el análisis de un instructor, usando el RAG de tipos de lesión como material de apoyo.
+- Investigación en orquestación multiagente: permite estudiar patrones A2A, checkpoints en PostgreSQL y recuperación RAG con modelos de 8B en hardware modesto, sin depender de APIs externas.
+- Evaluación de seguridad de modelos abliterated: al usar una variante sin rechazos, es un banco de pruebas para medir cómo responde un VLM a peticiones de contenido sensible en un dominio de alto riesgo.
+- Prototipado de asistentes de análisis de imágenes con razonamiento visual: el patrón (agente de extracción + agente de síntesis + RAG) se traslada a otros dominios como inspección de daños, triaje de imágenes médicas educativas o análisis de documentación técnica.
+- Demostración de pipelines reanudables en producción: el uso de SHA-256 como identificador de caso y los backups cada 5 minutos en PostgreSQL ilustran cómo tolerar reinicios de pod en despliegues cloud (RunPod).
+- Benchmarking de VLM de 8B en tareas de descripción estructurada: el pipeline genera informes con secciones fijas, lo que facilita la evaluación comparativa frente a otros modelos de visión-lenguaje.
+- Integración con MCP: sirve como ejemplo de servidor MCP para visualización de imágenes dentro de un flujo agéntico, reutilizable en otras aplicaciones que necesiten que un agente "vea" ficheros locales.
 
 ## Benchmarks y rendimiento
 
@@ -55,33 +55,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU con driver NVIDIA en un pod de RunPod; la model card no especifica modelo de GPU ni VRAM mínima.
-- El repositorio ocupa 19,2 GB, por lo que se necesita espacio persistente suficiente en el volumen de red montado en `/workspace` para pesos, caché de uv y copias de PostgreSQL.
-- Puerto HTTP 7860 expuesto para acceder a la interfaz Gradio a través del proxy de RunPod; puertos 8011 (Profiler) y 8002 (Forensic) para los servidores A2A.
-- Imagen Ubuntu con driver NVIDIA; ejecución como root sin `sudo` soportada por los scripts.
-- Variables de entorno gestionadas por `setup_env.sh`: `HF_HOME=/workspace/hf_cache`, `HF_HUB_OFFLINE=1` una vez cacheados los modelos, `PROFILER_AGENT_PORT=8011`, `FORENSIC_AGENT_PORT=8002`.
-- Opciones de despliegue documentadas: ejecución nativa con `uv sync --frozen`, Gradio como interfaz y PostgreSQL local; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Dos GPUs recomendadas: cada modelo de 8B ocupa unos 17,5 GB en bfloat16, por lo que una sola GPU con ambos necesita aproximadamente 35 GB antes de activaciones.
+- Con una GPU menor, activar carga en 4 bits (opción de configuración documentada); no se especifica la VRAM resultante.
+- GPU recomendadas: no se listan modelos concretos; el objetivo declarado es RunPod con GPU NVIDIA y driver actualizado. Por los requisitos de VRAM, encajan A100 40/80 GB, H100, L40S o dos RTX 4090 (24 GB cada una) en paralelo.
+- En consumer GPU: una RTX 4090 de 24 GB no basta para ambos modelos en bf16; sí cabría un solo agente en 4 bits o en bf16 con offloading no documentado.
+- Almacenamiento: unos 20 GB para pesos más el entorno Python y el volumen de PostgreSQL.
+- Despliegue: servidores de agente propios sobre pydantic-ai (puertos 8002 y 8011), interfaz Gradio en 7860, PostgreSQL para checkpoints, FAISS para el índice RAG, `uv` como gestor de dependencias. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (pipelines agénticos de dos agentes sobre Qwen3-VL con MCP y A2A) ni datos de rendimiento que permitan una comparación objetiva.
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
+|---|---|---|---|---|---|
+| Agentic_Serial-killer_Profiler | 8B por agente (dos instancias) | No disponible | Imagen + texto | Apache 2.0 | Pipeline multiagente con RAG, A2A y MCP; prototipo educativo |
+| Qwen/Qwen3-VL-8B-Thinking | 8B | No disponible en la informacion | Imagen + texto | No disponible en la informacion | Modelo base original, sin abliterar ni adaptar |
+| Kizzington/Qwen3-VL-8B-Thinking-heretic | 8B | No disponible en la informacion | Imagen + texto | No disponible en la informacion | Variante abliterated usada como agente perfilador |
+| Octen/Octen-Embedding-0.6B | 0,6B | No disponible | Texto (embeddings) | No disponible en la informacion | Modelo de embeddings de 1024 dimensiones para el RAG |
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia, idiomas soportados ni pipeline; el uso comercial queda sin marco legal explícito y requiere contactar con el autor.
-- No se especifican las variantes de Qwen3-VL utilizadas ni sus parámetros, contexto o cuantización, lo que impide estimar requisitos de VRAM y latencia con precisión.
-- El dominio de aplicación (perfilado de crímenes seriales) es sensible: cualquier uso en contextos reales de investigación o judicial requiere validación pericial humana y no debe tratarse como evidencia.
-- Riesgo de alucinación inherente a los modelos visión-lenguaje, agravado por la generación de perfiles conductuales a partir de imágenes; no se documentan evaluaciones de fiabilidad.
-- El modo Advanced es una instrucción al modelo, no una restricción de código: si el agente omite consultar las secciones avanzadas, solo queda un aviso en `profiler_server.log`.
-- El diseño asume RunPod con volumen de red en `/workspace`; otros entornos requieren adaptar los scripts.
-- El sistema depende de PostgreSQL local y de un bucle de copias de seguridad cada 5 minutos; un fallo del pod sin backup manual previo puede perder hasta ese intervalo de datos.
-- No hay descargas ni likes en Hugging Face en el momento de la consulta, ni benchmarks publicados, por lo que la madurez y validación del proyecto son limitadas.
-- La fecha de creación del repositorio (2026-11-04) y la de actualización (2026-11-07) figuran en el futuro respecto a la información de referencia; conviene verificar su vigencia.
+- El propio autor advierte que es un prototipo de investigación y educación: las salidas pueden ser erróneas y nunca deben tratarse como hallazgos forenses, evidencia ni base para acusar a nadie.
+- Riesgo alto de alucinación en un dominio donde los errores tienen consecuencias legales y éticas; el informe se genera a partir de imágenes sin validación pericial.
+- El modelo base es una variante abliterated, lo que elimina mecanismos de rechazo y aumenta la probabilidad de contenido dañino o no filtrado.
+- El perfilado conductual (victimología, tipología del agresor) reproduce marcos criminológicos controvertidos y puede perpetuar sesgos sobre grupos demográficos.
+- Idiomas: solo inglés documentado; no hay soporte declarado de castellano.
+- Longitud de contexto no documentada, lo que impide planificar casos con muchas imágenes o informes largos.
+- Licencia Apache 2.0 permite uso comercial, pero el disclaimer del autor y la naturaleza del dominio desaconsejan cualquier despliegue productivo sin supervisión humana y revisión legal.
+- Dependencias frágiles: Python 3.13, `uv`, PostgreSQL y rutas fijas a `/workspace` en los scripts de arranque, pensados para RunPod.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mahendra0120/Agentic_Serial-killer_Profiler
-- Perfil del autor en Hugging Face: https://huggingface.co/mahendra0120
-- Repositorio del proyecto (referenciado en la model card): https://github.com/mahendra0120/AgenticSP.git
-- Guía sobre sistemas agénticos de Databricks (referencia general): https://www.databricks.com/blog/agentic-systems-guide
+- Repositorio Hugging Face: https://huggingface.co/mahendra0120/Agentic_Serial-killer_Profiler
+- Repositorio GitHub: https://github.com/mahendra0120/Agentic_Serial-killer_Profiler
+- Adaptador forense (LoRA): https://huggingface.co/mahendra0120/Forensic-Agent-4.0-2026-09-08_14.31.12
+- Modelo base abliterated: https://huggingface.co/Kizzington/Qwen3-VL-8B-Thinking-heretic
+- Modelo base original: https://huggingface.co/Qwen/Qwen3-VL-8B-Thinking
+- Modelo de embeddings: https://huggingface.co/Octen/Octen-Embedding-0.6B
+- Gestor de paquetes uv: https://docs.astral.sh/uv/

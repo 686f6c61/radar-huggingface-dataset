@@ -5,7 +5,7 @@
   "author": "bleachht",
   "url": "https://huggingface.co/bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-Basalt",
   "created_at": "2026-12-11T15:25:35.000Z",
-  "updated_at": "2026-12-11T15:27:33.000Z",
+  "updated_at": "2026-12-11T17:44:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
   ],
   "tags": [
     "basalt",
+    "basalt-ada",
     "qwen4",
     "abliterated",
     "thai",

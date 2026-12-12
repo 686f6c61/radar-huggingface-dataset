@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Baufinanzierung: Dein Weg zum Eigenheim - DKB AG",
-      "url": "https://www.dkb.de/privatkunden/baufinanzierung",
-      "snippet": "Baufinanzierung mit Expertise: Finanziere den Kauf oder Bau deiner Wunschimmobilie mit Zinssicherheit bis zu 30 Jahren bequem …"
-    },
-    {
-      "title": "Baufinanzierungsrechner - Jetzt Baufinanzierung berechnen - DKB AG",
-      "url": "https://www.dkb.de/privatkunden/baufinanzierung/baufinanzierungsrechner",
-      "snippet": "Kostenloser Baufinanzierungsrechner - Ermittle deine Konditionen: Kreditsumme Monatsrate & Tilgung. Jetzt online berechnen & Top …"
-    },
-    {
-      "title": "Hilfe & Services für Privatkund*innen - DKB AG",
-      "url": "https://www.dkb.de/privatkunden/service",
-      "snippet": "Hier findest du im Überblick alles Wissenswerte zu unseren Services, den wichtigsten Fragen & weitere hilfreiche Informationen."
-    },
-    {
-      "title": "Schnell und einfach den Kredit aufstocken - DKB AG",
-      "url": "https://www.dkb.de/privatkunden/kredite/kredit-aufstocken",
-      "snippet": "Laufenden Kredit erhöhen mit der DKB bereits ab 2.500 Euro möglich lange Laufzeiten Jetzt bestehenden Kredit aufstocken!"
-    },
-    {
-      "title": "Kann ich bei meinem Kredit eine Sondertilgung leisten? - DKB AG",
-      "url": "https://www.dkb.de/fragen-antworten/kann-ich-bei-meinem-kredit-eine-sondertilgung-leisten",
-      "snippet": "Nach Auszahlung deines Kredites oder deiner Baufinanzierung kannst du Sondertilgungen leisten, sofern dies so in deinem Vertrag …"
-    }
-  ]
+  "sources": []
 }

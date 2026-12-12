@@ -5,7 +5,7 @@
   "author": "pitcany",
   "url": "https://huggingface.co/pitcany/Qwen3.8-Flash-Next-MTPLX-Optimized-Speed",
   "created_at": "2026-10-29T19:49:05.000Z",
-  "updated_at": "2026-10-29T19:50:40.000Z",
+  "updated_at": "2026-12-12T01:36:26.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -53,7 +53,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 108,
+  "downloads_30d": 111,
   "trending_score": 0,
   "parameters": 126192584851,
   "parameters_human": "126.19B",

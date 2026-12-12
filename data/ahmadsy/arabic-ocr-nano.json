@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "ahmadsy/arabic-ocr-nano",
+  "slug": "ahmadsy-arabic-ocr-nano",
+  "author": "ahmadsy",
+  "url": "https://huggingface.co/ahmadsy/arabic-ocr-nano",
+  "created_at": "2026-12-12T09:56:45.000Z",
+  "updated_at": "2026-12-12T10:12:09.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "onnx",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "arabic",
+    "arabic-ocr",
+    "printed-text",
+    "document-ocr",
+    "text-recognition",
+    "text-detection",
+    "line-detection",
+    "crnn",
+    "ctc",
+    "safetensors",
+    "pytorch",
+    "tiny",
+    "cpu",
+    "on-device",
+    "edge",
+    "digitization",
+    "image-to-text",
+    "ar",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 16848714,
+  "storage_human": "17 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Arabic printed page OCR",
+      "dataset": "SARD (held-out part)",
+      "metric": "CER (%, marks removed)",
+      "value": 1.6
+    },
+    {
+      "task": "Arabic printed page OCR",
+      "dataset": "KITAB-Bench hindawi (held-out part)",
+      "metric": "CER (%, marks removed)",
+      "value": 11.5
+    },
+    {
+      "task": "Arabic printed page OCR",
+      "dataset": "Misraj real documents (held-out part)",
+      "metric": "CER (%, marks removed)",
+      "value": 24
+    }
+  ],
+  "sources": []
+}

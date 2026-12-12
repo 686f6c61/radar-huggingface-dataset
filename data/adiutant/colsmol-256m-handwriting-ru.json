@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Adiutant/colsmol-256m-handwriting-ru",
+  "slug": "adiutant-colsmol-256m-handwriting-ru",
+  "author": "Adiutant",
+  "url": "https://huggingface.co/Adiutant/colsmol-256m-handwriting-ru",
+  "created_at": "2026-12-12T08:52:41.000Z",
+  "updated_at": "2026-12-12T08:52:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "visual-document-retrieval",
+  "library": "sentence-transformers",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "idefics3",
+    "colsmolvlm",
+    "colpali",
+    "multi-vector",
+    "handwriting",
+    "visual-document-retrieval",
+    "ru",
+    "base_model:vidore/colSmol-256M",
+    "base_model:finetune:vidore/colSmol-256M",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 228099648,
+  "parameters_human": "228.1M",
+  "storage_bytes": 912749752,
+  "storage_human": "913 MB",
+  "context_length": null,
+  "base_model": "vidore/colSmol-256M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

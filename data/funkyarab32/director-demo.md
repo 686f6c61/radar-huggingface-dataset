@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Director-demo es un repositorio publicado en Hugging Face por el usuario funkyarab32 bajo el identificador `funkyarab32/Director-demo`. La informacion disponible es extremadamente limitada: tan solo se conocen el autor, la fecha de creacion (12 de noviembre de 2026), la region de publicacion (US) y que cuenta con 1 like y 0 descargas. No se especifica pipeline, licencia, idiomas, arquitectura, tamano ni ningun otro metadato tecnico relevante.
+Director Studio es un sistema de orquestacion de video multi-plano construido sobre ComfyUI y el modelo de generacion de video MiniMax H3 Ref2VA. Lo desarrolla Walker Bechtol (publicado bajo la cuenta de Hugging Face `funkyarab32`) y resuelve un problema concreto de la produccion de video con IA: la deriva visual entre planos. Cuando se encadenan varias generaciones, los rostros, la ropa, la coreografia y las transiciones se degradan, y el enfoque habitual de reutilizar un fotograma generado como referencia del siguiente plano amplifica los defectos.
 
-El nombre del repositorio sugiere que podria tratarse de una demostracion relacionada con generacion de video, direccion cinematografica o algun tipo de modelo de difusion orientado a contenido audiovisual, pero esta es unicamente una inferencia basada en la denominacion y no hay evidencia en la informacion proporcionada que lo confirme. Podria igualmente tratarse de un modelo de lenguaje, un espacio de demostracion (Space) mal etiquetado o un artefacto de prueba.
+La idea central del proyecto, denominada Clean Chain, es que ningun fotograma generado se use nunca como condicionamiento visual de generaciones posteriores. Cada plano se genera a partir de las fotos originales de las personas y los lugares; el material generado solo se aprovecha como informacion, convertido a texto mediante un modelo de vision (Qwen3-VL 8B) que describe posiciones, acciones y continuidad. Ese texto alimenta la planificacion del siguiente plano.
 
-Dado que no se ha publicado documentacion, model card, pesos ni resultados de evaluacion, esta ficha se limita a reflejar lo poco que se sabe y a marcar explicitamente como "no disponible" todos aquellos parametros que no han sido comunicados por el autor. Cualquier evaluacion seria del modelo requiere consultar directamente el repositorio o contactar con el autor.
+El repositorio es una demo publica (bundle de aproximadamente 0,1 GB) pensada para ejecutarse en una GPU de 24 GB en una maquina alquilada de Vast.ai. No es un modelo de pesos en si mismo, sino un paquete de orquestacion (Director Studio, nodos auxiliares e instalador) que depende de los ficheros de MiniMax H3 de Comfy-Org. La fecha de creacion del repositorio es el 12 de noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | Sistema de orquestacion sobre ComfyUI; generacion con MiniMax H3 Ref2VA; analisis visual con Qwen3-VL 8B |
+| Parametros totales | no disponible (el repo no contiene pesos de modelo) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | Modelo H3 pruned w6a8 (16 GB), text encoder nvfp4 (15,7 GB), VAE de video int8 (2,8 GB); Qwen3-VL 8B |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Licencia | MIT |
+| Formato de pesos | no disponible (el repo contiene un ZIP, un JSON de version y un script de provision) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida o de difusion), ni sobre el volumen o composicion de los datos de entrenamiento, ni sobre si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o estrategias de paralelizacion.
+Director Studio no es un modelo entrenado, sino un pipeline modular. La generacion de video la realiza MiniMax H3 Ref2VA, invocado en su formato oficial de prompt con etiquetas del tipo Subject y Picture, a partir exclusivamente de las referencias originales. El analisis visual corre en local con Qwen3-VL 8B, que observa cada toma y describe lo que ha ocurrido realmente. Con esa descripcion se construye una memoria de estado de escena en texto (posiciones, acciones y hechos de continuidad) que alimenta la planificacion del plano siguiente.
 
-La unica informacion disponible consiste en los metadatos del repositorio: autor `funkyarab32`, tag `region:us`, fecha de creacion y actualizacion identicas (2026-11-12T03:39:49Z), 0 descargas y 1 like. No hay model card, no hay ficheros de pesos listados y no se indica ningun pipeline de Hugging Face asociado.
+La planificacion de planos se escribe a partir de la historia y del estado de escena, incluyendo posiciones, entradas en cuadro y encuadre. La evaluacion mide cada toma (identidad facial mediante YuNet + SFace, colocacion, entradas y orientacion), la clasifica y evalua tambien los cortes entre planos desde un punto de vista editorial; las puertas de revision retienen cualquier caso incierto para aprobacion humana. El diseno del sistema, la restriccion Clean Chain y los criterios de exito son de Walker Bechtol, con implementacion desarrollada de forma iterativa con asistencia de IA (Claude, Anthropic). No se documenta entrenamiento con RLHF ni DPO, ni volumen de tokens, porque no aplica a un sistema de orquestacion.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas del modelo en la informacion proporcionada.
-- No hay evidencia de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de soporte de agentes o razonamiento multi-paso.
-- No hay evidencia de capacidades multilingues.
-- No hay evidencia de modos especiales (thinking mode, vision, audio, etc.).
-- El nombre del repositorio ("Director-demo") podria sugerir un uso relacionado con direccion o produccion audiovisual, pero esto no esta confirmado por ninguna documentacion.
+- Generacion de video multi-plano con continuidad narrativa entre tomas.
+- Traduccion de descripciones en lenguaje natural al formato oficial de prompt de H3, con temporizacion, entradas, movimiento y dialogo.
+- Consistencia de personajes: una referencia principal por actor (ropa, pelo, maquillaje) y fotos extra de cara y cuerpo como apoyo, con verificacion facial mediante YuNet + SFace.
+- Colocacion controlada de personas en el encuadre y deteccion de deriva o intercambio de lados, con repeticion automatica de las tomas fallidas.
+- Revision automatica de tomas mediante un modelo de vision local (Qwen3-VL 8B) que describe lo ocurrido.
+- Historial de proyecto con registro de cada decision, deshacer, repeticion, comparacion A/B y edicion de clips (recorte y division).
+- Ejecucion completamente local, sin APIs de pago.
+- No dispone de tool calling ni de soporte de agentes en el sentido de LLM; la orquestacion es interna al pipeline.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer la naturaleza del modelo. A continuacion se indican escenarios condicionales que solo serian aplicables si el autor publicase la informacion pertinente:
-
-- Evaluacion exploratoria por parte de investigadores: descargar el repositorio y revisar los ficheros disponibles para determinar que tipo de artefacto contiene (pesos, scripts de demo, configuracion de un Space, etc.).
-- Prueba de concepto interna: si el repositorio contiene una demo funcional, podria utilizarse como referencia para experimentos controlados dentro de un equipo, siempre que se verifique primero la licencia.
-- Estudio de practicas de publicacion en Hugging Face: el repositorio puede servir como caso de analisis de model cards incompletas y ausencia de metadatos.
-- Contacto con el autor para aclarar el proposito: util si se pretende reutilizar el artefacto en un proyecto real, dado que no hay informacion publica suficiente.
-- Seguimiento de actualizaciones: monitorizar el repositorio por si el autor publica documentacion, pesos o una licencia en el futuro.
-- Verificacion de integridad y seguridad: antes de cualquier uso, auditar los ficheros subidos para descartar contenido malicioso, dado que un repositorio sin model card ni pipeline declarado no ofrece garantias.
+- Produccion de cortometrajes con IA: el sistema planifica, genera y evalua decenas de planos manteniendo la identidad de los actores, algo que un modelo de video aislado no sostiene entre tomas.
+- Prototipado rapido de escenas para previsualizacion: escribir la accion en lenguaje natural y obtener tomas con personajes concretos a partir de fotos propias.
+- Publicidad y contenido de marca con personajes recurrentes: la referencia principal por actor fija vestuario y aspecto, util cuando se repite el mismo personaje en varios planos.
+- Series de video episodicas: la memoria de estado de escena en texto permite continuar la historia de un plano al siguiente sin arrastrar defectos visuales.
+- Investigacion en continuidad audiovisual: el enfoque Clean Chain y las metricas de identidad y colocacion sirven para estudiar la deriva en generacion de video multi-plano.
+- Formacion y demostraciones de flujos ComfyUI: el bundle se instala en una maquina Vast.ai con GPU de 24 GB y sirve como ejemplo de orquestacion modular.
+- Edicion y seleccion de tomas: las puertas de revision y la comparacion A/B facilitan elegir la mejor toma antes de montar el corte final.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamano del modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- GPU de 24 GB: RTX 4090, RTX 3090, A5000 o L4, segun la model card.
+- Memoria de sistema: 64 GB o mas.
+- Disco: 120 GB.
+- Primera puesta en marcha: aproximadamente 53 GB de descargas y una instalacion en segundo plano.
+- Despliegue: plantilla de Vast.ai con el bundle Director Studio sobre ComfyUI; el instalador se sigue con `tail -f /workspace/director_install.log` hasta el mensaje `DEMO INSTALL COMPLETED`.
+- Modelos de la demo: H3 pruned w6a8 (16 GB), text encoder nvfp4 (15,7 GB), VAE de video int8 (2,8 GB) y Qwen3-VL 8B. La version completa BF16 requiere GPUs de 96 GB.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa con alternativas de la misma categoria porque se desconoce la categoria, el tamano y la tarea del modelo.
+| Sistema | Enfoque | Requisitos | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Director Studio (esta ficha) | Orquestacion multi-plano sobre ComfyUI + MiniMax H3 Ref2VA | GPU 24 GB, 64 GB RAM, 120 GB disco | MIT | Repo de Hugging Face y plantilla Vast.ai |
+| ComfyUI (base) | Grafo de nodos para generacion de imagen y video | Segun modelos cargados | GPL-3.0 (proyecto base) | GitHub publico |
+| MiniMax H3 Ref2VA (modelo subyacente) | Generacion de video por referencia | Segun variante (16 GB pruned a 96 GB BF16) | no disponible en esta informacion | Ficheros de Comfy-Org |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Director-demo | no disponible | no disponible | no disponible | no disponible | repositorio en Hugging Face |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de otros sistemas de orquestacion multi-plano comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, datos de entrenamiento, intencion de uso ni limitaciones declaradas por el autor.
-- Licencia no especificada: no puede utilizarse en produccion ni en proyectos comerciales sin aclaracion previa del autor, dado que no se concede ningun derecho de uso de forma explicita.
-- Riesgo de sesgos desconocido: al no documentarse los datos de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Riesgo de alucinacion desconocido: no hay informacion sobre evaluaciones de fidelidad o tasas de alucinacion.
-- Idiomas no declarados: se desconoce si el modelo soporta castellano u otros idiomas.
-- Cero descargas y un unico like: indicio de que el repositorio no ha sido validado por la comunidad; no hay evidencia externa de funcionamiento correcto.
-- Repositorio creado y actualizado en el mismo instante: sugiere una publicacion inicial sin iteraciones posteriores ni mantenimiento.
-- Antes de cualquier uso en produccion, es imprescindible auditar los ficheros del repositorio y obtener del autor la licencia, la model card y los requisitos de hardware.
+- El repositorio no contiene pesos de modelo: es un bundle de orquestacion que descarga aproximadamente 53 GB de dependencias en el primer arranque.
+- La demo usa modelos reducidos (w6a8, nvfp4, int8) y produce tomas con menos detalle que la version BF16 completa, que exige GPUs de 96 GB.
+- No incluye personas, fotos ni videos de ejemplo: el usuario debe aportar fotos propias y solo de personas que hayan dado su consentimiento.
+- La evaluacion automatica (identidad facial, colocacion, cortes) puede fallar; por eso existen puertas de revision humana para casos inciertos.
+- El analisis visual depende de Qwen3-VL 8B y de la calidad de sus descripciones; errores en esa descripcion se propagan al estado de escena en texto.
+- No hay informacion sobre sesgos, idiomas soportados ni resultados de benchmarks.
+- La licencia MIT del repositorio no cubre necesariamente los modelos de terceros descargados (MiniMax H3, Qwen3-VL); conviene revisar sus licencias antes de un uso comercial.
+- El proyecto se describe como experimental, con cambios de arquitectura basados en comportamiento observado, lo que implica menor estabilidad que un producto cerrado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/funkyarab32/Director-demo
-- Perfil del autor en Hugging Face: https://huggingface.co/funkyarab32
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion proporcionada.
+- Plantilla de Vast.ai: https://cloud.vast.ai?ref_id=711729&template_id=05188193265b52bc7465c1b122e80bfb
+- ComfyUI (proyecto base): https://github.com/comfyanonymous/ComfyUI

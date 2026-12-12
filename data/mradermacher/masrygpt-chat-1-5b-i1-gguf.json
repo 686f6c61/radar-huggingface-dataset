@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/MasryGPT-Chat-1.5B-i1-GGUF",
   "created_at": "2026-09-25T20:05:20.000Z",
-  "updated_at": "2026-09-25T21:19:53.000Z",
+  "updated_at": "2026-12-11T13:01:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -47,14 +47,14 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 337,
+  "downloads_30d": 1607,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",
   "storage_bytes": 19059898336,
   "storage_human": "19.1 GB",
   "context_length": 32768,
-  "base_model": "ISLAM-PO/MasryGPT-Chat-1.5B",
+  "base_model": "Islam-ALnashar/MasryGPT-Chat-1.5B",
   "formats": [
     "gguf",
     "safetensors"
@@ -70,29 +70,24 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Netflix - 知乎",
-      "url": "https://www.zhihu.com/topic/19552757/hot",
-      "snippet": "Netflix (Nasdaq NFLX) 成立于1997年，是一家为世界多国提供网络视频点播的公司，主要提供Netflix超大数量的DVD并免费递送，总 …"
+      "title": "mradermacher/Qwen3-30B-A3B-abliterated-GGUF · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF",
+      "snippet": "Instructions to use mradermacher/Qwen3-30B-A3B-abliterated-GGUF with libraries, inference providers, notebooks, and local apps. …Read more"
     },
     {
-      "title": "银河录像局靠谱吗? - 知乎",
-      "url": "https://www.zhihu.com/question/3141235744",
-      "snippet": "第一次在银河录像局买的Netflix，为什么在这里买，因为我看比奈飞小铺便宜，所以在奈飞小铺的Netflix会员到期后购买了银河录像局 …"
+      "title": "mradermacher · GitHub",
+      "url": "https://github.com/mradermacher",
+      "snippet": "Contribution activity December 2026 mradermacher has no activity yet for this period."
     },
     {
-      "title": "Netflix Sol Üst Köşe Yazılarını Kolayca Kapat | DonanımHaber Forum",
-      "url": "https://forum.donanimhaber.com/netflix--131314719",
-      "snippet": "Feb 11, 2018 · Netflix'te sol üst köşedeki rahatsız edici yazıları kapatma yöntemlerini keşfet. Vestel, Philips ve diğer cihazlar için adım …"
+      "title": "mradermacher/model_requests · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/model_requests",
+      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
     },
     {
-      "title": "Adolescence (2025) | Netflix | DonanımHaber Forum",
-      "url": "https://forum.donanimhaber.com/adolescence-2025-netflix--160804556",
-      "snippet": "Adolescence (2025) | Netflix Sıcak Fırsatlarda Tıklananlar Editörün Seçtiği Fırsatlar Daha Fazla"
-    },
-    {
-      "title": "Samsung Smart TV'de Netflix Bağlantı Sorunları: Çözümler",
-      "url": "https://forum.donanimhaber.com/samsung-smart-tv-netflix-uygulamasi-baglanti-problemi-ve-cozumu--121113154",
-      "snippet": "Samsung Smart TV'nizde Netflix bağlantı sorunları mı yaşıyorsunuz? \"Açılmıyor\", \"227035 hatası\" ve daha fazlası gibi yaygın …"
+      "title": "Mradermacher - Find Top AI Models on Hugging Face",
+      "url": "https://www.aimodels.fyi/creators/huggingFace/mradermacher",
+      "snippet": "Nov 22, 2026 · Overview A static GGUF quantization of the Qwen3.8-9B-Distill-uncensored-heretic model, maintained by …Read more"
     }
   ]
 }

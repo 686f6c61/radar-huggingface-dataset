@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "vannish0/distilbert-emotion",
+  "slug": "vannish0-distilbert-emotion",
+  "author": "vannish0",
+  "url": "https://huggingface.co/vannish0/distilbert-emotion",
+  "created_at": "2026-12-12T05:37:34.000Z",
+  "updated_at": "2026-12-12T05:38:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66958086,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267850713,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

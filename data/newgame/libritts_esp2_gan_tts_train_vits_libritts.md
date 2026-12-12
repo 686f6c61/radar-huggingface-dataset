@@ -2,96 +2,106 @@
 
 ## Resumen
 
-El modelo `libritts_esp2_gan_tts_train_vits_libritts`, publicado por el usuario NewGame en Hugging Face, es un sistema de síntesis de voz (text-to-speech) empaquetado con la librería ESPnet3 bajo el sistema `esp2_gan_tts`. Se trata de un generador VITS entrenado sobre el corpus LibriTTS, con 96.378.782 parámetros (100 % entrenables) almacenados en `torch.float32`, lo que resulta en un peso de aproximadamente 385,52 MB. El bundle ocupa 0,4 GB en el repositorio.
+`NewGame/libritts_esp2_gan_tts_train_vits_libritts` es un modelo de síntesis de voz (text-to-speech) entrenado con el sistema `esp2_gan_tts` de ESPnet3 sobre el corpus LibriTTS. El autor del repositorio es el usuario NewGame, aunque la model card atribuye la creación del experimento a `ttrachu` y lo vincula a un fork del repositorio oficial de ESPnet. Se trata de un bundle empaquetado a partir de la receta `egs3/libritts/esp2_gan_tts`, con la configuración `train_vits_libritts`.
 
-El modelo resuelve la conversión de texto a audio con control de identidad de hablante mediante un vector de embedding (x-vector) extraído con SpeechBrain (`spkrec-ecapa-voxceleb`), lo que permite condicionar la voz sintetizada a un hablante de referencia. La arquitectura es un generador VITS con encoder de texto de 6 bloques, atención relativa, estilo Conformer con macaron, y un decoder con escalas de upsampling 8-8-2-2 sobre una frecuencia de muestreo de 22.050 Hz.
+El modelo emplea un generador VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) con condicionamiento por embedding de hablante (x-vector). Con 96.378.782 parámetros (unos 385,52 MB en float32), es un modelo compacto orientado a síntesis multi-hablante en inglés, ya que el corpus LibriTTS es de habla inglesa y el G2P configurado es `espeak_ng_english_us_vits`.
 
-Es relevante porque forma parte del ecosistema ESPnet3, una de las toolkits de referencia en investigación de voz, y porque su empaquetado como `InferenceModel` facilita la inferencia directa desde Python sin necesidad de reconstruir el pipeline de entrenamiento. No obstante, la información pública disponible es muy limitada: no hay licencia declarada, no se especifican idiomas soportados y el pipeline no está definido en la plataforma.
+Su relevancia es acotada: se trata de un artefacto de investigación reproducible dentro del ecosistema ESPnet3, útil para quienes trabajan con recetas de TTS y quieren partir de un checkpoint entrenado, pero sin documentación de licencia, idiomas ni pipeline declarados en Hugging Face. No es un modelo de propósito general ni compite con sistemas TTS comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (generador `vits_generator`) dentro del sistema `esp2_gan_tts` de ESPnet3 |
-| Parametros totales | 96.378.782 (100 % entrenables) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (texto de entrada; sin límite documentado) |
-| Tipos de cuantizacion | no disponible (pesos en `torch.float32`) |
-| Idiomas soportados | no disponible (el corpus LibriTTS es inglés; el G2P configurado es `espeak_ng_english_us_vits`) |
+| Arquitectura | VITS (generador `vits_generator` con encoder de texto tipo conformer, posterior encoder, flow normalizador y decoder HiFi-GAN) sobre ESPnet3 |
+| Parametros totales | 96.378.782 (100% entrenables) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS; entrada de texto por fonemas, sin ventana definida) |
+| Tipos de cuantizacion | no disponible (pesos en `torch.float32` al 100%) |
+| Idiomas soportados | no declarados en la model card; el corpus LibriTTS y el G2P `espeak_ng_english_us_vits` apuntan a ingles |
 | Licencia | no disponible |
-| Formato de pesos | bundle `model_pack` de ESPnet3 (no safetensors ni GGUF) |
+| Formato de pesos | bundle `model_pack` de ESPnet3 (checkpoint de PyTorch, `torch.float32`); no se indica safetensors ni GGUF |
+| Tamano del repositorio | 0,4 GB |
+| Frecuencia de muestreo | 22.050 Hz (configuracion `fs: 22050`) |
+| Dimension del embedding de hablante | 192 (`spk_embed_dim: 192`) |
+| Extractor de x-vector | SpeechBrain `spkrec-ecapa-voxceleb` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un generador VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) implementado en ESPnet3. El encoder de texto tiene 6 bloques con atención multi-cabeza de 2 cabezas, FFN con expansión 4, capas positionwise de tipo conv1d con kernel 3, codificación posicional relativa y atención relativa, activación swish, normalización previa y estilo macaron. El decoder usa canales de 512, kernel 7 y escalas de upsampling 8-8-2-2 con kernels 16-16-4-4, más bloques residuales con kernels 3-7-11 y dilataciones 1-3-5. El posterior encoder tiene 16 capas con kernel 5 y weight norm.
+El modelo sigue la arquitectura VITS implementada en ESPnet3. El generador incluye un encoder de texto con 6 bloques, 2 cabezas de atención, convoluciones positionwise de kernel 3, positional encoding relativo, self-attention relativa y estilo macaron; un posterior encoder de 16 capas con kernel 5; un flow normalizador de 4 flows con 4 capas cada uno y kernel 5; y un decoder con canales 512, kernel 7, escalas de upsampling `[8, 8, 2, 2]` y bloques residuales con kernels `[3, 7, 11]` y dilataciones `[1, 3, 5]`. Los canales ocultos del generador son 192 y los globales 256, con `segment_size` 32.
 
-El condicionamiento de hablante se realiza mediante un x-vector de 192 dimensiones (`spk_embed_dim: 192`) extraído con SpeechBrain y el modelo `speechbrain/spkrec-ecapa-voxceleb`. El texto se tokeniza a nivel de fonema (`token_type: phn`) con cleaner `tacotron` y G2P `espeak_ng_english_us_vits`, sobre una frecuencia de muestreo de 22.050 Hz y espectrograma lineal con `n_fft: 1024`, `hop_length: 256`.
-
-El corpus de entrenamiento es LibriTTS, con filtrado de duraciones entre 1,0 y 20,0 segundos. No se documenta el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO (no aplica a un TTS de este tipo). El bundle se generó a partir del directorio de experimento `./exp/train_vits_libritts` con estrategia de copia de salidas y assets extra de la receta.
+El condicionamiento multi-hablante se realiza mediante embeddings de hablante de dimensión 192 extraídos con el modelo ECAPA-TDNN de SpeechBrain (`spkrec-ecapa-voxceleb`) a partir de grabaciones de referencia. La entrada de texto se convierte a fonemas mediante el cleaner `tacotron` y el G2P `espeak_ng_english_us_vits`, con vocabulario construido sobre `phn_tokens.txt`. El corpus es LibriTTS, filtrado a utterances de entre 1 y 20 segundos. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables en un TTS de este tipo). El entrenamiento se ejecutó en 1 dispositivo y 1 nodo.
 
 ## Capacidades
 
-- Síntesis de voz end-to-end a partir de texto, con salida de audio float32 a la frecuencia del modelo (22.050 Hz).
-- Control de identidad de hablante mediante x-vector de 192 dimensiones extraído de una grabación de referencia.
-- Tokenización fonética basada en G2P (`espeak_ng_english_us_vits`) y cleaner tipo Tacotron.
-- Generación de audio condicionada a hablante, lo que permite clonar o imitar voces de referencia (subject to la calidad del x-vector).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (es un modelo TTS, no un LLM).
-- No soporta visión, audio de entrada como prompt multimodal ni modo thinking.
-- Capacidades multilingües: no documentadas; la configuración apunta a inglés estadounidense por el G2P y el corpus.
+- Síntesis de voz a partir de texto (text-to-speech) en inglés, condicionada por un embedding de hablante.
+- Generación multi-hablante: permite seleccionar la voz proporcionando un vector `spembs` de dimensión 192.
+- Salida de audio a 22.050 Hz en formato float32.
+- Conversión de texto a fonemas mediante G2P basado en eSpeak NG (variante inglesa estadounidense).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente generativo de audio.
+- No dispone de modo thinking, visión ni audio de entrada.
+- Capacidades multilingües: no declaradas; la configuración apunta exclusivamente a inglés.
 
 ## Casos de uso
 
-- **Síntesis de voz para asistentes conversacionales**: el modelo puede generar respuestas habladas en inglés a partir de texto, condicionando la voz a un hablante concreto mediante el x-vector, lo que permite mantener una identidad de voz consistente en un asistente.
-- **Generación de audiolibros y contenido narrado**: al estar entrenado sobre LibriTTS (corpus de audiolibros), es adecuado para narrar texto largo con una voz de referencia, aunque la calidad depende de la naturalidad del x-vector y del texto de entrada.
-- **Prototipado de voces para videojuegos o animación**: permite generar líneas de diálogo con distintas identidades de hablante sin grabar a actores, usando embeddings de referencia extraídos con SpeechBrain.
-- **Investigación en TTS y evaluación de modelos**: al ser un bundle ESPnet3 reproducible, sirve como baseline para comparar sistemas `esp2_gan_tts` frente a otros generadores VITS o modelos de difusión.
-- **Accesibilidad y lectura de texto**: conversión de texto a voz para aplicaciones de lectura asistida, con la ventaja de que el modelo es ligero (385 MB) y puede ejecutarse en CPU o GPU modesta.
-- **Generación de datos sintéticos de voz para aumento de dataset**: se pueden sintetizar muestras con distintos hablantes para entrenar o aumentar corpus de ASR u otros sistemas de voz.
-- **Doblaje y localización de contenido**: generación de pistas de voz en inglés para vídeos o demos, condicionando la voz a un hablante de referencia y ajustando el texto de entrada.
+- Investigación en TTS con ESPnet3: sirve como checkpoint de partida para reproducir la receta `egs3/libritts/esp2_gan_tts` y comparar variantes de arquitectura VITS.
+- Clonación de voz controlada en laboratorio: dado un x-vector extraído con ECAPA-TDNN de una grabación de referencia, el modelo sintetiza la misma voz sobre texto nuevo, útil para estudios de similitud de hablante.
+- Generación de datos sintéticos de audio para aumento de corpus: permite producir utterances en inglés con distintas voces para entrenar o evaluar otros sistemas de ASR.
+- Pruebas de pipelines de evaluación TTS: los resultados publicados (DNSMOS, UTMOS, WER/CER con Whisper) permiten usar el modelo como baseline reproducible en comparaciones.
+- Prototipado de asistentes de voz en inglés: con 96 M de parámetros y pesos float32 de unos 385 MB, se puede desplegar en una GPU modesta para demos de síntesis en tiempo casi real.
+- Docencia y formación: ejemplo didáctico completo de un sistema TTS end-to-end con condicionamiento por hablante, G2P y métricas objetivas.
+- Integración en aplicaciones de accesibilidad: lectura de texto en inglés con voces seleccionables, siempre que se resuelva la licencia para uso comercial.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el split de test:
+Resultados publicados en la model card sobre el split de test de LibriTTS:
 
-| Dataset | dns_overall | dns_p808 | spk_similarity | utmos | whisper_cer | whisper_wer |
-|---|---|---|---|---|---|---|
-| test | 3,1881 | 3,7857 | 0,5047 | 2,9765 | 7,1238 | 12,7028 |
+| Metrica | Valor |
+|---|---|
+| dns_overall | 3,1881 |
+| dns_p808 | 3,7857 |
+| spk_similarity | 0,5047 |
+| utmos | 2,9765 |
+| whisper_cer | 7,1238 |
+| whisper_wer | 12,7028 |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible. Las métricas indican una calidad perceptual moderada (UTMOS 2,98), una similitud de hablante de 0,50 y un WER de 12,70 % medido con Whisper, lo que sugiere inteligibilidad aceptable pero no estado del arte.
+No se proporcionan comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: al tratarse de un modelo de 96 M de parámetros en float32 (385 MB), la inferencia cabe holgadamente en GPUs de 4 GB o incluso en CPU.
-- **GPU recomendadas**: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también funciona en A100/H100 sin aprovechar su capacidad.
-- **¿Cabe en GPU consumer?**: sí, en prácticamente cualquier GPU consumer con al menos 2-4 GB de VRAM; también puede ejecutarse en CPU con latencia mayor.
-- **Opciones de despliegue**: el modelo se carga mediante `espnet3.publication.InferenceModel.from_pretrained(..., trust_user_code=True)`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no es un LLM).
-- **Latencia y throughput**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en float32 (pesos de 385,52 MB más buffers de 164,16 KB y activaciones); en la práctica, menos de 2 GB con overhead del runtime.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4060 o superior es más que suficiente. Para lotes grandes, A100 o H100 no aportan ventaja significativa por el tamaño reducido del modelo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para inferencia no interactiva.
+- Opciones de despliegue: el paquete oficial es `espnet3.publication.InferenceModel`; no se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS). El launcher de demo `egs3/TEMPLATE/esp2_gan_tts/src/app.py` calcula el x-vector desde una grabación de referencia.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `libritts_esp2_gan_tts_train_vits_libritts` | 96,4 M | no disponible | UTMOS 2,98; WER 12,70 % | no disponible | Hugging Face (ESPnet3) |
-| VITS original (Kim et al., 2021) | ~80 M (aprox.) | no disponible | no disponible en esta ficha | MIT (código) | Repos académicos |
-| Modelos TTS comerciales (p. ej. ElevenLabs, Azure TTS) | no disponible | no disponible | no disponible | propietaria | API comercial |
+| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este modelo (VITS LibriTTS, ESPnet3) | 96,4 M | Texto fonemizado + x-vector de 192 dim | no disponible | Hugging Face, 55 descargas |
+| VITS original (Kim et al., 2021) | ~80 M (aprox.) | Texto + embedding de hablante | MIT (codigo de referencia) | Repositorio oficial y checkpoints LJSpeech |
+| Coqui TTS (XTTS v2) | ~470 M | Texto multi-idioma + referencia de audio | Coqui Public Model License (no comercial) | Hugging Face, muy extendido |
+| Piper TTS (voces VITS) | ~20-60 M por voz | Texto + voz fija | MIT | Repositorio y voces ONNX |
 
-No se dispone de datos comparativos suficientes en la información proporcionada para establecer una comparativa rigurosa con alternativas de la misma categoría. Se indica "no disponible" para los campos no documentados.
+La comparación es orientativa: este checkpoint es un artefacto de investigación sin licencia declarada, mientras que las alternativas tienen licencias y ecosistemas de despliegue más maduros. Los datos de Coqui y Piper no provienen de la información proporcionada y deben verificarse en sus fuentes.
 
 ## Limitaciones y advertencias
 
-- **Licencia no declarada**: no se especifica licencia, lo que impide confirmar si el uso comercial está permitido. Es un riesgo importante para producción.
-- **Idioma**: la configuración apunta a inglés (corpus LibriTTS, G2P `espeak_ng_english_us_vits`), aunque no se documenta oficialmente; el rendimiento en otros idiomas es incierto.
-- **Calidad perceptual moderada**: UTMOS 2,98 y similitud de hablante 0,50 indican que la naturalidad y el parecido con la voz de referencia no son estado del arte.
-- **Riesgo de alucinación acústica**: como todo TTS, puede producir artefactos, prosodia incorrecta o pronunciaciones erróneas en textos fuera de dominio.
-- **Dependencia del x-vector**: la calidad de la voz sintetizada depende críticamente del extractor SpeechBrain y de la grabación de referencia; un x-vector mal extraído degrada la salida.
-- **`trust_user_code=True`**: la carga del modelo ejecuta código del backend ESPnet3, por lo que solo debe hacerse si se confía en el publicador.
-- **Sin soporte de pipeline en Hugging Face**: el pipeline no está definido, lo que limita la integración con herramientas estándar de la plataforma.
-- **Metadatos incompletos**: no hay información sobre sesgos, composición del dataset ni evaluación fuera de LibriTTS.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor; el riesgo legal es alto para producción.
+- Idiomas no declarados oficialmente; el pipeline (LibriTTS + eSpeak NG inglés estadounidense) limita la síntesis al inglés.
+- El condicionamiento por hablante exige un x-vector extraído con el mismo modelo ECAPA-TDNN de SpeechBrain; usar otro extractor degradará la similitud de voz.
+- Calidad objetiva moderada: spk_similarity de 0,5047 y WER de 12,70 con Whisper indican que la inteligibilidad y el parecido de voz no son de nivel producción.
+- Riesgo de alucinación acústica: como todo TTS generativo, puede producir artefactos, ruidos o pronunciaciones incorrectas, especialmente en texto fuera de dominio.
+- Sin soporte de tool calling, agentes ni razonamiento; no debe evaluarse como modelo de lenguaje.
+- Repositorio con muy poca tracción (55 descargas, 1 like) y creado por un usuario no oficial; la model card referencia un fork (`NewGamezzz/espnet`) en lugar del repositorio canónico.
+- No hay información sobre sesgos del corpus LibriTTS (predominantemente inglés estadounidense y voces de audiolibros), que se trasladarán a las voces sintetizadas.
+- Los pesos están en float32 sin cuantizaciones publicadas; no hay versiones GGUF ni ONNX listas para usar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NewGame/libritts_esp2_gan_tts_train_vits_libritts
-- Repositorio ESPnet (origen del fork): https://github.com/NewGamezzz/espnet.git
-- Modelo de extracción de x-vector: https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb
-- Receta ESPnet3 `egs3/libritts/esp2_gan_tts` (referenciada en la model card; sin URL directa disponible)
-- Paper VITS (referencia arquitectónica): https://arxiv.org/abs/2106.06103
+- Modelo en Hugging Face: https://huggingface.co/NewGame/libritts_esp2_gan_tts_train_vits_libritts
+- Repositorio referenciado en la model card: https://huggingface.co/espnet/libritts_esp2_gan_tts_train_vits_libritts
+- Fork de ESPnet del autor: https://github.com/NewGamezzz/espnet
+- Repositorio oficial de ESPnet: https://github.com/espnet/espnet
+- Extractor de x-vector SpeechBrain: https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb
+- Corpus LibriTTS: https://www.openslr.org/60/

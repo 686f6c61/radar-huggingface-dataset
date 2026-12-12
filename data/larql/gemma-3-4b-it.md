@@ -2,50 +2,54 @@
 
 ## Resumen
 
-`larql/gemma-3-4b-it` es un contenedor del modelo `google/gemma-3-4b-it` de Google, empaquetado en el formato VINDEX3 para su uso con el runtime LARQL. No se trata de un fine-tuning ni de una modificacion de pesos: el autor (usuario `larql`) declara que los pesos BF16 originales se incluyen sin modificar, y lo que anade es la estructura del modelo como grafo ejecutable e inspeccionable. El modelo base es un transformer multimodal de 4 mil millones de parametros de la familia Gemma 3, publicado por Google bajo los terminos de uso de Gemma.
+larql/gemma-3-4b-it es un contenedor VINDEX3 del modelo google/gemma-3-4b-it, empaquetado por el autor larql para su uso con el runtime LARQL. No se trata de un fine-tuning ni de una modificacion de pesos: la model card indica explicitamente que contiene los pesos BF16 originales sin modificar, junto con la estructura del modelo representada como un grafo ejecutable e inspeccionable. El objetivo es permitir la ejecucion, inspeccion y servido del modelo dentro del ecosistema LARQL mediante una CLI propia.
 
-La relevancia de esta publicacion es de infraestructura mas que de modelado: permite ejecutar Gemma 3 4B con un comando (`larql pull`, `larql run`, `larql serve`) y exponer una API compatible con OpenAI en el puerto indicado, ademas de inspeccionar la estructura interna del modelo mediante el comando `vindex3 observe` y el lenguaje LQL. El repositorio ocupa 8,6 GB, coherente con pesos BF16 de un modelo de 4B mas los tensores de vision.
+El modelo base, Gemma 3 4B instruct, es un transformer decoder-only de Google con aproximadamente 4 mil millones de parametros, disenado para generacion de texto, razonamiento y uso conversacional. Esta variante hereda esas capacidades y anade la capa de tooling de LARQL: comandos `pull`, `run`, `chat`, `serve` (con API compatible con OpenAI) y LQL, ademas de la operacion `vindex3 observe` para inspeccion del grafo.
 
-La model card es muy escueta y no aporta informacion sobre datos de entrenamiento, benchmarks ni idiomas soportados. Ademas, advierte explicitamente de que, aunque los pesos de vision viajan en el contenedor, esta compilacion de LARQL no admite entrada de imagen ni audio para este modelo, por lo que en la practica se usa solo como modelo de texto.
+La relevancia de esta ficha es acotada: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, la libreria es especifica (larql) y la vision queda deshabilitada en esta build pese a que los pesos de vision se transportan en el contenedor. Es un artefacto de infraestructura para usuarios del runtime LARQL, no una distribucion generalista del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 3), empaquetado como grafo VINDEX3 para LARQL; detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 4 mil millones (segun el nombre del modelo base `gemma-3-4b-it`) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible; el contenedor incluye pesos BF16 sin modificar |
-| Idiomas soportados | no disponible |
-| Licencia | Gemma Terms of Use (https://ai.google.dev/gemma/terms) y Gemma Prohibited Use Policy |
-| Formato de pesos | Contenedor VINDEX3 (runtime LARQL); pesos originales en BF16; no se mencionan safetensors ni GGUF |
+| Arquitectura | Transformer decoder-only (heredada de google/gemma-3-4b-it); empaquetado como grafo VINDEX3 |
+| Parametros totales | Aproximadamente 4 mil millones (modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16 (pesos originales sin modificar); no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | Contenedor VINDEX3 con pesos BF16; no se indica safetensors ni GGUF |
+| Tamano del repositorio | 8,6 GB |
+| Libreria / runtime | larql |
+| Modelo base (commit) | google/gemma-3-4b-it@093f9f388b31de276ce2de164bdc2081324b9767 |
+| Fecha de creacion | 2026-11-06 |
+| Ultima actualizacion | 2026-11-15 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `google/gemma-3-4b-it`, un transformer de 4B parametros de la familia Gemma 3 de Google, ajustado para instrucciones (sufijo `-it`). La model card de esta publicacion no describe la arquitectura interna, los datos de entrenamiento, el numero de tokens ni si hubo RLHF o DPO; esa informacion corresponderia a la model card del modelo base de Google, que no se incluye en la informacion proporcionada.
+La arquitectura subyacente es la de google/gemma-3-4b-it, un transformer decoder-only de la familia Gemma 3. Esta distribucion no aporta informacion sobre el entrenamiento original (numero de tokens, composicion del dataset, fases de RLHF o DPO), por lo que esos datos deben consultarse en la model card del modelo base de Google. Tampoco se documentan innovaciones de decodificacion o atencion en la informacion disponible.
 
-La innovacion de este repositorio es el empaquetado: los pesos BF16 originales se encapsulan junto con la estructura del modelo como un grafo ejecutable e inspeccionable dentro del formato VINDEX3. El autor indica que el modelo se codifico a partir de la revision `google/gemma-3-4b-it@093f9f388b31de276ce2de164bdc2081324b9767` y que los digests de verificacion estan en `PROVENANCE.md`. No se documentan tecnicas de decodificacion especulativa, atencion lineal ni otras optimizaciones de inferencia.
+La contribucion tecnica de este repositorio es el empaquetado: los pesos BF16 se transportan sin modificacion y se acompanan de la estructura del modelo como grafo ejecutable e inspeccionable dentro del formato VINDEX3. La model card incluye un fichero PROVENANCE.md con verificaciones y digests, lo que permite auditar que el contenido corresponde al commit indicado del modelo base. El runtime LARQL expone operaciones de generacion, chat, servido con API compatible con OpenAI y consultas LQL.
 
 ## Capacidades
 
-- Generacion de texto: soportada mediante `larql run` y `larql chat`.
-- Servido como API: `larql serve gemma-3-4b-it --port 8080` expone una API compatible con OpenAI.
-- Inspeccion estructural: `vindex3 observe` y el lenguaje LQL permiten consultar el grafo del modelo.
-- Vision: los pesos de vision estan presentes en el contenedor, pero esta compilacion de LARQL no admite entrada de imagen para este modelo.
-- Audio: no admitido en esta compilacion.
-- Tool calling, function calling y razonamiento multi-paso en agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto y uso conversacional, heredados del modelo instruct base.
+- Servido mediante API compatible con OpenAI a traves de `larql serve --port 8080`.
+- Ejecucion por linea de comandos con `larql run` y modo chat con `larql chat`.
+- Consultas e inspeccion del grafo del modelo mediante LQL y `vindex3 observe`.
+- Inspeccionabilidad estructural: el grafo del modelo es ejecutable y examinable, lo que facilita analisis interno.
+- Vision: los pesos de vision se incluyen en el contenedor, pero esta build de LARQL no admite entrada de imagen ni audio para este modelo.
+- Tool calling, function calling, modo thinking, agentes multi-paso y capacidades multilingues: no documentados en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de instrucciones de 4B con API compatible con OpenAI: `larql serve` permite levantar un endpoint en el puerto 8080 y apuntar clientes existentes de la API de OpenAI sin adaptadores adicionales.
-- Prototipado rapido de aplicaciones de chat: `larql pull` y `larql run` reducen el flujo a dos comandos, util para entornos de desarrollo donde se quiere validar una idea antes de montar infraestructura de serving mas compleja.
-- Analisis e interpretabilidad de modelos: al incluir la estructura como grafo inspeccionable, el contenedor sirve para estudiar la organizacion interna de Gemma 3 4B con `vindex3 observe` y consultas LQL, algo que no ofrece un checkpoint convencional.
-- Verificacion de procedencia de pesos: los digests en `PROVENANCE.md` y la referencia a la revision exacta del modelo base permiten auditar que los pesos corresponden al checkpoint oficial de Google, util en entornos con requisitos de trazabilidad.
-- Experimentacion con el runtime LARQL: sirve como banco de pruebas para evaluar el rendimiento y las limitaciones de LARQL frente a otros runtimes (vLLM, llama.cpp) sobre un modelo de tamano medio.
-- Generacion de texto en entornos con recursos limitados: un modelo de 4B en BF16 (repositorio de 8,6 GB) es viable en una unica GPU de gama alta de consumo, lo que facilita pruebas fuera de clusters.
+- Servido local de un asistente conversacional: `larql serve gemma-3-4b-it --port 8080` levanta un endpoint compatible con OpenAI, lo que permite conectar clientes existentes sin adaptar el codigo de integracion.
+- Inspeccion y auditoria del grafo del modelo: `vindex3 observe` y LQL permiten examinar la estructura interna, util para investigacion sobre interpretabilidad y para verificar el empaquetado frente al original.
+- Prototipado rapido en linea de comandos: `larql run` ofrece una via directa para probar prompts y comparar salidas sin montar un stack de inferencia completo.
+- Verificacion de procedencia en pipelines internos: los digests de PROVENANCE.md permiten comprobar que el contenedor corresponde al commit concreto del modelo base antes de desplegarlo.
+- Entornos con requisitos de trazabilidad: al conservar los pesos BF16 sin modificar y documentar el commit de origen, el artefacto encaja en flujos donde se exige reproducibilidad del modelo distribuido.
+- Base para experimentacion con el runtime LARQL: sirve como caso de referencia para evaluar el rendimiento y las limitaciones de LARQL frente a otros runtimes antes de adoptarlo en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +57,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; como referencia, los pesos BF16 de un modelo de 4B ocupan aproximadamente 8 GB, y el repositorio completo ocupa 8,6 GB. El consumo real depende del runtime LARQL y de la longitud de contexto, que no se documenta.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de orden de magnitud, un modelo de aproximadamente 4B parametros en BF16 requiere del orden de 8 GB solo para pesos, a lo que hay que sumar cache KV y overhead del runtime; esta cifra es una estimacion generica y no un dato del repositorio.
 - GPU recomendadas: no disponible en la informacion proporcionada.
-- GPU de consumo: no confirmado por el autor; por tamano de pesos, un modelo de 4B en BF16 es candidato a caber en GPU de consumo con 12-16 GB o mas, pero no hay validacion en la model card.
-- Opciones de despliegue: runtime LARQL (`larql pull`, `larql run`, `larql chat`, `larql serve` con API compatible con OpenAI). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el runtime LARQL no documenta en esta ficha los backends soportados.
+- Opciones de despliegue: LARQL (`larql run`, `larql chat`, `larql serve` con API compatible con OpenAI). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este contenedor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| larql/gemma-3-4b-it | 4B | no disponible | VINDEX3 (LARQL) | Gemma Terms of Use | Pesos BF16 de Gemma 3 4B IT sin modificar, con grafo inspeccionable |
-| google/gemma-3-4b-it | 4B | no disponible en esta ficha | safetensors (formato habitual del modelo base) | Gemma Terms of Use | Modelo original de Google; vision operativa en el checkpoint oficial |
-| Alternativas de 4B de otros fabricantes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| larql/gemma-3-4b-it | ~4B | No disponible | Contenedor VINDEX3 (BF16) | Gemma Terms of Use | Pesos originales empaquetados para LARQL; vision deshabilitada |
+| google/gemma-3-4b-it | ~4B | No disponible en esta ficha | Safetensors (distribucion original) | Gemma Terms of Use | Modelo base oficial; soporta vision en su runtime original |
+| Otras distribuciones del mismo base (GGUF, etc.) | ~4B | No disponible | GGUF y otros | Gemma Terms of Use | Requieren runtimes alternativos; no verificadas en esta ficha |
 
-La comparacion con alternativas de la misma categoria (por ejemplo, otros modelos de 3-5B de licencia abierta) no puede completarse con rigor porque la informacion proporcionada no incluye especificaciones del modelo base ni de terceros.
+La comparativa se limita al mismo modelo base porque no se dispone de datos de rendimiento de esta distribucion que permitan contrastarla con modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- Sin datos de evaluacion: no hay benchmarks publicados en la informacion disponible, por lo que no se puede caracterizar su calidad frente a alternativas.
-- Vision no operativa: aunque los pesos multimodales estan en el contenedor, esta compilacion de LARQL no acepta imagenes ni audio, lo que limita el modelo a texto.
-- Idiomas no documentados: se desconoce la cobertura linguistica real; no asumir soporte de castellano sin validacion empirica.
-- Contexto no documentado: se desconoce la ventana de contexto efectiva en este contenedor, algo critico para aplicaciones de documentos largos o conversaciones multi-turno extensas.
-- Dependencia de un runtime poco extendido: el formato VINDEX3 solo es utilizable con LARQL, lo que reduce la portabilidad frente a safetensors o GGUF y ata el despliegue al mantenimiento de ese proyecto.
-- Licencia restrictiva: se aplican los Gemma Terms of Use y la Gemma Prohibited Use Policy; el uso comercial esta sujeto a esas condiciones y no es una licencia permisiva tipo Apache 2.0.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos: no documentados en la informacion proporcionada.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion ni validacion por la comunidad.
+- No es un modelo nuevo ni un fine-tuning: cualquier limitacion del modelo base (sesgos, alucinacion, cobertura idiomatica) se hereda integramente.
+- La vision esta deshabilitada en esta build de LARQL aunque los pesos se incluyan en el contenedor; no debe asumirse entrada multimodal.
+- El uso esta sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy; es responsabilidad del usuario verificar el cumplimiento antes de un despliegue comercial.
+- Dependencia del runtime LARQL: el contenedor no es directamente consumible por vLLM, llama.cpp, Ollama o TGI segun la informacion disponible, lo que limita la portabilidad.
+- Adopcion practicamente nula en el momento de la consulta (0 descargas, 0 likes), sin comunidad que valide el artefacto.
+- No se documentan cuantizaciones alternativas; el unico formato indicado es BF16, lo que encarece el despliegue en hardware limitado.
+- No hay datos publicados de benchmarks, latencia ni throughput para esta distribucion concreta.
+- No se especifican los idiomas soportados en esta ficha; debe consultarse la documentacion del modelo base.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/larql/gemma-3-4b-it
 - Modelo base: https://huggingface.co/google/gemma-3-4b-it
-- Revision del modelo base usada: `google/gemma-3-4b-it@093f9f388b31de276ce2de164bdc2081324b9767`
-- Proyecto VINDEX3: https://vindex3.org
+- Formato VINDEX3: https://vindex3.org
 - Runtime LARQL: https://github.com/chrishayuk/larql
 - Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
 - Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
-- Procedencia y digests: `PROVENANCE.md` dentro del repositorio

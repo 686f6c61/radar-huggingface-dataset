@@ -2,95 +2,95 @@
 
 ## Resumen
 
-El modelo `emotionhub-deberta-v3-base-dims-appraisal-enisear-writer` es un clasificador de texto multietiqueta desarrollado por el grupo bamnlp, orientado al análisis de emociones y dimensiones de appraisal (valoración cognitiva) en textos en inglés. Se construye mediante fine-tuning de `microsoft/deberta-v3-base` sobre el corpus Appraisal-enISEAR (writer) de Hofmann, Troiano, Sassenberg y Klinger (COLING, 2020), que anota textos con categorías emocionales y con las siete dimensiones de la teoría de Smith y Ellsworth.
+El modelo `emotionhub-deberta-v3-base-dims-appraisal-enisear-writer` es un clasificador de texto especializado en el análisis emocional y la evaluacion cognitiva (appraisal) de textos en ingles. Lo desarrolla el grupo bamnlp y se distribuye a traves de Hugging Face bajo licencia CC BY 4.0. Se construye mediante fine-tuning del modelo base `microsoft/deberta-v3-base`, un transformer encoder de tipo DeBERTa-v2 con 184 millones de parametros, sobre el corpus Appraisal-enISEAR en su variante writer.
 
-El modelo resuelve dos tareas simultáneas: por un lado, clasifica seis categorías emocionales (anger, disgust, fear, joy, sadness, shame_guilt) mediante sigmoide y umbrales específicos definidos en `card.json`; por otro, predice siete dimensiones de appraisal (attention, certainty, effort, pleasant, responsibility, control, circumstance) en el rango 0..1, remapeadas desde la escala original 0 a 3. Las predicciones de appraisal se generan mediante cabezas lineales adicionales (`heads.pt`) aplicadas sobre el estado oculto del primer token.
+El modelo resuelve un problema concreto: no solo detecta categorias emocionales basicas (ira, asco, miedo, alegria, tristeza, verguenza/culpa), sino que tambien estima siete dimensiones de appraisal segun el esquema Smith-Ellsworth (atencion, certeza, esfuerzo, agradabilidad, responsabilidad, control y circunstancia). Esta doble salida lo hace util para investigacion en psicologia computacional y para sistemas que necesitan comprender no solo que emocion se expresa, sino como el autor evalua cognitivamente la situacion.
 
-Con 184 millones de parámetros y un tamaño de repositorio de 0,4 GB, es un modelo compacto y desplegable en hardware modesto. Su relevancia radica en la combinación de clasificación emocional categórica con dimensiones de appraisal, un enfoque poco frecuente en modelos abiertos que permite análisis psicolingüísticos más matizados que la simple detección de emociones básicas.
+Es relevante porque los modelos de emociones habituales se limitan a la clasificacion categorica, mientras que este anade la capa de appraisal, un marco teorico consolidado en psicologia. El modelo esta entrenado sobre un unico corpus y esta pensado para texto en ingles; su ventana de contexto practica es de 256 tokens segun el ejemplo de uso de la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-base) con cabezas de clasificación lineales adicionales |
-| Parámetros totales | 184.426.758 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la model card usa truncación a 256 tokens en el ejemplo) |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantización no especificada por el autor) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer encoder (DeBERTa-v2), base microsoft/deberta-v3-base |
+| Parametros totales | 184.426.758 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (segun ejemplo de uso; limite nativo del modelo base no especificado en la card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors, más `heads.pt` (PyTorch) y `card.json` (metadatos y umbrales) |
+| Formato de pesos | safetensors, heads.pt (cabezas auxiliares), card.json (configuracion) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es DeBERTa-v3-base, un transformer encoder con atención desenredada (disentangled attention) y embeddings de posición relativos. Sobre este backbone se añaden dos tipos de salida: una cabeza de clasificación de secuencia estándar para las seis categorías emocionales y, de forma separada, pequeñas cabezas lineales (`heads.pt`) para cada tarea de appraisal. Cada cabeza consiste en un `Sequential` con dropout, una capa lineal de tamaño `hidden_size`, activación tanh, otro dropout y una capa lineal final con tantas salidas como dimensiones tenga la tarea. Las predicciones de appraisal se calculan sobre el estado oculto del primer token de la última capa, y se aplica sigmoide para llevar los valores a 0..1.
+El modelo parte de `microsoft/deberta-v3-base`, un encoder transformer de la familia DeBERTa-v2 con atencion desenredada y embeddings de posicion relativos. Sobre la representacion del primer token (last hidden state) se anaden cabezas auxiliares especificas por tarea, cada una compuesta por una capa Dropout(0.1), una capa lineal del tamano oculto, una activacion Tanh, otro Dropout(0.1) y una capa lineal final con una salida por dimension. Las cabezas se guardan aparte en `heads.pt` y se cargan dinamicamente segun la configuracion de `card.json`.
 
-El entrenamiento se realizó exclusivamente sobre el corpus Appraisal-enISEAR (writer), con semilla 13. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no procede en un modelo de clasificación). La validación reportada por el autor es de 0,767 para el esquema smith-ellsworth-7, combinando Pearson r para dimensiones valoradas y macro-F1 para las binarias. No se detalla el proceso de ajuste fino ni hiperparámetros.
+El entrenamiento se realizo sobre el corpus Appraisal-enISEAR (variante writer), descrito en Hofmann, Troiano, Sassenberg y Klinger (2020), "Appraisal Theories for Emotion Classification in Text" (COLING). La semilla de entrenamiento indicada es 13. Las salidas de emociones se obtienen aplicando sigmoide sobre los logits y umbrales definidos en `card.json`; las dimensiones de appraisal se mapean desde la escala original 0-3 a un rango 0-1. La model card no detalla el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en un clasificador de este tipo).
 
 ## Capacidades
 
-- Clasificación multietiqueta de seis emociones: anger, disgust, fear, joy, sadness y shame_guilt, con umbrales específicos por categoría definidos en `card.json`.
-- Predicción de siete dimensiones de appraisal según el esquema Smith-Ellsworth: attention, certainty, effort, pleasant, responsibility, control y circumstance, en escala 0..1.
-- Análisis textual en inglés, orientado a textos cortos (el ejemplo usa truncación a 256 tokens).
-- Salida probabilística interpretable: sigmoide sobre logits para emociones y valores normalizados para appraisals.
-- No soporta tool calling ni function calling (es un modelo de clasificación, no generativo).
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de capacidades de visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al inglés.
+- Clasificacion multi-etiqueta de emociones: ira, asco, miedo, alegria, tristeza y verguenza/culpa, con umbrales configurables en `card.json`.
+- Estimacion de siete dimensiones de appraisal (esquema Smith-Ellsworth): atencion, certeza, esfuerzo, agradabilidad, responsabilidad, control y circunstancia, en rango 0-1.
+- Analisis de texto en ingles a nivel de oracion o fragmento corto (hasta 256 tokens).
+- Salida interpretable y continua (probabilidades y puntuaciones), adecuada para analisis psicologico y estudios de validacion.
+- No soporta tool calling ni function calling.
+- No esta disenado para razonamiento multi-paso ni para agentes.
+- No dispone de capacidades de vision, audio ni modo thinking.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Análisis de sentimiento emocional fino en reseñas o redes sociales: el modelo permite ir más allá de positivo/negativo y detectar combinaciones de emociones como shame_guilt o disgust, útiles para moderación de contenido y estudios de opinión.
-- Investigación en psicolingüística: las dimensiones de appraisal (control, responsibility, certainty) permiten estudiar cómo los hablantes atribuyen agencia y certidumbre en textos, algo relevante en estudios de narrativa y análisis del discurso.
-- Detección de riesgo en salud mental (con cautela): la combinación de sadness, shame_guilt y baja dimensión pleasant puede servir como señal auxiliar en sistemas de triaje, siempre con supervisión humana y validación clínica.
-- Análisis de experiencias de cliente: clasificar tickets o encuestas según emociones y dimensiones de control/responsabilidad para priorizar casos de frustración o indefensión.
-- Etiquetado asistido de corpus anotados: el modelo puede preanotar datasets de appraisal para revisión humana, acelerando proyectos de anotación en ciencias sociales computacionales.
-- Monitorización de comunidades online: detección de picos de anger o fear en foros y canales, con la dimensión circumstance para distinguir emociones atribuidas a causas externas.
-- Análisis literario o de guiones: caracterización emocional de personajes o narradores mediante las dimensiones de appraisal y las categorías emocionales.
+- Investigacion en psicologia computacional: el modelo permite medir dimensiones de appraisal sobre corpus de textos en ingles, facilitando replicar o extender estudios basados en la teoria Smith-Ellsworth sin anotacion manual.
+- Analisis de testimonios y encuestas abiertas: procesar respuestas de usuarios para detectar no solo la emocion expresada sino tambien como evaluan la situacion (control, responsabilidad, certeza), util en estudios de experiencia de cliente.
+- Moderacion de contenido sensible: detectar tristeza, miedo o verguenza/culpa en textos de foros o redes para priorizar revision humana, usando los umbrales configurables de `card.json`.
+- Investigacion en salud mental (con supervision clinica): analizar diarios personales o narrativas de pacientes para identificar patrones de appraisal asociados a ansiedad o culpa, siempre como herramienta auxiliar y no diagnostica.
+- Analisis de narrativas y literatura: estudiar como autores construyen la evaluacion emocional de personajes o situaciones en textos en ingles, gracias a las puntuaciones continuas de las siete dimensiones.
+- Etiquetado asistido de datasets emocionales: pre-anotar corpus con categorias y dimensiones de appraisal para acelerar la creacion de datasets supervisados, reduciendo el esfuerzo de anotacion manual.
+- Sistemas de recomendacion de contenido sensible al estado emocional: ajustar respuestas o sugerencias segun la appraisal detectada (por ejemplo, mayor atencion o menor control percibido) en plataformas de bienestar digital.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---|
-| Validación scheme:smith-ellsworth-7 (Pearson r para dimensiones valoradas, macro-F1 para binarias) | 0,767 |
+La model card reporta un unico dato de validacion agregado:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de un modelo de clasificación y no de generación. Tampoco se ofrecen comparaciones con otros modelos en la model card.
+| Metrica | Valor |
+|---|---|
+| Esquema smith-ellsworth-7 (Pearson r para dimensiones valoradas, macro-F1 para binarias) | 0.767 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,75 GB solo para pesos (184 M de parámetros × 4 bytes), más overhead de activaciones y tokenizador; en la práctica, menos de 2 GB.
-- En fp16: aproximadamente 0,37 GB para pesos; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM, incluidas RTX 3060, RTX 4090, T4, A100 o H100; también funciona en CPU para lotes pequeños.
-- Cabe en GPU consumer sin problema, incluso en modelos de gama baja.
-- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference (según tags), endpoints compatibles; no se menciona soporte nativo para vLLM, llama.cpp u Ollama (no aplica a modelos encoder de clasificación).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; para un encoder de 184 M de parámetros, se espera latencia de milisegundos por lote en GPU moderna, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,75 GB solo para pesos (184 M de parametros), mas activaciones y cabezas auxiliares; en la practica cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 sin problema.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas e incluso en CPU para lotes pequenos.
+- Opciones de despliegue: transformers (con el codigo de la model card), text-embeddings-inference (tag `text-embeddings-inference`), endpoints compatibles; no se mencionan pesos GGUF ni soporte directo en llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al ser un encoder base, se espera baja latencia en GPU para lotes moderados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-deberta-v3-base-dims-appraisal-enisear-writer | 184 M | no disponible | Clasificación emocional + appraisal | CC BY 4.0 | Hugging Face |
-| bamnlp/emotionhub-deberta-v3-base (otros modelos de la familia) | ~184 M | no disponible | Clasificación emocional | CC BY 4.0 | Hugging Face (presumible) |
-| microsoft/deberta-v3-base | 184 M | 512 tokens (típico en DeBERTa-v3) | Modelo base (MLM) | MIT | Hugging Face |
-| Modelos tipo RoBERTa-base fine-tuned para emoción (p. ej. j-hartmann/emotion-english-distilroberta-base) | ~82 M | 512 tokens | Clasificación emocional (7 clases) | MIT/Apache según variante | Hugging Face |
+| bamnlp/emotionhub-deberta-v3-base-dims-appraisal-enisear-writer | 184 M | 256 tokens (uso) | Emociones + appraisal | CC BY 4.0 | Hugging Face |
+| microsoft/deberta-v3-base | 184 M | 512 tokens (nativo) | Modelo base generico | MIT | Hugging Face |
+| Modelos de emociones tipo GoEmotions (RoBERTa) | ~125 M | 512 tokens | Clasificacion emocional categorica | variable | Hugging Face |
 
-La comparativa con alternativas específicas de appraisal no está disponible en la información proporcionada. El modelo se distingue por incluir dimensiones de appraisal además de categorías emocionales, algo que los clasificadores emocionales estándar no ofrecen.
+La comparativa con modelos especificos de appraisal no esta disponible en la informacion proporcionada. Frente al modelo base, este anade las cabezas de emociones y appraisal; frente a clasificadores categoricos como los basados en GoEmotions, incorpora las siete dimensiones de appraisal, aunque con menor cobertura de categorias emocionales.
 
 ## Limitaciones y advertencias
 
-- Entrenado únicamente con el corpus Appraisal-enISEAR (writer), lo que limita la generalización a otros dominios y estilos de escritura.
-- Solo soporta inglés; no se ha validado en otros idiomas.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de predicciones erróneas en textos fuera de distribución.
-- Sesgos potenciales derivados del corpus de entrenamiento (posible sobrerrepresentación de ciertos temas o demografías), no documentados por el autor.
-- Los umbrales de las categorías emocionales están fijados en `card.json` y pueden no ser óptimos para todos los dominios; se recomienda calibrarlos.
-- La licencia CC BY 4.0 permite uso comercial con atribución, pero exige citar los papers del corpus de entrenamiento.
-- El uso en contextos de salud mental requiere validación clínica adicional y supervisión humana; no debe usarse como herramienta diagnóstica autónoma.
-- El proceso de carga requiere descargar y aplicar manualmente `heads.pt`, lo que añade complejidad frente a un `pipeline` estándar.
-- No se documentan hiperparámetros de entrenamiento ni tamaño del dataset, lo que dificulta la reproducibilidad.
+- Entrenado sobre un unico corpus (Appraisal-enISEAR, variante writer), lo que limita la generalizacion a otros dominios o generos textuales.
+- Solo soporta ingles; no se han validado otros idiomas.
+- Ventana de contexto practica de 256 tokens segun el ejemplo de uso; textos mas largos requieren truncado y pueden perder informacion.
+- Riesgo de alucinacion no aplicable en sentido generativo, pero si de calibracion: las puntuaciones de appraisal son estimaciones y pueden desviarse en textos atipicos.
+- Posibles sesgos heredados del corpus de entrenamiento (textos en ingles, contexto cultural especifico) y del modelo base.
+- Licencia CC BY 4.0: permite uso comercial con atribucion; es obligatorio citar los papers del corpus de entrenamiento segun indica la model card.
+- No es una herramienta clinica ni diagnostica; su uso en salud mental debe ser auxiliar y supervisado.
+- Requiere cargar manualmente `heads.pt` y `card.json` ademas del modelo, lo que complica el despliegue estandar en pipelines que solo esperan safetensors.
+- El numero de descargas (15) y likes (0) sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-dims-appraisal-enisear-writer
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Paper del corpus: Hofmann, Troiano, Sassenberg, Klinger (2020). Appraisal Theories for Emotion Classification in Text. COLING. (no se proporciona URL directa en la información disponible)
-- Sitio del proyecto: emotionanalysis.de (mencionado en la model card)
+- Paper del corpus (Hofmann et al., 2020, COLING): https://aclanthology.org/2020.coling-main.11/
+- Datasets unificados emotionanalysis.de: https://www.emotionanalysis.de/datasets/#appraisal-enisear@writer
